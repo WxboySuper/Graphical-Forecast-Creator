@@ -14,8 +14,9 @@ export const extractRingsFromOutlookGeometry = (
     const rings: number[][][] = [];
     for (const polygon of multi) {
       if (!Array.isArray(polygon)) continue;
-      const outer = polygon[0];
-      if (Array.isArray(outer) && outer.length > 0) rings.push(outer);
+      for (const ring of polygon) {
+        if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
+      }
     }
     return rings;
   }

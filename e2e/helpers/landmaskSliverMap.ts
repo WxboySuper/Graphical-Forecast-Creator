@@ -8,9 +8,12 @@ import {
   LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
+import type { E2eForecastMap } from './e2eForecastMap';
 import { RING_MIN_POSITIONS, extractRingsFromOutlookGeometry } from './landmaskSliverGeometry';
 
+/** Matches `getAutoSaveStorageKey` for `localTestAccount=premium` on workspace `severe` (see useAutoSave.test). */
 const FORECAST_STORAGE_KEY = 'forecastData:user-local-test-premium';
+const LANDMASK_SLIVER_PROBABILITY = '2%';
 
 const buildSeededForecast = () => {
   const today = '2026-05-20T12:00:00.000Z';
@@ -172,10 +175,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 
   const { start, end } = await page.evaluate(
     ({ mercatorX: x, mercatorY: y, pixelDx: dx, pixelDy: dy }) => {
-      const map = (window as { __gfcE2eFindForecastMap?: () => {
-        getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
-        getTargetElement: () => HTMLElement;
-      } }).__gfcE2eFindForecastMap?.();
+      const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
       if (!map) throw new Error('E2e map finder not installed');
       const pixel = map.getPixelFromCoordinate([x, y]);
       if (!pixel) throw new Error('Vertex is off-screen');
@@ -200,12 +200,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 /** Reads the tornado ring from the map layer (EPSG:3857 map coordinates), not lon/lat degrees. */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
   page.evaluate(() => {
-    const map = (window as { __gfcE2eFindForecastMap?: () => {
-      getLayers: () => { getArray: () => Array<{ getSource?: () => { getFeatures?: () => Array<{
-        get?: (key: string) => unknown;
-        getGeometry?: () => { getType?: () => string; getCoordinates?: () => number[][][] | number[][][][] } | undefined;
-      }> } | undefined }> };
-    } }).__gfcE2eFindForecastMap?.();
+    const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
     if (!map) return null;
     for (const layer of map.getLayers().getArray()) {
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
@@ -232,25 +227,33 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
 const readPersistedOutlookGeometry = async (
   page: Page,
 ): Promise<{ type?: string; coordinates?: unknown } | null> =>
-  page.evaluate((storageKey) => {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return null;
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      return null;
-    }
-    const nested = parsed.forecast as Record<string, unknown> | undefined;
-    const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
-    if (!forecastCycle) return null;
-    const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: unknown } }[]][] } }> | undefined;
-    const day = days?.['1'];
-    const tornadoBucket = day?.data?.tornado?.find(([probability]) => probability === '2%');
-    const features = tornadoBucket?.[1];
-    if (!Array.isArray(features) || features.length === 0) return null;
-    return features[0]?.geometry ?? null;
-  }, FORECAST_STORAGE_KEY);
+  page.evaluate(
+    ({ storageKey, probability }) => {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return null;
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+      const nested = parsed.forecast as Record<string, unknown> | undefined;
+      const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
+      if (!forecastCycle) return null;
+      const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: unknown } }[]][] } }> | undefined;
+      const day = days?.['1'];
+      const tornadoBucket = day?.data?.tornado?.find(([bucketProbability]) => bucketProbability === probability);
+      const features = tornadoBucket?.[1];
+      if (!day) {
+        throw new Error(`Persisted forecast missing day 1 in ${storageKey}`);
+      }
+      if (!Array.isArray(features) || features.length === 0) {
+        throw new Error(`Persisted tornado ${probability} bucket missing in ${storageKey}`);
+      }
+      return features[0]?.geometry ?? null;
+    },
+    { storageKey: FORECAST_STORAGE_KEY, probability: LANDMASK_SLIVER_PROBABILITY },
+  );
 
 /** Reads all outer rings for the seeded tornado feature from autosave (WGS84 lon/lat degrees). */
 export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> => {
