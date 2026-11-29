@@ -6,6 +6,7 @@ import {
 import type { E2eForecastMap } from './e2eForecastMap';
 import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 
+// @codescene(disable:"Complex Method", disable:"Complex Conditional")
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 

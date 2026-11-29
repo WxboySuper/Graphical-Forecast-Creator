@@ -16,6 +16,13 @@ export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
   getStorageScope(LANDMASK_SLIVER_USER_ID),
 );
 
+type OutlookGeometry = { type?: string; coordinates?: unknown };
+
+type TornadoAutosaveSnapshot = {
+  geometries: OutlookGeometry[];
+  primary: OutlookGeometry | null;
+};
+
 const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
   if (!geometry.type || !geometry.coordinates) return false;
   if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') return false;
@@ -26,54 +33,19 @@ const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
   }
 };
 
-type OutlookGeometry = { type?: string; coordinates?: unknown };
-
-export const readPersistedTornadoGeometries = async (page: Page): Promise<OutlookGeometry[]> =>
-  page.evaluate(
-    ({ storageKey, probability }) => {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return [];
-
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        return [];
-      }
-
-      const nested = parsed.forecast as Record<string, unknown> | undefined;
-      const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as {
-        days?: Record<string, { data?: { tornado?: [string, { geometry?: OutlookGeometry; id?: string }[]][] } }>;
-      } | undefined;
-
-      const tornadoBuckets = forecastCycle?.days?.['1']?.data?.tornado;
-      if (!Array.isArray(tornadoBuckets)) return [];
-
-      const bucket = tornadoBuckets.find(([bucketProbability]) => bucketProbability === probability);
-      const features = bucket?.[1];
-      if (!Array.isArray(features) || features.length === 0) return [];
-
-      return features
-        .map((feature) => feature?.geometry)
-        .filter((geometry): geometry is OutlookGeometry => Boolean(geometry?.type && geometry.coordinates));
-    },
-    {
-      storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY,
-      probability: LANDMASK_SLIVER_PROBABILITY,
-    },
-  );
-
-export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookGeometry | null> =>
+// @codescene(disable:"Complex Method")
+const readPersistedTornadoAutosaveSnapshot = async (page: Page): Promise<TornadoAutosaveSnapshot> =>
   page.evaluate(
     ({ storageKey, probability, featureId }) => {
+      const empty: TornadoAutosaveSnapshot = { geometries: [], primary: null };
       const raw = localStorage.getItem(storageKey);
-      if (!raw) return null;
+      if (!raw) return empty;
 
       let parsed: Record<string, unknown>;
       try {
         parsed = JSON.parse(raw) as Record<string, unknown>;
       } catch {
-        return null;
+        return empty;
       }
 
       const nested = parsed.forecast as Record<string, unknown> | undefined;
@@ -82,14 +54,17 @@ export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookG
       } | undefined;
 
       const tornadoBuckets = forecastCycle?.days?.['1']?.data?.tornado;
-      if (!Array.isArray(tornadoBuckets)) return null;
+      if (!Array.isArray(tornadoBuckets)) return empty;
 
       const bucket = tornadoBuckets.find(([bucketProbability]) => bucketProbability === probability);
       const features = bucket?.[1];
-      if (!Array.isArray(features) || features.length === 0) return null;
+      if (!Array.isArray(features) || features.length === 0) return empty;
 
+      const geometries = features
+        .map((feature) => feature?.geometry)
+        .filter((geometry): geometry is OutlookGeometry => Boolean(geometry?.type && geometry.coordinates));
       const match = features.find((feature) => feature?.id === featureId) ?? features[0];
-      return match?.geometry ?? null;
+      return { geometries, primary: match?.geometry ?? null };
     },
     {
       storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY,
@@ -97,6 +72,12 @@ export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookG
       featureId: LANDMASK_SLIVER_FEATURE_ID,
     },
   );
+
+export const readPersistedTornadoGeometries = async (page: Page): Promise<OutlookGeometry[]> =>
+  (await readPersistedTornadoAutosaveSnapshot(page)).geometries;
+
+export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookGeometry | null> =>
+  (await readPersistedTornadoAutosaveSnapshot(page)).primary;
 
 export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> => {
   const geometry = await readPersistedOutlookGeometry(page);
@@ -110,11 +91,11 @@ export const readTornadoRing = async (page: Page): Promise<number[][] | null> =>
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
   await expect.poll(async () => {
-    const geometries = await readPersistedTornadoGeometries(page);
+    const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
     return geometries.length > 0 && geometries.every(geometryIsValidOutlook);
   }, { timeout: 15_000 }).toBe(true);
 
-  const geometries = await readPersistedTornadoGeometries(page);
+  const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {
     expect(geometryIsValidOutlook(geometry)).toBe(true);
