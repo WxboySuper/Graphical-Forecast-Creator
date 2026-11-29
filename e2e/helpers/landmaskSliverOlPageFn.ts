@@ -171,6 +171,7 @@ export function evaluateLandmaskSliverOl(
   }
 
   if (!wantsDragPoints) {
+    delete dragErrorWindow.__gfcE2eLastDragError;
     return ring;
   }
 

@@ -46,8 +46,10 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
         { timeout: 15_000 },
       )
       .toBe(true);
-  } catch {
-    throw new Error(`land-mask sliver drag points not ready (${await landmaskDragPollMessage(page)})`);
+  } catch (error) {
+    throw new Error(`land-mask sliver drag points not ready (${await landmaskDragPollMessage(page)})`, {
+      cause: error,
+    });
   }
 
   if (dragPoints === null) {

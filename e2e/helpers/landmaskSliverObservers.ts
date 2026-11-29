@@ -52,6 +52,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       const serialized = args
         .map((arg) => {
           if (typeof arg === 'string') return arg;
+          if (arg instanceof Error) return arg.message;
           try {
             return JSON.stringify(arg);
           } catch {
