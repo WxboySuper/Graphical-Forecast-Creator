@@ -1,6 +1,9 @@
 import type { Polygon } from 'geojson';
 
 export const LANDMASK_SLIVER_FEATURE_ID = 'landmask-sliver-e2e';
+
+export const landmaskSliverFeatureIdMatches = (id: unknown): id is typeof LANDMASK_SLIVER_FEATURE_ID =>
+  id === LANDMASK_SLIVER_FEATURE_ID;
 export const LANDMASK_SLIVER_PROBABILITY = '2%';
 
 /** Gulf-coast outlook drawn for land-mask trim; straddles the shoreline near Mobile Bay. */

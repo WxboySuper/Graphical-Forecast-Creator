@@ -10,8 +10,10 @@ export type LandmaskSliverOlPageArgs = {
   pixelDx?: number;
   pixelDy?: number;
   ringMinPositions?: number;
-  ringEpsilon?: number;
-  ringDistinctVertexEpsilon?: number;
+  /** EPSG:3857 ring closure tolerance in meters. */
+  ringClosureEpsilonMeters?: number;
+  /** EPSG:3857 distinct-vertex bucket size in meters. */
+  ringDistinctVertexEpsilonMeters?: number;
 };
 
 /**
@@ -90,8 +92,8 @@ export function evaluateLandmaskSliverOl(
 
   // Keep in sync with dropDegenerateClipRings (MIN_RING_POSITIONS, RING_COORDINATE_EPSILON, ringHasMinDistinctVertices).
   const RING_MIN = args.ringMinPositions ?? 4;
-  const RING_EPS = args.ringEpsilon ?? 1e-9;
-  const DISTINCT_VERTEX_EPS = args.ringDistinctVertexEpsilon ?? 1e-3;
+  const CLOSURE_EPS_M = args.ringClosureEpsilonMeters ?? 1e-6;
+  const DISTINCT_VERTEX_EPS_M = args.ringDistinctVertexEpsilonMeters ?? 1e-3;
   const finiteRingPt = (pt: unknown): boolean =>
     Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
   const ringClosed = (ring: number[][]): boolean => {
@@ -101,13 +103,13 @@ export function evaluateLandmaskSliverOl(
     if (!finiteRingPt(first) || !finiteRingPt(last)) return false;
     const [fx, fy] = first;
     const [lx, ly] = last;
-    return Math.abs(fx - lx) <= RING_EPS && Math.abs(fy - ly) <= RING_EPS;
+    return Math.abs(fx - lx) <= CLOSURE_EPS_M && Math.abs(fy - ly) <= CLOSURE_EPS_M;
   };
   const hasMinDistinctVertices = (ring: number[][]): boolean => {
     const keys = new Set<string>();
     for (const pt of ring) {
       if (!finiteRingPt(pt)) return false;
-      keys.add(`${Math.round(pt[0] / DISTINCT_VERTEX_EPS)}:${Math.round(pt[1] / DISTINCT_VERTEX_EPS)}`);
+      keys.add(`${Math.round(pt[0] / DISTINCT_VERTEX_EPS_M)}:${Math.round(pt[1] / DISTINCT_VERTEX_EPS_M)}`);
     }
     return keys.size >= 3;
   };
@@ -122,16 +124,18 @@ export function evaluateLandmaskSliverOl(
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
     const candidates = rings.filter(isOuterRingCandidate);
     if (candidates.length === 0) return undefined;
-    let largest = candidates[0];
-    let largestArea = Math.abs(ringSignedArea(largest));
-    for (const ring of candidates.slice(1)) {
+    const [largest, ...rest] = candidates;
+    if (!largest) return undefined;
+    let best = largest;
+    let largestArea = Math.abs(ringSignedArea(best));
+    for (const ring of rest) {
       const area = Math.abs(ringSignedArea(ring));
       if (area > largestArea) {
-        largest = ring;
+        best = ring;
         largestArea = area;
       }
     }
-    return largest;
+    return best;
   };
 
   const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
@@ -145,7 +149,7 @@ export function evaluateLandmaskSliverOl(
     if (feature.get?.('outlookType') !== 'tornado') return false;
     if (feature.get?.('probability') !== args.probability) return false;
     const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-    return String(id) === String(args.featureId);
+    return typeof id === 'string' && id === args.featureId;
   };
 
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();

@@ -1,4 +1,5 @@
 import {
+  landmaskSliverFeatureIdMatches,
   LANDMASK_SLIVER_FEATURE_ID,
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
@@ -104,9 +105,7 @@ const geometriesFromFeatures = (features: TornadoFeature[]): OutlookGeometry[] =
   });
 
 const primaryGeometryFromFeatures = (features: TornadoFeature[]): OutlookGeometry => {
-  const primary = features.find(
-    (feature) => String(feature?.id) === String(LANDMASK_SLIVER_FEATURE_ID),
-  )?.geometry;
+  const primary = features.find((feature) => landmaskSliverFeatureIdMatches(feature?.id))?.geometry;
   if (!isOutlookGeometry(primary)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID}`);
   }

@@ -20,8 +20,8 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   probability: LANDMASK_SLIVER_PROBABILITY,
   featureId: LANDMASK_SLIVER_FEATURE_ID,
   ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
-  ringEpsilon: LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS,
-  ringDistinctVertexEpsilon: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
+  ringClosureEpsilonMeters: LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS,
+  ringDistinctVertexEpsilonMeters: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
 } as const;
 
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {
