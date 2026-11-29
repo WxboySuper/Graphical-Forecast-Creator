@@ -5,7 +5,7 @@ import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmas
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
 export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY =
-  `forecastData:severe:user-${encodeURIComponent(LANDMASK_SLIVER_USER_ID)}`;
+  `forecastData:user-${encodeURIComponent(LANDMASK_SLIVER_USER_ID)}`;
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => localStorage.getItem(storageKey), LANDMASK_SLIVER_FORECAST_STORAGE_KEY);

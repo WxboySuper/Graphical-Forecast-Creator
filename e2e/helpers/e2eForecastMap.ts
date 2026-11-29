@@ -10,6 +10,7 @@ export type E2eForecastMap = {
       getSource?: () => {
         getFeatures?: () => Array<{
           get?: (key: string) => unknown;
+          getId?: () => unknown;
           getGeometry?: () => {
             getType?: () => string;
             getCoordinates?: () => number[][][] | number[][][][];

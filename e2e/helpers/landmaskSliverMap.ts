@@ -16,6 +16,10 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
     waitUntil: 'domcontentloaded',
   });
   await expect(page.locator('.map-container .ol-viewport')).toBeVisible({ timeout: 20_000 });
+  await expect.poll(
+    () => page.evaluate(() => Boolean((window as unknown as { __gfcForecastMap?: unknown }).__gfcForecastMap)),
+    { timeout: 20_000 },
+  ).toBe(true);
 
   await page.getByRole('tab', { name: 'Layers', exact: true }).click();
   await page.getByRole('button', { name: 'Trim outlooks to land' }).click();

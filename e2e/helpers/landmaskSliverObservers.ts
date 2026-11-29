@@ -12,6 +12,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
           getSource?: () => {
             getFeatures?: () => Array<{
               get?: (key: string) => unknown;
+              getId?: () => unknown;
               getGeometry?: () => {
                 getType?: () => string;
                 getCoordinates?: () => number[][][] | number[][][][];
