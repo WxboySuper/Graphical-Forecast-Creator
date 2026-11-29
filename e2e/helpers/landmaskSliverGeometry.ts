@@ -15,7 +15,10 @@ const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
   return coordinates.flatMap(ringsFromPolygonCoords);
 };
 
-/** All rings with at least `RING_MIN_POSITIONS` from a persisted Polygon or MultiPolygon. */
+/**
+ * All rings with at least `RING_MIN_POSITIONS` from a persisted Polygon or MultiPolygon.
+ * Full geometry validity is asserted separately via `geometryHasOnlyValidRings`.
+ */
 export const extractRingsFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,
 ): number[][][] => {
