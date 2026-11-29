@@ -33,8 +33,10 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
 
     globalWindow.__gfcE2eLandmask ??= { consoleErrors: [] };
 
+    const MAX_CONSOLE_ERRORS = 200;
     const record = (message: string): void => {
-      globalWindow.__gfcE2eLandmask!.consoleErrors.push(message);
+      const bucket = globalWindow.__gfcE2eLandmask!.consoleErrors;
+      if (bucket.length < MAX_CONSOLE_ERRORS) bucket.push(message);
     };
     window.addEventListener('error', (event) => record(event.message));
     window.addEventListener('unhandledrejection', (event) => {

@@ -19,19 +19,22 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 
-  let dragPoints!: NonNullable<Awaited<ReturnType<typeof readLandmaskSliverVertexDragPoints>>>;
   await expect
-    .poll(async () => {
-      const next = await readLandmaskSliverVertexDragPoints(
-        page,
-        LANDMASK_SLIVER_VERTEX_INDEX,
-        pixelDx,
-        pixelDy,
-      );
-      if (next) dragPoints = next;
-      return next;
-    }, { timeout: 15_000 })
+    .poll(
+      () => readLandmaskSliverVertexDragPoints(page, LANDMASK_SLIVER_VERTEX_INDEX, pixelDx, pixelDy),
+      { timeout: 15_000 },
+    )
     .not.toBeNull();
+
+  const dragPoints = await readLandmaskSliverVertexDragPoints(
+    page,
+    LANDMASK_SLIVER_VERTEX_INDEX,
+    pixelDx,
+    pixelDy,
+  );
+  if (!dragPoints) {
+    throw new Error('Timed out waiting for land-mask sliver vertex drag points');
+  }
 
   if (!dragEndpointsAreFinite(dragPoints)) {
     throw new Error('Invalid drag screen coordinates');
