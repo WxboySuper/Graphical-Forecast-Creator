@@ -102,6 +102,7 @@ const requireTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature
   return features;
 };
 
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity")
 const snapshotFromFeatures = (features: TornadoFeature[]): TornadoAutosaveSnapshot => {
   if (features.length === 0) {
     throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket has no features');

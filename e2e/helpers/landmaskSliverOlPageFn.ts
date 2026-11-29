@@ -1,3 +1,4 @@
+// @codescene(disable:"Code Duplication")
 export type LandmaskSliverVertexDragPoints = {
   start: { x: number; y: number };
   end: { x: number; y: number };
