@@ -6,7 +6,8 @@ const isValidRing = (ring: Position[]): boolean => {
   if (ring.length < MIN_RING_POSITIONS) return false;
   const [firstLon, firstLat] = ring[0];
   const [lastLon, lastLat] = ring[ring.length - 1];
-  if (firstLon !== lastLon || firstLat !== lastLat) return false;
+  const epsilon = 1e-9;
+  if (Math.abs(firstLon - lastLon) > epsilon || Math.abs(firstLat - lastLat) > epsilon) return false;
   return new Set(ring.map(([lon, lat]) => `${lon},${lat}`)).size >= 3;
 };
 
