@@ -11,6 +11,7 @@ export type LandmaskSliverOlPageArgs = {
   pixelDy?: number;
   ringMinPositions?: number;
   ringEpsilon?: number;
+  ringDistinctVertexEpsilon?: number;
 };
 
 /**
@@ -89,6 +90,7 @@ export function evaluateLandmaskSliverOl(
   // Keep in sync with dropDegenerateClipRings (MIN_RING_POSITIONS, RING_COORDINATE_EPSILON, ringHasMinDistinctVertices).
   const RING_MIN = args.ringMinPositions ?? 4;
   const RING_EPS = args.ringEpsilon ?? 1e-9;
+  const DISTINCT_VERTEX_EPS = args.ringDistinctVertexEpsilon ?? 1e-3;
   const finiteRingPt = (pt: unknown): boolean =>
     Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
   const ringClosed = (ring: number[][]): boolean => {
@@ -104,10 +106,11 @@ export function evaluateLandmaskSliverOl(
     const keys = new Set<string>();
     for (const pt of ring) {
       if (!finiteRingPt(pt)) return false;
-      keys.add(`${Math.round(pt[0] / RING_EPS)}:${Math.round(pt[1] / RING_EPS)}`);
+      keys.add(`${Math.round(pt[0] / DISTINCT_VERTEX_EPS)}:${Math.round(pt[1] / DISTINCT_VERTEX_EPS)}`);
     }
     return keys.size >= 3;
   };
+  // Keep in sync with isLandmaskSliverOuterRingCandidate (Node); distinct vertices use meter epsilon in OL.
   const isOuterRingCandidate = (ring: number[][]): boolean =>
     Array.isArray(ring)
     && ring.length >= RING_MIN
@@ -117,12 +120,17 @@ export function evaluateLandmaskSliverOl(
 
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
     const candidates = rings.filter(isOuterRingCandidate);
-    return candidates.reduce<number[][] | undefined>(
-      (largest, ring) => (
-        !largest || Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest
-      ),
-      undefined,
-    );
+    if (candidates.length === 0) return undefined;
+    let largest = candidates[0];
+    let largestArea = Math.abs(ringSignedArea(largest));
+    for (const ring of candidates.slice(1)) {
+      const area = Math.abs(ringSignedArea(ring));
+      if (area > largestArea) {
+        largest = ring;
+        largestArea = area;
+      }
+    }
+    return largest;
   };
 
   const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
@@ -165,13 +173,9 @@ export function evaluateLandmaskSliverOl(
     return ring;
   }
 
-  const vertexIndex = args.vertexIndex;
-  const pixelDx = args.pixelDx;
-  const pixelDy = args.pixelDy;
-  if (vertexIndex === undefined || pixelDx === undefined || pixelDy === undefined) {
-    setDragError('drag-args-incomplete');
-    return null;
-  }
+  const vertexIndex = args.vertexIndex as number;
+  const pixelDx = args.pixelDx as number;
+  const pixelDy = args.pixelDy as number;
 
   if (vertexIndex < 0 || ring.length <= vertexIndex) {
     setDragError('vertex-index-out-of-range');

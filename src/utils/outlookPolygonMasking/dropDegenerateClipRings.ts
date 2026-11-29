@@ -18,15 +18,17 @@ const ringIsClosedWithinEpsilon = (ring: Position[]): boolean => {
     && Math.abs(firstLat - lastLat) <= RING_COORDINATE_EPSILON;
 };
 
-export const ringHasMinDistinctVertices = (ring: Position[]): boolean => {
+export const ringHasMinDistinctVerticesWithEpsilon = (ring: Position[], epsilon: number): boolean => {
   const keys = new Set<string>();
   for (const [lon, lat] of ring) {
-    keys.add(
-      `${Math.round(lon / RING_COORDINATE_EPSILON)}:${Math.round(lat / RING_COORDINATE_EPSILON)}`,
-    );
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+    keys.add(`${Math.round(lon / epsilon)}:${Math.round(lat / epsilon)}`);
   }
   return keys.size >= 3;
 };
+
+export const ringHasMinDistinctVertices = (ring: Position[]): boolean =>
+  ringHasMinDistinctVerticesWithEpsilon(ring, RING_COORDINATE_EPSILON);
 
 const isValidRing = (ring: Position[]): boolean => {
   if (ring.length < MIN_RING_POSITIONS) return false;

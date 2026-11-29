@@ -5,6 +5,7 @@ import {
 } from '../fixtures/landmaskSliverOutlook';
 import {
   isLandmaskSliverOuterRingCandidate,
+  LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
   LANDMASK_SLIVER_E2E_RING_EPS,
   LANDMASK_SLIVER_E2E_RING_MIN,
 } from './landmaskSliverRingCandidate';
@@ -20,6 +21,7 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   featureId: LANDMASK_SLIVER_FEATURE_ID,
   ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
   ringEpsilon: LANDMASK_SLIVER_E2E_RING_EPS,
+  ringDistinctVertexEpsilon: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
 } as const;
 
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {

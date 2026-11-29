@@ -10,7 +10,7 @@ import {
   geometryIsValidOutlook,
   parsePersistedTornadoAutosave,
 } from './landmaskSliverAutosave';
-import type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
+import type { OutlookGeometry } from './landmaskSliverAutosaveTypes';
 
 /** Same uid as `createLocalTestUser('premium')`; kept in sync by `useAutoSave.test.tsx`. */
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
@@ -51,10 +51,9 @@ export const readTornadoOuterRing = async (page: Page): Promise<number[][] | nul
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
-  let snapshot: TornadoAutosaveSnapshot | null = null;
   await expect.poll(async () => {
     try {
-      snapshot = await readPersistedTornadoAutosaveSnapshot(page);
+      const snapshot = await readPersistedTornadoAutosaveSnapshot(page);
       return (
         snapshot.geometries.length > 0
         && snapshot.geometries.every((geometry) => {
@@ -69,7 +68,7 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
       return false;
     }
   }, { timeout: 15_000 }).toBe(true);
-  const { geometries } = snapshot!;
+  const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {
     expect(geometryIsValidOutlook(geometry)).toBe(true);
