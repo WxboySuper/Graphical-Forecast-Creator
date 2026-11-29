@@ -34,7 +34,10 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
       const isSeededTornado = (feature: OlFeature): boolean => {
         if (feature.get?.('outlookType') !== 'tornado') return false;
         if (feature.get?.('probability') !== probability) return false;
-        const id = feature.get?.('featureId');
+        const id =
+          (feature as { getId?: () => unknown }).getId?.()
+          ?? feature.get?.('featureId')
+          ?? feature.get?.('id');
         return id === featureId;
       };
 

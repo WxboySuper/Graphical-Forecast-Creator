@@ -72,9 +72,6 @@ export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
     localStorage.setItem('gfc-tos-accepted', '4');
     localStorage.setItem('gfc-privacy-policy-accepted', '4');
     localStorage.setItem('gfc-telemetry-consent', 'denied');
-    const serialized = JSON.stringify(payload);
-    // Anonymous scope uses bare `forecastData`; premium local-test account uses scoped key.
-    localStorage.setItem('forecastData', serialized);
-    localStorage.setItem(storageKey, serialized);
+    localStorage.setItem(storageKey, JSON.stringify(payload));
   }, { payload: forecastData, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY });
 };

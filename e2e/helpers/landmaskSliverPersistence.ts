@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { MultiPolygon, Polygon } from 'geojson';
 import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
-import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
+import { getAutoSaveStorageKey } from '../../src/hooks/useAutoSave';
 import {
   LANDMASK_SLIVER_FEATURE_ID,
   LANDMASK_SLIVER_PROBABILITY,
@@ -10,10 +10,9 @@ import {
 import { RING_MIN_POSITIONS, extractRingsFromOutlookGeometry } from './landmaskSliverGeometry';
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
-/** Same key as `getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe')` without pulling in useAutoSave. */
-export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
-  'forecastData',
-  getStorageScope(LANDMASK_SLIVER_USER_ID),
+export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(
+  LANDMASK_SLIVER_USER_ID,
+  'severe',
 );
 
 type OutlookGeometry = { type?: string; coordinates?: unknown };
@@ -54,7 +53,9 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page): Promise<Tornado
       } | undefined;
 
       const tornadoBuckets = forecastCycle?.days?.['1']?.data?.tornado;
-      if (!Array.isArray(tornadoBuckets)) return empty;
+      if (!Array.isArray(tornadoBuckets)) {
+        throw new Error('Unexpected autosave shape: missing days[1].data.tornado');
+      }
 
       const bucket = tornadoBuckets.find(([bucketProbability]) => bucketProbability === probability);
       const features = bucket?.[1];

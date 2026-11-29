@@ -13,7 +13,14 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const mapRing = await readTornadoRingFromOpenLayers(page);
   if (!mapRing) throw new Error('Map ring missing');
   const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
-  if (!vertex) throw new Error('Map ring vertex missing');
+  if (
+    !Array.isArray(vertex)
+    || vertex.length < 2
+    || !Number.isFinite(vertex[0])
+    || !Number.isFinite(vertex[1])
+  ) {
+    throw new Error('Map ring vertex has invalid coordinates');
+  }
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 

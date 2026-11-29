@@ -3,9 +3,23 @@ import type { Page } from '@playwright/test';
 /** Installs console/unhandled observers and a map finder that reads `window.__gfcForecastMap`. */
 export const installLandmaskSliverObservers = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
+    // Keep in sync with e2e/helpers/e2eForecastMap.ts (init scripts cannot import it).
     type E2eForecastMap = {
       getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
       getTargetElement: () => HTMLElement;
+      getLayers: () => {
+        getArray: () => Array<{
+          getSource?: () => {
+            getFeatures?: () => Array<{
+              get?: (key: string) => unknown;
+              getGeometry?: () => {
+                getType?: () => string;
+                getCoordinates?: () => number[][][] | number[][][][];
+              } | undefined;
+            }>;
+          } | undefined;
+        }>;
+      };
     };
 
     interface WindowWithE2eLandmask extends Window {
