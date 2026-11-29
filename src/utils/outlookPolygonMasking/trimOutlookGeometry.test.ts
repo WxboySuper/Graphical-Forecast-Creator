@@ -9,6 +9,10 @@ describe('trimOutlookGeometry', () => {
   const boundaries = loadVendoredBoundaryGeoBundle();
   const landMask = buildLandMask('us-country-minus-great-lakes', boundaries);
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('does not surface an error when clip drops only degenerate sliver pieces', () => {
     const geometry: Polygon = {
       type: 'Polygon',
@@ -23,7 +27,7 @@ describe('trimOutlookGeometry', () => {
       ],
     };
 
-    const intersectSpy = jest.spyOn(turf, 'intersect').mockReturnValue({
+    jest.spyOn(turf, 'intersect').mockReturnValue({
       type: 'Feature',
       properties: {},
       geometry: {
@@ -54,7 +58,5 @@ describe('trimOutlookGeometry', () => {
     expect(trimmed.error).toBeUndefined();
     expect(trimmed.geometry).not.toBeNull();
     expect(geometryHasOnlyValidRings(trimmed.geometry!)).toBe(true);
-
-    intersectSpy.mockRestore();
   });
 });

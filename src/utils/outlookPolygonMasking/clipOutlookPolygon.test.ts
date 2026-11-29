@@ -72,6 +72,10 @@ describe('clipOutlookToLandMask degenerate ring handling', () => {
   const boundaries = loadVendoredBoundaryGeoBundle();
   const landMask = buildLandMask('us-country-minus-great-lakes', boundaries);
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   beforeAll(() => {
     if (!landMask) {
       throw new Error('Expected land mask for clip tests');
@@ -79,7 +83,7 @@ describe('clipOutlookToLandMask degenerate ring handling', () => {
   });
 
   test('sliver MultiPolygon clip succeeds with valid rings only', () => {
-    const intersectSpy = jest.spyOn(turf, 'intersect').mockReturnValue({
+    jest.spyOn(turf, 'intersect').mockReturnValue({
       type: 'Feature',
       properties: {},
       geometry: {
@@ -114,12 +118,10 @@ describe('clipOutlookToLandMask degenerate ring handling', () => {
     expect(result.feature).not.toBeNull();
     expect(geometryHasOnlyValidRings(result.feature!.geometry)).toBe(true);
     expect(result.removedAreaRatio).toBeLessThan(1);
-
-    intersectSpy.mockRestore();
   });
 
   test('fully degenerate intersect result is treated as empty clip', () => {
-    const intersectSpy = jest.spyOn(turf, 'intersect').mockReturnValue({
+    jest.spyOn(turf, 'intersect').mockReturnValue({
       type: 'Feature',
       properties: {},
       geometry: {
@@ -142,8 +144,6 @@ describe('clipOutlookToLandMask degenerate ring handling', () => {
 
     expect(result.feature).toBeNull();
     expect(result.removedAreaRatio).toBe(1);
-
-    intersectSpy.mockRestore();
   });
 
   test('normal inland clip is unchanged', () => {
