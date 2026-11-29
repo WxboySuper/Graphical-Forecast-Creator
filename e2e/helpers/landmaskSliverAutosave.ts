@@ -45,17 +45,28 @@ const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coo
 const isMultiPolygonCoordinates = (coordinates: unknown): coordinates is MultiPolygon['coordinates'] =>
   Array.isArray(coordinates) && coordinates.every((polygon) => Array.isArray(polygon) && polygon.every(isRing));
 
+const outlookGeometryAsGeoJson = (geometry: OutlookGeometry): Polygon | MultiPolygon | null => {
+  switch (geometry.type) {
+    case 'Polygon': {
+      if (!isPolygonCoordinates(geometry.coordinates)) return null;
+      return { type: 'Polygon', coordinates: geometry.coordinates };
+    }
+    case 'MultiPolygon': {
+      if (!isMultiPolygonCoordinates(geometry.coordinates)) return null;
+      return { type: 'MultiPolygon', coordinates: geometry.coordinates };
+    }
+    default:
+      return null;
+  }
+};
+
 export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
-  if (!geometry || !geometry.type || !Array.isArray(geometry.coordinates)) return false;
+  if (!geometry?.type) return false;
+  if (!Array.isArray(geometry.coordinates)) return false;
   try {
-    if (geometry.type === 'Polygon' && isPolygonCoordinates(geometry.coordinates)) {
-      return isValidGeometry({ type: 'Polygon', coordinates: geometry.coordinates });
-    }
-    if (geometry.type === 'MultiPolygon' && isMultiPolygonCoordinates(geometry.coordinates)) {
-      return isValidGeometry({ type: 'MultiPolygon', coordinates: geometry.coordinates });
-    }
+    const geoJson = outlookGeometryAsGeoJson(geometry);
+    return geoJson !== null && isValidGeometry(geoJson);
   } catch {
     return false;
   }
-  return false;
 };
