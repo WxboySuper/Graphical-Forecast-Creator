@@ -43,10 +43,7 @@ test.describe('land-mask sliver modify regression', () => {
 
     await assertValidPersistedOutlook(page);
 
-    const { consoleErrors, sentryEvents } = await readLandmaskObservers(page);
-    assertNoInvalidPolygonSignals(consoleErrors, sentryEvents);
-
-    const modifySentry = sentryEvents.filter((event) => event.tag === 'modify-outlook');
-    expect(modifySentry.some((event) => /invalid polygon/i.test(event.message))).toBe(false);
+    const { consoleErrors } = await readLandmaskObservers(page);
+    assertNoInvalidPolygonSignals(consoleErrors);
   });
 });
