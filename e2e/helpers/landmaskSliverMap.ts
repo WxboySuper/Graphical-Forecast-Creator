@@ -251,9 +251,11 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
       for (const feature of features) {
         if (feature.get?.('probability') !== '2%' || feature.get?.('outlookType') !== 'tornado') continue;
-        const coordinates = feature.getGeometry?.()?.getCoordinates?.();
-        if (!coordinates?.[0]) continue;
-        return coordinates[0];
+          const coordinates = feature.getGeometry?.()?.getCoordinates?.();
+          if (!coordinates) continue;
+          const firstRing = Array.isArray(coordinates[0]?.[0]) ? (coordinates[0] as number[][]) : (coordinates[0] as number[][]);
+          if (!firstRing?.length) continue;
+          return firstRing;
       }
     }
     return null;
@@ -277,11 +279,16 @@ export const readTornadoRing = async (page: Page): Promise<number[][] | null> =>
     if (!forecastCycle) return null;
     const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: number[][][] } }[]][] } }> | undefined;
     const features = days?.['1']?.data?.tornado?.[0]?.[1];
-    const geometry = features?.[0]?.geometry;
-    if (!geometry || geometry.type !== 'Polygon' || !geometry.coordinates?.[0]) {
+    const geometry = features?.[0]?.geometry as { type?: string; coordinates?: unknown } | undefined;
+    if (!geometry || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) {
       return null;
     }
-    return geometry.coordinates[0];
+    const coords = geometry.coordinates as number[][][] | number[][][][];
+    const firstRing =
+      geometry.type === 'Polygon'
+        ? (coords as number[][][])[0]
+        : (coords as number[][][][])[0]?.[0];
+    return firstRing ?? null;
   }, FORECAST_STORAGE_KEY);
 };
 
