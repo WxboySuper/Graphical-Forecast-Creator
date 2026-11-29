@@ -18,5 +18,8 @@ export const LANDMASK_SLIVER_MAP_VIEW = {
 export const LANDMASK_SLIVER_VERTEX_INDEX = 1;
 export const LANDMASK_SLIVER_VERTEX_DRAG_METERS: [number, number] = [1800, -900];
 
-/** Screen-pixel drag at zoom ~9 calibrated to LANDMASK_SLIVER_VERTEX_DRAG_METERS toward water. */
+/**
+ * Screen-pixel drag at `LANDMASK_SLIVER_MAP_VIEW.zoom` (~9), calibrated to
+ * `LANDMASK_SLIVER_VERTEX_DRAG_METERS` toward open water for this fixture.
+ */
 export const LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET: [number, number] = [140, 70];
