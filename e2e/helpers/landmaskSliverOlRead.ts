@@ -4,8 +4,7 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
 import {
-  evaluateLandmaskSliverOlDragPoints,
-  evaluateLandmaskSliverOlRing,
+  evaluateLandmaskSliverOl,
   type LandmaskSliverVertexDragPoints,
 } from './landmaskSliverOlPageFn';
 
@@ -16,26 +15,37 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   featureId: LANDMASK_SLIVER_FEATURE_ID,
 } as const;
 
-/**
- * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).
- * The fixture seeds one tornado polygon; when trim yields MultiPolygon we target the largest piece's outer ring.
- */
-export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
-  page.evaluate(evaluateLandmaskSliverOlRing, LANDMASK_SLIVER_OL_MATCH_ARGS);
+const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints => {
+  if (!value || typeof value !== 'object') return false;
+  return 'start' in value && 'end' in value;
+};
+
+const isCoordinateRing = (value: unknown): value is number[][] =>
+  Array.isArray(value)
+  && (value.length === 0 || Array.isArray(value[0]));
 
 /**
- * Reads the seeded tornado vertex and converts it to screen drag points in one browser round-trip
- * so the ring and pixel coordinates cannot drift between polls.
+ * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).
+ */
+export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> => {
+  const result = await page.evaluate(evaluateLandmaskSliverOl, LANDMASK_SLIVER_OL_MATCH_ARGS);
+  return isCoordinateRing(result) ? result : null;
+};
+
+/**
+ * Reads the seeded tornado vertex and converts it to screen drag points in one browser round-trip.
  */
 export const readLandmaskSliverVertexDragPoints = async (
   page: Page,
   vertexIndex: number,
   pixelDx: number,
   pixelDy: number,
-): Promise<LandmaskSliverVertexDragPoints | null> =>
-  page.evaluate(evaluateLandmaskSliverOlDragPoints, {
+): Promise<LandmaskSliverVertexDragPoints | null> => {
+  const result = await page.evaluate(evaluateLandmaskSliverOl, {
     ...LANDMASK_SLIVER_OL_MATCH_ARGS,
     vertexIndex,
     pixelDx,
     pixelDy,
   });
+  return isDragPoints(result) ? result : null;
+};
