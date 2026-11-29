@@ -56,12 +56,18 @@ const ringSignedArea = (ring: number[][]): number => {
   return area / 2;
 };
 
+const ringHasMinAreaVertices = (ring: number[][]): boolean =>
+  ring.length >= RING_MIN_POSITIONS && ring.every(
+    (pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]),
+  );
+
 /** Matches OpenLayers helper: drag/read the piece with the largest outer ring after land-mask trim. */
 export const pickLargestRing = (rings: number[][][]): number[][] | null => {
-  if (rings.length === 0) return null;
-  return rings.reduce<number[][]>(
+  const candidates = rings.filter(ringHasMinAreaVertices);
+  if (candidates.length === 0) return null;
+  return candidates.reduce<number[][]>(
     (largest, ring) => (Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest),
-    rings[0],
+    candidates[0],
   );
 };
 

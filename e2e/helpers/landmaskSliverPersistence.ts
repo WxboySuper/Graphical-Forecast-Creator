@@ -21,7 +21,13 @@ export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
 );
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
-  const raw = await page.evaluate((storageKey) => localStorage.getItem(storageKey), LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
+  const raw = await page.evaluate((storageKey) => {
+    try {
+      return localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  }, LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
   return parsePersistedTornadoAutosave(raw);
 };
 

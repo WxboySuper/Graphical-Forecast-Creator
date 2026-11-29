@@ -127,16 +127,17 @@ export function evaluateLandmaskSliverOl(
   const rect = target.getBoundingClientRect();
   const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
   const endPoint = { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy };
-  const inViewport = (point: { x: number; y: number }) =>
-    point.x >= 0
-    && point.y >= 0
-    && point.x <= window.innerWidth
-    && point.y <= window.innerHeight;
+  const inMapRect = (point: { x: number; y: number }) =>
+    point.x >= rect.left
+    && point.y >= rect.top
+    && point.x <= rect.right
+    && point.y <= rect.bottom;
 
-  if (!inViewport(startPoint) || !inViewport(endPoint)) {
-    const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
-    dragErrorWindow.__gfcE2eLastDragError = 'drag-points-out-of-viewport';
+  const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
+  if (!inMapRect(startPoint) || !inMapRect(endPoint)) {
+    dragErrorWindow.__gfcE2eLastDragError = 'drag-points-out-of-map';
     return null;
   }
+  delete dragErrorWindow.__gfcE2eLastDragError;
   return { start: startPoint, end: endPoint };
 }

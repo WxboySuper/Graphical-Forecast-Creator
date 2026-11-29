@@ -4,6 +4,10 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
 import {
+  MIN_RING_POSITIONS,
+  RING_COORDINATE_EPSILON,
+} from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import {
   evaluateLandmaskSliverOl,
   type LandmaskSliverVertexDragPoints,
 } from './landmaskSliverOlPageFn';
@@ -40,9 +44,22 @@ const isFiniteCoordinate = (pt: unknown): pt is number[] =>
   && Number.isFinite(pt[0])
   && Number.isFinite(pt[1]);
 
+const ringIsClosedWithinEpsilon = (ring: number[][]): boolean => {
+  if (ring.length < MIN_RING_POSITIONS) return false;
+  const [fx, fy] = ring[0];
+  const [lx, ly] = ring[ring.length - 1];
+  return (
+    Math.abs(fx - lx) <= RING_COORDINATE_EPSILON
+    && Math.abs(fy - ly) <= RING_COORDINATE_EPSILON
+  );
+};
+
 // @codescene(disable:"Complex Conditional")
 const isCoordinateRing = (value: unknown): value is number[][] =>
-  Array.isArray(value) && value.length > 0 && value.every(isFiniteCoordinate);
+  Array.isArray(value)
+  && value.length >= MIN_RING_POSITIONS
+  && value.every(isFiniteCoordinate)
+  && ringIsClosedWithinEpsilon(value);
 
 /**
  * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).

@@ -7,6 +7,7 @@ import {
   assertValidPersistedOutlook,
   dragLandmaskSliverVertex,
   installLandmaskSliverObservers,
+  teardownLandmaskSliverObservers,
   openSevereForecastWithLandMaskTrim,
   readLandmaskObservers,
   readTornadoOuterRing,
@@ -15,6 +16,10 @@ import {
 } from './helpers/landmaskSliverMap';
 
 test.describe('land-mask sliver modify regression', () => {
+  test.afterEach(async ({ page }) => {
+    await teardownLandmaskSliverObservers(page).catch(() => undefined);
+  });
+
   test('coastal vertex edit with auto-trim persists geometry without invalid polygon errors', async ({ page }) => {
     test.setTimeout(120_000);
 

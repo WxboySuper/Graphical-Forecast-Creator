@@ -1,7 +1,7 @@
 import type { MultiPolygon, Polygon, Position } from 'geojson';
 
 export const MIN_RING_POSITIONS = 4;
-const RING_COORDINATE_EPSILON = 1e-9;
+export const RING_COORDINATE_EPSILON = 1e-9;
 
 const isFiniteLonLat = (position: Position): boolean =>
   Array.isArray(position)

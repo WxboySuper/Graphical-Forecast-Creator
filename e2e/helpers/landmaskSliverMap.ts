@@ -7,7 +7,7 @@ export {
   readTornadoOuterRing,
 } from './landmaskSliverPersistence';
 export { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
-export { installLandmaskSliverObservers } from './landmaskSliverObservers';
+export { installLandmaskSliverObservers, teardownLandmaskSliverObservers } from './landmaskSliverObservers';
 export { seedLandmaskSliverForecast } from './landmaskSliverSeed';
 export { dragLandmaskSliverVertex } from './landmaskSliverDrag';
 

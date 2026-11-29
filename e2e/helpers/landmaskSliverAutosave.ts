@@ -91,7 +91,7 @@ const requireTornadoBuckets = (day: ReturnType<typeof requireDayOne>) => {
 const requireTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature[] => {
   const buckets = requireTornadoBuckets(requireDayOne(requireWrappedForecast(parsed)));
   const bucket = buckets.find(
-    (entry) => Array.isArray(entry) && entry[0] === LANDMASK_SLIVER_PROBABILITY,
+    (entry) => Array.isArray(entry) && entry.length >= 2 && entry[0] === LANDMASK_SLIVER_PROBABILITY,
   );
   if (!bucket) {
     throw new LandmaskSliverAutosaveParseError(`Persisted tornado data is missing ${LANDMASK_SLIVER_PROBABILITY} bucket`);
@@ -125,7 +125,10 @@ const snapshotFromFeatures = (features: TornadoFeature[]): TornadoAutosaveSnapsh
 };
 
 export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosaveSnapshot => {
-  if (!raw) return emptySnapshot();
+  if (raw === null) return emptySnapshot();
+  if (raw === '') {
+    throw new LandmaskSliverAutosaveParseError('Persisted autosave is empty');
+  }
   return snapshotFromFeatures(requireTornadoFeatures(parseRecord(raw)));
 };
 
