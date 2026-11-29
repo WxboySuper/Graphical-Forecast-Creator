@@ -49,14 +49,12 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   }
 
   const { start, end } = resolvedDragPoints;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
   try {
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 20 });
-    await page.mouse.up();
-  } catch (error) {
+  } finally {
     await page.mouse.up().catch(() => undefined);
-    throw error;
   }
   await page.getByRole('button', { name: 'Tor', exact: true }).click();
 };

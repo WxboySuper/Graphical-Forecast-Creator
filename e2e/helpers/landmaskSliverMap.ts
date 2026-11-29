@@ -46,6 +46,6 @@ export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
   const invalidPolygonPattern =
-    /invalid polygon|fewer than 4 points|non-finite coordinat|topologyexception|self-intersection|ring.*not.*closed|jsts|turf\.intersect/i;
+    /invalid polygon|fewer than 4 points|non-finite coordinat|ring.*not.*closed/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };

@@ -84,6 +84,7 @@ export function evaluateLandmaskSliverOl(
     return area / 2;
   };
 
+  // Keep in sync with landmaskSliverRingCandidate.ts + landmaskSliverRingArea.ts (evaluate cannot import them).
   const RING_MIN = 4;
   const RING_EPS = 1e-9;
   const finiteRingPt = (pt: unknown): boolean =>
