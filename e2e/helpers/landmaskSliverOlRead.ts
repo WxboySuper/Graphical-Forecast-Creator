@@ -27,12 +27,12 @@ const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints =
   return isScreenPoint(points.start) && isScreenPoint(points.end);
 };
 
+// @codescene(disable:"Complex Conditional")
 const isCoordinateRing = (value: unknown): value is number[][] => {
-  if (!Array.isArray(value) || value.length === 0 || !Array.isArray(value[0])) {
-    return false;
-  }
+  if (!Array.isArray(value) || value.length === 0) return false;
   const first = value[0];
-  return first.length >= 2 && Number.isFinite(first[0]) && Number.isFinite(first[1]);
+  if (!Array.isArray(first) || first.length < 2) return false;
+  return Number.isFinite(first[0]) && Number.isFinite(first[1]);
 };
 
 /**
