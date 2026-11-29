@@ -3,12 +3,15 @@ export type LandmaskSliverVertexDragPoints = {
   end: { x: number; y: number };
 };
 
-export type LandmaskSliverOlPageArgs = {
+export type LandmaskSliverOlMatchArgs = {
   probability: string;
   featureId: string;
-  vertexIndex?: number;
-  pixelDx?: number;
-  pixelDy?: number;
+};
+
+export type LandmaskSliverOlDragArgs = LandmaskSliverOlMatchArgs & {
+  vertexIndex: number;
+  pixelDx: number;
+  pixelDy: number;
 };
 
 type E2eForecastMap = {
@@ -30,13 +33,7 @@ type E2eForecastMap = {
   };
 };
 
-/**
- * Single browser-side implementation for seeded tornado ring reads (used via `page.evaluate`).
- */
-// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional")
-export function evaluateLandmaskSliverOlRead(
-  args: LandmaskSliverOlPageArgs,
-): number[][] | LandmaskSliverVertexDragPoints | null {
+const findSeededTornadoOuterRing = (probability: string, featureId: string): number[][] | null => {
   type OlGeometry = {
     getType?: () => string;
     getCoordinates?: () => number[][][] | number[][][][];
@@ -74,36 +71,46 @@ export function evaluateLandmaskSliverOlRead(
 
   const isSeededTornado = (feature: OlFeature): boolean => {
     if (feature.get?.('outlookType') !== 'tornado') return false;
-    if (feature.get?.('probability') !== args.probability) return false;
+    if (feature.get?.('probability') !== probability) return false;
     const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-    return id === args.featureId;
+    return id === featureId;
   };
 
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
   if (!map) return null;
 
-  let ring: number[][] | undefined;
   for (const layer of map.getLayers().getArray()) {
     const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
     for (const feature of features) {
       if (!isSeededTornado(feature)) continue;
-      ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
-      if (ring?.length) break;
+      const ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
+      if (ring?.length) return ring;
     }
-    if (ring?.length) break;
   }
-  if (!ring?.length) return null;
+  return null;
+};
+
+// @codescene(disable:"Complex Method")
+export function evaluateLandmaskSliverOlRing(args: LandmaskSliverOlMatchArgs): number[][] | null {
+  return findSeededTornadoOuterRing(args.probability, args.featureId);
+}
+
+// @codescene(disable:"Complex Method", disable:"Complex Conditional")
+export function evaluateLandmaskSliverOlDragPoints(
+  args: LandmaskSliverOlDragArgs,
+): LandmaskSliverVertexDragPoints | null {
+  const ring = findSeededTornadoOuterRing(args.probability, args.featureId);
+  if (!ring) return null;
 
   const { vertexIndex, pixelDx, pixelDy } = args;
-  if (vertexIndex === undefined || pixelDx === undefined || pixelDy === undefined) {
-    return ring;
-  }
-
   if (vertexIndex < 0 || ring.length <= vertexIndex) return null;
 
   const vertex = ring[vertexIndex];
   if (!vertex || vertex.length < 2) return null;
   if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) return null;
+
+  const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
+  if (!map) return null;
 
   const pixel = map.getPixelFromCoordinate([vertex[0], vertex[1]]);
   if (!pixel || pixel.length < 2) return null;

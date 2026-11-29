@@ -4,7 +4,8 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
 import {
-  evaluateLandmaskSliverOlRead,
+  evaluateLandmaskSliverOlDragPoints,
+  evaluateLandmaskSliverOlRing,
   type LandmaskSliverVertexDragPoints,
 } from './landmaskSliverOlPageFn';
 
@@ -20,7 +21,7 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
  * The fixture seeds one tornado polygon; when trim yields MultiPolygon we target the largest piece's outer ring.
  */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
-  page.evaluate(evaluateLandmaskSliverOlRead, LANDMASK_SLIVER_OL_MATCH_ARGS) as Promise<number[][] | null>;
+  page.evaluate(evaluateLandmaskSliverOlRing, LANDMASK_SLIVER_OL_MATCH_ARGS);
 
 /**
  * Reads the seeded tornado vertex and converts it to screen drag points in one browser round-trip
@@ -32,9 +33,9 @@ export const readLandmaskSliverVertexDragPoints = async (
   pixelDx: number,
   pixelDy: number,
 ): Promise<LandmaskSliverVertexDragPoints | null> =>
-  page.evaluate(evaluateLandmaskSliverOlRead, {
+  page.evaluate(evaluateLandmaskSliverOlDragPoints, {
     ...LANDMASK_SLIVER_OL_MATCH_ARGS,
     vertexIndex,
     pixelDx,
     pixelDy,
-  }) as Promise<LandmaskSliverVertexDragPoints | null>;
+  });

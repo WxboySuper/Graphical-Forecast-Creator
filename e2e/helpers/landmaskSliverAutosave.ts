@@ -52,7 +52,7 @@ const parseRecord = (raw: string): Record<string, unknown> => {
 
 type TornadoFeature = { geometry?: OutlookGeometry; id?: string | number };
 
-const LANDMASK_SLIVER_DAY = '1';
+const LANDMASK_SLIVER_DAY = 1 as const;
 
 const requireWrappedForecast = (parsed: Record<string, unknown>) => {
   try {
