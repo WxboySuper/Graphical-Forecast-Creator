@@ -3,7 +3,6 @@ import { expect } from '@playwright/test';
 import {
   LANDMASK_SLIVER_MAP_VIEW,
   LANDMASK_SLIVER_SEED_RING,
-  LANDMASK_SLIVER_VERTEX_DRAG_METERS,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
 
