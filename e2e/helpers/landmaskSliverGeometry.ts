@@ -1,5 +1,16 @@
 export const RING_MIN_POSITIONS = 4;
 
+const ringHasMinStructure = (ring: unknown): ring is number[][] => {
+  if (!Array.isArray(ring) || ring.length < RING_MIN_POSITIONS) return false;
+  return ring.every(
+    (position) =>
+      Array.isArray(position) &&
+      position.length >= 2 &&
+      Number.isFinite(position[0]) &&
+      Number.isFinite(position[1]),
+  );
+};
+
 export const extractRingsFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,
 ): number[][][] => {
@@ -7,7 +18,7 @@ export const extractRingsFromOutlookGeometry = (
   if (geometry.type === 'Polygon') {
     const polygon = geometry.coordinates as number[][][];
     if (!Array.isArray(polygon)) return [];
-    return polygon.filter((ring) => Array.isArray(ring) && ring.length > 0);
+    return polygon.filter(ringHasMinStructure);
   }
   if (geometry.type === 'MultiPolygon') {
     const multi = geometry.coordinates;
@@ -16,7 +27,7 @@ export const extractRingsFromOutlookGeometry = (
     for (const polygon of multi) {
       if (!Array.isArray(polygon)) continue;
       for (const ring of polygon) {
-        if (Array.isArray(ring) && ring.length > 0) rings.push(ring);
+        if (ringHasMinStructure(ring)) rings.push(ring);
       }
     }
     return rings;
