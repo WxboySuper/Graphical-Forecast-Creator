@@ -20,9 +20,12 @@ const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void =>
   }
 };
 
+/** Fixed so the seeded autosave does not drift with wall-clock rollover. */
+const LANDMASK_SLIVER_SEED_ISO = '2026-01-15T12:00:00.000Z';
+
 const buildSeededForecast = () => {
   assertSeedRingIsClosed(LANDMASK_SLIVER_SEED_RING);
-  const today = new Date().toISOString();
+  const today = LANDMASK_SLIVER_SEED_ISO;
   const forecast = {
     version: '1.0.0',
     type: 'forecast-cycle' as const,

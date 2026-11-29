@@ -99,7 +99,7 @@ export function evaluateLandmaskSliverOlRead(
     return ring;
   }
 
-  if (ring.length <= vertexIndex) return null;
+  if (vertexIndex < 0 || ring.length <= vertexIndex) return null;
 
   const vertex = ring[vertexIndex];
   if (!vertex || vertex.length < 2) return null;
