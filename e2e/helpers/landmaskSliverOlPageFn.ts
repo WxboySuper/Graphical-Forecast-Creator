@@ -86,13 +86,18 @@ export function evaluateLandmaskSliverOl(
     return area / 2;
   };
 
+  // Keep in sync with dropDegenerateClipRings (MIN_RING_POSITIONS, RING_COORDINATE_EPSILON, ringHasMinDistinctVertices).
   const RING_MIN = args.ringMinPositions ?? 4;
   const RING_EPS = args.ringEpsilon ?? 1e-9;
   const finiteRingPt = (pt: unknown): boolean =>
     Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
   const ringClosed = (ring: number[][]): boolean => {
-    const [fx, fy] = ring[0];
-    const [lx, ly] = ring[ring.length - 1];
+    if (!Array.isArray(ring) || ring.length === 0) return false;
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (!finiteRingPt(first) || !finiteRingPt(last)) return false;
+    const [fx, fy] = first;
+    const [lx, ly] = last;
     return Math.abs(fx - lx) <= RING_EPS && Math.abs(fy - ly) <= RING_EPS;
   };
   const hasMinDistinctVertices = (ring: number[][]): boolean => {

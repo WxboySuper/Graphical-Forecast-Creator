@@ -16,8 +16,11 @@ const isFiniteCoord = (pt: unknown): pt is [number, number] =>
 
 export const ringIsClosedWithinEpsilon = (ring: number[][]): boolean => {
   if (ring.length < MIN_RING_POSITIONS) return false;
-  const [fx, fy] = ring[0];
-  const [lx, ly] = ring[ring.length - 1];
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (!isFiniteCoord(first) || !isFiniteCoord(last)) return false;
+  const [fx, fy] = first;
+  const [lx, ly] = last;
   return (
     Math.abs(fx - lx) <= RING_COORDINATE_EPSILON
     && Math.abs(fy - ly) <= RING_COORDINATE_EPSILON
