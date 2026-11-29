@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method")
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { MultiPolygon, Polygon } from 'geojson';
@@ -33,7 +34,6 @@ const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
   }
 };
 
-// @codescene(disable:"Complex Method")
 const readPersistedTornadoAutosaveSnapshot = async (page: Page): Promise<TornadoAutosaveSnapshot> =>
   page.evaluate(
     ({ storageKey, probability, featureId }) => {
