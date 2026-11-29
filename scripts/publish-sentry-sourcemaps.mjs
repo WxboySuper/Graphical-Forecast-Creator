@@ -20,10 +20,6 @@ const fail = (message) => {
 };
 
 const main = async () => {
-  if (!existsSync(BUILD_DIR)) {
-    fail(`Build output directory not found: ${BUILD_DIR}`);
-  }
-
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'));
   const release = buildReleaseName(pkg);
   const { configured, missing } = evaluateSentryConfig(process.env);
@@ -33,6 +29,10 @@ const main = async () => {
       `Sentry publication not configured (missing ${missing.join(', ')}); skipping upload.`
     );
     process.exit(0);
+  }
+
+  if (!existsSync(BUILD_DIR)) {
+    fail(`Build output directory not found: ${BUILD_DIR}`);
   }
 
   const alignment = verifyLocalDebugIdAlignment(BUILD_DIR);
