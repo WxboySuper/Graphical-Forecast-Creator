@@ -1,4 +1,5 @@
 import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { isLandmaskSliverOuterRingCandidate } from './landmaskSliverRingCandidate';
 import { safeRingSignedArea } from './landmaskSliverRingArea';
 
 export const RING_MIN_POSITIONS = MIN_RING_POSITIONS;
@@ -47,14 +48,9 @@ export const extractRingsFromOutlookGeometry = (
   return [];
 };
 
-const ringHasMinAreaVertices = (ring: number[][]): boolean =>
-  ring.length >= RING_MIN_POSITIONS && ring.every(
-    (pt) => Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]),
-  );
-
 /** Matches OpenLayers helper: drag/read the piece with the largest outer ring after land-mask trim. */
 export const pickLargestRing = (rings: number[][][]): number[][] | null => {
-  const candidates = rings.filter(ringHasMinAreaVertices);
+  const candidates = rings.filter(isLandmaskSliverOuterRingCandidate);
   if (candidates.length === 0) return null;
   return candidates.reduce<number[][]>(
     (largest, ring) => (Math.abs(safeRingSignedArea(ring)) > Math.abs(safeRingSignedArea(largest)) ? ring : largest),

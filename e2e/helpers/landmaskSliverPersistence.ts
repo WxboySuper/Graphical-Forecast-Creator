@@ -8,9 +8,9 @@ import {
 import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
 import {
   geometryIsValidOutlook,
-  LandmaskSliverAutosaveParseError,
   parsePersistedTornadoAutosave,
 } from './landmaskSliverAutosave';
+import type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
 
 /** Same uid as `createLocalTestUser('premium')`; kept in sync by `useAutoSave.test.tsx`. */
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
@@ -31,8 +31,6 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   return parsePersistedTornadoAutosave(raw);
 };
 
-type OutlookGeometry = ReturnType<typeof parsePersistedTornadoAutosave>['geometries'][number];
-
 export const readPersistedTornadoGeometries = async (page: Page): Promise<OutlookGeometry[]> =>
   (await readPersistedTornadoAutosaveSnapshot(page)).geometries;
 
@@ -51,7 +49,7 @@ export const readTornadoOuterRing = async (page: Page): Promise<number[][] | nul
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
-  let snapshot = await readPersistedTornadoAutosaveSnapshot(page);
+  let snapshot: TornadoAutosaveSnapshot | null = null;
   await expect.poll(async () => {
     try {
       snapshot = await readPersistedTornadoAutosaveSnapshot(page);
@@ -65,12 +63,11 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
           }
         })
       );
-    } catch (error) {
-      if (error instanceof LandmaskSliverAutosaveParseError) throw error;
+    } catch {
       return false;
     }
   }, { timeout: 15_000 }).toBe(true);
-  const { geometries } = snapshot;
+  const { geometries } = snapshot!;
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {
     expect(geometryIsValidOutlook(geometry)).toBe(true);

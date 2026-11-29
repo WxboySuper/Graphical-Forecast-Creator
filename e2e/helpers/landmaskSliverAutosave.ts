@@ -28,11 +28,21 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
   return tornadoSnapshotFromPersistedRaw(raw);
 };
 
+const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] =>
+  Array.isArray(coordinates) && coordinates.every((ring) => Array.isArray(ring));
+
+const isMultiPolygonCoordinates = (coordinates: unknown): coordinates is MultiPolygon['coordinates'] =>
+  Array.isArray(coordinates) && coordinates.every((polygon) => Array.isArray(polygon));
+
 export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
   if (!geometry.type || !Array.isArray(geometry.coordinates)) return false;
   try {
-    if (geometry.type === 'Polygon') return isValidGeometry(geometry as Polygon);
-    if (geometry.type === 'MultiPolygon') return isValidGeometry(geometry as MultiPolygon);
+    if (geometry.type === 'Polygon' && isPolygonCoordinates(geometry.coordinates)) {
+      return isValidGeometry({ type: 'Polygon', coordinates: geometry.coordinates });
+    }
+    if (geometry.type === 'MultiPolygon' && isMultiPolygonCoordinates(geometry.coordinates)) {
+      return isValidGeometry({ type: 'MultiPolygon', coordinates: geometry.coordinates });
+    }
   } catch {
     return false;
   }

@@ -1,0 +1,26 @@
+import {
+  MIN_RING_POSITIONS,
+  RING_COORDINATE_EPSILON,
+} from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+
+const isFiniteCoord = (pt: unknown): pt is [number, number] =>
+  Array.isArray(pt)
+  && pt.length >= 2
+  && Number.isFinite(pt[0])
+  && Number.isFinite(pt[1]);
+
+export const ringIsClosedWithinEpsilon = (ring: number[][]): boolean => {
+  if (ring.length < MIN_RING_POSITIONS) return false;
+  const [fx, fy] = ring[0];
+  const [lx, ly] = ring[ring.length - 1];
+  return (
+    Math.abs(fx - lx) <= RING_COORDINATE_EPSILON
+    && Math.abs(fy - ly) <= RING_COORDINATE_EPSILON
+  );
+};
+
+/** Matches production clip semantics for outer-ring selection in land-mask sliver e2e. */
+export const isLandmaskSliverOuterRingCandidate = (ring: number[][]): boolean =>
+  ring.length >= MIN_RING_POSITIONS
+  && ring.every(isFiniteCoord)
+  && ringIsClosedWithinEpsilon(ring);
