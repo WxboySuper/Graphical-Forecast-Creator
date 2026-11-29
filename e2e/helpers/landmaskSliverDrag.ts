@@ -14,26 +14,30 @@ const isFiniteMercatorVertex = (value: unknown): value is number[] =>
   && Number.isFinite(value[0])
   && Number.isFinite(value[1]);
 
+type DragMercatorPixels = {
+  mercatorX: number;
+  mercatorY: number;
+  pixelDx: number;
+  pixelDy: number;
+};
+
+// @codescene(disable:"Complex Conditional")
 const computeDragPoints = (
   page: Page,
-  mercatorX: number,
-  mercatorY: number,
-  pixelDx: number,
-  pixelDy: number,
+  drag: DragMercatorPixels,
 ): Promise<DragPoints | null> =>
   page.evaluate(
     ({ x, y, pixelDx: dx, pixelDy: dy }) => {
       const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
       if (!map) return null;
       const pixel = map.getPixelFromCoordinate([x, y]);
-      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-        return null;
-      }
+      if (!pixel || pixel.length < 2) return null;
+      if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) return null;
       const rect = map.getTargetElement().getBoundingClientRect();
       const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
       return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
     },
-    { x: mercatorX, y: mercatorY, pixelDx, pixelDy },
+    { x: drag.mercatorX, y: drag.mercatorY, pixelDx: drag.pixelDx, pixelDy: drag.pixelDy },
   );
 
 // @codescene(disable:"Large Method", disable:"Complex Method", disable:"Complex Conditional")
@@ -61,7 +65,12 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   let dragPoints!: DragPoints;
   await expect
     .poll(async () => {
-      const next = await computeDragPoints(page, vertex[0], vertex[1], pixelDx, pixelDy);
+      const next = await computeDragPoints(page, {
+        mercatorX: vertex[0],
+        mercatorY: vertex[1],
+        pixelDx,
+        pixelDy,
+      });
       if (next) dragPoints = next;
       return next;
     }, { timeout: 15_000 })
