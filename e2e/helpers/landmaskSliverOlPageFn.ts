@@ -47,19 +47,22 @@ export function evaluateLandmaskSliverOlRead(
     getGeometry?: () => OlGeometry | undefined;
   };
 
+  const polygonOuterRings = (coordinates: number[][][]): number[][][] => {
+    const outer = coordinates[0];
+    return outer ? [outer] : [];
+  };
+
+  const multiPolygonOuterRings = (coordinates: number[][][][]): number[][][] =>
+    coordinates
+      .map((polygon) => polygon[0])
+      .filter((ring): ring is number[][] => Boolean(ring?.length));
+
   const outerRings = (geometry: OlGeometry | undefined): number[][][] => {
     const geomType = geometry?.getType?.();
     const coordinates = geometry?.getCoordinates?.();
     if (!coordinates) return [];
-    if (geomType === 'Polygon') {
-      const outer = (coordinates as number[][][])[0];
-      return outer ? [outer] : [];
-    }
-    if (geomType === 'MultiPolygon') {
-      return (coordinates as number[][][][])
-        .map((polygon) => polygon[0])
-        .filter((ring): ring is number[][] => Boolean(ring?.length));
-    }
+    if (geomType === 'Polygon') return polygonOuterRings(coordinates as number[][][]);
+    if (geomType === 'MultiPolygon') return multiPolygonOuterRings(coordinates as number[][][][]);
     return [];
   };
 
