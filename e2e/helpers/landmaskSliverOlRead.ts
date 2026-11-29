@@ -18,7 +18,12 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {
   if (!value || typeof value !== 'object') return false;
   const point = value as { x?: unknown; y?: unknown };
-  return Number.isFinite(point.x) && Number.isFinite(point.y);
+  return (
+    typeof point.x === 'number'
+    && typeof point.y === 'number'
+    && Number.isFinite(point.x)
+    && Number.isFinite(point.y)
+  );
 };
 
 const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints => {
@@ -32,7 +37,12 @@ const isCoordinateRing = (value: unknown): value is number[][] => {
   if (!Array.isArray(value) || value.length === 0) return false;
   const first = value[0];
   if (!Array.isArray(first) || first.length < 2) return false;
-  return Number.isFinite(first[0]) && Number.isFinite(first[1]);
+  return (
+    typeof first[0] === 'number'
+    && typeof first[1] === 'number'
+    && Number.isFinite(first[0])
+    && Number.isFinite(first[1])
+  );
 };
 
 /**
