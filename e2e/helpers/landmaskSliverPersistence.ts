@@ -18,22 +18,28 @@ export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookG
     ({ storageKey, probability, featureId }) => {
       const raw = localStorage.getItem(storageKey);
       if (!raw) return null;
+
       let parsed: Record<string, unknown>;
       try {
         parsed = JSON.parse(raw) as Record<string, unknown>;
       } catch {
         return null;
       }
+
       const nested = parsed.forecast as Record<string, unknown> | undefined;
       const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as {
         days?: Record<string, { data?: { tornado?: [string, { geometry?: OutlookGeometry; id?: string }[]][] } }>;
-      } | null;
-      const day = forecastCycle?.days?.['1'];
-      const tornadoBucket = day?.data?.tornado?.find(([bucketProbability]) => bucketProbability === probability);
-      const features = tornadoBucket?.[1];
+      } | undefined;
+
+      const tornadoBuckets = forecastCycle?.days?.['1']?.data?.tornado;
+      if (!Array.isArray(tornadoBuckets)) return null;
+
+      const bucket = tornadoBuckets.find(([bucketProbability]) => bucketProbability === probability);
+      const features = bucket?.[1];
       if (!Array.isArray(features) || features.length === 0) return null;
-      const seeded = features.find((feature) => feature?.id === featureId) ?? features[0];
-      return seeded?.geometry ?? null;
+
+      const match = features.find((feature) => feature?.id === featureId) ?? features[0];
+      return match?.geometry ?? null;
     },
     {
       storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY,

@@ -51,35 +51,38 @@ describe('dropDegenerateClipRings', () => {
     expect(geometryHasOnlyValidRings(sanitized as Polygon)).toBe(true);
   });
 
-  test('rejects rings with non-finite coordinates', () => {
-    const geometry: Polygon = {
-      type: 'Polygon',
-      coordinates: [
-        [
-          [Number.NaN, 35],
-          [-96, 35],
-          [-96, 36],
-          [-97, 36],
-          [Number.NaN, 35],
-        ],
-      ],
-    };
-    expect(dropDegenerateClipRings(geometry)).toBeNull();
-  });
-
-  test('returns null when every piece is degenerate', () => {
-    const geometry: MultiPolygon = {
-      type: 'MultiPolygon',
-      coordinates: [
-        [
+  test.each([
+    {
+      name: 'non-finite coordinates on outer ring',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
           [
-            [-90, 28],
-            [-89.9, 28],
-            [-90, 28],
+            [Number.NaN, 35],
+            [-96, 35],
+            [-96, 36],
+            [-97, 36],
+            [Number.NaN, 35],
           ],
         ],
-      ],
-    };
+      } satisfies Polygon,
+    },
+    {
+      name: 'degenerate-only MultiPolygon',
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [-90, 28],
+              [-89.9, 28],
+              [-90, 28],
+            ],
+          ],
+        ],
+      } satisfies MultiPolygon,
+    },
+  ])('returns null when $name', ({ geometry }) => {
     expect(dropDegenerateClipRings(geometry)).toBeNull();
   });
 });

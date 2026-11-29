@@ -1,0 +1,43 @@
+import type { Page } from '@playwright/test';
+import {
+  LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
+  LANDMASK_SLIVER_VERTEX_INDEX,
+} from '../fixtures/landmaskSliverOutlook';
+import type { E2eForecastMap } from './e2eForecastMap';
+import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
+
+export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Pan map' }).click();
+
+  const mapRing = await readTornadoRingFromOpenLayers(page);
+  if (!mapRing) throw new Error('Map ring missing');
+  const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
+  if (!vertex) throw new Error('Map ring vertex missing');
+
+  const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
+
+  const { start, end } = await page.evaluate(
+    ({ mercatorX: x, mercatorY: y, pixelDx: dx, pixelDy: dy }) => {
+      const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
+      if (!map) throw new Error('E2e map finder not installed');
+      const pixel = map.getPixelFromCoordinate([x, y]);
+      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+        throw new Error('Vertex is off-screen');
+      }
+      const rect = map.getTargetElement().getBoundingClientRect();
+      const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
+      return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
+    },
+    {
+      mercatorX: vertex[0],
+      mercatorY: vertex[1],
+      pixelDx,
+      pixelDy,
+    },
+  );
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 20 });
+  await page.mouse.up();
+};
