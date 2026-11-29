@@ -4,9 +4,8 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
 import {
-  isLandmaskSliverOuterRingCandidate,
-  LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
-  LANDMASK_SLIVER_E2E_RING_EPS,
+  isLandmaskSliverOpenLayersOuterRingCandidate,
+  LANDMASK_SLIVER_E2E_OL_RING_EPS,
   LANDMASK_SLIVER_E2E_RING_MIN,
 } from './landmaskSliverRingCandidate';
 import {
@@ -20,8 +19,8 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   probability: LANDMASK_SLIVER_PROBABILITY,
   featureId: LANDMASK_SLIVER_FEATURE_ID,
   ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
-  ringEpsilon: LANDMASK_SLIVER_E2E_RING_EPS,
-  ringDistinctVertexEpsilon: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
+  ringEpsilon: LANDMASK_SLIVER_E2E_OL_RING_EPS,
+  ringDistinctVertexEpsilon: LANDMASK_SLIVER_E2E_OL_RING_EPS,
 } as const;
 
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {
@@ -42,7 +41,7 @@ const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints =
 };
 
 const isCoordinateRing = (value: unknown): value is number[][] =>
-  Array.isArray(value) && isLandmaskSliverOuterRingCandidate(value);
+  Array.isArray(value) && isLandmaskSliverOpenLayersOuterRingCandidate(value);
 
 /**
  * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).

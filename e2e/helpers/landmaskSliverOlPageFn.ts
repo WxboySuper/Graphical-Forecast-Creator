@@ -110,7 +110,7 @@ export function evaluateLandmaskSliverOl(
     }
     return keys.size >= 3;
   };
-  // Keep in sync with isLandmaskSliverOuterRingCandidate (Node); distinct vertices use meter epsilon in OL.
+  // Keep in sync with isLandmaskSliverOpenLayersOuterRingCandidate (Node).
   const isOuterRingCandidate = (ring: number[][]): boolean =>
     Array.isArray(ring)
     && ring.length >= RING_MIN
