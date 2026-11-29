@@ -103,20 +103,20 @@ const requireTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature
   return features;
 };
 
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity")
+const requireOutlookGeometry = (geometry: unknown, index: number): OutlookGeometry => {
+  if (!isOutlookGeometry(geometry)) {
+    throw new LandmaskSliverAutosaveParseError(
+      `Persisted tornado feature ${index} has invalid or missing geometry`,
+    );
+  }
+  return geometry;
+};
+
 const snapshotFromFeatures = (features: TornadoFeature[]): TornadoAutosaveSnapshot => {
   if (features.length === 0) {
     throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket has no features');
   }
-  const geometries = features.map((feature, index) => {
-    const geometry = feature?.geometry;
-    if (!isOutlookGeometry(geometry)) {
-      throw new LandmaskSliverAutosaveParseError(
-        `Persisted tornado feature ${index} has invalid or missing geometry`,
-      );
-    }
-    return geometry;
-  });
+  const geometries = features.map((feature, index) => requireOutlookGeometry(feature?.geometry, index));
   const primary = features.find((feature) => feature?.id === LANDMASK_SLIVER_FEATURE_ID)?.geometry;
   if (!isOutlookGeometry(primary)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID}`);
