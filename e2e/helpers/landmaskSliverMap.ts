@@ -105,11 +105,47 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
-      const map = (window as unknown as { __gfcForecastMap?: ReturnType<NonNullable<typeof globalWindow.__gfcE2eFindForecastMap>> }).__gfcForecastMap;
-      if (!map) {
-        throw new Error('window.__gfcForecastMap is unavailable; Severe forecast map did not mount');
+      const exposed = (window as unknown as { __gfcForecastMap?: ReturnType<NonNullable<typeof globalWindow.__gfcE2eFindForecastMap>> }).__gfcForecastMap;
+      if (exposed) return exposed;
+      const target =
+        document.querySelector('[data-testid="forecast-map"] > div') ??
+        document.querySelector('.map-container > div');
+      const fiberKey = target && Object.keys(target).find((key) => key.startsWith('__reactFiber'));
+      const fiber = fiberKey ? (target as unknown as Record<string, unknown>)[fiberKey] : null;
+      if (!fiber || typeof fiber !== 'object') {
+        throw new Error('OpenLayers map target fiber missing');
       }
-      return map;
+      type FiberNode = {
+        child?: FiberNode;
+        sibling?: FiberNode;
+        return?: FiberNode;
+        memoizedState?: unknown;
+      };
+      const isForecastMap = (candidate: unknown): candidate is ReturnType<NonNullable<WindowWithE2eLandmask['__gfcE2eFindForecastMap']>> =>
+        Boolean(
+          candidate &&
+            typeof candidate === 'object' &&
+            'getPixelFromCoordinate' in candidate &&
+            'getLayers' in candidate,
+        );
+      const queue: FiberNode[] = [fiber as FiberNode];
+      const seen = new Set<FiberNode>();
+      while (queue.length) {
+        const node = queue.shift();
+        if (!node || seen.has(node)) continue;
+        seen.add(node);
+        let state = node.memoizedState;
+        while (state && typeof state === 'object') {
+          const memo = (state as { memoizedState?: unknown }).memoizedState;
+          const mapCandidate = isForecastMap(memo) ? memo : (memo as { current?: unknown } | null)?.current;
+          if (isForecastMap(mapCandidate)) return mapCandidate;
+          state = (state as { next?: unknown }).next;
+        }
+        if (node.child) queue.push(node.child);
+        if (node.sibling) queue.push(node.sibling);
+        if (node.return) queue.push(node.return);
+      }
+      throw new Error('OpenLayers forecast map ref not found');
     };
 
   });
