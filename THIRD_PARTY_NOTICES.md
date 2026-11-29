@@ -23,6 +23,7 @@ to each.
 - **@radix-ui/react-tabs** ^1.2.1 (root (pnpm)) — MIT — allowed
 - **@radix-ui/react-tooltip** ^1.4.1 (root (pnpm)) — MIT — allowed
 - **@reduxjs/toolkit** ^2.15.0 (root (pnpm)) — MIT — allowed
+- **@sentry/bundler-plugins** ^11.16.0 (root (pnpm)) — MIT — allowed
 - **@sentry/react** ^11.16.0 (root (pnpm)) — MIT — allowed
 - **@sentry/vite-plugin** ^11.16.0 (root (pnpm)) — MIT — allowed
 - **@tailwindcss/cli** ^4.3.5 (root (pnpm)) — MIT — allowed
