@@ -39,26 +39,32 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   }
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
+  const mercatorX = vertex[0];
+  const mercatorY = vertex[1];
 
-  const { start, end } = await page.evaluate(
-    ({ mercatorX: x, mercatorY: y, pixelDx: dx, pixelDy: dy }) => {
-      const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
-      if (!map) throw new Error('E2e map finder not installed');
-      const pixel = map.getPixelFromCoordinate([x, y]);
-      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-        throw new Error('Vertex is off-screen');
-      }
-      const rect = map.getTargetElement().getBoundingClientRect();
-      const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-      return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
-    },
-    {
-      mercatorX: vertex[0],
-      mercatorY: vertex[1],
-      pixelDx,
-      pixelDy,
-    },
-  );
+  type DragPoints = { start: { x: number; y: number }; end: { x: number; y: number } };
+  let dragPoints: DragPoints | null = null;
+  await expect
+    .poll(async () => {
+      dragPoints = await page.evaluate(
+        ({ x, y, pixelDx: dx, pixelDy: dy }) => {
+          const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
+          if (!map) return null;
+          const pixel = map.getPixelFromCoordinate([x, y]);
+          if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+            return null;
+          }
+          const rect = map.getTargetElement().getBoundingClientRect();
+          const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
+          return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
+        },
+        { x: mercatorX, y: mercatorY, pixelDx, pixelDy },
+      );
+      return dragPoints;
+    }, { timeout: 15_000 })
+    .not.toBeNull();
+  if (!dragPoints) throw new Error('Vertex is off-screen');
+  const { start, end } = dragPoints;
 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();

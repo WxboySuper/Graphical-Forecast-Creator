@@ -4,13 +4,15 @@ import {
   RING_MIN_POSITIONS,
   extractRingsFromOutlookGeometry,
   pickLargestOuterRingFromOutlookGeometry,
-  pickLargestRing,
 } from './landmaskSliverGeometry';
+import { getAutoSaveStorageKey } from '../../src/hooks/useAutoSave';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
-export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY =
-  `forecastData:user-${encodeURIComponent(LANDMASK_SLIVER_USER_ID)}`;
+export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(
+  LANDMASK_SLIVER_USER_ID,
+  'severe',
+);
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => localStorage.getItem(storageKey), LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
@@ -43,14 +45,12 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
     return snapshot.geometries.length > 0 && snapshot.geometries.every(geometryIsValidOutlook);
   }, { timeout: 15_000 }).toBe(true);
 
-  const { geometries, primary } = snapshot;
+  const { geometries } = snapshot;
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {
     expect(geometryIsValidOutlook(geometry)).toBe(true);
+    for (const ring of extractRingsFromOutlookGeometry(geometry)) {
+      expect(ring.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
+    }
   }
-
-  const rings = extractRingsFromOutlookGeometry(primary);
-  const primaryRing = pickLargestRing(rings);
-  expect(primaryRing).not.toBeNull();
-  expect(primaryRing!.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
 };
