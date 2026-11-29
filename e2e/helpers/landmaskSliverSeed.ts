@@ -76,25 +76,20 @@ const buildSeededForecast = () => {
   return createForecastWorkspaceSave('severe', forecast as unknown as GFCForecastSaveData);
 };
 
-const LANDMASK_SLIVER_SEED_SESSION_FLAG = 'gfc-landmask-sliver-e2e-seeded';
-
 export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
   const forecastData = buildSeededForecast();
-  await page.addInitScript(({ payload, storageKey, seedFlag }) => {
-    if (sessionStorage.getItem(seedFlag)) return;
-
-    sessionStorage.setItem(seedFlag, '1');
-    localStorage.removeItem('forecastData');
-    localStorage.removeItem(storageKey);
-    localStorage.setItem('gfc-local-beta-bypass', 'true');
-    localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
-    localStorage.setItem('gfc-telemetry-consent', 'denied');
+  await page.addInitScript(({ payload, storageKey }) => {
+    const seededWindow = window as Window & { __gfcLandmaskSliverBootstrap?: boolean };
+    if (!seededWindow.__gfcLandmaskSliverBootstrap) {
+      seededWindow.__gfcLandmaskSliverBootstrap = true;
+      localStorage.removeItem('forecastData');
+      localStorage.removeItem(storageKey);
+      localStorage.setItem('gfc-local-beta-bypass', 'true');
+      localStorage.setItem('gfc-tos-accepted', '4');
+      localStorage.setItem('gfc-privacy-policy-accepted', '4');
+      localStorage.setItem('gfc-telemetry-consent', 'denied');
+    }
     localStorage.setItem(storageKey, JSON.stringify(payload));
-  }, {
-    payload: forecastData,
-    storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY,
-    seedFlag: LANDMASK_SLIVER_SEED_SESSION_FLAG,
-  });
+  }, { payload: forecastData, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY });
 };
 

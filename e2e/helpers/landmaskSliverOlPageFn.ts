@@ -1,4 +1,3 @@
-// @codescene(disable:"Overall Code Complexity")
 export type LandmaskSliverVertexDragPoints = {
   start: { x: number; y: number };
   end: { x: number; y: number };
@@ -15,26 +14,27 @@ export type LandmaskSliverOlDragArgs = LandmaskSliverOlMatchArgs & {
   pixelDy: number;
 };
 
-type E2eForecastMap = {
-  getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
-  getTargetElement: () => HTMLElement;
-  getLayers: () => {
-    getArray: () => Array<{
-      getSource?: () => {
-        getFeatures?: () => Array<{
-          get?: (key: string) => unknown;
-          getId?: () => unknown;
-          getGeometry?: () => {
-            getType?: () => string;
-            getCoordinates?: () => number[][][] | number[][][][];
-          } | undefined;
-        }>;
-      } | undefined;
-    }>;
+/**
+ * Self-contained browser function for `page.evaluate` (no module-scope closures).
+ */
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity")
+export function evaluateLandmaskSliverOlRing(args: LandmaskSliverOlMatchArgs): number[][] | null {
+  type E2eForecastMap = {
+    getLayers: () => {
+      getArray: () => Array<{
+        getSource?: () => {
+          getFeatures?: () => Array<{
+            get?: (key: string) => unknown;
+            getId?: () => unknown;
+            getGeometry?: () => {
+              getType?: () => string;
+              getCoordinates?: () => number[][][] | number[][][][];
+            } | undefined;
+          }>;
+        } | undefined;
+      }>;
+    };
   };
-};
-
-const findSeededTornadoOuterRing = (probability: string, featureId: string): number[][] | null => {
   type OlGeometry = {
     getType?: () => string;
     getCoordinates?: () => number[][][] | number[][][][];
@@ -72,9 +72,9 @@ const findSeededTornadoOuterRing = (probability: string, featureId: string): num
 
   const isSeededTornado = (feature: OlFeature): boolean => {
     if (feature.get?.('outlookType') !== 'tornado') return false;
-    if (feature.get?.('probability') !== probability) return false;
+    if (feature.get?.('probability') !== args.probability) return false;
     const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-    return id === featureId;
+    return id === args.featureId;
   };
 
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
@@ -90,19 +90,90 @@ const findSeededTornadoOuterRing = (probability: string, featureId: string): num
     }
   }
   return null;
-};
-
-// @codescene(disable:"Complex Method")
-export function evaluateLandmaskSliverOlRing(args: LandmaskSliverOlMatchArgs): number[][] | null {
-  return findSeededTornadoOuterRing(args.probability, args.featureId);
 }
 
-// @codescene(disable:"Complex Method", disable:"Complex Conditional")
+/**
+ * Self-contained browser function for `page.evaluate` (no module-scope closures).
+ */
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity")
 export function evaluateLandmaskSliverOlDragPoints(
   args: LandmaskSliverOlDragArgs,
 ): LandmaskSliverVertexDragPoints | null {
-  const ring = findSeededTornadoOuterRing(args.probability, args.featureId);
-  if (!ring) return null;
+  type E2eForecastMap = {
+    getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
+    getTargetElement: () => HTMLElement;
+    getLayers: () => {
+      getArray: () => Array<{
+        getSource?: () => {
+          getFeatures?: () => Array<{
+            get?: (key: string) => unknown;
+            getId?: () => unknown;
+            getGeometry?: () => {
+              getType?: () => string;
+              getCoordinates?: () => number[][][] | number[][][][];
+            } | undefined;
+          }>;
+        } | undefined;
+      }>;
+    };
+  };
+  type OlGeometry = {
+    getType?: () => string;
+    getCoordinates?: () => number[][][] | number[][][][];
+  };
+  type OlFeature = {
+    get?: (key: string) => unknown;
+    getId?: () => unknown;
+    getGeometry?: () => OlGeometry | undefined;
+  };
+
+  const polygonOuterRings = (coordinates: number[][][]): number[][][] => {
+    const outer = coordinates[0];
+    return outer ? [outer] : [];
+  };
+
+  const multiPolygonOuterRings = (coordinates: number[][][][]): number[][][] =>
+    coordinates
+      .map((polygon) => polygon[0])
+      .filter((ring): ring is number[][] => Boolean(ring?.length));
+
+  const outerRings = (geometry: OlGeometry | undefined): number[][][] => {
+    const geomType = geometry?.getType?.();
+    const coordinates = geometry?.getCoordinates?.();
+    if (!coordinates) return [];
+    if (geomType === 'Polygon') return polygonOuterRings(coordinates as number[][][]);
+    if (geomType === 'MultiPolygon') return multiPolygonOuterRings(coordinates as number[][][][]);
+    return [];
+  };
+
+  const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined =>
+    rings.reduce<number[][] | undefined>(
+      (largest, ring) => (!largest || ring.length > largest.length ? ring : largest),
+      undefined,
+    );
+
+  const isSeededTornado = (feature: OlFeature): boolean => {
+    if (feature.get?.('outlookType') !== 'tornado') return false;
+    if (feature.get?.('probability') !== args.probability) return false;
+    const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
+    return id === args.featureId;
+  };
+
+  const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
+  if (!map) return null;
+
+  let ring: number[][] | undefined;
+  const layers = map.getLayers?.()?.getArray?.() ?? [];
+  for (const layer of layers) {
+    const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
+    for (const feature of features) {
+      if (!isSeededTornado(feature)) continue;
+      ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
+      if (ring?.length) break;
+    }
+    if (ring?.length) break;
+  }
+  if (!ring?.length) return null;
 
   const { vertexIndex, pixelDx, pixelDy } = args;
   if (vertexIndex < 0 || ring.length <= vertexIndex) return null;
@@ -110,9 +181,6 @@ export function evaluateLandmaskSliverOlDragPoints(
   const vertex = ring[vertexIndex];
   if (!vertex || vertex.length < 2) return null;
   if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) return null;
-
-  const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
-  if (!map) return null;
 
   const pixel = map.getPixelFromCoordinate([vertex[0], vertex[1]]);
   if (!pixel || pixel.length < 2) return null;
