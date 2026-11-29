@@ -28,13 +28,13 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
-    globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
+    if (globalWindow.__gfcE2eFindForecastMap) return;
+
+    globalWindow.__gfcE2eLandmask ??= { consoleErrors: [] };
 
     const record = (message: string): void => {
       globalWindow.__gfcE2eLandmask!.consoleErrors.push(message);
     };
-
-    if (globalWindow.__gfcE2eFindForecastMap) return;
     window.addEventListener('error', (event) => record(event.message));
     window.addEventListener('unhandledrejection', (event) => {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);

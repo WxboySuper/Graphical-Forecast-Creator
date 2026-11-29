@@ -22,14 +22,27 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
         getGeometry?: () => OlGeometry | undefined;
       };
 
-      const outerRing = (geometry: OlGeometry | undefined): number[][] | undefined => {
+      const outerRings = (geometry: OlGeometry | undefined): number[][][] => {
         const geomType = geometry?.getType?.();
         const coordinates = geometry?.getCoordinates?.();
-        if (!coordinates) return undefined;
-        if (geomType === 'Polygon') return (coordinates as number[][][])[0];
-        if (geomType === 'MultiPolygon') return (coordinates as number[][][][])[0]?.[0];
-        return undefined;
+        if (!coordinates) return [];
+        if (geomType === 'Polygon') {
+          const outer = (coordinates as number[][][])[0];
+          return outer ? [outer] : [];
+        }
+        if (geomType === 'MultiPolygon') {
+          return (coordinates as number[][][][])
+            .map((polygon) => polygon[0])
+            .filter((ring): ring is number[][] => Boolean(ring?.length));
+        }
+        return [];
       };
+
+      const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined =>
+        rings.reduce<number[][] | undefined>(
+          (largest, ring) => (!largest || ring.length > largest.length ? ring : largest),
+          undefined,
+        );
 
       const isSeededTornado = (feature: OlFeature): boolean => {
         if (feature.get?.('outlookType') !== 'tornado') return false;
@@ -48,7 +61,7 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
         const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
         for (const feature of features) {
           if (!isSeededTornado(feature)) continue;
-          const ring = outerRing(feature.getGeometry?.());
+          const ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
           if (ring?.length) return ring;
         }
       }

@@ -5,6 +5,7 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
   LANDMASK_SLIVER_SEED_RING,
 } from '../fixtures/landmaskSliverOutlook';
+import { FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION } from '../../src/utils/forecastWorkspaceEnvelope';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
 const buildSeededForecast = () => {
@@ -57,7 +58,7 @@ const buildSeededForecast = () => {
   };
 
   return {
-    schemaVersion: 1,
+    schemaVersion: FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION,
     workspaceId: 'severe',
     forecast,
   };
@@ -66,7 +67,7 @@ const buildSeededForecast = () => {
 export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
   const forecastData = buildSeededForecast();
   await page.addInitScript(({ payload, storageKey }) => {
-    localStorage.clear();
+    localStorage.removeItem(storageKey);
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');

@@ -46,7 +46,7 @@ const getTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature[] =
   } | undefined;
   const buckets = forecastCycle?.days?.['1']?.data?.tornado;
   if (!Array.isArray(buckets)) {
-    throw new Error('Unexpected autosave shape: missing days[1].data.tornado');
+    return emptySnapshot();
   }
   return buckets.find(([probability]) => probability === LANDMASK_SLIVER_PROBABILITY)?.[1] ?? [];
 };

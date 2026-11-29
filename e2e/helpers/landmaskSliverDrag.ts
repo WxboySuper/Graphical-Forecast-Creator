@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
@@ -10,7 +10,13 @@ import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
-  const mapRing = await readTornadoRingFromOpenLayers(page);
+  let mapRing: number[][] | null = null;
+  await expect
+    .poll(async () => {
+      mapRing = await readTornadoRingFromOpenLayers(page);
+      return mapRing;
+    }, { timeout: 15_000 })
+    .not.toBeNull();
   if (!mapRing) throw new Error('Map ring missing');
   const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
   if (
