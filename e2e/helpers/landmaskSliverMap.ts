@@ -111,11 +111,6 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       recordObserverMessage(globalWindow, args.map(serializeConsoleArg).join(' '));
       originalConsoleError(...args);
     };
-    const originalConsoleWarn = console.warn.bind(console);
-    console.warn = (...args: unknown[]) => {
-      recordObserverMessage(globalWindow, args.map(serializeConsoleArg).join(' '));
-      originalConsoleWarn(...args);
-    };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
       const map = (window as unknown as { __gfcForecastMap?: E2eForecastMap }).__gfcForecastMap;
@@ -250,8 +245,11 @@ const readPersistedOutlookGeometry = async (
     const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
     if (!forecastCycle) return null;
     const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: unknown } }[]][] } }> | undefined;
-    const features = days?.['1']?.data?.tornado?.[0]?.[1];
-    return features?.[0]?.geometry ?? null;
+    const day = days?.['1'];
+    const tornadoBucket = day?.data?.tornado?.find(([probability]) => probability === '2%');
+    const features = tornadoBucket?.[1];
+    if (!Array.isArray(features) || features.length === 0) return null;
+    return features[0]?.geometry ?? null;
   }, FORECAST_STORAGE_KEY);
 
 /** Reads all outer rings for the seeded tornado feature from autosave (WGS84 lon/lat degrees). */

@@ -6,8 +6,8 @@ export const extractRingsFromOutlookGeometry = (
   if (!geometry?.type || !geometry.coordinates) return [];
   if (geometry.type === 'Polygon') {
     const polygon = geometry.coordinates as number[][][];
-    const outer = polygon[0];
-    return Array.isArray(outer) && outer.length > 0 ? [outer] : [];
+    if (!Array.isArray(polygon)) return [];
+    return polygon.filter((ring) => Array.isArray(ring) && ring.length > 0);
   }
   if (geometry.type === 'MultiPolygon') {
     const multi = geometry.coordinates as number[][][][];
