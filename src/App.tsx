@@ -22,7 +22,6 @@ import { useFirestoreSleepRecovery } from './hooks/useFirestoreSleepRecovery';
 import { setupCycleHistoryListener, useCycleHistoryPersistence } from './utils/cycleHistoryPersistence';
 import { WorkflowAwarenessProvider } from './hooks/useWorkflowAwarenessSync';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
-import { SentryAuthUserSync } from './auth/SentryAuthUserSync';
 import { EntitlementProvider } from './billing/EntitlementProvider';
 import { RouteFallback } from './components/ui/RouteFallback';
 
@@ -154,7 +153,6 @@ const AppHooks = () => {
 const AppProviders: React.FC<React.PropsWithChildren> = ({ children }) => (
   <Provider store={store}>
     <AuthProvider>
-      <SentryAuthUserSync />
       <EntitlementProvider>
         <WorkflowAwarenessProvider>{children}</WorkflowAwarenessProvider>
       </EntitlementProvider>
