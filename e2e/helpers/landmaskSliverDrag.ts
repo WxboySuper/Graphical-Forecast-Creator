@@ -3,7 +3,13 @@ import {
   LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
-import { readLandmaskSliverVertexDragPoints } from './landmaskSliverOlRead';
+import { readLandmaskSliverVertexDragPoints, type LandmaskSliverVertexDragPoints } from './landmaskSliverOlRead';
+
+const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints): boolean =>
+  Number.isFinite(start.x)
+  && Number.isFinite(start.y)
+  && Number.isFinite(end.x)
+  && Number.isFinite(end.y);
 
 // @codescene(disable:"Large Method", disable:"Complex Method")
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
@@ -27,16 +33,11 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
     }, { timeout: 15_000 })
     .not.toBeNull();
 
-  const { start, end } = dragPoints;
-  if (
-    !Number.isFinite(start.x)
-    || !Number.isFinite(start.y)
-    || !Number.isFinite(end.x)
-    || !Number.isFinite(end.y)
-  ) {
+  if (!dragEndpointsAreFinite(dragPoints)) {
     throw new Error('Invalid drag screen coordinates');
   }
 
+  const { start, end } = dragPoints;
   try {
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();

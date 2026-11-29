@@ -77,7 +77,7 @@ export type LandmaskSliverVertexDragPoints = {
  * Reads the seeded tornado vertex and converts it to screen drag points in one browser round-trip
  * so the ring and pixel coordinates cannot drift between polls.
  */
-// @codescene(disable:"Complex Method")
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional")
 export const readLandmaskSliverVertexDragPoints = async (
   page: Page,
   vertexIndex: number,
@@ -141,14 +141,12 @@ export const readLandmaskSliverVertexDragPoints = async (
       if (!ring || ring.length <= index) return null;
 
       const vertex = ring[index];
-      if (!vertex || vertex.length < 2 || !Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) {
-        return null;
-      }
+      if (!vertex || vertex.length < 2) return null;
+      if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) return null;
 
       const pixel = map.getPixelFromCoordinate([vertex[0], vertex[1]]);
-      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-        return null;
-      }
+      if (!pixel || pixel.length < 2) return null;
+      if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) return null;
 
       const rect = map.getTargetElement().getBoundingClientRect();
       const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
