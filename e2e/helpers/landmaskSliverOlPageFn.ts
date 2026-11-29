@@ -22,6 +22,7 @@ export type LandmaskSliverOlPageArgs = {
 export function evaluateLandmaskSliverOl(
   args: LandmaskSliverOlPageArgs,
 ): number[][] | LandmaskSliverVertexDragPoints | null {
+  // Keep in sync with e2e/helpers/e2eForecastMap.ts (browser evaluate cannot import that module).
   type E2eForecastMap = {
     getPixelFromCoordinate?: (coordinate: number[]) => number[] | undefined;
     getTargetElement?: () => HTMLElement;

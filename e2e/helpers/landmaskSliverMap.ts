@@ -17,8 +17,11 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   });
   await expect(page.locator('.map-container .ol-viewport')).toBeVisible({ timeout: 20_000 });
   await expect.poll(
-    () => page.evaluate(() => Boolean((window as unknown as { __gfcForecastMap?: unknown }).__gfcForecastMap)),
-    { timeout: 20_000 },
+    () => page.evaluate(() => {
+      const find = (window as unknown as { __gfcE2eFindForecastMap?: () => unknown }).__gfcE2eFindForecastMap;
+      return typeof find === 'function' && Boolean(find());
+    }),
+    { timeout: 20_000, message: 'land-mask e2e forecast map finder not ready' },
   ).toBe(true);
 
   await page.getByRole('tab', { name: 'Layers', exact: true }).click();

@@ -1,5 +1,8 @@
 import type { MultiPolygon, Polygon } from 'geojson';
-import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import {
+  geometryHasOnlyValidRings,
+  MIN_RING_POSITIONS,
+} from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import {
   LandmaskSliverAutosaveParseError,
   tornadoSnapshotFromPersistedRaw,
@@ -37,13 +40,15 @@ const isPosition = (value: unknown): value is number[] =>
   && Number.isFinite(value[1]);
 
 const isRing = (value: unknown): value is number[][] =>
-  Array.isArray(value) && value.every(isPosition);
+  Array.isArray(value) && value.length >= MIN_RING_POSITIONS && value.every(isPosition);
 
 const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] =>
-  Array.isArray(coordinates) && coordinates.every(isRing);
+  Array.isArray(coordinates) && coordinates.length >= 1 && coordinates.every(isRing);
 
 const isMultiPolygonCoordinates = (coordinates: unknown): coordinates is MultiPolygon['coordinates'] =>
-  Array.isArray(coordinates) && coordinates.every((polygon) => Array.isArray(polygon) && polygon.every(isRing));
+  Array.isArray(coordinates)
+  && coordinates.length >= 1
+  && coordinates.every((polygon) => Array.isArray(polygon) && polygon.length >= 1 && polygon.every(isRing));
 
 const outlookGeometryAsGeoJson = (geometry: OutlookGeometry): Polygon | MultiPolygon | null => {
   switch (geometry.type) {

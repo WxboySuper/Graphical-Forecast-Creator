@@ -24,8 +24,9 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => {
     try {
       return localStorage.getItem(storageKey);
-    } catch {
-      return null;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`localStorage.getItem failed: ${detail}`);
     }
   }, LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
   return parsePersistedTornadoAutosave(raw);
@@ -51,23 +52,29 @@ export const readTornadoOuterRing = async (page: Page): Promise<number[][] | nul
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
+  let lastFailure: string | undefined;
   await expect.poll(async () => {
     try {
       const snapshot = await readPersistedTornadoAutosaveSnapshot(page);
-      return (
-        snapshot.geometries.length > 0
-        && snapshot.geometries.every((geometry) => {
-          try {
-            return geometryIsValidOutlook(geometry);
-          } catch {
-            return false;
-          }
-        })
-      );
-    } catch {
+      if (snapshot.geometries.length === 0) {
+        lastFailure = 'persisted autosave has no tornado geometries';
+        return false;
+      }
+      const invalidIndex = snapshot.geometries.findIndex((geometry) => !geometryIsValidOutlook(geometry));
+      if (invalidIndex >= 0) {
+        lastFailure = `persisted geometry at index ${invalidIndex} failed validation`;
+        return false;
+      }
+      lastFailure = undefined;
+      return true;
+    } catch (error) {
+      lastFailure = error instanceof Error ? error.message : String(error);
       return false;
     }
-  }, { timeout: 15_000 }).toBe(true);
+  }, {
+    timeout: 15_000,
+    message: lastFailure ?? 'persisted outlook not valid',
+  }).toBe(true);
   const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {

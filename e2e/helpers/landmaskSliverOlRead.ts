@@ -48,7 +48,11 @@ const isCoordinateRing = (value: unknown): value is number[][] =>
  */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> => {
   const result = await page.evaluate(evaluateLandmaskSliverOl, LANDMASK_SLIVER_OL_MATCH_ARGS);
-  return isCoordinateRing(result) ? result : null;
+  if (result === null) return null;
+  if (!isCoordinateRing(result)) {
+    throw new Error('OpenLayers returned a ring that failed meter-aware candidate validation');
+  }
+  return result;
 };
 
 /**

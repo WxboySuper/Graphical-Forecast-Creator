@@ -17,8 +17,13 @@ const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void =>
   if (ring.length < MIN_RING_POSITIONS) {
     throw new Error('LANDMASK_SLIVER_SEED_RING must have at least four positions');
   }
-  const [fx, fy] = ring[0];
-  const [lx, ly] = ring[ring.length - 1];
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (!first || !last) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must have positions');
+  }
+  const [fx, fy] = first;
+  const [lx, ly] = last;
   if (
     Math.abs(fx - lx) > RING_COORDINATE_EPSILON
     || Math.abs(fy - ly) > RING_COORDINATE_EPSILON

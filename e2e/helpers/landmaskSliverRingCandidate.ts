@@ -8,7 +8,10 @@ import {
 /** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
 export const LANDMASK_SLIVER_E2E_RING_MIN = MIN_RING_POSITIONS;
 export const LANDMASK_SLIVER_E2E_RING_EPS = RING_COORDINATE_EPSILON;
-/** Closure and distinct-vertex checks for EPSG:3857 rings in OpenLayers (meters). */
+/**
+ * Closure and distinct-vertex tolerance for EPSG:3857 OpenLayers rings (meters).
+ * Do not confuse with {@link LANDMASK_SLIVER_E2E_RING_EPS} / {@link RING_COORDINATE_EPSILON} (degrees).
+ */
 export const LANDMASK_SLIVER_E2E_OL_RING_EPS = 1e-3;
 const isFiniteCoord = (pt: unknown): pt is [number, number] =>
   Array.isArray(pt)
