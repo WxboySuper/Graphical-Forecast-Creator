@@ -29,6 +29,19 @@ const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
   );
 };
 
+const persistedAutosaveObject = (parsed: unknown): Record<string, unknown> => {
+  if (parsed === null || parsed === undefined) {
+    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
+  }
+  if (typeof parsed !== 'object') {
+    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
+  }
+  if (Array.isArray(parsed)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
+  }
+  return parsed as Record<string, unknown>;
+};
+
 const parseRecord = (raw: string): Record<string, unknown> => {
   let parsed: unknown;
   try {
@@ -36,10 +49,7 @@ const parseRecord = (raw: string): Record<string, unknown> => {
   } catch {
     throw new LandmaskSliverAutosaveParseError('Persisted autosave is not valid JSON');
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
-  }
-  return parsed as Record<string, unknown>;
+  return persistedAutosaveObject(parsed);
 };
 
 const loadWrappedForecast = (parsed: Record<string, unknown>) => {
