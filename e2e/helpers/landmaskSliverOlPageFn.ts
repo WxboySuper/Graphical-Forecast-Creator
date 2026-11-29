@@ -122,6 +122,8 @@ export function evaluateLandmaskSliverOl(
     && point.y <= window.innerHeight;
 
   if (!inViewport(startPoint) || !inViewport(endPoint)) {
+    const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
+    dragErrorWindow.__gfcE2eLastDragError = 'drag-points-out-of-viewport';
     return null;
   }
   return { start: startPoint, end: endPoint };

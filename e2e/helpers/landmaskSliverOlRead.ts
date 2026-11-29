@@ -32,18 +32,17 @@ const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints =
   return isScreenPoint(points.start) && isScreenPoint(points.end);
 };
 
+const isFiniteCoordinate = (pt: unknown): pt is number[] =>
+  Array.isArray(pt)
+  && pt.length >= 2
+  && typeof pt[0] === 'number'
+  && typeof pt[1] === 'number'
+  && Number.isFinite(pt[0])
+  && Number.isFinite(pt[1]);
+
 // @codescene(disable:"Complex Conditional")
-const isCoordinateRing = (value: unknown): value is number[][] => {
-  if (!Array.isArray(value) || value.length === 0) return false;
-  const first = value[0];
-  if (!Array.isArray(first) || first.length < 2) return false;
-  return (
-    typeof first[0] === 'number'
-    && typeof first[1] === 'number'
-    && Number.isFinite(first[0])
-    && Number.isFinite(first[1])
-  );
-};
+const isCoordinateRing = (value: unknown): value is number[][] =>
+  Array.isArray(value) && value.length > 0 && value.every(isFiniteCoordinate);
 
 /**
  * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).

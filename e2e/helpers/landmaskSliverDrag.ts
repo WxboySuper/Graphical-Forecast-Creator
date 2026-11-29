@@ -20,6 +20,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 
   let dragPoints: LandmaskSliverVertexDragPoints | null = null;
+  let dragPollHint = 'map or tornado feature not ready';
   await expect
     .poll(async () => {
       dragPoints = await readLandmaskSliverVertexDragPoints(
@@ -28,12 +29,18 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
         pixelDx,
         pixelDy,
       );
+      if (!dragPoints) {
+        dragPollHint = await page.evaluate(
+          () => (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError
+            ?? 'map or tornado feature not ready',
+        );
+      }
       return dragPoints;
     }, { timeout: 15_000 })
     .not.toBeNull();
 
   if (!dragPoints) {
-    throw new Error('Timed out waiting for land-mask sliver vertex drag points');
+    throw new Error(`Timed out waiting for land-mask sliver vertex drag points (${dragPollHint})`);
   }
 
   const resolvedDragPoints: LandmaskSliverVertexDragPoints = dragPoints;
@@ -48,5 +55,6 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
     await page.mouse.move(end.x, end.y, { steps: 20 });
   } finally {
     await page.mouse.up();
+    await page.getByRole('button', { name: 'Tor', exact: true }).click();
   }
 };
