@@ -79,7 +79,8 @@ const findSeededTornadoOuterRing = (probability: string, featureId: string): num
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
   if (!map) return null;
 
-  for (const layer of map.getLayers().getArray()) {
+  const layers = map.getLayers?.()?.getArray?.() ?? [];
+  for (const layer of layers) {
     const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
     for (const feature of features) {
       if (!isSeededTornado(feature)) continue;
@@ -116,7 +117,9 @@ export function evaluateLandmaskSliverOlDragPoints(
   if (!pixel || pixel.length < 2) return null;
   if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) return null;
 
-  const rect = map.getTargetElement().getBoundingClientRect();
+  const target = map.getTargetElement?.();
+  if (!target) return null;
+  const rect = target.getBoundingClientRect();
   const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
   return { start: startPoint, end: { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy } };
 }

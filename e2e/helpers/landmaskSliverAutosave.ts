@@ -111,8 +111,12 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
 };
 
 export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
-  if (!geometry.type || !geometry.coordinates) return false;
-  if (geometry.type === 'Polygon') return isValidGeometry(geometry as Polygon);
-  if (geometry.type === 'MultiPolygon') return isValidGeometry(geometry as MultiPolygon);
+  if (!geometry.type || !Array.isArray(geometry.coordinates)) return false;
+  try {
+    if (geometry.type === 'Polygon') return isValidGeometry(geometry as Polygon);
+    if (geometry.type === 'MultiPolygon') return isValidGeometry(geometry as MultiPolygon);
+  } catch {
+    return false;
+  }
   return false;
 };
