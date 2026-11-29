@@ -6,7 +6,11 @@ import {
   pickLargestOuterRingFromOutlookGeometry,
 } from './landmaskSliverGeometry';
 import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
-import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
+import {
+  geometryIsValidOutlook,
+  LandmaskSliverAutosaveParseError,
+  parsePersistedTornadoAutosave,
+} from './landmaskSliverAutosave';
 
 /** Same uid as `createLocalTestUser('premium')`; kept in sync by `useAutoSave.test.tsx`. */
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';

@@ -46,11 +46,21 @@ export const extractRingsFromOutlookGeometry = (
   return [];
 };
 
-/** Matches OpenLayers helper: drag/read the piece with the longest outer ring after land-mask trim. */
+const ringSignedArea = (ring: number[][]): number => {
+  let area = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  return area / 2;
+};
+
+/** Matches OpenLayers helper: drag/read the piece with the largest outer ring after land-mask trim. */
 export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   if (rings.length === 0) return null;
   return rings.reduce<number[][]>(
-    (largest, ring) => (ring.length > largest.length ? ring : largest),
+    (largest, ring) => (Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest),
     rings[0],
   );
 };
