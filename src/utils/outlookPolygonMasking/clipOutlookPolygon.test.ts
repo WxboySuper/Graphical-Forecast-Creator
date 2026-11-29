@@ -16,6 +16,47 @@ const okOutlook = (): Feature<Polygon> =>
     ],
   ]);
 
+/** Boston-area outlook used with mocked post-clip intersect (GFC-WEB-1C / modify-outlook). */
+const northeastModifyOutlook = (): Feature<Polygon> =>
+  turf.polygon([
+    [
+      [-71.08, 42.28],
+      [-70.82, 42.26],
+      [-70.78, 42.48],
+      [-70.95, 42.52],
+      [-71.12, 42.38],
+      [-71.08, 42.28],
+    ],
+  ]);
+
+/** Intersect output with valid land piece + degenerate coastal sliver (message: fewer than 4 points). */
+const gfcWeb1cIntersectMultipolygon = (): Feature<Polygon | MultiPolygon> => ({
+  type: 'Feature',
+  properties: {},
+  geometry: {
+    type: 'MultiPolygon',
+    coordinates: [
+      [
+        [
+          [-71.0, 42.35],
+          [-70.85, 42.35],
+          [-70.85, 42.5],
+          [-71.0, 42.5],
+          [-71.0, 42.35],
+        ],
+      ],
+      [
+        [
+          [-70.912, 42.351],
+          [-70.911, 42.351],
+          [-70.912, 42.351],
+          [-70.912, 42.351],
+        ],
+      ],
+    ],
+  },
+});
+
 describe('dropDegenerateClipRings', () => {
   test('drops degenerate MultiPolygon pieces and hole rings', () => {
     const geometry: MultiPolygon = {
@@ -99,6 +140,20 @@ describe('clipOutlookToLandMask degenerate ring handling', () => {
     if (!landMask) {
       throw new Error('Expected land mask for clip tests');
     }
+  });
+
+  test('GFC-WEB-1C: clipOutlookToLandMask keeps valid land when intersect returns coastal sliver multipolygon', () => {
+    jest.spyOn(turf, 'intersect').mockReturnValue(gfcWeb1cIntersectMultipolygon());
+
+    const result = clipOutlookToLandMask(
+      northeastModifyOutlook(),
+      landMask!,
+      'us-country-minus-great-lakes',
+    );
+
+    expect(result.feature).not.toBeNull();
+    expect(geometryHasOnlyValidRings(result.feature!.geometry)).toBe(true);
+    expect(result.removedAreaRatio).toBeLessThan(1);
   });
 
   test('sliver MultiPolygon clip succeeds with valid rings only', () => {

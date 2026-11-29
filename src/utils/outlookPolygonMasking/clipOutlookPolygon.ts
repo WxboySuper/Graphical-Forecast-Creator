@@ -1,6 +1,6 @@
-import { area, featureCollection, intersect } from '@turf/turf';
+import { area, cleanCoords, featureCollection, intersect } from '@turf/turf';
 import type { Feature, Polygon, MultiPolygon } from 'geojson';
-import { finalizeLandMaskIntersect } from './finalizeLandMaskIntersect';
+import { dropDegenerateClipRings } from './dropDegenerateClipRings';
 import type { ClipOutlookResult, LandMaskFeature, LandMaskStrategy } from './types';
 
 type OutlookFeature = Feature<Polygon | MultiPolygon>;
@@ -24,5 +24,28 @@ export const clipOutlookToLandMask = (
     return { feature: null, removedAreaRatio: 1, strategy };
   }
 
-  return finalizeLandMaskIntersect(outlook, clipped, strategy);
+  const geometryBeforeClean = dropDegenerateClipRings(clipped.geometry);
+  if (!geometryBeforeClean) {
+    return { feature: null, removedAreaRatio: 1, strategy };
+  }
+
+  const cleaned = cleanCoords({
+    ...clipped,
+    geometry: geometryBeforeClean,
+  }) as LandMaskFeature;
+
+  const geometryAfterClean = dropDegenerateClipRings(cleaned.geometry);
+  if (!geometryAfterClean) {
+    return { feature: null, removedAreaRatio: 1, strategy };
+  }
+
+  const feature = { ...cleaned, geometry: geometryAfterClean } as LandMaskFeature;
+  const clippedArea = area(feature);
+  const removedAreaRatio = Math.max(0, Math.min(1, 1 - clippedArea / originalArea));
+
+  return {
+    feature,
+    removedAreaRatio,
+    strategy,
+  };
 };
