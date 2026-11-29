@@ -8,7 +8,7 @@ const METER_SCALE_TRIANGLE: number[][] = [
   [-9_500_000, 4_500_000],
 ];
 
-/** Matches `LANDMASK_SLIVER_E2E_OL_RING_EPS` in land-mask sliver e2e. */
+/** Matches `LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS` in land-mask sliver e2e. */
 const METER_DISTINCT_VERTEX_EPS = 1e-3;
 
 describe('ringHasMinDistinctVerticesWithEpsilon', () => {
