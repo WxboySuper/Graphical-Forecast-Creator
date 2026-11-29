@@ -18,7 +18,7 @@ const ringIsClosedWithinEpsilon = (ring: Position[]): boolean => {
     && Math.abs(firstLat - lastLat) <= RING_COORDINATE_EPSILON;
 };
 
-const ringHasMinDistinctVertices = (ring: Position[]): boolean => {
+export const ringHasMinDistinctVertices = (ring: Position[]): boolean => {
   const keys = new Set<string>();
   for (const [lon, lat] of ring) {
     keys.add(

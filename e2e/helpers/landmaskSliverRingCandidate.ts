@@ -1,6 +1,7 @@
 import {
   MIN_RING_POSITIONS,
   RING_COORDINATE_EPSILON,
+  ringHasMinDistinctVertices,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
 /** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
@@ -27,4 +28,5 @@ export const ringIsClosedWithinEpsilon = (ring: number[][]): boolean => {
 export const isLandmaskSliverOuterRingCandidate = (ring: number[][]): boolean =>
   ring.length >= MIN_RING_POSITIONS
   && ring.every(isFiniteCoord)
-  && ringIsClosedWithinEpsilon(ring);
+  && ringIsClosedWithinEpsilon(ring)
+  && ringHasMinDistinctVertices(ring);

@@ -95,11 +95,20 @@ export function evaluateLandmaskSliverOl(
     const [lx, ly] = ring[ring.length - 1];
     return Math.abs(fx - lx) <= RING_EPS && Math.abs(fy - ly) <= RING_EPS;
   };
+  const hasMinDistinctVertices = (ring: number[][]): boolean => {
+    const keys = new Set<string>();
+    for (const pt of ring) {
+      if (!finiteRingPt(pt)) return false;
+      keys.add(`${Math.round(pt[0] / RING_EPS)}:${Math.round(pt[1] / RING_EPS)}`);
+    }
+    return keys.size >= 3;
+  };
   const isOuterRingCandidate = (ring: number[][]): boolean =>
     Array.isArray(ring)
     && ring.length >= RING_MIN
     && ring.every(finiteRingPt)
-    && ringClosed(ring);
+    && ringClosed(ring)
+    && hasMinDistinctVertices(ring);
 
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
     const candidates = rings.filter(isOuterRingCandidate);
@@ -122,7 +131,7 @@ export function evaluateLandmaskSliverOl(
     if (feature.get?.('outlookType') !== 'tornado') return false;
     if (feature.get?.('probability') !== args.probability) return false;
     const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-    return id === args.featureId;
+    return String(id) === String(args.featureId);
   };
 
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
@@ -151,9 +160,13 @@ export function evaluateLandmaskSliverOl(
     return ring;
   }
 
-  const vertexIndex = args.vertexIndex!;
-  const pixelDx = args.pixelDx!;
-  const pixelDy = args.pixelDy!;
+  const vertexIndex = args.vertexIndex;
+  const pixelDx = args.pixelDx;
+  const pixelDy = args.pixelDy;
+  if (vertexIndex === undefined || pixelDx === undefined || pixelDy === undefined) {
+    setDragError('drag-args-incomplete');
+    return null;
+  }
 
   if (vertexIndex < 0 || ring.length <= vertexIndex) {
     setDragError('vertex-index-out-of-range');

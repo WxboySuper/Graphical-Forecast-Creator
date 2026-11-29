@@ -39,12 +39,14 @@ export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookG
 
 export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> => {
   const geometry = await readPersistedOutlookGeometry(page);
+  if (!geometry) return [];
   return extractRingsFromOutlookGeometry(geometry);
 };
 
 /** Reads the same outer ring OpenLayers drag uses (largest piece after trim). */
 export const readTornadoOuterRing = async (page: Page): Promise<number[][] | null> => {
   const geometry = await readPersistedOutlookGeometry(page);
+  if (!geometry) return null;
   return pickLargestOuterRingFromOutlookGeometry(geometry);
 };
 

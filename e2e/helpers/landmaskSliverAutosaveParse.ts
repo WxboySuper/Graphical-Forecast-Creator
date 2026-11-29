@@ -55,6 +55,7 @@ const loadWrappedForecast = (parsed: Record<string, unknown>) => {
 const loadDayOne = (
   forecast: ReturnType<typeof getForecastDataFromWorkspacePayload>,
 ) => {
+  // GFC `forecastCycle.days` is keyed by day number (1..N), not a zero-based array index.
   const day = forecast.forecastCycle?.days?.[LANDMASK_SLIVER_DAY];
   if (!day) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing day ${LANDMASK_SLIVER_DAY}`);
@@ -103,7 +104,9 @@ const geometriesFromFeatures = (features: TornadoFeature[]): OutlookGeometry[] =
   });
 
 const primaryGeometryFromFeatures = (features: TornadoFeature[]): OutlookGeometry => {
-  const primary = features.find((feature) => feature?.id === LANDMASK_SLIVER_FEATURE_ID)?.geometry;
+  const primary = features.find(
+    (feature) => String(feature?.id) === String(LANDMASK_SLIVER_FEATURE_ID),
+  )?.geometry;
   if (!isOutlookGeometry(primary)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID}`);
   }
