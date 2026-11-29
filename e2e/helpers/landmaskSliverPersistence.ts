@@ -5,11 +5,11 @@ import {
   extractRingsFromOutlookGeometry,
   pickLargestOuterRingFromOutlookGeometry,
 } from './landmaskSliverGeometry';
-import { createLocalTestUser } from '../../src/lib/localTestAccount';
 import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
-export const LANDMASK_SLIVER_USER_ID = createLocalTestUser('premium').uid;
+/** Same uid as `createLocalTestUser('premium')` — do not import (Playwright bundle needs Vite defines). */
+export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
 /** Matches `getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe')` without importing useAutoSave (Playwright bundle). */
 export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
   'forecastData',
