@@ -1,5 +1,5 @@
 import * as turf from '@turf/turf';
-import type { Feature, Polygon } from 'geojson';
+import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import { buildLandMask } from './buildLandMask';
 import { loadVendoredBoundaryGeoBundle } from './loadVendoredBoundaryGeoBundle';
 import { trimOutlookGeometry } from './trimOutlookGeometry';
@@ -47,7 +47,7 @@ describe('trimOutlookGeometry', () => {
           ],
         ],
       },
-    } as Feature<Polygon>);
+    } as Feature<Polygon | MultiPolygon>);
 
     const trimmed = trimOutlookGeometry(geometry, landMask!, 'us-country-minus-great-lakes');
 
