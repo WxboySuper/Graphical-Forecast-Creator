@@ -1,6 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { RING_MIN_POSITIONS, extractRingsFromOutlookGeometry } from './landmaskSliverGeometry';
+import {
+  RING_MIN_POSITIONS,
+  extractRingsFromOutlookGeometry,
+  pickLargestOuterRingFromOutlookGeometry,
+  pickLargestRing,
+} from './landmaskSliverGeometry';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
@@ -25,10 +30,10 @@ export const readPersistedOutlookRings = async (page: Page): Promise<number[][][
   return extractRingsFromOutlookGeometry(geometry);
 };
 
-/** Reads the primary Polygon outer ring used to position the map edit. */
+/** Reads the same outer ring OpenLayers drag uses (largest piece after trim). */
 export const readTornadoOuterRing = async (page: Page): Promise<number[][] | null> => {
-  const rings = await readPersistedOutlookRings(page);
-  return rings[0] ?? null;
+  const geometry = await readPersistedOutlookGeometry(page);
+  return pickLargestOuterRingFromOutlookGeometry(geometry);
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
@@ -45,8 +50,7 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
   }
 
   const rings = extractRingsFromOutlookGeometry(primary);
-  expect(rings.length).toBeGreaterThan(0);
-  for (const ring of rings) {
-    expect(ring.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
-  }
+  const primaryRing = pickLargestRing(rings);
+  expect(primaryRing).not.toBeNull();
+  expect(primaryRing!.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
 };

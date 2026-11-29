@@ -23,3 +23,16 @@ export const extractRingsFromOutlookGeometry = (
   if (geometry.type === 'MultiPolygon') return ringsFromMultiPolygonCoords(geometry.coordinates);
   return [];
 };
+
+/** Matches OpenLayers helper: drag/read the piece with the longest outer ring after land-mask trim. */
+export const pickLargestRing = (rings: number[][][]): number[][] | null => {
+  if (rings.length === 0) return null;
+  return rings.reduce<number[][]>(
+    (largest, ring) => (ring.length > largest.length ? ring : largest),
+    rings[0],
+  );
+};
+
+export const pickLargestOuterRingFromOutlookGeometry = (
+  geometry: { type?: string; coordinates?: unknown } | null | undefined,
+): number[][] | null => pickLargestRing(extractRingsFromOutlookGeometry(geometry));
