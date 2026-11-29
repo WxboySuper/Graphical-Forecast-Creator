@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import {
   LANDMASK_SLIVER_MAP_VIEW,
   LANDMASK_SLIVER_SEED_RING,
+  LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
 
@@ -104,47 +105,11 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
-      const exposed = (window as unknown as { __gfcForecastMap?: ReturnType<NonNullable<typeof globalWindow.__gfcE2eFindForecastMap>> }).__gfcForecastMap;
-      if (exposed) return exposed;
-      const target =
-        document.querySelector('[data-testid="forecast-map"] > div') ??
-        document.querySelector('.map-container > div');
-      const fiberKey = target && Object.keys(target).find((key) => key.startsWith('__reactFiber'));
-      const fiber = fiberKey ? (target as unknown as Record<string, unknown>)[fiberKey] : null;
-      if (!fiber || typeof fiber !== 'object') {
-        throw new Error('OpenLayers map target fiber missing');
+      const map = (window as unknown as { __gfcForecastMap?: ReturnType<NonNullable<typeof globalWindow.__gfcE2eFindForecastMap>> }).__gfcForecastMap;
+      if (!map) {
+        throw new Error('window.__gfcForecastMap is unavailable; Severe forecast map did not mount');
       }
-      type FiberNode = {
-        child?: FiberNode;
-        sibling?: FiberNode;
-        return?: FiberNode;
-        memoizedState?: unknown;
-      };
-      const isForecastMap = (candidate: unknown): candidate is ReturnType<NonNullable<WindowWithE2eLandmask['__gfcE2eFindForecastMap']>> =>
-        Boolean(
-          candidate &&
-            typeof candidate === 'object' &&
-            'getPixelFromCoordinate' in candidate &&
-            'getLayers' in candidate,
-        );
-      const queue: FiberNode[] = [fiber as FiberNode];
-      const seen = new Set<FiberNode>();
-      while (queue.length) {
-        const node = queue.shift();
-        if (!node || seen.has(node)) continue;
-        seen.add(node);
-        let state = node.memoizedState;
-        while (state && typeof state === 'object') {
-          const memo = (state as { memoizedState?: unknown }).memoizedState;
-          const mapCandidate = isForecastMap(memo) ? memo : (memo as { current?: unknown } | null)?.current;
-          if (isForecastMap(mapCandidate)) return mapCandidate;
-          state = (state as { next?: unknown }).next;
-        }
-        if (node.child) queue.push(node.child);
-        if (node.sibling) queue.push(node.sibling);
-        if (node.return) queue.push(node.return);
-      }
-      throw new Error('OpenLayers forecast map ref not found');
+      return map;
     };
 
   });
@@ -162,7 +127,6 @@ export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
     const serialized = JSON.stringify(payload);
     localStorage.setItem('forecastData', serialized);
     localStorage.setItem('forecastData:user-local-test-premium', serialized);
-    localStorage.setItem('forecastData:anonymous', serialized);
   }, { payload: forecastData });
 };
 
@@ -185,9 +149,6 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   await restoreToast.click({ timeout: 5_000 }).catch(() => undefined);
 };
 
-/** Screen-pixel nudge applied to the vertex drag (toward open water in map space). */
-const VERTEX_DRAG_PIXEL_OFFSET: [number, number] = [140, 70];
-
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
@@ -196,7 +157,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const vertex = ring[LANDMASK_SLIVER_VERTEX_INDEX];
   if (!vertex) throw new Error('Seed ring vertex missing');
 
-  const [pixelDx, pixelDy] = VERTEX_DRAG_PIXEL_OFFSET;
+  const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 
   const { start, end } = await page.evaluate(
     ({ lon, lat, pixelDx: dx, pixelDy: dy }) => {
@@ -234,17 +195,12 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 /** Reads the tornado ring from the map layer (EPSG:3857 map coordinates), not lon/lat degrees. */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
   page.evaluate(() => {
-    let map: {
+    const map = (window as { __gfcE2eFindForecastMap?: () => {
       getLayers: () => { getArray: () => Array<{ getSource?: () => { getFeatures?: () => Array<{
         get?: (key: string) => unknown;
         getGeometry?: () => { getCoordinates?: () => number[][][] } | undefined;
       }> } | undefined }> };
-    } | undefined;
-    try {
-      map = (window as { __gfcE2eFindForecastMap?: () => NonNullable<typeof map> }).__gfcE2eFindForecastMap?.();
-    } catch {
-      return null;
-    }
+    } }).__gfcE2eFindForecastMap?.();
     if (!map) return null;
     for (const layer of map.getLayers().getArray()) {
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
@@ -328,6 +284,6 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
 };
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
-  const invalidPolygonPattern = /invalid polygon|non-finite coordinates/i;
+  const invalidPolygonPattern = /invalid polygon|non-finite coordinat|topologyexception/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };

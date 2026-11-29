@@ -17,3 +17,6 @@ export const LANDMASK_SLIVER_MAP_VIEW = {
 /** Vertex drag in EPSG:3857 meters applied during modify (coastal nudge toward open water). */
 export const LANDMASK_SLIVER_VERTEX_INDEX = 1;
 export const LANDMASK_SLIVER_VERTEX_DRAG_METERS: [number, number] = [1800, -900];
+
+/** Screen-pixel drag at zoom ~9 calibrated to LANDMASK_SLIVER_VERTEX_DRAG_METERS toward water. */
+export const LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET: [number, number] = [140, 70];
