@@ -478,7 +478,11 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       });
 
       mapRef.current = map;
-      if (import.meta.env.DEV && typeof window !== "undefined") {
+      const exposeForecastMapHook =
+        import.meta.env.DEV &&
+        typeof window !== "undefined" &&
+        window.location.search.includes("localTestAccount=");
+      if (exposeForecastMapHook) {
         (window as unknown as { __gfcForecastMap?: OLMap }).__gfcForecastMap = map;
       }
 
@@ -701,7 +705,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
           popupRef.current = null;
         }
         map.setTarget();
-        if (import.meta.env.DEV && typeof window !== "undefined") {
+        if (typeof window !== "undefined") {
           delete (window as unknown as { __gfcForecastMap?: OLMap }).__gfcForecastMap;
         }
         mapRef.current = null;

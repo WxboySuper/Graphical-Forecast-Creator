@@ -1,18 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { fromLonLat } from 'ol/proj';
+import type { MultiPolygon, Polygon } from 'geojson';
+import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import {
   LANDMASK_SLIVER_MAP_VIEW,
   LANDMASK_SLIVER_SEED_RING,
   LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
-import {
-  RING_MIN_POSITIONS,
-  allOutlookRingsValid,
-  extractRingsFromOutlookGeometry,
-  ringIsValid,
-} from './landmaskSliverGeometry';
+import { RING_MIN_POSITIONS, extractRingsFromOutlookGeometry } from './landmaskSliverGeometry';
 
 const FORECAST_STORAGE_KEY = 'forecastData:user-local-test-premium';
 
@@ -79,7 +75,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       getTargetElement: () => HTMLElement;
       getLayers: () => { getArray: () => Array<{ getSource?: () => { getFeatures?: () => Array<{
         get?: (key: string) => unknown;
-        getGeometry?: () => { getCoordinates?: () => number[][][] | number[][][][] } | undefined;
+        getGeometry?: () => { getType?: () => string; getCoordinates?: () => number[][][] | number[][][][] } | undefined;
       }> } | undefined }> };
     };
 
@@ -172,14 +168,12 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
-  const ring = await readTornadoRing(page);
-  if (!ring) throw new Error('Seed ring missing');
-  const vertex = ring[LANDMASK_SLIVER_VERTEX_INDEX];
-  if (!vertex) throw new Error('Seed ring vertex missing');
+  const mapRing = await readTornadoRingFromOpenLayers(page);
+  if (!mapRing) throw new Error('Map ring missing');
+  const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
+  if (!vertex) throw new Error('Map ring vertex missing');
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
-
-  const [mercatorX, mercatorY] = fromLonLat([vertex[0], vertex[1]]);
 
   const { start, end } = await page.evaluate(
     ({ mercatorX: x, mercatorY: y, pixelDx: dx, pixelDy: dy }) => {
@@ -195,8 +189,8 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
       return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
     },
     {
-      mercatorX,
-      mercatorY,
+      mercatorX: vertex[0],
+      mercatorY: vertex[1],
       pixelDx,
       pixelDy,
     },
@@ -214,7 +208,7 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
     const map = (window as { __gfcE2eFindForecastMap?: () => {
       getLayers: () => { getArray: () => Array<{ getSource?: () => { getFeatures?: () => Array<{
         get?: (key: string) => unknown;
-        getGeometry?: () => { getCoordinates?: () => number[][][] | number[][][][] } | undefined;
+        getGeometry?: () => { getType?: () => string; getCoordinates?: () => number[][][] | number[][][][] } | undefined;
       }> } | undefined }> };
     } }).__gfcE2eFindForecastMap?.();
     if (!map) return null;
@@ -222,15 +216,17 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
       for (const feature of features) {
         if (feature.get?.('probability') !== '2%' || feature.get?.('outlookType') !== 'tornado') continue;
-        const coordinates = feature.getGeometry?.()?.getCoordinates?.();
+        const geometry = feature.getGeometry?.();
+        if (!geometry) continue;
+        const geomType = geometry.getType?.();
+        const coordinates = geometry.getCoordinates?.();
         if (!coordinates) continue;
-        const isPolygon =
-          Array.isArray(coordinates[0]) &&
-          Array.isArray((coordinates[0] as number[][])[0]) &&
-          typeof (coordinates[0] as number[][])[0][0] === 'number';
-        const firstRing = isPolygon
-          ? (coordinates as number[][][])[0]
-          : (coordinates as number[][][][])[0]?.[0];
+        const firstRing =
+          geomType === 'Polygon'
+            ? (coordinates as number[][][])[0]
+            : geomType === 'MultiPolygon'
+              ? (coordinates as number[][][][])[0]?.[0]
+              : undefined;
         if (!firstRing?.length) continue;
         return firstRing;
       }
@@ -278,14 +274,18 @@ export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
   await expect.poll(async () => {
-    const rings = await readPersistedOutlookRings(page);
-    return allOutlookRingsValid(rings);
+    const geometry = await readPersistedOutlookGeometry(page);
+    if (!geometry?.type || !geometry.coordinates) return false;
+    if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') return false;
+    return geometryHasOnlyValidRings(geometry as Polygon | MultiPolygon);
   }, { timeout: 15_000 }).toBe(true);
+  const geometry = await readPersistedOutlookGeometry(page);
+  expect(geometry).not.toBeNull();
+  expect(geometryHasOnlyValidRings(geometry as Polygon | MultiPolygon)).toBe(true);
   const rings = await readPersistedOutlookRings(page);
   expect(rings.length).toBeGreaterThan(0);
   for (const ring of rings) {
     expect(ring.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
-    expect(ringIsValid(ring)).toBe(true);
   }
 };
 
