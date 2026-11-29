@@ -5,13 +5,14 @@ import {
   extractRingsFromOutlookGeometry,
   pickLargestOuterRingFromOutlookGeometry,
 } from './landmaskSliverGeometry';
-import { getAutoSaveStorageKey } from '../../src/hooks/useAutoSave';
+import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
-export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(
-  LANDMASK_SLIVER_USER_ID,
-  'severe',
+/** Matches `getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe')` without importing useAutoSave (Playwright bundle). */
+export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
+  'forecastData',
+  getStorageScope(LANDMASK_SLIVER_USER_ID),
 );
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
