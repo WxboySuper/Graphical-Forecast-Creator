@@ -2,7 +2,13 @@ import type { MultiPolygon, Polygon, Position } from 'geojson';
 
 const MIN_RING_POSITIONS = 4;
 
-const isValidRing = (ring: Position[]): boolean => ring.length >= MIN_RING_POSITIONS;
+const isValidRing = (ring: Position[]): boolean => {
+  if (ring.length < MIN_RING_POSITIONS) return false;
+  const [firstLon, firstLat] = ring[0];
+  const [lastLon, lastLat] = ring[ring.length - 1];
+  if (firstLon !== lastLon || firstLat !== lastLat) return false;
+  return new Set(ring.map(([lon, lat]) => `${lon},${lat}`)).size >= 3;
+};
 
 /** Drops hole rings with too few positions; returns null when the outer ring is degenerate. */
 const sanitizePolygonRings = (rings: Position[][]): Position[][] | null => {
