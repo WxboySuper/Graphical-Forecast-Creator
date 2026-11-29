@@ -24,6 +24,9 @@ const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void =>
   }
   const [fx, fy] = first;
   const [lx, ly] = last;
+  if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(lx) || !Number.isFinite(ly)) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must have finite coordinates');
+  }
   if (
     Math.abs(fx - lx) > RING_COORDINATE_EPSILON
     || Math.abs(fy - ly) > RING_COORDINATE_EPSILON
