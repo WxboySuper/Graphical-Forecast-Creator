@@ -1,4 +1,5 @@
 import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { safeRingSignedArea } from './landmaskSliverRingArea';
 
 export const RING_MIN_POSITIONS = MIN_RING_POSITIONS;
 
@@ -44,23 +45,6 @@ export const extractRingsFromOutlookGeometry = (
   if (geometry.type === 'Polygon') return ringsFromPolygonCoords(geometry.coordinates);
   if (geometry.type === 'MultiPolygon') return ringsFromMultiPolygonCoords(geometry.coordinates);
   return [];
-};
-
-export const safeRingSignedArea = (ring: number[][]): number => {
-  if (!Array.isArray(ring) || ring.length === 0) return 0;
-  let area = 0;
-  for (let i = 0; i < ring.length; i += 1) {
-    const p1 = ring[i];
-    const p2 = ring[(i + 1) % ring.length];
-    if (!Array.isArray(p1) || !Array.isArray(p2)) continue;
-    const [x1, y1] = p1;
-    const [x2, y2] = p2;
-    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
-      continue;
-    }
-    area += x1 * y2 - x2 * y1;
-  }
-  return area / 2;
 };
 
 const ringHasMinAreaVertices = (ring: number[][]): boolean =>

@@ -41,47 +41,50 @@ const parseRecord = (raw: string): Record<string, unknown> => {
   return parsed as Record<string, unknown>;
 };
 
-const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] => {
-  let forecast: ReturnType<typeof getForecastDataFromWorkspacePayload>;
+const loadWrappedForecast = (parsed: Record<string, unknown>) => {
   try {
-    forecast = getForecastDataFromWorkspacePayload(parsed as unknown as ForecastWorkspacePayload);
+    return getForecastDataFromWorkspacePayload(parsed as unknown as ForecastWorkspacePayload);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new LandmaskSliverAutosaveParseError(
       `Persisted autosave envelope or forecast shape is invalid: ${detail}`,
     );
   }
+};
 
+const loadDayOne = (
+  forecast: ReturnType<typeof getForecastDataFromWorkspacePayload>,
+) => {
   const day = forecast.forecastCycle?.days?.[LANDMASK_SLIVER_DAY];
   if (!day) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing day ${LANDMASK_SLIVER_DAY}`);
   }
+  return day;
+};
 
+const loadTornadoBucket = (day: ReturnType<typeof loadDayOne>) => {
   const buckets = day.data?.tornado;
   if (!Array.isArray(buckets)) {
     throw new LandmaskSliverAutosaveParseError('Persisted day 1 is missing tornado probability buckets');
   }
-
   const bucket = buckets.find(
     (entry) => Array.isArray(entry) && entry.length >= 2 && entry[0] === LANDMASK_SLIVER_PROBABILITY,
   );
   if (!bucket) {
     throw new LandmaskSliverAutosaveParseError(`Persisted tornado data is missing ${LANDMASK_SLIVER_PROBABILITY} bucket`);
   }
-
   const features = bucket[1];
   if (!Array.isArray(features)) {
     throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket features are not an array');
   }
-  return features;
+  return features as TornadoFeature[];
 };
 
-export const tornadoSnapshotFromPersistedRaw = (raw: string): TornadoAutosaveSnapshot => {
-  const features = tornadoFeaturesFromRecord(parseRecord(raw));
-  if (features.length === 0) {
-    throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket has no features');
-  }
-  const geometries = features.map((feature, index) => {
+const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] =>
+  loadTornadoBucket(loadDayOne(loadWrappedForecast(parsed)));
+
+const geometriesFromFeatures = (features: TornadoFeature[]): OutlookGeometry[] =>
+  features.map((feature, index) => {
     const geometry = feature?.geometry;
     if (!isOutlookGeometry(geometry)) {
       throw new LandmaskSliverAutosaveParseError(
@@ -90,9 +93,22 @@ export const tornadoSnapshotFromPersistedRaw = (raw: string): TornadoAutosaveSna
     }
     return geometry;
   });
+
+const primaryGeometryFromFeatures = (features: TornadoFeature[]): OutlookGeometry => {
   const primary = features.find((feature) => feature?.id === LANDMASK_SLIVER_FEATURE_ID)?.geometry;
   if (!isOutlookGeometry(primary)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID}`);
   }
-  return { geometries, primary };
+  return primary;
+};
+
+export const tornadoSnapshotFromPersistedRaw = (raw: string): TornadoAutosaveSnapshot => {
+  const features = tornadoFeaturesFromRecord(parseRecord(raw));
+  if (features.length === 0) {
+    throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket has no features');
+  }
+  return {
+    geometries: geometriesFromFeatures(features),
+    primary: primaryGeometryFromFeatures(features),
+  };
 };

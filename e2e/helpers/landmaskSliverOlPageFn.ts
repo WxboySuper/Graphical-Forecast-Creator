@@ -66,19 +66,20 @@ export function evaluateLandmaskSliverOl(
     return [];
   };
 
+  const finitePair = (value: unknown): [number, number] | null => {
+    if (!Array.isArray(value) || value.length < 2) return null;
+    const [x, y] = value;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return [x, y];
+  };
   const ringSignedArea = (ring: number[][]): number => {
     if (!Array.isArray(ring) || ring.length === 0) return 0;
     let area = 0;
     for (let i = 0; i < ring.length; i += 1) {
-      const p1 = ring[i];
-      const p2 = ring[(i + 1) % ring.length];
-      if (!Array.isArray(p1) || !Array.isArray(p2)) continue;
-      const [x1, y1] = p1;
-      const [x2, y2] = p2;
-      if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
-        continue;
-      }
-      area += x1 * y2 - x2 * y1;
+      const p1 = finitePair(ring[i]);
+      const p2 = finitePair(ring[(i + 1) % ring.length]);
+      if (!p1 || !p2) continue;
+      area += p1[0] * p2[1] - p2[0] * p1[1];
     }
     return area / 2;
   };
