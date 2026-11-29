@@ -121,5 +121,14 @@ export function evaluateLandmaskSliverOlDragPoints(
   if (!target) return null;
   const rect = target.getBoundingClientRect();
   const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-  return { start: startPoint, end: { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy } };
+  const endPoint = { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy };
+  if (
+    endPoint.x < 0
+    || endPoint.y < 0
+    || endPoint.x > window.innerWidth
+    || endPoint.y > window.innerHeight
+  ) {
+    return null;
+  }
+  return { start: startPoint, end: endPoint };
 }

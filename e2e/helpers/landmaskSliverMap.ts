@@ -38,11 +38,14 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
 export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors: string[] }> =>
   page.evaluate(() => {
     const bucket = (window as unknown as { __gfcE2eLandmask?: { consoleErrors: string[] } }).__gfcE2eLandmask;
-    return { consoleErrors: bucket?.consoleErrors ?? [] };
+    if (!bucket) {
+      throw new Error('landmask observers not installed; call installLandmaskSliverObservers first');
+    }
+    return { consoleErrors: bucket.consoleErrors ?? [] };
   });
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
   const invalidPolygonPattern =
-    /invalid polygon|fewer than 4 points|non-finite coordinat|topologyexception|self-intersection|ring.*not.*closed/i;
+    /invalid polygon|fewer than 4 points|non-finite coordinat|topologyexception|self-intersection|ring.*not.*closed|jsts|turf\.intersect/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };

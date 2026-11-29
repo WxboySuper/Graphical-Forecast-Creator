@@ -25,8 +25,14 @@ export class LandmaskSliverAutosaveParseError extends Error {
 
 const emptySnapshot = (): TornadoAutosaveSnapshot => ({ geometries: [], primary: null });
 
-const isValidGeometry = (geometry: Polygon | MultiPolygon): boolean =>
-  geometryHasOnlyValidRings(geometry);
+const isValidGeometry = (geometry: Polygon | MultiPolygon): boolean => {
+  try {
+    if (!Array.isArray(geometry.coordinates)) return false;
+    return geometryHasOnlyValidRings(geometry);
+  } catch {
+    return false;
+  }
+};
 
 const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
   if (!value || typeof value !== 'object') return false;
