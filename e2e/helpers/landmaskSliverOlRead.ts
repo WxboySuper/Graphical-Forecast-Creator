@@ -3,7 +3,11 @@ import {
   LANDMASK_SLIVER_FEATURE_ID,
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
-import { isLandmaskSliverOuterRingCandidate } from './landmaskSliverRingCandidate';
+import {
+  isLandmaskSliverOuterRingCandidate,
+  LANDMASK_SLIVER_E2E_RING_EPS,
+  LANDMASK_SLIVER_E2E_RING_MIN,
+} from './landmaskSliverRingCandidate';
 import {
   evaluateLandmaskSliverOl,
   type LandmaskSliverVertexDragPoints,
@@ -14,6 +18,8 @@ export type { LandmaskSliverVertexDragPoints };
 const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   probability: LANDMASK_SLIVER_PROBABILITY,
   featureId: LANDMASK_SLIVER_FEATURE_ID,
+  ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
+  ringEpsilon: LANDMASK_SLIVER_E2E_RING_EPS,
 } as const;
 
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {

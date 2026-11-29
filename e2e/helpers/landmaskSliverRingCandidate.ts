@@ -3,6 +3,10 @@ import {
   RING_COORDINATE_EPSILON,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
+/** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
+export const LANDMASK_SLIVER_E2E_RING_MIN = MIN_RING_POSITIONS;
+export const LANDMASK_SLIVER_E2E_RING_EPS = RING_COORDINATE_EPSILON;
+
 const isFiniteCoord = (pt: unknown): pt is [number, number] =>
   Array.isArray(pt)
   && pt.length >= 2

@@ -11,6 +11,18 @@ const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints):
   && Number.isFinite(end.x)
   && Number.isFinite(end.y);
 
+const landmaskDragPollMessage = async (page: Page): Promise<string> =>
+  page.evaluate(
+    () => (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError
+      ?? 'map or tornado feature not ready',
+  );
+
+const readDragPoints = (
+  page: Page,
+  pixelDx: number,
+  pixelDy: number,
+) => readLandmaskSliverVertexDragPoints(page, LANDMASK_SLIVER_VERTEX_INDEX, pixelDx, pixelDy);
+
 // @codescene(disable:"Large Method", disable:"Complex Method")
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const panButton = page.getByRole('button', { name: 'Pan map' });
@@ -19,33 +31,19 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 
-  let dragPoints: LandmaskSliverVertexDragPoints | null = null;
-  let dragPollHint = 'map or tornado feature not ready';
   await expect
-    .poll(async () => {
-      dragPoints = await readLandmaskSliverVertexDragPoints(
-        page,
-        LANDMASK_SLIVER_VERTEX_INDEX,
-        pixelDx,
-        pixelDy,
-      );
-      if (!dragPoints) {
-        dragPollHint = await page.evaluate(
-          () => (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError
-            ?? 'map or tornado feature not ready',
-        );
-      }
-      return dragPoints;
-    }, { timeout: 15_000 })
+    .poll(
+      () => readDragPoints(page, pixelDx, pixelDy),
+      {
+        timeout: 15_000,
+        message: 'land-mask sliver drag points not ready (see __gfcE2eLastDragError on timeout)',
+      },
+    )
     .not.toBeNull();
 
-  if (!dragPoints) {
-    throw new Error(`Timed out waiting for land-mask sliver vertex drag points (${dragPollHint})`);
-  }
-
-  const resolvedDragPoints: LandmaskSliverVertexDragPoints = dragPoints;
-  if (!dragEndpointsAreFinite(resolvedDragPoints)) {
-    throw new Error('Invalid drag screen coordinates');
+  const resolvedDragPoints = await readDragPoints(page, pixelDx, pixelDy);
+  if (!resolvedDragPoints || !dragEndpointsAreFinite(resolvedDragPoints)) {
+    throw new Error(`Invalid drag screen coordinates (${await landmaskDragPollMessage(page)})`);
   }
 
   const { start, end } = resolvedDragPoints;

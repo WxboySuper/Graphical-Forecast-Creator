@@ -9,6 +9,8 @@ export type LandmaskSliverOlPageArgs = {
   vertexIndex?: number;
   pixelDx?: number;
   pixelDy?: number;
+  ringMinPositions?: number;
+  ringEpsilon?: number;
 };
 
 /**
@@ -84,9 +86,8 @@ export function evaluateLandmaskSliverOl(
     return area / 2;
   };
 
-  // Keep in sync with landmaskSliverRingCandidate.ts + landmaskSliverRingArea.ts (evaluate cannot import them).
-  const RING_MIN = 4;
-  const RING_EPS = 1e-9;
+  const RING_MIN = args.ringMinPositions ?? 4;
+  const RING_EPS = args.ringEpsilon ?? 1e-9;
   const finiteRingPt = (pt: unknown): boolean =>
     Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
   const ringClosed = (ring: number[][]): boolean => {
