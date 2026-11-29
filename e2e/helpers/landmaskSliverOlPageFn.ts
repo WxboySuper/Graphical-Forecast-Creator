@@ -145,13 +145,6 @@ export function evaluateLandmaskSliverOl(
     if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;
   };
 
-  const isSeededTornado = (feature: OlFeature): boolean => {
-    if (feature.get?.('outlookType') !== 'tornado') return false;
-    if (feature.get?.('probability') !== args.probability) return false;
-    const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-    return typeof id === 'string' && id === args.featureId;
-  };
-
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
   if (!map) {
     setDragError('forecast-map-not-ready');
@@ -163,7 +156,10 @@ export function evaluateLandmaskSliverOl(
   for (const layer of layers) {
     const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
     for (const feature of features) {
-      if (!isSeededTornado(feature)) continue;
+      if (feature.get?.('outlookType') !== 'tornado') continue;
+      if (feature.get?.('probability') !== args.probability) continue;
+      const featureId = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
+      if (typeof featureId !== 'string' || featureId !== args.featureId) continue;
       ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
       if (ring?.length) break;
     }
