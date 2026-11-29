@@ -25,7 +25,8 @@ export const readPersistedOutlookRings = async (page: Page): Promise<number[][][
   return extractRingsFromOutlookGeometry(geometry);
 };
 
-export const readTornadoRing = async (page: Page): Promise<number[][] | null> => {
+/** Reads the primary Polygon outer ring used to position the map edit. */
+export const readTornadoOuterRing = async (page: Page): Promise<number[][] | null> => {
   const rings = await readPersistedOutlookRings(page);
   return rings[0] ?? null;
 };

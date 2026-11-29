@@ -45,9 +45,13 @@ const getTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature[] =
     days?: Record<string, { data?: { tornado?: [string, { geometry?: OutlookGeometry; id?: string }[]][] } }>;
   } | undefined;
   const buckets = forecastCycle?.days?.['1']?.data?.tornado;
+<<<<<<< HEAD
   if (!Array.isArray(buckets)) {
     return emptySnapshot();
   }
+=======
+  if (!Array.isArray(buckets)) return [];
+>>>>>>> 62c7a474c (test(e2e): address land-mask review findings)
   return buckets.find(([probability]) => probability === LANDMASK_SLIVER_PROBABILITY)?.[1] ?? [];
 };
 
@@ -70,3 +74,4 @@ export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
   if (geometry.type === 'MultiPolygon') return isValidGeometry(geometry as MultiPolygon);
   return false;
 };
+

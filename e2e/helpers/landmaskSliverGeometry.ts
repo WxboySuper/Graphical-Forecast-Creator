@@ -1,26 +1,10 @@
-import type { Position } from 'geojson';
-import {
-  MIN_RING_POSITIONS,
-  geometryHasOnlyValidRings,
-} from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
 export const RING_MIN_POSITIONS = MIN_RING_POSITIONS;
 
-const isPersistedRing = (ring: unknown): ring is number[][] => {
-  if (!Array.isArray(ring) || ring.length < MIN_RING_POSITIONS) return false;
-  try {
-    return geometryHasOnlyValidRings({
-      type: 'Polygon',
-      coordinates: [ring as Position[]],
-    });
-  } catch {
-    return false;
-  }
-};
-
 const ringsFromPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates)) return [];
-  return coordinates.filter(isPersistedRing);
+  return coordinates.filter(Array.isArray) as number[][][];
 };
 
 const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
@@ -29,8 +13,7 @@ const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
 };
 
 /**
- * All rings with at least `RING_MIN_POSITIONS` from a persisted Polygon or MultiPolygon.
- * Full geometry validity is asserted separately via `geometryHasOnlyValidRings`.
+ * Returns every stored ring without filtering. Callers validate the complete geometry separately.
  */
 export const extractRingsFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,

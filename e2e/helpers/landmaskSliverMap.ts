@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
 export {
   assertValidPersistedOutlook,
   readPersistedOutlookRings,
-  readTornadoRing,
+  readTornadoOuterRing,
 } from './landmaskSliverPersistence';
 export { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 export { installLandmaskSliverObservers } from './landmaskSliverObservers';

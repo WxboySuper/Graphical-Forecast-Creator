@@ -9,7 +9,7 @@ import {
   installLandmaskSliverObservers,
   openSevereForecastWithLandMaskTrim,
   readLandmaskObservers,
-  readTornadoRing,
+  readTornadoOuterRing,
   readTornadoRingFromOpenLayers,
   seedLandmaskSliverForecast,
 } from './helpers/landmaskSliverMap';
@@ -22,7 +22,7 @@ test.describe('land-mask sliver modify regression', () => {
     await seedLandmaskSliverForecast(page);
     await openSevereForecastWithLandMaskTrim(page);
 
-    const beforeRing = await readTornadoRing(page);
+    const beforeRing = await readTornadoOuterRing(page);
     expect(beforeRing).not.toBeNull();
     expect(beforeRing!.length).toBeGreaterThanOrEqual(4);
 
@@ -36,10 +36,10 @@ test.describe('land-mask sliver modify regression', () => {
       .not.toEqual(mapRingBeforeDrag);
 
     await expect
-      .poll(async () => readTornadoRing(page), { timeout: 15_000 })
+      .poll(async () => readTornadoOuterRing(page), { timeout: 15_000 })
       .not.toEqual(beforeRing);
 
-    const afterRing = await readTornadoRing(page);
+    const afterRing = await readTornadoOuterRing(page);
     expect(afterRing).not.toBeNull();
     expect(afterRing!.length).toBeGreaterThanOrEqual(4);
 
