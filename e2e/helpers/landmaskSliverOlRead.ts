@@ -15,14 +15,25 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   featureId: LANDMASK_SLIVER_FEATURE_ID,
 } as const;
 
-const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints => {
+const isScreenPoint = (value: unknown): value is { x: number; y: number } => {
   if (!value || typeof value !== 'object') return false;
-  return 'start' in value && 'end' in value;
+  const point = value as { x?: unknown; y?: unknown };
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
 };
 
-const isCoordinateRing = (value: unknown): value is number[][] =>
-  Array.isArray(value)
-  && (value.length === 0 || Array.isArray(value[0]));
+const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints => {
+  if (!value || typeof value !== 'object') return false;
+  const points = value as { start?: unknown; end?: unknown };
+  return isScreenPoint(points.start) && isScreenPoint(points.end);
+};
+
+const isCoordinateRing = (value: unknown): value is number[][] => {
+  if (!Array.isArray(value) || value.length === 0 || !Array.isArray(value[0])) {
+    return false;
+  }
+  const first = value[0];
+  return first.length >= 2 && Number.isFinite(first[0]) && Number.isFinite(first[1]);
+};
 
 /**
  * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).
