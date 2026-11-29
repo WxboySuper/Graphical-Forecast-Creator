@@ -31,6 +31,7 @@ import {
   toRemoteUserSettingsDocument,
 } from './userSettingsDocument';
 import { getSettingsUpdateError } from './authSyncErrors';
+import { syncSentryUserIdentity } from '../instrument';
 import {
   applySettingsToState,
   attachHostedSettingsSubscription,
@@ -397,6 +398,10 @@ const useLocalAuthState = (): AuthContextValue => {
   }, [overlays]);
 
   useEffect(() => {
+    void syncSentryUserIdentity(user?.uid ?? null);
+  }, [user?.uid]);
+
+  useEffect(() => {
     let isActive = true;
 
     // Delegate complex initialization to a helper to keep hook complexity low.
@@ -514,6 +519,10 @@ const useHostedAuthState = (): AuthContextValue => {
   useEffect(() => {
     hostedSyncUserUidRef.current = user?.uid ?? null;
   }, [user]);
+
+  useEffect(() => {
+    void syncSentryUserIdentity(user?.uid ?? null);
+  }, [user?.uid]);
 
   useEffect(function subscribeToHostedAuthState() {
     if (!firebaseAuthBackend.enabled) {

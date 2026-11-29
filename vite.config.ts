@@ -52,12 +52,13 @@ export default defineConfig(({ mode }) => {
             project: env.SENTRY_PROJECT,
             authToken: env.SENTRY_AUTH_TOKEN,
             release: { name: releaseName },
-            // Local sourcemaps are deliberately NOT deleted here. The
-            // verify-sentry-sourcemaps script confirms publication against the
-            // Sentry API first, then deletes maps only on verified success so a
-            // failed upload preserves recovery artifacts and fails the deploy.
+            telemetry: false,
+            // Inject and stamp debug IDs into emitted artifacts during the build.
+            // Upload happens in scripts/publish-sentry-sourcemaps.mjs after any
+            // post-build steps so Workers deploy the same bytes Sentry receives.
             sourcemaps: {
               assets: ['**/*.js', '**/*.map'],
+              upload: false,
             },
           }),
         ]

@@ -37,6 +37,21 @@ test('production deploy updates the app before marketing and skips marketing on 
   assert.ok(appDeploy < workflow.indexOf('- name: Deploy marketing Worker'), 'app Worker must deploy first');
 });
 
+test('production deploy publishes Sentry maps after post-build steps and before verification', () => {
+  const buildStep = workflow.indexOf('- name: Build production frontend');
+  const versionStep = workflow.indexOf('- name: Write frontend version marker');
+  const bannerStep = workflow.indexOf('- name: Write derived production alert banner');
+  const publishStep = workflow.indexOf('- name: Publish Sentry source maps (production)');
+  const verifyStep = workflow.indexOf('- name: Verify Sentry sourcemap publication (production)');
+
+  assert.ok(buildStep >= 0);
+  assert.ok(versionStep > buildStep);
+  assert.ok(bannerStep > versionStep);
+  assert.ok(publishStep > bannerStep);
+  assert.ok(verifyStep > publishStep);
+  assert.match(workflow, /node scripts\/publish-sentry-sourcemaps\.mjs/);
+});
+
 test('production dispatch accepts flat stable branches and padded stable tags only', () => {
   const refValidation = workflow.split('\n').find((line) => line.includes('GHA_INPUT_REF') && line.includes('grep -Eq'));
   const pattern = refValidation?.match(/grep -Eq '([^']+)'/)?.[1];

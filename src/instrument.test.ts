@@ -8,6 +8,7 @@ import * as Sentry from '@sentry/react';
 jest.mock('@sentry/react', () => ({
   addBreadcrumb: jest.fn(),
   init: jest.fn(),
+  setUser: jest.fn(),
   reactRouterV7BrowserTracingIntegration: jest.fn(() => ({})),
 }));
 
@@ -493,6 +494,21 @@ describe('instrument', () => {
           error: { name: 'Error' },
         },
       });
+    });
+  });
+
+  it('sets an opaque hashed Sentry user id on sign-in and clears it on sign-out', async () => {
+    jest.isolateModules(async () => {
+      globalScope.__GFC_SENTRY_DSN__ = 'https://example@o0.ingest.sentry.io/0';
+      const { syncSentryUserIdentity } = require('./instrument');
+
+      await syncSentryUserIdentity('firebase-uid-123');
+      expect(Sentry.setUser).toHaveBeenCalledWith({
+        id: '26b0245c1ba2a4fb9f5da8b60373dd75e05cf1e79e12623c59ef114e312719d5',
+      });
+
+      await syncSentryUserIdentity(null);
+      expect(Sentry.setUser).toHaveBeenCalledWith(null);
     });
   });
 

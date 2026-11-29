@@ -266,6 +266,28 @@ export function captureExpectedMonitorReferenceFailure(
   });
 }
 
+/** SHA-256 hex digest of a UTF-8 string for opaque, non-reversible Sentry user ids. */
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** Sets or clears the Sentry user context from an auth uid without attaching PII. */
+export async function syncSentryUserIdentity(uid: string | null | undefined): Promise<void> {
+  if (!isSentryEnabled()) {
+    return;
+  }
+
+  if (!uid) {
+    Sentry.setUser(null);
+    return;
+  }
+
+  Sentry.setUser({ id: await sha256Hex(uid) });
+}
+
 /** Initializes Sentry when a DSN is present. No-op in local dev without a DSN. */
 export function initSentry(): void {
   if (!isSentryEnabled()) {
