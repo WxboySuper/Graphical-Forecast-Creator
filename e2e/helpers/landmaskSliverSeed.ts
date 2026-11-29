@@ -67,13 +67,8 @@ const buildSeededForecast = () => {
 export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
   const forecastData = buildSeededForecast();
   await page.addInitScript(({ payload, storageKey }) => {
-<<<<<<< HEAD
-    localStorage.removeItem(storageKey);
-    sessionStorage.clear();
-=======
     localStorage.removeItem('forecastData');
     localStorage.removeItem(storageKey);
->>>>>>> 62c7a474c (test(e2e): address land-mask review findings)
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
     localStorage.setItem('gfc-privacy-policy-accepted', '4');
