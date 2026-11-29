@@ -62,14 +62,19 @@ const loadDayOne = (
   return day;
 };
 
-const loadTornadoBucket = (day: ReturnType<typeof loadDayOne>) => {
+const isTornadoProbabilityBucket = (entry: unknown): entry is [unknown, unknown] =>
+  Array.isArray(entry) && entry.length >= 2 && entry[0] === LANDMASK_SLIVER_PROBABILITY;
+
+const tornadoBucketsFromDay = (day: ReturnType<typeof loadDayOne>) => {
   const buckets = day.data?.tornado;
   if (!Array.isArray(buckets)) {
     throw new LandmaskSliverAutosaveParseError('Persisted day 1 is missing tornado probability buckets');
   }
-  const bucket = buckets.find(
-    (entry) => Array.isArray(entry) && entry.length >= 2 && entry[0] === LANDMASK_SLIVER_PROBABILITY,
-  );
+  return buckets;
+};
+
+const tornadoFeaturesFromBuckets = (buckets: unknown[]): TornadoFeature[] => {
+  const bucket = buckets.find(isTornadoProbabilityBucket);
   if (!bucket) {
     throw new LandmaskSliverAutosaveParseError(`Persisted tornado data is missing ${LANDMASK_SLIVER_PROBABILITY} bucket`);
   }
@@ -79,6 +84,9 @@ const loadTornadoBucket = (day: ReturnType<typeof loadDayOne>) => {
   }
   return features as TornadoFeature[];
 };
+
+const loadTornadoBucket = (day: ReturnType<typeof loadDayOne>): TornadoFeature[] =>
+  tornadoFeaturesFromBuckets(tornadoBucketsFromDay(day));
 
 const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] =>
   loadTornadoBucket(loadDayOne(loadWrappedForecast(parsed)));
