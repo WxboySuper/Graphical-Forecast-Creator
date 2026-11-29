@@ -46,11 +46,18 @@ export const extractRingsFromOutlookGeometry = (
   return [];
 };
 
-const ringSignedArea = (ring: number[][]): number => {
+export const safeRingSignedArea = (ring: number[][]): number => {
+  if (!Array.isArray(ring) || ring.length === 0) return 0;
   let area = 0;
   for (let i = 0; i < ring.length; i += 1) {
-    const [x1, y1] = ring[i];
-    const [x2, y2] = ring[(i + 1) % ring.length];
+    const p1 = ring[i];
+    const p2 = ring[(i + 1) % ring.length];
+    if (!Array.isArray(p1) || !Array.isArray(p2)) continue;
+    const [x1, y1] = p1;
+    const [x2, y2] = p2;
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
+      continue;
+    }
     area += x1 * y2 - x2 * y1;
   }
   return area / 2;
@@ -66,7 +73,7 @@ export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   const candidates = rings.filter(ringHasMinAreaVertices);
   if (candidates.length === 0) return null;
   return candidates.reduce<number[][]>(
-    (largest, ring) => (Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest),
+    (largest, ring) => (Math.abs(safeRingSignedArea(ring)) > Math.abs(safeRingSignedArea(largest)) ? ring : largest),
     candidates[0],
   );
 };

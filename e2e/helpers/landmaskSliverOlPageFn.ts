@@ -67,22 +67,38 @@ export function evaluateLandmaskSliverOl(
   };
 
   const ringSignedArea = (ring: number[][]): number => {
+    if (!Array.isArray(ring) || ring.length === 0) return 0;
     let area = 0;
     for (let i = 0; i < ring.length; i += 1) {
-      const [x1, y1] = ring[i];
-      const [x2, y2] = ring[(i + 1) % ring.length];
+      const p1 = ring[i];
+      const p2 = ring[(i + 1) % ring.length];
+      if (!Array.isArray(p1) || !Array.isArray(p2)) continue;
+      const [x1, y1] = p1;
+      const [x2, y2] = p2;
+      if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
+        continue;
+      }
       area += x1 * y2 - x2 * y1;
     }
     return area / 2;
   };
 
-  const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined =>
-    rings.reduce<number[][] | undefined>(
+  const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
+    const candidates = rings.filter((ring) => Array.isArray(ring) && ring.length > 0);
+    return candidates.reduce<number[][] | undefined>(
       (largest, ring) => (
         !largest || Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest
       ),
       undefined,
     );
+  };
+
+  const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
+  const wantsDragPoints =
+    args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
+  const setDragError = (message: string) => {
+    if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;
+  };
 
   const isSeededTornado = (feature: OlFeature): boolean => {
     if (feature.get?.('outlookType') !== 'tornado') return false;
@@ -92,7 +108,10 @@ export function evaluateLandmaskSliverOl(
   };
 
   const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
-  if (!map) return null;
+  if (!map) {
+    setDragError('forecast-map-not-ready');
+    return null;
+  }
 
   let ring: number[][] | undefined;
   const layers = map.getLayers?.()?.getArray?.() ?? [];
@@ -105,25 +124,49 @@ export function evaluateLandmaskSliverOl(
     }
     if (ring?.length) break;
   }
-  if (!ring?.length) return null;
+  if (!ring?.length) {
+    setDragError('tornado-feature-ring-not-found');
+    return null;
+  }
 
-  const { vertexIndex, pixelDx, pixelDy } = args;
-  if (vertexIndex === undefined || pixelDx === undefined || pixelDy === undefined) {
+  if (!wantsDragPoints) {
     return ring;
   }
 
-  if (vertexIndex < 0 || ring.length <= vertexIndex) return null;
+  const vertexIndex = args.vertexIndex!;
+  const pixelDx = args.pixelDx!;
+  const pixelDy = args.pixelDy!;
+
+  if (vertexIndex < 0 || ring.length <= vertexIndex) {
+    setDragError('vertex-index-out-of-range');
+    return null;
+  }
 
   const vertex = ring[vertexIndex];
-  if (!vertex || vertex.length < 2) return null;
-  if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) return null;
+  if (!vertex || vertex.length < 2) {
+    setDragError('vertex-missing-or-short');
+    return null;
+  }
+  if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) {
+    setDragError('vertex-non-finite');
+    return null;
+  }
 
   const pixel = map.getPixelFromCoordinate?.([vertex[0], vertex[1]]);
-  if (!pixel || pixel.length < 2) return null;
-  if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) return null;
+  if (!pixel || pixel.length < 2) {
+    setDragError('pixel-from-coordinate-failed');
+    return null;
+  }
+  if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+    setDragError('pixel-non-finite');
+    return null;
+  }
 
   const target = map.getTargetElement?.();
-  if (!target) return null;
+  if (!target) {
+    setDragError('map-target-element-missing');
+    return null;
+  }
   const rect = target.getBoundingClientRect();
   const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
   const endPoint = { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy };
@@ -133,9 +176,8 @@ export function evaluateLandmaskSliverOl(
     && point.x <= rect.right
     && point.y <= rect.bottom;
 
-  const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
   if (!inMapRect(startPoint) || !inMapRect(endPoint)) {
-    dragErrorWindow.__gfcE2eLastDragError = 'drag-points-out-of-map';
+    setDragError('drag-points-out-of-map');
     return null;
   }
   delete dragErrorWindow.__gfcE2eLastDragError;
