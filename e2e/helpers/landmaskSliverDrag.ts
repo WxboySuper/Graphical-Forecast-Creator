@@ -10,13 +10,10 @@ import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
-  let mapRing: number[][] | null = null;
   await expect
-    .poll(async () => {
-      mapRing = await readTornadoRingFromOpenLayers(page);
-      return mapRing;
-    }, { timeout: 15_000 })
+    .poll(() => readTornadoRingFromOpenLayers(page), { timeout: 15_000 })
     .not.toBeNull();
+  const mapRing = await readTornadoRingFromOpenLayers(page);
   if (!mapRing) throw new Error('Map ring missing');
   const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
   if (
