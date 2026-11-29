@@ -6,7 +6,8 @@ export const extractRingsFromOutlookGeometry = (
   if (!geometry?.type || !geometry.coordinates) return [];
   if (geometry.type === 'Polygon') {
     const polygon = geometry.coordinates as number[][][];
-    return polygon.filter((ring) => Array.isArray(ring) && ring.length > 0);
+    const outer = polygon[0];
+    return Array.isArray(outer) && outer.length > 0 ? [outer] : [];
   }
   if (geometry.type === 'MultiPolygon') {
     const multi = geometry.coordinates as number[][][][];
@@ -22,8 +23,12 @@ export const extractRingsFromOutlookGeometry = (
 };
 
 export const ringIsValid = (ring: number[][]): boolean => {
-  if (ring.length < RING_MIN_POSITIONS) return false;
-  if (!ring.every((position) => position.length >= 2)) return false;
+  if (!Array.isArray(ring) || ring.length < RING_MIN_POSITIONS) return false;
+  for (const position of ring) {
+    if (!Array.isArray(position) || position.length < 2) return false;
+    const [lon, lat] = position;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+  }
   const [firstLon, firstLat] = ring[0];
   const [lastLon, lastLat] = ring[ring.length - 1];
   const epsilon = 1e-9;

@@ -1,12 +1,18 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { fromLonLat } from 'ol/proj';
 import {
   LANDMASK_SLIVER_MAP_VIEW,
   LANDMASK_SLIVER_SEED_RING,
   LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
-import { RING_MIN_POSITIONS, allOutlookRingsValid, ringIsValid } from './landmaskSliverGeometry';
+import {
+  RING_MIN_POSITIONS,
+  allOutlookRingsValid,
+  extractRingsFromOutlookGeometry,
+  ringIsValid,
+} from './landmaskSliverGeometry';
 
 const FORECAST_STORAGE_KEY = 'forecastData:user-local-test-premium';
 
@@ -95,39 +101,6 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       }
     };
 
-    const findMapViaFiber = (target: Element): E2eForecastMap => {
-      const fiberKey = Object.keys(target).find((key) => key.startsWith('__reactFiber'));
-      const fiber = fiberKey ? (target as unknown as Record<string, unknown>)[fiberKey] : null;
-      if (!fiber || typeof fiber !== 'object') {
-        throw new Error('OpenLayers map target fiber missing');
-      }
-      type FiberNode = { child?: FiberNode; sibling?: FiberNode; memoizedState?: unknown };
-      const isForecastMap = (candidate: unknown): candidate is E2eForecastMap =>
-        Boolean(
-          candidate &&
-            typeof candidate === 'object' &&
-            'getPixelFromCoordinate' in candidate &&
-            'getLayers' in candidate,
-        );
-      const queue: FiberNode[] = [fiber as FiberNode];
-      const seen = new Set<FiberNode>();
-      while (queue.length) {
-        const node = queue.shift();
-        if (!node || seen.has(node)) continue;
-        seen.add(node);
-        let state = node.memoizedState;
-        while (state && typeof state === 'object') {
-          const memo = (state as { memoizedState?: unknown }).memoizedState;
-          const mapCandidate = isForecastMap(memo) ? memo : (memo as { current?: unknown } | null)?.current;
-          if (isForecastMap(mapCandidate)) return mapCandidate;
-          state = (state as { next?: unknown }).next;
-        }
-        if (node.child) queue.push(node.child);
-        if (node.sibling) queue.push(node.sibling);
-      }
-      throw new Error('OpenLayers forecast map ref not found');
-    };
-
     const globalWindow = window as WindowWithE2eLandmask;
     globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
     window.addEventListener('error', (event) => {
@@ -149,13 +122,11 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
-      const exposed = (window as unknown as { __gfcForecastMap?: E2eForecastMap }).__gfcForecastMap;
-      if (exposed) return exposed;
-      const target =
-        document.querySelector('[data-testid="forecast-map"] > div') ??
-        document.querySelector('.map-container > div');
-      if (!target) throw new Error('Forecast map container missing');
-      return findMapViaFiber(target);
+      const map = (window as unknown as { __gfcForecastMap?: E2eForecastMap }).__gfcForecastMap;
+      if (!map) {
+        throw new Error('window.__gfcForecastMap is unavailable; Severe forecast map did not mount');
+      }
+      return map;
     };
   });
 };
@@ -208,28 +179,24 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
 
+  const [mercatorX, mercatorY] = fromLonLat([vertex[0], vertex[1]]);
+
   const { start, end } = await page.evaluate(
-    ({ lon, lat, pixelDx: dx, pixelDy: dy }) => {
+    ({ mercatorX: x, mercatorY: y, pixelDx: dx, pixelDy: dy }) => {
       const map = (window as { __gfcE2eFindForecastMap?: () => {
         getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
         getTargetElement: () => HTMLElement;
       } }).__gfcE2eFindForecastMap?.();
       if (!map) throw new Error('E2e map finder not installed');
-      const earthRadiusMeters = 6378137;
-      const toPageCoordinate = (lonDeg: number, latDeg: number) => {
-        const x = earthRadiusMeters * ((lonDeg * Math.PI) / 180);
-        const y = earthRadiusMeters * Math.log(Math.tan(Math.PI / 4 + ((latDeg * Math.PI) / 180) / 2));
-        const pixel = map.getPixelFromCoordinate([x, y]);
-        if (!pixel) throw new Error('Vertex is off-screen');
-        const rect = map.getTargetElement().getBoundingClientRect();
-        return { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-      };
-      const startPoint = toPageCoordinate(lon, lat);
+      const pixel = map.getPixelFromCoordinate([x, y]);
+      if (!pixel) throw new Error('Vertex is off-screen');
+      const rect = map.getTargetElement().getBoundingClientRect();
+      const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
       return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
     },
     {
-      lon: vertex[0],
-      lat: vertex[1],
+      mercatorX,
+      mercatorY,
       pixelDx,
       pixelDy,
     },
@@ -271,34 +238,31 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
     return null;
   });
 
-/** Reads all outer rings for the seeded tornado feature from autosave (WGS84 lon/lat degrees). */
-export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> =>
+const readPersistedOutlookGeometry = async (
+  page: Page,
+): Promise<{ type?: string; coordinates?: unknown } | null> =>
   page.evaluate((storageKey) => {
     const raw = localStorage.getItem(storageKey);
-    if (!raw) return [] as number[][][];
+    if (!raw) return null;
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(raw) as Record<string, unknown>;
     } catch {
-      return [] as number[][][];
+      return null;
     }
     const nested = parsed.forecast as Record<string, unknown> | undefined;
     const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
-    if (!forecastCycle) return [] as number[][][];
+    if (!forecastCycle) return null;
     const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: unknown } }[]][] } }> | undefined;
     const features = days?.['1']?.data?.tornado?.[0]?.[1];
-    const geometry = features?.[0]?.geometry;
-    if (!geometry) return [] as number[][][];
-    if (geometry.type === 'Polygon') {
-      return (geometry.coordinates as number[][][]).filter((ring) => ring.length > 0);
-    }
-    if (geometry.type === 'MultiPolygon') {
-      return (geometry.coordinates as number[][][][])
-        .map((polygon) => polygon[0])
-        .filter((ring): ring is number[][] => Array.isArray(ring) && ring.length > 0);
-    }
-    return [] as number[][][];
+    return features?.[0]?.geometry ?? null;
   }, FORECAST_STORAGE_KEY);
+
+/** Reads all outer rings for the seeded tornado feature from autosave (WGS84 lon/lat degrees). */
+export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> => {
+  const geometry = await readPersistedOutlookGeometry(page);
+  return extractRingsFromOutlookGeometry(geometry);
+};
 
 /** Reads the persisted tornado outer ring in WGS84 lon/lat degrees from autosave. */
 export const readTornadoRing = async (page: Page): Promise<number[][] | null> => {
