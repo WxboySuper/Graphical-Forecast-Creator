@@ -104,6 +104,8 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
+      const exposed = (window as unknown as { __gfcForecastMap?: ReturnType<NonNullable<typeof globalWindow.__gfcE2eFindForecastMap>> }).__gfcForecastMap;
+      if (exposed) return exposed;
       const target =
         document.querySelector('[data-testid="forecast-map"] > div') ??
         document.querySelector('.map-container > div');
@@ -180,10 +182,7 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   await page.getByRole('button', { name: '2%', exact: true }).click();
 
   const restoreToast = page.getByRole('button', { name: 'Dismiss notification Session restored from auto-save.' });
-  await restoreToast.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
-  if (await restoreToast.isVisible()) {
-    await restoreToast.click();
-  }
+  await restoreToast.click({ timeout: 5_000 }).catch(() => undefined);
 };
 
 /** Screen-pixel nudge applied to the vertex drag (toward open water in map space). */
@@ -329,6 +328,6 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
 };
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
-  const invalidPolygonPattern = /invalid polygon/i;
+  const invalidPolygonPattern = /invalid polygon|non-finite coordinates/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };

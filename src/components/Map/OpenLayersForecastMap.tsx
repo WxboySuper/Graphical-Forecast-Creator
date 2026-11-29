@@ -478,6 +478,9 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       });
 
       mapRef.current = map;
+      if (typeof window !== "undefined") {
+        (window as unknown as { __gfcForecastMap?: OLMap }).__gfcForecastMap = map;
+      }
 
       // Some browsers/devices (notably some Chromebooks) can mount the map into a container
       // that temporarily measures 0x0 due to flex/layout timing. OpenLayers logs a warning
