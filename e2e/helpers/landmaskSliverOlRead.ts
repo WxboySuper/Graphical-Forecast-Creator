@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method")
 import type { Page } from '@playwright/test';
 import {
   LANDMASK_SLIVER_FEATURE_ID,
@@ -10,6 +9,7 @@ import type { E2eForecastMap } from './e2eForecastMap';
  * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).
  * The fixture seeds one tornado polygon; when trim yields MultiPolygon we target the first piece's outer ring.
  */
+// @codescene(disable:"Complex Method")
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
   page.evaluate(
     ({ probability, featureId }) => {
