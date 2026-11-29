@@ -86,16 +86,18 @@ export function evaluateLandmaskSliverOl(
 
   const RING_MIN = 4;
   const RING_EPS = 1e-9;
-  const isOuterRingCandidate = (ring: number[][]): boolean => {
-    if (!Array.isArray(ring) || ring.length < RING_MIN) return false;
-    for (const pt of ring) {
-      if (!Array.isArray(pt) || pt.length < 2) return false;
-      if (!Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) return false;
-    }
+  const finiteRingPt = (pt: unknown): boolean =>
+    Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
+  const ringClosed = (ring: number[][]): boolean => {
     const [fx, fy] = ring[0];
     const [lx, ly] = ring[ring.length - 1];
     return Math.abs(fx - lx) <= RING_EPS && Math.abs(fy - ly) <= RING_EPS;
   };
+  const isOuterRingCandidate = (ring: number[][]): boolean =>
+    Array.isArray(ring)
+    && ring.length >= RING_MIN
+    && ring.every(finiteRingPt)
+    && ringClosed(ring);
 
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
     const candidates = rings.filter(isOuterRingCandidate);
