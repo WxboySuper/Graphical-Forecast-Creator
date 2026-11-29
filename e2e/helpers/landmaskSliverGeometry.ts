@@ -10,7 +10,8 @@ export const extractRingsFromOutlookGeometry = (
     return polygon.filter((ring) => Array.isArray(ring) && ring.length > 0);
   }
   if (geometry.type === 'MultiPolygon') {
-    const multi = geometry.coordinates as number[][][][];
+    const multi = geometry.coordinates;
+    if (!Array.isArray(multi)) return [];
     const rings: number[][][] = [];
     for (const polygon of multi) {
       if (!Array.isArray(polygon)) continue;

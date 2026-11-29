@@ -230,16 +230,20 @@ const readPersistedOutlookGeometry = async (
   page.evaluate(
     ({ storageKey, probability }) => {
       const raw = localStorage.getItem(storageKey);
-      if (!raw) return null;
+      if (!raw) {
+        throw new Error(`Autosave payload missing at ${storageKey}`);
+      }
       let parsed: Record<string, unknown>;
       try {
         parsed = JSON.parse(raw) as Record<string, unknown>;
       } catch {
-        return null;
+        throw new Error(`Autosave JSON invalid at ${storageKey}`);
       }
       const nested = parsed.forecast as Record<string, unknown> | undefined;
       const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
-      if (!forecastCycle) return null;
+      if (!forecastCycle) {
+        throw new Error(`Persisted forecastCycle missing in ${storageKey}`);
+      }
       const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: unknown } }[]][] } }> | undefined;
       const day = days?.['1'];
       const tornadoBucket = day?.data?.tornado?.find(([bucketProbability]) => bucketProbability === probability);
