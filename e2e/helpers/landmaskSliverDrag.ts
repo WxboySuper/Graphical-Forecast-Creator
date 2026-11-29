@@ -8,7 +8,9 @@ import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 
 // @codescene(disable:"Complex Method", disable:"Complex Conditional")
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
-  await page.getByRole('button', { name: 'Pan map' }).click();
+  const panButton = page.getByRole('button', { name: 'Pan map' });
+  await expect(panButton).toBeVisible();
+  await panButton.click();
 
   let mapRing!: number[][];
   await expect
@@ -65,6 +67,14 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
     }, { timeout: 15_000 })
     .not.toBeNull();
   const { start, end } = dragPoints;
+  if (
+    !Number.isFinite(start.x)
+    || !Number.isFinite(start.y)
+    || !Number.isFinite(end.x)
+    || !Number.isFinite(end.y)
+  ) {
+    throw new Error('Invalid drag screen coordinates');
+  }
 
   try {
     await page.mouse.move(start.x, start.y);
