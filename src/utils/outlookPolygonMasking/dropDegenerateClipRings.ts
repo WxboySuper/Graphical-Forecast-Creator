@@ -1,14 +1,38 @@
 import type { MultiPolygon, Polygon, Position } from 'geojson';
 
 const MIN_RING_POSITIONS = 4;
+const RING_COORDINATE_EPSILON = 1e-9;
+
+const isFiniteLonLat = (position: Position): boolean =>
+  Array.isArray(position)
+  && position.length >= 2
+  && typeof position[0] === 'number'
+  && typeof position[1] === 'number'
+  && Number.isFinite(position[0])
+  && Number.isFinite(position[1]);
+
+const ringIsClosedWithinEpsilon = (ring: Position[]): boolean => {
+  const [firstLon, firstLat] = ring[0];
+  const [lastLon, lastLat] = ring[ring.length - 1];
+  return Math.abs(firstLon - lastLon) <= RING_COORDINATE_EPSILON
+    && Math.abs(firstLat - lastLat) <= RING_COORDINATE_EPSILON;
+};
+
+const ringHasMinDistinctVertices = (ring: Position[]): boolean => {
+  const keys = new Set<string>();
+  for (const [lon, lat] of ring) {
+    keys.add(
+      `${Math.round(lon / RING_COORDINATE_EPSILON)}:${Math.round(lat / RING_COORDINATE_EPSILON)}`,
+    );
+  }
+  return keys.size >= 3;
+};
 
 const isValidRing = (ring: Position[]): boolean => {
   if (ring.length < MIN_RING_POSITIONS) return false;
-  const [firstLon, firstLat] = ring[0];
-  const [lastLon, lastLat] = ring[ring.length - 1];
-  const epsilon = 1e-9;
-  if (Math.abs(firstLon - lastLon) > epsilon || Math.abs(firstLat - lastLat) > epsilon) return false;
-  return new Set(ring.map(([lon, lat]) => `${lon},${lat}`)).size >= 3;
+  if (!ring.every(isFiniteLonLat)) return false;
+  if (!ringIsClosedWithinEpsilon(ring)) return false;
+  return ringHasMinDistinctVertices(ring);
 };
 
 /** Drops hole rings with too few positions; returns null when the outer ring is degenerate. */

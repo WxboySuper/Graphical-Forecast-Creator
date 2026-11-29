@@ -13,26 +13,21 @@ const ringHasMinStructure = (ring: unknown): ring is number[][] => {
   }
 };
 
+const ringsFromPolygonCoords = (coordinates: unknown): number[][][] => {
+  if (!Array.isArray(coordinates)) return [];
+  return coordinates.filter(ringHasMinStructure);
+};
+
+const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
+  if (!Array.isArray(coordinates)) return [];
+  return coordinates.flatMap((polygon) => ringsFromPolygonCoords(polygon));
+};
+
 export const extractRingsFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,
 ): number[][][] => {
   if (!geometry?.type || !geometry.coordinates) return [];
-  if (geometry.type === 'Polygon') {
-    const polygon = geometry.coordinates as number[][][];
-    if (!Array.isArray(polygon)) return [];
-    return polygon.filter(ringHasMinStructure);
-  }
-  if (geometry.type === 'MultiPolygon') {
-    const multi = geometry.coordinates;
-    if (!Array.isArray(multi)) return [];
-    const rings: number[][][] = [];
-    for (const polygon of multi) {
-      if (!Array.isArray(polygon)) continue;
-      for (const ring of polygon) {
-        if (ringHasMinStructure(ring)) rings.push(ring);
-      }
-    }
-    return rings;
-  }
+  if (geometry.type === 'Polygon') return ringsFromPolygonCoords(geometry.coordinates);
+  if (geometry.type === 'MultiPolygon') return ringsFromMultiPolygonCoords(geometry.coordinates);
   return [];
 };

@@ -51,6 +51,22 @@ describe('dropDegenerateClipRings', () => {
     expect(geometryHasOnlyValidRings(sanitized as Polygon)).toBe(true);
   });
 
+  test('rejects rings with non-finite coordinates', () => {
+    const geometry: Polygon = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [Number.NaN, 35],
+          [-96, 35],
+          [-96, 36],
+          [-97, 36],
+          [Number.NaN, 35],
+        ],
+      ],
+    };
+    expect(dropDegenerateClipRings(geometry)).toBeNull();
+  });
+
   test('returns null when every piece is degenerate', () => {
     const geometry: MultiPolygon = {
       type: 'MultiPolygon',
