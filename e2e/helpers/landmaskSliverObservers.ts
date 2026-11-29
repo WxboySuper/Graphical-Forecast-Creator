@@ -14,14 +14,13 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
-    if (globalWindow.__gfcE2eFindForecastMap) return;
+    globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
 
     const record = (message: string): void => {
-      if (!globalWindow.__gfcE2eLandmask) globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
-      globalWindow.__gfcE2eLandmask.consoleErrors.push(message);
+      globalWindow.__gfcE2eLandmask!.consoleErrors.push(message);
     };
 
-    globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
+    if (globalWindow.__gfcE2eFindForecastMap) return;
     window.addEventListener('error', (event) => record(event.message));
     window.addEventListener('unhandledrejection', (event) => {
       const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
@@ -30,7 +29,16 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
 
     const originalConsoleError = console.error.bind(console);
     console.error = (...args: unknown[]) => {
-      const serialized = args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ');
+      const serialized = args
+        .map((arg) => {
+          if (typeof arg === 'string') return arg;
+          try {
+            return JSON.stringify(arg);
+          } catch {
+            return String(arg);
+          }
+        })
+        .join(' ');
       record(serialized);
       originalConsoleError(...args);
     };

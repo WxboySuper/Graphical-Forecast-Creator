@@ -34,8 +34,8 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
       const isSeededTornado = (feature: OlFeature): boolean => {
         if (feature.get?.('outlookType') !== 'tornado') return false;
         if (feature.get?.('probability') !== probability) return false;
-        const id = feature.get?.('id');
-        return id === undefined || id === featureId;
+        const id = feature.get?.('featureId');
+        return id === featureId;
       };
 
       const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();

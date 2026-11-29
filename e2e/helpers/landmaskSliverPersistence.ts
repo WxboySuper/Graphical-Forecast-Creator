@@ -63,7 +63,7 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page): Promise<Tornado
       const geometries = features
         .map((feature) => feature?.geometry)
         .filter((geometry): geometry is OutlookGeometry => Boolean(geometry?.type && geometry.coordinates));
-      const match = features.find((feature) => feature?.id === featureId) ?? features[0];
+      const match = features.find((feature) => feature?.id === featureId);
       return { geometries, primary: match?.geometry ?? null };
     },
     {
