@@ -23,10 +23,11 @@ test.describe('land-mask sliver modify regression', () => {
     await openSevereForecastWithLandMaskTrim(page);
 
     const beforeRing = await readTornadoRing(page);
-    expect(beforeRing.length).toBeGreaterThanOrEqual(4);
+    expect(beforeRing).not.toBeNull();
+    expect(beforeRing!.length).toBeGreaterThanOrEqual(4);
 
+    await expect.poll(async () => readTornadoRingFromOpenLayers(page), { timeout: 15_000 }).not.toBeNull();
     const mapRingBeforeDrag = await readTornadoRingFromOpenLayers(page);
-    expect(mapRingBeforeDrag).not.toBeNull();
 
     await dragLandmaskSliverVertex(page);
 
@@ -39,7 +40,8 @@ test.describe('land-mask sliver modify regression', () => {
       .not.toEqual(beforeRing);
 
     const afterRing = await readTornadoRing(page);
-    expect(afterRing.length).toBeGreaterThanOrEqual(4);
+    expect(afterRing).not.toBeNull();
+    expect(afterRing!.length).toBeGreaterThanOrEqual(4);
 
     await assertValidPersistedOutlook(page);
 

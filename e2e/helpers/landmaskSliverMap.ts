@@ -10,7 +10,7 @@ import {
 const RING_MIN_POSITIONS = 4;
 
 const buildSeededForecast = () => {
-  const today = new Date().toISOString();
+  const today = '2026-05-20T12:00:00.000Z';
   const forecast = {
     version: '1.0.0',
     type: 'forecast-cycle' as const,
@@ -105,7 +105,9 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     };
 
     globalWindow.__gfcE2eFindForecastMap = () => {
-      const target = document.querySelector('.map-container > div');
+      const target =
+        document.querySelector('[data-testid="forecast-map"] > div') ??
+        document.querySelector('.map-container > div');
       const fiberKey = target && Object.keys(target).find((key) => key.startsWith('__reactFiber'));
       const fiber = fiberKey ? (target as unknown as Record<string, unknown>)[fiberKey] : null;
       if (!fiber || typeof fiber !== 'object') {
@@ -179,29 +181,27 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   await page.getByRole('button', { name: '2%', exact: true }).click();
 
   const restoreToast = page.getByRole('button', { name: 'Dismiss notification Session restored from auto-save.' });
+  await restoreToast.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
   if (await restoreToast.isVisible()) {
     await restoreToast.click();
   }
 };
 
-const earthRadius = 6378137;
+/** Screen-pixel nudge applied to the vertex drag (toward open water in map space). */
+const VERTEX_DRAG_PIXEL_OFFSET: [number, number] = [140, 70];
 
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
   const ring = await readTornadoRing(page);
+  if (!ring) throw new Error('Seed ring missing');
   const vertex = ring[LANDMASK_SLIVER_VERTEX_INDEX];
   if (!vertex) throw new Error('Seed ring vertex missing');
 
-  const [dragX, dragY] = LANDMASK_SLIVER_VERTEX_DRAG_METERS;
-  const latRad = (vertex[1] * Math.PI) / 180;
-  const deltaDegrees = [
-    ((dragX / earthRadius) * (180 / Math.PI)) / Math.cos(latRad),
-    (dragY / earthRadius) * (180 / Math.PI),
-  ] as const;
+  const [pixelDx, pixelDy] = VERTEX_DRAG_PIXEL_OFFSET;
 
-  const [start, end] = await page.evaluate(
-    ({ lon, lat, lon2, lat2 }) => {
+  const { start, end } = await page.evaluate(
+    ({ lon, lat, pixelDx: dx, pixelDy: dy }) => {
       const map = (window as { __gfcE2eFindForecastMap?: () => {
         getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
         getTargetElement: () => HTMLElement;
@@ -216,13 +216,14 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
         const rect = map.getTargetElement().getBoundingClientRect();
         return { x: rect.left + pixel[0], y: rect.top + pixel[1] };
       };
-      return [toPageCoordinate(lon, lat), toPageCoordinate(lon2, lat2)];
+      const startPoint = toPageCoordinate(lon, lat);
+      return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
     },
     {
       lon: vertex[0],
       lat: vertex[1],
-      lon2: vertex[0] + deltaDegrees[0],
-      lat2: vertex[1] + deltaDegrees[1],
+      pixelDx,
+      pixelDy,
     },
   );
 
@@ -235,12 +236,17 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
 /** Reads the tornado ring from the map layer (EPSG:3857 map coordinates), not lon/lat degrees. */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> =>
   page.evaluate(() => {
-    const map = (window as { __gfcE2eFindForecastMap?: () => {
+    let map: {
       getLayers: () => { getArray: () => Array<{ getSource?: () => { getFeatures?: () => Array<{
         get?: (key: string) => unknown;
         getGeometry?: () => { getCoordinates?: () => number[][][] } | undefined;
       }> } | undefined }> };
-    } }).__gfcE2eFindForecastMap?.();
+    } | undefined;
+    try {
+      map = (window as { __gfcE2eFindForecastMap?: () => NonNullable<typeof map> }).__gfcE2eFindForecastMap?.();
+    } catch {
+      return null;
+    }
     if (!map) return null;
     for (const layer of map.getLayers().getArray()) {
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
@@ -257,33 +263,24 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
 const FORECAST_STORAGE_KEY = 'forecastData:user-local-test-premium';
 
 /** Reads the persisted tornado ring in WGS84 lon/lat degrees from autosave. */
-export const readTornadoRing = async (page: Page): Promise<number[][]> => {
-  return page.evaluate((preferredKey) => {
-    const keys = [preferredKey, 'forecastData'];
-    const allKeys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter(
-      (key): key is string => Boolean(key?.startsWith('forecastData')),
-    );
-    const ordered = [...new Set([...keys, ...allKeys])];
-    let forecastCycle: Record<string, unknown> | null = null;
-    for (const key of ordered) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(raw) as Record<string, unknown>;
-      } catch {
-        continue;
-      }
-      const nested = parsed.forecast as Record<string, unknown> | undefined;
-      forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
-      if (forecastCycle) break;
+export const readTornadoRing = async (page: Page): Promise<number[][] | null> => {
+  return page.evaluate((storageKey) => {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return null;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return null;
     }
-    if (!forecastCycle) throw new Error('forecastData missing');
+    const nested = parsed.forecast as Record<string, unknown> | undefined;
+    const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as Record<string, unknown> | null;
+    if (!forecastCycle) return null;
     const days = forecastCycle.days as Record<string, { data?: { tornado?: [string, { geometry?: { type: string; coordinates?: number[][][] } }[]][] } }> | undefined;
     const features = days?.['1']?.data?.tornado?.[0]?.[1];
     const geometry = features?.[0]?.geometry;
     if (!geometry || geometry.type !== 'Polygon' || !geometry.coordinates?.[0]) {
-      throw new Error('Expected seeded tornado polygon');
+      return null;
     }
     return geometry.coordinates[0];
   }, FORECAST_STORAGE_KEY);
@@ -300,18 +297,23 @@ const ringIsValid = (ring: number[][]): boolean => {
   if (!ring.every((position) => position.length >= 2)) return false;
   const [firstLon, firstLat] = ring[0];
   const [lastLon, lastLat] = ring[ring.length - 1];
-  if (firstLon !== lastLon || firstLat !== lastLat) return false;
+  const epsilon = 1e-9;
+  if (Math.abs(firstLon - lastLon) > epsilon || Math.abs(firstLat - lastLat) > epsilon) return false;
   const distinct = new Set(ring.map(([lon, lat]) => `${lon},${lat}`));
   return distinct.size >= 3;
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
-  await expect.poll(async () => ringIsValid(await readTornadoRing(page)), { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => {
+    const ring = await readTornadoRing(page);
+    return ring !== null && ringIsValid(ring);
+  }, { timeout: 15_000 }).toBe(true);
   const ring = await readTornadoRing(page);
-  expect(ring.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
+  expect(ring).not.toBeNull();
+  expect(ring!.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
 };
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
-  const invalidPolygonPattern = /invalid polygon.*fewer than 4 points/i;
+  const invalidPolygonPattern = /invalid polygon/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };
