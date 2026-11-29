@@ -8,7 +8,7 @@ import {
 import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
-/** Same uid as `createLocalTestUser('premium')` — do not import (Playwright bundle needs Vite defines). */
+/** Same uid as `createLocalTestUser('premium')`; kept in sync by `useAutoSave.test.tsx`. */
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
 /** Matches `getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe')` without importing useAutoSave (Playwright bundle). */
 export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(

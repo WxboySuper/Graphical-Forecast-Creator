@@ -8,7 +8,19 @@ import {
 import { FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION } from '../../src/utils/forecastWorkspaceEnvelope';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
+const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void => {
+  if (ring.length < 4) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must have at least four positions');
+  }
+  const [fx, fy] = ring[0];
+  const [lx, ly] = ring[ring.length - 1];
+  if (fx !== lx || fy !== ly) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must be closed');
+  }
+};
+
 const buildSeededForecast = () => {
+  assertSeedRingIsClosed(LANDMASK_SLIVER_SEED_RING);
   const today = new Date().toISOString();
   const forecast = {
     version: '1.0.0',
