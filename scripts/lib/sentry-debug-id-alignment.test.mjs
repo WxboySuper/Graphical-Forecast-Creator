@@ -34,6 +34,17 @@ describe('sentry debug id alignment', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gfc-sentry-align-'));
     const jsPath = join(dir, 'chunk.js');
     const mapPath = `${jsPath}.map`;
+    writeFileSync(jsPath, 'console.log(1);\n');
+    writeFileSync(mapPath, JSON.stringify({ version: 3, debug_id: debugId }));
+    const result = verifyLocalDebugIdAlignment(dir);
+    assert.equal(result.ok, false);
+    assert.match(result.problems[0], /missing \/\/# debugId=/);
+  });
+
+  it('rejects injected-only debug IDs when the companion map is present', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gfc-sentry-align-'));
+    const jsPath = join(dir, 'chunk.js');
+    const mapPath = `${jsPath}.map`;
     writeFileSync(
       jsPath,
       `!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{};e._sentryDebugIds=e._sentryDebugIds||{};e._sentryDebugIds["chunk.js"]="sentry-dbid-${debugId}";}catch(e){}}();\n`,
@@ -41,7 +52,7 @@ describe('sentry debug id alignment', () => {
     writeFileSync(mapPath, JSON.stringify({ version: 3, debug_id: debugId }));
     const result = verifyLocalDebugIdAlignment(dir);
     assert.equal(result.ok, false);
-    assert.match(result.problems[0], /missing a spec-compliant/);
+    assert.match(result.problems[0], /spec-compliant/);
   });
 
   it('accepts aligned bundle and map files', () => {

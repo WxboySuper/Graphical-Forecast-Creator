@@ -63,11 +63,14 @@ export const verifyLocalDebugIdAlignment = (buildDir) => {
 
   for (const jsPath of walkJsFiles(buildDir)) {
     const jsSource = readFileSync(jsPath, 'utf8');
-    const bundleDebugId = debugIdFromBundleSource(jsSource);
-    if (!bundleDebugId) continue;
-
     const mapPath = `${jsPath}.map`;
     if (!existsSync(mapPath)) {
+      continue;
+    }
+
+    const bundleDebugId = debugIdFromBundleSource(jsSource);
+    if (!bundleDebugId) {
+      problems.push(`${jsPath}: bundle is missing //# debugId= comment but has a source map`);
       continue;
     }
 

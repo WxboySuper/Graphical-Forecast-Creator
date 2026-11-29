@@ -274,18 +274,27 @@ async function sha256Hex(value: string): Promise<string> {
     .join('');
 }
 
+let sentryIdentitySyncGeneration = 0;
+
 /** Sets or clears the Sentry user context from an auth uid without attaching PII. */
 export async function syncSentryUserIdentity(uid: string | null | undefined): Promise<void> {
   if (!isSentryEnabled()) {
     return;
   }
 
+  const generation = ++sentryIdentitySyncGeneration;
+
   if (!uid) {
     Sentry.setUser(null);
     return;
   }
 
-  Sentry.setUser({ id: await sha256Hex(uid) });
+  const hashedId = await sha256Hex(uid);
+  if (generation !== sentryIdentitySyncGeneration) {
+    return;
+  }
+
+  Sentry.setUser({ id: hashedId });
 }
 
 /** Initializes Sentry when a DSN is present. No-op in local dev without a DSN. */

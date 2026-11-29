@@ -50,6 +50,7 @@ test('production deploy publishes Sentry maps after post-build steps and before 
   assert.ok(publishStep > bannerStep);
   assert.ok(verifyStep > publishStep);
   assert.match(workflow, /node scripts\/publish-sentry-sourcemaps\.mjs/);
+  assert.match(workflow, /script not present on this ref/);
 });
 
 test('production dispatch accepts flat stable branches and padded stable tags only', () => {

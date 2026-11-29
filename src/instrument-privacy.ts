@@ -123,7 +123,19 @@ export const scrubTransactionEvent = <T extends SentryTransaction>(event: T): T 
   return event;
 };
 
+const OPAQUE_SENTRY_USER_ID = /^[a-f0-9]{64}$/i;
+
+/** Keeps only the approved hashed `id` field set via `syncSentryUserIdentity`. */
+const preserveOpaqueSentryUser = (user: Sentry.User | undefined): Sentry.User | undefined => {
+  if (!user) return undefined;
+  const { id, ...rest } = user;
+  if (typeof id !== 'string' || !OPAQUE_SENTRY_USER_ID.test(id)) return undefined;
+  if (Object.keys(rest).length > 0) return undefined;
+  return { id };
+};
+
 export const scrubSensitiveEvent = <T extends Sentry.Event>(event: T): T => {
+  const preservedUser = preserveOpaqueSentryUser(event.user);
   event.user = undefined;
   event.request = undefined;
   event.contexts = undefined;
@@ -131,5 +143,6 @@ export const scrubSensitiveEvent = <T extends Sentry.Event>(event: T): T => {
   redactEventText(event);
   if (event.breadcrumbs) event.breadcrumbs = event.breadcrumbs.map(sanitizeBreadcrumb);
   if (event.tags) event.tags = sanitizeTags(event.tags);
+  if (preservedUser) event.user = preservedUser;
   return event;
 };

@@ -190,3 +190,18 @@ test('redacts dotted sensitive keys in tags regardless of how short the value is
 
   expect(scrubSensitiveEvent(event).tags).toEqual({ section: 'forecast' });
 });
+
+test('preserves opaque hashed Sentry user ids while scrubbing other user fields', () => {
+  const opaqueId = '26b0245c1ba2a4fb9f5da8b60373dd75e05cf1e79e12623c59ef114e312719d5';
+  const withOpaqueId = {
+    user: { id: opaqueId },
+    message: 'error',
+  } as unknown as Sentry.ErrorEvent;
+  expect(scrubSensitiveEvent(withOpaqueId).user).toEqual({ id: opaqueId });
+
+  const withPii = {
+    user: { id: opaqueId, email: 'forecaster@example.com' },
+    message: 'error',
+  } as unknown as Sentry.ErrorEvent;
+  expect(scrubSensitiveEvent(withPii).user).toBeUndefined();
+});

@@ -498,7 +498,7 @@ describe('instrument', () => {
   });
 
   it('sets an opaque hashed Sentry user id on sign-in and clears it on sign-out', async () => {
-    jest.isolateModules(async () => {
+    await jest.isolateModulesAsync(async () => {
       globalScope.__GFC_SENTRY_DSN__ = 'https://example@o0.ingest.sentry.io/0';
       const { syncSentryUserIdentity } = require('./instrument');
 
@@ -509,6 +509,20 @@ describe('instrument', () => {
 
       await syncSentryUserIdentity(null);
       expect(Sentry.setUser).toHaveBeenCalledWith(null);
+    });
+  });
+
+  it('does not restore a stale user identity after sign-out races the hash', async () => {
+    await jest.isolateModulesAsync(async () => {
+      globalScope.__GFC_SENTRY_DSN__ = 'https://example@o0.ingest.sentry.io/0';
+      const { syncSentryUserIdentity } = require('./instrument');
+      (Sentry.setUser as jest.Mock).mockClear();
+
+      const signIn = syncSentryUserIdentity('firebase-uid-123');
+      await syncSentryUserIdentity(null);
+      await signIn;
+
+      expect(Sentry.setUser).toHaveBeenLastCalledWith(null);
     });
   });
 

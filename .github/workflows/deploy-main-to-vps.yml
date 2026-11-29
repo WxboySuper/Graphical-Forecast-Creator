@@ -230,7 +230,12 @@ jobs:
 
       - name: Publish Sentry source maps (production)
         if: steps.manifest.outputs.skip != 'true'
-        run: node scripts/publish-sentry-sourcemaps.mjs
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
@@ -268,7 +273,12 @@ jobs:
 
       - name: Publish Sentry source maps (staging preview)
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'stage'
-        run: node scripts/publish-sentry-sourcemaps.mjs build-staging
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs build-staging
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
