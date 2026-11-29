@@ -5,7 +5,8 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
   LANDMASK_SLIVER_SEED_RING,
 } from '../fixtures/landmaskSliverOutlook';
-import { FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION } from '../../src/utils/forecastWorkspaceEnvelope';
+import type { GFCForecastSaveData } from '../../src/types/outlooks';
+import { createForecastWorkspaceSave } from '../../src/utils/forecastWorkspaceEnvelope';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
 const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void => {
@@ -29,7 +30,7 @@ const buildSeededForecast = () => {
     forecastCycle: {
       days: {
         1: {
-          day: 1,
+          day: 1 as const,
           metadata: {
             issueDate: today,
             validDate: today,
@@ -63,17 +64,13 @@ const buildSeededForecast = () => {
           },
         },
       },
-      currentDay: 1,
+      currentDay: 1 as const,
       cycleDate: today.slice(0, 10),
     },
     mapView: LANDMASK_SLIVER_MAP_VIEW,
   };
 
-  return {
-    schemaVersion: FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION,
-    workspaceId: 'severe',
-    forecast,
-  };
+  return createForecastWorkspaceSave('severe', forecast as unknown as GFCForecastSaveData);
 };
 
 const LANDMASK_SLIVER_SEED_SESSION_FLAG = 'gfc-landmask-sliver-e2e-seeded';
