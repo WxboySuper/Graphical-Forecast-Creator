@@ -66,8 +66,11 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
     .not.toBeNull();
   const { start, end } = dragPoints;
 
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(end.x, end.y, { steps: 20 });
-  await page.mouse.up();
+  try {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 20 });
+  } finally {
+    await page.mouse.up();
+  }
 };

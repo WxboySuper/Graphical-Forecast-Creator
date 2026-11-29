@@ -9,7 +9,7 @@ import { FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION } from '../../src/utils/forecast
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
 const buildSeededForecast = () => {
-  const today = '2026-05-20T12:00:00.000Z';
+  const today = new Date().toISOString();
   const forecast = {
     version: '1.0.0',
     type: 'forecast-cycle' as const,
