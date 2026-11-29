@@ -29,7 +29,6 @@ import {
 } from './AuthProvider';
 import type { AuthBackend } from './AuthBackend';
 import { createClerkAuthBackend } from './clerkAuthBackend';
-import { syncSentryUserIdentity } from '../instrument';
 const shouldResetForClerkAccountChange = (isSignedIn: boolean, userId: string | undefined, bootstrapKey: string): boolean => {
   if (!isSignedIn) return false;
   if (!userId) return false;
@@ -897,10 +896,6 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
     isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
   });
-
-  useEffect(() => {
-    void syncSentryUserIdentity(currentUser?.uid ?? null);
-  }, [currentUser?.uid]);
 
   const value = useMemo<AuthContextValue>(() => ({
     status: authStatus,
