@@ -1,0 +1,19 @@
+import type { Polygon } from 'geojson';
+
+/** Gulf-coast outlook drawn for land-mask trim; straddles the shoreline near Mobile Bay. */
+export const LANDMASK_SLIVER_SEED_RING: Polygon['coordinates'][0] = [
+  [-88.35, 30.52],
+  [-87.78, 30.52],
+  [-87.85, 30.98],
+  [-88.42, 30.88],
+  [-88.35, 30.52],
+];
+
+export const LANDMASK_SLIVER_MAP_VIEW = {
+  center: [30.75, -88.08] as [number, number],
+  zoom: 9,
+};
+
+/** Vertex drag in EPSG:3857 meters applied during modify (coastal nudge toward open water). */
+export const LANDMASK_SLIVER_VERTEX_INDEX = 1;
+export const LANDMASK_SLIVER_VERTEX_DRAG_METERS: [number, number] = [1800, -900];
