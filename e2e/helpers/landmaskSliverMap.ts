@@ -251,9 +251,18 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
       const features = layer.getSource?.()?.getFeatures?.() ?? [];
       for (const feature of features) {
         if (feature.get?.('probability') !== '2%' || feature.get?.('outlookType') !== 'tornado') continue;
-          const coordinates = feature.getGeometry?.()?.getCoordinates?.();
+          const coordinates = feature.getGeometry?.()?.getCoordinates?.() as
+            | number[][][]
+            | number[][][][]
+            | undefined;
           if (!coordinates) continue;
-          const firstRing = Array.isArray(coordinates[0]?.[0]) ? (coordinates[0] as number[][]) : (coordinates[0] as number[][]);
+          const isPolygonRing =
+            Array.isArray(coordinates[0]) &&
+            Array.isArray((coordinates[0] as number[][])[0]) &&
+            typeof (coordinates[0] as number[][])[0][0] === 'number';
+          const firstRing = isPolygonRing
+            ? (coordinates as number[][][])[0]
+            : (coordinates as number[][][][])[0]?.[0];
           if (!firstRing?.length) continue;
           return firstRing;
       }
