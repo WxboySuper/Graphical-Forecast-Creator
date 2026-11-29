@@ -6,7 +6,37 @@ import {
 import type { E2eForecastMap } from './e2eForecastMap';
 import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 
-// @codescene(disable:"Complex Method", disable:"Complex Conditional")
+type DragPoints = { start: { x: number; y: number }; end: { x: number; y: number } };
+
+const isFiniteMercatorVertex = (value: unknown): value is number[] =>
+  Array.isArray(value)
+  && value.length >= 2
+  && Number.isFinite(value[0])
+  && Number.isFinite(value[1]);
+
+const computeDragPoints = (
+  page: Page,
+  mercatorX: number,
+  mercatorY: number,
+  pixelDx: number,
+  pixelDy: number,
+): Promise<DragPoints | null> =>
+  page.evaluate(
+    ({ x, y, pixelDx: dx, pixelDy: dy }) => {
+      const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap | null }).__gfcE2eFindForecastMap?.();
+      if (!map) return null;
+      const pixel = map.getPixelFromCoordinate([x, y]);
+      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+        return null;
+      }
+      const rect = map.getTargetElement().getBoundingClientRect();
+      const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
+      return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
+    },
+    { x: mercatorX, y: mercatorY, pixelDx, pixelDy },
+  );
+
+// @codescene(disable:"Large Method", disable:"Complex Method", disable:"Complex Conditional")
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const panButton = page.getByRole('button', { name: 'Pan map' });
   await expect(panButton).toBeVisible();
@@ -16,56 +46,27 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await expect
     .poll(async () => {
       const ring = await readTornadoRingFromOpenLayers(page);
-      if (!ring || ring.length <= LANDMASK_SLIVER_VERTEX_INDEX) return null;
-      const candidate = ring[LANDMASK_SLIVER_VERTEX_INDEX];
-      if (
-        !Array.isArray(candidate)
-        || candidate.length < 2
-        || !Number.isFinite(candidate[0])
-        || !Number.isFinite(candidate[1])
-      ) {
+      const vertex = ring?.[LANDMASK_SLIVER_VERTEX_INDEX];
+      if (!ring || ring.length <= LANDMASK_SLIVER_VERTEX_INDEX || !isFiniteMercatorVertex(vertex)) {
         return null;
       }
       mapRing = ring;
       return ring;
     }, { timeout: 15_000 })
     .not.toBeNull();
+
   const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
-  if (
-    !Array.isArray(vertex)
-    || vertex.length < 2
-    || !Number.isFinite(vertex[0])
-    || !Number.isFinite(vertex[1])
-  ) {
-    throw new Error('Map ring vertex has invalid coordinates');
-  }
-
   const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
-  const mercatorX = vertex[0];
-  const mercatorY = vertex[1];
 
-  type DragPoints = { start: { x: number; y: number }; end: { x: number; y: number } };
   let dragPoints!: DragPoints;
   await expect
     .poll(async () => {
-      const next = await page.evaluate(
-        ({ x, y, pixelDx: dx, pixelDy: dy }) => {
-          const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
-          if (!map) return null;
-          const pixel = map.getPixelFromCoordinate([x, y]);
-          if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-            return null;
-          }
-          const rect = map.getTargetElement().getBoundingClientRect();
-          const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-          return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
-        },
-        { x: mercatorX, y: mercatorY, pixelDx, pixelDy },
-      );
+      const next = await computeDragPoints(page, vertex[0], vertex[1], pixelDx, pixelDy);
       if (next) dragPoints = next;
       return next;
     }, { timeout: 15_000 })
     .not.toBeNull();
+
   const { start, end } = dragPoints;
   if (
     !Number.isFinite(start.x)

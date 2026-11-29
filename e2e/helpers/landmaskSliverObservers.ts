@@ -25,7 +25,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
 
     interface WindowWithE2eLandmask extends Window {
       __gfcE2eLandmask?: { consoleErrors: string[] };
-      __gfcE2eFindForecastMap?: () => E2eForecastMap;
+      __gfcE2eFindForecastMap?: () => E2eForecastMap | null;
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
@@ -58,12 +58,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       originalConsoleError(...args);
     };
 
-    globalWindow.__gfcE2eFindForecastMap = () => {
-      const map = (window as unknown as { __gfcForecastMap?: E2eForecastMap }).__gfcForecastMap;
-      if (!map) {
-        throw new Error('window.__gfcForecastMap is unavailable; Severe forecast map did not mount');
-      }
-      return map;
-    };
+    globalWindow.__gfcE2eFindForecastMap = (): E2eForecastMap | null =>
+      (window as unknown as { __gfcForecastMap?: E2eForecastMap }).__gfcForecastMap ?? null;
   });
 };

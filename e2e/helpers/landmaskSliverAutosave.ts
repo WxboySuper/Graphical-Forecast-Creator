@@ -25,7 +25,10 @@ const isValidGeometry = (geometry: Polygon | MultiPolygon): boolean => {
 const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
   if (!value || typeof value !== 'object') return false;
   const geometry = value as OutlookGeometry;
-  return Boolean(geometry.type && geometry.coordinates);
+  return (
+    (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon')
+    && Array.isArray(geometry.coordinates)
+  );
 };
 
 const parseRecord = (raw: string): Record<string, unknown> | null => {
