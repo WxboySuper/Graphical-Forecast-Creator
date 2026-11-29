@@ -115,12 +115,13 @@ export function evaluateLandmaskSliverOl(
   const rect = target.getBoundingClientRect();
   const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
   const endPoint = { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy };
-  if (
-    endPoint.x < 0
-    || endPoint.y < 0
-    || endPoint.x > window.innerWidth
-    || endPoint.y > window.innerHeight
-  ) {
+  const inViewport = (point: { x: number; y: number }) =>
+    point.x >= 0
+    && point.y >= 0
+    && point.x <= window.innerWidth
+    && point.y <= window.innerHeight;
+
+  if (!inViewport(startPoint) || !inViewport(endPoint)) {
     return null;
   }
   return { start: startPoint, end: endPoint };
