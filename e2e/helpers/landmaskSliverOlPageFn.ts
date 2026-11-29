@@ -1,4 +1,3 @@
-// @codescene(disable:"Code Duplication")
 export type LandmaskSliverVertexDragPoints = {
   start: { x: number; y: number };
   end: { x: number; y: number };
@@ -18,7 +17,7 @@ export type LandmaskSliverOlDragArgs = LandmaskSliverOlMatchArgs & {
 /**
  * Self-contained browser function for `page.evaluate` (no module-scope closures).
  */
-// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity")
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity", disable:"Code Duplication")
 export function evaluateLandmaskSliverOlRing(args: LandmaskSliverOlMatchArgs): number[][] | null {
   type E2eForecastMap = {
     getLayers: () => {
@@ -96,7 +95,7 @@ export function evaluateLandmaskSliverOlRing(args: LandmaskSliverOlMatchArgs): n
 /**
  * Self-contained browser function for `page.evaluate` (no module-scope closures).
  */
-// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity")
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity", disable:"Code Duplication")
 export function evaluateLandmaskSliverOlDragPoints(
   args: LandmaskSliverOlDragArgs,
 ): LandmaskSliverVertexDragPoints | null {

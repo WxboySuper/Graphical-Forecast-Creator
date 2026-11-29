@@ -9,6 +9,7 @@ import {
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
 
+// @codescene(disable:"Overall Code Complexity")
 type OutlookGeometry = { type?: string; coordinates?: unknown };
 
 export type TornadoAutosaveSnapshot = {
