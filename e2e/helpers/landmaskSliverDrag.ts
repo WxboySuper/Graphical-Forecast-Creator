@@ -10,12 +10,12 @@ import { readTornadoRingFromOpenLayers } from './landmaskSliverOlRead';
 export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Pan map' }).click();
 
-  let mapRing: number[][] | null = null;
+  let mapRing!: number[][];
   await expect
     .poll(async () => {
-      mapRing = await readTornadoRingFromOpenLayers(page);
-      if (!mapRing || mapRing.length <= LANDMASK_SLIVER_VERTEX_INDEX) return null;
-      const candidate = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
+      const ring = await readTornadoRingFromOpenLayers(page);
+      if (!ring || ring.length <= LANDMASK_SLIVER_VERTEX_INDEX) return null;
+      const candidate = ring[LANDMASK_SLIVER_VERTEX_INDEX];
       if (
         !Array.isArray(candidate)
         || candidate.length < 2
@@ -24,11 +24,11 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
       ) {
         return null;
       }
-      return mapRing;
+      mapRing = ring;
+      return ring;
     }, { timeout: 15_000 })
     .not.toBeNull();
-  if (!mapRing) throw new Error('Map ring missing');
-  const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX]!;
+  const vertex = mapRing[LANDMASK_SLIVER_VERTEX_INDEX];
   if (
     !Array.isArray(vertex)
     || vertex.length < 2
@@ -43,10 +43,10 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   const mercatorY = vertex[1];
 
   type DragPoints = { start: { x: number; y: number }; end: { x: number; y: number } };
-  let dragPoints: DragPoints | null = null;
+  let dragPoints!: DragPoints;
   await expect
     .poll(async () => {
-      dragPoints = await page.evaluate(
+      const next = await page.evaluate(
         ({ x, y, pixelDx: dx, pixelDy: dy }) => {
           const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
           if (!map) return null;
@@ -60,10 +60,10 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
         },
         { x: mercatorX, y: mercatorY, pixelDx, pixelDy },
       );
-      return dragPoints;
+      if (next) dragPoints = next;
+      return next;
     }, { timeout: 15_000 })
     .not.toBeNull();
-  if (!dragPoints) throw new Error('Vertex is off-screen');
   const { start, end } = dragPoints;
 
   await page.mouse.move(start.x, start.y);
