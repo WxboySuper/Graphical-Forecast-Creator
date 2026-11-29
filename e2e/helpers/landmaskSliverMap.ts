@@ -88,7 +88,8 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     }
 
     const recordObserverMessage = (globalWindow: WindowWithE2eLandmask, message: string): void => {
-      globalWindow.__gfcE2eLandmask?.consoleErrors.push(message);
+      if (!globalWindow.__gfcE2eLandmask) globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
+      globalWindow.__gfcE2eLandmask.consoleErrors.push(message);
     };
 
     const serializeConsoleArg = (arg: unknown): string => {
@@ -178,7 +179,9 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
       const map = (window as { __gfcE2eFindForecastMap?: () => E2eForecastMap }).__gfcE2eFindForecastMap?.();
       if (!map) throw new Error('E2e map finder not installed');
       const pixel = map.getPixelFromCoordinate([x, y]);
-      if (!pixel) throw new Error('Vertex is off-screen');
+      if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+        throw new Error('Vertex is off-screen');
+      }
       const rect = map.getTargetElement().getBoundingClientRect();
       const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
       return { start: startPoint, end: { x: startPoint.x + dx, y: startPoint.y + dy } };
@@ -218,6 +221,7 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
               ? (coordinates as number[][][][])[0]?.[0]
               : undefined;
         if (!firstRing?.length) continue;
+        // Single seeded tornado feature expected; first matching 2% polygon outer ring.
         return firstRing;
       }
     }
@@ -273,7 +277,11 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
     const geometry = await readPersistedOutlookGeometry(page);
     if (!geometry?.type || !geometry.coordinates) return false;
     if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') return false;
-    return geometryHasOnlyValidRings(geometry as Polygon | MultiPolygon);
+    try {
+      return geometryHasOnlyValidRings(geometry as Polygon | MultiPolygon);
+    } catch {
+      return false;
+    }
   }, { timeout: 15_000 }).toBe(true);
   const geometry = await readPersistedOutlookGeometry(page);
   expect(geometry).not.toBeNull();

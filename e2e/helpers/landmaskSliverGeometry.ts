@@ -1,14 +1,16 @@
+import type { Polygon } from 'geojson';
+import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+
 export const RING_MIN_POSITIONS = 4;
 
 const ringHasMinStructure = (ring: unknown): ring is number[][] => {
   if (!Array.isArray(ring) || ring.length < RING_MIN_POSITIONS) return false;
-  return ring.every(
-    (position) =>
-      Array.isArray(position) &&
-      position.length >= 2 &&
-      Number.isFinite(position[0]) &&
-      Number.isFinite(position[1]),
-  );
+  if (!ring.every((position) => Array.isArray(position) && position.length >= 2)) return false;
+  try {
+    return geometryHasOnlyValidRings({ type: 'Polygon', coordinates: [ring] } as Polygon);
+  } catch {
+    return false;
+  }
 };
 
 export const extractRingsFromOutlookGeometry = (
