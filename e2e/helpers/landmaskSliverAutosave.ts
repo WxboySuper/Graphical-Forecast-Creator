@@ -28,16 +28,18 @@ const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
   return Boolean(geometry.type && geometry.coordinates);
 };
 
-export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosaveSnapshot => {
-  if (!raw) return emptySnapshot();
-
-  let parsed: Record<string, unknown>;
+const parseRecord = (raw: string): Record<string, unknown> | null => {
   try {
-    parsed = JSON.parse(raw) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null;
   } catch {
-    return emptySnapshot();
+    return null;
   }
+};
 
+type TornadoFeature = { geometry?: OutlookGeometry; id?: string };
+
+const getTornadoFeatures = (parsed: Record<string, unknown>): TornadoFeature[] => {
   const nested = parsed.forecast as Record<string, unknown> | undefined;
   const forecastCycle = (nested?.forecastCycle ?? parsed.forecastCycle) as {
     days?: Record<string, { data?: { tornado?: [string, { geometry?: OutlookGeometry; id?: string }[]][] } }>;
@@ -46,14 +48,20 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
   if (!Array.isArray(buckets)) {
     throw new Error('Unexpected autosave shape: missing days[1].data.tornado');
   }
+  return buckets.find(([probability]) => probability === LANDMASK_SLIVER_PROBABILITY)?.[1] ?? [];
+};
 
-  const bucket = buckets.find(([probability]) => probability === LANDMASK_SLIVER_PROBABILITY);
-  const features = bucket?.[1];
-  if (!Array.isArray(features) || features.length === 0) return emptySnapshot();
-
+const snapshotFromFeatures = (features: TornadoFeature[]): TornadoAutosaveSnapshot => {
+  if (features.length === 0) return emptySnapshot();
   const geometries = features.map((feature) => feature?.geometry).filter(isOutlookGeometry);
   const primary = features.find((feature) => feature?.id === LANDMASK_SLIVER_FEATURE_ID)?.geometry;
   return { geometries, primary: isOutlookGeometry(primary) ? primary : null };
+};
+
+export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosaveSnapshot => {
+  if (!raw) return emptySnapshot();
+  const parsed = parseRecord(raw);
+  return parsed ? snapshotFromFeatures(getTornadoFeatures(parsed)) : emptySnapshot();
 };
 
 export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {

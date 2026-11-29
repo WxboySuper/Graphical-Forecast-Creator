@@ -1,14 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { getAutoSaveStorageKey } from '../../src/hooks/useAutoSave';
 import { RING_MIN_POSITIONS, extractRingsFromOutlookGeometry } from './landmaskSliverGeometry';
 import { geometryIsValidOutlook, parsePersistedTornadoAutosave } from './landmaskSliverAutosave';
 
 export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
-export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(
-  LANDMASK_SLIVER_USER_ID,
-  'severe',
-);
+export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY =
+  `forecastData:severe:user-${encodeURIComponent(LANDMASK_SLIVER_USER_ID)}`;
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => localStorage.getItem(storageKey), LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
