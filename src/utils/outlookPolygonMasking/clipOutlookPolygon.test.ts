@@ -1,0 +1,160 @@
+import * as turf from '@turf/turf';
+import type { Feature, Polygon, MultiPolygon } from 'geojson';
+import { clipOutlookToLandMask } from './clipOutlookPolygon';
+import { dropDegenerateClipRings, geometryHasOnlyValidRings } from './dropDegenerateClipRings';
+import { loadVendoredBoundaryGeoBundle } from './loadVendoredBoundaryGeoBundle';
+import { buildLandMask } from './buildLandMask';
+
+const okOutlook = (): Feature<Polygon> =>
+  turf.polygon([
+    [
+      [-97, 35],
+      [-96, 35],
+      [-96, 36],
+      [-97, 36],
+      [-97, 35],
+    ],
+  ]);
+
+describe('dropDegenerateClipRings', () => {
+  test('drops degenerate MultiPolygon pieces and hole rings', () => {
+    const geometry: MultiPolygon = {
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [-97, 35],
+            [-96.5, 35],
+            [-96.5, 36],
+            [-97, 36],
+            [-97, 35],
+          ],
+          [
+            [-96.9, 35.1],
+            [-96.85, 35.1],
+            [-96.9, 35.1],
+          ],
+        ],
+        [
+          [
+            [-90, 28],
+            [-89.9, 28],
+            [-90, 28],
+          ],
+        ],
+      ],
+    };
+
+    const sanitized = dropDegenerateClipRings(geometry);
+    expect(sanitized).not.toBeNull();
+    expect(sanitized!.type).toBe('Polygon');
+    expect(geometryHasOnlyValidRings(sanitized as Polygon)).toBe(true);
+  });
+
+  test('returns null when every piece is degenerate', () => {
+    const geometry: MultiPolygon = {
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [-90, 28],
+            [-89.9, 28],
+            [-90, 28],
+          ],
+        ],
+      ],
+    };
+    expect(dropDegenerateClipRings(geometry)).toBeNull();
+  });
+});
+
+describe('clipOutlookToLandMask degenerate ring handling', () => {
+  const boundaries = loadVendoredBoundaryGeoBundle();
+  const landMask = buildLandMask('us-country-minus-great-lakes', boundaries);
+
+  beforeAll(() => {
+    if (!landMask) {
+      throw new Error('Expected land mask for clip tests');
+    }
+  });
+
+  test('sliver MultiPolygon clip succeeds with valid rings only', () => {
+    const intersectSpy = jest.spyOn(turf, 'intersect').mockReturnValue({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [
+            [
+              [-97, 35],
+              [-96.5, 35],
+              [-96.5, 36],
+              [-97, 36],
+              [-97, 35],
+            ],
+          ],
+          [
+            [
+              [-90, 28],
+              [-89.9, 28],
+              [-90, 28],
+            ],
+          ],
+        ],
+      },
+    } as Feature<Polygon | MultiPolygon>);
+
+    const result = clipOutlookToLandMask(
+      okOutlook(),
+      landMask!,
+      'us-country-minus-great-lakes',
+    );
+
+    expect(result.feature).not.toBeNull();
+    expect(geometryHasOnlyValidRings(result.feature!.geometry)).toBe(true);
+    expect(result.removedAreaRatio).toBeLessThan(1);
+
+    intersectSpy.mockRestore();
+  });
+
+  test('fully degenerate intersect result is treated as empty clip', () => {
+    const intersectSpy = jest.spyOn(turf, 'intersect').mockReturnValue({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-90, 28],
+            [-89.9, 28],
+            [-90, 28],
+          ],
+        ],
+      },
+    } as Feature<Polygon>);
+
+    const result = clipOutlookToLandMask(
+      okOutlook(),
+      landMask!,
+      'us-country-minus-great-lakes',
+    );
+
+    expect(result.feature).toBeNull();
+    expect(result.removedAreaRatio).toBe(1);
+
+    intersectSpy.mockRestore();
+  });
+
+  test('normal inland clip is unchanged', () => {
+    const result = clipOutlookToLandMask(
+      okOutlook(),
+      landMask!,
+      'us-country-minus-great-lakes',
+    );
+
+    expect(result.feature).not.toBeNull();
+    expect(result.removedAreaRatio).toBeLessThan(0.05);
+    expect(geometryHasOnlyValidRings(result.feature!.geometry)).toBe(true);
+  });
+});
