@@ -32,18 +32,19 @@ export const readTornadoOuterRing = async (page: Page): Promise<number[][] | nul
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
+  let snapshot = await readPersistedTornadoAutosaveSnapshot(page);
   await expect.poll(async () => {
-    const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
-    return geometries.length > 0 && geometries.every(geometryIsValidOutlook);
+    snapshot = await readPersistedTornadoAutosaveSnapshot(page);
+    return snapshot.geometries.length > 0 && snapshot.geometries.every(geometryIsValidOutlook);
   }, { timeout: 15_000 }).toBe(true);
 
-  const { geometries } = await readPersistedTornadoAutosaveSnapshot(page);
+  const { geometries, primary } = snapshot;
   expect(geometries.length).toBeGreaterThan(0);
   for (const geometry of geometries) {
     expect(geometryIsValidOutlook(geometry)).toBe(true);
   }
 
-  const rings = await readPersistedOutlookRings(page);
+  const rings = extractRingsFromOutlookGeometry(primary);
   expect(rings.length).toBeGreaterThan(0);
   for (const ring of rings) {
     expect(ring.length).toBeGreaterThanOrEqual(RING_MIN_POSITIONS);
