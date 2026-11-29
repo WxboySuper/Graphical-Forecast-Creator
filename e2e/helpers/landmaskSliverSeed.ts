@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import {
+  LANDMASK_SLIVER_FEATURE_ID,
   LANDMASK_SLIVER_MAP_VIEW,
+  LANDMASK_SLIVER_PROBABILITY,
   LANDMASK_SLIVER_SEED_RING,
 } from '../fixtures/landmaskSliverOutlook';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
@@ -27,14 +29,14 @@ const buildSeededForecast = () => {
           data: {
             tornado: [
               [
-                '2%',
+                LANDMASK_SLIVER_PROBABILITY,
                 [
                   {
                     type: 'Feature',
-                    id: 'landmask-sliver-e2e',
+                    id: LANDMASK_SLIVER_FEATURE_ID,
                     properties: {
                       outlookType: 'tornado',
-                      probability: '2%',
+                      probability: LANDMASK_SLIVER_PROBABILITY,
                       isSignificant: false,
                     },
                     geometry: {

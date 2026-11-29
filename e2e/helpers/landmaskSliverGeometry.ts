@@ -1,28 +1,21 @@
-import type { Polygon } from 'geojson';
-import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
-export const RING_MIN_POSITIONS = 4;
+export const RING_MIN_POSITIONS = MIN_RING_POSITIONS;
 
-const ringHasMinStructure = (ring: unknown): ring is number[][] => {
-  if (!Array.isArray(ring) || ring.length < RING_MIN_POSITIONS) return false;
-  if (!ring.every((position) => Array.isArray(position) && position.length >= 2)) return false;
-  try {
-    return geometryHasOnlyValidRings({ type: 'Polygon', coordinates: [ring] } as Polygon);
-  } catch {
-    return false;
-  }
-};
+const isPersistedRing = (ring: unknown): ring is number[][] =>
+  Array.isArray(ring) && ring.length >= MIN_RING_POSITIONS;
 
 const ringsFromPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates)) return [];
-  return coordinates.filter(ringHasMinStructure);
+  return coordinates.filter(isPersistedRing);
 };
 
 const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates)) return [];
-  return coordinates.flatMap((polygon) => ringsFromPolygonCoords(polygon));
+  return coordinates.flatMap(ringsFromPolygonCoords);
 };
 
+/** All rings with at least `RING_MIN_POSITIONS` from a persisted Polygon or MultiPolygon. */
 export const extractRingsFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,
 ): number[][][] => {
