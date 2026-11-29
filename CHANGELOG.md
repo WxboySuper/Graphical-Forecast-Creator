@@ -9,7 +9,6 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
-- **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.
 - **Premium promo codes on beta checkout:** Checkout now has a promotion code field on the new sign-in backend, so codes such as YEAR25 can be applied.
 - **Verification tabs and days:** Verification's Load Data and Analysis switcher now works as tabs for screen readers and arrow keys, the outlook type buttons announce which one is selected, and the selected forecast day stays highlighted and is announced after you pick it.
 - **Toast keyboard focus:** Keyboard focus returns to its previous control when a focused notification is removed to make room for a new one instead of being lost.
@@ -48,6 +47,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.
 - **Usage statistics:** Count the first outlook shape in each cycle, JPEG map exports, and Mesoscale workspace opens when optional statistics are enabled.
 - **Monitor alerts:** Monitor again loads active weather alerts instead of failing the refresh.
 - **Mesoscale session:** Opening the Mesoscale page restores the saved areas and discussion and keeps saving edits on this device.
