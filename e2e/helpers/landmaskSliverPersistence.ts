@@ -59,7 +59,8 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
           }
         })
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof LandmaskSliverAutosaveParseError) throw error;
       return false;
     }
   }, { timeout: 15_000 }).toBe(true);

@@ -66,9 +66,21 @@ export function evaluateLandmaskSliverOl(
     return [];
   };
 
+  const ringSignedArea = (ring: number[][]): number => {
+    let area = 0;
+    for (let i = 0; i < ring.length; i += 1) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[(i + 1) % ring.length];
+      area += x1 * y2 - x2 * y1;
+    }
+    return area / 2;
+  };
+
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined =>
     rings.reduce<number[][] | undefined>(
-      (largest, ring) => (!largest || ring.length > largest.length ? ring : largest),
+      (largest, ring) => (
+        !largest || Math.abs(ringSignedArea(ring)) > Math.abs(ringSignedArea(largest)) ? ring : largest
+      ),
       undefined,
     );
 
