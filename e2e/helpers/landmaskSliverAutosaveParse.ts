@@ -31,7 +31,7 @@ const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
       const coordinates = geometry.coordinates;
       return Array.isArray(coordinates)
         && coordinates.length > 0
-        && coordinates.every(Array.isArray)
+        && coordinates.every((ring) => Array.isArray(ring) && ring.every(Array.isArray))
         && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: coordinates as Polygon['coordinates'] });
     }
     if (geometry.type === 'MultiPolygon') {
@@ -41,7 +41,7 @@ const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
         && coordinates.every((polygon) =>
           Array.isArray(polygon)
           && polygon.length > 0
-          && polygon.every(Array.isArray)
+          && polygon.every((ring) => Array.isArray(ring) && ring.every(Array.isArray))
           && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: polygon as Polygon['coordinates'] }),
         );
     }

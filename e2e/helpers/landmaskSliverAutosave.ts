@@ -1,7 +1,6 @@
 import type { MultiPolygon, Polygon } from 'geojson';
 import {
   geometryHasOnlyValidRings,
-  MIN_RING_POSITIONS,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import {
   LandmaskSliverAutosaveParseError,
@@ -31,24 +30,20 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
   return tornadoSnapshotFromPersistedRaw(raw);
 };
 
-const isPosition = (value: unknown): value is number[] =>
-  Array.isArray(value)
-  && value.length >= 2
-  && typeof value[0] === 'number'
-  && typeof value[1] === 'number'
-  && Number.isFinite(value[0])
-  && Number.isFinite(value[1]);
-
-const isRing = (value: unknown): value is number[][] =>
-  Array.isArray(value) && value.length >= MIN_RING_POSITIONS && value.every(isPosition);
+// These guards narrow JSON nesting only. geometryHasOnlyValidRings below owns
+// the semantic rules for minimum size, finite coordinates, closure, and vertices.
+const isRingShape = (value: unknown): value is Polygon['coordinates'][number] =>
+  Array.isArray(value) && value.length > 0 && value.every(Array.isArray);
 
 const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] =>
-  Array.isArray(coordinates) && coordinates.length >= 1 && coordinates.every(isRing);
+  Array.isArray(coordinates) && coordinates.length >= 1 && coordinates.every(isRingShape);
 
 const isMultiPolygonCoordinates = (coordinates: unknown): coordinates is MultiPolygon['coordinates'] =>
   Array.isArray(coordinates)
   && coordinates.length >= 1
-  && coordinates.every((polygon) => Array.isArray(polygon) && polygon.length >= 1 && polygon.every(isRing));
+  && coordinates.every((polygon) =>
+    Array.isArray(polygon) && polygon.length >= 1 && polygon.every(isRingShape),
+  );
 
 const outlookGeometryAsGeoJson = (geometry: OutlookGeometry): Polygon | MultiPolygon | null => {
   switch (geometry.type) {
