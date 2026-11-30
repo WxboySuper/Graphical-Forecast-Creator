@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Firestore sleep recovery:** Returning to a visible tab no longer re-enables sync unless it was paused while hidden, avoiding unnecessary reconnects.
 - **Sentry source maps:** Upload source maps from the final production build output so release artifacts match the shipped JavaScript.
 - **Coastal outlook trimming:** Editing an outlook along the shoreline keeps the valid land area instead of failing when land-mask clipping leaves a tiny sliver.
 - **Usage reporting:** Opted-in counts for the first drawn shape, JPEG map exports, and mesoscale workspace opens are now accepted and shown with readable names on the usage dashboard.

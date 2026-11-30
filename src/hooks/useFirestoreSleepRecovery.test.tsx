@@ -27,12 +27,6 @@ const firestoreDb = { name: 'mock-db' };
 
 const renderRecoveryHook = () => renderHook(() => useFirestoreSleepRecovery());
 
-const waitForInitialEnable = async () => {
-  await waitFor(() => {
-    expect(enableNetwork).toHaveBeenCalledWith(firestoreDb);
-  });
-};
-
 const setHidden = (hidden: boolean) => {
   Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
   document.dispatchEvent(new Event('visibilitychange'));
@@ -41,25 +35,35 @@ const setHidden = (hidden: boolean) => {
 describe('useFirestoreSleepRecovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (waitForPendingWrites as jest.Mock).mockResolvedValue(undefined);
     jest.useRealTimers();
     mockDb = firestoreDb;
     setHidden(false);
   });
 
+  it('does not enable the network on mount or a visible event', async () => {
+    renderRecoveryHook();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(enableNetwork).not.toHaveBeenCalled();
+    setHidden(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(enableNetwork).not.toHaveBeenCalled();
+  });
+
   it('disables Firestore network when the tab is hidden', async () => {
     renderRecoveryHook();
-    await waitForInitialEnable();
 
     setHidden(true);
 
     await waitFor(() => {
       expect(disableNetwork).toHaveBeenCalledWith(firestoreDb);
     });
+    expect(enableNetwork).not.toHaveBeenCalled();
   });
 
-  it('re-enables Firestore network when the tab becomes visible', async () => {
+  it('re-enables Firestore network once when the tab becomes visible after a disable', async () => {
     renderRecoveryHook();
-    await waitForInitialEnable();
 
     setHidden(true);
 
@@ -70,8 +74,9 @@ describe('useFirestoreSleepRecovery', () => {
     setHidden(false);
 
     await waitFor(() => {
-      expect(enableNetwork).toHaveBeenCalledWith(firestoreDb);
+      expect(enableNetwork).toHaveBeenCalledTimes(1);
     });
+    expect(enableNetwork).toHaveBeenCalledWith(firestoreDb);
   });
 
   it('disables Firestore network on mount when the tab is already hidden', async () => {
@@ -81,8 +86,8 @@ describe('useFirestoreSleepRecovery', () => {
 
     await waitFor(() => {
       expect(disableNetwork).toHaveBeenCalledWith(firestoreDb);
-      expect(enableNetwork).not.toHaveBeenCalled();
     });
+    expect(enableNetwork).not.toHaveBeenCalled();
   });
 
   it('does nothing when Firestore is not configured', async () => {
@@ -93,12 +98,12 @@ describe('useFirestoreSleepRecovery', () => {
     setHidden(true);
 
     await waitFor(() => {
-      expect(disableNetwork).not.toHaveBeenCalled();
       expect(enableNetwork).not.toHaveBeenCalled();
     });
+    expect(disableNetwork).not.toHaveBeenCalled();
   });
 
-  it('recovers if the tab becomes visible while pending writes are flushing', async () => {
+  it('does not enable if the tab becomes visible while pending writes are flushing', async () => {
     let resolvePendingWrites: (() => void) | undefined;
     (waitForPendingWrites as jest.Mock).mockImplementation(
       () =>
@@ -108,8 +113,6 @@ describe('useFirestoreSleepRecovery', () => {
     );
 
     renderRecoveryHook();
-    await waitForInitialEnable();
-
     setHidden(true);
 
     await waitFor(() => {
@@ -119,11 +122,9 @@ describe('useFirestoreSleepRecovery', () => {
     setHidden(false);
     resolvePendingWrites?.();
 
-    await waitFor(() => {
-      expect(enableNetwork).toHaveBeenCalledWith(firestoreDb);
-    });
-
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(disableNetwork).not.toHaveBeenCalled();
+    expect(enableNetwork).not.toHaveBeenCalled();
   });
 
   it('times out pending writes and disables the network while hidden', async () => {
@@ -133,8 +134,6 @@ describe('useFirestoreSleepRecovery', () => {
     );
 
     renderRecoveryHook();
-    await waitForInitialEnable();
-
     setHidden(true);
 
     await act(async () => {
@@ -153,8 +152,6 @@ describe('useFirestoreSleepRecovery', () => {
     );
 
     const { unmount } = renderRecoveryHook();
-    await waitForInitialEnable();
-
     setHidden(true);
     unmount();
 
@@ -163,6 +160,6 @@ describe('useFirestoreSleepRecovery', () => {
     });
 
     expect(disableNetwork).not.toHaveBeenCalled();
-    expect(enableNetwork).toHaveBeenCalledTimes(1);
+    expect(enableNetwork).not.toHaveBeenCalled();
   });
 });
