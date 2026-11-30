@@ -24,6 +24,7 @@ export function useFirestoreSleepRecovery(): void {
     const firestore = db;
     let transitionQueue = Promise.resolve();
     let destroyed = false;
+    let disabledByThisHook = false;
     const PENDING_WRITES_TIMEOUT_MS = 5_000;
 
     /**
@@ -49,8 +50,13 @@ export function useFirestoreSleepRecovery(): void {
       }
 
       if (!document.hidden) {
+        if (!disabledByThisHook) {
+          return;
+        }
+
         try {
           await enableNetwork(firestore);
+          disabledByThisHook = false;
         } catch {
           // Ignore failures
         }
@@ -64,6 +70,7 @@ export function useFirestoreSleepRecovery(): void {
         }
 
         await disableNetwork(firestore);
+        disabledByThisHook = true;
       } catch {
         // Ignore failures
       }

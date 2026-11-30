@@ -49,6 +49,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Firestore sleep recovery:** Returning to a visible tab only resumes Firestore after GFC paused its network, preventing duplicate write streams during sign-in and settings saves.
 - **Sentry stack traces:** Production and beta deploys now stamp debug IDs into the JavaScript files that Workers serve and upload matching source maps after post-build steps, so error reports for release `graphical-forecast-creator@2.x` symbolicate correctly again.
 - **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.
 - **Usage statistics:** Count the first outlook shape in each cycle, JPEG map exports, and Mesoscale workspace opens when optional statistics are enabled.
