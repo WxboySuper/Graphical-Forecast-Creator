@@ -24,13 +24,14 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   ringDistinctVertexEpsilonMeters: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
 } as const;
 
+const isIntegerVertexIndex = (index: number): boolean => Number.isInteger(index);
+const isNonNegativeVertexIndex = (index: number): boolean => index >= 0;
+const isFinitePixelOffset = (offset: number): boolean => Number.isFinite(offset);
+
 const assertValidDragArguments = (vertexIndex: number, pixelDx: number, pixelDy: number): void => {
-  if (!Number.isInteger(vertexIndex)) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
-  if (vertexIndex < 0) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
-  if (!Number.isFinite(pixelDx)) {
-    throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
-  }
-  if (!Number.isFinite(pixelDy)) {
+  if (!isIntegerVertexIndex(vertexIndex)) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  if (!isNonNegativeVertexIndex(vertexIndex)) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  if (!isFinitePixelOffset(pixelDx) || !isFinitePixelOffset(pixelDy)) {
     throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
   }
 };
