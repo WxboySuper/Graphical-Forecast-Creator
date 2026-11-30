@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { booleanValid, polygon } from '@turf/turf';
+import type { Position } from 'geojson';
 import {
   LANDMASK_SLIVER_FEATURE_ID,
   LANDMASK_SLIVER_PROBABILITY,
@@ -56,14 +58,17 @@ const isDragPoints = (value: unknown): value is LandmaskSliverVertexDragPoints =
 const isCoordinateRing = (value: unknown): value is number[][] =>
   Array.isArray(value) && isLandmaskSliverOpenLayersOuterRingCandidate(value);
 
-/**
- * Reads the seeded tornado outer ring from OpenLayers (EPSG:3857).
- */
+/** Reads a valid seeded tornado outer ring from OpenLayers (EPSG:3857). */
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> => {
   const result = await page.evaluate(evaluateLandmaskSliverOl, LANDMASK_SLIVER_OL_MATCH_ARGS);
   if (result === null) return null;
   if (!isCoordinateRing(result)) return null;
-  return result;
+  if (booleanValid(polygon([result as Position[]]))) return result;
+  await page.evaluate(() => {
+    (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError =
+      'tornado-feature-ring-self-intersection';
+  });
+  return null;
 };
 
 /** Returns the latest browser-side OpenLayers read failure when a read returned null. */

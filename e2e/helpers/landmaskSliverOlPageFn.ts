@@ -30,8 +30,8 @@ export function evaluateLandmaskSliverOl(
   type E2eForecastMap = {
     getPixelFromCoordinate?: (coordinate: number[]) => number[] | undefined;
     getTargetElement?: () => HTMLElement;
-    getLayers: () => {
-      getArray: () => Array<{
+    getLayers?: () => {
+      getArray?: () => Array<{
         getSource?: () => {
           getFeatures?: () => Array<{
             get?: (key: string) => unknown;
@@ -81,7 +81,7 @@ export function evaluateLandmaskSliverOl(
     return [x, y];
   };
   const ringSignedArea = (ring: number[][]): number => {
-    if (!Array.isArray(ring) || ring.length === 0) return 0;
+    if (!Array.isArray(ring) || ring.length === 0) return Number.NaN;
     let area = 0;
     for (let i = 0; i < ring.length; i += 1) {
       const p1 = finitePair(ring[i]);

@@ -16,26 +16,37 @@ const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints):
   && Number.isFinite(end.x)
   && Number.isFinite(end.y);
 
-const ringsDifferBeyondTolerance = (first: number[][], second: number[][], tolerance = 1e-3): boolean => {
-  if (first.length === 0) return true;
-  if (second.length === 0) return true;
-  if (first.length !== second.length) return true;
-  if (!first.flat().every(Number.isFinite)) return true;
-  if (!second.flat().every(Number.isFinite)) return true;
-  const maxNearestDistance = (source: number[][], target: number[][]): number => {
-    let maxDistance = 0;
-    for (const [x, y] of source) {
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      for (const [otherX, otherY] of target) {
-        nearestDistance = Math.min(nearestDistance, Math.hypot(x - otherX, y - otherY));
-        if (nearestDistance <= tolerance) break;
-      }
-      maxDistance = Math.max(maxDistance, nearestDistance);
-      if (maxDistance > tolerance) break;
+const ringHasFiniteCoordinates = (ring: number[][]): boolean => {
+  if (ring.length === 0) return false;
+  for (const position of ring) {
+    if (position.length < 2) return false;
+    if (!Number.isFinite(position[0])) return false;
+    if (!Number.isFinite(position[1])) return false;
+  }
+  return true;
+};
+
+const maxNearestDistance = (source: number[][], target: number[][], tolerance: number): number => {
+  let maxDistance = 0;
+  for (const [x, y] of source) {
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const [otherX, otherY] of target) {
+      nearestDistance = Math.min(nearestDistance, Math.hypot(x - otherX, y - otherY));
+      if (nearestDistance <= tolerance) break;
     }
-    return maxDistance;
-  };
-  return Math.max(maxNearestDistance(first, second), maxNearestDistance(second, first)) > tolerance;
+    maxDistance = Math.max(maxDistance, nearestDistance);
+    if (maxDistance > tolerance) break;
+  }
+  return maxDistance;
+};
+
+const ringsDifferBeyondTolerance = (first: number[][], second: number[][], tolerance = 1e-3): boolean => {
+  if (first.length !== second.length) return true;
+  if (!ringHasFiniteCoordinates(first)) return true;
+  if (!ringHasFiniteCoordinates(second)) return true;
+  const firstToSecond = maxNearestDistance(first, second, tolerance);
+  const secondToFirst = maxNearestDistance(second, first, tolerance);
+  return Math.max(firstToSecond, secondToFirst) > tolerance;
 };
 
 const landmaskDragPollMessage = async (page: Page): Promise<string> => {
