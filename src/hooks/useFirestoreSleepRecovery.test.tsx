@@ -122,10 +122,9 @@ describe('useFirestoreSleepRecovery', () => {
     setHidden(false);
     resolvePendingWrites?.();
 
-    await waitFor(() => {
-      expect(disableNetwork).not.toHaveBeenCalled();
-      expect(enableNetwork).not.toHaveBeenCalled();
-    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(disableNetwork).not.toHaveBeenCalled();
+    expect(enableNetwork).not.toHaveBeenCalled();
   });
 
   it('times out pending writes and disables the network while hidden', async () => {
