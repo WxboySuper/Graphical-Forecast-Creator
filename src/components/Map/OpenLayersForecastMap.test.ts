@@ -37,7 +37,7 @@ import {
   createCustomFill,
   toCustomOlStyle,
 } from './openLayersMapStyles';
-import { getCustomStyleSignature, removeDrawInteraction } from './OpenLayersForecastMap';
+import { getCustomStyleSignature, removeDrawInteraction } from './openLayersForecastUtilityHelpers';
 
 type FeatureStub = {
   get: (key: string) => unknown;

@@ -9,6 +9,16 @@ import { evaluateChangelogPolicy, isChangelogSkip } from './changelog-policy.mjs
 
 export const CHANGELOG_PATH = 'CHANGELOG.md';
 
+const CURSOR_AGENT_PR_BODY_PATTERN =
+  /<!-- CURSOR_AGENT_PR_BODY_BEGIN -->[\s\S]*?<!-- CURSOR_AGENT_PR_BODY_END -->\s*/gi;
+
+/**
+ * Removes Cursor Cloud Agent metadata blocks that duplicate changelog declarations.
+ * @param {string} body
+ */
+export const normalizePrBodyForChangelog = (body = '') =>
+  String(body).replace(CURSOR_AGENT_PR_BODY_PATTERN, '').trimEnd();
+
 /**
  * Reads a file from a remote ref, falling back to the checked-out file.
  * @param {string} ref
@@ -68,7 +78,9 @@ export const evaluatePrChangelog = ({
   const result = evaluateChangelogPolicy({
     baseRef,
     changedFiles,
-    body: fetchLivePrBody({ repository, prNumber, ghToken, fallbackBody: body }),
+    body: normalizePrBodyForChangelog(
+      fetchLivePrBody({ repository, prNumber, ghToken, fallbackBody: body }),
+    ),
     changelog: readRefFile(headRef, CHANGELOG_PATH),
     baseChangelog: readRefFile(baseRef, CHANGELOG_PATH),
   });
