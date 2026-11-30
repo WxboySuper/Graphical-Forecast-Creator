@@ -42,7 +42,7 @@ Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --
 
 ### Beta sequence
 
-lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> build with Sentry maps, deploy Worker, deploy VPS API (rsync `server/` excluding `.env`, `.env` mode 600, pm2 restart) -> smoke `/`, `/version.json`, `/api/capabilities/status` -> publish.
+lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> build with hidden Sentry maps (debug IDs stamped into emitted JS), `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, deploy Worker, deploy VPS API (rsync `server/` excluding `.env`, `.env` mode 600, pm2 restart) -> smoke `/`, `/version.json`, `/api/capabilities/status` -> publish.
 
 ### Beta failure recovery
 
