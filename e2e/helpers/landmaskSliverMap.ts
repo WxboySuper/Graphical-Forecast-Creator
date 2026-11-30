@@ -35,7 +35,8 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   await page.getByRole('button', { name: '2%', exact: true }).click();
 
   const restoreToast = page.getByRole('button', { name: 'Dismiss notification Session restored from auto-save.' });
-  await restoreToast.click({ timeout: 5_000 }).catch(() => undefined);
+  await expect(restoreToast).toBeVisible({ timeout: 5_000 });
+  await restoreToast.click();
 };
 
 export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors: string[] }> =>
@@ -49,6 +50,6 @@ export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
   const invalidPolygonPattern =
-    /invalid polygon|fewer than 4 points|non-finite coordinat|ring.*not.*closed/i;
+    /invalid polygon|fewer than 4 points|non-finite coordinate|ring.*not.*closed/i;
   expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
 };

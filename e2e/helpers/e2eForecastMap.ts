@@ -1,6 +1,7 @@
 /**
  * Minimal OpenLayers map surface used by land-mask sliver Playwright helpers.
- * Keep in sync with the inline `E2eForecastMap` in `installLandmaskSliverObservers` (browser init scripts cannot import this module).
+ * Observer init scripts use this type-only import. `landmaskSliverOlPageFn.ts`
+ * keeps a separate self-contained shape because Playwright serializes that function.
  */
 export type E2eForecastMap = {
   getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;

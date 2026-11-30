@@ -17,7 +17,7 @@ import {
 
 test.describe('land-mask sliver modify regression', () => {
   test.afterEach(async ({ page }) => {
-    await teardownLandmaskSliverObservers(page).catch(() => undefined);
+    await teardownLandmaskSliverObservers(page);
   });
 
   test('coastal vertex edit with auto-trim persists geometry without invalid polygon errors', async ({ page }) => {

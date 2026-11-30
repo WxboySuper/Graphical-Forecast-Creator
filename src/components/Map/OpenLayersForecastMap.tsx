@@ -706,7 +706,8 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         }
         map.setTarget();
         if (typeof window !== "undefined") {
-          delete (window as unknown as { __gfcForecastMap?: OLMap }).__gfcForecastMap;
+          const exposedMap = window as unknown as { __gfcForecastMap?: OLMap };
+          if (exposedMap.__gfcForecastMap === map) delete exposedMap.__gfcForecastMap;
         }
         mapRef.current = null;
         vectorBaseGroupRef.current = null;

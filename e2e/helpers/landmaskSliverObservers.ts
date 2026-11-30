@@ -1,28 +1,9 @@
 import type { Page } from '@playwright/test';
+import type { E2eForecastMap } from './e2eForecastMap';
 
 /** Installs console/unhandled observers and a map finder that reads `window.__gfcForecastMap`. */
 export const installLandmaskSliverObservers = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
-    // Keep in sync with e2e/helpers/e2eForecastMap.ts (init scripts cannot import it).
-    type E2eForecastMap = {
-      getPixelFromCoordinate: (coordinate: number[]) => number[] | undefined;
-      getTargetElement: () => HTMLElement;
-      getLayers: () => {
-        getArray: () => Array<{
-          getSource?: () => {
-            getFeatures?: () => Array<{
-              get?: (key: string) => unknown;
-              getId?: () => unknown;
-              getGeometry?: () => {
-                getType?: () => string;
-                getCoordinates?: () => number[][][] | number[][][][];
-              } | undefined;
-            }>;
-          } | undefined;
-        }>;
-      };
-    };
-
     interface WindowWithE2eLandmask extends Window {
       __gfcE2eLandmask?: { consoleErrors: string[] };
       __gfcE2eFindForecastMap?: () => E2eForecastMap | null;
@@ -30,14 +11,15 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
+    globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
     if (globalWindow.__gfcE2eFindForecastMap) return;
-
-    globalWindow.__gfcE2eLandmask ??= { consoleErrors: [] };
 
     const MAX_CONSOLE_ERRORS = 200;
     const record = (message: string): void => {
-      const bucket = globalWindow.__gfcE2eLandmask!.consoleErrors;
-      if (bucket.length < MAX_CONSOLE_ERRORS) bucket.push(message);
+      const bucket = globalWindow.__gfcE2eLandmask?.consoleErrors;
+      if (!bucket) return;
+      if (bucket.length === MAX_CONSOLE_ERRORS) bucket.shift();
+      bucket.push(message);
     };
     const onError = (event: ErrorEvent) => record(event.message);
     const onUnhandled = (event: PromiseRejectionEvent) => {
@@ -52,7 +34,7 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       const serialized = args
         .map((arg) => {
           if (typeof arg === 'string') return arg;
-          if (arg instanceof Error) return arg.message;
+          if (arg instanceof Error) return arg.stack ?? arg.message;
           try {
             return JSON.stringify(arg);
           } catch {

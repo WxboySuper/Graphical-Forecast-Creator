@@ -141,6 +141,7 @@ export function evaluateLandmaskSliverOl(
   const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
   const wantsDragPoints =
     args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
+  if (!wantsDragPoints) delete dragErrorWindow.__gfcE2eLastDragError;
   const setDragError = (message: string) => {
     if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;
   };
@@ -171,7 +172,6 @@ export function evaluateLandmaskSliverOl(
   }
 
   if (!wantsDragPoints) {
-    delete dragErrorWindow.__gfcE2eLastDragError;
     return ring;
   }
 

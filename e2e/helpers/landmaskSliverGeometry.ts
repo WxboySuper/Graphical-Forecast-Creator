@@ -52,7 +52,9 @@ export const extractRingsFromOutlookGeometry = (
 export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   const candidates = rings.filter(isLandmaskSliverOuterRingCandidate);
   if (candidates.length === 0) return null;
-  let largest = candidates[0]!;
+  const firstCandidate = candidates[0];
+  if (!firstCandidate) return null;
+  let largest = firstCandidate;
   let largestArea = Math.abs(safeRingSignedArea(largest));
   for (const ring of candidates.slice(1)) {
     const area = Math.abs(safeRingSignedArea(ring));
