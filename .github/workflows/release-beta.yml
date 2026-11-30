@@ -435,6 +435,18 @@ jobs:
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           CI: false
 
+      - name: Publish Sentry source maps
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
       - name: Verify Sentry sourcemap publication
         run: node scripts/verify-sentry-sourcemaps.mjs
         env:

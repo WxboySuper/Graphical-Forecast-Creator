@@ -142,6 +142,9 @@ importers:
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
+      '@sentry/bundler-plugins':
+        specifier: ^11.16.0
+        version: 11.16.0(rollup@4.68.7)
       '@sentry/vite-plugin':
         specifier: ^11.16.0
         version: 11.16.0(rollup@4.68.7)
