@@ -24,6 +24,17 @@ const LANDMASK_SLIVER_OL_MATCH_ARGS = {
   ringDistinctVertexEpsilonMeters: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
 } as const;
 
+const assertValidDragArguments = (vertexIndex: number, pixelDx: number, pixelDy: number): void => {
+  if (!Number.isInteger(vertexIndex)) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  if (vertexIndex < 0) throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  if (!Number.isFinite(pixelDx)) {
+    throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
+  }
+  if (!Number.isFinite(pixelDy)) {
+    throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
+  }
+};
+
 const isScreenPoint = (value: unknown): value is { x: number; y: number } => {
   if (!value || typeof value !== 'object') return false;
   const point = value as { x?: unknown; y?: unknown };
@@ -62,18 +73,7 @@ export const readLandmaskSliverVertexDragPoints = async (
   pixelDx: number,
   pixelDy: number,
 ): Promise<LandmaskSliverVertexDragPoints | null> => {
-  if (!Number.isInteger(vertexIndex)) {
-    throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
-  }
-  if (vertexIndex < 0) {
-    throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
-  }
-  if (!Number.isFinite(pixelDx)) {
-    throw new Error(`Invalid land-mask drag horizontal offset: ${pixelDx}`);
-  }
-  if (!Number.isFinite(pixelDy)) {
-    throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
-  }
+  assertValidDragArguments(vertexIndex, pixelDx, pixelDy);
   const result = await page.evaluate(evaluateLandmaskSliverOl, {
     ...LANDMASK_SLIVER_OL_MATCH_ARGS,
     vertexIndex,

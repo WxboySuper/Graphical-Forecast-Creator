@@ -1,15 +1,14 @@
 import {
   MIN_RING_POSITIONS,
   RING_COORDINATE_EPSILON,
-  ringHasMinDistinctVertices,
   ringHasMinDistinctVerticesWithEpsilon,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
 /** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
 export const LANDMASK_SLIVER_E2E_RING_MIN = MIN_RING_POSITIONS;
-/** First/last position gap tolerance for EPSG:3857 OpenLayers rings (meters). */
+/** First/last position gap tolerance in native EPSG:3857 coordinates (meters). */
 export const LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS = 1e-6;
-/** Distinct-vertex bucket size for EPSG:3857 OpenLayers rings (meters); not degree-scale RING_COORDINATE_EPSILON. */
+/** Distinct-vertex bucket size in native EPSG:3857 coordinates (meters). */
 export const LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS = 1e-3;
 const isFiniteCoord = (pt: unknown): pt is [number, number] =>
   Array.isArray(pt)
@@ -30,16 +29,16 @@ export const ringIsClosedWithinCoordinateEpsilon = (ring: number[][], epsilon: n
 export const ringIsClosedWithinEpsilon = (ring: number[][]): boolean =>
   ringIsClosedWithinCoordinateEpsilon(ring, RING_COORDINATE_EPSILON);
 
-/** Matches production clip semantics for outer-ring selection in land-mask sliver e2e. */
-export const isLandmaskSliverOuterRingCandidate = (ring: number[][]): boolean =>
+const isOuterRingCandidate = (ring: number[][], closureEpsilon: number, distinctEpsilon: number): boolean =>
   ring.length >= MIN_RING_POSITIONS
   && ring.every(isFiniteCoord)
-  && ringIsClosedWithinEpsilon(ring)
-  && ringHasMinDistinctVertices(ring);
+  && ringIsClosedWithinCoordinateEpsilon(ring, closureEpsilon)
+  && ringHasMinDistinctVerticesWithEpsilon(ring, distinctEpsilon);
+
+/** Matches production clip semantics for outer-ring selection in land-mask sliver e2e. */
+export const isLandmaskSliverOuterRingCandidate = (ring: number[][]): boolean =>
+  isOuterRingCandidate(ring, RING_COORDINATE_EPSILON, RING_COORDINATE_EPSILON);
 
 /** Validates outer rings read from OpenLayers in EPSG:3857 (meters). */
 export const isLandmaskSliverOpenLayersOuterRingCandidate = (ring: number[][]): boolean =>
-  ring.length >= MIN_RING_POSITIONS
-  && ring.every(isFiniteCoord)
-  && ringIsClosedWithinCoordinateEpsilon(ring, LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS)
-  && ringHasMinDistinctVerticesWithEpsilon(ring, LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS);
+  isOuterRingCandidate(ring, LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS, LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS);

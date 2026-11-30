@@ -1,8 +1,5 @@
-import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import { isLandmaskSliverOuterRingCandidate } from './landmaskSliverRingCandidate';
 import { safeRingSignedArea } from './landmaskSliverRingArea';
-
-export const RING_MIN_POSITIONS = MIN_RING_POSITIONS;
 
 const ringsFromPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates)) return [];
@@ -14,16 +11,22 @@ const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
   return coordinates.flatMap(ringsFromPolygonCoords);
 };
 
+const isFinitePosition = (value: unknown): value is number[] =>
+  Array.isArray(value)
+  && value.length >= 2
+  && Number.isFinite(value[0])
+  && Number.isFinite(value[1]);
+
 const outerRingsFromPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates) || !Array.isArray(coordinates[0])) return [];
-  return [coordinates[0] as number[][]];
+  const outerRing = coordinates[0];
+  if (!outerRing.every(isFinitePosition)) return [];
+  return [outerRing as number[][]];
 };
 
 const outerRingsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates)) return [];
-  return coordinates
-    .map((polygon) => (Array.isArray(polygon) && Array.isArray(polygon[0]) ? (polygon[0] as number[][]) : null))
-    .filter((ring): ring is number[][] => ring !== null);
+  return coordinates.flatMap(outerRingsFromPolygonCoords);
 };
 
 /** Outer rings only (excludes polygon holes). */
@@ -51,8 +54,7 @@ export const extractRingsFromOutlookGeometry = (
 /** Matches OpenLayers helper: drag/read the piece with the largest outer ring after land-mask trim. */
 export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   const candidates = rings.filter(isLandmaskSliverOuterRingCandidate);
-  if (candidates.length === 0) return null;
-  const firstCandidate = candidates[0];
+  const firstCandidate = candidates.at(0);
   if (!firstCandidate) return null;
   let largest = firstCandidate;
   let largestArea = Math.abs(safeRingSignedArea(largest));

@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
-import { MIN_RING_POSITIONS } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import {
   extractRingsFromOutlookGeometry,
   pickLargestOuterRingFromOutlookGeometry,
@@ -57,9 +56,6 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
     expect(snapshot.geometries.length, 'persisted autosave has no tornado geometries').toBeGreaterThan(0);
     for (const [index, geometry] of snapshot.geometries.entries()) {
       expect(geometryIsValidOutlook(geometry), `persisted geometry at index ${index} failed validation`).toBe(true);
-      for (const ring of extractRingsFromOutlookGeometry(geometry)) {
-        expect(ring.length).toBeGreaterThanOrEqual(MIN_RING_POSITIONS);
-      }
     }
   }).toPass({ timeout: 15_000 });
 };

@@ -3,7 +3,14 @@ import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking
 import type { OutlookGeometry } from './landmaskSliverAutosaveTypes';
 
 const isRingShape = (value: unknown): value is Polygon['coordinates'][number] =>
-  Array.isArray(value) && value.length > 0 && value.every(Array.isArray);
+  Array.isArray(value)
+  && value.length > 0
+  && value.every((point) =>
+    Array.isArray(point)
+    && point.length >= 2
+    && Number.isFinite(point[0])
+    && Number.isFinite(point[1]),
+  );
 
 const isValidPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] => {
   if (!Array.isArray(coordinates) || coordinates.length === 0 || !coordinates.every(isRingShape)) return false;

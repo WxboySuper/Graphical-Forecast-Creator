@@ -5,20 +5,24 @@ import type { E2eForecastMap } from './e2eForecastMap';
 export const installLandmaskSliverObservers = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
     interface WindowWithE2eLandmask extends Window {
-      __gfcE2eLandmask?: { consoleErrors: string[] };
+      __gfcE2eLandmask?: { consoleErrors: string[]; overflowed: boolean };
       __gfcE2eFindForecastMap?: () => E2eForecastMap | null;
       __gfcE2eLandmaskTeardown?: () => void;
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
-    globalWindow.__gfcE2eLandmask = { consoleErrors: [] };
     if (globalWindow.__gfcE2eFindForecastMap) return;
+    globalWindow.__gfcE2eLandmask = { consoleErrors: [], overflowed: false };
 
     const MAX_CONSOLE_ERRORS = 200;
     const record = (message: string): void => {
       const bucket = globalWindow.__gfcE2eLandmask?.consoleErrors;
       if (!bucket) return;
-      if (bucket.length === MAX_CONSOLE_ERRORS) bucket.shift();
+      if (bucket.length >= MAX_CONSOLE_ERRORS) {
+        const state = globalWindow.__gfcE2eLandmask;
+        if (state) state.overflowed = true;
+        return;
+      }
       bucket.push(message);
     };
     const onError = (event: ErrorEvent) => record(event.message);

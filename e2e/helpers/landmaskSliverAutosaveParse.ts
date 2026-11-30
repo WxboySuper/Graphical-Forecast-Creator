@@ -5,6 +5,7 @@ import {
 } from '../fixtures/landmaskSliverOutlook';
 import {
   getForecastDataFromWorkspacePayload,
+  isRecord,
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
 import { coerceOutlookProbabilityMap } from '../../src/utils/outlookMapCoercion';
@@ -25,16 +26,10 @@ const LANDMASK_SLIVER_DAY = 1 as const;
 const isOutlookGeometry = isValidPersistedOutlookGeometry;
 
 const persistedAutosaveObject = (parsed: unknown): Record<string, unknown> => {
-  if (parsed === null || parsed === undefined) {
+  if (!isRecord(parsed)) {
     throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
   }
-  if (typeof parsed !== 'object') {
-    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
-  }
-  if (Array.isArray(parsed)) {
-    throw new LandmaskSliverAutosaveParseError('Persisted autosave is not an object');
-  }
-  return parsed as Record<string, unknown>;
+  return parsed;
 };
 
 const parseRecord = (raw: string): Record<string, unknown> => {

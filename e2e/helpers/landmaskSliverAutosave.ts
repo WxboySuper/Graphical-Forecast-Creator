@@ -8,10 +8,10 @@ import { isValidPersistedOutlookGeometry } from './landmaskSliverGeometryValidat
 export { LandmaskSliverAutosaveParseError } from './landmaskSliverAutosaveParse';
 export type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
 
-const emptySnapshot = (): TornadoAutosaveSnapshot => ({ geometries: [], primary: null });
-
 export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosaveSnapshot => {
-  if (raw === null) return emptySnapshot();
+  if (raw === null) {
+    throw new LandmaskSliverAutosaveParseError('Persisted autosave is missing');
+  }
   if (raw === '') {
     throw new LandmaskSliverAutosaveParseError('Persisted autosave is empty');
   }

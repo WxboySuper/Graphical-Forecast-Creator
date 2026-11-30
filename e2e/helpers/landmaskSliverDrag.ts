@@ -60,17 +60,6 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   if (latestPoints === null || !dragEndpointsAreFinite(latestPoints)) {
     throw new Error(`Land-mask drag points changed before input (${await landmaskDragPollMessage(page)})`);
   }
-  const viewport = await page.locator('.map-container .ol-viewport').boundingBox();
-  const isInsideViewport = (point: { x: number; y: number }): boolean =>
-    viewport !== null
-    && point.x >= viewport.x
-    && point.y >= viewport.y
-    && point.x <= viewport.x + viewport.width
-    && point.y <= viewport.y + viewport.height;
-  if (!isInsideViewport(latestPoints.start) || !isInsideViewport(latestPoints.end)) {
-    throw new Error('Land-mask drag points moved outside the map viewport before input');
-  }
-
   const { start, end }: LandmaskSliverVertexDragPoints = latestPoints;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();

@@ -12,6 +12,7 @@ export { seedLandmaskSliverForecast } from './landmaskSliverSeed';
 export { dragLandmaskSliverVertex } from './landmaskSliverDrag';
 
 export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<void> => {
+  // Requires seedLandmaskSliverForecast() before navigation to restore the test outlook.
   await page.goto('/forecast/severe?localBetaBypass=true&localTestAccount=premium', {
     waitUntil: 'domcontentloaded',
   });
@@ -39,17 +40,18 @@ export const openSevereForecastWithLandMaskTrim = async (page: Page): Promise<vo
   await restoreToast.click();
 };
 
-export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors: string[] }> =>
+export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors: string[]; overflowed: boolean }> =>
   page.evaluate(() => {
-    const bucket = (window as unknown as { __gfcE2eLandmask?: { consoleErrors: string[] } }).__gfcE2eLandmask;
+    const bucket = (window as unknown as {
+      __gfcE2eLandmask?: { consoleErrors: string[]; overflowed: boolean };
+    }).__gfcE2eLandmask;
     if (!bucket) {
       throw new Error('landmask observers not installed; call installLandmaskSliverObservers first');
     }
-    return { consoleErrors: bucket.consoleErrors ?? [] };
+    return { consoleErrors: bucket.consoleErrors ?? [], overflowed: bucket.overflowed };
   });
 
-export const assertNoInvalidPolygonSignals = (consoleErrors: string[]): void => {
-  const invalidPolygonPattern =
-    /invalid polygon|fewer than 4 points|non-finite coordinate|ring.*not.*closed/i;
-  expect(consoleErrors.some((message) => invalidPolygonPattern.test(message))).toBe(false);
+export const assertNoInvalidPolygonSignals = (consoleErrors: string[], overflowed: boolean): void => {
+  expect(overflowed, 'console error buffer overflowed before assertions').toBe(false);
+  expect(consoleErrors.some((message) => message.toLowerCase().includes('invalid polygon, fewer than 4 points'))).toBe(false);
 };

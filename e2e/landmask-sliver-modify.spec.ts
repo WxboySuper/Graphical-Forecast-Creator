@@ -50,7 +50,7 @@ test.describe('land-mask sliver modify regression', () => {
 
     await assertValidPersistedOutlook(page);
 
-    const { consoleErrors } = await readLandmaskObservers(page);
-    assertNoInvalidPolygonSignals(consoleErrors);
+    const { consoleErrors, overflowed } = await readLandmaskObservers(page);
+    assertNoInvalidPolygonSignals(consoleErrors, overflowed);
   });
 });
