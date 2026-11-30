@@ -81,11 +81,8 @@ const tornadoFeaturesFromDay = (day: ReturnType<typeof loadDayOne>): TornadoFeat
   return features as TornadoFeature[];
 };
 
-const loadTornadoBucket = (day: ReturnType<typeof loadDayOne>): TornadoFeature[] =>
-  tornadoFeaturesFromDay(day);
-
 const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] =>
-  loadTornadoBucket(loadDayOne(loadWrappedForecast(parsed)));
+  tornadoFeaturesFromDay(loadDayOne(loadWrappedForecast(parsed)));
 
 const geometriesFromFeatures = (features: TornadoFeature[]): OutlookGeometry[] =>
   features.map((feature, index) => {

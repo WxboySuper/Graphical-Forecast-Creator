@@ -62,6 +62,9 @@ export const readLandmaskSliverVertexDragPoints = async (
   pixelDx: number,
   pixelDy: number,
 ): Promise<LandmaskSliverVertexDragPoints | null> => {
+  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || !Number.isFinite(pixelDx) || !Number.isFinite(pixelDy)) {
+    throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
+  }
   const result = await page.evaluate(evaluateLandmaskSliverOl, {
     ...LANDMASK_SLIVER_OL_MATCH_ARGS,
     vertexIndex,

@@ -10,6 +10,7 @@ import { createForecastWorkspaceSave } from '../../src/utils/forecastWorkspaceEn
 import {
   MIN_RING_POSITIONS,
   RING_COORDINATE_EPSILON,
+  ringHasMinDistinctVertices,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
@@ -22,11 +23,14 @@ const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void =>
   if (!first || !last) {
     throw new Error('LANDMASK_SLIVER_SEED_RING must have positions');
   }
-  const [fx, fy] = first;
-  const [lx, ly] = last;
-  if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(lx) || !Number.isFinite(ly)) {
+  if (!ring.every(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))) {
     throw new Error('LANDMASK_SLIVER_SEED_RING must have finite coordinates');
   }
+  if (!ringHasMinDistinctVertices(ring)) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must have at least three distinct vertices');
+  }
+  const [fx, fy] = first;
+  const [lx, ly] = last;
   if (
     Math.abs(fx - lx) > RING_COORDINATE_EPSILON
     || Math.abs(fy - ly) > RING_COORDINATE_EPSILON
