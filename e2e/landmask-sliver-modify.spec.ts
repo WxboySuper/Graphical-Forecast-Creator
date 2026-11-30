@@ -89,6 +89,14 @@ test.describe('land-mask sliver modify regression', () => {
   });
 
   test('browser OpenLayers ring selection matches the Node candidate predicate', async ({ page }) => {
+    await page.evaluate(() => {
+      const testWindow = window as Window & {
+        __gfcE2eLastDragError?: string;
+        __gfcE2eLastOlReadError?: string;
+      };
+      testWindow.__gfcE2eLastDragError = 'stale drag error';
+      testWindow.__gfcE2eLastOlReadError = 'stale read error';
+    });
     const rings = [
       [[0, 0], [1e308, 0], [1e308, 1e308], [0, 0]],
       [[0, 0], [10, 0], [10, 10], [0, 0]],
@@ -106,6 +114,14 @@ test.describe('land-mask sliver modify regression', () => {
     });
 
     expect(selectedInBrowser).toEqual(pickLargestOpenLayersRing(rings));
+    const clearedDiagnostics = await page.evaluate(() => {
+      const testWindow = window as Window & {
+        __gfcE2eLastDragError?: string;
+        __gfcE2eLastOlReadError?: string;
+      };
+      return [testWindow.__gfcE2eLastDragError ?? null, testWindow.__gfcE2eLastOlReadError ?? null];
+    });
+    expect(clearedDiagnostics).toEqual([null, null]);
 
     const selectedWithProductionEpsilon = await page.evaluate(evaluateLandmaskSliverOl, {
       probability: '2%',

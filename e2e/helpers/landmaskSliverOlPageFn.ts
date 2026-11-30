@@ -235,18 +235,19 @@ export function evaluateLandmaskSliverOl(
     return points;
   };
 
-  if (args.candidateRings) {
-    return pickLargestOuterRing(args.candidateRings) ?? null;
-  }
-
   const dragErrorWindow = window as Window & {
     __gfcE2eLastDragError?: string;
     __gfcE2eLastOlReadError?: string;
   };
-  const wantsDragPoints =
-    args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
   delete dragErrorWindow.__gfcE2eLastOlReadError;
   delete dragErrorWindow.__gfcE2eLastDragError;
+
+  if (args.candidateRings) {
+    return pickLargestOuterRing(args.candidateRings) ?? null;
+  }
+
+  const wantsDragPoints =
+    args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
   const setDragError = (message: string) => {
     dragErrorWindow.__gfcE2eLastOlReadError = message;
     if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;

@@ -13,8 +13,8 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
-    globalWindow.__gfcE2eLandmask = { consoleErrors: [], overflowed: false };
     if (globalWindow.__gfcE2eFindForecastMap) return;
+    globalWindow.__gfcE2eLandmask = { consoleErrors: [], overflowed: false };
 
     const MAX_CONSOLE_ERRORS = 200;
     const record = (message: string): void => {
