@@ -2,6 +2,8 @@
  * Regression: coastal outlook modify with auto land-mask trim must not throw invalid-polygon sliver errors (GFC-WEB-1C).
  */
 import { test, expect } from '@playwright/test';
+import { booleanPointInPolygon, point } from '@turf/turf';
+import type { Polygon } from 'geojson';
 import { pickLargestRing } from './helpers/landmaskSliverGeometry';
 import { evaluateLandmaskSliverOl } from './helpers/landmaskSliverOlPageFn';
 import {
@@ -21,6 +23,7 @@ import {
   readTornadoRingFromOpenLayers,
   seedLandmaskSliverForecast,
 } from './helpers/landmaskSliverMap';
+import { readPersistedOutlookGeometry } from './helpers/landmaskSliverPersistence';
 
 test.describe('land-mask sliver modify regression', () => {
   test.afterEach(async ({ page }) => {
@@ -48,6 +51,12 @@ test.describe('land-mask sliver modify regression', () => {
     const afterRing = await readTornadoOuterRing(page);
     expect(afterRing).not.toBeNull();
     expect(afterRing!.length).toBeGreaterThanOrEqual(4);
+
+    const savedGeometry = await readPersistedOutlookGeometry(page);
+    expect(
+      booleanPointInPolygon(point([-88.1, 30.3]), savedGeometry as Polygon),
+      'auto-trim should remove this known offshore point from the saved Gulf-coast outlook',
+    ).toBe(false);
 
     await assertValidPersistedOutlook(page);
 

@@ -8,15 +8,15 @@ export const LANDMASK_SLIVER_PROBABILITY = '2%';
 
 /** Gulf-coast outlook drawn for land-mask trim; straddles the shoreline near Mobile Bay. */
 export const LANDMASK_SLIVER_SEED_RING: Polygon['coordinates'][0] = [
-  [-88.35, 30.52],
-  [-87.78, 30.52],
+  [-88.35, 30.20],
+  [-87.78, 30.20],
   [-87.85, 30.98],
   [-88.42, 30.88],
-  [-88.35, 30.52],
+  [-88.35, 30.20],
 ];
 
 export const LANDMASK_SLIVER_MAP_VIEW = {
-  center: [30.75, -88.08] as [number, number],
+  center: [30.45, -88.08] as [number, number],
   zoom: 9,
 };
 
