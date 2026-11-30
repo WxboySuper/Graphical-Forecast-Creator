@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { booleanPointInPolygon, point } from '@turf/turf';
 import type { Polygon } from 'geojson';
 import { pickLargestOpenLayersRing, pickLargestRing } from './helpers/landmaskSliverGeometry';
+import { parsePersistedTornadoAutosave } from './helpers/landmaskSliverAutosave';
 import { evaluateLandmaskSliverOl } from './helpers/landmaskSliverOlPageFn';
 import {
   isLandmaskSliverOuterRingCandidate,
@@ -30,6 +31,17 @@ import { readPersistedOutlookGeometry } from './helpers/landmaskSliverPersistenc
 test.describe('land-mask sliver modify regression', () => {
   test.afterEach(async ({ page }) => {
     await teardownLandmaskSliverObservers(page);
+  });
+
+  test('rejects unsupported single-day autosaves with a specific error', () => {
+    const singleDaySave = JSON.stringify({
+      version: '1.0.0',
+      timestamp: '2026-01-15T12:00:00.000Z',
+      type: 'single-day',
+      outlooks: {},
+    });
+    expect(() => parsePersistedTornadoAutosave(singleDaySave))
+      .toThrow('Persisted single-day payload is unsupported for tornado day 1');
   });
 
   test('coastal vertex edit with auto-trim persists geometry without invalid polygon errors', async ({ page }) => {

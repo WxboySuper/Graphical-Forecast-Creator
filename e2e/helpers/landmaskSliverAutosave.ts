@@ -17,5 +17,5 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
   return tornadoSnapshotFromPersistedRaw(raw);
 };
 
-// These guards narrow JSON nesting only. geometryHasOnlyValidRings below owns
-// the semantic rules for minimum size, finite coordinates, closure, and vertices.
+// These guards narrow JSON nesting only. isValidPersistedOutlookGeometry in the
+// validation module applies production rules for size, finite coordinates, closure, and vertices.

@@ -14,16 +14,9 @@ const ringsFromMultiPolygonCoords = (coordinates: unknown): number[][][] => {
   return coordinates.flatMap(ringsFromPolygonCoords);
 };
 
-const isFinitePosition = (value: unknown): value is number[] =>
-  Array.isArray(value)
-  && value.length >= 2
-  && Number.isFinite(value[0])
-  && Number.isFinite(value[1]);
-
 const outerRingsFromPolygonCoords = (coordinates: unknown): number[][][] => {
   if (!Array.isArray(coordinates) || !Array.isArray(coordinates[0])) return [];
   const outerRing = coordinates[0];
-  if (!outerRing.every(isFinitePosition)) return [];
   return [outerRing as number[][]];
 };
 

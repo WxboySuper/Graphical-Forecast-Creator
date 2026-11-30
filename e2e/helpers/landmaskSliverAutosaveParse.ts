@@ -50,7 +50,8 @@ const hasForecastSaveMetadata = (value: unknown): value is Record<string, unknow
   return typeof value.timestamp === 'string';
 };
 
-const isForecastCycleSaveData = (value: Record<string, unknown>): boolean => {
+const isForecastCycleSaveData = (value: unknown): value is Record<string, unknown> => {
+  if (!isRecord(value)) return false;
   if (value.type !== 'forecast-cycle') return false;
   const cycle = value.forecastCycle;
   if (!isRecord(cycle)) return false;
@@ -59,15 +60,11 @@ const isForecastCycleSaveData = (value: Record<string, unknown>): boolean => {
   return typeof cycle.cycleDate === 'string';
 };
 
-const isSingleDaySaveData = (value: Record<string, unknown>): boolean => {
-  if (value.type !== 'single-day') return false;
-  return isRecord(value.outlooks);
-};
+const isSingleDaySaveData = (value: unknown): boolean => isRecord(value) && value.type === 'single-day';
 
 const isForecastSaveData = (value: unknown): value is Record<string, unknown> => {
   if (!hasForecastSaveMetadata(value)) return false;
-  if (isForecastCycleSaveData(value)) return true;
-  return isSingleDaySaveData(value);
+  return isForecastCycleSaveData(value);
 };
 
 const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
@@ -75,7 +72,16 @@ const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWo
     if (!isWorkspaceSaveEnvelope(parsed)) {
       throw new LandmaskSliverAutosaveParseError('Persisted workspace envelope is invalid');
     }
+    if (isSingleDaySaveData(parsed.forecast)) {
+      throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
+    }
+    if (!isForecastCycleSaveData(parsed.forecast)) {
+      throw new LandmaskSliverAutosaveParseError('Persisted forecast-cycle payload is invalid');
+    }
     return parsed as unknown as ForecastWorkspacePayload;
+  }
+  if (isSingleDaySaveData(parsed)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
   }
   if (!isForecastSaveData(parsed)) {
     throw new LandmaskSliverAutosaveParseError('Persisted forecast payload is invalid');
