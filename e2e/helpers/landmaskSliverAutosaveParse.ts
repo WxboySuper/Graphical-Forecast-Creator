@@ -47,16 +47,17 @@ const parseRecord = (raw: string): Record<string, unknown> => {
 
 const unsupportedSingleDayPayload = (value: { type: string }): boolean => value.type === 'single-day';
 
-const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
-  if (declaresWorkspaceEnvelope(parsed)) {
-    if (!isWorkspaceSaveEnvelope(parsed)) {
-      throw new LandmaskSliverAutosaveParseError('Persisted workspace envelope is invalid');
-    }
-    if (unsupportedSingleDayPayload(parsed.forecast)) {
-      throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
-    }
-    return parsed;
+const validateWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
+  if (!isWorkspaceSaveEnvelope(parsed)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted workspace envelope is invalid');
   }
+  if (unsupportedSingleDayPayload(parsed.forecast)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
+  }
+  return parsed;
+};
+
+const validateLegacyPayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
   if (!isForecastSaveDataShape(parsed)) {
     throw new LandmaskSliverAutosaveParseError('Persisted forecast payload is invalid');
   }
@@ -65,6 +66,11 @@ const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWo
   }
   return parsed;
 };
+
+const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload =>
+  declaresWorkspaceEnvelope(parsed)
+    ? validateWorkspacePayload(parsed)
+    : validateLegacyPayload(parsed);
 
 const loadWrappedForecast = (parsed: Record<string, unknown>) => {
   try {
