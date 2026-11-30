@@ -1,0 +1,106 @@
+import { expect, type Page } from '@playwright/test';
+import {
+  LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET,
+  LANDMASK_SLIVER_VERTEX_INDEX,
+} from '../fixtures/landmaskSliverOutlook';
+import {
+  readLandmaskSliverOlReadError,
+  readLandmaskSliverVertexDragPoints,
+  readTornadoRingFromOpenLayers,
+  type LandmaskSliverVertexDragPoints,
+} from './landmaskSliverOlRead';
+
+const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints): boolean =>
+  Number.isFinite(start.x)
+  && Number.isFinite(start.y)
+  && Number.isFinite(end.x)
+  && Number.isFinite(end.y);
+
+const ringsDifferBeyondTolerance = (first: number[][], second: number[][], tolerance = 1e-3): boolean => {
+  if (first.length !== second.length) return true;
+  const maxNearestDistance = (source: number[][], target: number[][]): number =>
+    Math.max(...source.map(([x, y]) => Math.min(...target.map(([otherX, otherY]) =>
+      Math.hypot(x - otherX, y - otherY),
+    ))));
+  return Math.max(maxNearestDistance(first, second), maxNearestDistance(second, first)) > tolerance;
+};
+
+const landmaskDragPollMessage = async (page: Page): Promise<string> => {
+  const [dragError, readError] = await Promise.all([
+    page.evaluate(() => (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError ?? null),
+    readLandmaskSliverOlReadError(page),
+  ]);
+  return [dragError, readError].filter(Boolean).join('; ') || 'map or tornado feature not ready';
+};
+
+const readDragPoints = (
+  page: Page,
+  pixelDx: number,
+  pixelDy: number,
+) => readLandmaskSliverVertexDragPoints(page, LANDMASK_SLIVER_VERTEX_INDEX, pixelDx, pixelDy);
+
+// @codescene(disable:"Large Method", disable:"Complex Method")
+export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
+  const panButton = page.getByRole('button', { name: 'Pan map' });
+  await expect(panButton).toBeVisible();
+  await panButton.click();
+
+  const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
+
+  let ringBeforeDrag: number[][] | null = null;
+  try {
+    await expect.poll(async () => {
+      ringBeforeDrag = await readTornadoRingFromOpenLayers(page);
+      return ringBeforeDrag !== null;
+    }, { timeout: 15_000 }).toBe(true);
+  } catch (error) {
+    throw new Error(`land-mask sliver ring not ready before drag (${await landmaskDragPollMessage(page)})`, { cause: error });
+  }
+
+  let dragPoints: LandmaskSliverVertexDragPoints | null = null;
+  try {
+    await expect
+      .poll(
+        async () => {
+          const points = await readDragPoints(page, pixelDx, pixelDy);
+          if (points !== null && dragEndpointsAreFinite(points)) {
+            dragPoints = points;
+            return true;
+          }
+          return false;
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+  } catch (error) {
+    throw new Error(`land-mask sliver drag points not ready (${await landmaskDragPollMessage(page)})`, {
+      cause: error,
+    });
+  }
+
+  if (dragPoints === null) {
+    throw new Error(`Invalid drag screen coordinates (${await landmaskDragPollMessage(page)})`);
+  }
+
+  const { start, end }: LandmaskSliverVertexDragPoints = dragPoints;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(end.x, end.y, { steps: 20 });
+  } finally {
+    await page.mouse.up();
+  }
+  try {
+    await expect.poll(async () => {
+      const ringAfterDrag = await readTornadoRingFromOpenLayers(page);
+      return ringAfterDrag !== null && ringsDifferBeyondTolerance(ringAfterDrag, ringBeforeDrag!);
+    }, { timeout: 10_000 }).toBe(true);
+  } catch (error) {
+    throw new Error(`land-mask sliver drag did not change the OpenLayers ring (${await landmaskDragPollMessage(page)})`, {
+      cause: error,
+    });
+  }
+  const tornadoTool = page.getByRole('button', { name: 'Tor', exact: true });
+  await expect(tornadoTool).toBeVisible();
+  await tornadoTool.click();
+};
