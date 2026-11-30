@@ -20,9 +20,16 @@ to each.
 - **@radix-ui/react-slot** ^1.5.0 (root (pnpm)) — MIT — allowed
 - **@radix-ui/react-tabs** ^1.2.1 (root (pnpm)) — MIT — allowed
 - **@radix-ui/react-tooltip** ^1.4.1 (root (pnpm)) — MIT — allowed
+<<<<<<< HEAD
 - **@reduxjs/toolkit** ^2.14.0 (root (pnpm)) — MIT — allowed
 - **@sentry/react** ^11.12.0 (root (pnpm)) — MIT — allowed
 - **@sentry/vite-plugin** ^11.12.0 (root (pnpm)) — MIT — allowed
+=======
+- **@reduxjs/toolkit** ^2.15.0 (root (pnpm)) — MIT — allowed
+- **@sentry/bundler-plugins** ^11.16.0 (root (pnpm)) — MIT — allowed
+- **@sentry/react** ^11.16.0 (root (pnpm)) — MIT — allowed
+- **@sentry/vite-plugin** ^11.16.0 (root (pnpm)) — MIT — allowed
+>>>>>>> 1cd779e6 (fix(sentry): publish source maps after final build output (#1981))
 - **@tailwindcss/cli** ^4.3.5 (root (pnpm)) — MIT — allowed
 - **@testing-library/dom** ^10.4.2 (root (pnpm)) — MIT — allowed
 - **@testing-library/jest-dom** ^7.0.1 (root (pnpm)) — MIT — allowed

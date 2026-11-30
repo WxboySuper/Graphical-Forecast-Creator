@@ -221,6 +221,26 @@ jobs:
             node -e "const fs=require('node:fs');const p=require('./package.json');fs.writeFileSync('build/version.json',JSON.stringify({version:p.version},null,2)+'\\n')"
           fi
 
+      - name: Write derived production alert banner
+        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
+        run: |
+          if [ -f scripts/write-derived-alert-banner.mjs ]; then
+            BANNER_SURFACE=live node scripts/write-derived-alert-banner.mjs
+          fi
+
+      - name: Publish Sentry source maps (production)
+        if: steps.manifest.outputs.skip != 'true'
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
       - name: Verify Sentry sourcemap publication (production)
         if: steps.manifest.outputs.skip != 'true'
         run: node scripts/verify-sentry-sourcemaps.mjs
@@ -250,6 +270,19 @@ jobs:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           CI: false
+
+      - name: Publish Sentry source maps (staging preview)
+        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'stage'
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs build-staging
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
 
       - name: Verify Sentry sourcemap publication (staging preview)
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'stage'
@@ -315,13 +348,6 @@ jobs:
           SENTRY_RELEASE=graphical-forecast-creator@${{ steps.app_version.outputs.sentry_release }}
           EOF
           node scripts/write-deployment-env.mjs deploy/beta-deployment-config.json >> staging-server.env
-
-      - name: Write derived production alert banner
-        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
-        run: |
-          if [ -f scripts/write-derived-alert-banner.mjs ]; then
-            BANNER_SURFACE=live node scripts/write-derived-alert-banner.mjs
-          fi
 
       - name: Deploy live release (full)
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live'
