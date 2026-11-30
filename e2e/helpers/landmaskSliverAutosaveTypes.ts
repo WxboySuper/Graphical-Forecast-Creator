@@ -1,6 +1,6 @@
 export type OutlookGeometry =
-  | { type: 'Polygon'; coordinates: unknown }
-  | { type: 'MultiPolygon'; coordinates: unknown };
+  | { type: 'Polygon'; coordinates: number[][][] }
+  | { type: 'MultiPolygon'; coordinates: number[][][][] };
 
 export type TornadoAutosaveSnapshot = {
   geometries: OutlookGeometry[];

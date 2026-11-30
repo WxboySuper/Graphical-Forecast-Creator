@@ -4,6 +4,7 @@ import {
   LANDMASK_SLIVER_VERTEX_INDEX,
 } from '../fixtures/landmaskSliverOutlook';
 import {
+  readLandmaskSliverDragError,
   readLandmaskSliverOlReadError,
   readLandmaskSliverVertexDragPoints,
   readTornadoRingFromOpenLayers,
@@ -51,7 +52,7 @@ const ringsDifferBeyondTolerance = (first: number[][], second: number[][], toler
 
 const landmaskDragPollMessage = async (page: Page): Promise<string> => {
   const [dragError, readError] = await Promise.all([
-    page.evaluate(() => (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError ?? null),
+    readLandmaskSliverDragError(page),
     readLandmaskSliverOlReadError(page),
   ]);
   return [dragError, readError].filter(Boolean).join('; ') || 'map or tornado feature not ready';

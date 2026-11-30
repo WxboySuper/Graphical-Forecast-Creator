@@ -4,20 +4,16 @@ import {
   extractRingsFromOutlookGeometry,
   pickLargestOuterRingFromOutlookGeometry,
 } from './landmaskSliverGeometry';
-import { getScopedStorageKey, getStorageScope } from '../../src/utils/storageScope';
+import { getAutoSaveStorageKey } from '../../src/utils/autoSaveStorageKey';
+import { createLocalTestUser } from '../../src/lib/localTestAccount';
 import {
-  geometryIsValidOutlook,
   parsePersistedTornadoAutosave,
 } from './landmaskSliverAutosave';
 import type { OutlookGeometry } from './landmaskSliverAutosaveTypes';
+import { isValidPersistedOutlookGeometry } from './landmaskSliverGeometryValidation';
 
-/** Same uid as `createLocalTestUser('premium')`; kept in sync by `useAutoSave.test.tsx`. */
-export const LANDMASK_SLIVER_USER_ID = 'local-test-premium';
-/** Matches `getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe')` without importing useAutoSave (Playwright bundle). */
-export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getScopedStorageKey(
-  'forecastData',
-  getStorageScope(LANDMASK_SLIVER_USER_ID),
-);
+export const LANDMASK_SLIVER_USER_ID = createLocalTestUser('premium').uid;
+export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe');
 
 const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => {
@@ -51,7 +47,7 @@ export const assertValidPersistedOutlook = async (page: Page): Promise<void> => 
     const snapshot = await readPersistedTornadoAutosaveSnapshot(page);
     expect(snapshot.geometries.length, 'persisted autosave has no tornado geometries').toBeGreaterThan(0);
     for (const [index, geometry] of snapshot.geometries.entries()) {
-      expect(geometryIsValidOutlook(geometry), `persisted geometry at index ${index} failed validation`).toBe(true);
+      expect(isValidPersistedOutlookGeometry(geometry), `persisted geometry at index ${index} failed validation`).toBe(true);
     }
   }).toPass({ timeout: 15_000 });
 };

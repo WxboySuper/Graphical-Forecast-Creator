@@ -62,7 +62,13 @@ const isCoordinateRing = (value: unknown): value is number[][] =>
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> => {
   const result = await page.evaluate(evaluateLandmaskSliverOl, LANDMASK_SLIVER_OL_MATCH_ARGS);
   if (result === null) return null;
-  if (!isCoordinateRing(result)) return null;
+  if (!isCoordinateRing(result)) {
+    await page.evaluate(() => {
+      (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError =
+        'tornado-feature-ring-invalid-candidate';
+    });
+    return null;
+  }
   if (booleanValid(polygon([result as Position[]]))) return result;
   await page.evaluate(() => {
     (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError =
@@ -75,6 +81,11 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
 export const readLandmaskSliverOlReadError = async (page: Page): Promise<string | null> =>
   page.evaluate(() =>
     (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError ?? null,
+  );
+
+export const readLandmaskSliverDragError = async (page: Page): Promise<string | null> =>
+  page.evaluate(() =>
+    (window as Window & { __gfcE2eLastDragError?: string }).__gfcE2eLastDragError ?? null,
   );
 
 /**

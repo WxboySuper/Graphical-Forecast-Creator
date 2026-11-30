@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { booleanPointInPolygon, point } from '@turf/turf';
 import type { Polygon } from 'geojson';
-import { pickLargestRing } from './helpers/landmaskSliverGeometry';
+import { pickLargestOpenLayersRing, pickLargestRing } from './helpers/landmaskSliverGeometry';
 import { evaluateLandmaskSliverOl } from './helpers/landmaskSliverOlPageFn';
 import {
   isLandmaskSliverOuterRingCandidate,
@@ -82,7 +82,7 @@ test.describe('land-mask sliver modify regression', () => {
       candidateRings: rings,
     });
 
-    expect(selectedInBrowser).toEqual(pickLargestRing(rings));
+    expect(selectedInBrowser).toEqual(pickLargestOpenLayersRing(rings));
 
     const selectedWithProductionEpsilon = await page.evaluate(evaluateLandmaskSliverOl, {
       probability: '2%',

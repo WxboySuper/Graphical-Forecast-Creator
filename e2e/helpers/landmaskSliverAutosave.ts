@@ -2,8 +2,7 @@ import {
   LandmaskSliverAutosaveParseError,
   tornadoSnapshotFromPersistedRaw,
 } from './landmaskSliverAutosaveParse';
-import type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
-import { isValidPersistedOutlookGeometry } from './landmaskSliverGeometryValidation';
+import type { TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
 
 export { LandmaskSliverAutosaveParseError } from './landmaskSliverAutosaveParse';
 export type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
@@ -20,6 +19,3 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
 
 // These guards narrow JSON nesting only. geometryHasOnlyValidRings below owns
 // the semantic rules for minimum size, finite coordinates, closure, and vertices.
-export const geometryIsValidOutlook = (geometry: OutlookGeometry | null | undefined): boolean => {
-  return isValidPersistedOutlookGeometry(geometry);
-};

@@ -4,8 +4,10 @@ import {
   LANDMASK_SLIVER_PROBABILITY,
 } from '../fixtures/landmaskSliverOutlook';
 import {
+  declaresWorkspaceEnvelope,
   getForecastDataFromWorkspacePayload,
   isRecord,
+  isWorkspaceSaveEnvelope,
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
 import { coerceOutlookProbabilityMap } from '../../src/utils/outlookMapCoercion';
@@ -19,7 +21,7 @@ export class LandmaskSliverAutosaveParseError extends Error {
   }
 }
 
-type TornadoFeature = { geometry?: OutlookGeometry; id?: string | number };
+type TornadoFeature = { geometry?: unknown; id?: unknown };
 
 const LANDMASK_SLIVER_DAY = 1 as const;
 
@@ -42,9 +44,34 @@ const parseRecord = (raw: string): Record<string, unknown> => {
   return persistedAutosaveObject(parsed);
 };
 
+const isForecastSaveData = (value: unknown): value is Record<string, unknown> => {
+  if (!isRecord(value) || typeof value.version !== 'string' || typeof value.timestamp !== 'string') return false;
+  if (value.type === 'forecast-cycle') {
+    const cycle = value.forecastCycle;
+    return isRecord(cycle)
+      && isRecord(cycle.days)
+      && typeof cycle.currentDay === 'number'
+      && typeof cycle.cycleDate === 'string';
+  }
+  return value.type === 'single-day' && isRecord(value.outlooks);
+};
+
+const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
+  if (declaresWorkspaceEnvelope(parsed)) {
+    if (!isWorkspaceSaveEnvelope(parsed)) {
+      throw new LandmaskSliverAutosaveParseError('Persisted workspace envelope is invalid');
+    }
+    return parsed as unknown as ForecastWorkspacePayload;
+  }
+  if (!isForecastSaveData(parsed)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted forecast payload is invalid');
+  }
+  return parsed as unknown as ForecastWorkspacePayload;
+};
+
 const loadWrappedForecast = (parsed: Record<string, unknown>) => {
   try {
-    return getForecastDataFromWorkspacePayload(parsed as unknown as ForecastWorkspacePayload);
+    return getForecastDataFromWorkspacePayload(asForecastWorkspacePayload(parsed));
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new LandmaskSliverAutosaveParseError(
@@ -73,7 +100,10 @@ const tornadoFeaturesFromDay = (day: ReturnType<typeof loadDayOne>): TornadoFeat
   if (!Array.isArray(features)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted tornado data is missing ${LANDMASK_SLIVER_PROBABILITY} bucket`);
   }
-  return features as TornadoFeature[];
+  if (!features.every(isRecord)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted tornado bucket contains a malformed feature');
+  }
+  return features;
 };
 
 const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] =>

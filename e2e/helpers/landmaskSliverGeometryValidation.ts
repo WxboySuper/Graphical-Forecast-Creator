@@ -1,5 +1,6 @@
 import type { MultiPolygon, Polygon } from 'geojson';
 import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { isRecord } from '../../src/utils/forecastWorkspaceEnvelope';
 import type { OutlookGeometry } from './landmaskSliverAutosaveTypes';
 
 const isRingShape = (value: unknown): value is Polygon['coordinates'][number] =>
@@ -23,8 +24,7 @@ const isValidMultiPolygonCoordinates = (coordinates: unknown): coordinates is Mu
   && coordinates.every(isValidPolygonCoordinates);
 
 export const isValidPersistedOutlookGeometry = (value: unknown): value is OutlookGeometry => {
-  if (!value || typeof value !== 'object') return false;
-  const geometry = value as OutlookGeometry;
-  if (geometry.type === 'Polygon') return isValidPolygonCoordinates(geometry.coordinates);
-  return geometry.type === 'MultiPolygon' && isValidMultiPolygonCoordinates(geometry.coordinates);
+  if (!isRecord(value)) return false;
+  if (value.type === 'Polygon') return isValidPolygonCoordinates(value.coordinates);
+  return value.type === 'MultiPolygon' && isValidMultiPolygonCoordinates(value.coordinates);
 };

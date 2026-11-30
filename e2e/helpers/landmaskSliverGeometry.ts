@@ -1,4 +1,7 @@
-import { isLandmaskSliverOuterRingCandidate } from './landmaskSliverRingCandidate';
+import {
+  isLandmaskSliverOpenLayersOuterRingCandidate,
+  isLandmaskSliverOuterRingCandidate,
+} from './landmaskSliverRingCandidate';
 import { safeRingSignedArea } from './landmaskSliverRingArea';
 
 const ringsFromPolygonCoords = (coordinates: unknown): number[][][] => {
@@ -51,9 +54,11 @@ export const extractRingsFromOutlookGeometry = (
   return [];
 };
 
-/** Matches OpenLayers helper: drag/read the piece with the largest outer ring after land-mask trim. */
-export const pickLargestRing = (rings: number[][][]): number[][] | null => {
-  const candidates = rings.filter(isLandmaskSliverOuterRingCandidate);
+const pickLargestCandidate = (
+  rings: number[][][],
+  isCandidate: (ring: number[][]) => boolean,
+): number[][] | null => {
+  const candidates = rings.filter(isCandidate);
   const firstCandidate = candidates.at(0);
   if (!firstCandidate) return null;
   let largest = firstCandidate;
@@ -69,6 +74,14 @@ export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   }
   return largest;
 };
+
+/** Matches production clip semantics for stored outlook rings. */
+export const pickLargestRing = (rings: number[][][]): number[][] | null =>
+  pickLargestCandidate(rings, isLandmaskSliverOuterRingCandidate);
+
+/** Matches the EPSG:3857 ring predicate used by the browser OpenLayers reader. */
+export const pickLargestOpenLayersRing = (rings: number[][][]): number[][] | null =>
+  pickLargestCandidate(rings, isLandmaskSliverOpenLayersOuterRingCandidate);
 
 export const pickLargestOuterRingFromOutlookGeometry = (
   geometry: { type?: string; coordinates?: unknown } | null | undefined,

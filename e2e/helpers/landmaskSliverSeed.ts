@@ -7,39 +7,12 @@ import {
 } from '../fixtures/landmaskSliverOutlook';
 import type { GFCForecastSaveData } from '../../src/types/outlooks';
 import { createForecastWorkspaceSave } from '../../src/utils/forecastWorkspaceEnvelope';
-import {
-  MIN_RING_POSITIONS,
-  RING_COORDINATE_EPSILON,
-  ringHasMinDistinctVertices,
-} from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import { LANDMASK_SLIVER_FORECAST_STORAGE_KEY } from './landmaskSliverPersistence';
 
 const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void => {
-  if (ring.length < MIN_RING_POSITIONS) {
-    throw new Error('LANDMASK_SLIVER_SEED_RING must have at least four positions');
-  }
-  const first = ring[0];
-  const last = ring[ring.length - 1];
-  if (!first || !last) {
-    throw new Error('LANDMASK_SLIVER_SEED_RING must have positions');
-  }
-  if (!ring.every((position) =>
-    Array.isArray(position)
-    && position.length >= 2
-    && Number.isFinite(position[0])
-    && Number.isFinite(position[1]))) {
-    throw new Error('LANDMASK_SLIVER_SEED_RING must have finite coordinates');
-  }
-  if (!ringHasMinDistinctVertices(ring)) {
-    throw new Error('LANDMASK_SLIVER_SEED_RING must have at least three distinct vertices');
-  }
-  const [fx, fy] = first;
-  const [lx, ly] = last;
-  if (
-    Math.abs(fx - lx) > RING_COORDINATE_EPSILON
-    || Math.abs(fy - ly) > RING_COORDINATE_EPSILON
-  ) {
-    throw new Error('LANDMASK_SLIVER_SEED_RING must be closed');
+  if (!geometryHasOnlyValidRings({ type: 'Polygon', coordinates: [ring] })) {
+    throw new Error('LANDMASK_SLIVER_SEED_RING must satisfy production clip ring validation');
   }
 };
 

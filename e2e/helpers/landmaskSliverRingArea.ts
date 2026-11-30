@@ -5,7 +5,10 @@ const finiteCoordPair = (value: unknown): [number, number] | null => {
   return [x, y];
 };
 
-/** Shoelace signed area. Invalid positions return NaN so callers cannot rank a partial ring. */
+/**
+ * Shoelace signed area. Invalid positions return NaN, so callers must skip the
+ * ring when ranking by area instead of treating its valid subset as complete.
+ */
 export const safeRingSignedArea = (ring: number[][]): number => {
   if (!Array.isArray(ring) || ring.length === 0) return Number.NaN;
   let area = 0;
