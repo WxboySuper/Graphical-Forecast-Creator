@@ -7,6 +7,8 @@ import {
   getForecastDataFromWorkspacePayload,
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
+import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
+import type { Polygon } from 'geojson';
 import { coerceOutlookProbabilityMap } from '../../src/utils/outlookMapCoercion';
 import type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
 
@@ -24,10 +26,29 @@ const LANDMASK_SLIVER_DAY = 1 as const;
 const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
   if (!value || typeof value !== 'object') return false;
   const geometry = value as OutlookGeometry;
-  return (
-    (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon')
-    && Array.isArray(geometry.coordinates)
-  );
+  try {
+    if (geometry.type === 'Polygon') {
+      const coordinates = geometry.coordinates;
+      return Array.isArray(coordinates)
+        && coordinates.length > 0
+        && coordinates.every(Array.isArray)
+        && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: coordinates as Polygon['coordinates'] });
+    }
+    if (geometry.type === 'MultiPolygon') {
+      const coordinates = geometry.coordinates;
+      return Array.isArray(coordinates)
+        && coordinates.length > 0
+        && coordinates.every((polygon) =>
+          Array.isArray(polygon)
+          && polygon.length > 0
+          && polygon.every(Array.isArray)
+          && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: polygon as Polygon['coordinates'] }),
+        );
+    }
+    return false;
+  } catch {
+    return false;
+  }
 };
 
 const persistedAutosaveObject = (parsed: unknown): Record<string, unknown> => {

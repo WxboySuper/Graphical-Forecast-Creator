@@ -65,7 +65,7 @@ const outlookGeometryAsGeoJson = (geometry: OutlookGeometry): Polygon | MultiPol
   }
 };
 
-export const geometryIsValidOutlook = (geometry: OutlookGeometry): boolean => {
+export const geometryIsValidOutlook = (geometry: OutlookGeometry | null | undefined): boolean => {
   if (!geometry?.type) return false;
   if (!Array.isArray(geometry.coordinates)) return false;
   try {

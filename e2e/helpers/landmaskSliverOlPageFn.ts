@@ -9,11 +9,11 @@ export type LandmaskSliverOlPageArgs = {
   vertexIndex?: number;
   pixelDx?: number;
   pixelDy?: number;
-  ringMinPositions?: number;
+  ringMinPositions: number;
   /** EPSG:3857 ring closure tolerance in meters. */
-  ringClosureEpsilonMeters?: number;
+  ringClosureEpsilonMeters: number;
   /** EPSG:3857 distinct-vertex bucket size in meters. */
-  ringDistinctVertexEpsilonMeters?: number;
+  ringDistinctVertexEpsilonMeters: number;
 };
 
 /**
@@ -91,9 +91,9 @@ export function evaluateLandmaskSliverOl(
   };
 
   // Keep in sync with dropDegenerateClipRings (MIN_RING_POSITIONS, RING_COORDINATE_EPSILON, ringHasMinDistinctVertices).
-  const RING_MIN = args.ringMinPositions ?? 4;
-  const CLOSURE_EPS_M = args.ringClosureEpsilonMeters ?? 1e-6;
-  const DISTINCT_VERTEX_EPS_M = args.ringDistinctVertexEpsilonMeters ?? 1e-3;
+  const RING_MIN = args.ringMinPositions;
+  const CLOSURE_EPS_M = args.ringClosureEpsilonMeters;
+  const DISTINCT_VERTEX_EPS_M = args.ringDistinctVertexEpsilonMeters;
   const finiteRingPt = (pt: unknown): boolean =>
     Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]);
   const ringClosed = (ring: number[][]): boolean => {

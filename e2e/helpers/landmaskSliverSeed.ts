@@ -40,18 +40,18 @@ const LANDMASK_SLIVER_SEED_ISO = '2026-01-15T12:00:00.000Z';
 
 const buildSeededForecast = () => {
   assertSeedRingIsClosed(LANDMASK_SLIVER_SEED_RING);
-  const today = LANDMASK_SLIVER_SEED_ISO;
+  const seedIso = LANDMASK_SLIVER_SEED_ISO;
   const forecast: GFCForecastSaveData = {
     version: '1.0.0',
     type: 'forecast-cycle' as const,
-    timestamp: today,
+    timestamp: seedIso,
     forecastCycle: {
       days: {
         1: {
           day: 1 as const,
           metadata: {
-            issueDate: today,
-            validDate: today,
+            issueDate: seedIso,
+            validDate: seedIso,
             issuanceTime: '1200',
             lowProbabilityOutlooks: [],
             outlookOpacities: { tornado: 0.55 },
@@ -81,7 +81,7 @@ const buildSeededForecast = () => {
         },
       },
       currentDay: 1 as const,
-      cycleDate: today.slice(0, 10),
+      cycleDate: seedIso.slice(0, 10),
     },
     mapView: LANDMASK_SLIVER_MAP_VIEW,
   };
