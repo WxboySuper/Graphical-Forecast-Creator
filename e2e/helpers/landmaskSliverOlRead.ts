@@ -62,7 +62,16 @@ export const readLandmaskSliverVertexDragPoints = async (
   pixelDx: number,
   pixelDy: number,
 ): Promise<LandmaskSliverVertexDragPoints | null> => {
-  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || !Number.isFinite(pixelDx) || !Number.isFinite(pixelDy)) {
+  if (!Number.isInteger(vertexIndex)) {
+    throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  }
+  if (vertexIndex < 0) {
+    throw new Error(`Invalid land-mask drag vertex index: ${vertexIndex}`);
+  }
+  if (!Number.isFinite(pixelDx)) {
+    throw new Error(`Invalid land-mask drag horizontal offset: ${pixelDx}`);
+  }
+  if (!Number.isFinite(pixelDy)) {
     throw new Error(`Invalid land-mask drag arguments: vertex=${vertexIndex}, dx=${pixelDx}, dy=${pixelDy}`);
   }
   const result = await page.evaluate(evaluateLandmaskSliverOl, {
