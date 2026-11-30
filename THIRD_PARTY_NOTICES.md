@@ -21,8 +21,9 @@ to each.
 - **@radix-ui/react-tabs** ^1.2.1 (root (pnpm)) — MIT — allowed
 - **@radix-ui/react-tooltip** ^1.4.1 (root (pnpm)) — MIT — allowed
 - **@reduxjs/toolkit** ^2.14.0 (root (pnpm)) — MIT — allowed
+- **@sentry/bundler-plugins** ^11.16.0 (root (pnpm)) — MIT — allowed
 - **@sentry/react** ^11.12.0 (root (pnpm)) — MIT — allowed
-- **@sentry/vite-plugin** ^11.12.0 (root (pnpm)) — MIT — allowed
+- **@sentry/vite-plugin** ^11.16.0 (root (pnpm)) — MIT — allowed
 - **@tailwindcss/cli** ^4.3.5 (root (pnpm)) — MIT — allowed
 - **@testing-library/dom** ^10.4.2 (root (pnpm)) — MIT — allowed
 - **@testing-library/jest-dom** ^7.0.1 (root (pnpm)) — MIT — allowed
@@ -69,7 +70,7 @@ to each.
 - **react-redux** ^9.3.1 (root (pnpm)) — MIT — allowed
 - **react-router** ~8.5.1 (root (pnpm)) — MIT — allowed
 - **redux** ^5.0.1 (root (pnpm)) — MIT — allowed
-- **rollup** >=4.68.3 (root (pnpm)) — MIT — allowed
+- **rollup** 4.68.7 (root (pnpm)) — MIT — allowed
 - **tailwind-merge** ^3.7.0 (root (pnpm)) — MIT — allowed
 - **tailwindcss** ^4.3.5 (root (pnpm)) — MIT — allowed
 - **typescript** npm:@typescript/typescript6@^6.0.2 (root (pnpm)) — Apache-2.0 — allowed
