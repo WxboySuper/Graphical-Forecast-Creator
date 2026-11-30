@@ -54,6 +54,16 @@ describe('useAutoSave', () => {
     expect(getAutoSaveStorageKey('user-1', 'severe')).toBe('forecastData:user-user-1');
   });
 
+  test('keeps land-mask sliver e2e storage key aligned with premium local test uid', () => {
+    const { getScopedStorageKey, getStorageScope } = jest.requireActual<typeof import('../utils/storageScope')>(
+      '../utils/storageScope',
+    );
+    const premiumLocalTestUid = 'local-test-premium';
+    expect(getScopedStorageKey('forecastData', getStorageScope(premiumLocalTestUid))).toBe(
+      getAutoSaveStorageKey(premiumLocalTestUid, 'severe'),
+    );
+  });
+
   test('migrates a non-Severe anonymous autosave into its own account scope', () => {
     const anonymousKey = getAutoSaveStorageKey(null, 'custom');
     const scopedKey = getAutoSaveStorageKey('user-1', 'custom');
