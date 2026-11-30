@@ -7,10 +7,9 @@ import {
   getForecastDataFromWorkspacePayload,
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
-import { geometryHasOnlyValidRings } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
-import type { Polygon } from 'geojson';
 import { coerceOutlookProbabilityMap } from '../../src/utils/outlookMapCoercion';
 import type { OutlookGeometry, TornadoAutosaveSnapshot } from './landmaskSliverAutosaveTypes';
+import { isValidPersistedOutlookGeometry } from './landmaskSliverGeometryValidation';
 
 export class LandmaskSliverAutosaveParseError extends Error {
   constructor(message: string) {
@@ -23,34 +22,7 @@ type TornadoFeature = { geometry?: OutlookGeometry; id?: string | number };
 
 const LANDMASK_SLIVER_DAY = 1 as const;
 
-const isRingShape = (value: unknown): boolean =>
-  Array.isArray(value) && value.length > 0 && value.every(Array.isArray);
-
-const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] =>
-  Array.isArray(coordinates)
-  && coordinates.length > 0
-  && coordinates.every(isRingShape);
-
-const isValidPolygonCoordinates = (coordinates: unknown): boolean => {
-  if (!isPolygonCoordinates(coordinates)) return false;
-  try {
-    return geometryHasOnlyValidRings({ type: 'Polygon', coordinates });
-  } catch {
-    return false;
-  }
-};
-
-const isValidMultiPolygonCoordinates = (coordinates: unknown): boolean =>
-  Array.isArray(coordinates)
-  && coordinates.length > 0
-  && coordinates.every(isValidPolygonCoordinates);
-
-const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
-  if (!value || typeof value !== 'object') return false;
-  const geometry = value as OutlookGeometry;
-  if (geometry.type === 'Polygon') return isValidPolygonCoordinates(geometry.coordinates);
-  return geometry.type === 'MultiPolygon' && isValidMultiPolygonCoordinates(geometry.coordinates);
-};
+const isOutlookGeometry = isValidPersistedOutlookGeometry;
 
 const persistedAutosaveObject = (parsed: unknown): Record<string, unknown> => {
   if (parsed === null || parsed === undefined) {
