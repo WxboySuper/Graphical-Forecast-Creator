@@ -6,9 +6,12 @@ import {
 
 /** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
 export const LANDMASK_SLIVER_E2E_RING_MIN = MIN_RING_POSITIONS;
-/** First/last position gap tolerance in native EPSG:3857 coordinates (meters). */
+/**
+ * OpenLayers uses EPSG:3857 meters while clip rings use longitude/latitude degrees.
+ * The 1 µm closure tolerance absorbs projection round-trip noise; the 1 mm bucket
+ * avoids treating sub-millimeter duplicate vertices as distinct in map coordinates.
+ */
 export const LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS = 1e-6;
-/** Distinct-vertex bucket size in native EPSG:3857 coordinates (meters). */
 export const LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS = 1e-3;
 const isFiniteCoord = (pt: unknown): pt is [number, number] =>
   Array.isArray(pt)

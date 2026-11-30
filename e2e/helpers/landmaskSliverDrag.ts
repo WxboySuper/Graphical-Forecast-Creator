@@ -22,10 +22,19 @@ const ringsDifferBeyondTolerance = (first: number[][], second: number[][], toler
   if (first.length !== second.length) return true;
   if (!first.flat().every(Number.isFinite)) return true;
   if (!second.flat().every(Number.isFinite)) return true;
-  const maxNearestDistance = (source: number[][], target: number[][]): number =>
-    Math.max(...source.map(([x, y]) => Math.min(...target.map(([otherX, otherY]) =>
-      Math.hypot(x - otherX, y - otherY),
-    ))));
+  const maxNearestDistance = (source: number[][], target: number[][]): number => {
+    let maxDistance = 0;
+    for (const [x, y] of source) {
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      for (const [otherX, otherY] of target) {
+        nearestDistance = Math.min(nearestDistance, Math.hypot(x - otherX, y - otherY));
+        if (nearestDistance <= tolerance) break;
+      }
+      maxDistance = Math.max(maxDistance, nearestDistance);
+      if (maxDistance > tolerance) break;
+    }
+    return maxDistance;
+  };
   return Math.max(maxNearestDistance(first, second), maxNearestDistance(second, first)) > tolerance;
 };
 

@@ -7,10 +7,12 @@ import type { Polygon } from 'geojson';
 import { pickLargestRing } from './helpers/landmaskSliverGeometry';
 import { evaluateLandmaskSliverOl } from './helpers/landmaskSliverOlPageFn';
 import {
+  isLandmaskSliverOuterRingCandidate,
   LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS,
   LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
   LANDMASK_SLIVER_E2E_RING_MIN,
 } from './helpers/landmaskSliverRingCandidate';
+import { RING_COORDINATE_EPSILON } from '../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 import {
   assertNoInvalidPolygonSignals,
   assertValidPersistedOutlook,
@@ -81,5 +83,16 @@ test.describe('land-mask sliver modify regression', () => {
     });
 
     expect(selectedInBrowser).toEqual(pickLargestRing(rings));
+
+    const selectedWithProductionEpsilon = await page.evaluate(evaluateLandmaskSliverOl, {
+      probability: '2%',
+      featureId: 'alignment-fixture',
+      ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
+      ringClosureEpsilonMeters: RING_COORDINATE_EPSILON,
+      ringDistinctVertexEpsilonMeters: RING_COORDINATE_EPSILON,
+      candidateRings: rings,
+    });
+    const productionCandidates = rings.filter(isLandmaskSliverOuterRingCandidate);
+    expect(selectedWithProductionEpsilon).toEqual(pickLargestRing(productionCandidates));
   });
 });
