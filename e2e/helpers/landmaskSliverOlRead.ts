@@ -69,9 +69,18 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
     });
     return null;
   }
+  const firstPosition = result[0];
+  if (!firstPosition) {
+    await page.evaluate(() => {
+      (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError =
+        'tornado-feature-ring-missing-first-position';
+    });
+    return null;
+  }
+  const closedRing = [...result.slice(0, -1), firstPosition];
   let isValid = false;
   try {
-    isValid = booleanValid(polygon([result as Position[]]));
+    isValid = booleanValid(polygon([closedRing as Position[]]));
   } catch {
     isValid = false;
   }

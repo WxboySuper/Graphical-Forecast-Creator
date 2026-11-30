@@ -68,6 +68,7 @@ test.describe('land-mask sliver modify regression', () => {
 
   test('browser OpenLayers ring selection matches the Node candidate predicate', async ({ page }) => {
     const rings = [
+      [[0, 0], [1e308, 0], [1e308, 1e308], [0, 0]],
       [[0, 0], [10, 0], [10, 10], [0, 0]],
       [[0, 0], [10, 0], [10, 10], [0, 0], [0, 0]],
       [[0, 0], [1e-5, 0], [2e-5, 0], [0, 0]],

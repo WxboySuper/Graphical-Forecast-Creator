@@ -124,16 +124,12 @@ export function evaluateLandmaskSliverOl(
 
   const pickLargestOuterRing = (rings: number[][][]): number[][] | undefined => {
     const candidates = rings.filter(isOuterRingCandidate);
-    if (candidates.length === 0) return undefined;
-    const [largest, ...rest] = candidates;
-    if (!largest) return undefined;
-    let best = largest;
-    let largestArea = Math.abs(ringSignedArea(best));
-    if (!Number.isFinite(largestArea)) return undefined;
-    for (const ring of rest) {
+    let best: number[][] | undefined;
+    let largestArea = Number.NEGATIVE_INFINITY;
+    for (const ring of candidates) {
       const area = Math.abs(ringSignedArea(ring));
       if (!Number.isFinite(area)) continue;
-      if (area > largestArea) {
+      if (!best || area > largestArea) {
         best = ring;
         largestArea = area;
       }

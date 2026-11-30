@@ -10,7 +10,7 @@ const finiteCoordPair = (value: unknown): [number, number] | null => {
  * ring when ranking by area instead of treating its valid subset as complete.
  */
 export const safeRingSignedArea = (ring: number[][]): number => {
-  if (!Array.isArray(ring) || ring.length === 0) return Number.NaN;
+  if (!Array.isArray(ring) || ring.length < 3) return Number.NaN;
   let area = 0;
   for (let i = 0; i < ring.length; i += 1) {
     const p1 = finiteCoordPair(ring[i]);

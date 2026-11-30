@@ -4,7 +4,10 @@ import {
   ringHasMinDistinctVerticesWithEpsilon,
 } from '../../src/utils/outlookPolygonMasking/dropDegenerateClipRings';
 
-/** Passed into Playwright `page.evaluate` so browser ring rules stay aligned with Node. */
+/**
+ * Numeric thresholds passed into Playwright `page.evaluate` so browser ring rules
+ * stay aligned with Node. The predicate functions themselves are not serializable.
+ */
 export const LANDMASK_SLIVER_E2E_RING_MIN = MIN_RING_POSITIONS;
 /**
  * OpenLayers uses EPSG:3857 meters while clip rings use longitude/latitude degrees.

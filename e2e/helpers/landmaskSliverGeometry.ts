@@ -59,15 +59,12 @@ const pickLargestCandidate = (
   isCandidate: (ring: number[][]) => boolean,
 ): number[][] | null => {
   const candidates = rings.filter(isCandidate);
-  const firstCandidate = candidates.at(0);
-  if (!firstCandidate) return null;
-  let largest = firstCandidate;
-  let largestArea = Math.abs(safeRingSignedArea(largest));
-  if (!Number.isFinite(largestArea)) return null;
-  for (const ring of candidates.slice(1)) {
+  let largest: number[][] | null = null;
+  let largestArea = Number.NEGATIVE_INFINITY;
+  for (const ring of candidates) {
     const area = Math.abs(safeRingSignedArea(ring));
     if (!Number.isFinite(area)) continue;
-    if (area > largestArea) {
+    if (largest === null || area > largestArea) {
       largest = ring;
       largestArea = area;
     }
