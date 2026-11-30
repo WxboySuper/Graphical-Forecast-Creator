@@ -4,5 +4,5 @@ export type OutlookGeometry =
 
 export type TornadoAutosaveSnapshot = {
   geometries: OutlookGeometry[];
-  primary: OutlookGeometry | null;
+  primary: OutlookGeometry;
 };

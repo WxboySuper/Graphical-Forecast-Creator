@@ -53,5 +53,5 @@ export const readLandmaskObservers = async (page: Page): Promise<{ consoleErrors
 
 export const assertNoInvalidPolygonSignals = (consoleErrors: string[], overflowed: boolean): void => {
   expect(overflowed, 'console error buffer overflowed before assertions').toBe(false);
-  expect(consoleErrors.some((message) => message.toLowerCase().includes('invalid polygon, fewer than 4 points'))).toBe(false);
+  expect(consoleErrors.some((message) => /invalid polygon[,;:]?\s*fewer than 4 points/i.test(message))).toBe(false);
 };

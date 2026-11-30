@@ -84,7 +84,7 @@ export function evaluateLandmaskSliverOl(
     for (let i = 0; i < ring.length; i += 1) {
       const p1 = finitePair(ring[i]);
       const p2 = finitePair(ring[(i + 1) % ring.length]);
-      if (!p1 || !p2) continue;
+      if (!p1 || !p2) return Number.NaN;
       area += p1[0] * p2[1] - p2[0] * p1[1];
     }
     return area / 2;
@@ -128,8 +128,10 @@ export function evaluateLandmaskSliverOl(
     if (!largest) return undefined;
     let best = largest;
     let largestArea = Math.abs(ringSignedArea(best));
+    if (!Number.isFinite(largestArea)) return undefined;
     for (const ring of rest) {
       const area = Math.abs(ringSignedArea(ring));
+      if (!Number.isFinite(area)) continue;
       if (area > largestArea) {
         best = ring;
         largestArea = area;
@@ -138,11 +140,15 @@ export function evaluateLandmaskSliverOl(
     return best;
   };
 
-  const dragErrorWindow = window as Window & { __gfcE2eLastDragError?: string };
+  const dragErrorWindow = window as Window & {
+    __gfcE2eLastDragError?: string;
+    __gfcE2eLastOlReadError?: string;
+  };
   const wantsDragPoints =
     args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
-  if (!wantsDragPoints) delete dragErrorWindow.__gfcE2eLastDragError;
+  delete dragErrorWindow.__gfcE2eLastOlReadError;
   const setDragError = (message: string) => {
+    dragErrorWindow.__gfcE2eLastOlReadError = message;
     if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;
   };
 

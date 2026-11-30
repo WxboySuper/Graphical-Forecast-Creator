@@ -34,19 +34,15 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
 export const readPersistedTornadoGeometries = async (page: Page): Promise<OutlookGeometry[]> =>
   (await readPersistedTornadoAutosaveSnapshot(page)).geometries;
 
-export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookGeometry | null> =>
+export const readPersistedOutlookGeometry = async (page: Page): Promise<OutlookGeometry> =>
   (await readPersistedTornadoAutosaveSnapshot(page)).primary;
 
-export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> => {
-  const geometry = await readPersistedOutlookGeometry(page);
-  if (!geometry) return [];
-  return extractRingsFromOutlookGeometry(geometry);
-};
+export const readPersistedOutlookRings = async (page: Page): Promise<number[][][]> =>
+  extractRingsFromOutlookGeometry(await readPersistedOutlookGeometry(page));
 
 /** Reads the same outer ring OpenLayers drag uses (largest piece after trim). */
 export const readTornadoOuterRing = async (page: Page): Promise<number[][] | null> => {
   const geometry = await readPersistedOutlookGeometry(page);
-  if (!geometry) return null;
   return pickLargestOuterRingFromOutlookGeometry(geometry);
 };
 

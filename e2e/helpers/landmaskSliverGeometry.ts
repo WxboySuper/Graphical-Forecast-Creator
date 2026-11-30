@@ -58,8 +58,10 @@ export const pickLargestRing = (rings: number[][][]): number[][] | null => {
   if (!firstCandidate) return null;
   let largest = firstCandidate;
   let largestArea = Math.abs(safeRingSignedArea(largest));
+  if (!Number.isFinite(largestArea)) return null;
   for (const ring of candidates.slice(1)) {
     const area = Math.abs(safeRingSignedArea(ring));
+    if (!Number.isFinite(area)) continue;
     if (area > largestArea) {
       largest = ring;
       largestArea = area;

@@ -56,11 +56,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
     throw new Error(`Invalid drag screen coordinates (${await landmaskDragPollMessage(page)})`);
   }
 
-  const latestPoints = await readDragPoints(page, pixelDx, pixelDy);
-  if (latestPoints === null || !dragEndpointsAreFinite(latestPoints)) {
-    throw new Error(`Land-mask drag points changed before input (${await landmaskDragPollMessage(page)})`);
-  }
-  const { start, end }: LandmaskSliverVertexDragPoints = latestPoints;
+  const { start, end }: LandmaskSliverVertexDragPoints = dragPoints;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   try {

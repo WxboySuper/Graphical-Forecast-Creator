@@ -65,6 +65,12 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
   return result;
 };
 
+/** Returns the latest browser-side OpenLayers read failure when a read returned null. */
+export const readLandmaskSliverOlReadError = async (page: Page): Promise<string | null> =>
+  page.evaluate(() =>
+    (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError ?? null,
+  );
+
 /**
  * Reads the seeded tornado vertex and converts it to screen drag points in one browser round-trip.
  */
