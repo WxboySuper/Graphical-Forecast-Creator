@@ -44,16 +44,30 @@ const parseRecord = (raw: string): Record<string, unknown> => {
   return persistedAutosaveObject(parsed);
 };
 
+const hasForecastSaveMetadata = (value: unknown): value is Record<string, unknown> => {
+  if (!isRecord(value)) return false;
+  if (typeof value.version !== 'string') return false;
+  return typeof value.timestamp === 'string';
+};
+
+const isForecastCycleSaveData = (value: Record<string, unknown>): boolean => {
+  if (value.type !== 'forecast-cycle') return false;
+  const cycle = value.forecastCycle;
+  if (!isRecord(cycle)) return false;
+  if (!isRecord(cycle.days)) return false;
+  if (typeof cycle.currentDay !== 'number') return false;
+  return typeof cycle.cycleDate === 'string';
+};
+
+const isSingleDaySaveData = (value: Record<string, unknown>): boolean => {
+  if (value.type !== 'single-day') return false;
+  return isRecord(value.outlooks);
+};
+
 const isForecastSaveData = (value: unknown): value is Record<string, unknown> => {
-  if (!isRecord(value) || typeof value.version !== 'string' || typeof value.timestamp !== 'string') return false;
-  if (value.type === 'forecast-cycle') {
-    const cycle = value.forecastCycle;
-    return isRecord(cycle)
-      && isRecord(cycle.days)
-      && typeof cycle.currentDay === 'number'
-      && typeof cycle.cycleDate === 'string';
-  }
-  return value.type === 'single-day' && isRecord(value.outlooks);
+  if (!hasForecastSaveMetadata(value)) return false;
+  if (isForecastCycleSaveData(value)) return true;
+  return isSingleDaySaveData(value);
 };
 
 const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
@@ -91,11 +105,15 @@ const loadDayOne = (
   return day;
 };
 
-const tornadoFeaturesFromDay = (day: ReturnType<typeof loadDayOne>): TornadoFeature[] => {
+const tornadoMapFromDay = (day: ReturnType<typeof loadDayOne>) => {
   const map = coerceOutlookProbabilityMap(day.data?.tornado);
   if (!map || map.size === 0) {
     throw new LandmaskSliverAutosaveParseError('Persisted day 1 is missing tornado probability buckets');
   }
+  return map;
+};
+
+const featuresFromTornadoMap = (map: ReturnType<typeof tornadoMapFromDay>): TornadoFeature[] => {
   const features = map.get(LANDMASK_SLIVER_PROBABILITY);
   if (!Array.isArray(features)) {
     throw new LandmaskSliverAutosaveParseError(`Persisted tornado data is missing ${LANDMASK_SLIVER_PROBABILITY} bucket`);
@@ -105,6 +123,9 @@ const tornadoFeaturesFromDay = (day: ReturnType<typeof loadDayOne>): TornadoFeat
   }
   return features;
 };
+
+const tornadoFeaturesFromDay = (day: ReturnType<typeof loadDayOne>): TornadoFeature[] =>
+  featuresFromTornadoMap(tornadoMapFromDay(day));
 
 const tornadoFeaturesFromRecord = (parsed: Record<string, unknown>): TornadoFeature[] =>
   tornadoFeaturesFromDay(loadDayOne(loadWrappedForecast(parsed)));
