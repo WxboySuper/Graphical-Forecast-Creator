@@ -63,28 +63,24 @@ const readDragPoints = (
   pixelDy: number,
 ) => readLandmaskSliverVertexDragPoints(page, LANDMASK_SLIVER_VERTEX_INDEX, pixelDx, pixelDy);
 
-// @codescene(disable:"Large Method", disable:"Complex Method")
-export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
-  const panButton = page.getByRole('button', { name: 'Pan map' });
-  await expect(panButton).toBeVisible();
-  await panButton.click();
-
-  const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
-
-  let ringBeforeDrag: number[][] | null = null;
+const readRingBeforeDrag = async (page: Page): Promise<number[][]> => {
+  let ring: number[][] | null = null;
   try {
     await expect.poll(async () => {
-      ringBeforeDrag = await readTornadoRingFromOpenLayers(page);
-      return ringBeforeDrag !== null;
+      ring = await readTornadoRingFromOpenLayers(page);
+      return ring !== null;
     }, { timeout: 15_000 }).toBe(true);
   } catch (error) {
     throw new Error(`land-mask sliver ring not ready before drag (${await landmaskDragPollMessage(page)})`, { cause: error });
   }
-  const beforeDrag = ringBeforeDrag;
-  if (beforeDrag === null) {
+  if (ring === null) {
     throw new Error(`land-mask sliver ring unavailable before drag (${await landmaskDragPollMessage(page)})`);
   }
+  return ring;
+};
 
+const readReadyDragPoints = async (page: Page): Promise<LandmaskSliverVertexDragPoints> => {
+  const [pixelDx, pixelDy] = LANDMASK_SLIVER_VERTEX_DRAG_PIXEL_OFFSET;
   let dragPoints: LandmaskSliverVertexDragPoints | null = null;
   try {
     await expect
@@ -109,8 +105,11 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   if (dragPoints === null) {
     throw new Error(`Invalid drag screen coordinates (${await landmaskDragPollMessage(page)})`);
   }
+  return dragPoints;
+};
 
-  const { start, end }: LandmaskSliverVertexDragPoints = dragPoints;
+const performVertexDrag = async (page: Page, points: LandmaskSliverVertexDragPoints): Promise<void> => {
+  const { start, end } = points;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   try {
@@ -118,6 +117,9 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   } finally {
     await page.mouse.up();
   }
+};
+
+const assertRingChanged = async (page: Page, beforeDrag: number[][]): Promise<void> => {
   try {
     await expect.poll(async () => {
       const ringAfterDrag = await readTornadoRingFromOpenLayers(page);
@@ -128,6 +130,18 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
       cause: error,
     });
   }
+};
+
+export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
+  const panButton = page.getByRole('button', { name: 'Pan map' });
+  await expect(panButton).toBeVisible();
+  await panButton.click();
+
+  const beforeDrag = await readRingBeforeDrag(page);
+  const dragPoints = await readReadyDragPoints(page);
+  await performVertexDrag(page, dragPoints);
+  await assertRingChanged(page, beforeDrag);
+
   const tornadoTool = page.getByRole('button', { name: 'Tor', exact: true });
   await expect(tornadoTool).toBeVisible();
   await tornadoTool.click();

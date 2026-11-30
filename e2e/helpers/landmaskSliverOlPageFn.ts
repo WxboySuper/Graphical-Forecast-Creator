@@ -22,7 +22,6 @@ export type LandmaskSliverOlPageArgs = {
  * Self-contained browser function for `page.evaluate` (no module-scope closures).
  * Returns an outer ring when drag args are omitted; otherwise returns viewport drag points.
  */
-// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Complex Conditional", disable:"Overall Code Complexity")
 export function evaluateLandmaskSliverOl(
   args: LandmaskSliverOlPageArgs,
 ): number[][] | LandmaskSliverVertexDragPoints | null {
@@ -142,6 +141,62 @@ export function evaluateLandmaskSliverOl(
     return best;
   };
 
+  const findTargetRing = (map: E2eForecastMap): { ring?: number[][]; invalidRing: boolean } => {
+    let invalidRing = false;
+    const layers = map.getLayers?.()?.getArray?.() ?? [];
+    for (const layer of layers) {
+      const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
+      for (const feature of features) {
+        if (feature.get?.('outlookType') !== 'tornado') continue;
+        if (feature.get?.('probability') !== args.probability) continue;
+        const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
+        if (typeof id !== 'string' || id !== args.featureId) continue;
+        const rings = outerRings(feature.getGeometry?.());
+        const ring = pickLargestOuterRing(rings);
+        if (ring) return { ring, invalidRing };
+        if (rings.length > 0) invalidRing = true;
+      }
+    }
+    return { invalidRing };
+  };
+
+  const getDragPoints = (
+    map: E2eForecastMap,
+    ring: number[][],
+    setDragError: (message: string) => void,
+  ): LandmaskSliverVertexDragPoints | null => {
+    const index = args.vertexIndex as number;
+    if (index < 0 || ring.length <= index) {
+      setDragError('vertex-index-out-of-range');
+      return null;
+    }
+    const vertex = finitePair(ring[index]);
+    if (!vertex) {
+      setDragError('vertex-missing-or-non-finite');
+      return null;
+    }
+    const pixel = map.getPixelFromCoordinate?.(vertex);
+    if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
+      setDragError('pixel-from-coordinate-failed');
+      return null;
+    }
+    const target = map.getTargetElement?.();
+    if (!target) {
+      setDragError('map-target-element-missing');
+      return null;
+    }
+    const rect = target.getBoundingClientRect();
+    const start = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
+    const end = { x: start.x + (args.pixelDx as number), y: start.y + (args.pixelDy as number) };
+    const within = (point: { x: number; y: number }): boolean =>
+      point.x >= rect.left && point.y >= rect.top && point.x <= rect.right && point.y <= rect.bottom;
+    if (!within(start) || !within(end)) {
+      setDragError('drag-points-out-of-map');
+      return null;
+    }
+    return { start, end };
+  };
+
   if (args.candidateRings) {
     return pickLargestOuterRing(args.candidateRings) ?? null;
   }
@@ -165,25 +220,9 @@ export function evaluateLandmaskSliverOl(
     return null;
   }
 
-  let ring: number[][] | undefined;
-  let matchingFeatureHadInvalidRing = false;
-  const layers = map.getLayers?.()?.getArray?.() ?? [];
-  for (const layer of layers) {
-    const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
-    for (const feature of features) {
-      if (feature.get?.('outlookType') !== 'tornado') continue;
-      if (feature.get?.('probability') !== args.probability) continue;
-      const featureId = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-      if (typeof featureId !== 'string' || featureId !== args.featureId) continue;
-      const candidates = outerRings(feature.getGeometry?.());
-      ring = pickLargestOuterRing(candidates);
-      if (!ring && candidates.length > 0) matchingFeatureHadInvalidRing = true;
-      if (ring?.length) break;
-    }
-    if (ring?.length) break;
-  }
+  const { ring, invalidRing } = findTargetRing(map);
   if (!ring?.length) {
-    setDragError(matchingFeatureHadInvalidRing ? 'tornado-feature-ring-degenerate' : 'tornado-feature-ring-not-found');
+    setDragError(invalidRing ? 'tornado-feature-ring-degenerate' : 'tornado-feature-ring-not-found');
     return null;
   }
 
@@ -191,53 +230,8 @@ export function evaluateLandmaskSliverOl(
     return ring;
   }
 
-  const vertexIndex = args.vertexIndex as number;
-  const pixelDx = args.pixelDx as number;
-  const pixelDy = args.pixelDy as number;
-
-  if (vertexIndex < 0 || ring.length <= vertexIndex) {
-    setDragError('vertex-index-out-of-range');
-    return null;
-  }
-
-  const vertex = ring[vertexIndex];
-  if (!vertex || vertex.length < 2) {
-    setDragError('vertex-missing-or-short');
-    return null;
-  }
-  if (!Number.isFinite(vertex[0]) || !Number.isFinite(vertex[1])) {
-    setDragError('vertex-non-finite');
-    return null;
-  }
-
-  const pixel = map.getPixelFromCoordinate?.([vertex[0], vertex[1]]);
-  if (!pixel || pixel.length < 2) {
-    setDragError('pixel-from-coordinate-failed');
-    return null;
-  }
-  if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-    setDragError('pixel-non-finite');
-    return null;
-  }
-
-  const target = map.getTargetElement?.();
-  if (!target) {
-    setDragError('map-target-element-missing');
-    return null;
-  }
-  const rect = target.getBoundingClientRect();
-  const startPoint = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-  const endPoint = { x: startPoint.x + pixelDx, y: startPoint.y + pixelDy };
-  const inMapRect = (point: { x: number; y: number }) =>
-    point.x >= rect.left
-    && point.y >= rect.top
-    && point.x <= rect.right
-    && point.y <= rect.bottom;
-
-  if (!inMapRect(startPoint) || !inMapRect(endPoint)) {
-    setDragError('drag-points-out-of-map');
-    return null;
-  }
+  const dragPoints = getDragPoints(map, ring, setDragError);
+  if (!dragPoints) return null;
   delete dragErrorWindow.__gfcE2eLastDragError;
-  return { start: startPoint, end: endPoint };
+  return dragPoints;
 }
