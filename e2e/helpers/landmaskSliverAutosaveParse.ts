@@ -23,32 +23,33 @@ type TornadoFeature = { geometry?: OutlookGeometry; id?: string | number };
 
 const LANDMASK_SLIVER_DAY = 1 as const;
 
-const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
-  if (!value || typeof value !== 'object') return false;
-  const geometry = value as OutlookGeometry;
+const isRingShape = (value: unknown): boolean =>
+  Array.isArray(value) && value.length > 0 && value.every(Array.isArray);
+
+const isPolygonCoordinates = (coordinates: unknown): coordinates is Polygon['coordinates'] =>
+  Array.isArray(coordinates)
+  && coordinates.length > 0
+  && coordinates.every(isRingShape);
+
+const isValidPolygonCoordinates = (coordinates: unknown): boolean => {
+  if (!isPolygonCoordinates(coordinates)) return false;
   try {
-    if (geometry.type === 'Polygon') {
-      const coordinates = geometry.coordinates;
-      return Array.isArray(coordinates)
-        && coordinates.length > 0
-        && coordinates.every((ring) => Array.isArray(ring) && ring.every(Array.isArray))
-        && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: coordinates as Polygon['coordinates'] });
-    }
-    if (geometry.type === 'MultiPolygon') {
-      const coordinates = geometry.coordinates;
-      return Array.isArray(coordinates)
-        && coordinates.length > 0
-        && coordinates.every((polygon) =>
-          Array.isArray(polygon)
-          && polygon.length > 0
-          && polygon.every((ring) => Array.isArray(ring) && ring.every(Array.isArray))
-          && geometryHasOnlyValidRings({ type: 'Polygon', coordinates: polygon as Polygon['coordinates'] }),
-        );
-    }
-    return false;
+    return geometryHasOnlyValidRings({ type: 'Polygon', coordinates });
   } catch {
     return false;
   }
+};
+
+const isValidMultiPolygonCoordinates = (coordinates: unknown): boolean =>
+  Array.isArray(coordinates)
+  && coordinates.length > 0
+  && coordinates.every(isValidPolygonCoordinates);
+
+const isOutlookGeometry = (value: unknown): value is OutlookGeometry => {
+  if (!value || typeof value !== 'object') return false;
+  const geometry = value as OutlookGeometry;
+  if (geometry.type === 'Polygon') return isValidPolygonCoordinates(geometry.coordinates);
+  return geometry.type === 'MultiPolygon' && isValidMultiPolygonCoordinates(geometry.coordinates);
 };
 
 const persistedAutosaveObject = (parsed: unknown): Record<string, unknown> => {
