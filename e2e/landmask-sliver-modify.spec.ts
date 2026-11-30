@@ -44,6 +44,16 @@ test.describe('land-mask sliver modify regression', () => {
       .toThrow('Persisted single-day payload is unsupported for tornado day 1');
   });
 
+  test('reports malformed single-day autosaves as invalid', () => {
+    const malformedSingleDaySave = JSON.stringify({
+      version: '1.0.0',
+      timestamp: '2026-01-15T12:00:00.000Z',
+      type: 'single-day',
+    });
+    expect(() => parsePersistedTornadoAutosave(malformedSingleDaySave))
+      .toThrow('Persisted forecast payload is invalid');
+  });
+
   test('coastal vertex edit with auto-trim persists geometry without invalid polygon errors', async ({ page }) => {
     test.setTimeout(120_000);
 

@@ -15,7 +15,7 @@ import { isValidPersistedOutlookGeometry } from './landmaskSliverGeometryValidat
 export const LANDMASK_SLIVER_USER_ID = createLocalTestUser('premium').uid;
 export const LANDMASK_SLIVER_FORECAST_STORAGE_KEY = getAutoSaveStorageKey(LANDMASK_SLIVER_USER_ID, 'severe');
 
-const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
+const readPersistedTornadoAutosaveSnapshotOnce = async (page: Page) => {
   const raw = await page.evaluate((storageKey) => {
     try {
       return localStorage.getItem(storageKey);
@@ -25,6 +25,16 @@ const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
     }
   }, LANDMASK_SLIVER_FORECAST_STORAGE_KEY);
   return parsePersistedTornadoAutosave(raw);
+};
+
+const readPersistedTornadoAutosaveSnapshot = async (page: Page) => {
+  let snapshot: Awaited<ReturnType<typeof readPersistedTornadoAutosaveSnapshotOnce>> | undefined;
+  await expect(async () => {
+    snapshot = await readPersistedTornadoAutosaveSnapshotOnce(page);
+    expect(snapshot.geometries.length, 'persisted autosave has no tornado geometries').toBeGreaterThan(0);
+  }).toPass({ timeout: 15_000 });
+  if (!snapshot) throw new Error('Persisted tornado autosave did not become available');
+  return snapshot;
 };
 
 export const readPersistedTornadoGeometries = async (page: Page): Promise<OutlookGeometry[]> =>
@@ -43,11 +53,8 @@ export const readTornadoOuterRing = async (page: Page): Promise<number[][] | nul
 };
 
 export const assertValidPersistedOutlook = async (page: Page): Promise<void> => {
-  await expect(async () => {
-    const snapshot = await readPersistedTornadoAutosaveSnapshot(page);
-    expect(snapshot.geometries.length, 'persisted autosave has no tornado geometries').toBeGreaterThan(0);
-    for (const [index, geometry] of snapshot.geometries.entries()) {
-      expect(isValidPersistedOutlookGeometry(geometry), `persisted geometry at index ${index} failed validation`).toBe(true);
-    }
-  }).toPass({ timeout: 15_000 });
+  const snapshot = await readPersistedTornadoAutosaveSnapshot(page);
+  for (const [index, geometry] of snapshot.geometries.entries()) {
+    expect(isValidPersistedOutlookGeometry(geometry), `persisted geometry at index ${index} failed validation`).toBe(true);
+  }
 };

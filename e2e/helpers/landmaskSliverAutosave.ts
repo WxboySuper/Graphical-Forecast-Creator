@@ -17,5 +17,4 @@ export const parsePersistedTornadoAutosave = (raw: string | null): TornadoAutosa
   return tornadoSnapshotFromPersistedRaw(raw);
 };
 
-// These guards narrow JSON nesting only. isValidPersistedOutlookGeometry in the
-// validation module applies production rules for size, finite coordinates, closure, and vertices.
+// Geometry validation delegates to the production ring rules in the validation module.

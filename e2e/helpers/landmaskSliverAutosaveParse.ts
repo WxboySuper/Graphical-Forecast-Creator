@@ -7,6 +7,7 @@ import {
   declaresWorkspaceEnvelope,
   getForecastDataFromWorkspacePayload,
   isRecord,
+  isForecastSaveDataShape,
   isWorkspaceSaveEnvelope,
   type ForecastWorkspacePayload,
 } from '../../src/utils/forecastWorkspaceEnvelope';
@@ -44,49 +45,25 @@ const parseRecord = (raw: string): Record<string, unknown> => {
   return persistedAutosaveObject(parsed);
 };
 
-const hasForecastSaveMetadata = (value: unknown): value is Record<string, unknown> => {
-  if (!isRecord(value)) return false;
-  if (typeof value.version !== 'string') return false;
-  return typeof value.timestamp === 'string';
-};
-
-const isForecastCycleSaveData = (value: unknown): value is Record<string, unknown> => {
-  if (!isRecord(value)) return false;
-  if (value.type !== 'forecast-cycle') return false;
-  const cycle = value.forecastCycle;
-  if (!isRecord(cycle)) return false;
-  if (!isRecord(cycle.days)) return false;
-  if (typeof cycle.currentDay !== 'number') return false;
-  return typeof cycle.cycleDate === 'string';
-};
-
-const isSingleDaySaveData = (value: unknown): boolean => isRecord(value) && value.type === 'single-day';
-
-const isForecastSaveData = (value: unknown): value is Record<string, unknown> => {
-  if (!hasForecastSaveMetadata(value)) return false;
-  return isForecastCycleSaveData(value);
-};
+const unsupportedSingleDayPayload = (value: { type: string }): boolean => value.type === 'single-day';
 
 const asForecastWorkspacePayload = (parsed: Record<string, unknown>): ForecastWorkspacePayload => {
   if (declaresWorkspaceEnvelope(parsed)) {
     if (!isWorkspaceSaveEnvelope(parsed)) {
       throw new LandmaskSliverAutosaveParseError('Persisted workspace envelope is invalid');
     }
-    if (isSingleDaySaveData(parsed.forecast)) {
+    if (unsupportedSingleDayPayload(parsed.forecast)) {
       throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
     }
-    if (!isForecastCycleSaveData(parsed.forecast)) {
-      throw new LandmaskSliverAutosaveParseError('Persisted forecast-cycle payload is invalid');
-    }
-    return parsed as unknown as ForecastWorkspacePayload;
+    return parsed;
   }
-  if (isSingleDaySaveData(parsed)) {
-    throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
-  }
-  if (!isForecastSaveData(parsed)) {
+  if (!isForecastSaveDataShape(parsed)) {
     throw new LandmaskSliverAutosaveParseError('Persisted forecast payload is invalid');
   }
-  return parsed as unknown as ForecastWorkspacePayload;
+  if (unsupportedSingleDayPayload(parsed)) {
+    throw new LandmaskSliverAutosaveParseError('Persisted single-day payload is unsupported for tornado day 1');
+  }
+  return parsed;
 };
 
 const loadWrappedForecast = (parsed: Record<string, unknown>) => {
@@ -112,9 +89,13 @@ const loadDayOne = (
 };
 
 const tornadoMapFromDay = (day: ReturnType<typeof loadDayOne>) => {
-  const map = coerceOutlookProbabilityMap(day.data?.tornado);
+  const rawBuckets = day.data?.tornado;
+  const map = coerceOutlookProbabilityMap(rawBuckets);
   if (!map || map.size === 0) {
-    throw new LandmaskSliverAutosaveParseError('Persisted day 1 is missing tornado probability buckets');
+    const availableBuckets = isRecord(rawBuckets) ? Object.keys(rawBuckets).join(', ') : 'none';
+    throw new LandmaskSliverAutosaveParseError(
+      `Persisted day 1 is missing tornado probability buckets (available: ${availableBuckets || 'none'})`,
+    );
   }
   return map;
 };
@@ -150,7 +131,10 @@ const geometriesFromFeatures = (features: TornadoFeature[]): OutlookGeometry[] =
 const primaryGeometryFromFeatures = (features: TornadoFeature[]): OutlookGeometry => {
   const primary = features.find((feature) => landmaskSliverFeatureIdMatches(feature?.id))?.geometry;
   if (!isOutlookGeometry(primary)) {
-    throw new LandmaskSliverAutosaveParseError(`Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID}`);
+    const featureIds = features.map((feature) => String(feature?.id ?? 'unknown')).join(', ');
+    throw new LandmaskSliverAutosaveParseError(
+      `Persisted forecast is missing feature ${LANDMASK_SLIVER_FEATURE_ID} (available: ${featureIds || 'none'})`,
+    );
   }
   return primary;
 };

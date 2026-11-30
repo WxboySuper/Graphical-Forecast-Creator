@@ -75,7 +75,7 @@ const isForecastCycleSaveData = (value: Record<string, unknown>): boolean => {
 const isSingleDaySaveData = (value: Record<string, unknown>): boolean =>
   value.type === 'single-day' && isRecord(value.outlooks);
 
-const isForecastSaveDataShape = (value: unknown): value is GFCForecastSaveData =>
+export const isForecastSaveDataShape = (value: unknown): value is GFCForecastSaveData =>
   hasForecastSaveMetadata(value) && (isForecastCycleSaveData(value) || isSingleDaySaveData(value));
 
 /**
