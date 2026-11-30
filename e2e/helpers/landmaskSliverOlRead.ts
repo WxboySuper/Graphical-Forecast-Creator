@@ -62,7 +62,7 @@ const isCoordinateRing = (value: unknown): value is number[][] =>
 export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[][] | null> => {
   const result = await page.evaluate(evaluateLandmaskSliverOl, LANDMASK_SLIVER_OL_MATCH_ARGS);
   if (result === null) return null;
-  if (!isCoordinateRing(result)) throw new Error('land-mask sliver OpenLayers ring is degenerate or invalid');
+  if (!isCoordinateRing(result)) return null;
   return result;
 };
 

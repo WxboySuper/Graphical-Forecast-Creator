@@ -17,7 +17,8 @@ const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints):
   && Number.isFinite(end.y);
 
 const ringsDifferBeyondTolerance = (first: number[][], second: number[][], tolerance = 1e-3): boolean => {
-  if (first.length !== second.length) return true;
+  if (first.length === 0 || second.length === 0 || first.length !== second.length) return true;
+  if (![...first, ...second].every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return true;
   const maxNearestDistance = (source: number[][], target: number[][]): number =>
     Math.max(...source.map(([x, y]) => Math.min(...target.map(([otherX, otherY]) =>
       Math.hypot(x - otherX, y - otherY),
@@ -56,6 +57,10 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   } catch (error) {
     throw new Error(`land-mask sliver ring not ready before drag (${await landmaskDragPollMessage(page)})`, { cause: error });
   }
+  const beforeDrag = ringBeforeDrag;
+  if (beforeDrag === null) {
+    throw new Error(`land-mask sliver ring unavailable before drag (${await landmaskDragPollMessage(page)})`);
+  }
 
   let dragPoints: LandmaskSliverVertexDragPoints | null = null;
   try {
@@ -93,7 +98,7 @@ export const dragLandmaskSliverVertex = async (page: Page): Promise<void> => {
   try {
     await expect.poll(async () => {
       const ringAfterDrag = await readTornadoRingFromOpenLayers(page);
-      return ringAfterDrag !== null && ringsDifferBeyondTolerance(ringAfterDrag, ringBeforeDrag!);
+      return ringAfterDrag !== null && ringsDifferBeyondTolerance(ringAfterDrag, beforeDrag);
     }, { timeout: 10_000 }).toBe(true);
   } catch (error) {
     throw new Error(`land-mask sliver drag did not change the OpenLayers ring (${await landmaskDragPollMessage(page)})`, {

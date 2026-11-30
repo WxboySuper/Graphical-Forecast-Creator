@@ -8,6 +8,8 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       __gfcE2eLandmask?: { consoleErrors: string[]; overflowed: boolean };
       __gfcE2eFindForecastMap?: () => E2eForecastMap | null;
       __gfcE2eLandmaskTeardown?: () => void;
+      __gfcE2eLastDragError?: string;
+      __gfcE2eLastOlReadError?: string;
     }
 
     const globalWindow = window as WindowWithE2eLandmask;
@@ -60,6 +62,8 @@ export const installLandmaskSliverObservers = async (page: Page): Promise<void> 
       delete globalWindow.__gfcE2eFindForecastMap;
       delete globalWindow.__gfcE2eLandmask;
       delete globalWindow.__gfcE2eLandmaskTeardown;
+      delete globalWindow.__gfcE2eLastDragError;
+      delete globalWindow.__gfcE2eLastOlReadError;
     };
   });
 };

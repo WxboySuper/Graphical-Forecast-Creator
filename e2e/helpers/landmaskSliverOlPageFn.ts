@@ -153,6 +153,7 @@ export function evaluateLandmaskSliverOl(
   const wantsDragPoints =
     args.vertexIndex !== undefined && args.pixelDx !== undefined && args.pixelDy !== undefined;
   delete dragErrorWindow.__gfcE2eLastOlReadError;
+  delete dragErrorWindow.__gfcE2eLastDragError;
   const setDragError = (message: string) => {
     dragErrorWindow.__gfcE2eLastOlReadError = message;
     if (wantsDragPoints) dragErrorWindow.__gfcE2eLastDragError = message;
@@ -165,6 +166,7 @@ export function evaluateLandmaskSliverOl(
   }
 
   let ring: number[][] | undefined;
+  let matchingFeatureHadInvalidRing = false;
   const layers = map.getLayers?.()?.getArray?.() ?? [];
   for (const layer of layers) {
     const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
@@ -173,13 +175,15 @@ export function evaluateLandmaskSliverOl(
       if (feature.get?.('probability') !== args.probability) continue;
       const featureId = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
       if (typeof featureId !== 'string' || featureId !== args.featureId) continue;
-      ring = pickLargestOuterRing(outerRings(feature.getGeometry?.()));
+      const candidates = outerRings(feature.getGeometry?.());
+      ring = pickLargestOuterRing(candidates);
+      if (!ring && candidates.length > 0) matchingFeatureHadInvalidRing = true;
       if (ring?.length) break;
     }
     if (ring?.length) break;
   }
   if (!ring?.length) {
-    setDragError('tornado-feature-ring-not-found');
+    setDragError(matchingFeatureHadInvalidRing ? 'tornado-feature-ring-degenerate' : 'tornado-feature-ring-not-found');
     return null;
   }
 
