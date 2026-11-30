@@ -17,8 +17,11 @@ const dragEndpointsAreFinite = ({ start, end }: LandmaskSliverVertexDragPoints):
   && Number.isFinite(end.y);
 
 const ringsDifferBeyondTolerance = (first: number[][], second: number[][], tolerance = 1e-3): boolean => {
-  if (first.length === 0 || second.length === 0 || first.length !== second.length) return true;
-  if (![...first, ...second].every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) return true;
+  if (first.length === 0) return true;
+  if (second.length === 0) return true;
+  if (first.length !== second.length) return true;
+  if (!first.flat().every(Number.isFinite)) return true;
+  if (!second.flat().every(Number.isFinite)) return true;
   const maxNearestDistance = (source: number[][], target: number[][]): number =>
     Math.max(...source.map(([x, y]) => Math.min(...target.map(([otherX, otherY]) =>
       Math.hypot(x - otherX, y - otherY),
