@@ -6,12 +6,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../store';
 import { selectForecastCycle } from '../store/forecastSlice';
-import { getScopedStorageKey, getStorageScope } from '../utils/storageScope';
+import { getAutoSaveStorageBaseKey, getAutoSaveStorageKey } from '../utils/autoSaveStorageKey';
+export { getAutoSaveStorageKey } from '../utils/autoSaveStorageKey';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
-const LOCAL_STORAGE_KEY = 'forecastData';
 
 interface AutoSaveScope {
   userId?: string | null;
@@ -112,17 +112,6 @@ const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflow
 };
 
 /** Returns the autosave key for an account scope, or the workspace key anonymously. */
-const getWorkspaceAutoSaveBaseKey = (workspaceId: ForecastWorkspaceId): string =>
-  workspaceId === DEFAULT_FORECAST_WORKSPACE ? LOCAL_STORAGE_KEY : `${LOCAL_STORAGE_KEY}:${workspaceId}`;
-
-export const getAutoSaveStorageKey = (
-  userId?: string | null,
-  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
-): string => {
-  const baseKey = getWorkspaceAutoSaveBaseKey(workspaceId);
-  return userId ? getScopedStorageKey(baseKey, getStorageScope(userId)) : baseKey;
-};
-
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
 export const clearAutoSave = (
   userId?: string | null,
@@ -131,7 +120,7 @@ export const clearAutoSave = (
   try {
     localStorage.removeItem(getAutoSaveStorageKey(userId, workspaceId));
     if (userId) {
-      localStorage.removeItem(getWorkspaceAutoSaveBaseKey(workspaceId));
+      localStorage.removeItem(getAutoSaveStorageBaseKey(workspaceId));
     }
   } catch {
     // Ignore storage failures so starting a workflow remains usable.
@@ -226,7 +215,7 @@ const migrateWorkspaceAutoSave = (
   try {
     const scopedKey = getAutoSaveStorageKey(userId, workspaceId);
     const scopedValue = localStorage.getItem(scopedKey);
-    const anonymousKey = getWorkspaceAutoSaveBaseKey(workspaceId);
+    const anonymousKey = getAutoSaveStorageBaseKey(workspaceId);
     const legacyValue = localStorage.getItem(anonymousKey);
 
     if (liveSession !== undefined) {

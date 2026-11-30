@@ -478,6 +478,13 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       });
 
       mapRef.current = map;
+      const exposeForecastMapHook =
+        import.meta.env.DEV &&
+        typeof window !== "undefined" &&
+        window.location.search.includes("localTestAccount=");
+      if (exposeForecastMapHook) {
+        (window as unknown as { __gfcForecastMap?: OLMap }).__gfcForecastMap = map;
+      }
 
       // Some browsers/devices (notably some Chromebooks) can mount the map into a container
       // that temporarily measures 0x0 due to flex/layout timing. OpenLayers logs a warning
@@ -698,6 +705,10 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
           popupRef.current = null;
         }
         map.setTarget();
+        if (typeof window !== "undefined") {
+          const exposedMap = window as unknown as { __gfcForecastMap?: OLMap };
+          if (exposedMap.__gfcForecastMap === map) delete exposedMap.__gfcForecastMap;
+        }
         mapRef.current = null;
         vectorBaseGroupRef.current = null;
         vectorReferenceGroupRef.current = null;
@@ -1278,7 +1289,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
     };
 
     return (
-      <div className="map-container" translate="no"> {/* skipcq: JS-0415 -- the toolbar is intentionally nested inside the map container. */}
+      <div className="map-container" data-testid="forecast-map" translate="no"> {/* skipcq: JS-0415 -- the toolbar is intentionally nested inside the map container. */}
         <div ref={mapElementRef} style={{ width: "100%", height: "100%" }} />
         <div className="map-toolbar-bottom-right">
           <div
