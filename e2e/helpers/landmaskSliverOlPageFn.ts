@@ -14,6 +14,8 @@ export type LandmaskSliverOlPageArgs = {
   ringClosureEpsilonMeters: number;
   /** EPSG:3857 distinct-vertex bucket size in meters. */
   ringDistinctVertexEpsilonMeters: number;
+  /** Optional fixtures used to compare browser ring selection against the Node predicate. */
+  candidateRings?: number[][][];
 };
 
 /**
@@ -139,6 +141,10 @@ export function evaluateLandmaskSliverOl(
     }
     return best;
   };
+
+  if (args.candidateRings) {
+    return pickLargestOuterRing(args.candidateRings) ?? null;
+  }
 
   const dragErrorWindow = window as Window & {
     __gfcE2eLastDragError?: string;

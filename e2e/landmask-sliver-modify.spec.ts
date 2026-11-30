@@ -2,6 +2,13 @@
  * Regression: coastal outlook modify with auto land-mask trim must not throw invalid-polygon sliver errors (GFC-WEB-1C).
  */
 import { test, expect } from '@playwright/test';
+import { pickLargestRing } from './helpers/landmaskSliverGeometry';
+import { evaluateLandmaskSliverOl } from './helpers/landmaskSliverOlPageFn';
+import {
+  LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS,
+  LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
+  LANDMASK_SLIVER_E2E_RING_MIN,
+} from './helpers/landmaskSliverRingCandidate';
 import {
   assertNoInvalidPolygonSignals,
   assertValidPersistedOutlook,
@@ -32,13 +39,7 @@ test.describe('land-mask sliver modify regression', () => {
     expect(beforeRing!.length).toBeGreaterThanOrEqual(4);
 
     await expect.poll(async () => readTornadoRingFromOpenLayers(page), { timeout: 15_000 }).not.toBeNull();
-    const mapRingBeforeDrag = await readTornadoRingFromOpenLayers(page);
-
     await dragLandmaskSliverVertex(page);
-
-    await expect
-      .poll(async () => readTornadoRingFromOpenLayers(page), { timeout: 10_000 })
-      .not.toEqual(mapRingBeforeDrag);
 
     await expect
       .poll(async () => readTornadoOuterRing(page), { timeout: 15_000 })
@@ -52,5 +53,24 @@ test.describe('land-mask sliver modify regression', () => {
 
     const { consoleErrors, overflowed } = await readLandmaskObservers(page);
     assertNoInvalidPolygonSignals(consoleErrors, overflowed);
+  });
+
+  test('browser OpenLayers ring selection matches the Node candidate predicate', async ({ page }) => {
+    const rings = [
+      [[0, 0], [10, 0], [10, 10], [0, 0]],
+      [[0, 0], [10, 0], [10, 10], [0, 0], [0, 0]],
+      [[0, 0], [1e-5, 0], [2e-5, 0], [0, 0]],
+      [[0, 0], [4, 0], [4, 4], [0, 0]],
+    ];
+    const selectedInBrowser = await page.evaluate(evaluateLandmaskSliverOl, {
+      probability: '2%',
+      featureId: 'alignment-fixture',
+      ringMinPositions: LANDMASK_SLIVER_E2E_RING_MIN,
+      ringClosureEpsilonMeters: LANDMASK_SLIVER_E2E_OL_CLOSURE_EPS,
+      ringDistinctVertexEpsilonMeters: LANDMASK_SLIVER_E2E_OL_DISTINCT_VERTEX_EPS,
+      candidateRings: rings,
+    });
+
+    expect(selectedInBrowser).toEqual(pickLargestRing(rings));
   });
 });

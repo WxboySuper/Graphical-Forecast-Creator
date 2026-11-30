@@ -26,9 +26,6 @@ export const ringIsClosedWithinCoordinateEpsilon = (ring: number[][], epsilon: n
   return Math.abs(fx - lx) <= epsilon && Math.abs(fy - ly) <= epsilon;
 };
 
-export const ringIsClosedWithinEpsilon = (ring: number[][]): boolean =>
-  ringIsClosedWithinCoordinateEpsilon(ring, RING_COORDINATE_EPSILON);
-
 const isOuterRingCandidate = (ring: number[][], closureEpsilon: number, distinctEpsilon: number): boolean =>
   ring.length >= MIN_RING_POSITIONS
   && ring.every(isFiniteCoord)
