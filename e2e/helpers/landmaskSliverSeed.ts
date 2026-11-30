@@ -23,7 +23,11 @@ const assertSeedRingIsClosed = (ring: typeof LANDMASK_SLIVER_SEED_RING): void =>
   if (!first || !last) {
     throw new Error('LANDMASK_SLIVER_SEED_RING must have positions');
   }
-  if (!ring.every(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))) {
+  if (!ring.every((position) =>
+    Array.isArray(position)
+    && position.length >= 2
+    && Number.isFinite(position[0])
+    && Number.isFinite(position[1]))) {
     throw new Error('LANDMASK_SLIVER_SEED_RING must have finite coordinates');
   }
   if (!ringHasMinDistinctVertices(ring)) {
