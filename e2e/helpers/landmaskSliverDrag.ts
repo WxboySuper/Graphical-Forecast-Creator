@@ -51,11 +51,15 @@ const ringsDifferBeyondTolerance = (first: number[][], second: number[][], toler
 };
 
 const landmaskDragPollMessage = async (page: Page): Promise<string> => {
-  const [dragError, readError] = await Promise.all([
-    readLandmaskSliverDragError(page),
-    readLandmaskSliverOlReadError(page),
-  ]);
-  return [dragError, readError].filter(Boolean).join('; ') || 'map or tornado feature not ready';
+  try {
+    const [dragError, readError] = await Promise.all([
+      readLandmaskSliverDragError(page),
+      readLandmaskSliverOlReadError(page),
+    ]);
+    return [dragError, readError].filter(Boolean).join('; ') || 'map or tornado feature not ready';
+  } catch {
+    return 'map page unavailable while collecting drag diagnostics';
+  }
 };
 
 const readDragPoints = (

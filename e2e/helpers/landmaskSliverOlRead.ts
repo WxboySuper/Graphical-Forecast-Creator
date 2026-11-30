@@ -69,10 +69,16 @@ export const readTornadoRingFromOpenLayers = async (page: Page): Promise<number[
     });
     return null;
   }
-  if (booleanValid(polygon([result as Position[]]))) return result;
+  let isValid = false;
+  try {
+    isValid = booleanValid(polygon([result as Position[]]));
+  } catch {
+    isValid = false;
+  }
+  if (isValid) return result;
   await page.evaluate(() => {
     (window as Window & { __gfcE2eLastOlReadError?: string }).__gfcE2eLastOlReadError =
-      'tornado-feature-ring-self-intersection';
+      'tornado-feature-ring-invalid-geometry';
   });
   return null;
 };
