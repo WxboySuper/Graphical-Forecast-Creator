@@ -141,60 +141,102 @@ export function evaluateLandmaskSliverOl(
     return best;
   };
 
+  const mapLayers = (map: E2eForecastMap) => map.getLayers?.()?.getArray?.() ?? [];
+  const layerFeatures = (layer: NonNullable<ReturnType<typeof mapLayers>[number]>) =>
+    (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
+  const targetFeatureId = (feature: OlFeature) =>
+    feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
+  const isTargetFeature = (feature: OlFeature): boolean => {
+    const id = targetFeatureId(feature);
+    if (feature.get?.('outlookType') !== 'tornado') return false;
+    if (feature.get?.('probability') !== args.probability) return false;
+    if (typeof id !== 'string') return false;
+    return id === args.featureId;
+  };
+  const featureOuterRings = (feature: OlFeature) => outerRings(feature.getGeometry?.());
+  const chooseFeatureRing = (feature: OlFeature) => {
+    const rings = featureOuterRings(feature);
+    return { ring: pickLargestOuterRing(rings), invalidRing: rings.length > 0 };
+  };
+  const findRingInLayer = (
+    layer: NonNullable<ReturnType<typeof mapLayers>[number]>,
+  ): { ring?: number[][]; invalidRing: boolean } => {
+    let invalidRing = false;
+    for (const feature of layerFeatures(layer)) {
+      if (!isTargetFeature(feature)) continue;
+      const result = chooseFeatureRing(feature);
+      if (result.ring) return result;
+      invalidRing = invalidRing || result.invalidRing;
+    }
+    return { invalidRing };
+  };
   const findTargetRing = (map: E2eForecastMap): { ring?: number[][]; invalidRing: boolean } => {
     let invalidRing = false;
-    const layers = map.getLayers?.()?.getArray?.() ?? [];
-    for (const layer of layers) {
-      const features = (layer.getSource?.()?.getFeatures?.() ?? []) as OlFeature[];
-      for (const feature of features) {
-        if (feature.get?.('outlookType') !== 'tornado') continue;
-        if (feature.get?.('probability') !== args.probability) continue;
-        const id = feature.getId?.() ?? feature.get?.('featureId') ?? feature.get?.('id');
-        if (typeof id !== 'string' || id !== args.featureId) continue;
-        const rings = outerRings(feature.getGeometry?.());
-        const ring = pickLargestOuterRing(rings);
-        if (ring) return { ring, invalidRing };
-        if (rings.length > 0) invalidRing = true;
-      }
+    for (const layer of mapLayers(map)) {
+      const result = findRingInLayer(layer);
+      if (result.ring) return result;
+      invalidRing = invalidRing || result.invalidRing;
     }
     return { invalidRing };
   };
 
+  const vertexIndexError = (ring: number[][], index: number): string | null =>
+    index < 0 || ring.length <= index ? 'vertex-index-out-of-range' : null;
+  const vertexAt = (ring: number[][], index: number): [number, number] | null => finitePair(ring[index]);
+  const validatedPixel = (pixel: number[] | undefined): { pixel: number[] } | { error: string } => {
+    if (!pixel || pixel.length < 2) return { error: 'pixel-from-coordinate-failed' };
+    if (!Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) return { error: 'pixel-non-finite' };
+    return { pixel };
+  };
+  const pixelForVertex = (map: E2eForecastMap, vertex: [number, number]) =>
+    map.getPixelFromCoordinate?.(vertex);
+  const targetRect = (map: E2eForecastMap) => map.getTargetElement?.()?.getBoundingClientRect();
+  const screenPoint = (left: number, top: number, pixel: number[]) => ({
+    x: left + pixel[0],
+    y: top + pixel[1],
+  });
+  const pointIsInside = (point: { x: number; y: number }, rect: DOMRect): boolean => {
+    if (point.x < rect.left || point.y < rect.top) return false;
+    return point.x <= rect.right && point.y <= rect.bottom;
+  };
+  const dragPointsAreInside = (points: LandmaskSliverVertexDragPoints, rect: DOMRect): boolean =>
+    pointIsInside(points.start, rect) && pointIsInside(points.end, rect);
+  const createDragPoints = (pixel: number[], rect: DOMRect): LandmaskSliverVertexDragPoints => {
+    const start = screenPoint(rect.left, rect.top, pixel);
+    const end = { x: start.x + (args.pixelDx as number), y: start.y + (args.pixelDy as number) };
+    return { start, end };
+  };
   const getDragPoints = (
     map: E2eForecastMap,
     ring: number[][],
     setDragError: (message: string) => void,
   ): LandmaskSliverVertexDragPoints | null => {
-    const index = args.vertexIndex as number;
-    if (index < 0 || ring.length <= index) {
-      setDragError('vertex-index-out-of-range');
+    const indexError = vertexIndexError(ring, args.vertexIndex as number);
+    if (indexError) {
+      setDragError(indexError);
       return null;
     }
-    const vertex = finitePair(ring[index]);
+    const vertex = vertexAt(ring, args.vertexIndex as number);
     if (!vertex) {
       setDragError('vertex-missing-or-non-finite');
       return null;
     }
-    const pixel = map.getPixelFromCoordinate?.(vertex);
-    if (!pixel || pixel.length < 2 || !Number.isFinite(pixel[0]) || !Number.isFinite(pixel[1])) {
-      setDragError('pixel-from-coordinate-failed');
+    const pixelResult = validatedPixel(pixelForVertex(map, vertex));
+    if ('error' in pixelResult) {
+      setDragError(pixelResult.error);
       return null;
     }
-    const target = map.getTargetElement?.();
-    if (!target) {
+    const rect = targetRect(map);
+    if (!rect) {
       setDragError('map-target-element-missing');
       return null;
     }
-    const rect = target.getBoundingClientRect();
-    const start = { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-    const end = { x: start.x + (args.pixelDx as number), y: start.y + (args.pixelDy as number) };
-    const within = (point: { x: number; y: number }): boolean =>
-      point.x >= rect.left && point.y >= rect.top && point.x <= rect.right && point.y <= rect.bottom;
-    if (!within(start) || !within(end)) {
+    const points = createDragPoints(pixelResult.pixel, rect);
+    if (!dragPointsAreInside(points, rect)) {
       setDragError('drag-points-out-of-map');
       return null;
     }
-    return { start, end };
+    return points;
   };
 
   if (args.candidateRings) {
