@@ -18,6 +18,10 @@ import './CycleHistoryModal.css';
 import CycleHistoryModalDialog, { type CycleHistoryConfirmAction } from './CycleHistoryModalDialog';
 import { deferCloseAfterConfirm } from './cycleHistoryModalUtils';
 import { useCycleHistoryModalKeyboard } from './useCycleHistoryModalKeyboard';
+import SeasonReportDialog from './SeasonReportDialog';
+import { buildSeasonReport } from '../../utils/seasonReport';
+import { selectSavedCycles } from '../../store/forecastSlice';
+import { getSavedCycleWorkspaceId } from '../../store/forecastSliceSelectors';
 
 interface CycleHistoryModalProps {
   isOpen: boolean;
@@ -33,11 +37,13 @@ const CycleHistoryModal: React.FC<CycleHistoryModalProps> = ({ isOpen, onClose }
   const { addToast } = useAppLayout();
   const visibleSavedCycles = useSelector(selectSavedCyclesForActiveWorkspace) ?? [];
   const currentCycle = useSelector(selectForecastCycle);
+  const allSavedCycles = useSelector(selectSavedCycles) ?? [];
 
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [newLabel, setNewLabel] = useState('');
   const modalRef = useRef<HTMLDivElement>(null);
   const [confirmAction, setConfirmAction] = useState<CycleHistoryConfirmAction | null>(null);
+  const [showSeasonReport, setShowSeasonReport] = useState(false);
 
   /** Dismisses the nested confirmation dialog without acting. */
   function handleDismissConfirm(): void {
@@ -48,6 +54,7 @@ const CycleHistoryModal: React.FC<CycleHistoryModalProps> = ({ isOpen, onClose }
     isOpen,
     modalRef,
     confirmAction,
+    nestedModalOpen: showSeasonReport,
     onClose,
     onDismissConfirm: handleDismissConfirm,
   });
@@ -154,8 +161,18 @@ const CycleHistoryModal: React.FC<CycleHistoryModalProps> = ({ isOpen, onClose }
         onCancelSaveForm={handleCancelSaveForm}
         onLoadClick={handleCycleLoadClick}
         onDeleteClick={handleCycleDeleteClick}
+        onOpenSeasonReport={() => setShowSeasonReport(true)}
         onCancelConfirm={handleDismissConfirm}
       />
+      {showSeasonReport ? (
+        <SeasonReportDialog
+          summary={buildSeasonReport(
+            allSavedCycles.filter((cycle) => getSavedCycleWorkspaceId(cycle) === 'severe'),
+            new Date().getFullYear(),
+          )}
+          onClose={() => setShowSeasonReport(false)}
+        />
+      ) : null}
     </ModalPortal>
   );
 };

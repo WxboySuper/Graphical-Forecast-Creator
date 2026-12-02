@@ -85,31 +85,46 @@ interface UseCycleHistoryModalKeyboardOptions {
   isOpen: boolean;
   modalRef: React.RefObject<HTMLDivElement | null>;
   confirmAction: unknown;
+  nestedModalOpen?: boolean;
   onClose: () => void;
   onDismissConfirm: () => void;
 }
+
+/** Handles keys for the active history dialog and its current state. */
+const handleHistoryModalKeyDown = (
+  event: KeyboardEvent,
+  {
+    modalRef,
+    confirmAction,
+    onClose,
+    onDismissConfirm,
+  }: Omit<UseCycleHistoryModalKeyboardOptions, 'isOpen' | 'nestedModalOpen'>,
+): void => {
+  if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) return;
+  handleModalTabKey(event, modalRef, confirmAction);
+};
 
 /** Installs Escape/Tab keyboard handling and initial focus while the modal is open. */
 export const useCycleHistoryModalKeyboard = ({
   isOpen,
   modalRef,
   confirmAction,
+  nestedModalOpen = false,
   onClose,
   onDismissConfirm,
 }: UseCycleHistoryModalKeyboardOptions): void => {
   const handleModalKeyDown = useCallback(
-    (event: KeyboardEvent) => {
-      if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) {
-        return;
-      }
-
-      handleModalTabKey(event, modalRef, confirmAction);
-    },
+    (event: KeyboardEvent) => handleHistoryModalKeyDown(event, {
+      modalRef,
+      confirmAction,
+      onClose,
+      onDismissConfirm,
+    }),
     [confirmAction, modalRef, onClose, onDismissConfirm],
   );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || nestedModalOpen) return;
 
     window.addEventListener('keydown', handleModalKeyDown);
 
@@ -117,7 +132,7 @@ export const useCycleHistoryModalKeyboard = ({
     return () => {
       window.removeEventListener('keydown', handleModalKeyDown);
     };
-  }, [handleModalKeyDown, isOpen]);
+  }, [handleModalKeyDown, isOpen, nestedModalOpen]);
 
   // Runs only on open and close, so opening or closing the stacked confirm leaves focus where Radix puts it.
   useEffect(() => {

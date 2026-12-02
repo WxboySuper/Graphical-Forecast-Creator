@@ -28,6 +28,7 @@ interface CycleHistoryModalDialogProps {
   onCancelSaveForm: () => void;
   onLoadClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDeleteClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onOpenSeasonReport: () => void;
   onCancelConfirm: () => void;
 }
 

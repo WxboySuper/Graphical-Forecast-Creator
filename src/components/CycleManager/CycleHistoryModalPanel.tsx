@@ -21,6 +21,7 @@ interface CycleHistoryModalPanelProps {
   onCancelSaveForm: () => void;
   onLoadClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onDeleteClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onOpenSeasonReport: () => void;
 }
 
 /** Renders the dialog panel content for the cycle history modal. */
@@ -37,6 +38,7 @@ const CycleHistoryModalPanel: React.FC<CycleHistoryModalPanelProps> = ({
   onCancelSaveForm,
   onLoadClick,
   onDeleteClick,
+  onOpenSeasonReport,
 }) => (
   <div
     className="history-modal"
@@ -75,9 +77,12 @@ const CycleHistoryModalPanel: React.FC<CycleHistoryModalPanelProps> = ({
       <div className="history-footer-info">
         💡 Use Copy from Previous to reference older outlooks when creating new forecasts
       </div>
-      <button className="history-btn-close" onClick={onClose}>
-        Close
-      </button>
+      <div className="history-modal-footer-actions">
+        <button className="history-btn-close" onClick={onOpenSeasonReport}>
+          Year in Forecasting
+        </button>
+        <button className="history-btn-close" onClick={onClose}>Close</button>
+      </div>
     </div>
   </div>
 );

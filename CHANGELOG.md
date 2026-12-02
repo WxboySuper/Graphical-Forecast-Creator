@@ -13,6 +13,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+- **Year in Forecasting:** Review saved severe forecasts from the current calendar year and export an optional, private PNG summary.
+
 #### Dependencies
 
 - **Cross-spawn security update:** Updates the transitive cross-spawn dependency to 7.1.2 to resolve a security advisory in build tooling with no change to app behavior.

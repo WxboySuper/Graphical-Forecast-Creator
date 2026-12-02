@@ -200,6 +200,20 @@ describe('CycleManager Components', () => {
       expect(screen.getByText(/No saved cycles yet/i)).toBeInTheDocument();
     });
 
+    it('opens an honest empty year report from cycle history', () => {
+      renderCycleHistoryModal();
+      fireEvent.click(screen.getByRole('button', { name: /Year in Forecasting/i }));
+
+      expect(screen.getByRole('dialog', { name: /Year in Forecasting/i })).toBeInTheDocument();
+      expect(screen.getByText(/No saved forecasts are available for this period on this device/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Export PNG/i })).toBeDisabled();
+      expect(screen.getByText(/report uses saved severe cycle history available on this device/i)).toBeInTheDocument();
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: /Year in Forecasting/i })).not.toBeInTheDocument();
+      expect(screen.getByTestId('cycle-history-modal')).toBeInTheDocument();
+    });
+
     it('allows saving the current cycle', () => {
       renderCycleHistoryModal();
 

@@ -281,6 +281,11 @@
   align-items: center;
 }
 
+.history-modal-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .history-footer-info {
   font-size: 0.85rem;
   color: #666;
