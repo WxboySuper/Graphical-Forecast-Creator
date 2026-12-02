@@ -77,6 +77,8 @@ function combineUpdates(updates) {
   if (updates.length === 0) return currentResult();
   const sections = new Set(updates.map(({ section }) => section));
   const entries = [...new Set(updates.flatMap(({ entries: lines }) => lines ?? []))];
-  if (sections.size !== 1 || entries.length === 0 || entries.length > 4) return inconclusiveResult();
+  if (sections.size !== 1) return inconclusiveResult();
+  if (entries.length === 0) return inconclusiveResult();
+  if (entries.length > 4) return inconclusiveResult();
   return { status: 'update', section: sections.values().next().value, entries };
 }
