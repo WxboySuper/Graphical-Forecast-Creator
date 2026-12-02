@@ -101,18 +101,17 @@ export const useCycleHistoryModalKeyboard = ({
 }: UseCycleHistoryModalKeyboardOptions): void => {
   const handleModalKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (nestedModalOpen) return;
       if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) {
         return;
       }
 
       handleModalTabKey(event, modalRef, confirmAction);
     },
-    [confirmAction, modalRef, nestedModalOpen, onClose, onDismissConfirm],
+    [confirmAction, modalRef, onClose, onDismissConfirm],
   );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || nestedModalOpen) return;
 
     window.addEventListener('keydown', handleModalKeyDown);
 
@@ -120,7 +119,7 @@ export const useCycleHistoryModalKeyboard = ({
     return () => {
       window.removeEventListener('keydown', handleModalKeyDown);
     };
-  }, [handleModalKeyDown, isOpen]);
+  }, [handleModalKeyDown, isOpen, nestedModalOpen]);
 
   // Runs only on open and close, so opening or closing the stacked confirm leaves focus where Radix puts it.
   useEffect(() => {
