@@ -8,6 +8,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { resolveBuildTarget } from './src/config/buildTarget';
+import { sentryWorkerSourceMapDebugIdsPlugin } from './scripts/lib/sentry-worker-source-map-debug-ids.mjs';
 
 /** Vendor chunk families matched by package substrings, in priority order. */
 const VENDOR_CHUNK_RULES: Array<{ family: string; markers: string[] }> = [
@@ -31,14 +32,15 @@ export default defineConfig(({ mode }) => {
   const uploadSourceMaps = Boolean(
     env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT
   );
-  const sentryPlugins =
+  /** Create Sentry plugins for the application and Worker builds when uploads are configured. */
+  const createSentryPlugins = () =>
     uploadSourceMaps
       ? [
           sentryVitePlugin({
             org: env.SENTRY_ORG,
             project: env.SENTRY_PROJECT,
             authToken: env.SENTRY_AUTH_TOKEN,
-            release: { name: releaseName },
+            release: { name: releaseName, create: false, finalize: false, setCommits: false },
             telemetry: false,
             // Inject and stamp debug IDs into emitted artifacts during the build.
             // Upload happens in scripts/publish-sentry-sourcemaps.mjs after any
@@ -84,8 +86,12 @@ export default defineConfig(({ mode }) => {
           fs.writeFileSync(outPath, `${JSON.stringify({ version: pkg.version })}\n`);
         },
       },
-      ...sentryPlugins,
+      ...createSentryPlugins(),
+      sentryWorkerSourceMapDebugIdsPlugin(),
     ],
+    worker: {
+      plugins: () => createSentryPlugins(),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),
