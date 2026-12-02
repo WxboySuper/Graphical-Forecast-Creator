@@ -85,6 +85,7 @@ interface UseCycleHistoryModalKeyboardOptions {
   isOpen: boolean;
   modalRef: React.RefObject<HTMLDivElement | null>;
   confirmAction: unknown;
+  nestedModalOpen?: boolean;
   onClose: () => void;
   onDismissConfirm: () => void;
 }
@@ -94,18 +95,20 @@ export const useCycleHistoryModalKeyboard = ({
   isOpen,
   modalRef,
   confirmAction,
+  nestedModalOpen = false,
   onClose,
   onDismissConfirm,
 }: UseCycleHistoryModalKeyboardOptions): void => {
   const handleModalKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if (nestedModalOpen) return;
       if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) {
         return;
       }
 
       handleModalTabKey(event, modalRef, confirmAction);
     },
-    [confirmAction, modalRef, onClose, onDismissConfirm],
+    [confirmAction, modalRef, nestedModalOpen, onClose, onDismissConfirm],
   );
 
   useEffect(() => {
