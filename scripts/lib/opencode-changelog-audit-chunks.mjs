@@ -16,7 +16,6 @@ function appendFile(chunk, item) {
 
 /** Report whether adding a diff would exceed either batch bound. */
 function shouldStartChunk(chunk, item, maxFiles, maxDiffChars) {
-  if (chunk.files.length === 0) return false;
   return chunk.files.length >= maxFiles || chunk.diffChars + item.diff.length > maxDiffChars;
 }
 
@@ -28,18 +27,13 @@ export const chunkChangelogAuditDiffs = (fileDiffs, {
 } = {}) => {
   validateChunkInputs(fileDiffs, maxFiles, maxDiffChars, maxChunks);
   if (fileDiffs.length > maxFiles * maxChunks) return { status: 'inconclusive', reason: 'too-many-files' };
-  const chunks = [];
-  let current = newChunk();
+  const chunks = [newChunk()];
   for (const item of fileDiffs) {
     if (!validFileDiff(item)) throw new Error('Changelog audit file diff is invalid.');
     if (item.diff.length > maxDiffChars) return { status: 'inconclusive', reason: 'oversized-file-diff' };
-    if (shouldStartChunk(current, item, maxFiles, maxDiffChars)) {
-      chunks.push(current);
-      current = newChunk();
-    }
-    appendFile(current, item);
+    if (shouldStartChunk(chunks.at(-1), item, maxFiles, maxDiffChars)) chunks.push(newChunk());
+    appendFile(chunks.at(-1), item);
   }
-  if (current.files.length || chunks.length === 0) chunks.push(current);
   return chunks.length > maxChunks ? { status: 'inconclusive', reason: 'too-many-chunks' } : chunks;
 };
 
