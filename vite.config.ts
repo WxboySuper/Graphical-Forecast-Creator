@@ -45,6 +45,7 @@ export default defineConfig(({ mode }) => {
   const uploadSourceMaps = Boolean(
     env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT
   );
+  /** Create Sentry plugins for the application and Worker builds when uploads are configured. */
   const createSentryPlugins = () =>
     uploadSourceMaps
       ? [

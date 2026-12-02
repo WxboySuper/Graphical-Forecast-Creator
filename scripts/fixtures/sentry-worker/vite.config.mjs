@@ -1,6 +1,7 @@
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { sentryWorkerSourceMapDebugIdsPlugin } from '../../lib/sentry-worker-source-map-debug-ids.mjs';
 
+/** Create fixture Sentry plugins for both the application and Worker builds. */
 const createSentryPlugins = () => [
   sentryVitePlugin({
     org: 'local-fixture',
