@@ -10,6 +10,7 @@ if (!contextPath || !promptPath || !outputPath) throw new Error('Changelog audit
 const context = JSON.parse(readFileSync(contextPath, 'utf8'));
 const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 }).trim();
 const head = git(['rev-parse', 'HEAD']);
+const gitDiff = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
 if (head !== context.headSha) throw new Error('Checked-out changelog audit revision does not match the prepared target ref.');
 const commits = context.baselineSha
   ? git(['log', '--format=%H%x09%s', '--max-count=61', `${context.baselineSha}..${head}`]).split(/\r?\n/).filter(Boolean)
@@ -29,7 +30,7 @@ const sensitive = (file) => /(^|\/)\.env(?:\.|$)/i.test(file) || /\.(?:pem|key|p
 const modelFiles = changedFiles.filter((file) => file !== 'CHANGELOG.md' && !sensitive(file));
 const fileDiffs = modelFiles.map((file) => ({
   path: file,
-  diff: git(['diff', '--no-ext-diff', '--unified=2', base, head, '--', file]),
+  diff: gitDiff(['diff', '--no-ext-diff', '--unified=2', base, head, '--', file]),
 }));
 const chunkResult = chunkChangelogAuditDiffs(fileDiffs);
 if (!Array.isArray(chunkResult)) {

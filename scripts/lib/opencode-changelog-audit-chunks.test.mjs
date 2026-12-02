@@ -25,6 +25,18 @@ test('chunks every file diff under both existing audit limits', () => {
   assert.equal(chunks.reduce((total, chunk) => total + chunk.diffChars, 0), diffs.reduce((total, item) => total + item.diff.length, 0));
 });
 
+test('preserves the newline between adjacent git file diffs within the counted batch', () => {
+  const first = 'diff --git a/one.txt b/one.txt\n@@ -1 +1 @@\n-old\n+new\n';
+  const second = 'diff --git a/two.txt b/two.txt\n@@ -1 +1 @@\n-before\n+after\n';
+  const [chunk] = chunkChangelogAuditDiffs([
+    { path: 'one.txt', diff: first },
+    { path: 'two.txt', diff: second },
+  ]);
+  assert.equal(chunk.diff, first + second);
+  assert.equal(chunk.diffChars, first.length + second.length);
+  assert.match(chunk.diff, /\+new\ndiff --git a\/two\.txt/);
+});
+
 test('keeps an empty range auditable and fails closed for oversized or excessive ranges', () => {
   assert.deepEqual(chunkChangelogAuditDiffs([]), [{ files: [], diff: '', diffChars: 0 }]);
   assert.deepEqual(
