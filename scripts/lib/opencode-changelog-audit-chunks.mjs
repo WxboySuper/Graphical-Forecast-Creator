@@ -19,24 +19,6 @@ function shouldStartChunk(chunk, item, maxFiles, maxDiffChars) {
   return chunk.files.length >= maxFiles || chunk.diffChars + item.diff.length > maxDiffChars;
 }
 
-/** Partition every reviewable file diff into bounded batches without dropping content. */
-export const chunkChangelogAuditDiffs = (fileDiffs, {
-  maxFiles = MAX_AUDIT_CHUNK_FILES,
-  maxDiffChars = MAX_AUDIT_CHUNK_DIFF_CHARS,
-  maxChunks = MAX_AUDIT_CHUNKS,
-} = {}) => {
-  validateChunkInputs(fileDiffs, maxFiles, maxDiffChars, maxChunks);
-  if (fileDiffs.length > maxFiles * maxChunks) return { status: 'inconclusive', reason: 'too-many-files' };
-  const chunks = [newChunk()];
-  for (const item of fileDiffs) {
-    if (!validFileDiff(item)) throw new Error('Changelog audit file diff is invalid.');
-    if (item.diff.length > maxDiffChars) return { status: 'inconclusive', reason: 'oversized-file-diff' };
-    if (shouldStartChunk(chunks.at(-1), item, maxFiles, maxDiffChars)) chunks.push(newChunk());
-    appendFile(chunks.at(-1), item);
-  }
-  return chunks.length > maxChunks ? { status: 'inconclusive', reason: 'too-many-chunks' } : chunks;
-};
-
 /** Validate the diff manifest and positive batch limits. */
 function validateChunkInputs(fileDiffs, maxFiles, maxDiffChars, maxChunks) {
   if (!Array.isArray(fileDiffs)) throw new Error('Changelog audit file diffs must be an array.');
@@ -60,6 +42,35 @@ function currentResult() {
   return { status: 'current' };
 }
 
+/** Combine compatible update batches while preserving fail-closed limits. */
+function combineUpdates(updates) {
+  if (updates.length === 0) return currentResult();
+  const sections = new Set(updates.map(({ section }) => section));
+  const entries = [...new Set(updates.flatMap(({ entries: lines }) => lines ?? []))];
+  if (sections.size !== 1) return inconclusiveResult();
+  if (entries.length === 0) return inconclusiveResult();
+  if (entries.length > 4) return inconclusiveResult();
+  return { status: 'update', section: sections.values().next().value, entries };
+}
+
+/** Partition every reviewable file diff into bounded batches without dropping content. */
+export const chunkChangelogAuditDiffs = (fileDiffs, {
+  maxFiles = MAX_AUDIT_CHUNK_FILES,
+  maxDiffChars = MAX_AUDIT_CHUNK_DIFF_CHARS,
+  maxChunks = MAX_AUDIT_CHUNKS,
+} = {}) => {
+  validateChunkInputs(fileDiffs, maxFiles, maxDiffChars, maxChunks);
+  if (fileDiffs.length > maxFiles * maxChunks) return { status: 'inconclusive', reason: 'too-many-files' };
+  const chunks = [newChunk()];
+  for (const item of fileDiffs) {
+    if (!validFileDiff(item)) throw new Error('Changelog audit file diff is invalid.');
+    if (item.diff.length > maxDiffChars) return { status: 'inconclusive', reason: 'oversized-file-diff' };
+    if (shouldStartChunk(chunks.at(-1), item, maxFiles, maxDiffChars)) chunks.push(newChunk());
+    appendFile(chunks.at(-1), item);
+  }
+  return chunks.length > maxChunks ? { status: 'inconclusive', reason: 'too-many-chunks' } : chunks;
+};
+
 /** Identify successful model subprocess outcomes; timeouts and exits remain incomplete. */
 export function isAuditBatchComplete(run) {
   return !run.error && run.status === 0;
@@ -71,14 +82,3 @@ export const combineChangelogAuditChunkResults = (results) => {
   if (results.some((result) => result?.status !== 'current' && result?.status !== 'update')) return inconclusiveResult();
   return combineUpdates(results.filter((result) => result.status === 'update'));
 };
-
-/** Combine compatible update batches while preserving fail-closed limits. */
-function combineUpdates(updates) {
-  if (updates.length === 0) return currentResult();
-  const sections = new Set(updates.map(({ section }) => section));
-  const entries = [...new Set(updates.flatMap(({ entries: lines }) => lines ?? []))];
-  if (sections.size !== 1) return inconclusiveResult();
-  if (entries.length === 0) return inconclusiveResult();
-  if (entries.length > 4) return inconclusiveResult();
-  return { status: 'update', section: sections.values().next().value, entries };
-}
