@@ -50,18 +50,28 @@ function validFileDiff(item) {
   return Boolean(item && typeof item.path === 'string' && item.path && typeof item.diff === 'string');
 }
 
+/** Create the public inconclusive result used when audit batches cannot be reconciled. */
+function inconclusiveResult() {
+  return { status: 'inconclusive' };
+}
+
+/** Create the public current result when every audit batch is current. */
+function currentResult() {
+  return { status: 'current' };
+}
+
 /** Combine bounded audit results, failing closed when they cannot be represented safely. */
 export const combineChangelogAuditChunkResults = (results) => {
   if (!Array.isArray(results) || results.length === 0) throw new Error('Changelog audit chunk results are required.');
-  if (results.some((result) => result?.status !== 'current' && result?.status !== 'update')) return { status: 'inconclusive' };
+  if (results.some((result) => result?.status !== 'current' && result?.status !== 'update')) return inconclusiveResult();
   return combineUpdates(results.filter((result) => result.status === 'update'));
 };
 
 /** Combine compatible update batches while preserving fail-closed limits. */
 function combineUpdates(updates) {
-  if (updates.length === 0) return { status: 'current' };
+  if (updates.length === 0) return currentResult();
   const sections = new Set(updates.map(({ section }) => section));
   const entries = [...new Set(updates.flatMap(({ entries: lines }) => lines ?? []))];
-  if (sections.size !== 1 || entries.length === 0 || entries.length > 4) return { status: 'inconclusive' };
+  if (sections.size !== 1 || entries.length === 0 || entries.length > 4) return inconclusiveResult();
   return { status: 'update', section: sections.values().next().value, entries };
 }
