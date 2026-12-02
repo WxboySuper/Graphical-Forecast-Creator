@@ -90,6 +90,20 @@ interface UseCycleHistoryModalKeyboardOptions {
   onDismissConfirm: () => void;
 }
 
+/** Handles keys for the active history dialog and its current state. */
+const handleHistoryModalKeyDown = (
+  event: KeyboardEvent,
+  {
+    modalRef,
+    confirmAction,
+    onClose,
+    onDismissConfirm,
+  }: Omit<UseCycleHistoryModalKeyboardOptions, 'isOpen' | 'nestedModalOpen'>,
+): void => {
+  if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) return;
+  handleModalTabKey(event, modalRef, confirmAction);
+};
+
 /** Installs Escape/Tab keyboard handling and initial focus while the modal is open. */
 export const useCycleHistoryModalKeyboard = ({
   isOpen,
@@ -100,13 +114,12 @@ export const useCycleHistoryModalKeyboard = ({
   onDismissConfirm,
 }: UseCycleHistoryModalKeyboardOptions): void => {
   const handleModalKeyDown = useCallback(
-    (event: KeyboardEvent) => {
-      if (handleEscapeKey(event, confirmAction, onDismissConfirm, onClose)) {
-        return;
-      }
-
-      handleModalTabKey(event, modalRef, confirmAction);
-    },
+    (event: KeyboardEvent) => handleHistoryModalKeyDown(event, {
+      modalRef,
+      confirmAction,
+      onClose,
+      onDismissConfirm,
+    }),
     [confirmAction, modalRef, onClose, onDismissConfirm],
   );
 
