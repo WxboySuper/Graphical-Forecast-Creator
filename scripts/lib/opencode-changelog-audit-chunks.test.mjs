@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   chunkChangelogAuditDiffs,
   combineChangelogAuditChunkResults,
+  isAuditBatchComplete,
 } from './opencode-changelog-audit-chunks.mjs';
 
 const entry = '- **Forecast export:** Preserve the selected outlook when exporting the current forecast.';
@@ -60,4 +61,10 @@ test('fails closed for inconclusive chunks, mixed sections, or too many entries'
   assert.deepEqual(combineChangelogAuditChunkResults([
     { status: 'update', section: 'Fixed', entries: [entry, ...Array.from({ length: 4 }, (_, index) => entry.replace('Forecast export', `Change ${index}`))] },
   ]), { status: 'inconclusive' });
+});
+
+test('treats failed and timed-out audit subprocesses as incomplete', () => {
+  assert.equal(isAuditBatchComplete({ status: 0 }), true);
+  assert.equal(isAuditBatchComplete({ status: 1, stderr: 'model failed' }), false);
+  assert.equal(isAuditBatchComplete({ status: null, error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) }), false);
 });

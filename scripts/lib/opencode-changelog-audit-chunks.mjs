@@ -60,6 +60,11 @@ function currentResult() {
   return { status: 'current' };
 }
 
+/** Identify successful model subprocess outcomes; timeouts and exits remain incomplete. */
+export function isAuditBatchComplete(run) {
+  return !run.error && run.status === 0;
+}
+
 /** Combine bounded audit results, failing closed when they cannot be represented safely. */
 export const combineChangelogAuditChunkResults = (results) => {
   if (!Array.isArray(results) || results.length === 0) throw new Error('Changelog audit chunk results are required.');

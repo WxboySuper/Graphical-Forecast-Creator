@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { modelEnvironment } from './lib/opencode-env.cjs';
-import { combineChangelogAuditChunkResults } from './lib/opencode-changelog-audit-chunks.mjs';
+import { combineChangelogAuditChunkResults, isAuditBatchComplete } from './lib/opencode-changelog-audit-chunks.mjs';
 import { parseOpenCodeChangelogAuditResult } from './lib/opencode-changelog-audit.mjs';
 import { extractFinalAssistantText, openCodeRunArguments } from './lib/opencode-cli-output.mjs';
 
@@ -47,14 +47,13 @@ try {
     const run = spawnSync('opencode', openCodeRunArguments(model, instruction, [promptFile]), {
       cwd: process.cwd(), encoding: 'utf8', env, maxBuffer: 2 * 1024 * 1024, timeout: batchTimeoutMs,
     });
-    if (run.error) {
+    if (!isAuditBatchComplete(run)) {
+      if (run.error) {
       process.stderr.write(`Changelog audit batch ${index + 1}/${manifest.chunks.length} did not complete: ${run.error.message}\n`);
-      incomplete = true;
-      break;
-    }
-    if (run.status !== 0) {
-      process.stderr.write(run.stderr ?? '');
-      process.stderr.write(`OpenCode audit batch ${index + 1}/${manifest.chunks.length} exited with status ${run.status ?? 'unknown'}.\n`);
+      } else {
+        process.stderr.write(run.stderr ?? '');
+        process.stderr.write(`OpenCode audit batch ${index + 1}/${manifest.chunks.length} exited with status ${run.status ?? 'unknown'}.\n`);
+      }
       incomplete = true;
       break;
     }
