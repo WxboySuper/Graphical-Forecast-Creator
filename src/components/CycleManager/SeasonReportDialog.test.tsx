@@ -23,7 +23,7 @@ describe('SeasonReportDialog', () => {
   test('exports only after an explicit click and uses a generic filename', async () => {
     render(<SeasonReportDialog summary={report} onClose={jest.fn()} />);
     expect(captureContainer).not.toHaveBeenCalled();
-    expect(screen.getByText(/UNOFFICIAL · YOUR SEASON/i)).toBeInTheDocument();
+    expect(screen.getByText(/UNOFFICIAL · SHIFT/i)).toBeInTheDocument();
     expect(screen.getByText('Tornado')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Export PNG/i }));

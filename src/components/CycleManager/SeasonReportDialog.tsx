@@ -40,13 +40,13 @@ const SeasonReportDialog: React.FC<SeasonReportDialogProps> = ({ summary, onClos
         <header className="season-report-dialog__header">
           <div>
             <h2 id="season-report-dialog-title">Year in Forecasting</h2>
-            <p>Preview your local season report before exporting.</p>
+            <p>Preview this local recap before exporting.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close year report"><X size={20} /></button>
         </header>
         <div className="season-report-dialog__preview">
           <div className="season-report-card" ref={cardRef}>
-            <div className="season-report-card__topline">UNOFFICIAL · YOUR SEASON</div>
+            <div className="season-report-card__topline">UNOFFICIAL · SHIFT</div>
             <div className="season-report-card__title">Year in<br />Forecasting</div>
             <div className="season-report-card__period">
               {dateLabel(`${summary.year}-01-01`)} – {dateLabel(summary.throughDate)}, {summary.year}
