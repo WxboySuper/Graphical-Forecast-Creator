@@ -1,5 +1,43 @@
 [
   {
+    "version": "2.2.0",
+    "label": "v2.2.0",
+    "date": "",
+    "title": "Steadier forecast edits, with clearer access.",
+    "summary": "Release preview. v2.2.0 will improve coastal outlook edits, cloud-save recovery, and keyboard and screen-reader access. Product usage counts remain opt-in.",
+    "sections": [
+      {
+        "title": "Coastal outlook editing",
+        "eyebrow": "Keep valid forecast geometry",
+        "body": "Edits along the shoreline will keep the valid land area when clipping leaves a tiny sliver, instead of failing or losing the last valid shape.",
+        "bullets": [],
+        "screenshots": []
+      },
+      {
+        "title": "Keyboard and screen-reader access",
+        "eyebrow": "Clear focus and announcements",
+        "body": "Forecast days and errors will have clearer screen-reader announcements. Keyboard focus will stay in open dialogs, return to the control that opened them, and remain visible on buttons.",
+        "bullets": [],
+        "screenshots": []
+      },
+      {
+        "title": "Cloud-save recovery",
+        "eyebrow": "Resume without extra reconnects",
+        "body": "Workspace autosave stays with the active forecast. When a tab wakes, Firestore sync will not reconnect unless it was paused while the tab was hidden.",
+        "bullets": [],
+        "screenshots": []
+      },
+      {
+        "title": "Usage data and maintenance",
+        "eyebrow": "Optional counts, safer releases",
+        "body": "If you opt in, GFC will count a short list of feature events: the first drawn shape, JPEG map exports, and mesoscale workspace opens. The release updates the analytics server's transitive dependencies to patched versions for critical and moderate security advisories, and aligns Sentry worker source maps with the final JavaScript build.",
+        "bullets": [],
+        "screenshots": []
+      }
+    ],
+    "improvements": []
+  },
+  {
     "version": "2",
     "label": "v2",
     "date": "",
