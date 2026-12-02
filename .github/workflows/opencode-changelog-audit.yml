@@ -198,7 +198,7 @@ jobs:
           OPENCODE_RESPONSE_FORMAT: json
           OPENCODE_TIMEOUT_MS: 900000
         working-directory: target-source
-        run: node "$GITHUB_WORKSPACE/scripts/run-opencode-maintenance.mjs"
+        run: node "$GITHUB_WORKSPACE/scripts/run-opencode-changelog-audit.mjs"
 
       - name: Validate and publish a changelog PR
         if: steps.context.outputs.run == 'true'

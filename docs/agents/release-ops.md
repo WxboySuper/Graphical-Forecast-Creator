@@ -37,6 +37,8 @@ Run the deploy workflow after the bindings and GitHub secrets are set. It runs `
 | `backport.yml` | `backport-2.x` label -> PR against `stable/2.x`; conflicts create a draft PR | PR number and optional line for manual runs |
 | `opencode-changelog-audit.yml` | Changelog vs code audit (weekly + release preflight; stateless, baseline = last release tag or `baseline_ref`) | `baseline_ref` bounds range |
 
+The changelog audit splits reviewable changed-file diffs into batches of at most 80 files and 90,000 diff characters. Every batch must complete; incomplete or inconclusive results block release. A single oversized file diff or more than 60 commits still fails closed for manual review. Keep the verified baseline intact rather than moving it past unaudited changes.
+
 Beta release notes list only the pull requests merged since the previous beta tag (`RELEASE_NOTES_MODE: prs`, previous beta found automatically or from `previous_tag`) and link to the full changelog. The stable release owns the corresponding major changelog.
 
 Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --ref main -f dry_run=false -f deploy_api=true`. Concurrency group `beta-release`. Beta cuts only bump `package.json`; `CHANGELOG.md` is not rewritten.

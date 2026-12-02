@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  chunkChangelogAuditDiffs,
+  combineChangelogAuditChunkResults,
+} from './opencode-changelog-audit-chunks.mjs';
+
+const entry = '- **Forecast export:** Preserve the selected outlook when exporting the current forecast.';
+
+test('chunks every file diff under both existing audit limits', () => {
+  const diffs = Array.from({ length: 112 }, (_, index) => ({
+    path: `src/file-${index}.ts`,
+    diff: `diff-${index}\n${'x'.repeat(index % 7 + 1)}`,
+  }));
+  const chunks = chunkChangelogAuditDiffs(diffs, { maxFiles: 40, maxDiffChars: 300 });
+  assert.ok(chunks.length > 1);
+  for (const chunk of chunks) {
+    assert.ok(chunk.files.length <= 40);
+    assert.ok(chunk.diffChars <= 300);
+    assert.equal(chunk.diff.length, chunk.diffChars);
+  }
+  assert.deepEqual(chunks.flatMap(({ files }) => files), diffs.map(({ path }) => path));
+  assert.equal(chunks.map(({ diff }) => diff).join(''), diffs.map(({ diff }) => diff).join(''));
+  assert.equal(chunks.reduce((total, chunk) => total + chunk.diffChars, 0), diffs.reduce((total, item) => total + item.diff.length, 0));
+});
+
+test('keeps an empty range auditable and refuses a single oversized diff', () => {
+  assert.deepEqual(chunkChangelogAuditDiffs([]), [{ files: [], diff: '', diffChars: 0 }]);
+  assert.throws(() => chunkChangelogAuditDiffs([{ path: 'large.txt', diff: '12345' }], { maxDiffChars: 4 }), /exceeds/);
+});
+
+test('combines current and same-section updates without duplicate entries', () => {
+  assert.deepEqual(combineChangelogAuditChunkResults([{ status: 'current' }, { status: 'current' }]), { status: 'current' });
+  assert.deepEqual(combineChangelogAuditChunkResults([
+    { status: 'current' },
+    { status: 'update', section: 'Fixed', entries: [entry] },
+    { status: 'update', section: 'Fixed', entries: [entry] },
+  ]), { status: 'update', section: 'Fixed', entries: [entry] });
+});
+
+test('fails closed for inconclusive chunks, mixed sections, or too many entries', () => {
+  assert.deepEqual(combineChangelogAuditChunkResults([{ status: 'current' }, { status: 'inconclusive' }]), { status: 'inconclusive' });
+  assert.deepEqual(combineChangelogAuditChunkResults([
+    { status: 'update', section: 'Fixed', entries: [entry] },
+    { status: 'update', section: 'Security', entries: [entry.replace('Forecast export', 'Security update')] },
+  ]), { status: 'inconclusive' });
+  assert.deepEqual(combineChangelogAuditChunkResults([
+    { status: 'update', section: 'Fixed', entries: [entry, ...Array.from({ length: 4 }, (_, index) => entry.replace('Forecast export', `Change ${index}`))] },
+  ]), { status: 'inconclusive' });
+});
