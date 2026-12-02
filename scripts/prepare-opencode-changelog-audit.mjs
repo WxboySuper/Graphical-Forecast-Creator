@@ -31,7 +31,14 @@ const fileDiffs = modelFiles.map((file) => ({
   path: file,
   diff: git(['diff', '--no-ext-diff', '--unified=2', base, head, '--', file]),
 }));
-const chunks = chunkChangelogAuditDiffs(fileDiffs);
+const chunkResult = chunkChangelogAuditDiffs(fileDiffs);
+if (!Array.isArray(chunkResult)) {
+  writeFileSync(promptPath, JSON.stringify({ version: 1, status: 'inconclusive', chunks: [] }), 'utf8');
+  process.stdout.write(`Changelog audit cannot safely cover this range (${chunkResult.reason}); marked inconclusive.\n`);
+  writeFileSync(process.env.GITHUB_OUTPUT, 'run=true\n', { flag: 'a' });
+  process.exit(0);
+}
+const chunks = chunkResult;
 
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
 const allChangedFiles = JSON.stringify(changedFiles);

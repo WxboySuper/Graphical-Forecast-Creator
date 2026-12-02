@@ -12,7 +12,7 @@ test('chunks every file diff under both existing audit limits', () => {
     path: `src/file-${index}.ts`,
     diff: `diff-${index}\n${'x'.repeat(index % 7 + 1)}`,
   }));
-  const chunks = chunkChangelogAuditDiffs(diffs, { maxFiles: 40, maxDiffChars: 300 });
+  const chunks = chunkChangelogAuditDiffs(diffs, { maxFiles: 40, maxDiffChars: 300, maxChunks: 10 });
   assert.ok(chunks.length > 1);
   for (const chunk of chunks) {
     assert.ok(chunk.files.length <= 40);
@@ -24,9 +24,22 @@ test('chunks every file diff under both existing audit limits', () => {
   assert.equal(chunks.reduce((total, chunk) => total + chunk.diffChars, 0), diffs.reduce((total, item) => total + item.diff.length, 0));
 });
 
-test('keeps an empty range auditable and refuses a single oversized diff', () => {
+test('keeps an empty range auditable and fails closed for oversized or excessive ranges', () => {
   assert.deepEqual(chunkChangelogAuditDiffs([]), [{ files: [], diff: '', diffChars: 0 }]);
-  assert.throws(() => chunkChangelogAuditDiffs([{ path: 'large.txt', diff: '12345' }], { maxDiffChars: 4 }), /exceeds/);
+  assert.deepEqual(
+    chunkChangelogAuditDiffs([{ path: 'large.txt', diff: '12345' }], { maxDiffChars: 4 }),
+    { status: 'inconclusive', reason: 'oversized-file-diff' },
+  );
+  assert.deepEqual(
+    chunkChangelogAuditDiffs([
+      { path: 'a', diff: '1' }, { path: 'b', diff: '2' }, { path: 'c', diff: '3' }, { path: 'd', diff: '4' },
+    ], { maxDiffChars: 1, maxChunks: 2 }),
+    { status: 'inconclusive', reason: 'too-many-chunks' },
+  );
+  assert.deepEqual(
+    chunkChangelogAuditDiffs(Array.from({ length: 3 }, (_, index) => ({ path: `file-${index}`, diff: 'x' })), { maxFiles: 1, maxChunks: 2 }),
+    { status: 'inconclusive', reason: 'too-many-files' },
+  );
 });
 
 test('combines current and same-section updates without duplicate entries', () => {
