@@ -16,5 +16,5 @@ const createSentryPlugins = () => [
 export default {
   plugins: [...createSentryPlugins(), sentryWorkerSourceMapDebugIdsPlugin()],
   worker: { plugins: () => createSentryPlugins() },
-  build: { sourcemap: 'hidden', minify: false },
+  build: { sourcemap: 'hidden', minify: true },
 };
