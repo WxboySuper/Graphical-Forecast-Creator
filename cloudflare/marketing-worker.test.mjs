@@ -5,6 +5,7 @@ import worker from './marketing-worker.mjs';
 import { marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
 
+/** Provides valid default bindings for marketing Worker tests. */
 const env = (overrides = {}) => ({
   CANONICAL_HOST: 'gfcweather.com', WWW_HOST: 'www.gfcweather.com', APP_ORIGIN: 'https://app.gfcweather.com', PRODUCTION_WORKER_SHARED_SECRET: 'shared-secret',
   ASSETS: { fetch: async () => new Response('site') }, ...overrides,
@@ -54,7 +55,7 @@ test('redirects www alias to apex while preserving path and query and clearing p
   assert.equal(response.headers.get('location'), 'https://gfcweather.com/pricing?q=1');
 });
 
-test('redirects www static marketing routes to apex before asset handling', async () => {
+test('redirects www static marketing routes to apex before asset handling', () => {
   let assetFetches = 0;
   const response = await worker.fetch(new Request('https://www.gfcweather.com/pricing?source=smoke'), env({
     ASSETS: { fetch: async () => { assetFetches += 1; return new Response('site'); } },
@@ -65,7 +66,7 @@ test('redirects www static marketing routes to apex before asset handling', asyn
 });
 
 test('forwards API method and body through service binding and strips spoofed trusted headers', async () => {
-  let forwarded;
+  let forwarded = null;
   const request = new Request('https://gfcweather.com/api/stripe/webhook?x=1', {
     method: 'POST', headers: { authorization: 'Bearer webhook-key', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7', 'x-gfc-worker-client-ip': '198.51.100.1', 'x-gfc-worker-secret': 'spoofed' }, body: '{"ok":true}',
   });
@@ -81,7 +82,7 @@ test('forwards API method and body through service binding and strips spoofed tr
 });
 
 test('strips URL credentials and hash when forwarding API requests', async () => {
-  let forwarded;
+  let forwarded = null;
   const request = new Request('https://gfcweather.com/api/health?q=1', { headers: { 'cf-connecting-ip': '203.0.113.7' } });
   Object.defineProperty(request, 'url', { value: 'https://user:secret@gfcweather.com/api/health?q=1#fragment' });
   await worker.fetch(request, env({ APP_WORKER: { fetch: async (req) => { forwarded = req; return new Response('ok'); } } }));
