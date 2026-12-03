@@ -11,17 +11,25 @@ test('routes every marketing request through the Worker before static asset hand
 });
 
 test('canonicalizes www marketing paths before static asset slash handling', async () => {
+  const forwarded = [];
   const env = {
     CANONICAL_HOST: 'gfcweather.com',
     WWW_HOST: 'www.gfcweather.com',
     APP_ORIGIN: 'https://app.gfcweather.com',
     PRODUCTION_WORKER_SHARED_SECRET: 'shared-secret',
+    APP_WORKER: { fetch: (request) => { forwarded.push(request.url); return Promise.resolve(new Response('app')); } },
     ASSETS: { fetch: () => new Response('site') },
   };
-  const routes = ['/pricing?source=smoke', '/updates/?source=smoke'];
-  await Promise.all(routes.map(async (path) => {
+  const routes = [
+    { path: '/pricing?source=smoke', location: 'https://gfcweather.com/pricing?source=smoke' },
+    { path: '/updates/?source=smoke', location: 'https://gfcweather.com/updates/?source=smoke' },
+    { path: '/forecast/?source=smoke', location: 'https://app.gfcweather.com/forecast/?source=smoke' },
+    { path: '/api/health?source=smoke', location: 'https://gfcweather.com/api/health?source=smoke' },
+  ];
+  await Promise.all(routes.map(async ({ path, location }) => {
     const response = await worker.fetch(new Request(`https://www.gfcweather.com${path}`), env);
     assert.equal(response.status, 308);
-    assert.equal(response.headers.get('location'), `https://gfcweather.com${path}`);
+    assert.equal(response.headers.get('location'), location);
   }));
+  assert.deepEqual(forwarded, []);
 });

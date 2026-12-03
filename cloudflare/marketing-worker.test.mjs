@@ -22,7 +22,9 @@ test('redirects legacy application routes on apex and www to app with 308 and qu
 });
 
 test('wrangler sends every marketing route through the Worker before asset handling', () => {
-  const configuration = JSON.parse(readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8'));
+  const source = readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8');
+  const json = source.replace(/\/\*[\s\S]*?\*\/|\n\s*\/\/.*$/gm, '');
+  const configuration = JSON.parse(json);
   assert.deepEqual(configuration.assets.run_worker_first, marketingWorkerFirstPaths());
   assert.deepEqual(configuration.assets.run_worker_first, ['/*']);
 });
