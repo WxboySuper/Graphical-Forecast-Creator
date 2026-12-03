@@ -50,7 +50,9 @@
         }
         removeNotice();
       });
-      expiryTimer = setTimeout(removeNotice, expiresAt - Date.now());
+      const expiryDelay = expiresAt - Date.now();
+      if (expiryDelay <= 0) removeNotice();
+      else if (expiryDelay < 2147483647) expiryTimer = setTimeout(removeNotice, expiryDelay);
     } else {
       removeNotice();
     }

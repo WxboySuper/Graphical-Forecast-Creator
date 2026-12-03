@@ -18,7 +18,7 @@ section{position:relative}
 .launch-notice{position:fixed;inset:0 0 auto;z-index:60;min-height:48px;display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 52px;background:#14547a;color:#fff;font-size:.92rem;line-height:1.35;text-align:center}
 .launch-notice[hidden]{display:none}
 .launch-notice a{color:#fff;font-weight:700;text-underline-offset:3px}
-.launch-notice button{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:transparent;color:#fff;font-size:1.35rem;line-height:1;cursor:pointer}
+.launch-notice button{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;padding:0;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:transparent;color:#fff;font-size:1.35rem;line-height:1;cursor:pointer}
 .launch-notice button:focus-visible,.launch-notice a:focus-visible{outline:3px solid #facc15;outline-offset:3px}
 .top.scrolled{background:rgba(8,21,34,.85);backdrop-filter:blur(14px);border-color:var(--line)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}
