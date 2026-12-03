@@ -55,7 +55,7 @@ test('redirects www alias to apex while preserving path and query and clearing p
   assert.equal(response.headers.get('location'), 'https://gfcweather.com/pricing?q=1');
 });
 
-test('redirects www static marketing routes to apex before asset handling', () => {
+test('redirects www static marketing routes to apex before asset handling', async () => {
   let assetFetches = 0;
   const response = await worker.fetch(new Request('https://www.gfcweather.com/pricing?source=smoke'), env({
     ASSETS: { fetch: async () => { assetFetches += 1; return new Response('site'); } },
