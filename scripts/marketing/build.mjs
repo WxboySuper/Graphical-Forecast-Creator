@@ -224,6 +224,7 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   globals.siteScript = globals.scripts.site ?? '';
   globals.themeScript = globals.scripts.theme ?? '';
   globals.announcementScript = globals.scripts.announcement ?? '';
+  if (!globals.siteScript || !globals.themeScript || !globals.announcementScript) throw new Error('marketing/src/scripts must contain site.js, theme.js, and announcement.js');
   if (existsSync(path.join(srcDir, 'assets'))) cpSync(path.join(srcDir, 'assets'), path.join(outDir, 'assets', 'img'), { recursive: true });
   if (existsSync(path.join(root, 'public', 'favicon.ico'))) cpSync(path.join(root, 'public', 'favicon.ico'), path.join(outDir, 'favicon.ico'));
   const partials = loadPartials(srcDir);

@@ -69,6 +69,7 @@ describe('page front matter safety', () => {
       writeFileSync(path.join(src, 'partials', 'layout.html'), '{{{ content }}}');
       writeFileSync(path.join(src, 'scripts', 'site.js'), '1');
       writeFileSync(path.join(src, 'scripts', 'theme.js'), '1');
+      writeFileSync(path.join(src, 'scripts', 'announcement.js'), '1');
       writeFileSync(path.join(src, 'pages', 'x.html'), ['---', ...frontMatter, '---', 'body'].join('\n'));
       for (const pkg of ['@fontsource-variable/bricolage-grotesque', '@fontsource/ibm-plex-mono', 'maplibre-gl']) {
         cpSync(path.join(ROOT, 'node_modules', pkg), path.join(root, 'node_modules', pkg), { recursive: true, dereference: true });
