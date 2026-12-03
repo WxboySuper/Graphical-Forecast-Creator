@@ -21,6 +21,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Discussion editor labels:** Screen readers now announce the Bold, Italic, and heading formatting controls as a group and identify the Forecast discussion textbox.
+- **Floating panel controls:** Collapse, expand, and close buttons announce their panel name and expanded state for screen-reader users.
+- **Toolbar navigation names:** Previous day, Next day, and cycle date controls announce their purpose, and forecast day buttons indicate the selected day and whether forecast data exists.
 - **Toast dismissal:** Notifications now provide a dismiss button and stay visible while keyboard focus is inside them.
 - **Cloud save recovery:** Workspace autosave stays with the active forecast. Returning to a visible tab no longer re-enables sync unless it was paused while hidden.
 - **Sentry source maps:** Upload source maps from the final production build output so release artifacts match the shipped JavaScript.
