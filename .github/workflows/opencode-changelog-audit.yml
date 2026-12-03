@@ -67,7 +67,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: read
@@ -196,9 +196,9 @@ jobs:
           OPENCODE_PROMPT_PATH: ${{ runner.temp }}/opencode-changelog-audit.md
           OPENCODE_OUTPUT_PATH: ${{ runner.temp }}/opencode-changelog-audit-output.json
           OPENCODE_RESPONSE_FORMAT: json
-          OPENCODE_TIMEOUT_MS: 900000
+          OPENCODE_TIMEOUT_MS: 1620000
         working-directory: target-source
-        run: node "$GITHUB_WORKSPACE/scripts/run-opencode-maintenance.mjs"
+        run: node "$GITHUB_WORKSPACE/scripts/run-opencode-changelog-audit.mjs"
 
       - name: Validate and publish a changelog PR
         if: steps.context.outputs.run == 'true'
