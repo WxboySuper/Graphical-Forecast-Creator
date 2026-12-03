@@ -29,7 +29,8 @@
       launchNotice.remove();
       root.style.removeProperty('--launch-notice-height');
     };
-    if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
+    const expiryDelay = expiresAt - Date.now();
+    if (Number.isFinite(expiresAt) && expiryDelay > 0 && !dismissed) {
       launchNotice.hidden = false;
       const positionNotice = () => {
         if (!launchNotice.isConnected) return;
@@ -50,9 +51,7 @@
         }
         removeNotice();
       });
-      const expiryDelay = expiresAt - Date.now();
-      if (expiryDelay <= 0) removeNotice();
-      else if (expiryDelay < 2147483647) expiryTimer = setTimeout(removeNotice, expiryDelay);
+      if (expiryDelay < 2147483647) expiryTimer = setTimeout(removeNotice, expiryDelay);
     } else {
       removeNotice();
     }
