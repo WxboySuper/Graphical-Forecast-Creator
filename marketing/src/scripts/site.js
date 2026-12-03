@@ -13,12 +13,14 @@
   if (launchNotice) {
     const expiresAt = Date.parse(launchNotice.dataset.expiresAt || '');
     const noticeId = launchNotice.dataset.noticeId || '';
-    const storageKey = `gfc-announcement:${noticeId}`;
+    const storageKey = noticeId ? `gfc-announcement:${noticeId}` : '';
     let dismissed = false;
     let resizeNotice = null;
     let noticeResizeObserver = null;
     let expiryTimer = null;
-    try { dismissed = localStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
+    if (storageKey) {
+      try { dismissed = localStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
+    }
 
     const removeNotice = () => {
       if (resizeNotice) removeEventListener('resize', resizeNotice);
@@ -40,10 +42,12 @@
         noticeResizeObserver = new ResizeObserver(positionNotice);
         noticeResizeObserver.observe(launchNotice);
       }
-      document.fonts?.ready.then(positionNotice);
+      document.fonts?.ready?.then(positionNotice)?.catch(() => undefined);
       addEventListener('resize', resizeNotice, { passive: true });
       document.getElementById('launchNoticeDismiss')?.addEventListener('click', () => {
-        try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
+        if (storageKey) {
+          try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
+        }
         removeNotice();
       });
       expiryTimer = setTimeout(removeNotice, expiresAt - Date.now());
