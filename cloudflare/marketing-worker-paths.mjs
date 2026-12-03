@@ -10,4 +10,4 @@ export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOr
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 
 /** Sends all marketing routes through canonical and legacy Worker routing before asset handling. */
-export const marketingWorkerFirstPaths = () => ['/*', ...LEGACY_PATHS.flatMap((prefix) => [prefix, `${prefix}/*`]), '/api', '/api/*'];
+export const marketingWorkerFirstPaths = () => ['/*'];

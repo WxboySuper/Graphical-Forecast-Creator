@@ -5,16 +5,10 @@
   "betaUrl": "https://beta.gfcweather.com",
   "contactEmail": "contact@gfcweather.com",
   "versionLabel": "v2",
+  "announcementScript": "/assets/h/announcement.a41f8b8ab0.js",
   "description": "Graphical Forecast Creator is a free forecast builder for weather people. Draw your own outlooks on the map, explain your reasoning, monitor the day, and verify how it held up.",
   "monthlyPrice": "$3",
   "annualPrice": "$30",
   "discordUrl": "https://discord.gg/SGk37rg8sz",
-  "repoUrl": "https://github.com/WxboySuper/Graphical-Forecast-Creator",
-  "announcement": {
-    "id": "gfc-v22-launch-dec-2026",
-    "message": "GFC 2.2 is live",
-    "linkUrl": "/updates/",
-    "linkLabel": "See what’s new",
-    "expiresAt": "2026-12-07T05:59:59Z"
-  }
+  "repoUrl": "https://github.com/WxboySuper/Graphical-Forecast-Creator"
 }
