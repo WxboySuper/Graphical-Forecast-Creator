@@ -5,14 +5,14 @@ const isHtmlResponse = (response, pathname) => {
   return pathname === '/';
 };
 
-const isHashedAsset = (pathname) => /[-.][a-z0-9_-]{8,}\.[^/]+$/i.test(pathname);
+const isVersionedAsset = (pathname) => /^\/assets\/h\/[^/]+\.[a-f0-9]{10}\.[^/]+$/i.test(pathname) || /^\/assets\/h\/maplibre-\d+\.\d+\.\d+\/[^/]+$/i.test(pathname);
 
 const setCachePolicy = (headers, response, pathname) => {
   if (isHtmlResponse(response, pathname)) {
     headers.set('Cache-Control', 'public, max-age=300');
     return;
   }
-  if (isHashedAsset(pathname)) headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  if (isVersionedAsset(pathname)) headers.set('Cache-Control', 'public, max-age=31536000, immutable');
 };
 
 // The pages use inline style attributes and a MapLibre hero map (blob workers, OpenFreeMap tiles); scripts stay same-origin only.

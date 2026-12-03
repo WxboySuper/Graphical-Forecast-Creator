@@ -132,9 +132,18 @@ test('serves the asset 404 and sets marketing security and cache headers', async
   assert.match(response.headers.get('content-security-policy'), /worker-src 'self' blob:/);
 });
 
-test('hashed assets receive immutable caching', async () => {
-  const response = await worker.fetch(new Request('https://gfcweather.com/assets/site-Abcdef012345.js'), env());
-  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+test('generated content-hashed and versioned MapLibre assets receive immutable caching', async () => {
+  for (const path of ['/assets/h/site.1234567890.css', '/assets/h/maplibre-6.18.0/maplibre-gl.css']) {
+    const response = await worker.fetch(new Request('https://gfcweather.com' + path), env());
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable', path);
+  }
+});
+
+test('ordinary screenshot filenames are not marked immutable', async () => {
+  for (const path of ['/assets/img/live/live-verification-desktop.png', '/assets/img/updates/v1.7/custom-products.png']) {
+    const response = await worker.fetch(new Request('https://gfcweather.com' + path), env());
+    assert.notEqual(response.headers.get('cache-control'), 'public, max-age=31536000, immutable', path);
+  }
 });
 
 test('marketing response handles null-body statuses and invalid status text', async () => {
