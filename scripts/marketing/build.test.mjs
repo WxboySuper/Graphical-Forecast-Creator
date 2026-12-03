@@ -43,6 +43,7 @@ describe('release data', () => {
       rmSync(root, { recursive: true, force: true });
     }
   };
+  /** Serializes a valid release entry merged with test overrides. */
   const release = (extra) => JSON.stringify([{ label: 'v9', title: 't', summary: 's', sections: [{ title: 'a', body: 'b' }], ...extra }]);
 
   it('escapes every release field so release data cannot inject markup', () => {
@@ -60,15 +61,17 @@ describe('release data', () => {
 });
 
 describe('page front matter safety', () => {
-  const build = (frontMatter) => {
+  /** Builds one isolated page with optional script omission for validation tests. */
+  const build = (frontMatter, missingScript) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'gfc-fm-'));
     try {
       const src = path.join(root, 'marketing', 'src');
       for (const dir of ['pages', 'partials', 'data', 'styles', 'scripts']) mkdirSync(path.join(src, dir), { recursive: true });
       writeFileSync(path.join(src, 'data', 'site.json'), JSON.stringify({ siteUrl: 'https://example.test', description: 'd' }));
       writeFileSync(path.join(src, 'partials', 'layout.html'), '{{{ content }}}');
-      writeFileSync(path.join(src, 'scripts', 'site.js'), '1');
-      writeFileSync(path.join(src, 'scripts', 'theme.js'), '1');
+      for (const name of ['site.js', 'theme.js', 'announcement.js']) {
+        if (name !== missingScript) writeFileSync(path.join(src, 'scripts', name), '1');
+      }
       writeFileSync(path.join(src, 'pages', 'x.html'), ['---', ...frontMatter, '---', 'body'].join('\n'));
       for (const pkg of ['@fontsource-variable/bricolage-grotesque', '@fontsource/ibm-plex-mono', 'maplibre-gl']) {
         cpSync(path.join(ROOT, 'node_modules', pkg), path.join(root, 'node_modules', pkg), { recursive: true, dereference: true });
@@ -83,6 +86,10 @@ describe('page front matter safety', () => {
     assert.throws(() => build(['title: x', 'path: /../evil']), /without ".." segments/);
     assert.throws(() => build(['title: x', 'path: /ok', 'output: ../../evil.html']), /output must be a relative path/);
     assert.throws(() => build(['title: x', 'path: /ok', 'markdown: ../secret.md']), /markdown must be a relative path/);
+  });
+
+  it('fails when a required shared script is missing', () => {
+    assert.throws(() => build(['title: x', 'path: /x'], 'announcement.js'), /must contain site.js, theme.js, and announcement.js/);
   });
 });
 
@@ -114,8 +121,8 @@ describe('build safety', () => {
 });
 
 describe('marketing site build', () => {
-  let outDir;
-  let routes;
+  let outDir = '';
+  let routes = [];
 
   before(() => {
     outDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
@@ -124,6 +131,7 @@ describe('marketing site build', () => {
 
   after(() => rmSync(outDir, { recursive: true, force: true }));
 
+  /** Reads one generated page from the marketing build output. */
   const read = (file) => readFileSync(path.join(outDir, file), 'utf8');
 
   it('renders every expected page to a clean-URL index file', () => {

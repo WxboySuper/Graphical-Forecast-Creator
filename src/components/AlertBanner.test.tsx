@@ -24,6 +24,7 @@ describe('AlertBanner', () => {
   beforeEach(() => {
     jest.useRealTimers();
     jest.clearAllMocks();
+    window.localStorage.clear();
     global.fetch = jest.fn();
   });
 
@@ -168,6 +169,7 @@ describe('AlertBanner', () => {
   test('can be dismissed', async () => {
     mockBannerFetch({
       enabled: true,
+      id: 'gfc-v22-launch-dec-2026',
       message: 'Dismiss me',
       type: 'error',
       dismissible: true,
@@ -178,6 +180,23 @@ describe('AlertBanner', () => {
     expect(await screen.findByText('Dismiss me')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Dismiss alert'));
     expect(screen.queryByText('Dismiss me')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('gfc-banner-dismissed:gfc-v22-launch-dec-2026')).toBe('1');
+  });
+
+  test('a dismissal for the expired Cyber Week banner does not hide the new release banner', async () => {
+    window.localStorage.setItem('gfc-banner-dismissed:cyber-week-2026', '1');
+    mockBannerFetch({
+      enabled: true,
+      id: 'gfc-v22-launch-dec-2026',
+      message: 'GFC 2.2 is live',
+      type: 'info',
+      dismissible: true,
+      expiresAt: '2099-01-01T00:00:00Z',
+    });
+
+    renderBanner();
+
+    expect(await screen.findByText('GFC 2.2 is live')).toBeInTheDocument();
   });
 
   test('does not render unsafe javascript banner links', async () => {

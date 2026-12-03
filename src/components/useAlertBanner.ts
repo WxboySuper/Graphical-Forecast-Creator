@@ -27,8 +27,15 @@ export function useAlertBanner(configPath: string) {
       })
       .then((data: unknown) => {
         if (!active) return;
-        setConfig(normalizeAlertBannerConfig(data));
-        setDismissed(false);
+        const nextConfig = normalizeAlertBannerConfig(data);
+        setConfig(nextConfig);
+        let wasDismissed = false;
+        if (nextConfig.id) {
+          try {
+            wasDismissed = window.localStorage.getItem(`gfc-banner-dismissed:${nextConfig.id}`) === '1';
+          } catch { /* storage unavailable */ }
+        }
+        setDismissed(wasDismissed);
       })
       .catch(() => {
         if (!active) return;
@@ -40,5 +47,15 @@ export function useAlertBanner(configPath: string) {
     };
   }, [configPath]);
 
-  return { config, dismissed, dismiss: () => setDismissed(true) };
+  /** Dismisses this banner and remembers the choice for its unique ID. */
+  const dismiss = () => {
+    if (config.id) {
+      try {
+        window.localStorage.setItem(`gfc-banner-dismissed:${config.id}`, '1');
+      } catch { /* storage unavailable */ }
+    }
+    setDismissed(true);
+  };
+
+  return { config, dismissed, dismiss };
 }
