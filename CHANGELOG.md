@@ -13,6 +13,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+<!-- Add stable-line changes here. -->
+
+## v2.2.0
+
 #### Dependencies
 
 - **Cross-spawn security update:** Updates the transitive cross-spawn dependency to 7.1.2 to resolve a security advisory in build tooling with no change to app behavior.
