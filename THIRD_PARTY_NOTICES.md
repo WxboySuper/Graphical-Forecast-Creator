@@ -72,6 +72,7 @@ to each.
 - **redux** ^5.0.1 (root (pnpm)) — MIT — allowed
 - **tailwind-merge** ^3.7.1 (root (pnpm)) — MIT — allowed
 - **tailwindcss** ^4.3.5 (root (pnpm)) — MIT — allowed
+- **terser** ^5.51.3 (root (pnpm)) — BSD-2-Clause — allowed
 - **typescript** npm:@typescript/typescript6@^6.0.2 (root (pnpm)) — Apache-2.0 — allowed
 - **typescript-eslint** ^8.74.0 (root (pnpm)) — MIT — allowed
 - **uuid** ^14.0.3 (root (pnpm)) — MIT — allowed
