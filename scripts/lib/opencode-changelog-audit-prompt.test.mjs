@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChangelogAuditPrompt, productionReachabilityEvidencePolicy } from './opencode-changelog-audit-prompt.mjs';
+import { createChangelogAuditPrompt, createReachabilityEvidencePolicy } from './opencode-changelog-audit-prompt.mjs';
 
 test('audit prompt distinguishes unreachable components from reachable user-facing changes', () => {
   const unregisteredComponentDiff = 'diff --git a/src/components/UnregisteredPanel.tsx b/src/components/UnregisteredPanel.tsx\n+export const UnregisteredPanel = () => <button aria-label="Expand panel" />;';
@@ -26,7 +26,8 @@ test('audit prompt distinguishes unreachable components from reachable user-faci
   assert.ok(prompt.includes('Current changelog:\nExisting changelog entry.'));
 });
 
-test('production-reachability policy is specific to the shipped stable product boundary', () => {
-  assert.match(productionReachabilityEvidencePolicy, /shipped stable product from an application entry point/);
-  assert.match(productionReachabilityEvidencePolicy, /feature-flag guards as configured for this release/);
+test('reachability policy follows the target release channel', () => {
+  assert.match(createReachabilityEvidencePolicy('stable/2.x'), /target stable release from an application entry point/);
+  assert.match(createReachabilityEvidencePolicy('main'), /target beta release from an application entry point/);
+  assert.match(createReachabilityEvidencePolicy('stable/2.x'), /feature-flag guards as configured for this release/);
 });
