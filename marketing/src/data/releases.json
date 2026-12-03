@@ -16,7 +16,7 @@
       {
         "title": "Keyboard and screen-reader access",
         "eyebrow": "Clear focus and announcements",
-        "body": "Forecast days and errors will have clearer screen-reader announcements. Keyboard focus will stay in open dialogs, return to the control that opened them, and remain visible on buttons. Toast notifications will include a dismiss button and stay visible while keyboard focus is inside them.",
+        "body": "Forecast-day buttons and errors will have clearer screen-reader announcements, including which day is selected and whether forecast data is available. Discussion formatting and cycle-date controls will be clearly labeled. Keyboard focus will stay in open dialogs, return to the control that opened them, and remain visible on buttons. Toast notifications will include a dismiss button and stay visible while keyboard focus is inside them.",
         "bullets": [],
         "screenshots": []
       },
