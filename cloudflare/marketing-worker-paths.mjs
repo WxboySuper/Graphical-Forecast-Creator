@@ -6,4 +6,6 @@ export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOr
 
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 
-export const marketingWorkerFirstPaths = () => LEGACY_PATHS.flatMap((prefix) => [prefix, `${prefix}/*`]).concat(['/api', '/api/*']);
+// Static Assets can emit redirects before the Worker for files with a
+// trailing-slash counterpart. Canonical host and legacy routing must run first.
+export const marketingWorkerFirstPaths = () => ['/*'];

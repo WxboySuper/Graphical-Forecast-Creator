@@ -8,6 +8,28 @@
     }).catch(() => undefined);
   } catch { /* telemetry must not affect the page */ }
   const root = document.documentElement;
+  const launchBanner = document.getElementById('launchBanner');
+  if (launchBanner) {
+    const id = launchBanner.dataset.id;
+    const expiresAt = Date.parse(launchBanner.dataset.expires || '');
+    let dismissed = false;
+    const updateBannerOffset = () => root.style.setProperty('--launch-banner-height', `${launchBanner.hidden ? 0 : launchBanner.offsetHeight}px`);
+    try { dismissed = localStorage.getItem(`gfc-banner-dismissed:${id}`) === '1'; } catch { /* storage unavailable */ }
+    if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
+      launchBanner.hidden = false;
+      updateBannerOffset();
+      if ('ResizeObserver' in window) new ResizeObserver(updateBannerOffset).observe(launchBanner);
+      window.setTimeout(() => {
+        launchBanner.hidden = true;
+        updateBannerOffset();
+      }, Math.min(2_147_483_647, Math.max(0, expiresAt - Date.now())));
+    }
+    launchBanner.querySelector('button')?.addEventListener('click', () => {
+      launchBanner.hidden = true;
+      updateBannerOffset();
+      try { localStorage.setItem(`gfc-banner-dismissed:${id}`, '1'); } catch { /* storage unavailable */ }
+    });
+  }
   root.classList.add('site-ready');
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const themeButton = document.getElementById('themeBtn');
