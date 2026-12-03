@@ -8,44 +8,6 @@
     }).catch(() => undefined);
   } catch { /* telemetry must not affect the page */ }
   const root = document.documentElement;
-  const launchBanner = document.getElementById('launchBanner');
-  if (launchBanner?.dataset.id) {
-    const id = launchBanner.dataset.id;
-    const expiresAt = Date.parse(launchBanner.dataset.expires || '');
-    let dismissed = false;
-    /** Keeps the shared header clear of the visible announcement. */
-    const updateBannerOffset = () => root.style.setProperty('--launch-banner-height', `${launchBanner.hidden ? 0 : launchBanner.offsetHeight}px`);
-    let expiryTimeout = null;
-    try { dismissed = localStorage.getItem(`gfc-banner-dismissed:${id}`) === '1'; } catch { /* storage unavailable */ }
-    const observer = 'ResizeObserver' in window ? new ResizeObserver(updateBannerOffset) : null;
-    /** Hides the notice and releases its resize and expiry listeners. */
-    const hideBanner = () => {
-      if (launchBanner.hidden) return;
-      launchBanner.hidden = true;
-      updateBannerOffset();
-      observer?.disconnect();
-      if (expiryTimeout) window.clearTimeout(expiryTimeout);
-    };
-    /** Re-arms long expiry delays until the configured timestamp is reached. */
-    const scheduleExpiry = () => {
-      const remaining = expiresAt - Date.now();
-      if (remaining <= 0) {
-        hideBanner();
-        return;
-      }
-      expiryTimeout = window.setTimeout(scheduleExpiry, Math.min(2_147_483_647, remaining));
-    };
-    if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
-      launchBanner.hidden = false;
-      updateBannerOffset();
-      observer?.observe(launchBanner);
-      scheduleExpiry();
-    }
-    launchBanner.querySelector('button')?.addEventListener('click', () => {
-      hideBanner();
-      try { localStorage.setItem(`gfc-banner-dismissed:${id}`, '1'); } catch { /* storage unavailable */ }
-    });
-  }
   root.classList.add('site-ready');
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const themeButton = document.getElementById('themeBtn');

@@ -194,18 +194,6 @@ const assertUniqueOutputs = (records) => {
   }
 };
 
-/** Supplies empty announcement values when a site config has no active notice. */
-const announcementGlobals = (site) => {
-  const announcement = site.announcement ?? {};
-  return {
-    announcementId: announcement.id ?? '',
-    announcementMessage: announcement.message ?? '',
-    announcementLinkUrl: announcement.linkUrl ?? '',
-    announcementLinkLabel: announcement.linkLabel ?? '',
-    announcementExpiresAt: announcement.expiresAt ?? '',
-  };
-};
-
 /** Builds the marketing site into outDir and returns the rendered page routes. */
 export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', 'dist') } = {}) => {
   const srcDir = path.join(root, 'marketing', 'src');
@@ -216,7 +204,6 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   const fontUrls = emitFonts(outDir, root);
   const globals = {
     ...site,
-    ...announcementGlobals(site),
     defaultDescription: site.description,
     cssHref: emitStyles(outDir, srcDir, fontUrls),
     scripts: emitScripts(outDir, srcDir),

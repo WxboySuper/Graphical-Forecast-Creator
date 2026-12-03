@@ -145,18 +145,6 @@ describe('marketing site build', () => {
     }
   });
 
-  it('renders the timed, dismissible release notice through the shared layout', () => {
-    for (const route of routes) {
-      const file = route === '/404' ? '404.html' : route === '/' ? 'index.html' : `${route.slice(1)}/index.html`;
-      const html = read(file);
-      assert.match(html, /data-id="gfc-v22-launch-dec-2026"/);
-      assert.match(html, /data-expires="2026-12-07T05:59:59Z"/);
-      assert.match(html, /GFC 2\.2 is live/);
-      assert.ok(html.includes('href="/updates/">See what’s new</a>'));
-      assert.match(html, /aria-label="Dismiss announcement"/);
-    }
-  });
-
   it('keeps the flat version label and the contact address in shared content', () => {
     assert.match(read('contact/index.html'), /contact@gfcweather\.com/);
     assert.match(read('updates/index.html'), /A bigger forecast desk\./);
