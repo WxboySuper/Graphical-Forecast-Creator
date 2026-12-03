@@ -419,4 +419,5 @@ footer .links{display:flex;flex-wrap:wrap;gap:14px 26px;justify-content:center}f
  .bento{grid-template-columns:1fr}.t-a,.t-b,.t-f{grid-column:auto}
  .hero .heroapp{margin:36px -18px 0}.hero .appbox,.stage .appbox{border-radius:12px}
 }
+.launch-notice:not([hidden])~main .page{padding-top:calc(96px + var(--launch-notice-height,0px))}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.js .reveal{opacity:1;transform:none}}
