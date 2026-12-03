@@ -43,6 +43,7 @@ describe('release data', () => {
       rmSync(root, { recursive: true, force: true });
     }
   };
+  /** Serializes a valid release entry merged with test overrides. */
   const release = (extra) => JSON.stringify([{ label: 'v9', title: 't', summary: 's', sections: [{ title: 'a', body: 'b' }], ...extra }]);
 
   it('escapes every release field so release data cannot inject markup', () => {
@@ -60,6 +61,7 @@ describe('release data', () => {
 });
 
 describe('page front matter safety', () => {
+  /** Builds one isolated page with optional script omission for validation tests. */
   const build = (frontMatter, missingScript) => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'gfc-fm-'));
     try {
@@ -119,8 +121,8 @@ describe('build safety', () => {
 });
 
 describe('marketing site build', () => {
-  let outDir;
-  let routes;
+  let outDir = '';
+  let routes = [];
 
   before(() => {
     outDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
@@ -129,6 +131,7 @@ describe('marketing site build', () => {
 
   after(() => rmSync(outDir, { recursive: true, force: true }));
 
+  /** Reads one generated page from the marketing build output. */
   const read = (file) => readFileSync(path.join(outDir, file), 'utf8');
 
   it('renders every expected page to a clean-URL index file', () => {
