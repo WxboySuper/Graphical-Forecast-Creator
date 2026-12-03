@@ -15,7 +15,7 @@
     let dismissed = false;
     /** Keeps the shared header clear of the visible announcement. */
     const updateBannerOffset = () => root.style.setProperty('--launch-banner-height', `${launchBanner.hidden ? 0 : launchBanner.offsetHeight}px`);
-    let expiryTimeout;
+    let expiryTimeout = null;
     try { dismissed = localStorage.getItem(`gfc-banner-dismissed:${id}`) === '1'; } catch { /* storage unavailable */ }
     const observer = 'ResizeObserver' in window ? new ResizeObserver(updateBannerOffset) : null;
     /** Hides the notice and releases its resize and expiry listeners. */
