@@ -6,4 +6,4 @@ export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOr
 
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 
-export const marketingWorkerFirstPaths = () => LEGACY_PATHS.flatMap((prefix) => [prefix, `${prefix}/*`]).concat(['/api', '/api/*']);
+export const marketingWorkerFirstPaths = () => ['/*'];
