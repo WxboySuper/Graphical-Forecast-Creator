@@ -191,7 +191,7 @@ describe('AlertBanner', () => {
       message: 'GFC 2.2 is live',
       type: 'info',
       dismissible: true,
-      expiresAt: '2026-12-07T05:59:59Z',
+      expiresAt: '2099-01-01T00:00:00Z',
     });
 
     renderBanner();

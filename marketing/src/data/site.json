@@ -5,7 +5,6 @@
   "betaUrl": "https://beta.gfcweather.com",
   "contactEmail": "contact@gfcweather.com",
   "versionLabel": "v2",
-  "announcementScript": "/assets/h/announcement.a41f8b8ab0.js",
   "description": "Graphical Forecast Creator is a free forecast builder for weather people. Draw your own outlooks on the map, explain your reasoning, monitor the day, and verify how it held up.",
   "monthlyPrice": "$3",
   "annualPrice": "$30",
