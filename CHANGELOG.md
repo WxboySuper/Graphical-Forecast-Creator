@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Toast dismissal:** Notifications now provide a dismiss button and stay visible while keyboard focus is inside them.
 - **Cloud save recovery:** Workspace autosave stays with the active forecast. Returning to a visible tab no longer re-enables sync unless it was paused while hidden.
 - **Sentry source maps:** Upload source maps from the final production build output so release artifacts match the shipped JavaScript.
 - **Coastal outlook trimming:** Editing an outlook along the shoreline keeps the valid land area instead of failing when land-mask clipping leaves a tiny sliver.
