@@ -12,14 +12,15 @@ const env = (overrides = {}) => ({
   ASSETS: { fetch: () => Promise.resolve(new Response('site')) }, ...overrides,
 });
 
-test('redirects legacy application routes on apex and www to app with 308 and query', () => {
+test('redirects legacy application routes on apex and www to app with 308 and query', async () => {
   const hosts = ['gfcweather.com', 'www.gfcweather.com'];
   const paths = ['/forecast', '/forecast/x', '/discussion', '/discussion/x', '/monitor', '/monitor/foo', '/verification', '/verification/report', '/cloud', '/cloud/settings', '/account', '/account/settings', '/admin', '/admin/users', '/beta', '/beta/enroll', '/beta-access', '/beta-access/x'];
   const routes = hosts.flatMap((host) => paths.map((path) => ({ host, path })));
-  return Promise.all(routes.map(({ host, path }) => worker.fetch(new Request(`https://${host}${path}?from=old`), env()).then((response) => {
+  await Promise.all(routes.map(async ({ host, path }) => {
+    const response = await worker.fetch(new Request(`https://${host}${path}?from=old`), env());
     assert.equal(response.status, 308, `${host}${path}`);
     assert.equal(response.headers.get('location'), `https://app.gfcweather.com${path}?from=old`);
-  })));
+  }));
 });
 
 test('wrangler sends every marketing route through the Worker before asset handling', () => {
@@ -28,10 +29,11 @@ test('wrangler sends every marketing route through the Worker before asset handl
   assert.deepEqual(configuration.assets.run_worker_first, ['/*']);
 });
 
-test('does not redirect marketing pricing or updates paths', () => {
-  return Promise.all(['/pricing', '/updates'].map((path) => worker.fetch(new Request(`https://gfcweather.com${path}`), env()).then((response) => response.text()).then((body) => {
-    assert.equal(body, 'site');
-  })));
+test('does not redirect marketing pricing or updates paths', async () => {
+  await Promise.all(['/pricing', '/updates'].map(async (path) => {
+    const response = await worker.fetch(new Request(`https://gfcweather.com${path}`), env());
+    assert.equal(await response.text(), 'site');
+  }));
 });
 
 test('returns a no-store 503 when the assets binding rejects', () => {
