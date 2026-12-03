@@ -17,30 +17,36 @@
     let dismissed = false;
     let resizeNotice = null;
     let noticeResizeObserver = null;
+    let expiryTimer = null;
     try { dismissed = localStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
 
     const removeNotice = () => {
       if (resizeNotice) removeEventListener('resize', resizeNotice);
       noticeResizeObserver?.disconnect();
+      if (expiryTimer) clearTimeout(expiryTimer);
       launchNotice.remove();
       root.style.removeProperty('--launch-notice-height');
     };
     if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
       launchNotice.hidden = false;
       const positionNotice = () => {
+        if (!launchNotice.isConnected) return;
         const height = `${Math.ceil(launchNotice.getBoundingClientRect().height)}px`;
         root.style.setProperty('--launch-notice-height', height);
       };
       resizeNotice = positionNotice;
       positionNotice();
-      noticeResizeObserver = new ResizeObserver(positionNotice);
-      noticeResizeObserver.observe(launchNotice);
+      if (typeof ResizeObserver === 'function') {
+        noticeResizeObserver = new ResizeObserver(positionNotice);
+        noticeResizeObserver.observe(launchNotice);
+      }
+      document.fonts?.ready.then(positionNotice);
       addEventListener('resize', resizeNotice, { passive: true });
       document.getElementById('launchNoticeDismiss')?.addEventListener('click', () => {
         try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
         removeNotice();
       });
-      setTimeout(removeNotice, expiresAt - Date.now());
+      expiryTimer = setTimeout(removeNotice, expiresAt - Date.now());
     } else {
       removeNotice();
     }
