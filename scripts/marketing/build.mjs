@@ -30,10 +30,13 @@ const fontFaceCss = (urls) => [
   `@font-face{font-family:"IBM Plex Mono";src:url(${urls.plex600}) format("woff2");font-weight:600;font-display:swap}`,
 ].join('\n');
 
+/** Returns a short SHA-256 fingerprint for asset content. */
 const hashOf = (content) => createHash('sha256').update(content).digest('hex').slice(0, 10);
 
+/** Reads a UTF-8 file beneath the supplied path parts. */
 const readText = (...parts) => readFileSync(path.join(...parts), 'utf8');
 
+/** Lists matching files in stable order, or an empty list when the directory is absent. */
 const listFiles = (dir, extension) =>
   existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(extension)).sort() : [];
 
@@ -56,11 +59,13 @@ const emitFonts = (outDir, root) => {
   return urls;
 };
 
+/** Combines the site styles and font rules into one fingerprinted stylesheet. */
 const emitStyles = (outDir, srcDir, fontUrls) => {
   const css = [fontFaceCss(fontUrls), ...listFiles(path.join(srcDir, 'styles'), '.css').map((name) => readText(srcDir, 'styles', name))].join('\n');
   return emitHashed(outDir, 'site', '.css', css);
 };
 
+/** Copies and fingerprints each marketing page script. */
 const emitScripts = (outDir, srcDir) => {
   const urls = {};
   for (const name of listFiles(path.join(srcDir, 'scripts'), '.js')) {
@@ -85,6 +90,7 @@ const emitMaplibre = (outDir, root) => {
   return { maplibreModule: `${base}/maplibre-gl.mjs`, maplibreCss: `${base}/maplibre-gl.css` };
 };
 
+/** Loads shared HTML partials by their filename without the extension. */
 const loadPartials = (srcDir) => {
   const partials = {};
   for (const name of listFiles(path.join(srcDir, 'partials'), '.html')) {
@@ -99,6 +105,7 @@ const renderLegal = (meta, root) => (meta.markdown ? marked.parse(readText(root,
 /** Public URL form of a route: pages are served as folders, so non-root routes end with a slash. */
 const publicPath = (routePath) => (routePath === '/' || routePath.endsWith('/') ? routePath : `${routePath}/`);
 
+/** Maps a public route to its generated HTML file. */
 const pageOutputPath = (routePath) => {
   if (routePath === '/') return 'index.html';
   if (routePath === '/404') return '404.html';
@@ -117,10 +124,13 @@ const pageAssetTags = (meta, globals) => {
   };
 };
 
+/** Detects path segments that would escape their intended folder. */
 const hasParentSegment = (value) => value.split(/[\\/]/).includes('..');
 
+/** Checks that a route is absolute and stays within the site path space. */
 const isSafeRoute = (value) => value.startsWith('/') && !hasParentSegment(value);
 
+/** Checks that a file reference is relative and stays within its intended folder. */
 const isSafeRelative = (value) => !path.isAbsolute(value) && !hasParentSegment(value);
 
 /** Rejects front matter that could read or write outside the repository or the output folder. */
@@ -156,6 +166,7 @@ const renderPage = ({ file, srcDir, root, partials, globals }) => {
   return { outputPath, html, route: meta.path, indexed: meta.noindex !== 'true' };
 };
 
+/** Builds the sitemap from indexable page records. */
 const sitemapXml = (siteUrl, records) => {
   const urls = records
     .filter((record) => record.indexed)
@@ -164,6 +175,7 @@ const sitemapXml = (siteUrl, records) => {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 };
 
+/** Returns whether child is a strict descendant of parent. */
 const containsPath = (parent, child) => {
   const relative = path.relative(parent, child);
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
