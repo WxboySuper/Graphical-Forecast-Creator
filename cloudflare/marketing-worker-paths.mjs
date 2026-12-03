@@ -4,6 +4,7 @@ export const isPathOrSubpath = (pathname, prefix) => pathname === prefix || path
 
 export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOrSubpath(pathname, prefix));
 
+/** Identifies requests that must be proxied to the app API. */
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 
 // Static Assets can emit redirects before the Worker for files with a

@@ -13,7 +13,7 @@
   "announcement": {
     "id": "gfc-v22-launch-dec-2026",
     "message": "GFC 2.2 is live",
-    "linkUrl": "https://gfcweather.com/updates/",
+    "linkUrl": "/updates/",
     "linkLabel": "See what’s new",
     "expiresAt": "2026-12-07T05:59:59Z"
   }

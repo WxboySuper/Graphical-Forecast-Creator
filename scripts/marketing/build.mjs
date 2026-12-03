@@ -204,11 +204,11 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   const fontUrls = emitFonts(outDir, root);
   const globals = {
     ...site,
-    announcementId: site.announcement.id,
-    announcementMessage: site.announcement.message,
-    announcementLinkUrl: site.announcement.linkUrl,
-    announcementLinkLabel: site.announcement.linkLabel,
-    announcementExpiresAt: site.announcement.expiresAt,
+    announcementId: site.announcement?.id ?? '',
+    announcementMessage: site.announcement?.message ?? '',
+    announcementLinkUrl: site.announcement?.linkUrl ?? '',
+    announcementLinkLabel: site.announcement?.linkLabel ?? '',
+    announcementExpiresAt: site.announcement?.expiresAt ?? '',
     defaultDescription: site.description,
     cssHref: emitStyles(outDir, srcDir, fontUrls),
     scripts: emitScripts(outDir, srcDir),

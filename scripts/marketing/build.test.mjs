@@ -152,7 +152,7 @@ describe('marketing site build', () => {
       assert.match(html, /data-id="gfc-v22-launch-dec-2026"/);
       assert.match(html, /data-expires="2026-12-07T05:59:59Z"/);
       assert.match(html, /GFC 2\.2 is live/);
-      assert.ok(html.includes('href="https://gfcweather.com/updates/">See what’s new</a>'));
+      assert.ok(html.includes('href="/updates/">See what’s new</a>'));
       assert.match(html, /aria-label="Dismiss announcement"/);
     }
   });

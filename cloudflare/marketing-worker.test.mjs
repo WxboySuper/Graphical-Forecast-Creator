@@ -65,7 +65,7 @@ test('www marketing pages reach the Worker before asset slash handling', async (
 });
 
 test('forwards API method and body through service binding and strips spoofed trusted headers', async () => {
-  let forwarded;
+  let forwarded = null;
   const request = new Request('https://gfcweather.com/api/stripe/webhook?x=1', {
     method: 'POST', headers: { authorization: 'Bearer webhook-key', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7', 'x-gfc-worker-client-ip': '198.51.100.1', 'x-gfc-worker-secret': 'spoofed' }, body: '{"ok":true}',
   });

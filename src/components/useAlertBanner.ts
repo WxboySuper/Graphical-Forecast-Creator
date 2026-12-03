@@ -47,6 +47,7 @@ export function useAlertBanner(configPath: string) {
     };
   }, [configPath]);
 
+  /** Dismisses this banner and remembers the choice for its unique ID. */
   const dismiss = () => {
     if (config.id) {
       try {
