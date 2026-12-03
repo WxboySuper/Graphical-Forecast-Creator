@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Floating panel controls:** Expand, collapse, and close buttons now expose accessible names and expanded state for screen-reader users.
 - **Screen-reader controls:** Discussion formatting and cycle-date controls are clearly labeled; forecast-day controls announce which day is selected and whether forecast data is available.
 - **Toast dismissal:** Notifications now provide a dismiss button and stay visible while keyboard focus is inside them.
 - **Cloud save recovery:** Workspace autosave stays with the active forecast. Returning to a visible tab no longer re-enables sync unless it was paused while hidden.
