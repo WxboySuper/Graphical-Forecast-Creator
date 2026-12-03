@@ -9,6 +9,40 @@
   } catch { /* telemetry must not affect the page */ }
   const root = document.documentElement;
   root.classList.add('site-ready');
+  const launchNotice = document.getElementById('launchNotice');
+  if (launchNotice) {
+    const expiresAt = Date.parse(launchNotice.dataset.expiresAt || '');
+    const noticeId = launchNotice.dataset.noticeId || '';
+    const storageKey = `gfc-announcement:${noticeId}`;
+    let dismissed = false;
+    let resizeNotice = null;
+    try { dismissed = localStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
+
+    const removeNotice = () => {
+      if (resizeNotice) removeEventListener('resize', resizeNotice);
+      launchNotice.remove();
+      root.style.removeProperty('--launch-notice-height');
+      document.querySelector('main')?.style.removeProperty('padding-top');
+    };
+    if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
+      launchNotice.hidden = false;
+      const positionNotice = () => {
+        const height = `${Math.ceil(launchNotice.getBoundingClientRect().height)}px`;
+        root.style.setProperty('--launch-notice-height', height);
+        document.querySelector('main')?.style.setProperty('padding-top', height);
+      };
+      resizeNotice = positionNotice;
+      positionNotice();
+      addEventListener('resize', resizeNotice, { passive: true });
+      document.getElementById('launchNoticeDismiss')?.addEventListener('click', () => {
+        try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
+        removeNotice();
+      });
+      setTimeout(removeNotice, expiresAt - Date.now());
+    } else {
+      removeNotice();
+    }
+  }
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const themeButton = document.getElementById('themeBtn');
   const label = () => themeButton && themeButton.setAttribute('aria-label', root.dataset.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
