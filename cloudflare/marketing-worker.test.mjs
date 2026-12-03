@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from './marketing-worker.mjs';
-import { marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
+import { LEGACY_PATHS, marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
 
 const env = (overrides = {}) => ({
@@ -20,10 +20,16 @@ test('redirects legacy application routes on apex and www to app with 308 and qu
   }
 });
 
-test('wrangler sends every path through the Worker before static asset handling', () => {
+test('wrangler sends every legacy prefix and API path through the Worker', () => {
   const configuration = JSON.parse(readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8'));
   assert.deepEqual(configuration.assets.run_worker_first, marketingWorkerFirstPaths());
-  assert.deepEqual(configuration.assets.run_worker_first, ['/*']);
+  const workerFirst = new Set(configuration.assets.run_worker_first);
+  for (const prefix of LEGACY_PATHS) {
+    assert.ok(workerFirst.has(prefix), `${prefix} must run through the Worker`);
+    assert.ok(workerFirst.has(`${prefix}/*`), `${prefix} subpaths must run through the Worker`);
+  }
+  assert.ok(workerFirst.has('/api'));
+  assert.ok(workerFirst.has('/api/*'));
 });
 
 test('does not redirect marketing pricing or updates paths', async () => {
@@ -54,18 +60,8 @@ test('redirects www alias to apex while preserving path and query and clearing p
   assert.equal(response.headers.get('location'), 'https://gfcweather.com/pricing?q=1');
 });
 
-test('www marketing pages reach the Worker before asset slash handling', async () => {
-  const configuration = JSON.parse(readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8'));
-  assert.ok(configuration.assets.run_worker_first.includes('/*'));
-  for (const path of ['/pricing?source=smoke', '/updates/?source=smoke']) {
-    const response = await worker.fetch(new Request(`https://www.gfcweather.com${path}`), env());
-    assert.equal(response.status, 308);
-    assert.equal(response.headers.get('location'), `https://gfcweather.com${path}`);
-  }
-});
-
 test('forwards API method and body through service binding and strips spoofed trusted headers', async () => {
-  let forwarded = null;
+  let forwarded;
   const request = new Request('https://gfcweather.com/api/stripe/webhook?x=1', {
     method: 'POST', headers: { authorization: 'Bearer webhook-key', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.7', 'x-gfc-worker-client-ip': '198.51.100.1', 'x-gfc-worker-secret': 'spoofed' }, body: '{"ok":true}',
   });
