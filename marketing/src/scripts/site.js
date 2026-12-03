@@ -26,11 +26,20 @@
       observer?.disconnect();
       if (expiryTimeout) window.clearTimeout(expiryTimeout);
     };
+    /** Re-arms long expiry delays until the configured timestamp is reached. */
+    const scheduleExpiry = () => {
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) {
+        hideBanner();
+        return;
+      }
+      expiryTimeout = window.setTimeout(scheduleExpiry, Math.min(2_147_483_647, remaining));
+    };
     if (Number.isFinite(expiresAt) && Date.now() < expiresAt && !dismissed) {
       launchBanner.hidden = false;
       updateBannerOffset();
       observer?.observe(launchBanner);
-      expiryTimeout = window.setTimeout(hideBanner, Math.min(2_147_483_647, Math.max(0, expiresAt - Date.now())));
+      scheduleExpiry();
     }
     launchBanner.querySelector('button')?.addEventListener('click', () => {
       hideBanner();
