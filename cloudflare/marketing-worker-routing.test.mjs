@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from './marketing-worker.mjs';
+import { parseJsonc } from './jsonc-test-helper.mjs';
 
 test('routes every marketing request through the Worker before static asset handling', () => {
-  const source = readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8');
-  const json = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
-  const configuration = JSON.parse(json);
+  const configuration = parseJsonc(readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8'));
   assert.deepEqual(configuration.assets.run_worker_first, ['/*']);
 });
 

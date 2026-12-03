@@ -4,6 +4,7 @@ import test from 'node:test';
 import worker from './marketing-worker.mjs';
 import { marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
+import { parseJsonc } from './jsonc-test-helper.mjs';
 
 /** Provides valid Worker bindings and permits targeted test overrides. */
 const env = (overrides = {}) => ({
@@ -22,9 +23,7 @@ test('redirects legacy application routes on apex and www to app with 308 and qu
 });
 
 test('wrangler sends every marketing route through the Worker before asset handling', () => {
-  const source = readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8');
-  const json = source.replace(/\/\*[\s\S]*?\*\/|\n\s*\/\/.*$/gm, '');
-  const configuration = JSON.parse(json);
+  const configuration = parseJsonc(readFileSync(new URL('./wrangler.marketing.jsonc', import.meta.url), 'utf8'));
   assert.deepEqual(configuration.assets.run_worker_first, marketingWorkerFirstPaths());
   assert.deepEqual(configuration.assets.run_worker_first, ['/*']);
 });
