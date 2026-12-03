@@ -13,13 +13,23 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+<!-- Add stable-line changes here. -->
+
+## v2.2.0
+
 #### Dependencies
 
 - **Cross-spawn security update:** Updates the transitive cross-spawn dependency to 7.1.2 to resolve a security advisory in build tooling with no change to app behavior.
 
+- **Server security updates:** Patched server dependencies clear the critical and moderate audit findings without changing application behavior.
+
 #### Fixed
 
-- **Firestore sleep recovery:** Returning to a visible tab no longer re-enables sync unless it was paused while hidden, avoiding unnecessary reconnects.
+- **Screen-reader controls:** Discussion formatting and cycle-date controls are clearly labeled; forecast-day controls announce which day is selected and whether forecast data is available.
+- **Toast dismissal:** Notifications now provide a dismiss button and stay visible while keyboard focus is inside them.
+- **Cloud save recovery:** Workspace autosave stays with the active forecast. Returning to a visible tab no longer re-enables sync unless it was paused while hidden.
 - **Sentry source maps:** Upload source maps from the final production build output so release artifacts match the shipped JavaScript.
 - **Coastal outlook trimming:** Editing an outlook along the shoreline keeps the valid land area instead of failing when land-mask clipping leaves a tiny sliver.
 - **Usage reporting:** Opted-in counts for the first drawn shape, JPEG map exports, and mesoscale workspace opens are now accepted and shown with readable names on the usage dashboard.
