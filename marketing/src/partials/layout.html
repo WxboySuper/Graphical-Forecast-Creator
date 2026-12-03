@@ -22,9 +22,9 @@
 </head>
 <body class="{{ bodyClass }}" data-active="{{ active }}" data-version="{{ versionLabel }}">
 <a class="skip" href="#main">Skip to content</a>
-<aside class="launch-banner" id="launchBanner" role="status" aria-live="polite" aria-label="Release announcement" hidden data-id="gfc-v22-launch-dec-2026" data-expires="2026-12-07T05:59:59Z">
- <span>GFC 2.2 is live</span>
- <a href="https://gfcweather.com/updates/">See what’s new</a>
+<aside class="launch-banner" id="launchBanner" role="status" aria-live="polite" aria-label="Release announcement" hidden data-id="{{ announcementId }}" data-expires="{{ announcementExpiresAt }}">
+ <span>{{ announcementMessage }}</span>
+ <a href="{{ announcementLinkUrl }}">{{ announcementLinkLabel }}</a>
  <button type="button" aria-label="Dismiss announcement">&times;</button>
 </aside>
 {{> header}}

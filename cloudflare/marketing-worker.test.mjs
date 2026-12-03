@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from './marketing-worker.mjs';
-import { LEGACY_PATHS, marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
+import { marketingWorkerFirstPaths } from './marketing-worker-paths.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
 
 const env = (overrides = {}) => ({
