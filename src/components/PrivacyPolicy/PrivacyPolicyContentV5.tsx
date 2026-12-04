@@ -188,8 +188,9 @@ export const PrivacyPolicyContentV5: React.FC = () => (
       You own your data. You can delete your account from the Account page after confirming the request and
       authenticating again. The deletion process ends any subscription linked to the account, then permanently removes
       your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Clerk
-      sign-in from the beta. Your local, offline saves remain untouched on your device. If cleanup cannot finish, the
-      sign-in is kept available so you can retry. Stripe may retain transaction records it is independently required to
+      sign-in from the beta. Your local, offline saves remain untouched on your device. If deletion cannot complete,
+      contact us at the address in section 10 so we can help finish the request. Stripe may retain transaction records
+      it is independently required to
       keep for payment, fraud-prevention, tax, or legal purposes, and we may queue deletion of the Stripe customer record
       linked to the account. Feedback you sent through the feedback form is described in section 6 and is not removed
       automatically when you delete your account.

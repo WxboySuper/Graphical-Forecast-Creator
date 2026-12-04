@@ -258,4 +258,12 @@ describe('PrivacyPolicyModal default build stays on Version 4', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/authenticate you via Firebase Auth/u)).toBeInTheDocument();
   });
+
+  test('does not show Version 5 whats new bullets when upgrading on non-clerk builds', () => {
+    localStorage.setItem('gfc-privacy-policy-accepted', '3');
+    render(<PrivacyPolicyModal onAccept={jest.fn()} />);
+    const note = screen.getByRole('note');
+    expect(within(note).getByText(/What's new in version 4/u)).toBeInTheDocument();
+    expect(within(note).queryByText(/Clerk for sign-in instead of Firebase Authentication/u)).not.toBeInTheDocument();
+  });
 });

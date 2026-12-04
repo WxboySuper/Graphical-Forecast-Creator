@@ -2,14 +2,17 @@
 
 export const STORAGE_KEY = 'gfc-privacy-policy-accepted';
 
+/** True when the build bundles the beta Clerk+D1 sign-in and D1 API path. */
 export function isClerkD1PrivacyPolicyBuild(): boolean {
   return typeof __GFC_BETA_CLERK_D1__ !== 'undefined' && __GFC_BETA_CLERK_D1__;
 }
 
+/** Returns the in-app privacy policy version string for the active build. */
 export function getPrivacyPolicyVersion(): string {
   return isClerkD1PrivacyPolicyBuild() ? '5' : '4';
 }
 
+/** Returns the human-readable last-updated date for the active in-app policy. */
 export function getPrivacyPolicyLastUpdated(): string {
   return isClerkD1PrivacyPolicyBuild() ? 'November 27, 2026' : 'November 21, 2026';
 }
@@ -70,6 +73,7 @@ export const PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
   ],
 };
 
+/** Compares flat or dotted privacy policy version labels for ordering. */
 export function comparePolicyVersions(left: string, right: string): number {
   if (!/^\d+(?:\.\d+)*$/.test(left) || !/^\d+(?:\.\d+)*$/.test(right)) return 1;
   const leftParts = left.split('.').map(Number);
@@ -86,8 +90,10 @@ export function comparePolicyVersions(left: string, right: string): number {
 
 /** Returns the ordered list of changelog entries newer than `lastAcceptedVersion`. */
 export function getWhatsNewItems(lastAcceptedVersion: string | null): string[] {
+  const activeVersion = getPrivacyPolicyVersion();
   const items: string[] = [];
   for (const [version, entries] of Object.entries(PRIVACY_POLICY_CHANGELOG)) {
+    if (comparePolicyVersions(version, activeVersion) > 0) continue;
     if (lastAcceptedVersion == null || comparePolicyVersions(version, lastAcceptedVersion) > 0) {
       items.push(...entries);
     }
