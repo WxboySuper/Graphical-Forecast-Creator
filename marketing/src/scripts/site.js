@@ -9,6 +9,53 @@
   } catch { /* telemetry must not affect the page */ }
   const root = document.documentElement;
   root.classList.add('site-ready');
+  const launchNotice = document.getElementById('launchNotice');
+  if (launchNotice) {
+    const expiresAt = Date.parse(launchNotice.dataset.expiresAt || '');
+    const noticeId = launchNotice.dataset.noticeId || '';
+    const storageKey = noticeId ? `gfc-announcement:${noticeId}` : '';
+    let dismissed = false;
+    let resizeNotice = null;
+    let noticeResizeObserver = null;
+    let expiryTimer = null;
+    if (storageKey) {
+      try { dismissed = localStorage.getItem(storageKey) === 'dismissed'; } catch { /* storage unavailable */ }
+    }
+
+    const removeNotice = () => {
+      if (resizeNotice) removeEventListener('resize', resizeNotice);
+      noticeResizeObserver?.disconnect();
+      if (expiryTimer) clearTimeout(expiryTimer);
+      launchNotice.remove();
+      root.style.removeProperty('--launch-notice-height');
+    };
+    const expiryDelay = expiresAt - Date.now();
+    if (Number.isFinite(expiresAt) && expiryDelay > 0 && !dismissed) {
+      launchNotice.hidden = false;
+      const positionNotice = () => {
+        if (!launchNotice.isConnected) return;
+        const height = `${Math.ceil(launchNotice.getBoundingClientRect().height)}px`;
+        root.style.setProperty('--launch-notice-height', height);
+      };
+      resizeNotice = positionNotice;
+      positionNotice();
+      if (typeof ResizeObserver === 'function') {
+        noticeResizeObserver = new ResizeObserver(positionNotice);
+        noticeResizeObserver.observe(launchNotice);
+      }
+      document.fonts?.ready?.then(positionNotice)?.catch(() => undefined);
+      addEventListener('resize', resizeNotice, { passive: true });
+      document.getElementById('launchNoticeDismiss')?.addEventListener('click', () => {
+        if (storageKey) {
+          try { localStorage.setItem(storageKey, 'dismissed'); } catch { /* storage unavailable */ }
+        }
+        removeNotice();
+      });
+      if (expiryDelay < 2147483647) expiryTimer = setTimeout(removeNotice, expiryDelay);
+    } else {
+      removeNotice();
+    }
+  }
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const themeButton = document.getElementById('themeBtn');
   const label = () => themeButton && themeButton.setAttribute('aria-label', root.dataset.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme');

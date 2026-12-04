@@ -4,6 +4,8 @@ export const isPathOrSubpath = (pathname, prefix) => pathname === prefix || path
 
 export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOrSubpath(pathname, prefix));
 
+/** Returns whether a path should be proxied to the application API. */
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 
-export const marketingWorkerFirstPaths = () => LEGACY_PATHS.flatMap((prefix) => [prefix, `${prefix}/*`]).concat(['/api', '/api/*']);
+/** Sends every marketing request through the Worker before Cloudflare asset handling. */
+export const marketingWorkerFirstPaths = () => ['/*'];
