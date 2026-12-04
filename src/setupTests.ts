@@ -17,6 +17,7 @@ const globalScope = globalThis as typeof globalThis & {
   __GFC_SENTRY_ENVIRONMENT__?: string;
   __GFC_GA_MEASUREMENT_ID__?: string;
   __GFC_APP_VERSION__?: string;
+  __GFC_BETA_CLERK_D1__?: boolean;
   Headers?: typeof Headers;
   Request?: typeof Request;
   Response?: typeof Response;
@@ -49,6 +50,10 @@ if (typeof globalScope.__GFC_SENTRY_DSN__ === 'undefined') globalScope.__GFC_SEN
 if (typeof globalScope.__GFC_SENTRY_ENVIRONMENT__ === 'undefined') globalScope.__GFC_SENTRY_ENVIRONMENT__ = '';
 if (typeof globalScope.__GFC_GA_MEASUREMENT_ID__ === 'undefined') globalScope.__GFC_GA_MEASUREMENT_ID__ = '';
 if (typeof globalScope.__GFC_APP_VERSION__ === 'undefined') globalScope.__GFC_APP_VERSION__ = 'test';
+
+if (typeof globalScope.__GFC_BETA_CLERK_D1__ === 'undefined') {
+  globalScope.__GFC_BETA_CLERK_D1__ = false;
+}
 
 if (typeof globalScope.Headers === 'undefined') {
   globalScope.Headers =
