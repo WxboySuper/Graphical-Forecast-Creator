@@ -15,8 +15,8 @@ jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
 }));
 
-const Harness = ({ workspaceId = 'severe' }: { workspaceId?: 'severe' | 'custom' }) => {
-  useAutoSave(undefined, workspaceId);
+const Harness = ({ workspaceId = 'severe', userId }: { workspaceId?: 'severe' | 'custom'; userId?: string }) => {
+  useAutoSave(userId, workspaceId);
   return null;
 };
 
@@ -230,6 +230,66 @@ describe('useAutoSave', () => {
       jest.advanceTimersByTime(1);
     });
     expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } }));
+  });
+
+  test('flushes the latest pending edit synchronously on pagehide', async () => {
+    const store = createStore();
+    (serializeForecast as jest.Mock).mockImplementation(
+      (_cycle: unknown, mapView: { center: [number, number]; zoom: number }) => ({ zoom: mapView.zoom }),
+    );
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(serializeForecast).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({
+      schemaVersion: 1,
+      workspaceId: 'severe',
+      forecast: { zoom: 6 },
+    }));
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(serializeForecast).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not resurrect an explicitly cleared autosave and keeps other scopes isolated', async () => {
+    const store = createStore();
+    render(
+      <Provider store={store}>
+        <>
+          <Harness userId="alice" workspaceId="severe" />
+          <Harness userId="bob" workspaceId="severe" />
+          <Harness userId="alice" workspaceId="custom" />
+        </>
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      clearAutoSave('alice', 'severe');
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(localStorage.getItem(getAutoSaveStorageKey('alice', 'severe'))).toBeNull();
+    expect(localStorage.getItem(getAutoSaveStorageKey('bob', 'severe'))).not.toBeNull();
+    expect(localStorage.getItem(getAutoSaveStorageKey('alice', 'custom'))).not.toBeNull();
   });
 
   test('discards a superseded debounce so only the newest edit persists', async () => {

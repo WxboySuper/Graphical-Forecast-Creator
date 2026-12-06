@@ -12,6 +12,12 @@ import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
+const AUTO_SAVE_CLEARED_EVENT = 'gfc:autosave-cleared';
+
+interface AutoSaveClearedDetail {
+  userId?: string | null;
+  workspaceId: ForecastWorkspaceId;
+}
 
 interface AutoSaveScope {
   userId?: string | null;
@@ -121,6 +127,11 @@ export const clearAutoSave = (
     localStorage.removeItem(getAutoSaveStorageKey(userId, workspaceId));
     if (userId) {
       localStorage.removeItem(getAutoSaveStorageBaseKey(workspaceId));
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent<AutoSaveClearedDetail>(AUTO_SAVE_CLEARED_EVENT, {
+        detail: { userId, workspaceId },
+      }));
     }
   } catch {
     // Ignore storage failures so starting a workflow remains usable.
@@ -355,6 +366,49 @@ const commitScheduledAutoSave = ({ generation, pending, refs }: ScheduledAutoSav
   persistAutoSave(pending);
 };
 
+/** Flushes the latest dirty snapshot before a page reload or close discards its debounce. */
+const flushPendingAutoSaveOnPageHide = (refs: Pick<
+  AutoSaveRefs,
+  'latestSnapshotRef' | 'lastScheduledSnapshotRef' | 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef'
+>): void => {
+  const pending = refs.pendingAutoSaveRef.current;
+  if (!pending) return;
+
+  if (refs.saveTimeoutRef.current !== null) {
+    clearTimeout(refs.saveTimeoutRef.current);
+    refs.saveTimeoutRef.current = null;
+  }
+
+  const latest = refs.latestSnapshotRef.current;
+  const snapshotToPersist = isSameSnapshot(pending, latest)
+    ? pending
+    : createPendingAutoSave(pending, latest);
+  persistAutoSave(snapshotToPersist);
+  refs.pendingAutoSaveRef.current = null;
+  refs.saveGenerationRef.current += 1;
+  refs.lastScheduledSnapshotRef.current = latest;
+};
+
+/** Cancels a pending snapshot when its own storage slot is explicitly cleared. */
+const cancelPendingAutoSaveOnClear = (
+  detail: AutoSaveClearedDetail,
+  refs: Pick<AutoSaveRefs, 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef' | 'latestSnapshotRef' | 'lastScheduledSnapshotRef'>,
+): void => {
+  const pending = refs.pendingAutoSaveRef.current;
+  if (!pending || pending.workspaceId !== detail.workspaceId) return;
+  const sameAccount = (pending.userId ?? null) === (detail.userId ?? null);
+  const clearRemovedAnonymousSlot = detail.userId != null && pending.userId == null;
+  if (!sameAccount && !clearRemovedAnonymousSlot) return;
+
+  if (refs.saveTimeoutRef.current !== null) {
+    clearTimeout(refs.saveTimeoutRef.current);
+    refs.saveTimeoutRef.current = null;
+  }
+  refs.pendingAutoSaveRef.current = null;
+  refs.saveGenerationRef.current += 1;
+  refs.lastScheduledSnapshotRef.current = refs.latestSnapshotRef.current;
+};
+
 /** Clears a scheduled debounce, flushing it when the storage scope already moved on. */
 const cleanupScheduledAutoSave = ({ pending, effectScope, refs }: ScheduledAutoSaveCleanup): void => {
   const {
@@ -484,4 +538,30 @@ export const useAutoSave = (
       latestSnapshotRef,
     },
   });
+
+  useEffect(() => {
+    const handlePageHide = () => flushPendingAutoSaveOnPageHide({
+      latestSnapshotRef,
+      lastScheduledSnapshotRef,
+      pendingAutoSaveRef,
+      saveTimeoutRef,
+      saveGenerationRef,
+    });
+    window.addEventListener('pagehide', handlePageHide);
+    const handleAutoSaveCleared = (event: Event) => {
+      const detail = (event as CustomEvent<AutoSaveClearedDetail>).detail;
+      if (detail) cancelPendingAutoSaveOnClear(detail, {
+        pendingAutoSaveRef,
+        saveTimeoutRef,
+        saveGenerationRef,
+        latestSnapshotRef,
+        lastScheduledSnapshotRef,
+      });
+    };
+    window.addEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    };
+  }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
 };
