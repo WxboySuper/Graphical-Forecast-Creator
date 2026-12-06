@@ -13,6 +13,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Fixed
+
+- **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored on reopen instead of being lost.
+
 #### Added
 
 <!-- Add stable-line changes here. -->
