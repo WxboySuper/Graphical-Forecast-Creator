@@ -24,6 +24,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Dependencies
 
+- **Server error reporting:** Updated the server Sentry SDK from 11.19.0 to 11.23.0 to keep hosted error monitoring reliable with no forecast workflow changes.
 - **Security advisories:** Updated cross-spawn to 7.1.2 to fix a command injection issue on Windows when spawning batch files, and glob to 14.0.7 on the server to fix a missing brace-expansion limit in ignore patterns, with no change to forecast behavior.
 - **Server error reporting:** Updated the server Sentry SDK from 11.16.0 to 11.19.0 to keep hosted error monitoring reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk backend to 3.33.1 and Clerk React to 6.19.7, Sentry React to 11.19.0, Immer to 11.2.13, Lucide icons to 1.82.0, and React Router to 8.5.3 with related build and test tools while keeping existing forecast, discussion, monitor, and verification behavior unchanged.
