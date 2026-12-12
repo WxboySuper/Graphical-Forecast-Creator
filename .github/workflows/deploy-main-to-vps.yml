@@ -185,6 +185,9 @@ jobs:
         run: |
           pnpm run marketing:build
           echo 'available=true' >> "$GITHUB_OUTPUT"
+      - name: Verify local Sentry debug ID alignment before approval
+        run: |
+          node --input-type=module -e "import {verifyLocalDebugIdAlignment} from './scripts/lib/sentry-debug-id-alignment.mjs'; for (const dir of ['build','build-staging']) { const r=verifyLocalDebugIdAlignment(dir); console.log(dir+': '+JSON.stringify(r)); if(!r.ok || r.checked===0) process.exitCode=1; }"
       - name: Hash completed deploy artifacts
         run: |
           PATHS=(build build-staging)

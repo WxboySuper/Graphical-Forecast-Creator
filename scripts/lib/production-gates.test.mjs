@@ -27,6 +27,7 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /pnpm run test:e2e/);
   assert.match(preflight, /pnpm run build/);
   assert.match(preflight, /pnpm run marketing:build/);
+  assert.match(preflight, /Verify local Sentry debug ID alignment before approval/);
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
   assert.match(preflight, /Hash completed deploy artifacts/);
   assert.match(preflight, /VITE_SENTRY_SOURCEMAPS: 'true'/);
@@ -43,6 +44,8 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(gated, /Smoke test production application Worker and API/);
   const vite = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
   assert.match(vite, /uploadSourceMaps \|\| env\.VITE_SENTRY_SOURCEMAPS === 'true'/);
+  assert.match(vite, /emitSourceMaps\s*\?\s*\[/);
+  assert.match(vite, /authToken: uploadSourceMaps \? env\.SENTRY_AUTH_TOKEN : undefined/);
   assert.match(vite, /sourcemap: emitSourceMaps \? 'hidden' : false/);
 });
 
