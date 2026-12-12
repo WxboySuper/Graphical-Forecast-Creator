@@ -1,7 +1,7 @@
 /**
  * WorldPop geometry tests. Verify population boundaries are converted into map-ready geometry.
  */
-import { polygon } from '@turf/turf';
+import * as turf from '@turf/turf';
 import type { Feature } from 'geojson';
 import { unionForecastPolygons } from './geometry';
 
@@ -16,8 +16,8 @@ describe('unionForecastPolygons', () => {
 
   test('unions overlapping polygons into one geometry', () => {
     const result = unionForecastPolygons([
-      polygon([[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]]),
-      polygon([[[-99.5, 35], [-98.5, 35], [-98.5, 36], [-99.5, 36], [-99.5, 35]]]),
+      turf.polygon([[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]]),
+      turf.polygon([[[-99.5, 35], [-98.5, 35], [-98.5, 36], [-99.5, 36], [-99.5, 35]]]),
     ]);
 
     expect(result?.type).toBe('Polygon');
@@ -27,7 +27,7 @@ describe('unionForecastPolygons', () => {
   });
 
   test('preserves a single polygon without unioning it', () => {
-    const feature = polygon([[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]]);
+    const feature = turf.polygon([[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]]);
     expect(unionForecastPolygons([feature])).toBe(feature.geometry);
   });
 
@@ -43,5 +43,18 @@ describe('unionForecastPolygons', () => {
     const point: Feature = { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [-99, 35] } };
 
     expect(unionForecastPolygons([point, multiPolygon])).toEqual(multiPolygon.geometry);
+  });
+
+  test('returns an invalid-geometry result when polygon clipping cannot complete a union', () => {
+    const unionSpy = jest.spyOn(turf, 'union').mockImplementation(() => {
+      throw new Error('Unable to complete output ring');
+    });
+    const features = [
+      turf.polygon([[[-100, 35], [-99, 35], [-99, 36], [-100, 36], [-100, 35]]]),
+      turf.polygon([[[-99.5, 35], [-98.5, 35], [-98.5, 36], [-99.5, 36], [-99.5, 35]]]),
+    ];
+
+    expect(unionForecastPolygons(features)).toBeNull();
+    expect(unionSpy).toHaveBeenCalledTimes(1);
   });
 });
