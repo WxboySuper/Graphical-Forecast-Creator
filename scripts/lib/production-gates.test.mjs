@@ -56,6 +56,8 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.doesNotMatch(gated, /pnpm run build|pnpm run marketing:build/);
   assert.match(gated, /Setup SSH agent[\s\S]*?secrets\.PROD_SSH_KEY/);
   assert.match(gated, /Deploy production Worker frontend[\s\S]*?secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(gated, /MARKETING_AVAILABLE: \$\{\{ needs\.preflight\.outputs\.marketing_available \}\}[\s\S]*?\[ "\$MARKETING_AVAILABLE" = 'true' \]/);
+  assert.doesNotMatch(gated, /'\$\{\{ needs\.preflight\.outputs\.marketing_available \}\}'/);
   assert.match(gated, /Smoke test production application Worker and API/);
   const vite = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
   assert.match(vite, /uploadSourceMaps \|\| env\.VITE_SENTRY_SOURCEMAPS === 'true'/);

@@ -597,8 +597,10 @@ jobs:
       - name: Check for marketing Worker support
         id: marketing
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
+        env:
+          MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
         run: |
-          if [ -f cloudflare/marketing-worker.mjs ] && [ -f cloudflare/wrangler.marketing.jsonc ] && [ -f scripts/marketing/build.mjs ] && [ '${{ needs.preflight.outputs.marketing_available }}' = 'true' ]; then
+          if [ -f cloudflare/marketing-worker.mjs ] && [ -f cloudflare/wrangler.marketing.jsonc ] && [ -f scripts/marketing/build.mjs ] && [ "$MARKETING_AVAILABLE" = 'true' ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
