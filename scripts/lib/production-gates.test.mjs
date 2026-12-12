@@ -23,6 +23,7 @@ test('production preflight tests and builds before approval, then deploys the ex
   const preflight = deploy.split('\n  deploy:\n')[0];
   const gated = deploy.slice(preflight.length);
   assert.match(preflight, /github\.event_name == 'workflow_dispatch'[\s\S]*?startsWith\(github\.event\.release\.target_commitish, 'stable\/'\)/);
+  assert.match(preflight, /permissions:\n      contents: read\n      actions: write/);
   assert.match(preflight, /pnpm run test:all/);
   assert.match(preflight, /npm ci --prefix server/);
   assert.match(preflight, /Older stable rollback refs predate test:all/);
@@ -38,6 +39,7 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /VITE_SENTRY_SOURCEMAPS: 'true'/);
   assert.doesNotMatch(preflight, /SENTRY_AUTH_TOKEN|PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
   assert.match(gated, /environment: production-promote/);
+  assert.match(gated, /permissions:\n      contents: read\n      actions: read/);
   assert.match(gated, /needs: \[preflight\]/);
   assert.match(gated, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}/);
   assert.match(gated, /actions\/download-artifact@[0-9a-f]{40}/);
