@@ -87,7 +87,7 @@ jobs:
           fi
           SHA=$(git ls-remote "https://github.com/${REPOSITORY}.git" "refs/heads/${REF}" "refs/tags/${REF}" "refs/tags/${REF}^{}" | awk -v ref="$REF" '$2=="refs/heads/"ref || $2=="refs/tags/"ref"^{}" {sha=$1} END {print sha}')
           if [ -z "$SHA" ]; then SHA=$(git ls-remote "https://github.com/${REPOSITORY}.git" "refs/tags/${REF}" | awk '{print $1}'); fi
-          test -n "$SHA" || { echo "::error::Could not resolve immutable source ${REF}."; exit 1; }
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Could not resolve immutable source ${REF}."; exit 1; fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
       - name: Checkout immutable source
