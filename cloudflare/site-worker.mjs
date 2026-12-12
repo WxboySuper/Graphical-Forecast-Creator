@@ -3,6 +3,7 @@ import { serviceUnavailable } from './site-worker-response.mjs';
 import { proxySiteApi } from './site-worker-api.mjs';
 
 const API_PREFIX = '/api';
+const ASSET_PREFIX = '/assets/';
 
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
 
@@ -16,6 +17,11 @@ export default {
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');
     }
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    if (requestUrl.pathname.startsWith(ASSET_PREFIX) && contentType === 'text/html') {
+      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
+    return assetResponse;
   },
 };
