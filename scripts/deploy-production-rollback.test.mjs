@@ -58,6 +58,7 @@ test('production dispatch accepts flat stable branches and padded stable tags on
   const refValidation = workflow.split('\n').find((line) => line.includes('GHA_INPUT_REF') && line.includes('grep -Eq'));
   const pattern = refValidation?.match(/grep -Eq '([^']+)'/)?.[1];
   assert.ok(pattern, 'production ref validation pattern must exist');
+  /** Check that the dispatch input only accepts supported stable refs. */
   const accepts = (ref) => new RegExp(pattern).test(ref);
 
   assert.equal(accepts('stable/2.x'), true);

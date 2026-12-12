@@ -128,7 +128,24 @@ jobs:
           pnpm run typecheck:test
           pnpm run typecheck:e2e
       - name: Run unit, server, and script tests
-        run: pnpm run test:all
+        run: |
+          set -euo pipefail
+          if node -e "process.exit(require('./package.json').scripts?.['test:all'] ? 0 : 1)"; then
+            if node -e "process.exit(require('./package.json').scripts?.['test:server'] ? 0 : 1)"; then
+              npm ci --prefix server
+            fi
+            pnpm run test:all
+          else
+            # Older stable rollback refs predate test:all; run the suites they expose.
+            pnpm run test
+            if node -e "process.exit(require('./package.json').scripts?.['test:scripts'] ? 0 : 1)"; then
+              pnpm run test:scripts
+            fi
+            if [ -f server/package.json ] && node -e "process.exit(require('./server/package.json').scripts?.test ? 0 : 1)"; then
+              npm ci --prefix server
+              npm test --prefix server
+            fi
+          fi
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
       - name: Run end-to-end tests

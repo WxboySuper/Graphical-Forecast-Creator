@@ -24,6 +24,9 @@ test('production preflight tests and builds before approval, then deploys the ex
   const gated = deploy.slice(preflight.length);
   assert.match(preflight, /github\.event_name == 'workflow_dispatch'[\s\S]*?startsWith\(github\.event\.release\.target_commitish, 'stable\/'\)/);
   assert.match(preflight, /pnpm run test:all/);
+  assert.match(preflight, /npm ci --prefix server/);
+  assert.match(preflight, /Older stable rollback refs predate test:all/);
+  assert.match(preflight, /npm test --prefix server/);
   assert.match(preflight, /pnpm run test:e2e/);
   assert.match(preflight, /pnpm run build/);
   assert.match(preflight, /pnpm run marketing:build/);
