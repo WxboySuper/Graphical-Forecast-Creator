@@ -6,6 +6,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import * as turf from '@turf/turf';
 import forecastReducer, { addFeature, setActiveOutlookType } from '../../store/forecastSlice';
 import overlaysReducer from '../../store/overlaysSlice';
 import { estimatePopulation } from '../../utils/worldpop';
@@ -51,6 +52,29 @@ describe('PopulationEstimateBeta', () => {
     estimatePopulationMock.mockReset();
     loadPlacesMock.mockReset();
     loadPlacesMock.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('shows a geometry error when polygon union throws instead of crashing', async () => {
+    const user = userEvent.setup();
+    const store = createStore();
+    store.dispatch(addFeature({ feature: tornadoFeature }));
+    store.dispatch(addFeature({ feature: { ...tornadoFeature, id: 'tornado-3' } }));
+    jest.spyOn(turf, 'union').mockImplementation(() => {
+      throw new Error('Unable to complete output ring');
+    });
+
+    renderEstimate(store);
+    await user.click(screen.getByRole('button', { name: /Estimate affected population/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The outlook polygons could not be combined into a valid request.',
+    );
+    expect(estimatePopulationMock).not.toHaveBeenCalled();
+    expect(loadPlacesMock).not.toHaveBeenCalled();
   });
 
   test('keeps the captured context label when the forecast context changes during polling', async () => {
