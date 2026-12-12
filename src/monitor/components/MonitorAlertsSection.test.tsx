@@ -33,6 +33,35 @@ describe('MonitorAlertsSection', () => {
     expect(screen.queryByText(/Last successful fetch/)).not.toBeInTheDocument();
   });
 
+  test('replaces translated loading text safely when alert refresh completes', () => {
+    const { rerender } = render(
+      <MonitorAlertsSection
+        {...baseProps}
+        alertsMeta={{ ...baseProps.alertsMeta, loading: true, error: null }}
+      />,
+    );
+
+    const loadingMessage = screen.getByText('Loading NWS alerts…');
+    const textNode = loadingMessage.firstChild;
+    expect(textNode).toBeInstanceOf(Text);
+    const translatorWrapper = document.createElement('font');
+    textNode!.parentNode!.insertBefore(translatorWrapper, textNode);
+    translatorWrapper.appendChild(textNode!);
+
+    rerender(
+      <MonitorAlertsSection
+        {...baseProps}
+        alertsMeta={{
+          ...baseProps.alertsMeta,
+          loading: false,
+          error: 'NWS alert refresh failed.',
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/NWS alert refresh failed/)).toBeInTheDocument();
+  });
+
   test('identifies retained polygons and gives a retry action after failure', () => {
     render(
       <MonitorAlertsSection

@@ -58,6 +58,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.
 - **Usage statistics:** Count the first outlook shape in each cycle, JPEG map exports, and Mesoscale workspace opens when optional statistics are enabled.
 - **Monitor alerts:** Monitor again loads active weather alerts instead of failing the refresh.
+- **Monitor alert refresh:** Replacing the loading status after a refresh no longer crashes if browser translation has wrapped its text.
 - **Mesoscale session:** Opening the Mesoscale page restores the saved areas and discussion and keeps saving edits on this device.
 
 <!-- Production fixes for the stable v2.x line go here. -->
