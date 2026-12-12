@@ -28,7 +28,7 @@ const formatFetchTime = (value: string | null): string => {
 
 /** Explains how fresh the displayed alerts are, including after a failed refresh. */
 const AlertsFreshness: React.FC<{ meta: MonitorAlertsMeta }> = ({ meta }) => {
-  if (meta.loading) return <>Loading NWS alerts…</>;
+  if (meta.loading) return <span>Loading NWS alerts…</span>;
   if (meta.error) {
     return (
       <>
