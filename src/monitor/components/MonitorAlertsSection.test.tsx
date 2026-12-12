@@ -42,11 +42,9 @@ describe('MonitorAlertsSection', () => {
     );
 
     const loadingMessage = screen.getByText('Loading NWS alerts…');
-    const textNode = loadingMessage.firstChild;
-    expect(textNode).toBeInstanceOf(Text);
     const translatorWrapper = document.createElement('font');
-    textNode!.parentNode!.insertBefore(translatorWrapper, textNode);
-    translatorWrapper.appendChild(textNode!);
+    translatorWrapper.textContent = loadingMessage.textContent;
+    loadingMessage.replaceChildren(translatorWrapper);
 
     rerender(
       <MonitorAlertsSection
