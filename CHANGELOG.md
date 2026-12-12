@@ -20,6 +20,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.
+- **Monitor alert refresh:** Replacing the loading status after a refresh no longer crashes if browser translation has wrapped its text.
 
 ## v2.2.0
 
