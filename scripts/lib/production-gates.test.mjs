@@ -1,7 +1,4 @@
-/**
- * Every workflow that changes production waits for an approval click on the production-promote
- * environment, so nothing (including an agent using the maintainer's gh login) deploys unseen.
- */
+/** Every production mutation remains behind production-promote; safe preflight may run before that gate. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -19,6 +16,34 @@ test('the production deploy gates the release-triggered path too, not only manua
   const deploy = workflow('deploy-main-to-vps.yml');
   assert.match(deploy, /release:\n\s+types:/);
   assert.match(deploy, /\n {2}deploy:\n[\s\S]*?\n {4}environment: production-promote\n/);
+});
+
+test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {
+  const deploy = workflow('deploy-main-to-vps.yml');
+  const preflight = deploy.split('\n  deploy:\n')[0];
+  const gated = deploy.slice(preflight.length);
+  assert.match(preflight, /github\.event_name == 'workflow_dispatch'[\s\S]*?startsWith\(github\.event\.release\.target_commitish, 'stable\/'\)/);
+  assert.match(preflight, /pnpm run test:all/);
+  assert.match(preflight, /pnpm run test:e2e/);
+  assert.match(preflight, /pnpm run build/);
+  assert.match(preflight, /pnpm run marketing:build/);
+  assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
+  assert.match(preflight, /Hash completed deploy artifacts/);
+  assert.match(preflight, /VITE_SENTRY_SOURCEMAPS: 'true'/);
+  assert.doesNotMatch(preflight, /SENTRY_AUTH_TOKEN|PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
+  assert.match(gated, /environment: production-promote/);
+  assert.match(gated, /needs: \[preflight\]/);
+  assert.match(gated, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}/);
+  assert.match(gated, /actions\/download-artifact@[0-9a-f]{40}/);
+  assert.match(gated, /sha256sum --check production-artifacts\.sha256/);
+  assert.match(gated, /Verify pinned source checkout/);
+  assert.doesNotMatch(gated, /pnpm run build|pnpm run marketing:build/);
+  assert.match(gated, /Setup SSH agent[\s\S]*?secrets\.PROD_SSH_KEY/);
+  assert.match(gated, /Deploy production Worker frontend[\s\S]*?secrets\.CLOUDFLARE_API_TOKEN/);
+  assert.match(gated, /Smoke test production application Worker and API/);
+  const vite = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(vite, /uploadSourceMaps \|\| env\.VITE_SENTRY_SOURCEMAPS === 'true'/);
+  assert.match(vite, /sourcemap: emitSourceMaps \? 'hidden' : false/);
 });
 
 test('release-stable refuses a package.json on another major than the stable branch', () => {

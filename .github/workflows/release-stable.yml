@@ -1,8 +1,7 @@
 name: Release | Stable
 
-# Stable releases resolve a stable line, then publish after one `production-promote` environment approval.
-# The approval job gates the audit, and the release job needs the audit, so one click covers the whole run.
-# Publishing triggers the app Worker, marketing Worker, and VPS API deploy workflow.
+# Stable releases are manually dispatched and publish after the final changelog audit.
+# Publishing triggers Deploy | Production, which retains its own protected approval gate.
 on:
   workflow_dispatch:
     inputs:
@@ -63,17 +62,8 @@ jobs:
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "Resolved stable line: $REF"
 
-  production_approval:
-    needs: resolve_line
-    name: Approve production release
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production-promote
-    steps:
-      - run: echo "Approved production release for ${{ needs.resolve_line.outputs.ref }}"
-
   final_changelog_audit:
-    needs: [resolve_line, production_approval]
+    needs: [resolve_line]
     name: Final changelog audit
     uses: ./.github/workflows/opencode-changelog-audit.yml
     with:
