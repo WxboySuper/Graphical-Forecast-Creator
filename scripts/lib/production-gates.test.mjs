@@ -31,6 +31,8 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /pnpm run build/);
   assert.match(preflight, /pnpm run marketing:build/);
   assert.match(preflight, /Verify local Sentry debug ID alignment before approval/);
+  assert.match(preflight, /production-banner-phase-live\.json/);
+  assert.match(preflight, /production-banner-phase-live-pre\.json/);
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
   assert.match(preflight, /Hash completed deploy artifacts/);
   assert.match(preflight, /VITE_SENTRY_SOURCEMAPS: 'true'/);
@@ -41,6 +43,14 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(gated, /actions\/download-artifact@[0-9a-f]{40}/);
   assert.match(gated, /sha256sum --check production-artifacts\.sha256/);
   assert.match(gated, /Verify pinned source checkout/);
+  const bannerCheck = gated.indexOf('Verify scheduled banner phase before production writes');
+  const firstExternalWrite = gated.indexOf('Publish Sentry source maps (production)');
+  assert.ok(bannerCheck >= 0 && bannerCheck < firstExternalWrite, 'banner phase check must precede production writes');
+  assert.match(gated, /BANNER_SURFACE=live node scripts\/write-derived-alert-banner\.mjs/);
+  assert.match(gated, /BANNER_SURFACE=live-pre-promote node scripts\/write-derived-alert-banner\.mjs/);
+  assert.match(gated, /cmp -s/);
+  assert.match(gated, /Restage the deployment/);
+  assert.ok(bannerCheck < gated.indexOf('Setup SSH agent'), 'banner check must precede production credentials');
   assert.doesNotMatch(gated, /pnpm run build|pnpm run marketing:build/);
   assert.match(gated, /Setup SSH agent[\s\S]*?secrets\.PROD_SSH_KEY/);
   assert.match(gated, /Deploy production Worker frontend[\s\S]*?secrets\.CLOUDFLARE_API_TOKEN/);

@@ -102,6 +102,35 @@ describe('production-release', () => {
     assert.equal(banner.message, 'Soon');
   });
 
+  it('keeps the preflight banner phase stable and detects a phase transition before approval', () => {
+    const config = normalizeProductionReleaseConfig({
+      releaseId: 'v2.3.0',
+      version: '2.3.0',
+      rolloutAt: ROLLOUT,
+      action: 'stage',
+      status: 'scheduled',
+      banner: {
+        phases: [
+          { id: 'before', message: 'Before', type: 'warning', expiresAt: ROLLOUT },
+          { id: 'after', message: 'After', type: 'info', startsAt: ROLLOUT },
+        ],
+      },
+    });
+    const beforeRollout = Date.parse('2026-06-06T22:59:00.000Z');
+    const snapshot = {
+      live: deriveAlertBannerFile(config, { nowMs: beforeRollout, surface: 'live' }),
+      livePrePromote: deriveAlertBannerFile(config, { nowMs: beforeRollout, surface: 'live-pre-promote' }),
+    };
+    assert.deepEqual({
+      live: deriveAlertBannerFile(config, { nowMs: beforeRollout, surface: 'live' }),
+      livePrePromote: deriveAlertBannerFile(config, { nowMs: beforeRollout, surface: 'live-pre-promote' }),
+    }, snapshot);
+    assert.notDeepEqual({
+      live: deriveAlertBannerFile(config, { nowMs: Date.parse(ROLLOUT), surface: 'live' }),
+      livePrePromote: deriveAlertBannerFile(config, { nowMs: Date.parse(ROLLOUT), surface: 'live-pre-promote' }),
+    }, snapshot);
+  });
+
   it('validateProductionReleaseForDeploy requires future rolloutAt for stage', () => {
     const result = validateStage(stageConfig({ rolloutAt: '2026-06-01T12:01:00.000Z' }));
     assert.equal(result.ok, false);

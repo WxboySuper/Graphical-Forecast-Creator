@@ -177,6 +177,8 @@ jobs:
             BANNER_SURFACE=live-pre-promote node scripts/write-derived-alert-banner.mjs
             mv build/alert-banner.json build/alert-banner-live-pre.json
             mv build/alert-banner-live.json build/alert-banner.json
+            cp build/alert-banner-live.json production-banner-phase-live.json
+            cp build/alert-banner-live-pre.json production-banner-phase-live-pre.json
           fi
       - name: Build staging app artifact
         run: |
@@ -209,6 +211,8 @@ jobs:
         run: |
           PATHS=(build build-staging)
           if [ -d marketing/dist ]; then PATHS+=(marketing/dist); fi
+          if [ -f production-banner-phase-live.json ]; then PATHS+=(production-banner-phase-live.json); fi
+          if [ -f production-banner-phase-live-pre.json ]; then PATHS+=(production-banner-phase-live-pre.json); fi
           find "${PATHS[@]}" -type f -print0 | sort -z | xargs -0 sha256sum > production-artifacts.sha256
       - name: Upload artifacts from exact source SHA
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -218,6 +222,8 @@ jobs:
             build/
             build-staging/
             marketing/dist/
+            production-banner-phase-live.json
+            production-banner-phase-live-pre.json
             production-artifacts.sha256
           if-no-files-found: warn
           retention-days: 14
@@ -258,6 +264,17 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(node scripts/read-package-version.mjs)" = "$APP_VERSION"
+
+      - name: Verify scheduled banner phase before production writes
+        run: |
+          if [ -f production-banner-phase-live.json ] && [ -f scripts/write-derived-alert-banner.mjs ]; then
+            OUTPUT_PATH=/tmp/current-alert-banner-live.json BANNER_SURFACE=live node scripts/write-derived-alert-banner.mjs
+            OUTPUT_PATH=/tmp/current-alert-banner-live-pre.json BANNER_SURFACE=live-pre-promote node scripts/write-derived-alert-banner.mjs
+            if ! cmp -s production-banner-phase-live.json /tmp/current-alert-banner-live.json || ! cmp -s production-banner-phase-live-pre.json /tmp/current-alert-banner-live-pre.json; then
+              echo '::error::The scheduled production banner phase changed after preflight. Restage the deployment before retrying.'
+              exit 1
+            fi
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
