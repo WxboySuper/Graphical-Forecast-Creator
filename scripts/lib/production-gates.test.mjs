@@ -53,6 +53,9 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /SENTRY_AUTH_TOKEN: 'preflight-no-upload'/);
   assert.match(preflight, /SENTRY_ORG: 'preflight-no-upload'/);
   assert.match(preflight, /SENTRY_PROJECT: 'preflight-no-upload'/);
+  assert.equal((preflight.match(/SENTRY_AUTH_TOKEN: 'preflight-no-upload'/g) ?? []).length, 2);
+  assert.equal((preflight.match(/SENTRY_ORG: 'preflight-no-upload'/g) ?? []).length, 2);
+  assert.equal((preflight.match(/SENTRY_PROJECT: 'preflight-no-upload'/g) ?? []).length, 2);
   assert.doesNotMatch(preflight, /\$\{\{\s*secrets\.(?:SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)/);
   assert.doesNotMatch(preflight, /PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
   assert.match(gated, /environment: production-promote/);

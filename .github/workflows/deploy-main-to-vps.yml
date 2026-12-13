@@ -193,6 +193,11 @@ jobs:
           mv build build-staging
           mv build-production build
         env:
+          # Older stable tags require all three values to enable debug-ID stamping.
+          # These fixed sentinels are not credentials; sourcemap upload stays disabled.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
           VITE_BUILD_TARGET: staging
           VITE_MESOSCALE_WORKER_URL_STAGING: ${{ vars.MESOSCALE_WORKER_URL }}
           PUBLIC_URL: https://staging-gfc.weatherboysuper.com
