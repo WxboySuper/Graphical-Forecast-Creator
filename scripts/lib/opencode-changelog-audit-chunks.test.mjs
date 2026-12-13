@@ -4,6 +4,7 @@ import {
   chunkChangelogAuditDiffs,
   combineChangelogAuditChunkResults,
   isAuditBatchComplete,
+  isGeneratedLockfile,
 } from './opencode-changelog-audit-chunks.mjs';
 
 const entry = '- **Forecast export:** Preserve the selected outlook when exporting the current forecast.';
@@ -79,4 +80,11 @@ test('treats failed and timed-out audit subprocesses as incomplete', () => {
   assert.equal(isAuditBatchComplete({ status: 0 }), true);
   assert.equal(isAuditBatchComplete({ status: 1, stderr: 'model failed' }), false);
   assert.equal(isAuditBatchComplete({ status: null, error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) }), false);
+});
+
+test('leaves pnpm lockfile diffs out of the model batches', () => {
+  assert.ok(isGeneratedLockfile('pnpm-lock.yaml'));
+  assert.ok(isGeneratedLockfile('server/pnpm-lock.yaml'));
+  assert.ok(!isGeneratedLockfile('package.json'));
+  assert.ok(!isGeneratedLockfile('docs/pnpm-lock.yaml.md'));
 });
