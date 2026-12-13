@@ -34,14 +34,17 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /Verify local Sentry debug ID alignment before approval/);
   assert.match(preflight, /production-banner-phase-live\.json/);
   assert.match(preflight, /production-banner-phase-live-pre\.json/);
+  const liveBannerCopy = preflight.indexOf('cp build/alert-banner-live.json production-banner-phase-live.json');
+  const liveBannerRestore = preflight.indexOf('mv build/alert-banner-live.json build/alert-banner.json');
+  const prePromoteBannerCopy = preflight.indexOf('cp build/alert-banner-live-pre.json production-banner-phase-live-pre.json');
+  assert.ok(liveBannerCopy >= 0, 'copy the live banner phase into the immutable artifact set');
+  assert.ok(prePromoteBannerCopy >= 0, 'copy the live-pre banner phase into the immutable artifact set');
   assert.ok(
-    preflight.indexOf('cp build/alert-banner-live.json production-banner-phase-live.json') <
-      preflight.indexOf('mv build/alert-banner-live.json build/alert-banner.json'),
+    liveBannerCopy < liveBannerRestore,
     'copy the live banner phase before restoring it to the build output',
   );
   assert.ok(
-    preflight.indexOf('cp build/alert-banner-live-pre.json production-banner-phase-live-pre.json') <
-      preflight.indexOf('mv build/alert-banner-live.json build/alert-banner.json'),
+    prePromoteBannerCopy < liveBannerRestore,
     'copy the live-pre phase artifact before restoring the live banner',
   );
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
