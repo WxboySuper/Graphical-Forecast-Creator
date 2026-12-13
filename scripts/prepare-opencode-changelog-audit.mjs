@@ -11,6 +11,7 @@ if (!contextPath || !promptPath || !outputPath) throw new Error('Changelog audit
 const context = JSON.parse(readFileSync(contextPath, 'utf8'));
 /** Read Git output verbatim so adjacent file diff headers stay separated. */
 const gitRaw = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024 });
+/** Git output without surrounding whitespace. */
 const git = (args) => gitRaw(args).trim();
 const head = git(['rev-parse', 'HEAD']);
 if (head !== context.headSha) throw new Error('Checked-out changelog audit revision does not match the prepared target ref.');

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   chunkChangelogAuditDiffs,
   combineChangelogAuditChunkResults,
-  isAuditBatchComplete,
   isNotUserFacing,
   needsCondensing,
   createCondensePrompt,
@@ -88,6 +87,7 @@ test('leaves only files that cannot reach users out of the model batches', () =>
 });
 
 test('asks to condense only when every batch answered and the updates do not fit together', () => {
+  /** A batch result proposing `count` distinct bullets. */
   const update = (section, count) => ({ status: 'update', section, entries: Array.from({ length: count }, (_, n) => `${entry} ${section} ${n}`) });
   assert.ok(needsCondensing([update('Fixed', 3), update('Fixed', 5)]));
   assert.ok(needsCondensing([update('Added', 1), update('Fixed', 1)]));

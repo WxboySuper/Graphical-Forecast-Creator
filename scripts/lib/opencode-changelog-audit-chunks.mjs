@@ -13,6 +13,7 @@ const NOT_USER_FACING = [
   /^(e2e|docs|\.github)\//,
   /(^|\/)(README|AGENTS|CLAUDE)\.md$/,
 ];
+/** Whether a changed path is left out of the model batches. */
 export const isNotUserFacing = (file) => NOT_USER_FACING.some((pattern) => pattern.test(file));
 
 /** Create an empty bounded diff batch. */
