@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chunkChangelogAuditDiffs } from './lib/opencode-changelog-audit-chunks.mjs';
 import { createChangelogAuditPrompt } from './lib/opencode-changelog-audit-prompt.mjs';
-import { assignFilesToWindows, splitAuditWindows } from './lib/opencode-changelog-audit-windows.mjs';
+import { AUDIT_WINDOW_COMMITS, assignFilesToWindows, MAX_AUDIT_WINDOWS, splitAuditWindows } from './lib/opencode-changelog-audit-windows.mjs';
 
 const contextPath = process.env.CONTEXT_PATH;
 const promptPath = process.env.PROMPT_PATH;
@@ -17,7 +17,9 @@ const gitDiff = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffe
 if (head !== context.headSha) throw new Error('Checked-out changelog audit revision does not match the prepared target ref.');
 // First-parent history counts one entry per merged pull request, not every commit inside it.
 const range = context.baselineSha ? [`${context.baselineSha}..${head}`] : ['--max-count=51', head];
-const commits = git(['log', '--first-parent', '--format=%H%x09%s', ...range]).split(/\r?\n/).filter(Boolean);
+// One past the limit is enough to know the range is too long, without reading all of it.
+const readLimit = `--max-count=${AUDIT_WINDOW_COMMITS * MAX_AUDIT_WINDOWS + 1}`;
+const commits = git(['log', '--first-parent', '--format=%H%x09%s', readLimit, ...range]).split(/\r?\n/).filter(Boolean);
 if (!commits.length) {
   writeFileSync(outputPath, JSON.stringify({ status: 'current' }), 'utf8');
   process.stdout.write('No new commits since the changelog audit baseline.\n');
