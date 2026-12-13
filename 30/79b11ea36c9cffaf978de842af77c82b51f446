@@ -1,0 +1,19 @@
+gitai-agy-test.txt
+  s_67a03223234c77::t_79f9d57b8f00f0 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3079b11ea36c9cffaf978de842af77c82b51f446",
+  "prompts": {},
+  "sessions": {
+    "s_67a03223234c77": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "78502abe-cfcd-43c7-ad06-3fd72fb4e42c",
+        "model": "gemini-3.8-flash-low"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
