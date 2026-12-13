@@ -1,0 +1,23 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_26770bd0cd1757::t_3c4f7e782ae66e 196-200
+scripts/deploy-production-rollback.test.mjs
+  s_26770bd0cd1757::t_f6e4c0e2015cc3 41,53-59
+scripts/lib/production-gates.test.mjs
+  s_26770bd0cd1757::t_ee621703586f4d 56-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed89758119aa5e6d2d75559505b0c1956f6fa1be",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
