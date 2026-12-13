@@ -1,0 +1,23 @@
+scripts/lib/opencode-changelog-audit-chunks.mjs
+  s_26770bd0cd1757::t_ba7b003285b910 16
+scripts/lib/opencode-changelog-audit-chunks.test.mjs
+  s_26770bd0cd1757::t_f0e2851dfbc11f 90
+scripts/prepare-opencode-changelog-audit.mjs
+  s_26770bd0cd1757::t_0ccebf98447799 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "302cbfc895ea4472527801f5430177233f3ee686",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
