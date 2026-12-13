@@ -175,11 +175,11 @@ jobs:
           if [ -f scripts/write-derived-alert-banner.mjs ]; then
             BANNER_SURFACE=live node scripts/write-derived-alert-banner.mjs
             cp build/alert-banner.json build/alert-banner-live.json
+            cp build/alert-banner-live.json production-banner-phase-live.json
             BANNER_SURFACE=live-pre-promote node scripts/write-derived-alert-banner.mjs
             mv build/alert-banner.json build/alert-banner-live-pre.json
-            mv build/alert-banner-live.json build/alert-banner.json
-            cp build/alert-banner-live.json production-banner-phase-live.json
             cp build/alert-banner-live-pre.json production-banner-phase-live-pre.json
+            mv build/alert-banner-live.json build/alert-banner.json
           fi
       - name: Build staging app artifact
         run: |
