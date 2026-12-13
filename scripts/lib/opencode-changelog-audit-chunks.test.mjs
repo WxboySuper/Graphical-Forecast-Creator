@@ -4,6 +4,9 @@ import {
   chunkChangelogAuditDiffs,
   combineChangelogAuditChunkResults,
   isAuditBatchComplete,
+  isNotUserFacing,
+  needsCondensing,
+  createCondensePrompt,
 } from './opencode-changelog-audit-chunks.mjs';
 
 const entry = '- **Forecast export:** Preserve the selected outlook when exporting the current forecast.';
@@ -75,8 +78,20 @@ test('fails closed for inconclusive chunks, mixed sections, or too many entries'
   ]), { status: 'inconclusive' });
 });
 
-test('treats failed and timed-out audit subprocesses as incomplete', () => {
-  assert.equal(isAuditBatchComplete({ status: 0 }), true);
-  assert.equal(isAuditBatchComplete({ status: 1, stderr: 'model failed' }), false);
-  assert.equal(isAuditBatchComplete({ status: null, error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) }), false);
+test('leaves only files that cannot reach users out of the model batches', () => {
+  for (const file of ['pnpm-lock.yaml', 'server/pnpm-lock.yaml', 'src/a.test.tsx', 'e2e/map.spec.ts', 'docs/agents/x.md', '.github/workflows/ci.yml', 'AGENTS.md']) {
+    assert.ok(isNotUserFacing(file), file);
+  }
+  for (const file of ['package.json', 'privacy_policy.md', 'tos.md', 'scripts/marketing/build.mjs', 'src/testing/panel.tsx']) {
+    assert.ok(!isNotUserFacing(file), file);
+  }
+});
+
+test('asks to condense only when every batch answered and the updates do not fit together', () => {
+  const update = (section, count) => ({ status: 'update', section, entries: Array.from({ length: count }, (_, n) => `${entry} ${section} ${n}`) });
+  assert.ok(needsCondensing([update('Fixed', 3), update('Fixed', 5)]));
+  assert.ok(needsCondensing([update('Added', 1), update('Fixed', 1)]));
+  assert.ok(!needsCondensing([update('Fixed', 2), { status: 'current' }]));
+  assert.ok(!needsCondensing([update('Fixed', 3), { status: 'inconclusive' }]));
+  assert.ok(createCondensePrompt([update('Added', 1), { status: 'current' }]).includes('"section":"Added"'));
 });

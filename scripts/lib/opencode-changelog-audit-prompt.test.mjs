@@ -9,7 +9,6 @@ test('audit prompt distinguishes unreachable components from reachable user-faci
     context: { targetRef: 'stable/2.x', laneHeading: '### Stable v2.x hotfixes', impact: 'hotfix', triggerReason: 'stable-pre-release' },
     index: 1,
     totalChunks: 1,
-    changedFiles: 'src/components/UnregisteredPanel.tsx,src/pages/ForecastWorkspace.tsx',
     omittedSensitivePaths: '[]',
     commitsJson: '{"commits":[]}',
     chunk: { files: ['src/components/UnregisteredPanel.tsx', 'src/pages/ForecastWorkspace.tsx'], diff: `${unregisteredComponentDiff}\n${reachableRouteDiff}` },
