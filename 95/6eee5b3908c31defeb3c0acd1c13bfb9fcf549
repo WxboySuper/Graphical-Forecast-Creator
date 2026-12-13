@@ -1,0 +1,25 @@
+docs/agents/release-ops.md
+  s_bdcac01f7edbd5::t_3c829d2d3fc400 40
+scripts/lib/opencode-changelog-audit-chunks.mjs
+  s_bdcac01f7edbd5::t_b2d5d0633bae16 5-7
+scripts/lib/opencode-changelog-audit-chunks.test.mjs
+  s_bdcac01f7edbd5::t_2814a99695ac09 7,84-90
+scripts/prepare-opencode-changelog-audit.mjs
+  s_bdcac01f7edbd5::t_84b72b0bfe935d 3,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "956eee5b3908c31defeb3c0acd1c13bfb9fcf549",
+  "prompts": {},
+  "sessions": {
+    "s_bdcac01f7edbd5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f801133-35dc-41dd-8d12-8101f424d0ac",
+        "model": "unknown"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
