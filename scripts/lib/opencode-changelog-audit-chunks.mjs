@@ -2,6 +2,9 @@ export const MAX_AUDIT_CHUNK_FILES = 80;
 export const MAX_AUDIT_CHUNK_DIFF_CHARS = 90_000;
 export const MAX_AUDIT_CHUNKS = 4;
 
+/** Lockfiles are generated and huge; package.json still shows the dependency changes. */
+export const isGeneratedLockfile = (file) => /(^|\/)pnpm-lock\.yaml$/.test(file);
+
 /** Create an empty bounded diff batch. */
 function newChunk() {
   return { files: [], diff: '', diffChars: 0 };

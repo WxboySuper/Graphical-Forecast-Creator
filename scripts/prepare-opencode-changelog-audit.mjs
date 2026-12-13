@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chunkChangelogAuditDiffs } from './lib/opencode-changelog-audit-chunks.mjs';
+import { chunkChangelogAuditDiffs, isGeneratedLockfile } from './lib/opencode-changelog-audit-chunks.mjs';
 import { createChangelogAuditPrompt } from './lib/opencode-changelog-audit-prompt.mjs';
 
 const contextPath = process.env.CONTEXT_PATH;
@@ -29,7 +29,7 @@ const baseline = context.baselineSha ?? git(['rev-list', '--max-count=51', head]
 const base = baseline ?? '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const changedFiles = git(['diff', '--name-only', base, head]).split(/\r?\n/).filter(Boolean);
 const sensitive = (file) => /(^|\/)\.env(?:\.|$)/i.test(file) || /\.(?:pem|key|p12|pfx)$/i.test(file);
-const modelFiles = changedFiles.filter((file) => file !== 'CHANGELOG.md' && !sensitive(file));
+const modelFiles = changedFiles.filter((file) => file !== 'CHANGELOG.md' && !sensitive(file) && !isGeneratedLockfile(file));
 const fileDiffs = modelFiles.map((file) => ({
   path: file,
   diff: gitDiff(['diff', '--no-ext-diff', '--unified=2', base, head, '--', file]),
