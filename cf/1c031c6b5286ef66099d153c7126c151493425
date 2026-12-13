@@ -1,0 +1,19 @@
+agy-gitai-test.txt
+  s_bead4f12bcb512::t_beb586b898911c 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cf1c031c6b5286ef66099d153c7126c151493425",
+  "prompts": {},
+  "sessions": {
+    "s_bead4f12bcb512": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "agy-conv-gitai-1",
+        "model": "gemini-3.6-sim-medium"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
