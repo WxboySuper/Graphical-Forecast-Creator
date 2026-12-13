@@ -50,7 +50,11 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
   assert.match(preflight, /Hash completed deploy artifacts/);
   assert.match(preflight, /VITE_SENTRY_SOURCEMAPS: 'true'/);
-  assert.doesNotMatch(preflight, /SENTRY_AUTH_TOKEN|PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
+  assert.match(preflight, /SENTRY_AUTH_TOKEN: 'preflight-no-upload'/);
+  assert.match(preflight, /SENTRY_ORG: 'preflight-no-upload'/);
+  assert.match(preflight, /SENTRY_PROJECT: 'preflight-no-upload'/);
+  assert.doesNotMatch(preflight, /\$\{\{\s*secrets\.(?:SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)/);
+  assert.doesNotMatch(preflight, /PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
   assert.match(gated, /environment: production-promote/);
   assert.match(gated, /permissions:\s+contents: read\s+actions: read/);
   assert.match(gated, /needs: \[preflight\]/);
@@ -77,6 +81,7 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.match(vite, /emitSourceMaps\s*\?\s*\[/);
   assert.match(vite, /authToken: uploadSourceMaps \? env\.SENTRY_AUTH_TOKEN : undefined/);
   assert.match(vite, /sourcemap: emitSourceMaps \? 'hidden' : false/);
+  assert.match(vite, /sourcemaps:\s*\{[^}]*upload:\s*false/s);
 });
 
 test('release-stable refuses a package.json on another major than the stable branch', () => {

@@ -154,6 +154,11 @@ jobs:
       - name: Build production app with hidden maps and no Sentry upload credentials
         run: pnpm run build
         env:
+          # Older stable tags require all three values to enable Sentry debug-ID stamping.
+          # These fixed sentinels are not credentials; upload remains disabled in the Vite plugin.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
           PUBLIC_URL: https://app.gfcweather.com
           VITE_BUILD_TARGET: production
           VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
