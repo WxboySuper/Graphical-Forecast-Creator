@@ -1,0 +1,21 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_26770bd0cd1757::t_124223f68c9594 178,182
+scripts/lib/production-gates.test.mjs
+  s_26770bd0cd1757::t_322142ad2d1c66 37-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2493bf843f10172f934d0f339b852aa84afce689",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
