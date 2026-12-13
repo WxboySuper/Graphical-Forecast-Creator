@@ -22,3 +22,13 @@ export const splitAuditWindows = (lines, baseline, {
   }
   return windows;
 };
+
+/**
+ * Give each file that differs across the whole range to the last group that touched it. A file removed
+ * and later restored is not in `netFiles`, so no group reports it.
+ */
+export const assignFilesToWindows = (netFiles, touchedByWindow) => {
+  const owners = new Map();
+  touchedByWindow.forEach((files, index) => files.forEach((file) => owners.set(file, index)));
+  return touchedByWindow.map((_, index) => netFiles.filter((file) => owners.get(file) === index));
+};

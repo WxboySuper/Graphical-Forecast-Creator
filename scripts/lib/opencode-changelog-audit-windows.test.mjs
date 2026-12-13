@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitAuditWindows } from './opencode-changelog-audit-windows.mjs';
+import { assignFilesToWindows, splitAuditWindows } from './opencode-changelog-audit-windows.mjs';
 
 /** Newest-first log lines for commits c<count> down to c1. */
 const log = (count) => Array.from({ length: count }, (_, index) => `c${count - index}\tsubject ${count - index}`);
@@ -18,4 +18,9 @@ test('splits a longer range into consecutive oldest-first windows that cover eve
 
 test('returns null when the range needs more windows than allowed', () => {
   assert.equal(splitAuditWindows(log(7), 'base', { size: 3, maxWindows: 2 }), null);
+});
+
+test('assigns each net change to the last group that touched it', () => {
+  const touched = [['kept.ts', 'edited-twice.ts', 'restored.ts'], ['edited-twice.ts', 'restored.ts']];
+  assert.deepEqual(assignFilesToWindows(['edited-twice.ts', 'kept.ts'], touched), [['kept.ts'], ['edited-twice.ts']]);
 });

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chunkChangelogAuditDiffs } from './lib/opencode-changelog-audit-chunks.mjs';
 import { createChangelogAuditPrompt } from './lib/opencode-changelog-audit-prompt.mjs';
-import { splitAuditWindows } from './lib/opencode-changelog-audit-windows.mjs';
+import { assignFilesToWindows, splitAuditWindows } from './lib/opencode-changelog-audit-windows.mjs';
 
 const contextPath = process.env.CONTEXT_PATH;
 const promptPath = process.env.PROMPT_PATH;
@@ -40,16 +40,28 @@ function inconclusive(reason) {
 const windows = splitAuditWindows(commits, base);
 if (!windows) inconclusive('too-many-commits');
 
-const batches = windows.flatMap((window) => {
-  const changedFiles = git(['diff', '--name-only', window.base, window.head]).split(/\r?\n/).filter(Boolean);
+/** Paths that differ between two commits. Renames stay as a removal plus an addition so none is lost. */
+const changedBetween = (from, to) => git(['diff', '--name-only', '--no-renames', from, to]).split(/\r?\n/).filter(Boolean);
+const assigned = assignFilesToWindows(changedBetween(base, head), windows.map((window) => changedBetween(window.base, window.head)));
+
+// Diffs are always baseline to head, so a group never reports something a later group undid.
+const batches = windows.flatMap((window, index) => {
+  const changedFiles = assigned[index];
+  if (!changedFiles.length && windows.length > 1) return [];
   const fileDiffs = changedFiles.filter((file) => file !== 'CHANGELOG.md' && !sensitive(file)).map((file) => ({
     path: file,
-    diff: gitDiff(['diff', '--no-ext-diff', '--unified=2', window.base, window.head, '--', file]),
+    diff: gitDiff(['diff', '--no-ext-diff', '--unified=2', base, head, '--', file]),
   }));
   const chunks = chunkChangelogAuditDiffs(fileDiffs);
   if (!Array.isArray(chunks)) inconclusive(chunks.reason);
   return chunks.map((chunk) => ({ window, changedFiles, chunk }));
 });
+if (!batches.length) {
+  writeFileSync(outputPath, JSON.stringify({ status: 'current' }), 'utf8');
+  process.stdout.write('The range has no net file changes since the baseline.\n');
+  writeFileSync(process.env.GITHUB_OUTPUT, 'run=false\n', { flag: 'a' });
+  process.exit(0);
+}
 
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
 const prompts = batches.map(({ window, changedFiles, chunk }, index) => createChangelogAuditPrompt({
