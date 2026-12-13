@@ -1,0 +1,23 @@
+scripts/prepare-opencode-changelog-audit.mjs
+  s_26770bd0cd1757::t_d2c85c4faedd92 5,18-20,28,31-33,35,39-52,55,58-61,66
+scripts/lib/opencode-changelog-audit-prompt.mjs
+  s_26770bd0cd1757::t_d2c85c4faedd92 26,32-33
+.github/workflows/opencode-changelog-audit.yml
+  s_26770bd0cd1757::t_d2c85c4faedd92 154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b46f41324e3e0475f0c0ab518d57ceb01558be50",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
