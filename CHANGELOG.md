@@ -17,6 +17,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 <!-- Add stable-line changes here. -->
 
+## v2.3.0
+
+#### Added
+
+<!-- Add stable-line changes here. -->
+
 #### Fixed
 
 - **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.
