@@ -1,0 +1,21 @@
+scripts/lib/opencode-changelog-audit-windows.test.mjs
+  s_26770bd0cd1757::t_d2c85c4faedd92 1-21
+scripts/lib/opencode-changelog-audit-windows.mjs
+  s_26770bd0cd1757::t_d2c85c4faedd92 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "baeb64952e06467e66e460bb4a6da7e73c89a175",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
