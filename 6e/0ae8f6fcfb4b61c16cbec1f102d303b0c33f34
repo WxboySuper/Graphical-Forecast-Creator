@@ -1,0 +1,21 @@
+package.json
+  s_bdcac01f7edbd5::t_2d1033ba414551 8-9
+pnpm-lock.yaml
+  s_bdcac01f7edbd5::t_29166aa0ac7d20 8-9,6246-6247,12247,14164,15410,16715
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6e0ae8f6fcfb4b61c16cbec1f102d303b0c33f34",
+  "prompts": {},
+  "sessions": {
+    "s_bdcac01f7edbd5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f801133-35dc-41dd-8d12-8101f424d0ac",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
