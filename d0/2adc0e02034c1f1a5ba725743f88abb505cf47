@@ -1,0 +1,20 @@
+src/App.tsx
+  s_8f1cf3a4a22687::t_9d4b2a5a9775cd 63-69
+  s_8f1cf3a4a22687::t_7daea0a968b206 47,195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d02adc0e02034c1f1a5ba725743f88abb505cf47",
+  "prompts": {},
+  "sessions": {
+    "s_8f1cf3a4a22687": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c542adffeIY793TmK1bAy2B",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
