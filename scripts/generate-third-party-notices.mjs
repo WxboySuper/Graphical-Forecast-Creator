@@ -18,6 +18,7 @@ const ROOT = resolve(import.meta.dirname, '..');
  */
 const PYTHON_LICENSE_MAP = {
   cfgrib: 'Apache-2.0',
+  eccodes: 'Apache-2.0',
   numpy: 'BSD-3-Clause',
   'scikit-image': 'BSD-3-Clause',
   shapely: 'BSD-3-Clause',

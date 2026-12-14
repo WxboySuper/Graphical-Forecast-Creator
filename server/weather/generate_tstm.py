@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Generate editable TSTM GeoJSON polygons from SPC calibrated HREF thunder.
+"""Generate editable TSTM GeoJSON polygons from SPC calibrated REFS thunder.
 
 Input is a small JSON object on stdin. Output is a JSON response on stdout.
 Uses the SPC calibrated thunder endpoint; returns empty features with warnings
@@ -8,6 +8,13 @@ when the SPC data is unavailable for the requested period.
 Supported days: Day 1 (issuance→next 12Z) and Day 2 (12Z→12Z).
 SPC periods: "full" (24h, primary), "4hr" and "1hr" (fallbacks).
 Thresholds: core=0.30, support=0.10 (mirrored in client defaults).
+
+Source: SPC_POST v3 ``refsct`` product (REFS calibrated thunder, the REFS-era
+replacement for the retired HREFCT product).  Cycles run at 00/06/12/18Z with
+forecast hours to +60.  Frame windows verified against live GRIB headers on
+2026-12-14: ``1hr`` fNNN covers (NNN-1, NNN], ``4hr`` fNNN covers (NNN-4, NNN],
+and ``full`` fNNN covers [NNN, next 12Z strictly after the frame start],
+capped at run+60 (12Z-anchored blocks matching the SPC Day 1/Day 2 periods).
 """
 
 from __future__ import annotations
@@ -28,10 +35,22 @@ os.environ.setdefault("MKL_THREADING_LAYER", "SEQUENTIAL")
 import numpy as np
 
 
-HREF_MAX_FORECAST_HOUR = 48
+REFS_MAX_FORECAST_HOUR = 60
 DEFAULT_DOMAIN = "conus"
-FORECAST_HOUR_STEP = max(1, int(os.environ.get("TSTM_HREF_HOUR_STEP", "3")))
-MAX_FORECAST_HOURS = max(1, int(os.environ.get("TSTM_HREF_MAX_HOURS", "17")))
+
+
+def _env_int(*names: str, default: str) -> int:
+    for name in names:
+        value = os.environ.get(name)
+        if value:
+            return int(value)
+    return int(default)
+
+
+# Legacy TSTM_HREF_* names are still honoured so existing host env files keep
+# working after the rename.
+FORECAST_HOUR_STEP = max(1, _env_int("TSTM_REFS_HOUR_STEP", "TSTM_HREF_HOUR_STEP", default="3"))
+MAX_FORECAST_HOURS = max(1, _env_int("TSTM_REFS_MAX_HOURS", "TSTM_HREF_MAX_HOURS", default="17"))
 SPC_POST_BASE_URL = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/spc_post/prod"
 # SPC calibrated thunder periods in fallback order.  "full" (24h) is the
 # primary source; "4hr" and "1hr" are shorter windows tried when "full"
@@ -51,7 +70,7 @@ DEFAULT_THRESHOLDS = {
 class EffectiveWindow:
     start: datetime
     end: datetime
-    href_run: datetime
+    refs_run: datetime
     forecast_hours: list[int]
 
 
@@ -101,16 +120,14 @@ def parse_issuance_time(value: str | None) -> tuple[int, int]:
 
 
 def previous_spc_cycle(value: datetime) -> datetime:
-    """Floor a valid time to the most recent SPC cycle (0Z or 12Z)."""
+    """Floor a valid time to the most recent SPC REFS cycle (00/06/12/18Z)."""
     value = value.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    if value.hour >= 12:
-        return value.replace(hour=12)
-    return value.replace(hour=0)
+    return value.replace(hour=value.hour - (value.hour % 6))
 
 
 def build_forecast_hours(start: datetime, end: datetime, run: datetime) -> list[int]:
     first_hour = max(1, math.floor((start - run).total_seconds() / 3600))
-    last_hour = min(HREF_MAX_FORECAST_HOUR, math.ceil((end - run).total_seconds() / 3600))
+    last_hour = min(REFS_MAX_FORECAST_HOUR, math.ceil((end - run).total_seconds() / 3600))
     if last_hour < first_hour:
         return []
     forecast_hours = list(range(first_hour, last_hour + 1, FORECAST_HOUR_STEP))
@@ -149,10 +166,10 @@ def day2_window_bounds(cycle_start: datetime) -> tuple[datetime, datetime]:
 
 
 def build_effective_window(payload: dict[str, Any]) -> EffectiveWindow:
-    """Compute valid-time window and HREF run for Day 1 (→12Z) or Day 2 (12Z→12Z)."""
+    """Compute valid-time window and REFS run for Day 1 (→12Z) or Day 2 (12Z→12Z)."""
     day = int(payload.get("day", 0))
     if day not in (1, 2):
-        raise ValueError("HREF-based TSTM generation is only available for Day 1 and Day 2.")
+        raise ValueError("REFS-based TSTM generation is only available for Day 1 and Day 2.")
 
     cycle_start = parse_cycle_date(str(payload.get("cycleDate", "")))
     issue_date = parse_iso_datetime(payload.get("issueDate"))
@@ -162,14 +179,14 @@ def build_effective_window(payload: dict[str, Any]) -> EffectiveWindow:
 
     if day == 1:
         start, end = day1_window_bounds(cycle_start, issue_date, valid_date, (issue_hour, issue_minute))
-        href_run = override_run or previous_spc_cycle(start)
+        refs_run = override_run or previous_spc_cycle(start)
     else:
         start, end = day2_window_bounds(cycle_start)
-        href_run = override_run or cycle_start.replace(hour=12, minute=0)
+        refs_run = override_run or cycle_start.replace(hour=12, minute=0)
 
-    forecast_hours = build_forecast_hours(start, end, href_run)
+    forecast_hours = build_forecast_hours(start, end, refs_run)
 
-    return EffectiveWindow(start=start, end=end, href_run=href_run, forecast_hours=forecast_hours)
+    return EffectiveWindow(start=start, end=end, refs_run=refs_run, forecast_hours=forecast_hours)
 
 
 def get_first_data_array(dataset: Any) -> Any | None:
@@ -210,14 +227,14 @@ def configure_conda_grib_runtime() -> None:
 def spc_thunder_url(run: datetime, forecast_hour: int, period: str) -> tuple[str, str]:
     date_part = run.strftime("%Y%m%d")
     hour_part = run.strftime("%H")
-    filename = f"spc_post.t{hour_part}z.hrefct_{period}.f{forecast_hour:03d}.grib2"
-    url = f"{SPC_POST_BASE_URL}/spc_post.{date_part}/thunder/{filename}"
+    filename = f"spc_post.t{hour_part}z.refsct_{period}.f{forecast_hour:03d}.grib2"
+    url = f"{SPC_POST_BASE_URL}/spc_post.{date_part}/refsct/{filename}"
     return url, filename
 
 
 def download_spc_thunder(run: datetime, forecast_hour: int, period: str) -> tuple[Path, str]:
     url, filename = spc_thunder_url(run, forecast_hour, period)
-    destination = cache_root() / "spc_post" / run.strftime("%Y%m%d") / "thunder" / filename
+    destination = cache_root() / "spc_post" / run.strftime("%Y%m%d") / "refsct" / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() and destination.stat().st_size > 0:
         return destination, url
@@ -263,34 +280,55 @@ def data_array_valid_time(data_array: Any) -> datetime | None:
 
 def spc_candidate_windows(window: EffectiveWindow) -> list[EffectiveWindow]:
     candidates: list[EffectiveWindow] = []
-    if window.href_run.hour >= 12:
-        alternate = window.href_run.replace(hour=0)
-    else:
-        alternate = window.href_run - timedelta(days=1)
-        alternate = alternate.replace(hour=12)
-    for run in (window.href_run, alternate):
+    # Fallback is the previous 6-hourly REFS cycle, whose frames have had
+    # longer to post when the primary run is still incomplete.
+    alternate = window.refs_run - timedelta(hours=6)
+    for run in (window.refs_run, alternate):
         forecast_hours = build_forecast_hours(window.start, window.end, run)
         if forecast_hours:
-            candidates.append(replace(window, href_run=run, forecast_hours=forecast_hours))
+            candidates.append(replace(window, refs_run=run, forecast_hours=forecast_hours))
     return candidates
+
+
+def frame_end_hour(period: str, forecast_hour: int, run: datetime | None = None) -> int:
+    """Last forecast hour covered by a frame, from its GRIB step range.
+
+    ``full`` fNNN covers [NNN, next 12Z strictly after the frame start],
+    capped at +60: a frame starting exactly at 12Z ends at the following
+    12Z, so 12Z-cycle frames span 24h while 18Z-cycle Day 1 frames end at
+    the next 12Z (+18).  ``4hr`` and ``1hr`` frames end at their labelled
+    hour.  cfgrib reports ``valid_time`` at that end.
+    """
+    if period != "full":
+        return forecast_hour
+    if run is None:
+        return min(forecast_hour + 24, REFS_MAX_FORECAST_HOUR)
+    start = run + timedelta(hours=forecast_hour)
+    block_end = start.replace(hour=12, minute=0, second=0, microsecond=0)
+    if block_end <= start:
+        block_end += timedelta(days=1)
+    end_step = int((block_end - run).total_seconds() // 3600)
+    return min(end_step, REFS_MAX_FORECAST_HOUR)
 
 
 def load_spc_period_arrays(
     window: EffectiveWindow,
     period: str,
     hours: list[int],
-    expected_valid_time: datetime,
 ) -> tuple[list[np.ndarray], list[int], list[str], Any | None]:
     arrays: list[np.ndarray] = []
     matched_hours: list[int] = []
     urls: list[str] = []
     template = None
     for forecast_hour in hours:
+        expected_valid_time = window.refs_run + timedelta(
+            hours=frame_end_hour(period, forecast_hour, window.refs_run)
+        )
         try:
-            data_array, url = load_spc_thunder_hour(window.href_run, forecast_hour, period)
+            data_array, url = load_spc_thunder_hour(window.refs_run, forecast_hour, period)
         except (HTTPError, URLError, OSError, ValueError) as exc:
             print(
-                f"SPC calibrated thunder miss: run={window.href_run:%Y-%m-%d %HZ} "
+                f"SPC calibrated thunder miss: run={window.refs_run:%Y-%m-%d %HZ} "
                 f"period={period} f{forecast_hour:03d} {type(exc).__name__}: {exc}",
                 file=sys.stderr,
                 flush=True,
@@ -298,7 +336,7 @@ def load_spc_period_arrays(
             continue
         valid_time = data_array_valid_time(data_array)
         print(
-            f"[tstm:spc] checked SPC calibrated thunder: run={window.href_run:%Y-%m-%d %HZ} "
+            f"[tstm:spc] checked SPC calibrated thunder: run={window.refs_run:%Y-%m-%d %HZ} "
             f"period={period} f{forecast_hour:03d} "
             f"grib_valid={valid_time.isoformat() if valid_time else 'unknown'} "
             f"expected_valid={expected_valid_time.isoformat()}",
@@ -319,16 +357,15 @@ def load_spc_period_arrays(
 
 def fetch_spc_period_for_window(window: EffectiveWindow, period: str) -> SpcThunderSignal | None:
     end_hour = window.forecast_hours[-1]
-    expected_valid_time = window.href_run + timedelta(hours=end_hour)
+    start_hour = window.forecast_hours[0]
     arrays, matched_hours, urls, template = load_spc_period_arrays(
         window,
         period,
-        spc_period_hours(end_hour, period),
-        expected_valid_time,
+        spc_period_hours(end_hour, period, start_hour),
     )
     if arrays and template is not None:
         print(
-            f"matched SPC calibrated thunder: run={window.href_run:%Y-%m-%d %HZ}, "
+            f"matched SPC calibrated thunder: run={window.refs_run:%Y-%m-%d %HZ}, "
             f"period={period}, hours={matched_hours}",
             file=sys.stderr,
             flush=True,
@@ -336,7 +373,7 @@ def fetch_spc_period_for_window(window: EffectiveWindow, period: str) -> SpcThun
         return SpcThunderSignal(
             values=combine_spc_arrays(arrays),
             template=template,
-            run=window.href_run,
+            run=window.refs_run,
             period=period,
             forecast_hours=[end_hour],
             loaded_hours=matched_hours,
@@ -345,10 +382,25 @@ def fetch_spc_period_for_window(window: EffectiveWindow, period: str) -> SpcThun
     return None
 
 
-def spc_period_hours(end_hour: int, period: str) -> list[int]:
-    """Candidate forecast hours: "full"=2 frames/24h, "4hr"=2 frames/4h, else=[end]."""
-    offset = {"full": 23, "4hr": 3}.get(period)
-    return [end_hour] if offset is None else sorted({max(1, end_hour - offset), end_hour})
+def spc_period_hours(end_hour: int, period: str, start_hour: int | None = None) -> list[int]:
+    """Candidate forecast hours for a period.
+
+    ``full`` frames are labelled by window start, so the primary candidate is
+    the frame ending at ``end_hour`` (``end_hour - 24``, clamped at 0 for
+    windows shorter than 24h such as Day 1 from an 18Z cycle), with the frame
+    starting at the window start as fallback.  ``4hr`` keeps the preserved
+    two-frame cover of the last 8 hours; other periods use the end frame.
+    """
+    if period == "full":
+        candidates = [max(0, end_hour - 24)]
+        if start_hour is not None:
+            fallback = min(max(0, start_hour), REFS_MAX_FORECAST_HOUR)
+            if fallback not in candidates:
+                candidates.append(fallback)
+        return candidates
+    if period == "4hr":
+        return sorted({max(1, end_hour - 3), end_hour})
+    return [end_hour]
 
 
 def completeness_checked_hours(period: str, end_hour: int, matched_hours: list[int]) -> list[int]:
@@ -384,14 +436,14 @@ def fetch_spc_calibrated_thunder(window: EffectiveWindow) -> tuple[SpcThunderSig
     for candidate, signal in attempts:
         if signal is None:
             continue
-        if candidate.href_run != window.href_run:
+        if candidate.refs_run != window.refs_run:
             warnings.append(
                 f"Latest SPC calibrated thunder run was incomplete; used "
-                f"{candidate.href_run:%Y-%m-%d %HZ} instead."
+                f"{candidate.refs_run:%Y-%m-%d %HZ} instead."
             )
         return signal, warnings
 
-    warnings.append("No SPC calibrated HREF thunder field was available for the requested period.")
+    warnings.append("No SPC calibrated REFS thunder field was available for the requested period.")
     return None, warnings
 
 
@@ -504,11 +556,11 @@ def get_coordinate(template: Any, names: tuple[str, ...]) -> np.ndarray | None:
 
 def get_lat_lon(template: Any) -> tuple[np.ndarray, np.ndarray]:
     if template is None:
-        raise ValueError("No HREF template grid is available.")
+        raise ValueError("No REFS template grid is available.")
     lat = get_coordinate(template, ("latitude", "lat"))
     lon = get_coordinate(template, ("longitude", "lon"))
     if lat is None or lon is None:
-        raise ValueError("Unable to locate latitude/longitude coordinates in HREF data.")
+        raise ValueError("Unable to locate latitude/longitude coordinates in REFS data.")
 
     if lon.max() > 180:
         lon = ((lon + 180) % 360) - 180
@@ -642,13 +694,13 @@ def mask_to_features(mask: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> list
         features.append(
             {
                 "type": "Feature",
-                "id": f"href-tstm-{index}",
+                "id": f"refs-tstm-{index}",
                 "geometry": mapping(geometry),
                 "properties": {
                     "outlookType": "categorical",
                     "probability": "TSTM",
                     "isSignificant": False,
-                    "derivedFrom": "href-auto-tstm",
+                    "derivedFrom": "refs-auto-tstm",
                 },
             }
         )
@@ -690,11 +742,11 @@ def build_response(payload: dict[str, Any], ingestion_mode: bool = False) -> dic
     calibrated_thunder: SpcThunderSignal | None = None
 
     if not window.forecast_hours:
-        warnings.append("The effective outlook window does not overlap HREF forecast hours 0-48.")
+        warnings.append("The effective outlook window does not overlap REFS forecast hours 0-60.")
     else:
         print(
             f"effective window {window.start.isoformat()} to {window.end.isoformat()} "
-            f"from HREF run {window.href_run.isoformat()} using hours {window.forecast_hours}",
+            f"from REFS run {window.refs_run.isoformat()} using hours {window.forecast_hours}",
             file=sys.stderr,
             flush=True,
         )
@@ -709,12 +761,12 @@ def build_response(payload: dict[str, Any], ingestion_mode: bool = False) -> dic
             matched_hours = calibrated_thunder.loaded_hours
             response_window = replace(
                 window,
-                href_run=calibrated_thunder.run,
+                refs_run=calibrated_thunder.run,
                 forecast_hours=calibrated_thunder.forecast_hours,
             )
             sources = {
                 "calibratedThunder": {
-                    "product": f"spc_hrefct_{calibrated_thunder.period}",
+                    "product": f"spc_refsct_{calibrated_thunder.period}",
                     "search": "tstm",
                     "run": calibrated_thunder.run.isoformat().replace("+00:00", "Z"),
                     "period": calibrated_thunder.period,
@@ -750,7 +802,7 @@ def response_payload(
 ) -> dict[str, Any]:
     return {
         "features": features,
-        "run": window.href_run.isoformat().replace("+00:00", "Z"),
+        "run": window.refs_run.isoformat().replace("+00:00", "Z"),
         "domain": DEFAULT_DOMAIN,
         "forecastHours": window.forecast_hours,
         "effectiveStart": window.start.isoformat().replace("+00:00", "Z"),
