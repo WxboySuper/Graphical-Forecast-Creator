@@ -1011,7 +1011,7 @@ async function refundDeletedAccountInvoice(env, invoice, customerId) {
   const paymentIntentId = await resolveInvoicePaymentIntentId(env, invoice);
   if (!paymentIntentId) throw new Error('Deleted-account invoice payment intent is not available yet.');
   await stripeRequest(env, 'refunds', { payment_intent: paymentIntentId },
-    { idempotencyKey: `account-deletion-invoice-refund:${stripeObjectId(invoice.id)}` });
+    { idempotencyKey: `account-deletion-invoice-refund:${stripeObjectId(invoice.id) || paymentIntentId}` });
   if (customerId) {
     await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
       .bind(customerId, new Date().toISOString()).run();
