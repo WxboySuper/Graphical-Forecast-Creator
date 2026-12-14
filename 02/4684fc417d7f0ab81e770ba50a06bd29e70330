@@ -1,0 +1,24 @@
+src/features/yearInForecasting/ShareCard.tsx
+  s_77f04fa6017051::t_ed8e42d8e6707a 8,45-59,127,138
+src/features/yearInForecasting/YearInForecastingExperience.tsx
+  s_77f04fa6017051::t_bc71a8667aa2b1 44,96,113,129,134,144
+src/features/yearInForecasting/UsStatesMap.tsx
+  s_77f04fa6017051::t_bc71a8667aa2b1 25,34,87,90,168-169,173-174,217
+  s_77f04fa6017051::t_dd5de67fc58019 35-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "024684fc417d7f0ab81e770ba50a06bd29e70330",
+  "prompts": {},
+  "sessions": {
+    "s_77f04fa6017051": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f4d7207-3fbc-4c38-9579-9f71c0288e2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
