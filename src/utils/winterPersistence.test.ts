@@ -95,6 +95,18 @@ describe('Winter persistence', () => {
     expect(classifyWinterSave(createWinterSave(fullForecast())).ok).toBe(true);
   });
 
+  test('accepts links that name entries which are no longer in the forecast', () => {
+    const forecast = fullForecast();
+    const staleLinks: WinterForecast = {
+      ...forecast,
+      layers: [{ ...forecast.layers[0], windowId: 'deleted-window' }],
+      areas: [{ ...forecast.areas[0], layerId: 'deleted-layer', windowId: 'deleted-window', categoryId: 'deleted-category' }],
+      timeline: [{ ...forecast.timeline[0], windowId: 'deleted-window' }],
+    };
+    expect(() => createWinterSave(staleLinks)).not.toThrow();
+    expect(importWinterJson(exportWinterJson(staleLinks).json)).toEqual(staleLinks);
+  });
+
   test('rejects other workspaces, unknown owners, and unsupported versions without touching the input', () => {
     const save = createWinterSave(createInitialWinterForecast());
     expect(classifyWinterSave({ ...save, workspaceId: 'severe' })).toMatchObject({ ok: false });
