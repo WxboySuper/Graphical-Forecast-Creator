@@ -218,11 +218,11 @@ export const YearInForecastingPage: React.FC = () => {
   const ghostLabels: Record<SceneId, [string, string]> = {
     cover: ['20', '26'],
     volume: [String(data.forecasts), String(data.forecastDays)],
-    guess: ['PICK', 'ONE'],
-    rhythm: [String(countActiveMonths(data)), 'MONTHS'],
-    map: ['JAN', 'DEC'],
+    guess: ['?', '%'],
+    rhythm: [String(countActiveMonths(data)), 'MOS'],
+    map: ['N', 'S'],
     'best-day': [data.bestGradedDay?.grade ?? '—', data.bestGradedDay ? HAZARD_LABELS[data.bestGradedDay.hazard].toUpperCase() : '—'],
-    title: ['2026', 'SHIFT'],
+    title: ['2026', '26'],
     card: ['GFC', '2026'],
   };
 
@@ -419,26 +419,29 @@ export const YearInForecastingPage: React.FC = () => {
         );
       case 'card':
         return (
-          <div className="yif-scene-inner">
-            <div className="yif-card-controls" role="group" aria-label="Card size">
-              {(Object.keys(CARD_DIMENSIONS) as CardFormat[]).map((format) => (
-                <button
-                  key={format}
-                  type="button"
-                  className={`yif-choice-button${cardFormat === format ? ' is-active' : ''}`}
-                  aria-pressed={cardFormat === format}
-                  onClick={() => setCardFormat(format)}
-                >
-                  {format === 'story' ? 'Story' : 'Post'} ({CARD_DIMENSIONS[format].width}×{CARD_DIMENSIONS[format].height})
-                </button>
-              ))}
-            </div>
+          <div className="yif-scene-inner yif-card-inner">
             <div className="yif-card-preview">
               <ShareCardCanvas data={data} title={titleInfo.title} format={cardFormat} canvasRef={canvasRef} />
             </div>
-            <button type="button" className="yif-primary-button" onClick={downloadCard}>
-              Download PNG ({CARD_DIMENSIONS[cardFormat].width}×{CARD_DIMENSIONS[cardFormat].height})
-            </button>
+            <div className="yif-card-actions">
+              <div className="yif-card-controls" role="group" aria-label="Card size">
+                {(Object.keys(CARD_DIMENSIONS) as CardFormat[]).map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    className={`yif-choice-button${cardFormat === format ? ' is-active' : ''}`}
+                    aria-pressed={cardFormat === format}
+                    onClick={() => setCardFormat(format)}
+                  >
+                    {format === 'story' ? 'Story' : 'Post'} ({CARD_DIMENSIONS[format].width}×{CARD_DIMENSIONS[format].height})
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="yif-primary-button" onClick={downloadCard}>
+                Download PNG ({CARD_DIMENSIONS[cardFormat].width}×{CARD_DIMENSIONS[cardFormat].height})
+              </button>
+              <p className="yif-small-note">Drawn at export size from this page. No waiting on animation.</p>
+            </div>
           </div>
         );
       default:

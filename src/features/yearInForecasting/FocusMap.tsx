@@ -42,7 +42,7 @@ const fitToCentres = (map: OLMap, centres: FocusCentre[]): void => {
   });
 };
 
-const pointStyle = (label: string): Style =>
+const pointStyle = (label: string, index: number): Style =>
   new Style({
     image: new Circle({
       radius: 7,
@@ -54,7 +54,8 @@ const pointStyle = (label: string): Style =>
       font: '600 12px ui-monospace, monospace',
       fill: new Fill({ color: '#164e63' }),
       stroke: new Stroke({ color: 'rgba(255,255,255,0.85)', width: 3 }),
-      offsetY: -16,
+      // Alternate sides so the clustered winter centres stay readable.
+      offsetY: index % 2 === 0 ? -16 : 20,
     }),
   });
 export const FocusMap: React.FC<FocusMapProps> = ({ centres, reducedMotion }) => {
@@ -97,7 +98,7 @@ export const FocusMap: React.FC<FocusMapProps> = ({ centres, reducedMotion }) =>
       const addPoint = () => {
         if (cancelled) return;
         const feature = new Feature({ geometry: new Point(fromLonLat([centre.lon, centre.lat])) });
-        feature.setStyle(pointStyle(centre.monthLabel));
+        feature.setStyle(pointStyle(centre.monthLabel, index));
         source.addFeature(feature);
       };
       if (reducedMotion) {

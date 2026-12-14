@@ -76,6 +76,21 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
   if (!ctx) return;
   const u = H / 1920;
   const margin = 88;
+  // Vertical anchors differ per format so the post card does not inherit
+  // the story card's tall whitespace rhythm.
+  const anchors =
+    format === 'story'
+      ? { kicker: 0.3, stats: 0.585, bar: 0.725, chip: 0.815, footer: 0.92 }
+      : { kicker: 0.24, stats: 0.515, bar: 0.67, chip: 0.79, footer: 0.905 };
+  // A soft dark halo keeps glyphs readable where the seam passes behind
+  // text, so the fault never slices through a letter.
+  const paintText = (text: string, x: number, y: number): void => {
+    ctx.strokeStyle = 'rgba(8, 13, 20, 0.55)';
+    ctx.lineWidth = 9 * u;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  };
 
   ctx.fillStyle = '#1b2f2f';
   ctx.fillRect(0, 0, W, H);
@@ -115,25 +130,25 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
   ctx.fillStyle = '#f4f4f5';
   ctx.font = `800 ${46 * u}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillText('GFC', margin + 235 * u, 58 * u + 92 * u);
+  paintText('GFC', margin + 235 * u, 58 * u + 92 * u);
   ctx.font = `600 ${28 * u}px ui-monospace, monospace`;
   ctx.fillStyle = 'rgba(165,243,252,0.8)';
   ctx.textAlign = 'right';
-  ctx.fillText('YEAR IN FORECASTING', W - margin, 58 * u + 92 * u);
+  paintText('YEAR IN FORECASTING', W - margin, 58 * u + 92 * u);
   ctx.textAlign = 'left';
 
   ctx.font = `600 ${32 * u}px ui-monospace, monospace`;
   ctx.fillStyle = '#67e8f9';
-  ctx.fillText('2026 · SHIFT', margin, H * 0.3);
+  paintText('2026 · SHIFT', margin, H * anchors.kicker);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `850 ${100 * u}px system-ui, sans-serif`;
   const titleLines = wrapLines(ctx, title, W - margin * 2 - 120 * u);
   titleLines.forEach((line, index) => {
-    ctx.fillText(line, margin, H * 0.3 + (92 + index * 112) * u);
+    paintText(line, margin, H * anchors.kicker + (92 + index * 112) * u);
   });
 
-  const statsY = H * 0.585;
+  const statsY = H * anchors.stats;
   ctx.strokeStyle = 'rgba(244,244,245,0.25)';
   ctx.lineWidth = 2 * u;
   ctx.beginPath();
@@ -150,16 +165,16 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
     const x = margin + index * columnWidth;
     ctx.fillStyle = '#ffffff';
     ctx.font = `850 ${88 * u}px system-ui, sans-serif`;
-    ctx.fillText(String(stat.value), x, statsY + 36 * u);
+    paintText(String(stat.value), x, statsY + 36 * u);
     ctx.font = `600 ${26 * u}px ui-monospace, monospace`;
     ctx.fillStyle = 'rgba(212,212,216,0.85)';
     wrapLines(ctx, stat.label.toUpperCase(), columnWidth - 28 * u).forEach((line, lineIndex) => {
-      ctx.fillText(line, x, statsY + (84 + lineIndex * 36) * u);
+      paintText(line, x, statsY + (84 + lineIndex * 36) * u);
     });
   });
 
   if (data.hazardMix) {
-    const barY = H * 0.725;
+    const barY = H * anchors.bar;
     const barHeight = 36 * u;
     const barWidth = W - margin * 2;
     let cursor = margin;
@@ -170,14 +185,14 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
       ctx.font = `600 ${26 * u}px ui-monospace, monospace`;
       ctx.fillStyle = 'rgba(244,244,245,0.9)';
       ctx.textAlign = 'center';
-      ctx.fillText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, barY + barHeight + 46 * u);
+      paintText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, barY + barHeight + 46 * u);
       ctx.textAlign = 'left';
       cursor += segmentWidth;
     }
   }
 
   if (data.bestGradedDay) {
-    const chipY = H * 0.815;
+    const chipY = H * anchors.chip;
     const chipText = `Best graded day · ${data.bestGradedDay.dateLabel} · ${data.bestGradedDay.grade} · ${capitalize(data.bestGradedDay.hazard)}`;
     ctx.font = `600 ${32 * u}px system-ui, sans-serif`;
     const chipWidth = ctx.measureText(chipText).width + 64 * u;
@@ -189,15 +204,18 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
     ctx.lineWidth = 2 * u;
     ctx.stroke();
     ctx.fillStyle = '#e0f2fe';
-    ctx.fillText(chipText, margin + 32 * u, chipY + 50 * u);
+    paintText(chipText, margin + 32 * u, chipY + 50 * u);
   }
 
+  // Sparse cards have no hazard bar or best-day chip, so the footer moves
+  // up instead of leaving a blank band under the stats.
+  const footerY = data.hazardMix || data.bestGradedDay ? anchors.footer : anchors.stats + 0.24;
   ctx.fillStyle = '#ffffff';
   ctx.font = `850 ${58 * u}px system-ui, sans-serif`;
-  ctx.fillText('gfcweather.com', margin, H * 0.92);
+  paintText('gfcweather.com', margin, H * footerY);
   ctx.font = `500 ${27 * u}px system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(212,212,216,0.8)';
-  ctx.fillText('Graphical Forecast Creator · Year in Forecasting 2026', margin, H * 0.92 + 48 * u);
+  paintText('Graphical Forecast Creator · Year in Forecasting 2026', margin, H * footerY + 48 * u);
 };
 
 interface ShareCardCanvasProps extends ShareCardProps {

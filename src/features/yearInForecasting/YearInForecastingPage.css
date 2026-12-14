@@ -18,8 +18,10 @@
   --yif-panel: rgba(10, 15, 22, 0.72);
   display: flex;
   flex-direction: column;
-  height: 100dvh;
-  min-height: 480px;
+  /* The app shell above this route carries its own top bar, so the story
+     takes the rest of the viewport instead of overflowing past the footer. */
+  height: calc(100dvh - 56px);
+  min-height: 420px;
   background: var(--yif-ink);
   color: var(--yif-text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -210,7 +212,7 @@
 .yif-ghost {
   position: absolute;
   font-weight: 850;
-  font-size: clamp(56px, 10vw, 132px);
+  font-size: clamp(48px, 7.5vw, 100px);
   line-height: 1;
   letter-spacing: 0.01em;
   color: rgba(244, 244, 245, 0.08);
@@ -218,12 +220,12 @@
 }
 
 .yif-ghost--left {
-  left: 4%;
+  left: 2.5%;
   bottom: 13%;
 }
 
 .yif-ghost--right {
-  right: 4%;
+  right: 2%;
   top: 15%;
 }
 
@@ -302,7 +304,7 @@
   border-radius: 18px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
-  padding: clamp(1.2rem, 3.5vw, 2.6rem);
+  padding: clamp(1.05rem, 2.6vw, 2rem) clamp(1.2rem, 3.5vw, 2.6rem);
   text-align: center;
 }
 
@@ -318,7 +320,7 @@
 
 .yif-heading {
   margin: 0 auto 0.8rem;
-  max-width: 22ch;
+  max-width: 30ch;
   font-size: clamp(1.9rem, 5.2vw, 3.4rem);
   font-weight: 850;
   line-height: 1.08;
@@ -619,7 +621,7 @@
   display: flex;
   gap: clamp(4px, 1.2vw, 12px);
   width: min(640px, 100%);
-  margin-top: -0.85rem;
+  margin-top: -0.35rem;
 }
 
 .yif-window-row span {
@@ -643,7 +645,7 @@
 
 .yif-focus-map {
   width: min(640px, 100%);
-  height: clamp(230px, 36vh, 330px);
+  height: clamp(190px, 28vh, 252px);
   border-radius: 14px;
   border: 1px solid var(--yif-border);
   overflow: hidden;
@@ -652,7 +654,7 @@
 
 .yif-map-loading {
   width: min(640px, 100%);
-  height: clamp(230px, 36vh, 330px);
+  height: clamp(190px, 28vh, 252px);
   border-radius: 14px;
   border: 1px solid var(--yif-border);
   display: grid;
@@ -741,10 +743,31 @@
   justify-content: center;
 }
 
+.yif-card-inner {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1.4rem 2.2rem;
+}
+
+.yif-card-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  max-width: 260px;
+}
+
+.yif-card-actions .yif-card-controls {
+  justify-content: flex-start;
+}
+
 .yif-card-preview {
-  height: min(46dvh, 460px);
+  height: min(42dvh, 400px);
   display: flex;
   justify-content: center;
+  flex: none;
 }
 
 .yif-card-canvas {
@@ -862,17 +885,7 @@
   }
 
   .yif-ghost {
-    font-size: 52px;
-  }
-
-  .yif-ghost--left {
-    left: 2%;
-    bottom: 6%;
-  }
-
-  .yif-ghost--right {
-    right: 2%;
-    top: 6%;
+    display: none;
   }
 
   .yif-plate-caption {
@@ -884,8 +897,21 @@
     gap: 0.55rem;
   }
 
+  .yif-card-inner {
+    flex-direction: column;
+  }
+
+  .yif-card-actions {
+    align-items: center;
+    text-align: center;
+  }
+
+  .yif-card-actions .yif-card-controls {
+    justify-content: center;
+  }
+
   .yif-card-preview {
-    height: min(42dvh, 380px);
+    height: min(38dvh, 340px);
   }
 
   .yif-footer {
