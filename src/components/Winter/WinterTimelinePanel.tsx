@@ -54,7 +54,6 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
 
   return (
     <div className="winter-timeline">
-      <section className="winter-timeline__entries" aria-label="Storm timeline entries">
         <h2>Storm timeline</h2>
         <p className="winter-timeline__hint">
           Entries you add as the storm evolves. Link an entry to a window, or leave it unlinked.
@@ -62,13 +61,12 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
         {entries.length === 0 ? (
           <p className="winter-empty-note">No timeline entries yet. Add the first one below.</p>
         ) : (
-          <ol className="winter-timeline__list">
+          <ol className="winter-timeline__list" aria-label="Storm timeline entries">
             {entries.map((entry) => (
               <TimelineEntryItem key={entry.id} entry={entry} windows={windows} onSelectWindow={onSelectWindow} />
             ))}
           </ol>
         )}
-      </section>
 
       <form className="winter-timeline__form" onSubmit={handleSubmit}>
         <div className="winter-field">
