@@ -41,6 +41,9 @@ test('stable release requires a clean final audit; beta does not run one', () =>
   assert.doesNotMatch(stableWf, /environment: production-promote|production_approval/,
     'stable publication follows manual dispatch and a clean audit; deployment has its own gate');
   assert.match(stableWf, /final_changelog_audit:\s*\n\s+needs: \[resolve_line\]/);
+  assert.match(stableWf, /stableReleaseTagForVersion/);
+  assert.match(stableWf, /refs\/tags\/\$\{PADDED_TAG\}/);
+  assert.match(stableWf, /selectPreviousStableTag/);
   assert.doesNotMatch(stableWf, /confirmation:|RELEASE-STABLE|inputs\.ref/);
   const beta = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(beta, /final_changelog_audit|changelog_gate|opencode-changelog-audit/);

@@ -48,7 +48,7 @@ jobs:
           STAGING_REF: ${{ env.DEPLOY_REF }}
         run: |
           set -euo pipefail
-          if printf '%s' "$STAGING_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+\.[0-9]+\.[0-9]+)$'; then
+          if printf '%s' "$STAGING_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+(\.[0-9]+(\.[0-9]+)?)?)$'; then
             exit 0
           fi
 
@@ -70,6 +70,10 @@ jobs:
         with:
           ref: ${{ env.DEPLOY_REF }}
           fetch-depth: 0
+
+      - name: Verify selected stable tag matches package version
+        if: startsWith(env.DEPLOY_REF, 'v')
+        run: node --input-type=module -e "import {readFileSync} from 'node:fs'; import {stableTagMatchesVersion} from './scripts/lib/stable-release-tag.mjs'; const version=JSON.parse(readFileSync('package.json','utf8')).version; if (!stableTagMatchesVersion(process.env.DEPLOY_REF, version)) { console.error('Selected release tag does not match package.json version.'); process.exit(1); }"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0

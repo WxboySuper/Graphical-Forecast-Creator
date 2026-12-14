@@ -146,17 +146,23 @@ jobs:
             echo "::error::package.json ${CURRENT} is not on the ${RELEASE_REF} major; refusing to release."; exit 1
           fi
           TARGET_VERSION=$(printf '%s' "$CURRENT" | sed -E 's/-beta\.[0-9]+$//')
-          TAG="v${TARGET_VERSION}"
+          TAG=$(node --input-type=module -e "import {stableReleaseTagForVersion} from './scripts/lib/stable-release-tag.mjs'; console.log(stableReleaseTagForVersion(process.argv[1]))" "$TARGET_VERSION")
+          PADDED_TAG="v${TARGET_VERSION}"
           TAG_ARGS=()
           git fetch --tags origin
-          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then TAG_ARGS+=(--tag-exists); fi
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || git rev-parse -q --verify "refs/tags/${PADDED_TAG}" >/dev/null; then TAG_ARGS+=(--tag-exists); fi
           MODE_ARGS=()
           if [ "$DRY_RUN" = true ]; then MODE_ARGS+=(--dry-run); fi
           node scripts/prepare-stable-release.mjs "${TAG_ARGS[@]}" "${MODE_ARGS[@]}"
           PREVIOUS_TAG="$REQUESTED_PREVIOUS_TAG"
           if [ -z "$PREVIOUS_TAG" ]; then
             # Only tags of this line's major: the first release of a major has none, and the release script then detects its own.
-            PREVIOUS_TAG=$(git tag --list "v${LINE_MAJOR}.*" | grep -E "^v${LINE_MAJOR}\.[0-9]+\.0$" | sort -Vr | head -1 || true)
+            PREVIOUS_TAG=$(git tag --list | node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              import { selectPreviousStableTag } from "./scripts/lib/stable-release-tag.mjs";
+              const tags = readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean);
+              console.log(selectPreviousStableTag({ version: process.argv[1], tags, majorOnly: true }) ?? "");
+            ' "$TARGET_VERSION")
           fi
           echo "Resolved line: $RELEASE_REF"
           echo "Current version: $CURRENT"
@@ -164,6 +170,12 @@ jobs:
           echo "previous_tag=$PREVIOUS_TAG" >> "$GITHUB_OUTPUT"
           if [ "$DRY_RUN" = true ]; then exit 0; fi
           VERSION=$(node -p "require('./package.json').version")
+          TAG=$(node --input-type=module -e "import {stableReleaseTagForVersion} from './scripts/lib/stable-release-tag.mjs'; console.log(stableReleaseTagForVersion(process.argv[1]))" "$VERSION")
+          PADDED_TAG="v${VERSION}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || git rev-parse -q --verify "refs/tags/${PADDED_TAG}" >/dev/null; then
+            echo "::error::A stable release tag already exists for ${VERSION} (${TAG} or ${PADDED_TAG}); refusing to publish." >&2
+            exit 1
+          fi
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add package.json CHANGELOG.md deploy/production-release.json

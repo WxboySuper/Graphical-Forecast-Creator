@@ -3,13 +3,17 @@
  * prepares the versioned notes consumed by GitHub release automation.
  */
 import { execFileSync } from 'node:child_process';
+import { packageVersionForStableTag } from './stable-release-tag.mjs';
 
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
 
 /** Parse a stable or beta release tag into comparable version parts. */
 const parseTag = (tagName) => {
-  const match = String(tagName ?? '').match(VERSION_PATTERN);
+  const rawTag = String(tagName ?? '');
+  const stableVersion = packageVersionForStableTag(rawTag);
+  const match = (stableVersion ?? rawTag).replace(/^v/, '').match(VERSION_PATTERN);
   if (!match) return null;
+  if (rawTag.includes('-beta.') && !VERSION_PATTERN.test(rawTag)) return null;
   return {
     tagName,
     major: Number(match[1]),
