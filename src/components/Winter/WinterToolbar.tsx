@@ -286,7 +286,6 @@ function WindowAddForm(props: WinterToolbarProps) {
   };
 
   return (
-    <>
       <form className="winter-window-form" onSubmit={handleSubmit}>
         <Field id="winter-new-window-name" label="Name">
           <input id="winter-new-window-name" className="winter-input" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -305,10 +304,6 @@ function WindowAddForm(props: WinterToolbarProps) {
         </Field>
         <Button type="submit" size="sm">Add window</Button>
       </form>
-      <p className="winter-toolbar-note">
-        Tick Compare on up to three windows to put their forecasts side by side on the map.
-      </p>
-    </>
   );
 }
 
@@ -322,6 +317,9 @@ const WindowsPanel: React.FC<WinterToolbarProps> = (props) => (
       </ToolbarSection>
       <ToolbarSection label="New window" hint="Period or event">
         <WindowAddForm {...props} />
+        <p className="winter-toolbar-note">
+          Tick Compare on up to three windows to put their forecasts side by side on the map.
+        </p>
       </ToolbarSection>
     </div>
   </div>
@@ -694,20 +692,27 @@ function WinterTabsList() {
   );
 }
 
+/** Context status bar showing the active window and layer. */
+function WinterToolbarStatusBar({ activeWindowName, layerName }: { activeWindowName: string; layerName: string }) {
+  return (
+    <div className="tabbed-integrated-toolbar__status-bar flex min-w-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
+      <span className="tabbed-integrated-toolbar__context-label text-[10px] font-bold uppercase tracking-[0.18em]">
+        Context<span className="sr-only">: </span>
+      </span>
+      <span className="tabbed-integrated-toolbar__context-value text-foreground">{activeWindowName}</span>
+      <span className="tabbed-integrated-toolbar__context-separator" aria-hidden="true"> · </span>
+      <span className="tabbed-integrated-toolbar__context-value text-foreground">{layerName}</span>
+    </div>
+  );
+}
+
 /** Toolbar header with its context status bar. */
 function WinterToolbarHeader({ activeWindowName, layerName }: { activeWindowName: string; layerName: string }) {
   return (
     <div className="tabbed-integrated-toolbar__header px-3 pt-3 lg:px-4">
       <div className="mb-[0px] flex flex-wrap items-end justify-between gap-3">
         <WinterTabsList />
-        <div className="tabbed-integrated-toolbar__status-bar flex min-w-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <span className="tabbed-integrated-toolbar__context-label text-[10px] font-bold uppercase tracking-[0.18em]">
-            Context<span className="sr-only">: </span>
-          </span>
-          <span className="tabbed-integrated-toolbar__context-value text-foreground">{activeWindowName}</span>
-          <span className="tabbed-integrated-toolbar__context-separator" aria-hidden="true"> · </span>
-          <span className="tabbed-integrated-toolbar__context-value text-foreground">{layerName}</span>
-        </div>
+        <WinterToolbarStatusBar activeWindowName={activeWindowName} layerName={layerName} />
       </div>
     </div>
   );

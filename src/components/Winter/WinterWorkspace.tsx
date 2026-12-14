@@ -133,6 +133,17 @@ function SurfaceBar({ surface, onSurfaceChange, autosaveLabel, layout }: {
   );
 }
 
+/** Numbered first steps shown on the empty map. */
+function EmptyMapSteps() {
+  return (
+    <ol className="winter-map-empty__steps">
+      <li><strong>Name a window.</strong> A period like overnight, or an event like a lake band. Windows can overlap.</li>
+      <li><strong>Add a layer.</strong> Snow or ice, categorical or probabilistic, with your own thresholds.</li>
+      <li><strong>Draw on the map,</strong> then write the discussion in the Discussion tab.</li>
+    </ol>
+  );
+}
+
 /** First visit empty state over a blank basemap pane. */
 function EmptyMapState({ onCreateFirst, onLoadExample }: { onCreateFirst: () => void; onLoadExample: () => void }) {
   return (
@@ -143,11 +154,7 @@ function EmptyMapState({ onCreateFirst, onLoadExample }: { onCreateFirst: () => 
       <div className="winter-map-empty" role="status">
         <h2>Start your first winter forecast</h2>
         <p>No windows, layers, or polygons yet. Nothing here is preset for you, and nothing locks until you draw.</p>
-        <ol className="winter-map-empty__steps">
-          <li><strong>Name a window.</strong> A period like overnight, or an event like a lake band. Windows can overlap.</li>
-          <li><strong>Add a layer.</strong> Snow or ice, categorical or probabilistic, with your own thresholds.</li>
-          <li><strong>Draw on the map,</strong> then write the discussion in the Discussion tab.</li>
-        </ol>
+        <EmptyMapSteps />
         <div className="winter-map-empty__actions">
           <Button type="button" size="sm" onClick={onCreateFirst}>Create first window</Button>
           <Button type="button" size="sm" variant="outline" onClick={onLoadExample}>Load example storm</Button>
