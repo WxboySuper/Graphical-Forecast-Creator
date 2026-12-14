@@ -1,0 +1,42 @@
+src/components/Winter/WinterToolbar.tsx
+  s_770cac498a4d2c::t_4ecbf8c9a0408d 541-542,552
+  s_770cac498a4d2c::t_fd49d563caedfd 72-73,76-124,126-182
+  s_770cac498a4d2c::t_70e514371d86bf 423-529
+  s_770cac498a4d2c::t_6def28b8c6c971 664-704,714-717
+  s_770cac498a4d2c::t_d4e4fc6d8ac289 238-239,241-260,266,278-302,304-314,316-317
+  s_770cac498a4d2c::t_83cfe202677e13 190,194,198
+  s_770cac498a4d2c::t_5683ecf78e3375 560-561,563-592,594-646,651,654,657
+  s_db4f9c9751b069::t_3ed05048641700 183-185,530
+src/components/Winter/winterModel.ts
+  s_770cac498a4d2c::t_18f3d2148b3baa 319
+src/components/Winter/WinterTimelinePanel.tsx
+  s_770cac498a4d2c::t_a3dc0392a3f07d 17-38,66-68
+src/components/Winter/WinterWorkspace.tsx
+  s_770cac498a4d2c::t_cd4cc8bdceb755 584,593,630-639
+  s_770cac498a4d2c::t_09048a1340f1a6 83-208
+  s_770cac498a4d2c::t_1581a72feb12e1 25,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "012afed86df3a1b7ac3e624cd26ac5ec1da34729",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
