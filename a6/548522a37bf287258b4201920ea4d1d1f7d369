@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_3deca9e14f785f::t_571b4eb2e23185 14
+src/components/Map/OpenLayersForecastMap.tsx
+  s_3deca9e14f785f::t_571b4eb2e23185 104,1405-1411
+src/components/Map/precisionPolygonEditing.test.ts
+  s_3deca9e14f785f::t_571b4eb2e23185 4-8,11-12,14,18-30
+src/components/Map/precisionPolygonEditing.ts
+  s_3deca9e14f785f::t_571b4eb2e23185 7-37
+e2e/smoke.spec.ts
+  s_3deca9e14f785f::t_571b4eb2e23185 118,120,123-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6548522a37bf287258b4201920ea4d1d1f7d369",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
