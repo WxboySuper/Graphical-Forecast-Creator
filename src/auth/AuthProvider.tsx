@@ -81,8 +81,7 @@ export {
 } from './hostedSettingsSync';
 export { asRecord, extractLocalUserFromData, postLocalJson, safeParseJson } from './authLocalTransport';
 
-import type { AuthBackendUser } from './AuthBackend';
-import type { AuthBackend } from './AuthBackend';
+import type { AuthBackend, AuthBackendUser } from './AuthBackend';
 import { firebaseAuthBackend, subscribeToFirebaseAuth } from './firebaseAuthBackend';
 import {
   initLocalAuthState,
