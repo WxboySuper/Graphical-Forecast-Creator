@@ -346,13 +346,46 @@ describe('site Worker stateless routes contract', { concurrency: false }, () => 
     await sentryCase('untrusted host', { serverEnv: configured, workerExtras: configured, body: `${JSON.stringify({ dsn: 'https://key@evil.example/456' })}\n{}` });
     await sentryCase('garbage body', { serverEnv: configured, workerExtras: configured, body: 'not-json\n{}' });
     await sentryCase('missing dsn field', { serverEnv: configured, workerExtras: configured, body: '{"foo":1}\n{}' });
-    await sentryCase('oversized body', { serverEnv: configured, workerExtras: configured, body: validEnvelope + 'x'.repeat(101 * 1024) });
     await sentryCase('upstream throws', { serverEnv: configured, workerExtras: configured, body: validEnvelope, failure: 'throw' });
     await sentryCase('upstream aborts', { serverEnv: configured, workerExtras: configured, body: validEnvelope, failure: 'abort' });
     await sentryCase('trailing slash', { serverEnv: configured, workerExtras: configured, body: validEnvelope, path: '/api/sentry-tunnel/', stubStatus: 200 });
     await sentryCase('uppercase path', { serverEnv: configured, workerExtras: configured, body: validEnvelope, path: '/API/SENTRY-TUNNEL', stubStatus: 200 });
     await sentryCase('blank lines before header', { serverEnv: configured, workerExtras: configured, body: `\n\n${validEnvelope}`, stubStatus: 200 });
     await sentryCase('sentry dsn fallback', { serverEnv: { SENTRY_DSN: DSN }, workerExtras: { SENTRY_DSN: DSN }, body: validEnvelope, stubStatus: 200 });
+  });
+
+  it('sentry tunnel oversized body answers 413 on both sides', async () => {
+    // Main sanitizes body-parser errors to JSON; stable/2.x still serves the Express
+    // default HTML error page. The Worker always sends the sanitized JSON shape.
+    const configured = { SENTRY_BROWSER_DSN: DSN };
+    setEnv(configured);
+    const server = await startServer();
+    try {
+      const oversized = validEnvelope + 'x'.repeat(101 * 1024);
+      upstreamFailure = null;
+      upstreamCalls = [];
+      const expressResult = await expressRequest(server.address().port, 'POST', '/api/sentry-tunnel', {
+        headers: { 'content-type': 'application/x-sentry-envelope' },
+        body: oversized,
+      });
+      assert.equal(expressResult.status, 413);
+      assert.ok(
+        expressResult.text === '{"error":"Request body too large."}' || expressResult.text.startsWith('<!DOCTYPE html>'),
+        `unexpected express oversized body: ${expressResult.text.slice(0, 60)}`,
+      );
+      const workerResult = await workerRequest('POST', '/api/sentry-tunnel', workerEnv(configured), {
+        headers: { 'content-type': 'application/x-sentry-envelope' },
+        body: oversized,
+      });
+      assert.equal(workerResult.status, 413);
+      assert.equal(workerResult.text, '{"error":"Request body too large."}');
+      assert.equal(headerValue(workerResult.headers, 'content-type'), 'application/json; charset=utf-8');
+      assert.equal(headerValue(workerResult.headers, 'ratelimit-limit'), headerValue(expressResult.headers, 'ratelimit-limit'));
+      assert.equal(headerValue(workerResult.headers, 'ratelimit-remaining'), headerValue(expressResult.headers, 'ratelimit-remaining'));
+      assert.deepEqual(upstreamCalls, []);
+    } finally {
+      await closeServer(server);
+    }
   });
 
   it('sentry tunnel without a configured DSN answers 404 on both sides', async () => {
