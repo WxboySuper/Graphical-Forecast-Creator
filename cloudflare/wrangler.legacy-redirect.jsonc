@@ -1,0 +1,34 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-legacy-redirect",
+  "account_id": "3488c751e28fdbb1b31d95deac5e6cfd",
+  "main": "./legacy-redirect-worker.mjs",
+  "compatibility_date": "2026-09-29",
+  "workers_dev": true,
+  // Cutover only. Merging this file activates nothing. The custom-domain
+  // routes stay commented out until the runbook steps are done and a human
+  // deploys manually. No workflow deploys this Worker on its own.
+  // "routes": [
+  //   { "pattern": "gfc.weatherboysuper.com", "custom_domain": true },
+  //   { "pattern": "beta-gfc.weatherboysuper.com", "custom_domain": true }
+  // ],
+  "vars": {
+    "LEGACY_PRODUCTION_HOST": "gfc.weatherboysuper.com",
+    "LEGACY_PRODUCTION_TARGET_HOST": "app.gfcweather.com",
+    "LEGACY_PRODUCTION_API_MODE": "forward",
+    "LEGACY_BETA_HOST": "beta-gfc.weatherboysuper.com",
+    "LEGACY_BETA_TARGET_HOST": "beta.gfcweather.com",
+    "LEGACY_BETA_API_MODE": "forward"
+  },
+  // Before enabling routes, set LEGACY_PRODUCTION_API_ORIGIN and
+  // LEGACY_BETA_API_ORIGIN to a direct API origin that reaches the VPS API
+  // without passing through a legacy hostname, and set the paired shared
+  // secrets with `wrangler secret put`. Never point an origin at a legacy
+  // hostname. See docs/operations/legacy-redirect-worker.md.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "invocation_logs": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  }
+}
