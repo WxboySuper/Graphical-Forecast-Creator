@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_db4f9c9751b069::t_22fe71a8bda190 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aedb3738c59cdee9e06847223c55af7da23a6c27",
+  "prompts": {},
+  "sessions": {
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
