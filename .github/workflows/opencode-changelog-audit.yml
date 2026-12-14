@@ -67,7 +67,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     permissions:
       contents: read
       pull-requests: read
@@ -151,7 +151,7 @@ jobs:
               baselineSha = tags.length ? git(['rev-parse', `${tags[0]}^{commit}`]) : null
             }
             if (!baselineSha) {
-              const recent = git(['rev-list', '--max-count=51', headSha]).split(/\r?\n/).filter(Boolean)
+              const recent = git(['rev-list', '--first-parent', '--max-count=51', headSha]).split(/\r?\n/).filter(Boolean)
               baselineSha = recent.length > 50 ? recent[50] : '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
             }
 
@@ -196,7 +196,7 @@ jobs:
           OPENCODE_PROMPT_PATH: ${{ runner.temp }}/opencode-changelog-audit.md
           OPENCODE_OUTPUT_PATH: ${{ runner.temp }}/opencode-changelog-audit-output.json
           OPENCODE_RESPONSE_FORMAT: json
-          OPENCODE_TIMEOUT_MS: 1620000
+          OPENCODE_TIMEOUT_MS: 4200000
         working-directory: target-source
         run: node "$GITHUB_WORKSPACE/scripts/run-opencode-changelog-audit.mjs"
 
