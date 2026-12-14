@@ -1,0 +1,35 @@
+src/monitor/components/MonitorMap.tsx
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 16,19
+src/routing/lazyWithReload.ts
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 53
+src/monitor/components/MonitorMap.test.tsx
+  s_e6485acf90d0e9::t_49e1e31c656bd8 1-35
+src/pages/VerificationPage.chunkReload.test.tsx
+  s_e6485acf90d0e9::t_49e1e31c656bd8 1-28
+src/pages/MonitorPage.test.tsx
+  s_e6485acf90d0e9::t_49e1e31c656bd8 4,72-76,136-141
+src/pages/VerificationPage.tsx
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 1,5,10
+CHANGELOG.md
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 12
+src/pages/MonitorPage.tsx
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 54,61
+src/routing/README.md
+  s_e6485acf90d0e9::t_1e9c4d4b48bcd9 7-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fbe1fe13a9741a59da661434a1beee168e6ba6f0",
+  "prompts": {},
+  "sessions": {
+    "s_e6485acf90d0e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2dfec14b-16bc-4f60-9c54-b544a56a19db",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
