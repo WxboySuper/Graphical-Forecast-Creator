@@ -101,7 +101,7 @@ import { isPaintBucketOutlookType, type PaintBucketMode, type PaintBucketStepDir
 import { trimGeometryForAutoDraw } from "../../hooks/useTrimCurrentDayOutlooks";
 import { clearLandMaskRuntimeCache, ensureLandMask } from "../../utils/outlookPolygonMasking/landMaskRuntime";
 import { buildTrimmedOutlookPreviewFeatures } from "../../utils/outlookPolygonMasking/trimOutlookData";
-import { matchesPrecisionEditTier, PAN_MODE_VERTEX_EDIT_HELP } from "./precisionPolygonEditing";
+import { getMapToolbarHelpText, matchesPrecisionEditTier } from "./precisionPolygonEditing";
 import { syncTrimPreviewSource, syncTstmPreviewSource } from "./openLayersForecastPreviews";
 import { handleForecastMapClick } from "./openLayersForecastClickHandlers";
 import { getCustomStyleSignature, removeDrawInteraction } from "./openLayersForecastUtilityHelpers";
@@ -1402,17 +1402,13 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
             </div>
           </div>
           <div className="map-toolbar-help-surface">
-            {interactionMode === "draw" &&
-              "Draw mode: click to place points, double-click to finish polygon."}
-            {interactionMode === "delete" &&
-              "Delete mode: click any polygon to remove it."}
-            {interactionMode === "edit" && editBehavior === "step" &&
-              `Edit (Step): ${stepDirection === "up" ? "click to raise risk" : "click to lower risk"}. Shift+click also lowers.`}
-            {interactionMode === "edit" && editBehavior === "assign" &&
-              (paintBucketFeedback ?? `Edit (Set): click a polygon to apply the active risk (${drawingState.activeProbability}).`)}
-            {interactionMode === "pan" &&
-              "Pan mode: drag map to move, scroll to zoom. Click a polygon to see its details."}
-            {interactionMode === "pan" && PAN_MODE_VERTEX_EDIT_HELP}
+            {getMapToolbarHelpText({
+              interactionMode,
+              editBehavior,
+              stepDirection,
+              activeProbability: drawingState.activeProbability,
+              paintBucketFeedback,
+            })}
           </div>
         </div>
         <Legend desktopOpen={showDesktopLegend} mobileOpen={showMobileLegend} showReportLegend={false} />
