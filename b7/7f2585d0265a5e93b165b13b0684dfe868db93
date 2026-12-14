@@ -1,0 +1,19 @@
+docs/agents/reference.md
+  s_7db33857f40c12::t_28f7eaa881925a 41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b77f2585d0265a5e93b165b13b0684dfe868db93",
+  "prompts": {},
+  "sessions": {
+    "s_7db33857f40c12": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e42c7ffe2SUznLzxXKGZEn",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}

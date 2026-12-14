@@ -1,0 +1,25 @@
+server/site-worker-stateless-contract.test.js
+  s_7db33857f40c12::t_8dc23e163c16a6 243,247,250
+  s_7db33857f40c12::t_6eb84516439e90 49
+  s_7db33857f40c12::t_63fe95f6e7c0b1 409
+  s_7db33857f40c12::t_b663a13d859f3f 413-432
+  s_7db33857f40c12::t_3ad97fa7419c0a 1-48,50-242,244-246,248-249,251-393,395-397,399-400,402-408,410-412,433-434,462-482
+  s_7db33857f40c12::t_6bd8db3500f04c 435-461
+  s_7db33857f40c12::t_c6316de8270d85 394,398,401
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d8c006c8593e1ad15f449d3e154104e9d2ce28af",
+  "prompts": {},
+  "sessions": {
+    "s_7db33857f40c12": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e42c7ffe2SUznLzxXKGZEn",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
