@@ -464,6 +464,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLERK_PUBLISHABLE_KEY: ${{ env.BETA_AUTH_BACKEND_RESOLVED == 'clerk-d1' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
           EXPECTED_BETA_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          # The Clerk+D1 Worker validates /api/sentry-tunnel envelopes itself; the Firebase path uses the VPS env.
+          SENTRY_BROWSER_DSN: ${{ env.BETA_AUTH_BACKEND_RESOLVED == 'clerk-d1' && secrets.VITE_SENTRY_DSN || '' }}
         run: |
           set -euo pipefail
           if [ -n "$BETA_WORKER_SHARED_SECRET" ]; then
@@ -516,6 +518,11 @@ jobs:
             ' _ '{}' < beta-firestore-email-hashes.txt
             pnpm dlx wrangler@4.149.0 d1 migrations list gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
             pnpm dlx wrangler@4.149.0 d1 migrations apply gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+            if [ -n "$SENTRY_BROWSER_DSN" ]; then
+              printf '%s' "$SENTRY_BROWSER_DSN" | pnpm dlx wrangler@4.149.0 secret put SENTRY_BROWSER_DSN --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+            else
+              echo "::warning::VITE_SENTRY_DSN is not set; the beta Worker's Sentry tunnel is left unchanged."
+            fi
             pnpm dlx wrangler@4.149.0 deploy --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
           else
             pnpm dlx wrangler@4.149.0 deploy --config cloudflare/wrangler.beta.jsonc
