@@ -137,7 +137,7 @@ export function renderViewerPage(nonce) {
 <div class="bar" role="search">
   <select id="f-status" aria-label="Status"><option value="">All statuses</option><option value="new">New</option><option value="read">Read</option><option value="handled">Handled</option></select>
   <select id="f-target" aria-label="Build"><option value="">Beta + production</option><option value="beta">Beta</option><option value="production">Production</option></select>
-  <select id="f-category" aria-label="Type"><option value="">All types</option><option value="bug">Bug</option><option value="idea">Idea</option><option value="praise">Praise</option><option value="question">Question</option><option value="other">Other</option></select>
+  <select id="f-category" aria-label="Type"><option value="">All types</option><option value="bug">Bug</option><option value="idea">Idea</option><option value="praise">Praise</option><option value="question">Question</option><option value="other">Other</option><option value="premium-upgrade-survey">Premium survey</option></select>
   <input id="f-q" type="search" placeholder="Search loaded feedback" aria-label="Search loaded feedback" autocomplete="off">
   <button class="btn" id="refresh" type="button">Refresh</button>
   <span class="hint">j / k to move</span>

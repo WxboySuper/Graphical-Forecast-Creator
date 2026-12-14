@@ -15,7 +15,12 @@ export const FEEDBACK_CATEGORIES = [
   { id: 'other', label: 'Other' },
 ] as const;
 
-export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number]['id'];
+/** Category reserved for the one-time Premium upgrade survey (not shown in the general feedback picker). */
+export const PREMIUM_UPGRADE_SURVEY_CATEGORY = 'premium-upgrade-survey' as const;
+
+export type FeedbackCategory =
+  | (typeof FEEDBACK_CATEGORIES)[number]['id']
+  | typeof PREMIUM_UPGRADE_SURVEY_CATEGORY;
 
 export const FEEDBACK_MIN_LENGTH = 10;
 export const FEEDBACK_MAX_LENGTH = 4000;

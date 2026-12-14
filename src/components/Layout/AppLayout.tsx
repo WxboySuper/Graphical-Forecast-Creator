@@ -21,6 +21,8 @@ import { isFeedbackEnabled } from '../../config/feedback';
 import FeedbackDialog from '../Feedback/FeedbackDialog';
 import { FeedbackProvider } from '../Feedback/FeedbackContext';
 import { BetaFeedbackBanner, BetaFeedbackButton } from '../Feedback/BetaFeedbackChrome';
+import PremiumUpgradeSurveyPrompt from '../PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt';
+import { useTelemetryConsent } from '../../lib/telemetry';
 import { useRouteOrientation } from './useRouteOrientation';
 import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
 
@@ -130,6 +132,14 @@ export const AppLayout: React.FC = () => {
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   useRouteOrientation(mainRef);
+  const [telemetryConsent] = useTelemetryConsent();
+  const telemetryConsentBlocking = telemetryConsent === 'unset';
+  const surveyBlocked =
+    showFeedback
+    || showDocumentation
+    || showTermsViewer
+    || showPrivacyViewer
+    || telemetryConsentBlocking;
 
   const skipToMainContent = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -249,6 +259,7 @@ export const AppLayout: React.FC = () => {
         <ToastManager toasts={toasts} onDismiss={removeToast} />
         <BetaFeedbackButton />
         {isFeedbackEnabled() ? <FeedbackDialog open={showFeedback} onOpenChange={setShowFeedback} /> : null}
+        <PremiumUpgradeSurveyPrompt blocked={surveyBlocked} />
 
         <TermsViewer show={showTermsViewer} onClose={handleCloseTermsViewer} onAccept={handleViewOnlyToSAccept} />
         <PrivacyViewer show={showPrivacyViewer} onClose={handleClosePrivacyViewer} onAccept={handleViewOnlyPrivacyAccept} />

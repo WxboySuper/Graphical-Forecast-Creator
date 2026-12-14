@@ -1,4 +1,4 @@
-const CATEGORIES = new Set(['bug', 'idea', 'praise', 'question', 'other']);
+const CATEGORIES = new Set(['bug', 'idea', 'praise', 'question', 'other', 'premium-upgrade-survey']);
 const TARGETS = new Set(['beta', 'production']);
 const PLANS = new Set(['free', 'premium']);
 const CONTROL_CHARS = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`, 'g');

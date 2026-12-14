@@ -5,7 +5,7 @@ import { renderViewerPage } from './viewer-page.mjs';
 
 const statuses = ['new', 'read', 'handled'];
 const targets = ['beta', 'production'];
-const categories = ['bug', 'idea', 'praise', 'question', 'other'];
+const categories = ['bug', 'idea', 'praise', 'question', 'other', 'premium-upgrade-survey'];
 const corsFreeHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 /** True when the request Origin is the configured dashboard origin (ignores case and a trailing slash in the setting). */
