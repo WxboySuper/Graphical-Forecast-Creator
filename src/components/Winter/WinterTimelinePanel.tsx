@@ -22,7 +22,7 @@ function TimelineEntryItem({ entry, windows, onSelectWindow }: {
 }) {
   const linked = entry.windowId ? windows.find((w) => w.id === entry.windowId) : undefined;
   return (
-    <li className="winter-timeline__entry">
+    <div role="listitem" className="winter-timeline__entry">
       <span className="winter-timeline__time">{entry.time}</span>
       <span className="winter-timeline__text">{entry.text}</span>
       {linked ? (
@@ -32,7 +32,7 @@ function TimelineEntryItem({ entry, windows, onSelectWindow }: {
       ) : (
         <span className="badge">Not linked to a window</span>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -61,11 +61,11 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
         {entries.length === 0 ? (
           <p className="winter-empty-note">No timeline entries yet. Add the first one below.</p>
         ) : (
-          <ol className="winter-timeline__list" aria-label="Storm timeline entries">
+          <div className="winter-timeline__list" role="list" aria-label="Storm timeline entries">
             {entries.map((entry) => (
               <TimelineEntryItem key={entry.id} entry={entry} windows={windows} onSelectWindow={onSelectWindow} />
             ))}
-          </ol>
+          </div>
         )}
 
       <form className="winter-timeline__form" onSubmit={handleSubmit}>
