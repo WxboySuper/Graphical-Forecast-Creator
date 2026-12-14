@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_3deca9e14f785f::t_4aab913bc52fef 13
+docs/agents/reference.md
+  s_3deca9e14f785f::t_2d62d9c166a331 19,52,56-57
+docs/architecture/forecast-workspace-boundaries.md
+  s_3deca9e14f785f::t_283c89ceef9287 170-181,186,232-243
+e2e/smoke.spec.ts
+  s_3deca9e14f785f::t_07f072134464b3 118,120,123-126
+src/App.tsx
+  s_3deca9e14f785f::t_de8e092ff5d71a 129-131
+src/components/Map/OpenLayersForecastMap.tsx
+  s_3deca9e14f785f::t_03627ffe579d1d 104,1405-1411
+src/components/Map/precisionPolygonEditing.test.ts
+  s_3deca9e14f785f::t_0588a02b7bea3a 4-8,11-12,14,18-30
+src/components/Map/precisionPolygonEditing.ts
+  s_3deca9e14f785f::t_39ac2e5a68e104 7-37
+src/hooks/useAutoSave.test.tsx
+  s_3deca9e14f785f::t_fed7c6964e91d9 18-19,359-381
+src/hooks/useAutoSave.ts
+  s_3deca9e14f785f::t_c79af18d673c7a 103,472,485-490,515,581,616
+src/hooks/useWinterAutoSave.ts
+  s_3deca9e14f785f::t_cf587a7c4e9018 1-103
+src/pages/WinterPage.test.tsx
+  s_3deca9e14f785f::t_2ef6b34d574612 2-4,6-15,19-28,31-67,69-70,74-89
+src/pages/WinterPage.tsx
+  s_3deca9e14f785f::t_3d18ba4f94b1ed 2-4,7,9,11-23
+src/store/index.ts
+  s_3deca9e14f785f::t_77e8eeb3b2fc05 16,32
+src/store/winterSlice.test.ts
+  s_3deca9e14f785f::t_367a7959ae2bc4 1-114
+src/store/winterSlice.ts
+  s_3deca9e14f785f::t_f317af427365ef 1-136
+src/types/README.md
+  s_3deca9e14f785f::t_eb699b2d7b5447 4-5
+src/types/winter.ts
+  s_3deca9e14f785f::t_b1a6b5c41ddc7e 1-125
+src/utils/winterPersistence.test.ts
+  s_3deca9e14f785f::t_c23ebba143a0c0 1-201
+src/utils/winterPersistence.ts
+  s_3deca9e14f785f::t_58e126d200ad7f 1-109
+src/utils/winterValidation.ts
+  s_3deca9e14f785f::t_c41009340edd8f 1-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "468165e97b314cf56db276c2b8ec0ca9da8b68f1",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
