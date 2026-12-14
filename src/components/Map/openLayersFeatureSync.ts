@@ -205,6 +205,7 @@ const reconcileDescriptor = (
   descriptor: FeatureSyncDescriptor,
   existingByKey: Map<string, Feature<Geometry>[]>,
   stats: FeatureSyncStats | undefined,
+  onSkip: ((descriptor: FeatureSyncDescriptor) => void) | undefined,
 ): void => {
   const existing = existingByKey.get(descriptor.key) || [];
   if (canReuseFeatures(existing, descriptor)) {
@@ -217,6 +218,7 @@ const reconcileDescriptor = (
     // Keep an existing good render when a replacement cannot be parsed. New
     // malformed features are omitted until their source data becomes valid.
     increment(stats, "skipped");
+    onSkip?.(descriptor);
     return;
   }
   increment(stats, "parsed");
@@ -251,12 +253,13 @@ export const reconcileFeatureSource = (
   source: VectorSource,
   descriptors: FeatureSyncDescriptor[],
   stats?: FeatureSyncStats,
+  onSkip?: (descriptor: FeatureSyncDescriptor) => void,
 ): void => {
   validateDescriptors(descriptors);
   const existing = collectExistingFeatures(source);
   const desiredKeys = new Set(descriptors.map(({ key }) => key));
   descriptors.forEach((descriptor) => {
-    reconcileDescriptor(source, descriptor, existing.byKey, stats);
+    reconcileDescriptor(source, descriptor, existing.byKey, stats, onSkip);
   });
   removeStaleFeatures(source, existing, desiredKeys, stats);
 };
