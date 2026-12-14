@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_01c6836275ad54::t_71bf826ecd277f 13
+cloudflare/beta-clerk-d1-worker.mjs
+  s_01c6836275ad54::t_9735eac1c0111d 1019,1038-1051
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_01c6836275ad54::t_ccfb482dbf1acb 1,282,352-468,471,482
+cloudflare/beta-user-migration.mjs
+  s_01c6836275ad54::t_810b7b7aa42fe7 9,11,16,39,61,71,82,89,107,113,118,129,134,143,149,154,159,173,178,188,195,200,205,210,215,220,234,241,246,251,261-262,275,283-284,287,289,303,314,320,327,337,346,358,369,379,393-394,398,405,417,425,431,435,443,452,459-524,532,534-547,550-564,570,572,574,578-579,583,591,597,606,611-620,628,630-631,633,637,639-641
+cloudflare/beta-worker-test-mock.mjs
+  s_01c6836275ad54::t_5cbebcb59d8857 208,210-213,235
+docs/agents/reference.md
+  s_01c6836275ad54::t_11ab981f27c79a 19,52,56-57
+docs/architecture/forecast-workspace-boundaries.md
+  s_01c6836275ad54::t_2eceeeeba6d73c 170-181,186,232-243
+docs/research/beta-clerk-auth-migration.md
+  s_01c6836275ad54::t_9d44d60f706bc0 12
+src/App.tsx
+  s_01c6836275ad54::t_89e514c4d4eac3 129-131
+src/hooks/useAutoSave.test.tsx
+  s_01c6836275ad54::t_c5378227fbb04b 18-19,359-381
+src/hooks/useAutoSave.ts
+  s_01c6836275ad54::t_6906fb37b661b9 103,472,485-490,515,581,616
+src/hooks/useWinterAutoSave.ts
+  s_01c6836275ad54::t_d3c871a3ff3ab9 1-103
+src/pages/WinterPage.test.tsx
+  s_01c6836275ad54::t_eac8be41b8fb2f 2-4,6-15,19-28,31-67,69-70,74-89
+src/pages/WinterPage.tsx
+  s_01c6836275ad54::t_4a0d2fc7ca107c 2-4,7,9,11-23
+src/store/index.ts
+  s_01c6836275ad54::t_eecfc8e43d28bb 16,32
+src/store/winterSlice.test.ts
+  s_01c6836275ad54::t_3ca35b591b7f34 1-114
+src/store/winterSlice.ts
+  s_01c6836275ad54::t_74e5a2f3681ebb 1-136
+src/types/README.md
+  s_01c6836275ad54::t_d08d11c879de09 4-5
+src/types/winter.ts
+  s_01c6836275ad54::t_3624549196871c 1-125
+src/utils/winterPersistence.test.ts
+  s_01c6836275ad54::t_541216d083a7eb 1-201
+src/utils/winterPersistence.ts
+  s_01c6836275ad54::t_4a8d1d474aad66 1-109
+src/utils/winterValidation.ts
+  s_01c6836275ad54::t_112e5ffd974556 1-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cba3e269545d55630b8a519bb257ae0c1827754b",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
