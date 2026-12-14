@@ -130,12 +130,17 @@ const latestCycleByKey = (cycles: SavedCycle[]): Map<string, SavedCycle> => {
   return byKey;
 };
 
-/** Drops entries whose latest known save holds no forecast, because the user cleared it. */
+/**
+ * Drops entries whose latest known save holds no forecast, because the user
+ * cleared it. An entry newer than that empty save stays, since its save may
+ * simply be missing from the stored cycles after a failed history write.
+ */
 const removeClearedEntries = (ledger: ForecastLedgerEntry[], cycles: SavedCycle[]): ForecastLedgerEntry[] => {
   const latestByKey = latestCycleByKey(cycles);
   return ledger.filter((entry) => {
     const latest = latestByKey.get(entryKey(entry));
-    return !latest || buildLedgerEntry(latest) !== null;
+    if (!latest || buildLedgerEntry(latest) !== null) return true;
+    return Date.parse(latest.timestamp) < Date.parse(entry.savedAt);
   });
 };
 
