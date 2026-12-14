@@ -16,8 +16,13 @@ import {
 } from './forecastWorkspaceRoutes';
 import { getForecastWorkspace } from '../config/forecastWorkspaces';
 import { BUILD_TARGETS } from '../config/buildTarget';
+import { withFlag } from '../testing/flags';
 
 describe('forecast workspace route contract', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('uses the canonical Severe route for the legacy Forecast entry point', () => {
     expect(DEFAULT_FORECAST_WORKSPACE).toBe('severe');
     expect(getDefaultForecastWorkspacePath()).toBe('/forecast/severe');
@@ -132,5 +137,26 @@ describe('forecast workspace route contract', () => {
       expect(route.path).toBe(`/forecast/${route.routePath}`);
     }
     expect(unavailable.some((route) => route.id === 'severe')).toBe(false);
+  });
+
+  test('exposes the Winter route only while winterWorkspace is on for the target', () => {
+    withFlag('winterWorkspace', true, 'beta');
+
+    expect(getExposedForecastWorkspaceRoutes('beta').map((route) => route.id)).toContain('winter');
+    expect(getExposedForecastWorkspacePaths('beta')).toContain('/forecast/winter');
+    expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
+    expect(getUnavailableForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
+    // Turning beta on does not expose Winter anywhere else.
+    expect(getExposedForecastWorkspaceRoutes('production').map((route) => route.id)).not.toContain('winter');
+    expect(getExposedForecastWorkspaceRoutes('staging').map((route) => route.id)).not.toContain('winter');
+    expect(getExposedForecastWorkspaceRoutes('local').map((route) => route.id)).not.toContain('winter');
+  });
+
+  test('keeps Winter unexposed while winterWorkspace is off', () => {
+    withFlag('winterWorkspace', false, 'beta');
+
+    expect(getExposedForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
+    expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')).toBeUndefined();
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
   });
 });

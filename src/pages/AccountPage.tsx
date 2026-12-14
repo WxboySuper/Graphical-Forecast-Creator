@@ -496,6 +496,7 @@ const SignedInAccountView: React.FC = () => {
     handleSaveDefaultsClick,
     handleOpenForecastClick,
     handleSignOutClick,
+    migrationWarning,
   } = useSignedInAccountSettings();
 
   const providerLabels = useMemo(
@@ -516,6 +517,12 @@ const SignedInAccountView: React.FC = () => {
           statusMeta={statusMeta}
         />
       </AccountHero>
+
+      {migrationWarning ? (
+        <div className="account-error-box" role="alert">
+          <p>{migrationWarning}</p>
+        </div>
+      ) : null}
 
       <div className="account-signed-grid">
         <div className="account-main-stack">

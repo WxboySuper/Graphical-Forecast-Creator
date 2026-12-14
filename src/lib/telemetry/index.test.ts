@@ -36,6 +36,7 @@ test('keeps opt-in events silent until consent is granted', () => {
 test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('first_shape_drawn')).toBe(true);
   expect(isAllowedTelemetryEvent('mesoscale_workspace_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_workspace_opened')).toBe(true);
   setTelemetryConsent('granted');
   trackEvent('first_shape_drawn');
   trackEvent('mesoscale_workspace_opened', 'mesoscale');

@@ -189,6 +189,40 @@ describe("AccountPage", () => {
     expect(screen.getByText(/^10$/)).toBeInTheDocument();
   });
 
+  test("shows the migration warning when no saved data matched the sign-in email", () => {
+    mockUseAuth.mockReturnValue({
+      hostedAuthEnabled: true,
+      status: "signed_in",
+      settingsSyncStatus: "idle",
+      user: {
+        email: "new-address@example.com",
+        displayName: "Alex",
+        providerData: [{ providerId: "google.com" }],
+      },
+      syncedSettings: {
+        defaultForecasterName: "Alex",
+      },
+      error: null,
+      migrationWarning: "No saved GFC data was found for this sign-in email, so this account starts empty.",
+      signInWithGoogle: jest.fn(),
+      signInWithEmail: jest.fn(),
+      signUpWithEmail: jest.fn(),
+      signOutUser: jest.fn(),
+      updateSyncedSettings: jest.fn(),
+    });
+
+    render(
+      <BrowserRouter>
+        <Provider store={store}>
+          <AccountPage />
+        </Provider>
+      </BrowserRouter>,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/No saved GFC data was found/);
+    expect(screen.getByRole("button", { name: /Sign Out/i })).toBeInTheDocument();
+  });
+
   test("handles premium billing, saving defaults, and sign-out actions", async () => {
     const user = userEvent.setup();
     const signOutUser = jest.fn().mockResolvedValue();
