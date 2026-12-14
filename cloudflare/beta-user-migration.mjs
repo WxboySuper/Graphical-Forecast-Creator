@@ -407,7 +407,9 @@ function validateSnapshotProfile(snapshot) {
 // The R2 key is only a hash of an email address. A file stored under the wrong
 // key must not import into the account that happens to fetch it, so the
 // identity written inside the snapshot has to match the verified Clerk email
-// fetched under that key, and every uid inside has to agree.
+// fetched under that key, the top-level uid has to be present, and the uid
+// copies checked in the entitlement, metrics, profile, and settings
+// documents have to agree with it.
 function validateSnapshotIdentity(snapshot, email) {
   validateSnapshotProfile(snapshot);
   assertSnapshotEmailsMatch(snapshot, email);
@@ -423,6 +425,7 @@ function assertSnapshotEmailsMatch(snapshot, email) {
   for (const candidate of candidates) assertEmailCandidateMatches(candidate, expected);
 }
 
+/** Throws when one stored email value is not a string matching the expected normalized email. */
 function assertEmailCandidateMatches(candidate, expected) {
   if (typeof candidate !== 'string') throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
   if (normalizeEmail(candidate) !== expected) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
@@ -434,17 +437,22 @@ function assertSnapshotUidsAgree(snapshot) {
   for (const uid of nestedSnapshotUids(snapshot)) assertUidMatchesSnapshot(uid, snapshot.uid);
 }
 
+/** True when the value is a string with at least one character. */
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.length > 0;
 }
 
+/** Collects uid copies stored inside nested snapshot documents, when those documents carry one. */
 function nestedSnapshotUids(snapshot) {
   return [
     isObject(snapshot.userEntitlement) ? snapshot.userEntitlement.uid : undefined,
     isObject(snapshot.userMetrics) ? snapshot.userMetrics.uid : undefined,
+    isObject(snapshot.userProfile) ? snapshot.userProfile.uid : undefined,
+    isObject(snapshot.userSettings) ? snapshot.userSettings.uid : undefined,
   ];
 }
 
+/** Throws when a nested uid copy is present and differs from the top-level uid. */
 function assertUidMatchesSnapshot(uid, expectedUid) {
   if (uid === undefined || uid === null) return;
   if (uid !== expectedUid) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
@@ -471,14 +479,23 @@ async function updateMigratingUser(db, user, snapshot, now) {
   try {
     await db.prepare(`UPDATE users SET migration_status = ?, legacy_uid = COALESCE(legacy_uid, ?),
       beta_access = CASE WHEN ? = 1 THEN 1 ELSE beta_access END, updated_at = ? WHERE clerk_id = ?`)
-      .bind(snapshot ? 'migrating' : 'no_match', snapshot?.uid || null, snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId).run();
+      .bind(...migrationUserUpdateParams(user, snapshot, now)).run();
   } catch (error) {
     if (isLegacyUidUniqueViolation(error)) throw new Error('LEGACY_UID_ALREADY_LINKED');
     throw error;
   }
 }
 
+/** Builds the bind values for the migrating-user update from the Clerk user and snapshot. */
+function migrationUserUpdateParams(user, snapshot, now) {
+  return [snapshot ? 'migrating' : 'no_match', snapshot?.uid || null,
+    snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId];
+}
+
+/** True when an error is the `users.legacy_uid` unique constraint, by D1 error code or message. */
 function isLegacyUidUniqueViolation(error) {
+  const code = error?.code || error?.cause?.code;
+  if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT') return true;
   const message = String(error?.message || '');
   return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
 }
