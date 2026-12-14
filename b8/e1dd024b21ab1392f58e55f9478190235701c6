@@ -1,0 +1,25 @@
+src/components/Map/invalidGeometryCause.ts
+  s_fbe5e0717f52e3::t_22e00fcbae1dfe 21,28,34,42
+src/components/Map/openLayersForecastReconciliation.ts
+  s_fbe5e0717f52e3::t_9618d419998d26 20
+src/instrument.test.ts
+  s_fbe5e0717f52e3::t_e3f5b59603e590 447
+src/instrument.ts
+  s_fbe5e0717f52e3::t_e3c6e24a342328 32,101,188-189,191-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b8e1dd024b21ab1392f58e55f9478190235701c6",
+  "prompts": {},
+  "sessions": {
+    "s_fbe5e0717f52e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8936d872-2d49-409e-9ce6-045dff1de1f8",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
