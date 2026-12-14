@@ -226,21 +226,34 @@ test('a changed email warns instead of linking, then migrates after the verified
   const db = new D1Mock();
   let clerkEmail = 'new-address@example.com';
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
+  globalThis.fetch = (input, init) => {
     if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
-      return Response.json({
+      return Promise.resolve(Response.json({
         id: 'user_beta_test', first_name: 'Beta', last_name: 'Tester',
         primary_email_address_id: 'email_test',
         email_addresses: [{ id: 'email_test', email_address: clerkEmail, verification: { status: 'verified' } }],
-      });
+      }));
     }
     return originalFetch(input, init);
   };
+  /** Calls bootstrap with a fresh session token so the Clerk profile is re-read. */
   const bootstrap = (env, session) => worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
     headers: { Authorization: `Bearer ${createToken(session)}` },
   }), env);
+  const oldSnapshot = {
+    uid: 'firebase_old_uid', userProfile: { email: 'test@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-kept', label: 'Kept cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  };
+  const keyAwareEnv = {
+    ...createEnv(db),
+    FIRESTORE_SNAPSHOT: {
+      get: async (key) => key === await __test.emailSnapshotKey('test@example.com') ? { json: () => oldSnapshot } : null,
+    },
+  };
   try {
-    const changed = await bootstrap(createEnv(db), 'session-before-email-change');
+    const changed = await bootstrap(keyAwareEnv, 'session-before-email-change');
     assert.equal(changed.status, 200);
     const changedBody = await changed.json();
     assert.equal(changedBody.user.email, 'new-address@example.com');
@@ -250,12 +263,7 @@ test('a changed email warns instead of linking, then migrates after the verified
     assert.equal(db.users.get('user_beta_test').legacy_uid, null);
 
     clerkEmail = 'test@example.com';
-    const recovered = await bootstrap(createEnv(db, {
-      uid: 'firebase_old_uid', userProfile: { email: 'test@example.com', betaAccess: true },
-      userSettings: { darkMode: true },
-      cloudCycles: [{ id: 'cycle-kept', label: 'Kept cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
-      workflowAwareness: [], customProducts: [],
-    }), 'session-after-email-change');
+    const recovered = await bootstrap(keyAwareEnv, 'session-after-email-change');
     assert.equal(recovered.status, 200, await recovered.clone().text());
     const recoveredBody = await recovered.json();
     assert.equal(recoveredBody.user.migrationStatus, 'complete');

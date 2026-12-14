@@ -260,6 +260,7 @@ type ClerkBootstrapContext = {
   setMigrationWarning: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
+/** Returns the server-provided error message from a response body, or the fallback when absent. */
 const clerkResponseError = (body: Record<string, unknown>, fallback: string): string =>
   typeof body.error === 'string' && body.error ? body.error : fallback;
 
@@ -268,13 +269,24 @@ const readClerkBetaAccess = (body: Record<string, unknown>): boolean => {
   return typeof user === 'object' && user !== null && 'betaAccess' in user ? Boolean(user.betaAccess) : false;
 };
 
+/** Reads the migration warning the Worker attaches to a bootstrap response for accounts with no matched snapshot. */
 const readClerkMigrationWarning = (body: Record<string, unknown>): string | null => {
   const user = body.user;
-  if (typeof user !== 'object' || user === null || !('migrationWarning' in user)) return null;
-  const warning = (user as { migrationWarning?: unknown }).migrationWarning;
-  return typeof warning === 'string' && warning ? warning : null;
+  if (typeof user !== 'object') return null;
+  if (user === null) return null;
+  return readMigrationWarningString((user as { migrationWarning?: unknown }).migrationWarning);
 };
 
+function readMigrationWarningString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  return value || null;
+}
+
+/** Shows the warning only for the bootstrapped user it arrived with. */
+const selectClerkMigrationWarning = (bootstrapKey: string, userId: string | undefined, warning: string | null): string | null =>
+  bootstrapKey === userId ? warning : null;
+
+/** Applies remote settings from bootstrap, or seeds fallback settings from local state when the account has none yet. */
 const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: ClerkBootstrapContext): void => {
   const settings = readRemoteSettings(body?.settings ?? undefined);
   if (settings) {
@@ -297,14 +309,16 @@ const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: Cle
 
 const applyClerkBootstrapResponse = (body: Record<string, unknown>, requestId: number, context: ClerkBootstrapContext): void => {
   if (requestId !== context.betaAccessRequestIdRef.current) return;
+  if (!context.clerkUserId) return;
   context.setBetaAccess(readClerkBetaAccess(body));
   applyClerkBootstrapSettings(body, context);
   context.hasInitializedSettingsRef.current = true;
-  context.setBootstrapKey(context.clerkUserId!);
+  context.setBootstrapKey(context.clerkUserId);
   context.setError(null);
   context.setMigrationWarning(readClerkMigrationWarning(body));
 };
 
+/** Drops bootstrapped settings state when the current user has not completed bootstrap. */
 const clearUninitializedClerkBootstrap = (context: ClerkBootstrapContext): void => {
   if (context.bootstrapKeyRef.current === context.clerkUserId) return;
   context.lastSyncedSettingsRef.current = null;
@@ -566,6 +580,7 @@ type ClerkAccountSwitchContext = {
   setMigrationWarning: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
+/** Resets settings and bootstrap state when the signed-in Clerk account changes. */
 const resetClerkStateForAccountSwitch = (context: ClerkAccountSwitchContext): void => {
   if (!shouldResetForClerkAccountChange(Boolean(context.isSignedIn), context.clerkUserId, context.bootstrapKey)) return;
   context.betaAccessRequestIdRef.current += 1;
@@ -836,6 +851,7 @@ type ClerkAccountResetContext = Pick<ReturnType<typeof useClerkProviderState>,
   | 'setBetaAccessLoading' | 'setBootstrapKey' | 'setSyncedSettings' | 'setSettingsSyncStatus'
   | 'lastSyncedSettingsRef' | 'hasInitializedSettingsRef' | 'setMigrationWarning'>;
 
+/** Clears account-scoped provider state after sign-out or account deletion. */
 const resetClerkAccountState = (state: ClerkAccountResetContext): void => {
   setBetaApiTokenProvider(null);
   state.betaAccessRequestIdRef.current += 1;
@@ -924,7 +940,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     authProvider: 'clerk',
     syncedSettings: state.bootstrapKey === currentUser?.uid ? state.syncedSettings : null,
     error: state.error,
-    migrationWarning: state.bootstrapKey === currentUser?.uid ? state.migrationWarning : null,
+    migrationWarning: selectClerkMigrationWarning(state.bootstrapKey, currentUser?.uid, state.migrationWarning),
     hostedAuthEnabled: typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__),
     betaAccess: state.betaAccess,
     betaAccessLoading: state.betaAccessLoading,
