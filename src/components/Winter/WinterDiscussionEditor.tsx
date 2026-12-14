@@ -12,9 +12,11 @@ interface Props {
   onChange: (value: string) => void;
 }
 
+/** Renders the inline Winter discussion editor with formatting tools. */
 export const WinterDiscussionEditor: React.FC<Props> = ({ value, onChange }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  /** Wraps the current textarea selection in markdown markers. */
   const insertAroundSelection = (before: string, after: string): void => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -27,6 +29,7 @@ export const WinterDiscussionEditor: React.FC<Props> = ({ value, onChange }) => 
     }, 0);
   };
 
+  /** Adds a heading marker at the start of the line holding the cursor. */
   const insertHeading = (prefix: string): void => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -63,7 +66,7 @@ export const WinterDiscussionEditor: React.FC<Props> = ({ value, onChange }) => 
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Write your winter forecast discussion here. Say what you expect, where you are unsure, and what would change your mind."
-        spellCheck={true}
+        spellCheck
       />
       <div className="character-count">
         {value.length.toLocaleString()} characters · {words} words

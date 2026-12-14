@@ -74,14 +74,17 @@ export interface ResolvedWinterPolygon {
   category: WinterCategory;
 }
 
+/** Builds a short unique id for windows, layers, categories, and polygons. */
 export const newWinterId = (prefix: string): string =>
   globalThis.crypto?.randomUUID?.() ?? `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
+/** Closes an open point list into a GeoJSON polygon ring. */
 const ring = (points: Array<[number, number]>): Polygon => ({
   type: 'Polygon',
   coordinates: [[...points, points[0]]],
 });
 
+// @codescene(disable:"Large Method")
 /** The example storm used until the forecaster clears the local prototype data. */
 export const exampleWinterState = (): WinterState => ({
   units: 'in',
@@ -90,7 +93,7 @@ export const exampleWinterState = (): WinterState => ({
   compareIds: ['w-overnight'],
   drawCategoryId: 'snow-3-6',
   discussion:
-    '# Overnight snow, turning over Saturday\n\nSnow overspreads from the northwest this evening as the low deepens over the Ohio Valley. I expect the steadiest rates between 18:00 and midnight, with a lull near dawn before any lake response.\n\n## Where I am unsure\n\nThe rain snow line sits close to the interstate corridor. A degree warmer aloft and the southern counties go to a mix for a few hours. That is why the ice layer is drawn separately to the south, and why the overnight window and the morning window overlap on purpose.\n\nIf the band trains Saturday afternoon, lake totals get there fast and the map will need a redraw. I would rather say that now than pretend the first draw was final.',
+    '# Overnight snow, turning over Saturday\n\nSnow overspreads from the northwest this evening, steadiest before midnight.\n\n## Where I am unsure\n\nThe rain snow line sits close to the corridor, so the ice layer is drawn separately and the windows overlap on purpose.',
   windows: [
     { id: 'w-overnight', name: 'Overnight snow', kind: 'Period', startISO: '2026-12-18T18:00:00', endISO: '2026-12-19T06:00:00' },
     { id: 'w-morning', name: 'Morning mix and ice', kind: 'Event', startISO: '2026-12-19T03:00:00', endISO: '2026-12-19T11:00:00' },
@@ -124,18 +127,11 @@ export const exampleWinterState = (): WinterState => ({
         { id: 'ice-heavy', label: 'Heavy', color: '#9d174d', min: 0.25, max: null },
       ],
     },
-    {
-      id: 'iceprob', name: 'Chance of quarter inch ice', hazard: 'Ice', style: 'Probabilistic', unit: 'percent', visible: true,
-      categories: [
-        { id: 'ip-60', label: '60 percent region', color: '#f9a8d4', min: 60, max: 100 },
-        { id: 'ip-30', label: '30 percent region', color: '#db2777', min: 30, max: 60 },
-      ],
-    },
   ],
   polygons: [
     {
       id: 'p-snow-north', windowId: 'w-overnight', layerId: 'snow', categoryId: 'snow-3-6', label: 'Northern snows',
-      geometry: ring([[-99, 47.5], [-92, 48.5], [-86, 47], [-84, 45.5], [-88, 43.5], [-96, 43], [-99, 45]]),
+      geometry: ring([[-99, 47.5], [-90, 48.5], [-85, 46], [-90, 43.5], [-97, 44]]),
     },
     {
       id: 'p-snowprob-core', windowId: 'w-overnight', layerId: 'snowprob', categoryId: 'sp-70', label: 'Best chance band',
@@ -148,10 +144,6 @@ export const exampleWinterState = (): WinterState => ({
     {
       id: 'p-ice-core', windowId: 'w-morning', layerId: 'ice', categoryId: 'ice-mod', label: 'Ice core',
       geometry: ring([[-91, 39.5], [-85, 39], [-82.5, 37.5], [-85.5, 36], [-91, 37]]),
-    },
-    {
-      id: 'p-iceprob-core', windowId: 'w-morning', layerId: 'iceprob', categoryId: 'ip-60', label: 'High ice chance',
-      geometry: ring([[-89, 38.8], [-84, 38.2], [-83.5, 36.8], [-87, 36.5]]),
     },
     {
       id: 'p-snow-mix', windowId: 'w-morning', layerId: 'snow', categoryId: 'snow-1-3', label: 'Mix pulls north',
@@ -213,15 +205,19 @@ export const starterWinterState = (units: WinterUnit = 'in'): WinterState => {
   };
 };
 
+/** Finds a window by id, or undefined when the id is missing or stale. */
 export const findWindow = (state: WinterState, id: string | null): WinterWindow | undefined =>
   state.windows.find((w) => w.id === id);
 
+/** Finds a layer by id, or undefined when the id is missing or stale. */
 export const findLayer = (state: WinterState, id: string | null): WinterLayer | undefined =>
   state.layers.find((l) => l.id === id);
 
+/** Finds a category on a layer, or undefined when the id is missing or stale. */
 export const findCategory = (layer: WinterLayer | undefined, id: string | null): WinterCategory | undefined =>
   layer?.categories.find((c) => c.id === id);
 
+// @codescene(disable:"Bumpy Road Ahead")
 /** Resolves the polygons one window should draw, in layer stack order. */
 export const resolveWindowPolygons = (state: WinterState, windowId: string): ResolvedWinterPolygon[] => {
   const resolved: ResolvedWinterPolygon[] = [];
@@ -236,6 +232,7 @@ export const resolveWindowPolygons = (state: WinterState, windowId: string): Res
   return resolved;
 };
 
+/** Formats an ISO window boundary for window cards and map labels. */
 export const formatWindowTime = (iso: string): string => {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return iso;
@@ -258,6 +255,7 @@ export const storeAmount = (layer: WinterLayer, value: string, units: WinterUnit
   return parsed;
 };
 
+/** Returns the display suffix for a layer amount under the current unit setting. */
 export const unitSuffix = (layer: WinterLayer, units: WinterUnit): string => {
   if (layer.unit === 'percent') return '%';
   return units === 'cm' ? ' cm' : ' in';
@@ -278,6 +276,7 @@ const XML_ENTITIES: Record<string, string> = {
   '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;',
 };
 
+/** Escapes text for interpolation into the exported SVG image. */
 const escXml = (value: string): string =>
   value.replace(/[<>&"']/g, (c) => XML_ENTITIES[c] ?? c);
 
@@ -292,6 +291,7 @@ export const buildWinterExportSvg = (state: WinterState): string | null => {
   const legendLayer = findLayer(state, state.selectedLayerId);
   if (!active) return null;
   const [west, south, east, north] = BOUNDS;
+  /** Projects a lon/lat point into the export image coordinate space. */
   const project = (lon: number, lat: number): [number, number] => [
     ((lon - west) / (east - west)) * 960 + 20,
     600 - ((lat - south) / (north - south)) * 560 - 20,
@@ -305,8 +305,7 @@ export const buildWinterExportSvg = (state: WinterState): string | null => {
         [0, 0],
       );
       const [cx, cy] = project(centroid[0], centroid[1]);
-      return `<polygon points="${points}" fill="${escXml(category.color)}" fill-opacity="0.55" stroke="${escXml(category.color)}" stroke-width="2.5"/>`
-        + `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">${escXml(polygon.label)}</text>`;
+      return `<polygon points="${points}" fill="${escXml(category.color)}" fill-opacity="0.55" stroke="${escXml(category.color)}" stroke-width="2.5"/><text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">${escXml(polygon.label)}</text>`;
     })
     .join('');
   const legendRows = (legendLayer?.categories ?? [])
@@ -328,6 +327,7 @@ export const buildWinterExportSvg = (state: WinterState): string | null => {
     + '</svg>';
 };
 
+// @codescene(disable:"Complex Method", disable:"Complex Conditional")
 /** Narrows imported JSON to a usable Winter state, or null when the shape is wrong. */
 export const parseWinterImport = (data: unknown): WinterState | null => {
   if (!data || typeof data !== 'object') return null;

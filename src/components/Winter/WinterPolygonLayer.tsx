@@ -38,6 +38,7 @@ interface Props {
 const WINTER_LAYER_Z_INDEX = 1000;
 const FORM_FIELD_SELECTOR = 'input, textarea, select, [contenteditable="true"]';
 
+/** Converts a hex color to rgba so polygon fills can fade by selection state. */
 const hexToRgba = (hex: string, alpha: number): string => {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) return hex;
@@ -117,7 +118,9 @@ const useWinterSource = (
 /** Click picks the topmost polygon or deletes it in delete mode; empty map clears the selection. */
 const usePointerPick = (map: OLMap, tool: WinterMapTool, onSelect: (id: string | null) => void, onDelete: (id: string) => void): void => {
   useEffect(() => {
-    if (tool !== 'select' && tool !== 'edit' && tool !== 'delete') return undefined;
+    const pickTools: WinterMapTool[] = ['select', 'edit', 'delete'];
+    if (!pickTools.includes(tool)) return undefined;
+    /** Handles one map click against the Winter polygon layer. */
     const handler = (event: { pixel: number[] }): void => {
       const hit = map.forEachFeatureAtPixel(event.pixel, (feature) => feature, {
         layerFilter: (layer) => layer.get('winterPolygons') === true,
@@ -145,6 +148,7 @@ const drawKeyHandler = (draw: Draw) => (event: KeyboardEvent): void => {
   if (event.key === 'Backspace') draw.removeLastPoint();
 };
 
+/** Adds the OpenLayers draw interaction while the draw tool is active. */
 const useDrawTool = (map: OLMap, source: VectorSource<Feature<Geometry>>, tool: WinterMapTool, onDrawn: (polygon: Polygon) => void): void => {
   useEffect(() => {
     if (tool !== 'draw') return undefined;
@@ -163,14 +167,16 @@ const useDrawTool = (map: OLMap, source: VectorSource<Feature<Geometry>>, tool: 
   }, [map, source, tool, onDrawn]);
 };
 
+interface ModifySelectedArgs {
+  map: OLMap;
+  source: VectorSource<Feature<Geometry>>;
+  tool: WinterMapTool;
+  selectedId: string | null;
+  onModified: (id: string, polygon: Polygon) => void;
+}
+
 /** Lets the forecaster drag the vertices of the selected polygon only. */
-const useModifySelected = (
-  map: OLMap,
-  source: VectorSource<Feature<Geometry>>,
-  tool: WinterMapTool,
-  selectedId: string | null,
-  onModified: (id: string, polygon: Polygon) => void,
-): void => {
+const useModifySelected = ({ map, source, tool, selectedId, onModified }: ModifySelectedArgs): void => {
   useEffect(() => {
     const selected = selectedId && tool === 'edit' ? source.getFeatureById(selectedId) : null;
     if (!selected) return undefined;
@@ -186,12 +192,13 @@ const useModifySelected = (
   }, [map, source, tool, selectedId, onModified]);
 };
 
+/** Attaches the Winter polygon source and interactions to a live map. */
 export const WinterPolygonLayer: React.FC<Props> = ({
   map, resolved, tool, selectedId, selectedLayerId, onDrawn, onModified, onSelect, onDelete,
 }) => {
   const source = useWinterSource(map, resolved, selectedId, selectedLayerId);
   usePointerPick(map, tool, onSelect, onDelete);
   useDrawTool(map, source, tool, onDrawn);
-  useModifySelected(map, source, tool, selectedId, onModified);
+  useModifySelected({ map, source, tool, selectedId, onModified });
   return null;
 };

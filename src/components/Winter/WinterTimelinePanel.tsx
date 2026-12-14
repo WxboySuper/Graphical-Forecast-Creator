@@ -14,11 +14,13 @@ interface Props {
   onSelectWindow: (id: string) => void;
 }
 
+/** Renders the storm timeline entries and the add entry form. */
 export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, onSelectWindow }) => {
   const [time, setTime] = useState('');
   const [text, setText] = useState('');
   const [windowId, setWindowId] = useState('');
 
+  /** Adds one timeline entry from the form and clears it for the next. */
   const handleSubmit = (event: React.FormEvent): void => {
     event.preventDefault();
     if (!time.trim() || !text.trim()) return;

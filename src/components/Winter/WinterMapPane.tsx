@@ -4,7 +4,7 @@
  * the floating polygon tools the other workspaces use.
  */
 import React, { useState } from 'react';
-import { List, MousePointer2, Pentagon, SlidersHorizontal, Trash2, Undo2, Redo2 } from 'lucide-react';
+import { Hand, List, Pentagon, PenTool, Trash2, Undo2, Redo2 } from 'lucide-react';
 import type { Polygon } from 'geojson';
 import { MesoscaleMap } from '../Mesoscale/MesoscaleMap';
 import UnofficialBadge from '../Map/UnofficialBadge';
@@ -24,6 +24,7 @@ interface ToolButtonProps {
   children: React.ReactNode;
 }
 
+/** One floating map toolbar button with an accessible label. */
 const ToolButton: React.FC<ToolButtonProps> = ({ label, pressed, disabled, onClick, children }) => (
   <button
     type="button"
@@ -89,6 +90,7 @@ export interface WinterMapPaneProps {
   resolved: ReturnType<typeof import('./winterModel').resolveWindowPolygons>;
 }
 
+/** Renders one window map pane with its legend and, when active, polygon tools. */
 export const WinterMapPane: React.FC<WinterMapPaneProps> = ({
   state, window: win, interactive, showLabel, tool, selectedPolygonId,
   canUndo, canRedo, onToolChange, onDrawn, onModified, onSelectPolygon,
@@ -131,13 +133,13 @@ export const WinterMapPane: React.FC<WinterMapPaneProps> = ({
         <>
           <div className="mesoscale-toolbar winter-map-toolbar" role="toolbar" aria-label="Winter polygon tools">
             <ToolButton label="Select polygons" pressed={tool === 'select'} onClick={() => onToolChange('select')}>
-              <MousePointer2 aria-hidden="true" />
+              <Hand aria-hidden="true" />
             </ToolButton>
             <ToolButton label="Draw a polygon" pressed={tool === 'draw'} onClick={() => onToolChange('draw')}>
               <Pentagon aria-hidden="true" />
             </ToolButton>
             <ToolButton label="Edit the selected polygon" pressed={tool === 'edit'} onClick={() => onToolChange('edit')}>
-              <SlidersHorizontal aria-hidden="true" />
+              <PenTool aria-hidden="true" />
             </ToolButton>
             <ToolButton label="Delete polygons" pressed={tool === 'delete'} onClick={() => onToolChange('delete')}>
               <Trash2 aria-hidden="true" />
