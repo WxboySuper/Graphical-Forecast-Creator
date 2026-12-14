@@ -313,15 +313,13 @@ def frame_end_hour(period: str, forecast_hour: int, run: datetime | None = None)
     return min(end_step, REFS_MAX_FORECAST_HOUR)
 
 
-def _frame_is_usable(
+def _load_one_frame(
+    window: EffectiveWindow,
     period: str,
     forecast_hour: int,
-    run: datetime,
     end_hour: int,
-    valid_time: datetime | None,
-    expected_valid_time: datetime,
-) -> bool:
-    """Decides whether a downloaded frame may enter the combined field.
+) -> tuple[Any, str] | None:
+    """Downloads one frame and decides whether it may enter the combined field.
 
     A ``full`` frame must reach the requested window end.  A start-hour
     fallback can end at an earlier 12Z block boundary (for example f006 of
@@ -329,9 +327,32 @@ def _frame_is_usable(
     coverage complete while omitting the rest of the window.  The GRIB
     valid time must also land on the frame's own step-range end.
     """
-    if period == "full" and frame_end_hour(period, forecast_hour, run) < end_hour:
-        return False
-    return valid_time is None or abs((valid_time - expected_valid_time).total_seconds()) <= 3600
+    frame_end = frame_end_hour(period, forecast_hour, window.refs_run)
+    if period == "full" and frame_end < end_hour:
+        return None
+    expected_valid_time = window.refs_run + timedelta(hours=frame_end)
+    try:
+        data_array, url = load_spc_thunder_hour(window.refs_run, forecast_hour, period)
+    except (HTTPError, URLError, OSError, ValueError) as exc:
+        print(
+            f"SPC calibrated thunder miss: run={window.refs_run:%Y-%m-%d %HZ} "
+            f"period={period} f{forecast_hour:03d} {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return None
+    valid_time = data_array_valid_time(data_array)
+    print(
+        f"[tstm:spc] checked SPC calibrated thunder: run={window.refs_run:%Y-%m-%d %HZ} "
+        f"period={period} f{forecast_hour:03d} "
+        f"grib_valid={valid_time.isoformat() if valid_time else 'unknown'} "
+        f"expected_valid={expected_valid_time.isoformat()}",
+        file=sys.stderr,
+        flush=True,
+    )
+    if valid_time is not None and abs((valid_time - expected_valid_time).total_seconds()) > 3600:
+        return None
+    return data_array, url
 
 
 def load_spc_period_arrays(
@@ -345,29 +366,10 @@ def load_spc_period_arrays(
     template = None
     end_hour = window.forecast_hours[-1] if window.forecast_hours else REFS_MAX_FORECAST_HOUR
     for forecast_hour in hours:
-        frame_end = frame_end_hour(period, forecast_hour, window.refs_run)
-        expected_valid_time = window.refs_run + timedelta(hours=frame_end)
-        try:
-            data_array, url = load_spc_thunder_hour(window.refs_run, forecast_hour, period)
-        except (HTTPError, URLError, OSError, ValueError) as exc:
-            print(
-                f"SPC calibrated thunder miss: run={window.refs_run:%Y-%m-%d %HZ} "
-                f"period={period} f{forecast_hour:03d} {type(exc).__name__}: {exc}",
-                file=sys.stderr,
-                flush=True,
-            )
+        loaded = _load_one_frame(window, period, forecast_hour, end_hour)
+        if loaded is None:
             continue
-        valid_time = data_array_valid_time(data_array)
-        print(
-            f"[tstm:spc] checked SPC calibrated thunder: run={window.refs_run:%Y-%m-%d %HZ} "
-            f"period={period} f{forecast_hour:03d} "
-            f"grib_valid={valid_time.isoformat() if valid_time else 'unknown'} "
-            f"expected_valid={expected_valid_time.isoformat()}",
-            file=sys.stderr,
-            flush=True,
-        )
-        if not _frame_is_usable(period, forecast_hour, window.refs_run, end_hour, valid_time, expected_valid_time):
-            continue
+        data_array, url = loaded
         if template is None:
             template = data_array
         arrays.append(normalize_values(np.asarray(data_array.values)))
