@@ -1,0 +1,20 @@
+docs/architecture/forecast-workspace-boundaries.md
+  s_770cac498a4d2c::t_625caa9f2d975f 239
+  s_770cac498a4d2c::t_cbbea463133c7e 23,175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "670ce0b4a94e7a432f33e5e5d5e9b25885067a95",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
