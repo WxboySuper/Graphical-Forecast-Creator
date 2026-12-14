@@ -1076,13 +1076,9 @@ async function processStripeInvoiceEvent(event, object, env) {
     return null;
   }
   const identity = await resolveStripeOwner(env.DB, metadata, invoice, subscription);
-  if (identity.owner && subscription) {
-    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
-    return null;
-  }
   if (identity.owner) {
-    // Subscription is gone at Stripe. Write the inactive fallback instead of
-    // acking with stale premium state preserved.
+    // A null subscription means it is gone at Stripe; the write then records
+    // the inactive fallback instead of acking with stale premium preserved.
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
     return null;
   }
