@@ -607,9 +607,9 @@ function canSkipSnapshotMigration(existing, snapshot) {
 function assertSnapshotLegacyUidMatchesExisting(existing, snapshot) {
   const existingUid = typeof existing?.legacy_uid === 'string' ? existing.legacy_uid : null;
   const snapshotUid = typeof snapshot?.uid === 'string' ? snapshot.uid : null;
-  if (existingUid && snapshotUid && existingUid !== snapshotUid) {
-    throw new Error('LEGACY_UID_ALREADY_LINKED');
-  }
+  if (!existingUid) return;
+  if (!snapshotUid) return;
+  if (existingUid !== snapshotUid) throw new Error('LEGACY_UID_ALREADY_LINKED');
 }
 
 /** Marks the user migrating and applies the snapshot for this sign-in. */
