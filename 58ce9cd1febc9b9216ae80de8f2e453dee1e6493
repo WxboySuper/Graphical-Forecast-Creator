@@ -1,0 +1,31 @@
+scripts/lib/stable-release-tag.mjs
+  s_d45325063e19a6::t_2081bebe58d4c5 31-44
+scripts/lib/stable-release-tag.test.mjs
+  s_f24c5820bfc32c::t_ee74430f72a278 7,36-42
+.github/workflows/opencode-changelog-audit.yml
+  s_d45325063e19a6::t_ba946271571ff1 129-130,132-133,148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "58ce9cd1febc9b9216ae80de8f2e453dee1e6493",
+  "prompts": {},
+  "sessions": {
+    "s_d45325063e19a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271f2-4141-7723-bba6-409a8a79a5a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_f24c5820bfc32c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271f2-73d7-7520-b5e2-52cdba29e35b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

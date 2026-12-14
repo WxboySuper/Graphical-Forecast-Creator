@@ -1,0 +1,20 @@
+docs/guide/04-shipping-code.md
+  h_47d0a2826d5f8b 30
+docs/operations/opencode-maintenance.md
+  h_47d0a2826d5f8b 238-239
+scripts/lib/opencode-changelog-audit.mjs
+  h_47d0a2826d5f8b 2,6,27-31,41-42
+scripts/lib/opencode-changelog-audit.test.mjs
+  h_47d0a2826d5f8b 48-50,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e30785ee0065fc1d1fa83a35ff1c2b67597d24d3",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
