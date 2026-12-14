@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_c336634486abff::t_623ac943464523 13
+docs/agents/reference.md
+  s_c336634486abff::t_18596594e6941b 52-54
+scripts/lib/git-bot-identity.mjs
+  s_c336634486abff::t_96c112401bbd4e 1-8
+scripts/lib/git-bot-identity.test.mjs
+  s_c336634486abff::t_f750b82881d0ec 1-32
+scripts/publish-opencode-changelog-audit.mjs
+  s_c336634486abff::t_9c3b760781ccc6 5,66
+scripts/publish-opencode-changelog.mjs
+  s_c336634486abff::t_eb77200bab9e3b 5,57
+src/components/ForecastGrade/useForecastGrade.ts
+  s_c336634486abff::t_9025ae42776bdf 42,179-180
+src/utils/cycleHistoryPersistence.ts
+  s_c336634486abff::t_4d4707400ff676 17-21,249,252,335,359-360
+src/utils/forecastLedger.test.ts
+  s_c336634486abff::t_227c2cc048d8a2 1-242
+src/utils/forecastLedger.ts
+  s_c336634486abff::t_3bddf64eb4e1a9 1-213
+src/utils/historyRetention.ts
+  s_c336634486abff::t_984e83f2fabde6 1-10
+src/utils/verificationV2/gradeHistory.test.ts
+  s_c336634486abff::t_61be85e0fdf1dc 70-94,98-141,154
+src/utils/verificationV2/gradeHistory.ts
+  s_c336634486abff::t_3f1055fea8848d 7,12-16,19,33,35-36,40,49,71-73,81,119-131,140,142-145,155-165,168,171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d81590f7c3234b5529840e330cd975d4b7c10ae4",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
