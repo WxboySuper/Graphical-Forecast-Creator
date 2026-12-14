@@ -544,6 +544,8 @@ export const WinterWorkspace: React.FC = () => {
           <WinterToolbar
             state={state}
             tool={tool}
+            selectedPolygonId={selectedPolygon?.id ?? null}
+            onSelectPolygon={handleSelectPolygon}
             selectedPolygonLabel={selectedPolygon
               ? `${selectedPolygon.label} · ${(findLayer(state, selectedPolygon.layerId)?.name ?? 'layer')} · ${(findCategory(findLayer(state, selectedPolygon.layerId), selectedPolygon.categoryId)?.label ?? 'category')}`
               : null}

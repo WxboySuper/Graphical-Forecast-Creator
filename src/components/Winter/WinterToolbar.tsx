@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Button } from '../ui/button';
 import '../IntegratedToolbar/IntegratedToolbar.css';
 import {
-  displayAmount, findLayer, findWindow, formatCategoryRange, formatWindowTime, storeAmount,
+  displayAmount, findLayer, findWindow, formatCategoryRange, formatWindowTime, resolveWindowPolygons, storeAmount,
   type WinterCategory, type WinterLayer, type WinterState, type WinterTool, type WinterWindow,
 } from './winterModel';
 
@@ -19,7 +19,9 @@ type ToolbarTab = 'draw' | 'windows' | 'layers' | 'tools';
 export interface WinterToolbarProps {
   state: WinterState;
   tool: WinterTool;
+  selectedPolygonId: string | null;
   selectedPolygonLabel: string | null;
+  onSelectPolygon: (id: string | null) => void;
   autosaveLabel: string;
   cloudMeta: string;
   onToolChange: (tool: WinterTool) => void;
@@ -128,11 +130,26 @@ const DrawPanel: React.FC<WinterToolbarProps> = (props) => {
               </button>
             ))}
           </div>
+          <span className="winter-field">
+            <label htmlFor="winter-selected-polygon">Polygon on this window</label>
+            <select
+              id="winter-selected-polygon"
+              className="winter-input"
+              value={props.selectedPolygonId ?? ''}
+              onChange={(event) => props.onSelectPolygon(event.target.value || null)}
+              disabled={!activeWin}
+            >
+              <option value="">None selected</option>
+              {activeWin ? resolveWindowPolygons(state, activeWin.id).map(({ polygon, layer }) => (
+                <option key={polygon.id} value={polygon.id}>{polygon.label} · {layer.name}</option>
+              )) : null}
+            </select>
+          </span>
           <p className="winter-toolbar-note" role="status">
             {props.selectedPolygonLabel
               ? `Selected polygon: ${props.selectedPolygonLabel}`
               : activeWin
-                ? `Drawing goes on ${activeWin.name}. Click a polygon on the map to select it.`
+                ? `Drawing goes on ${activeWin.name}. Click a polygon on the map or pick it here.`
                 : 'Name a window below, then draw on the map.'}
           </p>
         </ToolbarSection>
