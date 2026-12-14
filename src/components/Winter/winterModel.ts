@@ -316,15 +316,7 @@ export const buildWinterExportSvg = (state: WinterState): string | null => {
     })
     .join('');
   const legendHeight = 620 + ((legendLayer?.categories.length ?? 0) * 28 + 40);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${legendHeight}" viewBox="0 0 1000 ${legendHeight}">`
-    + '<rect width="1000" height="620" fill="#bcd7ea"/>'
-    + '<rect x="20" y="20" width="960" height="560" fill="#e8ece7"/>'
-    + polygons
-    + `<text x="34" y="42" font-family="sans-serif" font-size="20" font-weight="700" fill="#0f172a">${escXml(`${active.name} · ${formatWindowTime(active.startISO)} to ${formatWindowTime(active.endISO)}`)}</text>`
-    + '<rect x="0" y="620" width="1000" height="200" fill="#ffffff"/>'
-    + `<text x="34" y="640" font-family="sans-serif" font-size="16" font-weight="700" fill="#212529">${escXml(legendLayer ? legendLayer.name : 'Legend')}</text>`
-    + legendRows
-    + '</svg>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${legendHeight}" viewBox="0 0 1000 ${legendHeight}"><rect width="1000" height="620" fill="#bcd7ea"/><rect x="20" y="20" width="960" height="560" fill="#e8ece7"/>${polygons}<text x="34" y="42" font-family="sans-serif" font-size="20" font-weight="700" fill="#0f172a">${escXml(`${active.name} · ${formatWindowTime(active.startISO)} to ${formatWindowTime(active.endISO)}`)}</text><rect x="0" y="620" width="1000" height="200" fill="#ffffff"/><text x="34" y="640" font-family="sans-serif" font-size="16" font-weight="700" fill="#212529">${escXml(legendLayer ? legendLayer.name : 'Legend')}</text>${legendRows}</svg>`;
 };
 
 // @codescene(disable:"Complex Method", disable:"Complex Conditional")

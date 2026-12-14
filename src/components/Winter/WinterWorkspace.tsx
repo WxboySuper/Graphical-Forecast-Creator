@@ -22,12 +22,12 @@ import { MesoscaleMap } from '../Mesoscale/MesoscaleMap';
 import { WinterDiscussionEditor } from './WinterDiscussionEditor';
 import { WinterMapPane } from './WinterMapPane';
 import { WinterTimelinePanel } from './WinterTimelinePanel';
-import { WinterToolbar } from './WinterToolbar';
+import { WinterToolbar, type WinterToolbarProps } from './WinterToolbar';
 import './WinterWorkspace.css';
 import {
   blankWinterState, buildWinterExportSvg, exampleWinterState, findCategory, findLayer, findWindow,
   newWinterId, parseWinterImport, resolveWindowPolygons, starterWinterState,
-  type WinterCategory, type WinterLayer, type WinterState, type WinterTool,
+  type WinterCategory, type WinterLayer, type WinterState, type WinterTool, type WinterWindow,
 } from './winterModel';
 
 type WinterSurface = 'map' | 'discussion' | 'timeline';
@@ -79,6 +79,132 @@ const AutosavePill: React.FC<{ label: string }> = ({ label }) => (
     {label}
   </span>
 );
+
+/** Surface switcher bar with autosave status and discussion layout choice. */
+function SurfaceBar({ surface, onSurfaceChange, autosaveLabel, layout }: {
+  surface: WinterSurface;
+  onSurfaceChange: (next: WinterSurface) => void;
+  autosaveLabel: string;
+  layout: ReturnType<typeof useDiscussionLayoutChoice>;
+}) {
+  return (
+    <div className="severe-workspace__bar">
+      <div className="severe-workspace__tabs" role="tablist" aria-label="Winter forecast workspace" onKeyDown={handleTablistKeyDown}>
+        {SURFACES.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            className="severe-workspace__tab"
+            title={label}
+            tabIndex={surface === id ? 0 : -1}
+            aria-selected={surface === id}
+            onClick={() => onSurfaceChange(id)}
+          >
+            <Icon className="severe-workspace__tabIcon" aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
+        <AutosavePill label={autosaveLabel} />
+      </div>
+      {layout.isCompact ? null : (
+        <div className="severe-workspace__layout" role="group" aria-label="Discussion layout">
+          <span className="severe-workspace__layoutLabel" aria-hidden="true">Discussion opens</span>
+          <div className="severe-workspace__segments">
+            {LAYOUTS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className="severe-workspace__segment"
+                aria-pressed={layout.preferred === id}
+                disabled={layout.isForced}
+                title={layout.isForced ? 'Set by the page link' : undefined}
+                onClick={() => layout.setLayout(id)}
+              >
+                <Icon className="severe-workspace__tabIcon" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** First visit empty state over a blank basemap pane. */
+function EmptyMapState({ onCreateFirst, onLoadExample }: { onCreateFirst: () => void; onLoadExample: () => void }) {
+  return (
+    <>
+      <div className="winter-map-pane" aria-hidden="true">
+        <MesoscaleMap layers={[]} domainBounds={[-125, 24, -66, 50]} />
+      </div>
+      <div className="winter-map-empty" role="status">
+        <h2>Start your first winter forecast</h2>
+        <p>No windows, layers, or polygons yet. Nothing here is preset for you, and nothing locks until you draw.</p>
+        <ol className="winter-map-empty__steps">
+          <li><strong>Name a window.</strong> A period like overnight, or an event like a lake band. Windows can overlap.</li>
+          <li><strong>Add a layer.</strong> Snow or ice, categorical or probabilistic, with your own thresholds.</li>
+          <li><strong>Draw on the map,</strong> then write the discussion in the Discussion tab.</li>
+        </ol>
+        <div className="winter-map-empty__actions">
+          <Button type="button" size="sm" onClick={onCreateFirst}>Create first window</Button>
+          <Button type="button" size="sm" variant="outline" onClick={onLoadExample}>Load example storm</Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+type WinterMapColumnProps = WinterToolbarProps & {
+  displayWindows: WinterWindow[];
+  canUndo: boolean;
+  canRedo: boolean;
+  onDrawn: (polygon: Polygon) => void;
+  onModified: (id: string, polygon: Polygon) => void;
+  onDeletePolygon: (id: string) => void;
+  onDeleteSelected: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onCreateFirst: () => void;
+};
+
+/** Map panes for the active or compared windows, plus the bottom toolbar. */
+function WinterMapColumn(props: WinterMapColumnProps) {
+  const { state, displayWindows } = props;
+  const activeWindow = findWindow(state, state.activeWindowId) ?? displayWindows[0];
+  return (
+    <>
+      <div className="winter-maps">
+        {displayWindows.length === 0 ? (
+          <EmptyMapState onCreateFirst={props.onCreateFirst} onLoadExample={props.onLoadExample} />
+        ) : displayWindows.map((win) => (
+          <WinterMapPane
+            key={win.id}
+            state={state}
+            window={win}
+            resolved={resolveWindowPolygons(state, win.id)}
+            interactive={win.id === (activeWindow?.id ?? displayWindows[0].id)}
+            showLabel={displayWindows.length > 1}
+            tool={props.tool}
+            selectedPolygonId={win.id === activeWindow?.id ? props.selectedPolygonId : null}
+            canUndo={props.canUndo}
+            canRedo={props.canRedo}
+            onToolChange={props.onToolChange}
+            onDrawn={props.onDrawn}
+            onModified={props.onModified}
+            onSelectPolygon={props.onSelectPolygon}
+            onDeletePolygon={props.onDeletePolygon}
+            onDeleteSelected={props.onDeleteSelected}
+            onUndo={props.onUndo}
+            onRedo={props.onRedo}
+          />
+        ))}
+      </div>
+      <WinterToolbar {...props} />
+    </>
+  );
+}
 
 // @codescene(disable:"Complex Method", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Renders the Winter workspace shell and owns its local prototype state. */
@@ -455,47 +581,7 @@ export const WinterWorkspace: React.FC = () => {
 
   return (
     <div className={`severe-workspace winter-workspace severe-workspace--${layout.effective}`} data-surface={surface} data-testid="winter-workspace">
-      <div className="severe-workspace__bar">
-        <div className="severe-workspace__tabs" role="tablist" aria-label="Winter forecast workspace" onKeyDown={handleTablistKeyDown}>
-          {SURFACES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              className="severe-workspace__tab"
-              title={label}
-              tabIndex={surface === id ? 0 : -1}
-              aria-selected={surface === id}
-              onClick={() => setSurface(id)}
-            >
-              <Icon className="severe-workspace__tabIcon" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-          <AutosavePill label={autosaveLabel} />
-        </div>
-        {layout.isCompact ? null : (
-          <div className="severe-workspace__layout" role="group" aria-label="Discussion layout">
-            <span className="severe-workspace__layoutLabel" aria-hidden="true">Discussion opens</span>
-            <div className="severe-workspace__segments">
-              {LAYOUTS.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="severe-workspace__segment"
-                  aria-pressed={layout.preferred === id}
-                  disabled={layout.isForced}
-                  title={layout.isForced ? 'Set by the page link' : undefined}
-                  onClick={() => layout.setLayout(id)}
-                >
-                  <Icon className="severe-workspace__tabIcon" aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      <SurfaceBar surface={surface} onSurfaceChange={setSurface} autosaveLabel={autosaveLabel} layout={layout} />
 
       <div className="severe-workspace__content">
         <div
@@ -504,50 +590,7 @@ export const WinterWorkspace: React.FC = () => {
           inert={mapHidden ? true : undefined}
           data-testid="winter-workspace-map"
         >
-          <div className="winter-maps">
-            {displayWindows.length === 0 ? (
-              <>
-              <div className="winter-map-pane" aria-hidden="true">
-                <MesoscaleMap layers={[]} domainBounds={[-125, 24, -66, 50]} />
-              </div>
-              <div className="winter-map-empty" role="status">
-                <h2>Start your first winter forecast</h2>
-                <p>No windows, layers, or polygons yet. Nothing here is preset for you, and nothing locks until you draw.</p>
-                <ol className="winter-map-empty__steps">
-                  <li><strong>Name a window.</strong> A period like overnight, or an event like a lake band. Windows can overlap.</li>
-                  <li><strong>Add a layer.</strong> Snow or ice, categorical or probabilistic, with your own thresholds.</li>
-                  <li><strong>Draw on the map,</strong> then write the discussion in the Discussion tab.</li>
-                </ol>
-                <div className="winter-map-empty__actions">
-                  <Button type="button" size="sm" onClick={handleCreateFirst}>Create first window</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={handleLoadExample}>Load example storm</Button>
-                </div>
-              </div>
-              </>
-            ) : displayWindows.map((win) => (
-              <WinterMapPane
-                key={win.id}
-                state={state}
-                window={win}
-                resolved={resolveWindowPolygons(state, win.id)}
-                interactive={win.id === (activeWindow?.id ?? displayWindows[0].id)}
-                showLabel={displayWindows.length > 1}
-                tool={tool}
-                selectedPolygonId={win.id === activeWindow?.id ? selectedPolygonId : null}
-                canUndo={canUndoPolygons}
-                canRedo={canRedoPolygons}
-                onToolChange={setTool}
-                onDrawn={handleDrawn}
-                onModified={handleModified}
-                onSelectPolygon={handleSelectPolygon}
-                onDeletePolygon={handleDeletePolygon}
-                onDeleteSelected={handleDeleteSelected}
-                onUndo={undo}
-                onRedo={redo}
-              />
-            ))}
-          </div>
-          <WinterToolbar
+          <WinterMapColumn
             state={state}
             tool={tool}
             selectedPolygonId={selectedPolygon?.id ?? null}
@@ -584,6 +627,16 @@ export const WinterWorkspace: React.FC = () => {
             }}
             onClearLocal={handleClearLocal}
             onLoadExample={handleLoadExample}
+            displayWindows={displayWindows}
+            canUndo={canUndoPolygons}
+            canRedo={canRedoPolygons}
+            onDrawn={handleDrawn}
+            onModified={handleModified}
+            onDeletePolygon={handleDeletePolygon}
+            onDeleteSelected={handleDeleteSelected}
+            onUndo={undo}
+            onRedo={redo}
+            onCreateFirst={handleCreateFirst}
           />
         </div>
 
