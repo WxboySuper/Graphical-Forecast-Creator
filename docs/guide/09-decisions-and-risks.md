@@ -10,7 +10,7 @@ Why things are the way they are, so you can change them on purpose. This is a li
 | Open source, MIT | Owner can't maintain alone; learners can fork | Abuse or licensing issue |
 | Everything works with no account or server | Low barrier; resilient | Never, without a strong reason |
 | `main` is the fast trunk and beta source; `stable/X.x` is production | Every fix and feature lands on main first; selected changes are backported to production | Release pain grows |
-| Nothing deploys on merge | Deploys are owner-initiated | You want continuous deploy |
+| Nothing deploys on merge | Production releases are owner-approved; beta is free to ship | You want continuous deploy |
 | Features hidden by a registry per environment, fail closed | Ship unfinished work safely; server can be killed instantly | Registry becomes too heavy |
 | Stripe is the source of truth for premium | One billing authority; webhooks update Firestore | Moving billing provider |
 | Cloud payload stored in a separate Firestore doc | Cheap listing; bounded cost | Payload limits change |

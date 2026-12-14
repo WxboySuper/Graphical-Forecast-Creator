@@ -66,7 +66,7 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 
 - Changelog sections: Added, Changed, Deprecated, Removed, Fixed, Security, Dependencies. Write for users, not maintainers.
 - Eligible same-repo PRs with `beta`/`hotfix` and no changelog edit get a bot-drafted entry pushed to the branch. Pull before pushing again.
-- Last lines of every PR body you author: `Authored by: <exact model ID> via <harness>` then the `Generated with Claude Code` footer (see user-level instructions).
+- Last lines of every PR body you author: `Authored by: <exact model ID> via <harness>`. Do not add a `Generated with ...` footer.
 - Schema/API/store-slice changes: document why and how to migrate in the relevant doc under `docs/`. Update `ROADMAP.md` only when a milestone is reached.
 
 ## Scope discipline
@@ -77,4 +77,4 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 
 ## Handoff
 
-Summarise what changed and which docs/changelog were updated. Remind the owner to review before merge.
+Summarise what changed and which docs/changelog were updated. Merging: Claude agents may merge a PR once its checks are green and review comments are resolved. Other agents merge only when the owner asks. Delegated workers do not merge unless their brief says to.
