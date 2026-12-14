@@ -8,6 +8,7 @@ import {
   updateDiscussionDraft,
 } from './store/forecastSlice';
 import { saveCycleHistoryToStorage } from './utils/cycleHistoryPersistence';
+import { runWithBuildTarget, withFlag } from './testing/flags';
 
 // The routing test renders the shipped App: real providers, real AppHooks, real
 // route tree. Only the heavy pages and shells are stubbed so the test exercises
@@ -24,6 +25,11 @@ jest.mock('./pages/ForecastPage', () => ({
   __esModule: true,
   ForecastPage: () => <div>Forecast editor mock</div>,
   default: () => <div>Forecast editor mock</div>,
+}));
+jest.mock('./pages/WinterPage', () => ({
+  __esModule: true,
+  WinterPage: () => <div>Winter workspace mock</div>,
+  default: () => <div>Winter workspace mock</div>,
 }));
 jest.mock('./components/Layout', () => {
   const { Outlet } = jest.requireActual<typeof import('react-router')>('react-router');
@@ -149,6 +155,30 @@ describe('App forecast workspace gating', () => {
     expect(await screen.findByText('Forecast editor mock')).toBeInTheDocument();
     expect(activeSevereDocument()).toEqual(before);
     expect(store.getState().forecast.workspaceId).toBe('severe');
+  });
+
+  test('gated Winter URL shows the unavailable page while winterWorkspace is off', async () => {
+    renderAppAt('/forecast/winter');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /winter forecast is not available yet/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Winter workspace mock')).not.toBeInTheDocument();
+    expect(screen.queryByText('Forecast editor mock')).not.toBeInTheDocument();
+  });
+
+  test('the Winter route renders the Winter page while winterWorkspace is on for beta', async () => {
+    withFlag('winterWorkspace', true, 'beta');
+
+    runWithBuildTarget('beta', () => renderAppAt('/forecast/winter'));
+
+    expect(await screen.findByText('Winter workspace mock')).toBeInTheDocument();
+    expect(screen.queryByText('Forecast editor mock')).not.toBeInTheDocument();
+    expect(screen.queryByText(/is not available yet/i)).not.toBeInTheDocument();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   test('the exposed Custom route retags Redux ownership to its own workspace', async () => {

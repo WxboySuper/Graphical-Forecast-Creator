@@ -83,6 +83,16 @@ describe('forecast workspace product contract', () => {
     });
   });
 
+  test('registers Winter as a gated workspace on the winterWorkspace flag', () => {
+    expect(getForecastWorkspace('winter')).toMatchObject({
+      path: '/forecast/winter',
+      productType: 'winter',
+      status: 'gated',
+      exposureKey: 'winterWorkspace',
+      upcoming: true,
+    });
+  });
+
   test('does not expose a gated workspace without an explicit feature key', () => {
     const customWorkspace = getForecastWorkspace('custom')!;
 

@@ -132,9 +132,12 @@ async function handleAccountBootstrapAndBilling({ request, env, path, user }) {
   return null;
 }
 
+const NO_SNAPSHOT_MIGRATION_WARNING = 'No saved GFC data was found for this sign-in email, so this account starts empty. If you saved data under a different email before, sign in with that email address (it needs to be verified) or contact support. Nothing was deleted or merged, and data saved under the old email is retained.';
+
 async function bootstrapAccount(env, user) {
   return json({
-    user: { id: user.clerk_id, email: user.email, displayName: user.display_name, betaAccess: Boolean(user.beta_access), migrationStatus: user.migration_status },
+    user: { id: user.clerk_id, email: user.email, displayName: user.display_name, betaAccess: Boolean(user.beta_access), migrationStatus: user.migration_status,
+      migrationWarning: user.migration_status === 'no_match' ? NO_SNAPSHOT_MIGRATION_WARNING : null },
     settings: await readJsonRecord(env.DB, 'user_settings', user.clerk_id),
     entitlement: await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id),
     metrics: await readJsonRecord(env.DB, 'user_metrics', user.clerk_id),

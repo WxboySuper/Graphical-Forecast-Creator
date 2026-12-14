@@ -8,5 +8,6 @@ test('dashboard labels cycle creation and newly tracked events', () => {
     "forecast_created:'New cycle started'",
     "first_shape_drawn:'First shape drawn'",
     "mesoscale_workspace_opened:'Mesoscale workspace opened'",
+    "winter_workspace_opened:'Winter workspace opened'",
   ]) assert.ok(page.includes(label));
 });
