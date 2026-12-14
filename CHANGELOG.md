@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
 - **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored when you reopen the editor.
 - **Discussion text on exit:** Discussion text typed just before closing or reloading is now saved and restored when you reopen the editor.
 
