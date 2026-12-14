@@ -27,14 +27,18 @@ test.describe('Discussion exit flush', () => {
   });
 
   test('keeps text typed just before a reload', async ({ page }) => {
+    await page.clock.install();
     await openDiscussion(page);
     const editor = page.locator('textarea.diy-textarea');
+    // Frozen timers leave the exit flush as the only way the text can be saved.
+    await page.clock.pauseAt(Date.now() + 60_000);
     await editor.fill(text);
     await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
 
     // The workflow leaves the forecast unsaved, so the browser asks before reloading.
     page.on('dialog', (dialog) => dialog.accept());
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.clock.resume();
 
     await expect(editor).toHaveValue(text, { timeout: 20_000 });
   });
