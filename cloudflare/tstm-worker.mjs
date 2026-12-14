@@ -54,22 +54,31 @@ const isExpired = (data, now) => {
  * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
  */
 const readStored = async (bucket, day) => {
-  let text;
+  const loaded = await loadObjectText(bucket, day);
+  if (loaded.state !== 'text') return loaded;
+  const data = parseJson(loaded.text);
+  return data !== undefined && isStoredObject(data, day) ? { state: 'hit', data } : { state: 'corrupt' };
+};
+
+/** Fetches the object's text from R2, reporting a miss, an oversize object, or a failing read. */
+const loadObjectText = async (bucket, day) => {
   try {
     const object = await bucket.get(objectKey(day));
     if (!object) return { state: 'miss' };
     if (object.size > MAX_OBJECT_BYTES) return { state: 'corrupt' };
-    text = await object.text();
+    return { state: 'text', text: await object.text() };
   } catch {
     return { state: 'unavailable' };
   }
-  let data;
+};
+
+/** Parses stored JSON, or returns undefined when it is not valid JSON. */
+const parseJson = (text) => {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    return { state: 'corrupt' };
+    return undefined;
   }
-  return isStoredObject(data, day) ? { state: 'hit', data } : { state: 'corrupt' };
 };
 
 const handleLatest = async (url, bucket, now) => {
@@ -87,15 +96,7 @@ const handleLatest = async (url, bucket, now) => {
   return json(entry.data, 200, { 'Cache-Control': `public, max-age=${EDGE_TTL_SECONDS}` });
 };
 
-/** The cache health of one day: `full` from R2, and the other periods are always misses. */
-const dayHealth = async (bucket, day, now) => {
-  const health = { full: await periodHealth(bucket, day, now) };
-  for (const period of VALID_PERIODS) {
-    if (period !== STORED_PERIOD) health[period] = { available: false, reason: 'cache_miss' };
-  }
-  return health;
-};
-
+/** Health of the stored `full` period for one day. */
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
   if (entry.state === 'unavailable') return { available: false, reason: 'unavailable' };
@@ -106,6 +107,15 @@ const periodHealth = async (bucket, day, now) => {
   return { available: true, stale: false, run, ingestedAt, effectiveEnd };
 };
 
+/** The cache health of one day: `full` from R2, and the other periods are always misses. */
+const dayHealth = async (bucket, day, now) => {
+  const health = { full: await periodHealth(bucket, day, now) };
+  for (const period of VALID_PERIODS) {
+    if (period !== STORED_PERIOD) health[period] = { available: false, reason: 'cache_miss' };
+  }
+  return health;
+};
+
 const handleStatus = async (bucket, now) => {
   const cache = {};
   for (const day of SUPPORTED_DAYS) cache[`day${day}`] = await dayHealth(bucket, day, now);
@@ -113,7 +123,7 @@ const handleStatus = async (bucket, now) => {
 };
 
 /** Routes one GET to its handler. Storage problems answer 503 and are never cached. */
-const route = async (url, env, now) => {
+const route = (url, env, now) => {
   const bucket = env?.TSTM_BUCKET;
   if (!bucket || typeof bucket.get !== 'function') return apiError(503, 'TSTM storage is not configured.', undefined, NO_STORE);
   if (url.pathname === '/api/tstm/latest') return handleLatest(url, bucket, now);
@@ -168,7 +178,8 @@ const cachedRoute = async (request, env, ctx, now) => {
   if (hit) return hit;
   const response = await route(new URL(request.url), env, now);
   if (isCacheable(response)) {
-    await settleWrite(ctx, cache.put(key, response.clone()).catch(() => {}));
+    // A failed cache write only costs a later R2 read, so it is ignored rather than failing the response.
+    await settleWrite(ctx, cache.put(key, response.clone()).catch(() => undefined));
   }
   return response;
 };

@@ -34,7 +34,7 @@ const bucketWith = (objects = {}, { size } = {}) => {
       reads.push(key);
       if (!(key in objects)) return null;
       const body = typeof objects[key] === 'string' ? objects[key] : JSON.stringify(objects[key]);
-      return { size: size ?? Buffer.byteLength(body), text: async () => body };
+      return { size: size ?? Buffer.byteLength(body), text: () => body };
     },
   };
 };
@@ -157,8 +157,8 @@ test('the edge cache serves repeat reads without touching R2, and never stores a
   const store = new Map();
   globalThis.caches = {
     default: {
-      match: async (request) => store.get(request.url)?.clone(),
-      put: async (request, response) => store.set(request.url, response),
+      match: (request) => store.get(request.url)?.clone(),
+      put: (request, response) => Promise.resolve(store.set(request.url, response)),
     },
   };
   try {
@@ -181,7 +181,7 @@ test('the edge cache serves repeat reads without touching R2, and never stores a
 
 /** A bucket whose reads fail, as during an R2 outage or a binding error. */
 const failingBucket = () => ({
-  get: async () => {
+  get: () => {
     throw new Error('R2 unavailable');
   },
 });
@@ -211,8 +211,8 @@ test('query parameters the handlers ignore do not split the edge cache', async (
   const store = new Map();
   globalThis.caches = {
     default: {
-      match: async (request) => store.get(request.url)?.clone(),
-      put: async (request, response) => store.set(request.url, response),
+      match: (request) => store.get(request.url)?.clone(),
+      put: (request, response) => Promise.resolve(store.set(request.url, response)),
     },
   };
   try {
