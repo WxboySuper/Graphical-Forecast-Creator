@@ -13,9 +13,10 @@ import type { MonitorMesoscaleDiscussionCollection } from '../referenceLayers';
 import { flattenMonitorOutlookFeatures } from '../outlookLayers';
 import type { WmsLayerConfig } from '../wms';
 import type { MesoscaleLayerSpec, MesoscaleCatalogParameter } from '../../mesoscale';
+import { lazyWithReload } from '../../routing/lazyWithReload';
 import { useMonitorOlMap } from './useMonitorOlMap';
 
-const MonitorMesoscaleLegend = React.lazy(() => import('./MonitorMesoscaleLegend').then((module) => ({ default: module.MonitorMesoscaleLegend })));
+const MonitorMesoscaleLegend = lazyWithReload('monitor-mesoscale-legend', () => import('./MonitorMesoscaleLegend').then((module) => ({ default: module.MonitorMesoscaleLegend })));
 
 interface MonitorMapProps {
   mapView: MonitorMapView;
