@@ -1,0 +1,25 @@
+.github/workflows/tstm-ingest.yml
+  s_01c6836275ad54::t_438ca3b671cf47 25-27
+scripts/tstm/test_publish.py
+  s_01c6836275ad54::t_db66e34add5728 362-374
+  s_01c6836275ad54::t_443a36aaf93f83 7
+scripts/tstm/publish.py
+  s_01c6836275ad54::t_9b95d30f93aa8e 42
+  s_01c6836275ad54::t_c702ff36357c60 41,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "db07e87341a337303df3f1db06f850142ac896a2",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
