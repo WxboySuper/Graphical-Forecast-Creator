@@ -1,0 +1,19 @@
+e2e/tabbed-toolbar-layout.spec.ts
+  s_30e63b0b7886a2::t_d46b1dfa0d27f1 145-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4144c169fb74105c65580d6283b46c1f1cfd1184",
+  "prompts": {},
+  "sessions": {
+    "s_30e63b0b7886a2": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "076015ef-b644-4270-bc41-071e077657d7",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
