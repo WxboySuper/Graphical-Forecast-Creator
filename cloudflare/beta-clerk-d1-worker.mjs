@@ -898,7 +898,13 @@ async function updateStripeEntitlementForOwner({ event, owner, subscription, obj
 }
 
 async function handleStripeOwnerNotFound(identity, env) {
-  if (!identity.clerkId && !identity.legacyUid) return json({ received: true, ignored: 'missing-account-metadata' });
+  if (!identity.clerkId && !identity.legacyUid) {
+    // No account metadata and no known customer. The owner may simply not be
+    // provisioned yet (for example a migrated customer), so keep the event
+    // retryable instead of acknowledging it and losing it for good.
+    console.warn('[beta-worker] Stripe event has no account metadata and no known customer; returning 503 for retry');
+    return json({ received: false, error: 'Billing account is not known yet.' }, 503);
+  }
   const clerkResult = await readClerkStripeOwner(identity, env);
   if (clerkResult) return clerkResult;
   return json({ received: false, error: 'Billing user is not provisioned yet.' }, 503);

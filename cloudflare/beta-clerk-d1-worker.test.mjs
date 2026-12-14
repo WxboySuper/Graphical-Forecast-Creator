@@ -809,7 +809,7 @@ test('Stripe subscription events remain retryable until the Clerk user exists', 
   assert.equal(JSON.parse(db.entitlements.get('not-created-yet')).billingStatus, 'active');
 });
 
-test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', async () => {
+test('Stripe webhook keeps missing-metadata events retryable and acknowledges deleted Clerk accounts', async () => {
   const db = new D1Mock();
   const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
   const send = async (event) => {
@@ -822,8 +822,9 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     return await action();
   };
   const missing = await send({ id: 'evt_missing_owner', type: 'customer.subscription.updated', data: { object: {} } });
-  assert.equal(missing.status, 200);
-  assert.equal((await missing.json()).ignored, 'missing-account-metadata');
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).received, false);
+  assert.equal(db.stripeEvents.get('evt_missing_owner').status, 'processing');
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => String(input) === 'https://api.clerk.com/v1/users/deleted-user'
     ? new Response(null, { status: 404 })
@@ -835,6 +836,35 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     assert.equal(deleted.status, 200);
     assert.equal((await deleted.json()).ignored, 'deleted-account');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Stripe webhook applies an unknown-customer event after the customer is provisioned', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const event = { id: 'evt_unknown_customer', type: 'customer.subscription.updated', data: { object: {
+    id: 'sub_late', customer: 'cus_late', status: 'active', metadata: {},
+  } } };
+  const send = async () => {
+    const raw = JSON.stringify(event);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    return worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+    }), env);
+  };
+
+  const first = await send();
+  assert.equal(first.status, 503);
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'processing');
+  assert.equal(db.entitlements.has('user_late'), false);
+
+  db.users.set('user_late', { clerk_id: 'user_late', email: 'late@example.com', beta_access: 1 });
+  db.entitlements.set('user_late', JSON.stringify({ stripeCustomerId: 'cus_late', premiumActive: false }));
+  db.stripeEvents.get('evt_unknown_customer').processed_at = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  const retry = await send();
+  assert.equal(retry.status, 200, await retry.clone().text());
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'completed');
+  assert.equal(JSON.parse(db.entitlements.get('user_late')).billingStatus, 'active');
 });
 
 test('Stripe webhook retries when Clerk rejects a temporary or misconfigured lookup', async () => {

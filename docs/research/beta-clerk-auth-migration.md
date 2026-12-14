@@ -62,6 +62,8 @@ Every beta deploy now uses Clerk+D1. The switch that chose between Firebase and 
 
 The workflow smoke check verifies `/api/health` reports `gfc-beta-worker` with D1 available and that `/api/me/bootstrap` rejects an unauthenticated request with 401. After deployment, verify representative sign-in, invite claim, settings, entitlement, cloud-cycle create/list/load/rename/delete, workflow awareness, custom products, billing, and account deletion in beta. Existing snapshots above the new-account cloud-cycle or custom-product quotas retain all records and remain editable/deletable; additional creates stay blocked until the account is below quota. Verify forecast, discussion, and verification remain functional in their existing local persistence flows; the new D1 records API can be exercised independently but is not their current storage path.
 
+Stripe subscription events that carry no Clerk or legacy account metadata and match no known Stripe customer return 503 instead of being acknowledged. The event is not marked completed, so Stripe redelivers it and it can apply after the account is provisioned or migrated. Stripe stops retrying after its own retry window, so an event for a customer that never provisions still needs a manual replay from Stripe.
+
 ## Operational notes and limits
 
 - This repository does not include real Clerk credentials, D1 IDs, R2 contents, or Firebase exports. Those must be provisioned in the beta accounts after v1.8.
