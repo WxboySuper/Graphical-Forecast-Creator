@@ -291,7 +291,7 @@ describe('GET /api/tstm/latest', () => {
   it('returns cached source metadata when present', async () => {
     const sources = {
       calibratedThunder: {
-        product: 'spc_hrefct_full',
+        product: 'spc_refsct_full',
         run: '2026-06-13T12:00:00Z',
         period: 'full',
       },

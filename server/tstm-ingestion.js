@@ -92,32 +92,50 @@ const isRunComplete = (result) => {
   return !(result.completeness && result.completeness.complete === false);
 };
 
+/** Floors a date to the most recent REFS cycle hour (00/06/12/18Z). */
+const floorToRefsCycle = (date) => {
+  const floored = new Date(date);
+  floored.setUTCMinutes(0, 0, 0);
+  floored.setUTCHours(floored.getUTCHours() - (floored.getUTCHours() % 6));
+  return floored;
+};
+
+/** Returns the most recent 12Z cycle at or before the given date. */
+const latestRefs12zCycle = (date) => {
+  const noon = new Date(date);
+  noon.setUTCHours(12, 0, 0, 0);
+  if (date >= noon) return noon;
+  noon.setUTCDate(noon.getUTCDate() - 1);
+  return noon;
+};
+
 /**
- * Resolves the HREF run timestamps to check for Day 1 and Day 2 based on
- * the current UTC hour plus a buffer for SPC posting delay.
+ * Resolves the REFS run timestamps to check for Day 1 and Day 2 based on
+ * the current UTC time minus a buffer for SPC posting delay.
+ *
+ * REFS cycles run every 6 hours (00/06/12/18Z), so Day 1 always uses the
+ * latest cycle whose posting buffer has elapsed.  Day 2 keeps the preserved
+ * 12Z anchor: its window is 12Z-to-12Z, and the 12Z cycle on the forecast
+ * cycle date is the run the generator derives by default.
  */
 const resolveRuns = (utcNow, bufferHours) => {
-  const hour = utcNow.getUTCHours();
-  const date = utcNow.toISOString().slice(0, 10);
-
-  if (hour >= 12 + bufferHours) {
-    return { day1Run: `${date}T12:00:00Z`, day2Run: `${date}T12:00:00Z` };
-  }
-
-  if (hour >= bufferHours) {
-    const prev = new Date(utcNow);
-    prev.setUTCDate(prev.getUTCDate() - 1);
-    return { day1Run: `${date}T00:00:00Z`, day2Run: `${prev.toISOString().slice(0, 10)}T12:00:00Z` };
-  }
-
-  return { day1Run: null, day2Run: null };
+  const availableFrom = new Date(utcNow.getTime() - bufferHours * 3600_000);
+  return {
+    day1Run: `${floorToRefsCycle(availableFrom).toISOString().slice(0, 19)}Z`,
+    day2Run: `${latestRefs12zCycle(availableFrom).toISOString().slice(0, 19)}Z`,
+  };
 };
 
 /**
  * Computes candidate ingestion targets based on the current time.
  *
- * HREF runs at 0Z and 12Z.  SPC posts calibrated thunder ~1-3 hours after
- * model init (variable).  The buffer accounts for this delay.
+ * REFS runs at 00/06/12/18Z.  SPC posts calibrated thunder in batches from
+ * about 2 hours after model init, with late-forecast-hour ``full`` frames
+ * taking up to about 4 hours (observed live 2026-12-14).  The buffer sets
+ * the first attempt; the ingestion loop retries every poll interval, so a
+ * run first attempted at +2h is overwritten by the ``full`` period once it
+ * posts.  The generator falls back to the previous 6-hourly cycle when the
+ * latest run is still incomplete.
  *
  * Returns an array of { day, period, run } objects to check.
  */

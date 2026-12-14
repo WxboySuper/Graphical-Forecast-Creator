@@ -84,6 +84,7 @@ to each.
 - **firebase-admin** ^14.5.1 (server (npm)) — Apache-2.0 — allowed
 - **stripe** ^23.2.0 (server (npm)) — MIT — allowed
 - **cfgrib** 0.9.15.1 (server (python)) — Apache-2.0 — allowed
+- **eccodes** 2.41.0 (server (python)) — Apache-2.0 — allowed
 - **numpy** 2.4.1 (server (python)) — BSD-3-Clause — allowed
 - **scikit-image** 0.26.0 (server (python)) — BSD-3-Clause — allowed
 - **shapely** 2.1.2 (server (python)) — BSD-3-Clause — allowed

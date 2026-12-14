@@ -34,7 +34,7 @@ function formatTimestamp(value: string): string {
 function formatSourceSummary(response: TstmGenerationResponse): string {
   const entries = Object.values(response.sources).filter(Boolean);
   if (entries.length === 0) {
-    return 'SPC HREF calibrated thunder';
+    return 'SPC REFS calibrated thunder';
   }
   return entries
     .map((source) => [source?.product, source?.run, source?.period].filter(Boolean).join(' · '))

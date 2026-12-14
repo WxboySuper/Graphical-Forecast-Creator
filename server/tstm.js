@@ -43,7 +43,8 @@ const isTstmGenerationEnabled = (env = process.env, options = {}) =>
 /**
  * Returns true for the only outlook days covered by the preserved generator.
  * Day 1: issuance time through next 12Z.  Day 2: 12Z-to-12Z one day out.
- * SPC calibrated HREF thunder data is only available for these two windows.
+ * SPC calibrated REFS thunder data (``refsct``) is only consumed for these
+ * two windows; REFS cycles at 00/06/12/18Z cover both.
  */
 const isSupportedDay = (day) => day === 1 || day === 2;
 
