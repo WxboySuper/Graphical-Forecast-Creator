@@ -1,0 +1,41 @@
+src/config/forecastWorkspaces.test.ts
+  s_770cac498a4d2c::t_08e446d7837d06 53
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_770cac498a4d2c::t_690e339434e648 72-74,77-79
+  s_770cac498a4d2c::t_7571e517ddadff 123
+  s_770cac498a4d2c::t_7ab1d721f9d6df 155-156,159
+  s_bdc4bb10e3b634::t_a23d23ed87c8ec 61
+server/flags.json
+  s_770cac498a4d2c::t_83762490be0086 21
+src/pages/CloudLibraryPage.test.tsx
+  s_770cac498a4d2c::t_3ef9d55fd57943 538
+  s_770cac498a4d2c::t_7481c75ee8981e 441-445,627-630
+src/App.forecastWorkspaceGating.test.tsx
+  s_770cac498a4d2c::t_49942f7e5ebb66 161
+src/pages/cloudLibraryWorkspace.test.ts
+  s_770cac498a4d2c::t_cb025b3383d85f 53,83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43284cbec646219f190e2a1a9cf12c46d394a8d5",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
