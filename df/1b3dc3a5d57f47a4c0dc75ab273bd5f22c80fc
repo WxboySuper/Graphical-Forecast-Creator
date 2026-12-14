@@ -1,0 +1,23 @@
+.github/workflows/release-stable.yml
+  s_26770bd0cd1757::t_d61916482ce7aa 157-158,167
+scripts/lib/opencode-changelog-audit.mjs
+  s_26770bd0cd1757::t_052bea82dae48b 30,37-47
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_26770bd0cd1757::t_213e23cbc54615 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df1b3dc3a5d57f47a4c0dc75ab273bd5f22c80fc",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
