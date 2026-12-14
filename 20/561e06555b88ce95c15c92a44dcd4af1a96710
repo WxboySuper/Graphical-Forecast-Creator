@@ -1,0 +1,23 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_d7c9cc1c665955 165-166
+  s_3deca9e14f785f::t_51152285d6689f 849-850
+  s_3deca9e14f785f::t_d0a71f1ef81ce7 985-991
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_c787a508254723 42-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "20561e06555b88ce95c15c92a44dcd4af1a96710",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
