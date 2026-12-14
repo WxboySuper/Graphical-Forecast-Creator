@@ -426,7 +426,7 @@ test('snapshot migration refuses a snapshot whose uid differs from the linked le
   const db = new D1Mock();
   db.users.set('user_beta_test', {
     clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: 'firebase_linked_uid',
-    display_name: 'Beta Tester', beta_access: 1, migration_status: 'no_match', email_verified: 1,
+    display_name: 'Old Name', beta_access: 1, migration_status: 'no_match', email_verified: 1,
   });
   const env = createEnv(db, {
     uid: 'firebase_other_uid', email: 'test@example.com',
@@ -442,6 +442,26 @@ test('snapshot migration refuses a snapshot whose uid differs from the linked le
     assert.equal(db.cloudCycles.size, 0);
     assert.equal(db.settings.has('user_beta_test'), false);
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_linked_uid');
+    assert.equal(db.users.get('user_beta_test').display_name, 'Old Name');
+  });
+});
+
+test('snapshot migration reports a concurrent claim when the raced insert loses', async () => {
+  const db = new D1Mock();
+  db.conflictNextUserInsert = true;
+  const env = createEnv(db, {
+    uid: 'firebase_old_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-raced', label: 'Raced cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /Another sign-in claimed/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.has('user_beta_test'), false);
   });
 });
 

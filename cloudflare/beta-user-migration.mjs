@@ -546,10 +546,18 @@ function migrationUserUpdateParams(user, snapshot, now) {
     snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId];
 }
 
-/** True only when the error message names the `users.legacy_uid` unique constraint. */
+/**
+ * True when an error is the `users.legacy_uid` unique constraint: either the
+ * message names that column, or the specific unique-violation code is present
+ * with no other column named. The generic constraint code alone is not enough
+ * evidence, since CHECK and NOT NULL failures share it.
+ */
 function isLegacyUidUniqueViolation(error) {
   const message = String(error?.message || '');
-  return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
+  if (/UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message)) return true;
+  const code = error?.code || error?.cause?.code;
+  if (code !== 'SQLITE_CONSTRAINT_UNIQUE') return false;
+  return !/UNIQUE constraint failed:/i.test(message);
 }
 
 /** Inserts the migrating user, or updates the row a concurrent insert created. */
@@ -566,12 +574,9 @@ async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
   await updateMigratingUser(db, user, snapshot, now);
 }
 
-/** Loads the existing user, checks email ownership, and refreshes a changed profile. */
-async function prepareClerkUser(env, user) {
-  const existing = await findClerkUser(env.DB, user.clerkId);
-  await assertEmailAvailable(env.DB, user);
+/** Refreshes email and display name when the Clerk profile changed since the stored row. */
+async function refreshClerkProfileIfNeeded(env, existing, user) {
   if (needsClerkProfileUpdate(existing, user)) await updateClerkProfile(env.DB, user);
-  return existing;
 }
 
 /** True when the stored email or display name differs from the Clerk profile. */
@@ -621,14 +626,18 @@ async function migrateClerkUserSnapshot(env, user, existing, snapshot) {
 
 /** Builds the first-login user ensurer, optionally refreshing migrated Stripe entitlements. */
 export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (user, env) => {
-  const existing = await prepareClerkUser(env, user);
+  const existing = await findClerkUser(env.DB, user.clerkId);
+  await assertEmailAvailable(env.DB, user);
   if (existing?.migration_status === 'complete') {
+    await refreshClerkProfileIfNeeded(env, existing, user);
     return finishCompletedUser(env, user, refreshMigratedStripeEntitlement);
   }
 
+  // Identity checks run before any profile write, so a refusal truly imports nothing.
   const snapshot = await readUserSnapshot(env, user.email);
   await assertSnapshotLegacyUidAvailable(env.DB, user, snapshot);
   assertSnapshotLegacyUidMatchesExisting(existing, snapshot);
+  await refreshClerkProfileIfNeeded(env, existing, user);
   if (canSkipSnapshotMigration(existing, snapshot)) return findClerkUser(env.DB, user.clerkId);
   await migrateClerkUserSnapshot(env, user, existing, snapshot);
   await refreshStripeEntitlementBestEffort(env, user.clerkId, refreshMigratedStripeEntitlement);

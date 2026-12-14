@@ -206,6 +206,10 @@ function listAll(database, sql, params) {
 }
 
 function insertUser(database, sql, params) {
+  if (database.conflictNextUserInsert) {
+    database.conflictNextUserInsert = false;
+    return 0;
+  }
   const [clerk_id, email, legacy_uid, display_name, beta_access, migration_status, created_at, updated_at] = params;
   const emailOwner = [...database.users.values()].find((user) => user.email.toLowerCase() === String(email).toLowerCase() && user.clerk_id !== clerk_id);
   if (!database.users.has(clerk_id) && !emailOwner) {
@@ -227,6 +231,7 @@ class D1Mock {
     this.workflowAwareness = new Map();
     this.customProducts = new Map();
     this.failNextCustomProductSlotInsert = false;
+    this.conflictNextUserInsert = false;
     this.stripeEvents = new Map();
     this.metricEvents = new Set();
     this.billingCleanupQueue = new Map();
