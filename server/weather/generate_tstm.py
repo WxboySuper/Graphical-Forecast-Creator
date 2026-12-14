@@ -322,10 +322,17 @@ def load_spc_period_arrays(
     matched_hours: list[int] = []
     urls: list[str] = []
     template = None
+    end_hour = window.forecast_hours[-1] if window.forecast_hours else REFS_MAX_FORECAST_HOUR
     for forecast_hour in hours:
-        expected_valid_time = window.refs_run + timedelta(
-            hours=frame_end_hour(period, forecast_hour, window.refs_run)
-        )
+        frame_end = frame_end_hour(period, forecast_hour, window.refs_run)
+        if period == "full" and frame_end < end_hour:
+            # A start-hour fallback frame can end at an earlier 12Z block
+            # boundary (for example f006 of a 00Z run ends at +12 while the
+            # Day 1 window ends at +36).  Loading it would mark coverage
+            # complete while omitting the rest of the window, so skip it and
+            # let the caller fall through to the shorter periods.
+            continue
+        expected_valid_time = window.refs_run + timedelta(hours=frame_end)
         try:
             data_array, url = load_spc_thunder_hour(window.refs_run, forecast_hour, period)
         except (HTTPError, URLError, OSError, ValueError) as exc:

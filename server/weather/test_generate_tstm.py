@@ -1,6 +1,6 @@
 """Pure tests for the preserved Auto-TSTM GRIB2 generator."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import unittest
 
 import numpy as np
@@ -313,6 +313,47 @@ class GenerateTstmTests(unittest.TestCase):
             {"day": 1, "cycleDate": "2026-06-15", "cycleRun": "2026-06-15T12:00:00Z"}
         )
         self.assertEqual(window.refs_run.hour, 12)
+
+    def test_full_fallback_frame_must_reach_window_end(self):
+        """A start-hour full fallback ending at an earlier 12Z block is skipped.
+
+        Day 1 from a 00Z run ends at +36.  If f012 has not posted yet, the
+        f006 fallback ends at +12 and must not be loaded as complete
+        coverage for the whole window.
+        """
+        from unittest.mock import patch
+
+        window = generate_tstm.build_effective_window(
+            {"day": 1, "cycleDate": "2026-06-13", "cycleRun": "2026-06-13T00:00:00Z"}
+        )
+        self.assertEqual(window.forecast_hours[-1], 36)
+
+        class FakeCoord:
+            def __init__(self, value):
+                self.values = value
+
+        class FakeArray:
+            def __init__(self, valid):
+                self.values = np.zeros((2, 2))
+                self.coords = {"valid_time": FakeCoord(np.datetime64(valid))}
+
+        def fake_load(run, forecast_hour, period):
+            valid = run + timedelta(hours=generate_tstm.frame_end_hour(period, forecast_hour, run))
+            return FakeArray(valid), "https://example.invalid/fake.grib2"
+
+        with patch.object(generate_tstm, "load_spc_thunder_hour", side_effect=fake_load):
+            arrays, matched, urls, template = generate_tstm.load_spc_period_arrays(window, "full", [12, 6])
+        # f012 ends at +36 and reaches the window end, so it loads and stops.
+        self.assertEqual(matched, [12])
+        self.assertEqual(len(arrays), 1)
+
+        # f006 loads fine on its own terms (valid at its +12 block end), so
+        # only the frame-end rule can reject it here.
+        with patch.object(generate_tstm, "load_spc_thunder_hour", side_effect=fake_load):
+            arrays, matched, urls, template = generate_tstm.load_spc_period_arrays(window, "full", [6])
+        # With f012 absent, f006 alone must not count as full coverage.
+        self.assertEqual(arrays, [])
+        self.assertEqual(matched, [])
 
     def test_candidate_windows_fallback_is_previous_six_hourly_cycle(self):
         window = self._build_day1_window(cycleRun="2026-06-13T12:00:00Z")
