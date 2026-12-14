@@ -448,9 +448,12 @@
   .winter-map-tools { bottom: 8px; left: 8px; right: 8px; max-width: none; gap: 2px; padding: 4px; }
   .winter-map-tools button { padding: 0 6px; font-size: 12px; }
   .winter-map-hint { display: none; }
-  .winter-legend { width: auto; left: 8px; right: 8px; bottom: 96px; max-height: 110px; }
+  /* The on-screen legend is hidden on phones; it stays in the PNG and on the Review tab. */
+  .winter-legend { display: none; }
   .winter-map-badge { right: 8px; top: 8px; bottom: auto; font-size: 11.5px; }
-  .winter-unofficial { top: 44px; bottom: auto; }
+  .winter-unofficial,
+  .winter-stage--compare .winter-unofficial { top: auto; bottom: 104px; }
+  .winter-compare-picker { top: 44px; left: 8px; }
   .winter-page { overflow-x: hidden; }
   .winter-toolbar { max-height: none; min-width: 0; }
   .winter-toolbar__tabs { max-width: 100%; }
