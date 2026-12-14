@@ -313,6 +313,27 @@ def frame_end_hour(period: str, forecast_hour: int, run: datetime | None = None)
     return min(end_step, REFS_MAX_FORECAST_HOUR)
 
 
+def _frame_is_usable(
+    period: str,
+    forecast_hour: int,
+    run: datetime,
+    end_hour: int,
+    valid_time: datetime | None,
+    expected_valid_time: datetime,
+) -> bool:
+    """Decides whether a downloaded frame may enter the combined field.
+
+    A ``full`` frame must reach the requested window end.  A start-hour
+    fallback can end at an earlier 12Z block boundary (for example f006 of
+    a 00Z run ends at +12 while Day 1 ends at +36); accepting it would mark
+    coverage complete while omitting the rest of the window.  The GRIB
+    valid time must also land on the frame's own step-range end.
+    """
+    if period == "full" and frame_end_hour(period, forecast_hour, run) < end_hour:
+        return False
+    return valid_time is None or abs((valid_time - expected_valid_time).total_seconds()) <= 3600
+
+
 def load_spc_period_arrays(
     window: EffectiveWindow,
     period: str,
@@ -325,13 +346,6 @@ def load_spc_period_arrays(
     end_hour = window.forecast_hours[-1] if window.forecast_hours else REFS_MAX_FORECAST_HOUR
     for forecast_hour in hours:
         frame_end = frame_end_hour(period, forecast_hour, window.refs_run)
-        if period == "full" and frame_end < end_hour:
-            # A start-hour fallback frame can end at an earlier 12Z block
-            # boundary (for example f006 of a 00Z run ends at +12 while the
-            # Day 1 window ends at +36).  Loading it would mark coverage
-            # complete while omitting the rest of the window, so skip it and
-            # let the caller fall through to the shorter periods.
-            continue
         expected_valid_time = window.refs_run + timedelta(hours=frame_end)
         try:
             data_array, url = load_spc_thunder_hour(window.refs_run, forecast_hour, period)
@@ -352,7 +366,7 @@ def load_spc_period_arrays(
             file=sys.stderr,
             flush=True,
         )
-        if valid_time is not None and abs((valid_time - expected_valid_time).total_seconds()) > 3600:
+        if not _frame_is_usable(period, forecast_hour, window.refs_run, end_hour, valid_time, expected_valid_time):
             continue
         if template is None:
             template = data_array
