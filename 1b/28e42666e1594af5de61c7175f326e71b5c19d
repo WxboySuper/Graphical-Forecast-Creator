@@ -1,0 +1,28 @@
+cloudflare/beta-user-migration.mjs
+  s_3deca9e14f785f::t_2cbb59531b5bf0 549-554,557-560
+  s_3deca9e14f785f::t_5e316c8b8bf5fd 577-578
+  s_3deca9e14f785f::t_eea026d6f2e0c8 629-630,632,636,640
+cloudflare/beta-worker-test-mock.mjs
+  s_3deca9e14f785f::t_6f08f08700186e 209-212
+  s_3deca9e14f785f::t_0f30f37de0aa31 234
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_09aa67a55b1df2 429
+  s_3deca9e14f785f::t_18cd2dc0bb79f5 446-464
+  s_3deca9e14f785f::t_2c37554d7d794b 445
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1b28e42666e1594af5de61c7175f326e71b5c19d",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
