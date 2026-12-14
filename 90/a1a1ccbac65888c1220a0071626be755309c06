@@ -1,0 +1,42 @@
+docs/research/beta-clerk-auth-migration.md
+  s_3deca9e14f785f::t_d1028c213f0883 67-68
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_e59e2a485284cc 58-75
+  s_3deca9e14f785f::t_4c04f21c9e576c 924-1045
+  s_3deca9e14f785f::t_18498b834b655a 764-765
+  s_3deca9e14f785f::t_55bebd65e5a0d6 393,397,403
+  s_3deca9e14f785f::t_036153e56f591b 419-420
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_2455f26a275ad4 85,87,94,96-97
+  s_3deca9e14f785f::t_a2c766140599f5 781
+  s_3deca9e14f785f::t_13dce0dc61e446 873-993
+  s_3deca9e14f785f::t_f9074849dac4fd 1202,1205,1207-1211
+  s_3deca9e14f785f::t_0cc029b8534641 1086
+CHANGELOG.md
+  s_3deca9e14f785f::t_e62ac97f3361d7 12
+cloudflare/migrations/0004_deleted_account_billing.sql
+  s_3deca9e14f785f::t_52738287d40835 1-8
+cloudflare/beta-worker-test-mock.mjs
+  s_3deca9e14f785f::t_1e93b3cdc3b725 276
+  s_3deca9e14f785f::t_daecfeb15325b7 256
+  s_3deca9e14f785f::t_d02b1483d1821f 29-32
+  s_3deca9e14f785f::t_a34208752e923a 496-499
+  s_3deca9e14f785f::t_6bd136a99e9e20 54-72
+  s_3deca9e14f785f::t_9a861c0be78cb5 262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "90a1a1ccbac65888c1220a0071626be755309c06",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
