@@ -1,0 +1,41 @@
+src/hooks/useAutoSave.ts
+  s_bdc4bb10e3b634::t_53ef11b0fdf210 616
+  s_bdc4bb10e3b634::t_fb1bacc30a8c60 581
+  s_bdc4bb10e3b634::t_d631b68dc9fb4b 515
+  s_bdc4bb10e3b634::t_53b82cb4f0a8c0 472,485-490
+  s_366b58df4544a9::t_aee58a6942f56a 103
+src/hooks/useWinterAutoSave.ts
+  s_bdc4bb10e3b634::t_711e4ac3c5d9ac 46-57
+  s_366b58df4544a9::t_ea2a8b77750a49 45
+src/hooks/useAutoSave.test.tsx
+  s_bdc4bb10e3b634::t_dc8d85605dfa5f 18-19
+  s_bdc4bb10e3b634::t_a674525c7b5195 359-381
+src/App.tsx
+  s_bdc4bb10e3b634::t_67ed517a701afd 129-131
+src/pages/WinterPage.test.tsx
+  s_bdc4bb10e3b634::t_8d47ceb5efa417 52-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "478473064f4f36bf54cea783a4525810ccac224a",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
