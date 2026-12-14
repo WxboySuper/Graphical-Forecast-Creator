@@ -1,0 +1,19 @@
+.github/workflows/deploy-beta-workers.yml
+  s_2320bc398822b2::t_7aea6b9b004a06 26-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a4a424e7e0fe22b9ae6f442d20e7567d1edcd95b",
+  "prompts": {},
+  "sessions": {
+    "s_2320bc398822b2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8abf3fdeffet55rNRur6gzg2z",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
