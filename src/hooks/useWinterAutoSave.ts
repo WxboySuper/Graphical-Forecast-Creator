@@ -7,6 +7,8 @@ import { getWinterStorageKey, loadWinterAutosave, saveWinterAutosave } from '../
 const DEBOUNCE_MS = 5000;
 interface Scope { userId?: string | null; enabled: boolean }
 let activeRestoredScope: string | null = null;
+
+/** True when pending edits belong to a scope that is ending. */
 const shouldFlushScope = (previous: Scope, userId: string | null | undefined, enabled: boolean): boolean =>
   previous.enabled && (previous.userId !== userId || !enabled);
 
@@ -28,15 +30,16 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
   }, [userId, enabled, forecast]);
 
   useEffect(() => {
-    if (!enabled) return;
-    const scopeKey = getWinterStorageKey(userId);
-    if (activeRestoredScope === scopeKey) {
-      restoredScope.current = scopeKey;
-      return;
+    if (enabled) {
+      const scopeKey = getWinterStorageKey(userId);
+      if (activeRestoredScope === scopeKey) {
+        restoredScope.current = scopeKey;
+      } else {
+        dispatch(replaceWinterForecast(loadWinterAutosave(userId)));
+        activeRestoredScope = scopeKey;
+        restoredScope.current = scopeKey;
+      }
     }
-    dispatch(replaceWinterForecast(loadWinterAutosave(userId)));
-    activeRestoredScope = scopeKey;
-    restoredScope.current = scopeKey;
   }, [dispatch, enabled, userId]);
 
   useEffect(() => {
@@ -47,10 +50,12 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
     }, DEBOUNCE_MS);
     return () => {
       clearTimeout(timeout);
-      if (latestForecast.current !== snapshot) return;
-      try { saveWinterAutosave(snapshot, userId); } catch { /* local storage may be unavailable */ }
+      if (latestForecast.current === snapshot) {
+        try { saveWinterAutosave(snapshot, userId); } catch { /* local storage may be unavailable */ }
+      }
     };
   }, [enabled, forecast, userId]);
 };
 
+/** Returns the storage key this hook autosaves under. */
 export const getWinterAutoSaveKey = (userId?: string | null): string => getWinterStorageKey(userId);

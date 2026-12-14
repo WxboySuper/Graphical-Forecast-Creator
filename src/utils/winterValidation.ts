@@ -45,55 +45,100 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 type WinterRecord = Record<string, unknown>;
 
+/** True when a record carries no keys outside the allowed list. */
 const hasOnlyKeys = (value: WinterRecord, keys: readonly string[]): boolean =>
   Object.keys(value).every((key) => keys.includes(key));
+
+/** True when value is an ISO date-time string that parses. */
 const isIsoTime = (value: unknown): value is string =>
   typeof value === 'string' && ISO_TIME.test(value) && Number.isFinite(Date.parse(value));
+
+/** True when value is a usable entry id. */
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= 128;
+
+/** True when value is null or a usable entry id. */
 const isNullableId = (value: unknown): boolean => value === null || isId(value);
+
+/** True when value is a non-empty name within the length limit. */
 const isName = (value: unknown): boolean =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+
+/** True when value is a non-empty label within the length limit. */
 const isLabel = (value: unknown): boolean =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= 120;
+
+/** True when value is a #rrggbb color string. */
 const isHexColor = (value: unknown): boolean => typeof value === 'string' && HEX_COLOR.test(value);
+
+/** True when value is a finite number. */
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
+
+/** True when value is null or a finite amount counting from zero. */
 const isAmount = (value: unknown): boolean => value === null || (isFiniteNumber(value) && value >= 0);
+
+/** True when value is a finite percent from 0 to 100. */
 const isPercent = (value: unknown): boolean => isFiniteNumber(value) && value >= 0 && value <= 100;
+
+/** True when value is null or a percent from 0 to 100. */
 const isNullablePercent = (value: unknown): boolean => value === null || isPercent(value);
+
+/** True when value is one of the allowed strings. */
 const isEnum = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
   typeof value === 'string' && allowed.includes(value as T);
+
+/** True when value is an array with at least one entry. */
 const isNonEmptyArray = (value: unknown): value is unknown[] =>
   Array.isArray(value) && value.length > 0;
+
+/** True when value is discussion text within the length limit. */
 const isDiscussion = (value: unknown): boolean =>
   typeof value === 'string' && value.length <= MAX_WINTER_DISCUSSION_LENGTH;
 
+/** True when every entry id appears once. */
 const hasUniqueIds = (values: ReadonlyArray<{ id: string }>): boolean =>
   new Set(values.map((value) => value.id)).size === values.length;
 
+/** True when value is a longitude from -180 to 180. */
 const isLongitude = (value: unknown): boolean => isFiniteNumber(value) && value >= -180 && value <= 180;
+
+/** True when value is a latitude from -90 to 90. */
 const isLatitude = (value: unknown): boolean => isFiniteNumber(value) && value >= -90 && value <= 90;
+
+/** True when value is one longitude and latitude pair. */
 const isPosition = (value: unknown): boolean => {
   if (!Array.isArray(value)) return false;
   if (value.length !== 2) return false;
   const [longitude, latitude] = value;
   return isLongitude(longitude) && isLatitude(latitude);
 };
+
+/** True when value is a closed ring of at least four positions. */
 const isClosedRing = (ring: unknown): boolean => {
   if (!Array.isArray(ring)) return false;
   if (ring.length < 4) return false;
   if (!ring.every(isPosition)) return false;
   return JSON.stringify(ring[0]) === JSON.stringify(ring[ring.length - 1]);
 };
+
+/** Counts every position across a list of rings. */
 const countVertices = (rings: unknown[]): number =>
   rings.reduce<number>((total, ring) => total + (Array.isArray(ring) ? ring.length : 0), 0);
+
+/** True when rings are closed and within the vertex budget. */
 const isPolygonRings = (coordinates: unknown[]): boolean =>
   coordinates.every(isClosedRing) && countVertices(coordinates) <= MAX_WINTER_AREA_VERTICES;
+
+/** True when value is a non-empty list of closed rings. */
 const isRingSet = (polygon: unknown): boolean =>
   Array.isArray(polygon) && polygon.length > 0 && polygon.every(isClosedRing);
+
+/** Counts every position across a MultiPolygon. */
 const countMultiPolygonVertices = (coordinates: unknown[]): number =>
   coordinates.reduce<number>((total, polygon) => total + countVertices(polygon as unknown[]), 0);
+
+/** True when polygons are closed rings within the vertex budget. */
 const isMultiPolygonRings = (coordinates: unknown[]): boolean =>
   coordinates.every(isRingSet) && countMultiPolygonVertices(coordinates) <= MAX_WINTER_AREA_VERTICES;
 
@@ -107,14 +152,18 @@ const isWinterGeometry = (value: unknown): boolean => {
   return false;
 };
 
+/** True when id, name, and kind are all valid. */
 const isWindowIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isName(value.name), isEnum(value.kind, WINDOW_KINDS)].every(Boolean);
+
+/** True when both times are ISO and start is no later than end. */
 const isWindowTimes = (value: WinterRecord): boolean => {
   if (!isIsoTime(value.startsAt)) return false;
   if (!isIsoTime(value.endsAt)) return false;
   return Date.parse(value.startsAt) <= Date.parse(value.endsAt);
 };
 
+/** True when value is a valid Winter time window. */
 export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, WINDOW_KEYS)) return false;
@@ -122,13 +171,19 @@ export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow =>
   return isWindowTimes(value);
 };
 
+/** True when id, label, and color are all valid. */
 const isCategoryIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isLabel(value.label), isHexColor(value.color)].every(Boolean);
+
+/** True when a numeric range does not run backwards. */
 const isOrderedAmountRange = (minAmount: unknown, maxAmount: unknown): boolean =>
   typeof minAmount !== 'number' || typeof maxAmount !== 'number' || minAmount <= maxAmount;
+
+/** True when both bounds are valid amounts in order. */
 const isAmountRange = (value: WinterRecord): boolean =>
   [isAmount(value.minAmount), isAmount(value.maxAmount), isOrderedAmountRange(value.minAmount, value.maxAmount)].every(Boolean);
 
+/** True when value is a valid Winter category. */
 export const isWinterCategory = (value: unknown): value is WinterCategory => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, CATEGORY_KEYS)) return false;
@@ -136,19 +191,26 @@ export const isWinterCategory = (value: unknown): value is WinterCategory => {
   return isAmountRange(value);
 };
 
+/** True when value is a list of categories with unique ids. */
 const isCategories = (value: unknown): value is WinterCategory[] => {
   if (!Array.isArray(value)) return false;
   if (!value.every(isWinterCategory)) return false;
   return hasUniqueIds(value);
 };
+
+/** True when value is a list of percents. */
 const isThresholds = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every(isPercent);
 
+/** True when id, window link, and name are all valid. */
 const isLayerIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isNullableId(value.windowId), isName(value.name)].every(Boolean);
+
+/** True when precipitation type, display mode, and visibility are valid. */
 const isLayerSettings = (value: WinterRecord): boolean =>
   [isEnum(value.precipitationType, PRECIPITATION_TYPES), isEnum(value.displayMode, DISPLAY_MODES), typeof value.visible === 'boolean'].every(Boolean);
 
+/** True when value is a valid Winter layer. */
 export const isWinterLayer = (value: unknown): value is WinterLayer => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, LAYER_KEYS)) return false;
@@ -157,11 +219,15 @@ export const isWinterLayer = (value: unknown): value is WinterLayer => {
   return isCategories(value.categories) && isThresholds(value.thresholds);
 };
 
+/** True when id, layer link, window link, category link, and threshold are valid. */
 const isAreaIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), isNullablePercent(value.threshold)].every(Boolean);
+
+/** True when both audit times are ISO date-times. */
 const isAreaTimes = (value: WinterRecord): boolean =>
   isIsoTime(value.createdAt) && isIsoTime(value.updatedAt);
 
+/** True when value is a valid Winter area. */
 export const isWinterArea = (value: unknown): value is WinterArea => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, AREA_KEYS)) return false;
@@ -170,11 +236,15 @@ export const isWinterArea = (value: unknown): value is WinterArea => {
   return isWinterGeometry(value.geometry);
 };
 
+/** True when id, window link, time, and title are all valid. */
 const isTimelineIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isNullableId(value.windowId), isIsoTime(value.at), isName(value.title)].every(Boolean);
+
+/** True when detail is absent or short text. */
 const isTimelineDetail = (value: WinterRecord): boolean =>
   value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= 1000);
 
+/** True when value is a valid Winter timeline entry. */
 export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEntry => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, TIMELINE_ENTRY_KEYS)) return false;
@@ -182,11 +252,15 @@ export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEn
   return isTimelineDetail(value);
 };
 
+/** True when value is a list of valid entries with unique ids. */
 const isCollectionOf = <T>(value: unknown, check: (entry: unknown) => entry is T): value is T[] =>
   Array.isArray(value) && value.every(check) && hasUniqueIds(value as Array<{ id: string }>);
+
+/** True when amount unit and discussion are valid. */
 const isForecastHeader = (value: WinterRecord): boolean =>
   isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion);
 
+/** True when value is a valid Winter forecast. */
 export const validateWinterForecast = (value: unknown): value is WinterForecast => {
   if (!isRecord(value)) return false;
   if (!hasOnlyKeys(value, FORECAST_KEYS)) return false;
@@ -204,6 +278,7 @@ interface CollectionErrorSpec<T> {
   singularLabel: string;
 }
 
+/** Returns why a collection fails validation, or null when it passes. */
 const getCollectionError = <T>(value: WinterRecord, spec: CollectionErrorSpec<T>): string | null => {
   const entries = value[spec.key];
   if (!Array.isArray(entries)) return `Winter ${spec.label} must be a list.`;

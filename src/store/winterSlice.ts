@@ -28,14 +28,19 @@ export type WinterState = WinterForecast;
 
 type IdEntry = { id: string };
 
+/** Adds an entry unless an entry with its id is already in the list. */
 const addEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
   if (entries.some((existing) => existing.id === entry.id)) return;
   entries.push(entry);
 };
+
+/** Replaces the entry with the same id, when one is in the list. */
 const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
   const index = entries.findIndex((existing) => existing.id === entry.id);
   if (index >= 0) entries[index] = entry;
 };
+
+/** Returns the list without the entry with the given id. */
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] =>
   entries.filter((existing) => existing.id !== id);
 
@@ -114,9 +119,18 @@ export const {
   setWinterDiscussion, setWinterAmountUnit,
   replaceWinterForecast, resetWinterForecast,
 } = winterSlice.actions;
+/** Returns the whole saved Winter forecast. */
 export const selectWinterForecast = (state: { winter: WinterForecast }): WinterForecast => state.winter;
+
+/** Returns the forecast windows. */
 export const selectWinterWindows = (state: { winter: WinterForecast }): WinterTimeWindow[] => state.winter.windows;
+
+/** Returns the forecast layers. */
 export const selectWinterLayers = (state: { winter: WinterForecast }): WinterLayer[] => state.winter.layers;
+
+/** Returns the drawn areas. */
 export const selectWinterAreas = (state: { winter: WinterForecast }): WinterArea[] => state.winter.areas;
+
+/** Returns the timeline entries. */
 export const selectWinterTimelineEntries = (state: { winter: WinterForecast }): WinterTimelineEntry[] => state.winter.timeline;
 export default winterSlice.reducer;

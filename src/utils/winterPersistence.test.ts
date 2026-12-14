@@ -11,6 +11,7 @@ import {
 
 const polygon = { type: 'Polygon' as const, coordinates: [[[-97, 35], [-96, 35], [-96, 36], [-97, 36], [-97, 35]]] };
 
+/** Builds a forecast that covers every Winter collection. */
 const fullForecast = (): WinterForecast => ({
   ...createInitialWinterForecast(),
   amountUnit: 'centimeters',

@@ -18,7 +18,10 @@ import { WinterPage } from './WinterPage';
 jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null }) }));
 
+/** Builds a store with only the Winter reducer. */
 const makeStore = () => configureStore({ reducer: { winter: winterReducer } });
+
+/** Renders the page in a store and returns that store. */
 const renderPage = (store = makeStore()) => {
   render(<Provider store={store}><WinterPage /></Provider>);
   return store;

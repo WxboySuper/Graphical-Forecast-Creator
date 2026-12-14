@@ -14,7 +14,10 @@ export type WinterSaveClassification =
   | { ok: true; payload: WinterSaveEnvelope }
   | { ok: false; reason: string };
 
+/** True when the envelope owner is the Winter workspace. */
 const hasValidEnvelopeOwner = (record: Record<string, unknown>): boolean => record.workspaceId === 'winter';
+
+/** True when the envelope carries no fields outside the Winter save shape. */
 const hasOnlyEnvelopeFields = (record: Record<string, unknown>): boolean =>
   Object.keys(record).every((key) => ['schemaVersion', 'workspaceId', 'forecast'].includes(key));
 
@@ -27,6 +30,7 @@ const hasOnlyEnvelopeFields = (record: Record<string, unknown>): boolean =>
 const migrateWinterEnvelope = (record: Record<string, unknown>): Record<string, unknown> | null =>
   record.schemaVersion === WINTER_SAVE_SCHEMA_VERSION ? record : null;
 
+/** Returns why a Winter envelope is rejected, or null when it passes. */
 const getEnvelopeError = (record: Record<string, unknown>): string | null => {
   if (!hasOnlyEnvelopeFields(record)) return 'Winter save contains unsupported fields.';
   if (!hasValidEnvelopeOwner(record)) return 'This save belongs to a different forecast workspace.';
@@ -34,24 +38,28 @@ const getEnvelopeError = (record: Record<string, unknown>): string | null => {
   return getWinterValidationError(record.forecast);
 };
 
+/** Wraps a forecast in the Winter save envelope, after validation. */
 export const createWinterSave = (forecast: WinterForecast): WinterSaveEnvelope => {
   const error = getWinterValidationError(forecast);
   if (error) throw new Error(error);
   return { schemaVersion: WINTER_SAVE_SCHEMA_VERSION, workspaceId: 'winter', forecast };
 };
 
+/** Classifies an unknown value as a Winter save or a rejection reason, without changing it. */
 export const classifyWinterSave = (value: unknown): WinterSaveClassification => {
   if (!isRecord(value)) return { ok: false, reason: 'Winter save must be an object.' };
   const error = getEnvelopeError(value);
   return error ? { ok: false, reason: error } : { ok: true, payload: value as unknown as WinterSaveEnvelope };
 };
 
+/** Returns the forecast from a Winter save, or throws the rejection reason. */
 export const restoreWinterSave = (value: unknown): WinterForecast => {
   const classification = classifyWinterSave(value);
   if (!classification.ok) throw new Error(classification.reason);
   return classification.payload.forecast;
 };
 
+/** Returns the scoped on-device storage key for Winter saves. */
 export const getWinterStorageKey = (userId?: string | null): string =>
   getScopedStorageKey('forecastData:winter', getStorageScope(userId));
 
@@ -68,15 +76,18 @@ export const loadWinterAutosave = (userId?: string | null): WinterForecast => {
   }
 };
 
+/** Writes a forecast to the scoped Winter autosave key. */
 export const saveWinterAutosave = (forecast: WinterForecast, userId?: string | null): void => {
   localStorage.setItem(getWinterStorageKey(userId), JSON.stringify(createWinterSave(forecast)));
 };
 
+/** Builds the downloadable Winter JSON export for a forecast. */
 export const exportWinterJson = (forecast: WinterForecast): { filename: string; json: string } => ({
   filename: `gfc-winter-forecast-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
   json: JSON.stringify(createWinterSave(forecast), null, 2),
 });
 
+/** Reads a Winter forecast from exported JSON for the Winter workspace. */
 export const importWinterJson = (json: string, expectedWorkspace: ForecastWorkspaceId = 'winter'): WinterForecast => {
   if (expectedWorkspace !== 'winter') throw new Error('Winter files can only be imported into the Winter workspace.');
   try { return restoreWinterSave(JSON.parse(json) as unknown); }
