@@ -67,11 +67,78 @@ describe('grade history persistence', () => {
     expect(cards.map((card) => card.id)).toEqual(['b', 'a']);
   });
 
-  test('trims to the latest limit', () => {
+  test('keeps every card inside the retention window while returning only the latest', () => {
+    let returned: GradeCard[] = [];
+    for (let index = 0; index < GRADE_HISTORY_LIMIT + 5; index += 1) {
+      returned = recordGradeResult({ scope, card: sampleCard({ id: `card-${index}` }) });
+    }
+    expect(returned).toHaveLength(GRADE_HISTORY_LIMIT);
+    expect(loadGradeCards(scope)).toHaveLength(GRADE_HISTORY_LIMIT + 5);
+  });
+
+  test('drops cards past the window, but never below the latest limit', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const stored = Array.from({ length: GRADE_HISTORY_LIMIT + 2 }, (_, index) =>
+      sampleCard({ id: `old-${index}`, createdAt: daysAgo(500) }));
+    stored.splice(GRADE_HISTORY_LIMIT, 0, sampleCard({ id: 'last-year', createdAt: daysAgo(390) }));
+    window.localStorage.setItem(`gfc-forecast-grade-cards-v1:${scope}`, JSON.stringify(stored));
+
+    recordGradeResult({ scope, card: sampleCard({ id: 'new' }) });
+
+    const ids = loadGradeCards(scope).map((card) => card.id);
+    expect(ids).toHaveLength(GRADE_HISTORY_LIMIT + 1);
+    expect(ids).toContain('last-year');
+    expect(ids).not.toContain('old-26');
+  });
+
+  test('holds the stored length when the longer list no longer fits', () => {
     for (let index = 0; index < GRADE_HISTORY_LIMIT + 5; index += 1) {
       recordGradeResult({ scope, card: sampleCard({ id: `card-${index}` }) });
     }
-    expect(loadGradeCards(scope)).toHaveLength(GRADE_HISTORY_LIMIT);
+    const stored = loadGradeCards(scope).length;
+    const realSetItem = Storage.prototype.setItem;
+    const setItemSpy = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key: string, value: string) {
+        if (JSON.parse(value).length > stored) throw new Error('Quota exceeded');
+        realSetItem.call(this, key, value);
+      });
+
+    try {
+      recordGradeResult({ scope, card: sampleCard({ id: 'newest' }) });
+      const cards = loadGradeCards(scope);
+      expect(cards).toHaveLength(stored);
+      expect(cards[0].id).toBe('newest');
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  test('shrinks by size when a larger new card does not fit at the previous length', () => {
+    for (let index = 0; index < GRADE_HISTORY_LIMIT + 5; index += 1) {
+      recordGradeResult({ scope, card: sampleCard({ id: `card-${index}` }) });
+    }
+    const existing = loadGradeCards(scope);
+    const bigCard = sampleCard({ id: 'newest', sourceLabel: 'x'.repeat(4000) });
+    const fittingSize = JSON.stringify([bigCard, ...existing].slice(0, GRADE_HISTORY_LIMIT)).length;
+    const realSetItem = Storage.prototype.setItem;
+    const setItemSpy = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key: string, value: string) {
+        if (key === `gfc-forecast-grade-cards-v1:${scope}` && value.length > fittingSize) {
+          throw new Error('Quota exceeded');
+        }
+        realSetItem.call(this, key, value);
+      });
+
+    try {
+      recordGradeResult({ scope, card: bigCard });
+      const cards = loadGradeCards(scope);
+      expect(cards).toHaveLength(GRADE_HISTORY_LIMIT);
+      expect(cards[0].id).toBe('newest');
+    } finally {
+      setItemSpy.mockRestore();
+    }
   });
 
   test('stores and restores premium snapshots and evicts them past the limit', () => {
@@ -84,6 +151,7 @@ describe('grade history persistence', () => {
       recordGradeResult({ scope, card: sampleCard({ id: `filler-${index}` }) });
     }
     expect(loadGradeSnapshot({ scope, cardId: 'snap' })).toBeNull();
+    expect(loadGradeCards(scope).find((entry) => entry.id === 'snap')?.hasSnapshot).toBe(false);
   });
 
   test('rejects snapshot entries that do not match the GradeSnapshot shape', () => {

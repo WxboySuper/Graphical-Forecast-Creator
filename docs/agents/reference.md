@@ -50,7 +50,17 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 ## Browser storage keys
 
+<<<<<<< HEAD
 `forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
+=======
+`forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale`, `:winter` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-forecast-ledger-v1` (+ user-scoped), `gfc-forecast-grade-cards-v1:user:<id>`, `gfc-forecast-grade-snapshot-v1:user:<id>:<card>`, `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
+
+Local history retention: saved cycles keep the latest 50. The forecast ledger (`src/utils/forecastLedger.ts`) keeps one small record per workspace and forecast date after a cycle is evicted, and drops it when the user deletes that forecast. Grade cards keep about 13 months and never fewer than the latest 25; the UI shows 25 and only those keep premium snapshots. The window lives in `src/utils/historyRetention.ts`.
+
+Mesoscale areas (`forecastData:mesoscale`, JSON export/import) may carry an optional `style` (fill pattern, colors, strength, outline width and dash); `schemaVersion` stays 1 and an area without `style` is unchanged. Loading runs `sanitizeSavedAreaStyles` (`src/utils/mesoscaleAreaStyleValidation.ts`), which clamps or drops bad style fields instead of rejecting the save. Older builds reject a save that contains `style`, so a rollback of the `mesoscaleAreaStyling` flag must not precede a rollback of the code.
+
+Winter saves (`forecastData:winter`, JSON export/import) use the envelope `{schemaVersion: 1, workspaceId: 'winter', forecast}` (`src/utils/winterPersistence.ts`), where `forecast` is a `WinterForecast` (`src/types/winter.ts`): user named windows, snow and ice layers with user defined categories and thresholds, drawn areas, timeline entries, an inline discussion, and an `amountUnit` user setting that amounts are written in. Loading runs `getWinterValidationError` (`src/utils/winterValidation.ts`), which checks each entry on its own and rejects unknown or malformed saves. It does not check windows against each other, category ranges against each other, or limits on how many entries a forecast holds, and it does not require links between entries to resolve. Cloud storage is not wired yet. The cloud payload contract is #1919. The shared severe autosave is disabled on the Winter route (`useAutoSave` enabled flag in `src/App.tsx`), because for signed-in users the shared key and the Winter key are the same slot and only `useWinterAutoSave` may write a Winter envelope there.
+>>>>>>> 1a28157d (Merge pull request #2075 from WxboySuper/t3/year-in-forecasting-history-retention)
 
 ## Environment variables (names only)
 
