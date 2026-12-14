@@ -15,8 +15,11 @@ interface Props {
   onSelectWindow: (id: string) => void;
 }
 
-/** Renders the storm timeline entries and the add entry form. */
-export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, onSelectWindow }) => {
+/** Timeline entry form: time, entry text, and optional window link. */
+function TimelineForm({ windows, onAdd }: {
+  windows: WinterWindow[];
+  onAdd: (time: string, text: string, windowId: string | null) => void;
+}) {
   const [time, setTime] = useState('');
   const [text, setText] = useState('');
   const [windowId, setWindowId] = useState('');
@@ -32,6 +35,50 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
   };
 
   return (
+    <form className="winter-timeline__form" onSubmit={handleSubmit}>
+      <div className="winter-field">
+        <label htmlFor="winter-timeline-time">When</label>
+        <input
+          id="winter-timeline-time"
+          type="text"
+          value={time}
+          onChange={(event) => setTime(event.target.value)}
+          placeholder="Sat 21:00"
+          required
+        />
+      </div>
+      <div className="winter-field winter-field--grow">
+        <label htmlFor="winter-timeline-text">Entry</label>
+        <input
+          id="winter-timeline-text"
+          type="text"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Band pivoting northwest of the lake"
+          required
+        />
+      </div>
+      <div className="winter-field">
+        <label htmlFor="winter-timeline-window">Linked window</label>
+        <select
+          id="winter-timeline-window"
+          value={windowId}
+          onChange={(event) => setWindowId(event.target.value)}
+        >
+          <option value="">No window</option>
+          {windows.map((win) => (
+            <option key={win.id} value={win.id}>{win.name}</option>
+          ))}
+        </select>
+      </div>
+      <Button type="submit" size="sm">Add entry</Button>
+    </form>
+  );
+}
+
+/** Renders the storm timeline entries and the add entry form. */
+export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, onSelectWindow }) => {
+  return (
     <div className="winter-timeline">
         <h2>Storm timeline</h2>
         <p className="winter-timeline__hint">
@@ -45,44 +92,7 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
           ))
         )}
 
-      <form className="winter-timeline__form" onSubmit={handleSubmit}>
-        <div className="winter-field">
-          <label htmlFor="winter-timeline-time">When</label>
-          <input
-            id="winter-timeline-time"
-            type="text"
-            value={time}
-            onChange={(event) => setTime(event.target.value)}
-            placeholder="Sat 21:00"
-            required
-          />
-        </div>
-        <div className="winter-field winter-field--grow">
-          <label htmlFor="winter-timeline-text">Entry</label>
-          <input
-            id="winter-timeline-text"
-            type="text"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="Band pivoting northwest of the lake"
-            required
-          />
-        </div>
-        <div className="winter-field">
-          <label htmlFor="winter-timeline-window">Linked window</label>
-          <select
-            id="winter-timeline-window"
-            value={windowId}
-            onChange={(event) => setWindowId(event.target.value)}
-          >
-            <option value="">No window</option>
-            {windows.map((win) => (
-              <option key={win.id} value={win.id}>{win.name}</option>
-            ))}
-          </select>
-        </div>
-        <Button type="submit" size="sm">Add entry</Button>
-      </form>
+      <TimelineForm windows={windows} onAdd={onAdd} />
     </div>
   );
 };
