@@ -1,0 +1,83 @@
+.github/PULL_REQUEST_TEMPLATE/stable_hotfix.md
+  s_1c19134476c58f::t_1f8850da26766d 5-6
+.github/workflows/ci.yml
+  s_1c19134476c58f::t_06b50a9b754051 358-360
+.github/workflows/tstm-ingest.yml
+  s_1c19134476c58f::t_aa662240914e9b 1-54
+AGENTS.md
+  s_1c19134476c58f::t_e923960d265fa9 80
+CHANGELOG.md
+  s_770cac498a4d2c::t_01ab04272c670f 13-14
+cloudflare/beta-clerk-d1-worker.mjs
+  s_1c19134476c58f::t_3431e8dd10c1a5 1,24,27,43-46,90-91,93-94,99,107-116,790,793,885-1098,1113,1122-1128,1185,1293,1313,1316,1319,1321-1326
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_1c19134476c58f::t_423b73bdbeb2e9 59-78,187-188,572,575,579,585,601-602,946-947,1017,1030-1032,1046-1075,1107-1379,1461-1469
+cloudflare/beta-worker-test-mock.mjs
+  s_1c19134476c58f::t_de90de73f24399 27,30-33,55-76,266,269,271,274,287,289-291,295,506,510-511
+cloudflare/mesoscale-scheduler.mjs
+  s_1c19134476c58f::t_5e12d2013c4886 27-29
+cloudflare/mesoscale-scheduler.test.mjs
+  s_1c19134476c58f::t_1ec3ac1ecd030a 76-82
+cloudflare/migrations/0004_deleted_account_billing.sql
+  s_1c19134476c58f::t_6460a85a9f38f8 1-8
+cloudflare/tstm-worker.mjs
+  s_1c19134476c58f::t_4e27f172b49cf1 1-211
+cloudflare/tstm-worker.test.mjs
+  s_1c19134476c58f::t_7837e4a17d9335 1-246
+cloudflare/wrangler.mesoscale-scheduler.jsonc
+  s_1c19134476c58f::t_22b72416f27f25 9
+cloudflare/wrangler.tstm.jsonc
+  s_1c19134476c58f::t_c34dc9ede9a659 1-23
+docs/agents/ci-and-gotchas.md
+  s_1c19134476c58f::t_e1b5dac9ee1823 34
+docs/agents/reference.md
+  s_1c19134476c58f::t_a8d769ee240fb5 67
+docs/agents/release-ops.md
+  s_1c19134476c58f::t_3b502be457512f 3,8,35,61,63
+docs/agents/workflow.md
+  s_1c19134476c58f::t_c6c164cd7cca44 69,80
+docs/architecture/mesoscale-ingest-operations.md
+  s_1c19134476c58f::t_b1988dac6f0a90 44-45
+docs/guide/04-shipping-code.md
+  s_1c19134476c58f::t_2b7e829dcfaa4b 65,69,73,92
+docs/guide/09-decisions-and-risks.md
+  s_1c19134476c58f::t_ca835edb859249 13
+docs/operations/auto-tstm-operations.md
+  s_1c19134476c58f::t_0e9138aea5e5d8 19-71
+docs/operations/hosted-rollout.md
+  s_1c19134476c58f::t_bde47aebabce87 56
+docs/operations/release-workflow.md
+  s_1c19134476c58f::t_f1009af4df5ec9 87,100-101,118,145
+docs/research/beta-clerk-auth-migration.md
+  s_1c19134476c58f::t_73ff1ff761f05e 67-70
+scripts/tstm/publish.py
+  s_1c19134476c58f::t_f720ecebe02379 1-380
+scripts/tstm/requirements.txt
+  s_1c19134476c58f::t_9d22a1066fd8df 1
+scripts/tstm/test_publish.py
+  s_1c19134476c58f::t_fb2b50c70781e0 1-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "995843fbdf4bb14f5c18578341f5660137232edb",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
