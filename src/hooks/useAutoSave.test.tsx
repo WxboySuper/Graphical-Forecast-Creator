@@ -7,7 +7,7 @@ import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace } from '../store/forecastSlice';
-import { clearAutoSave, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
+import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
 
@@ -15,8 +15,8 @@ jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
 }));
 
-const Harness = ({ workspaceId = 'severe' }: { workspaceId?: 'severe' | 'custom' }) => {
-  useAutoSave(undefined, workspaceId);
+const Harness = ({ workspaceId = 'severe', userId }: { workspaceId?: 'severe' | 'custom'; userId?: string }) => {
+  useAutoSave(userId, workspaceId);
   return null;
 };
 
@@ -230,6 +230,92 @@ describe('useAutoSave', () => {
       jest.advanceTimersByTime(1);
     });
     expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } }));
+  });
+
+  test('flushes the latest pending edit synchronously on pagehide', async () => {
+    const store = createStore();
+    const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+    (serializeForecast as jest.Mock).mockImplementation(
+      (_cycle: unknown, mapView: { center: [number, number]; zoom: number }) => ({ zoom: mapView.zoom }),
+    );
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    markAutoSaveRestored();
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({
+      schemaVersion: 1,
+      workspaceId: 'severe',
+      forecast: { zoom: 6 },
+    }));
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaves the stored draft alone on pagehide before it has been restored', () => {
+    localStorage.setItem('forecastData', 'stored draft');
+    const store = createStore();
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(localStorage.getItem('forecastData')).toBe('stored draft');
+  });
+
+  test('does not resurrect a cleared autosave or write pending edits to another scope', async () => {
+    const store = createStore();
+    render(
+      <Provider store={store}>
+        <>
+          <Harness userId="alice" workspaceId="severe" />
+          <Harness userId="bob" workspaceId="severe" />
+          <Harness userId="alice" workspaceId="custom" />
+        </>
+      </Provider>
+    );
+
+    markAutoSaveRestored('alice', 'severe');
+    markAutoSaveRestored('bob', 'severe');
+    markAutoSaveRestored('alice', 'custom');
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      clearAutoSave('alice', 'severe');
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(localStorage.getItem(getAutoSaveStorageKey('alice', 'severe'))).toBeNull();
+    expect(localStorage.getItem(getAutoSaveStorageKey('bob', 'severe'))).not.toBeNull();
+    expect(localStorage.getItem(getAutoSaveStorageKey('alice', 'custom'))).not.toBeNull();
   });
 
   test('discards a superseded debounce so only the newest edit persists', async () => {

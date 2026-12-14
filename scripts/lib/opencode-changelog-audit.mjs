@@ -1,8 +1,9 @@
 import { parseOpenCodeChangelogResult } from './opencode-changelog.mjs';
+import { packageVersionForStableTag } from './stable-release-tag.mjs';
 
 const TARGET_REF_PATTERN = /^(main|stable\/\d+(?:\.\d+)?\.x)$/;
 const COMMIT_SHA_PATTERN = /^[a-f0-9]{40}$/i;
-const BASELINE_REF_PATTERN = /^(?:[a-f0-9]{40}|v\d+\.\d+\.\d+(?:-beta\.\d+)?)$/i;
+const BASELINE_REF_PATTERN = /^(?:[a-f0-9]{40}|v\d+(?:\.\d+)?(?:\.\d+)?(?:-beta\.\d+)?)$/i;
 
 const validateTargetRef = (targetRef) => {
   if (typeof targetRef !== 'string') throw new Error('Prepared changelog audit target is invalid.');
@@ -21,25 +22,29 @@ export const validateChangelogAuditTarget = (targetRef, headSha) => {
   return { targetRef, headSha };
 };
 
-const isManualBaselineForTarget = (baselineRef, targetRef) => {
-  if (COMMIT_SHA_PATTERN.test(baselineRef)) return true;
-  const tag = /^v(\d+)\.(\d+)\.(\d+)(-beta\.\d+)?$/i.exec(baselineRef);
-  if (!tag) return false;
-  if (targetRef === 'main') return isBetaTag(tag);
-  return isStableTagForTarget(tag, targetRef);
-};
-
 const isBetaTag = (tag) => Boolean(tag[4]);
 
 /** A flat line (stable/2.x) has no minor to match; a three-part line (stable/1.7.x) does. */
 const minorMatches = (lineMinor, tagMinor) => lineMinor === undefined || lineMinor === tagMinor;
 
+/** Check whether a padded stable tag version belongs to the selected stable line. */
 const isStableTagForTarget = (tag, targetRef) => {
   const line = /^stable\/(\d+)(?:\.(\d+))?\.x$/.exec(targetRef);
-  if (!line || tag[4]) return false;
-  return tag[1] === line[1] && minorMatches(line[2], tag[2]);
+  if (!line) return false;
+  return tag[0] === Number(line[1]) && minorMatches(line[2] === undefined ? undefined : Number(line[2]), tag[1]);
 };
 
+/** Allow only a beta tag for main or a stable tag from the exact selected stable line. */
+const isManualBaselineForTarget = (baselineRef, targetRef) => {
+  if (COMMIT_SHA_PATTERN.test(baselineRef)) return true;
+  const betaTag = /^v(\d+)\.(\d+)\.(\d+)(-beta\.\d+)$/i.exec(baselineRef);
+  if (betaTag) return targetRef === 'main' && isBetaTag(betaTag);
+  if (targetRef === 'main') return false;
+  const version = packageVersionForStableTag(baselineRef);
+  return version !== null && isStableTagForTarget(version.split('.').map(Number), targetRef);
+};
+
+/** Validate that an operator-provided baseline is a supported ref for this release line. */
 const validateManualBaselineRef = (baselineRef, targetRef) => {
   if (typeof baselineRef !== 'string' || !BASELINE_REF_PATTERN.test(baselineRef)) {
     throw new Error('Manual changelog audit baseline must be a full commit SHA or version tag.');
@@ -49,6 +54,7 @@ const validateManualBaselineRef = (baselineRef, targetRef) => {
   }
 };
 
+/** Resolve the supplied baseline and require it to be an ancestor of the audited head. */
 const resolveAndValidateManualBaseline = ({ baselineRef, headSha, resolveCommit, isAncestor }) => {
   const baselineSha = resolveCommit(baselineRef);
   if (typeof baselineSha !== 'string' || !COMMIT_SHA_PATTERN.test(baselineSha)) {
@@ -83,10 +89,12 @@ const parseAuditJson = (raw) => {
   try { return JSON.parse(raw); } catch { throw new Error('Changelog audit result must be JSON.'); }
 };
 
+/** Reject missing or unsupported status values from the changelog audit model. */
 const validateAuditResult = (result) => {
   if (!result || !['current', 'update', 'inconclusive'].includes(result.status)) throw new Error('Changelog audit status is invalid.');
 };
 
+/** Convert a validated update into the canonical changelog update representation. */
 const parseAuditUpdate = (result) => {
   const validated = parseOpenCodeChangelogResult(JSON.stringify({
     status: 'complete',

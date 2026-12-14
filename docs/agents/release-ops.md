@@ -11,7 +11,7 @@ Do not run release/deploy workflows unless the owner asks. Procedures here are c
 
 ## Versioning
 
-GFC release labels use a flat major version. After the v2 cut, `main` carries v3 as `3.0.0-beta.N`; production remains on `stable/2.x`. A minor such as `v2.1` maps to package and tag version `2.1.0` / `v2.1.0`. The patch slot stays `0`. Use short labels (`v2`, `v2.1`) in UI, docs, release titles, changelog prose, and PR text. Use padded semver in `package.json` and git tags.
+GFC release labels use a flat major version. After the v2 cut, `main` carries v3 as `3.0.0-beta.N`; production remains on `stable/2.x`. A minor such as `v2.1` maps to padded package version `2.1.0`. New stable releases use the flat label as the git tag too (`v2` for `2.0.0`, `v2.1` for `2.1.0`); existing padded tags such as `v2.1.0` stay unchanged and remain supported. Package, runtime, and Sentry versions stay padded SemVer. The patch slot stays `0`. Use short labels (`v2`, `v2.1`) in UI, docs, release titles, changelog prose, PR text, and new flat stable tags.
 
 Beta tags keep their semver prerelease form. The counter belongs to its base version and restarts at `beta.1` for each new major. The first v3 beta is `3.0.0-beta.1`, tagged `v3.0.0-beta.1`. Hotfixes for v2 use the stable line and tags such as `v2.1.0`. Existing stable branches and tags remain historical records. The Terms of Service and Privacy Policy use independent flat integer versions, such as `Version 2`, rather than app semver.
 

@@ -26,6 +26,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Dependencies
 
 - **App libraries:** Updated Clerk backend to 3.36.0 and Clerk React to 6.20.1, Redux Toolkit to 2.16.0, Sentry React to 11.23.0, Turf to 7.5.1, Immer to 11.2.14, Lucide icons to 1.87.0, map styling to 13.10.0, and Tailwind merging to 3.7.3 with related build and test tools while keeping forecast, discussion, monitor, and verification behavior unchanged.
+- **Server error reporting:** Updated the server Sentry SDK from 11.19.0 to 11.23.0 to keep hosted error monitoring reliable with no forecast workflow changes.
 - **Security advisories:** Updated cross-spawn to 7.1.2 to fix a command injection issue on Windows when spawning batch files, and glob to 14.0.7 on the server to fix a missing brace-expansion limit in ignore patterns, with no change to forecast behavior.
 - **Server error reporting:** Updated the server Sentry SDK from 11.16.0 to 11.19.0 to keep hosted error monitoring reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk backend to 3.33.1 and Clerk React to 6.19.7, Sentry React to 11.19.0, Immer to 11.2.13, Lucide icons to 1.82.0, and React Router to 8.5.3 with related build and test tools while keeping existing forecast, discussion, monitor, and verification behavior unchanged.
@@ -54,6 +55,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored when you reopen the editor.
 - **Firestore sleep recovery:** Returning to a visible tab only resumes Firestore after GFC paused its network, preventing duplicate write streams during sign-in and settings saves.
 - **Sentry stack traces:** Production and beta deploys now stamp debug IDs into the JavaScript files that Workers serve and upload matching source maps after post-build steps, so error reports for release `graphical-forecast-creator@2.x` symbolicate correctly again.
 - **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.

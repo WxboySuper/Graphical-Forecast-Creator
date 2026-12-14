@@ -9,8 +9,11 @@ const BUILD_DIR = resolve(ROOT, 'build', 'assets');
 /** Maximum accepted size (in bytes) for the initial entry chunk. */
 const ENTRY_CHUNK_BUDGET_BYTES = 450 * 1024; // 450 kB
 
-/** Maximum accepted total (in bytes) for all JS chunks. */
-const TOTAL_JS_BUDGET_BYTES = 3.5 * 1024 * 1024; // 3.5 MB
+/**
+ * Maximum accepted total (in bytes) for all JS chunks.
+ * Temporarily raised from 3,584 kB until Firebase is removed (#2035). Trim instead of raising it again.
+ */
+const TOTAL_JS_BUDGET_BYTES = 3650 * 1024; // 3,650 kB
 
 const SCRIPT_TAG_PATTERN = /<script\b([^>]*)>/gi;
 const SRC_ATTRIBUTE_PATTERN = /\bsrc\s*=\s*"([^"]+)"/i;
