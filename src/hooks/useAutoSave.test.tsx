@@ -15,8 +15,8 @@ jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
 }));
 
-const Harness = ({ workspaceId = 'severe', userId }: { workspaceId?: 'severe' | 'custom'; userId?: string }) => {
-  useAutoSave(userId, workspaceId);
+const Harness = ({ workspaceId = 'severe', userId, enabled = true }: { workspaceId?: 'severe' | 'custom' | 'winter'; userId?: string; enabled?: boolean }) => {
+  useAutoSave(userId, workspaceId, enabled);
   return null;
 };
 
@@ -354,6 +354,29 @@ describe('useAutoSave', () => {
       workspaceId: 'severe',
       forecast: { serialized: true, cycleDate: '2026-04-26' },
     });
+  });
+
+  test('writes nothing to a disabled workspace slot', async () => {
+    const store = createStore();
+
+    render(
+      <Provider store={store}>
+        <Harness userId="user-1" workspaceId="winter" enabled={false} />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setCycleDate('2026-12-12'));
+    });
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(serializeForecast).not.toHaveBeenCalled();
+    expect(localStorage.getItem(getAutoSaveStorageKey('user-1', 'winter'))).toBeNull();
   });
 
   test('clears pending saves and silently ignores serialization failures', async () => {

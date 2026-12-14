@@ -512,11 +512,11 @@ describe('ForecastPage layout selection', () => {
     expect(screen.getByTestId('legacy-forecast-notice')).toHaveTextContent('/forecast/severe');
   });
 
-  test('shows the Auto-TSTM disabled banner while HREF is decommissioned', () => {
+  test('shows the Auto-TSTM disabled banner while the kill switch is on', () => {
     renderForecastPage(createStore());
 
-    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/temporarily disabled while the SPC HREF source/i);
-    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/REFSCT.*v2/i);
+    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/temporarily disabled/i);
+    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/SPC REFS/i);
   });
 
   test('consumes a validated reusable-product handoff into custom forecast state', async () => {
