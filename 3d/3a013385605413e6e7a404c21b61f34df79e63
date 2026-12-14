@@ -1,0 +1,19 @@
+cloudflare/telemetry/events.mjs
+  s_8f1cf3a4a22687::t_5f748219a7c3c8 10,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d3a013385605413e6e7a404c21b61f34df79e63",
+  "prompts": {},
+  "sessions": {
+    "s_8f1cf3a4a22687": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c542adffeIY793TmK1bAy2B",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
