@@ -1050,9 +1050,9 @@ async function refundDeletedAccountInvoice(env, invoice, customerId, accountIds)
 }
 
 /** Refunds only paid invoices. A failed invoice took no money, so there is nothing to give back. */
-async function refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds) {
+async function refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount) {
   if (event.type !== 'invoice.paid') return;
-  await refundDeletedAccountInvoice(env, invoice, customerId, accountIds);
+  await refundDeletedAccountInvoice(env, invoice, deletedAccount.customerId, deletedAccount);
 }
 
 /**
@@ -1067,13 +1067,13 @@ async function processStripeInvoiceEvent(event, object, env) {
   const subscription = await resolveInvoiceSubscription(env, invoice);
   const metadata = invoiceAccountMetadata(invoice, subscription);
   const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(invoice.customer);
-  const accountIds = { clerkId: metadata.clerkId, legacyUid: metadata.legacyUid };
-  if (await findDeletedBillingEvidence(env.DB, { customerId, ...accountIds })) {
-    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds);
+  const deletedAccount = { customerId, clerkId: metadata.clerkId, legacyUid: metadata.legacyUid };
+  if (await findDeletedBillingEvidence(env.DB, deletedAccount)) {
+    await refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount);
     return null;
   }
   if (await isClerkUserDeleted(metadata.clerkId, env)) {
-    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds);
+    await refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount);
     return null;
   }
   const identity = await resolveStripeOwner(env.DB, metadata, invoice, subscription);

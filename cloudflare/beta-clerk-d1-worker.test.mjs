@@ -1112,22 +1112,31 @@ const setupInvoiceAccount = (db) => {
   }));
 };
 
+/** Sends one invoice event with a stubbed current subscription and returns the updated entitlement. */
+const runInvoiceRefreshScenario = async ({ db, event, subscription }) => {
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, event), (url) => {
+    assert.match(url, new RegExp(`/subscriptions/${subscription.id}$`));
+    return Response.json(subscription);
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  return JSON.parse(db.entitlements.get('user_invoice'));
+};
+
 test('Stripe invoice.paid refreshes the entitlement from the current subscription', async () => {
   const db = new D1Mock();
   setupInvoiceAccount(db);
-  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
-  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
-    id: 'evt_invoice_paid', type: 'invoice.paid', created: 500,
-    data: { object: { id: 'in_paid', customer: 'cus_invoice', subscription: 'sub_invoice', payment_intent: 'pi_paid' } },
-  }), (url) => {
-    assert.match(url, /subscriptions\/sub_invoice$/);
-    return Response.json({
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_paid', type: 'invoice.paid', created: 500,
+      data: { object: { id: 'in_paid', customer: 'cus_invoice', subscription: 'sub_invoice', payment_intent: 'pi_paid' } },
+    },
+    subscription: {
       id: 'sub_invoice', customer: 'cus_invoice', status: 'past_due', current_period_end: 1_800_000_000,
       items: { data: [{ price: { recurring: { interval: 'month' } } }] },
-    });
+    },
   });
-  assert.equal(response.status, 200, await response.clone().text());
-  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
   assert.equal(entitlement.billingStatus, 'past_due');
   assert.equal(entitlement.premiumActive, false);
   assert.equal(entitlement.lastStripeEventId, 'evt_invoice_paid');
@@ -1137,23 +1146,21 @@ test('Stripe invoice.payment_failed refreshes the entitlement from the current s
   const db = new D1Mock();
   setupInvoiceAccount(db);
   db.users.set('user_invoice', { ...db.users.get('user_invoice'), legacy_uid: 'legacy_invoice' });
-  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
-  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
-    id: 'evt_invoice_failed', type: 'invoice.payment_failed', created: 600,
-    data: { object: {
-      id: 'in_failed', customer: 'cus_invoice',
-      parent: { subscription_details: { subscription: { id: 'sub_embedded' } } },
-    } },
-  }), (url) => {
-    assert.match(url, /subscriptions\/sub_embedded$/);
-    return Response.json({
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_failed', type: 'invoice.payment_failed', created: 600,
+      data: { object: {
+        id: 'in_failed', customer: 'cus_invoice',
+        parent: { subscription_details: { subscription: { id: 'sub_embedded' } } },
+      } },
+    },
+    subscription: {
       id: 'sub_embedded', customer: 'cus_invoice', status: 'unpaid', current_period_end: 1_800_000_000,
       metadata: { uid: 'legacy_invoice' },
       items: { data: [{ price: { recurring: { interval: 'year' } } }] },
-    });
+    },
   });
-  assert.equal(response.status, 200, await response.clone().text());
-  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
   assert.equal(entitlement.billingStatus, 'unpaid');
   assert.equal(entitlement.premiumActive, false);
   assert.equal(entitlement.planInterval, 'annual');
