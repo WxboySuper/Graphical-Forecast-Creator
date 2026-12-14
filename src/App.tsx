@@ -56,6 +56,9 @@ const ForecastPage = lazyWithReload('forecast', () =>
 const MesoscalePage = lazyWithReload('mesoscale', () =>
   import('./pages/MesoscalePage').then((module) => ({ default: module.MesoscalePage }))
 );
+const WinterPage = lazyWithReload('winter', () =>
+  import('./pages/WinterPage').then((module) => ({ default: module.WinterPage }))
+);
 const VerificationPage = lazyWithReload('verification', () =>
   import('./pages/VerificationPage').then((module) => ({ default: module.VerificationPage }))
 );
@@ -181,7 +184,7 @@ const AppRoutes: React.FC = () => {
             <Route
               key={route.id}
               path={route.routePath}
-              element={<Suspense fallback={<RouteFallback />}>{route.id === 'mesoscale' ? <MesoscalePage /> : <ForecastPage workspaceId={route.id} />}</Suspense>}
+              element={<Suspense fallback={<RouteFallback />}>{route.id === 'mesoscale' ? <MesoscalePage /> : route.id === 'winter' ? <WinterPage /> : <ForecastPage workspaceId={route.id} />}</Suspense>}
             />
           ))}
           {getUnavailableForecastWorkspaceRoutes().map((route) => (
