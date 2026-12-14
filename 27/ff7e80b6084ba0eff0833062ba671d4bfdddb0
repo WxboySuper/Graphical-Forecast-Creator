@@ -1,0 +1,29 @@
+scripts/tstm/publish.py
+  s_01c6836275ad54::t_d2a70051819393 1-296
+scripts/tstm/test_publish.py
+  s_01c6836275ad54::t_6bc4d2c47ab7fa 263,266-272
+  s_01c6836275ad54::t_4d4b819e62eebd 6,10
+  s_01c6836275ad54::t_532ad0177b4f82 1-5,7-9,11-262,264-265,273-277
+scripts/tstm/requirements.txt
+  s_01c6836275ad54::t_7b84778beb6765 1
+.github/workflows/ci.yml
+  s_01c6836275ad54::t_dae328778348a0 358-360
+.github/workflows/tstm-ingest.yml
+  s_01c6836275ad54::t_e8563d8cf7e966 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "27ff7e80b6084ba0eff0833062ba671d4bfdddb0",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
