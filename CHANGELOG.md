@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Beta sign-in with a changed email:** If no saved beta data matches your sign-in email, the account page now says so instead of starting silently empty. Your data under the old email stays saved. Sign in with that verified email address or contact support to get it moved over.
 - **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
 - **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.
 - **Premium promo codes on beta checkout:** Checkout now has a promotion code field on the new sign-in backend, so codes such as YEAR25 can be applied.

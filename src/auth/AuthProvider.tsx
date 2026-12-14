@@ -102,6 +102,7 @@ export interface AuthContextValue {
   authProvider: 'firebase' | 'clerk' | 'local';
   syncedSettings: UserSettingsDocument | null;
   error: string | null;
+  migrationWarning?: string | null;
   hostedAuthEnabled: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;

@@ -157,6 +157,7 @@ test('first verified Clerk request migrates matching snapshot data and verifies 
     assert.equal(body.user.id, 'user_beta_test');
     assert.equal(body.user.betaAccess, true);
     assert.equal(body.user.migrationStatus, 'complete');
+    assert.equal(body.user.migrationWarning, null);
     assert.equal(body.settings.darkMode, true);
     assert.equal(body.entitlement.uid, 'user_beta_test');
     assert.equal(body.entitlement.premiumActive, true);
@@ -192,7 +193,7 @@ test('existing Clerk accounts refresh their email and display name safely', asyn
     const response = await call('/api/me/bootstrap', createEnv(db));
     assert.equal(response.status, 200);
     assert.deepStrictEqual((await response.json()).user, {
-      id: 'user_beta_test', email: 'test@example.com', displayName: 'Beta Tester', betaAccess: true, migrationStatus: 'complete',
+      id: 'user_beta_test', email: 'test@example.com', displayName: 'Beta Tester', betaAccess: true, migrationStatus: 'complete', migrationWarning: null,
     });
   });
 });
@@ -201,7 +202,10 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
   const db = new D1Mock();
   await withClerkFetch(async () => {
     const initial = await call('/api/me/bootstrap', createEnv(db));
-    assert.equal((await initial.json()).user.migrationStatus, 'no_match');
+    const initialBody = await initial.json();
+    assert.equal(initialBody.user.migrationStatus, 'no_match');
+    assert.match(initialBody.user.migrationWarning, /starts empty/);
+    assert.match(initialBody.user.migrationWarning, /different email/);
     const localSettings = await call('/api/user/settings', createEnv(db), {
       method: 'PUT', body: { settings: { darkMode: true, localOnly: 'keep this' } },
     });
@@ -212,9 +216,55 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     }));
     const migrated = await afterUpload.json();
     assert.equal(migrated.user.migrationStatus, 'complete');
+    assert.equal(migrated.user.migrationWarning, null);
     assert.equal(migrated.user.betaAccess, true);
     assert.deepStrictEqual(migrated.settings, { darkMode: true, localOnly: 'keep this', migratedField: 'from snapshot' });
   });
+});
+
+test('a changed email warns instead of linking, then migrates after the verified email changes back', async () => {
+  const db = new D1Mock();
+  let clerkEmail = 'new-address@example.com';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
+      return Response.json({
+        id: 'user_beta_test', first_name: 'Beta', last_name: 'Tester',
+        primary_email_address_id: 'email_test',
+        email_addresses: [{ id: 'email_test', email_address: clerkEmail, verification: { status: 'verified' } }],
+      });
+    }
+    return originalFetch(input, init);
+  };
+  const bootstrap = (env, session) => worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+    headers: { Authorization: `Bearer ${createToken(session)}` },
+  }), env);
+  try {
+    const changed = await bootstrap(createEnv(db), 'session-before-email-change');
+    assert.equal(changed.status, 200);
+    const changedBody = await changed.json();
+    assert.equal(changedBody.user.email, 'new-address@example.com');
+    assert.equal(changedBody.user.migrationStatus, 'no_match');
+    assert.match(changedBody.user.migrationWarning, /starts empty/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, null);
+
+    clerkEmail = 'test@example.com';
+    const recovered = await bootstrap(createEnv(db, {
+      uid: 'firebase_old_uid', userProfile: { email: 'test@example.com', betaAccess: true },
+      userSettings: { darkMode: true },
+      cloudCycles: [{ id: 'cycle-kept', label: 'Kept cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+      workflowAwareness: [], customProducts: [],
+    }), 'session-after-email-change');
+    assert.equal(recovered.status, 200, await recovered.clone().text());
+    const recoveredBody = await recovered.json();
+    assert.equal(recoveredBody.user.migrationStatus, 'complete');
+    assert.equal(recoveredBody.user.migrationWarning, null);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-kept'), true);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('snapshot migration preserves cycles and products beyond new-account quotas in bounded batches', async () => {

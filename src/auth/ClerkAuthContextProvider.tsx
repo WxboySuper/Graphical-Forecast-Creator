@@ -257,6 +257,7 @@ type ClerkBootstrapContext = {
   setSettingsSyncStatus: React.Dispatch<React.SetStateAction<SettingsSyncStatus>>;
   setBootstrapKey: React.Dispatch<React.SetStateAction<string>>;
   setError: React.Dispatch<React.SetStateAction<string | null>>;
+  setMigrationWarning: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
 const clerkResponseError = (body: Record<string, unknown>, fallback: string): string =>
@@ -265,6 +266,13 @@ const clerkResponseError = (body: Record<string, unknown>, fallback: string): st
 const readClerkBetaAccess = (body: Record<string, unknown>): boolean => {
   const user = body.user;
   return typeof user === 'object' && user !== null && 'betaAccess' in user ? Boolean(user.betaAccess) : false;
+};
+
+const readClerkMigrationWarning = (body: Record<string, unknown>): string | null => {
+  const user = body.user;
+  if (typeof user !== 'object' || user === null || !('migrationWarning' in user)) return null;
+  const warning = (user as { migrationWarning?: unknown }).migrationWarning;
+  return typeof warning === 'string' && warning ? warning : null;
 };
 
 const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: ClerkBootstrapContext): void => {
@@ -294,6 +302,7 @@ const applyClerkBootstrapResponse = (body: Record<string, unknown>, requestId: n
   context.hasInitializedSettingsRef.current = true;
   context.setBootstrapKey(context.clerkUserId!);
   context.setError(null);
+  context.setMigrationWarning(readClerkMigrationWarning(body));
 };
 
 const clearUninitializedClerkBootstrap = (context: ClerkBootstrapContext): void => {
@@ -308,6 +317,7 @@ const applyClerkBootstrapFailure = (error: unknown, requestId: number, context: 
   if (requestId !== context.betaAccessRequestIdRef.current) return;
   clearUninitializedClerkBootstrap(context);
   context.setError(error instanceof Error ? error.message : 'Unable to load your beta account.');
+  context.setMigrationWarning(null);
   context.setBetaAccess(false);
 };
 
@@ -553,6 +563,7 @@ type ClerkAccountSwitchContext = {
   setBetaAccessLoading: React.Dispatch<React.SetStateAction<boolean>>;
   setBootstrapKey: React.Dispatch<React.SetStateAction<string>>;
   setError: React.Dispatch<React.SetStateAction<string | null>>;
+  setMigrationWarning: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
 const resetClerkStateForAccountSwitch = (context: ClerkAccountSwitchContext): void => {
@@ -569,6 +580,7 @@ const resetClerkStateForAccountSwitch = (context: ClerkAccountSwitchContext): vo
   context.setBetaAccess(false);
   context.setBetaAccessLoading(true);
   context.setError(null);
+  context.setMigrationWarning(null);
   context.dispatch(setDarkMode(false));
   context.dispatch(applyOverlaySettings(defaultOverlaySettings));
   context.dispatch(applyMonitorSettings(DEFAULT_MONITOR_SETTINGS));
@@ -578,7 +590,7 @@ const resetClerkStateForAccountSwitch = (context: ClerkAccountSwitchContext): vo
 type ClerkBootstrapLifecycleContext = Pick<ClerkAccountSwitchContext,
   'clerkUserId' | 'betaAccessRequestIdRef' | 'betaAccessAbortRef' | 'lastSyncedSettingsRef'
   | 'hasInitializedSettingsRef' | 'setSyncedSettings' | 'setSettingsSyncStatus' | 'setBetaAccess'
-  | 'setBetaAccessLoading' | 'setBootstrapKey' | 'setError'> & {
+  | 'setBetaAccessLoading' | 'setBootstrapKey' | 'setError' | 'setMigrationWarning'> & {
     isLoaded: boolean;
     isUserLoaded: boolean;
     isSignedIn: boolean | undefined;
@@ -595,6 +607,7 @@ const clearClerkBootstrapWhenSignedOut = (context: ClerkBootstrapLifecycleContex
   context.setBetaAccessLoading(false);
   context.setBootstrapKey('');
   context.setError(null);
+  context.setMigrationWarning(null);
   context.lastSyncedSettingsRef.current = null;
   context.hasInitializedSettingsRef.current = false;
 };
@@ -678,6 +691,7 @@ const useClerkProviderState = (context: ClerkProviderStateContext) => {
   const [betaAccess, setBetaAccess] = useState(false);
   const [betaAccessLoading, setBetaAccessLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [migrationWarning, setMigrationWarning] = useState<string | null>(null);
   const [bootstrapKey, setBootstrapKey] = useState('');
   const bootstrapKeyRef = useRef(bootstrapKey);
   const lastSyncedSettingsRef = useRef<UserSettingsDocument | null>(null);
@@ -693,14 +707,16 @@ const useClerkProviderState = (context: ClerkProviderStateContext) => {
     dispatch: context.dispatch, betaAccessRequestIdRef, betaAccessAbortRef, settingsRequestIdRef,
     settingsWriteQueueRef, lastSyncedSettingsRef, hasInitializedSettingsRef,
     setSettingsSyncStatus, setSyncedSettings, setBetaAccess, setBetaAccessLoading, setBootstrapKey, setError,
+    setMigrationWarning,
   }), [bootstrapKey, context.clerkUserId, context.dispatch, context.isSignedIn,
     betaAccessRequestIdRef, betaAccessAbortRef, settingsRequestIdRef, settingsWriteQueueRef,
     lastSyncedSettingsRef, hasInitializedSettingsRef, setSettingsSyncStatus, setSyncedSettings,
-    setBetaAccess, setBetaAccessLoading, setBootstrapKey, setError]);
+    setBetaAccess, setBetaAccessLoading, setBootstrapKey, setError, setMigrationWarning]);
   useEffect(() => resetClerkStateForAccountSwitch(accountSwitchContext), [accountSwitchContext]);
   return {
     syncedSettings, setSyncedSettings, settingsSyncStatus, setSettingsSyncStatus,
     betaAccess, setBetaAccess, betaAccessLoading, setBetaAccessLoading, error, setError,
+    migrationWarning, setMigrationWarning,
     bootstrapKey, setBootstrapKey, bootstrapKeyRef, lastSyncedSettingsRef, betaAccessRequestIdRef,
     settingsRequestIdRef, settingsWriteQueueRef, hasInitializedSettingsRef, betaAccessAbortRef,
   };
@@ -747,12 +763,13 @@ const useClerkBetaAccess = (context: ClerkProviderBootstrapContext) => {
     hasInitializedSettingsRef: state.hasInitializedSettingsRef, setBetaAccess: state.setBetaAccess,
     setBetaAccessLoading: state.setBetaAccessLoading, setSyncedSettings: state.setSyncedSettings,
     setSettingsSyncStatus: state.setSettingsSyncStatus, setBootstrapKey: state.setBootstrapKey, setError: state.setError,
+    setMigrationWarning: state.setMigrationWarning,
   }), [session.isSignedIn, session.clerkUser,
     preferences.monitorSettings, request, preferences.dispatch, preferences.currentDarkModeRef,
     preferences.currentOverlaysRef, state.betaAccessRequestIdRef, state.betaAccessAbortRef,
     state.bootstrapKeyRef, state.lastSyncedSettingsRef, state.hasInitializedSettingsRef,
     state.setBetaAccess, state.setBetaAccessLoading, state.setSyncedSettings,
-    state.setSettingsSyncStatus, state.setBootstrapKey, state.setError]);
+    state.setSettingsSyncStatus, state.setBootstrapKey, state.setError, state.setMigrationWarning]);
   const refreshBetaAccess = useCallback(() => refreshClerkBetaAccess(bootstrapContext), [bootstrapContext]);
   const lifecycleContext = useMemo<ClerkBootstrapLifecycleContext>(() => ({
     clerkUserId: session.clerkUser?.id,
@@ -760,12 +777,12 @@ const useClerkBetaAccess = (context: ClerkProviderBootstrapContext) => {
     lastSyncedSettingsRef: state.lastSyncedSettingsRef, hasInitializedSettingsRef: state.hasInitializedSettingsRef,
     setSyncedSettings: state.setSyncedSettings, setSettingsSyncStatus: state.setSettingsSyncStatus,
     setBetaAccess: state.setBetaAccess, setBetaAccessLoading: state.setBetaAccessLoading,
-    setBootstrapKey: state.setBootstrapKey, setError: state.setError,
+    setBootstrapKey: state.setBootstrapKey, setError: state.setError, setMigrationWarning: state.setMigrationWarning,
     isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, isSignedIn: session.isSignedIn, refreshBetaAccess,
   }), [session.clerkUser?.id, session.isLoaded, session.isSignedIn, session.isUserLoaded, refreshBetaAccess,
     state.betaAccessRequestIdRef, state.betaAccessAbortRef, state.lastSyncedSettingsRef,
     state.hasInitializedSettingsRef, state.setSyncedSettings, state.setSettingsSyncStatus,
-    state.setBetaAccess, state.setBetaAccessLoading, state.setBootstrapKey, state.setError]);
+    state.setBetaAccess, state.setBetaAccessLoading, state.setBootstrapKey, state.setError, state.setMigrationWarning]);
   useEffect(() => runClerkBootstrapLifecycle(lifecycleContext), [lifecycleContext]);
   return refreshBetaAccess;
 };
@@ -817,7 +834,7 @@ type ClerkProviderActionsContext = {
 type ClerkAccountResetContext = Pick<ReturnType<typeof useClerkProviderState>,
   'betaAccessRequestIdRef' | 'settingsRequestIdRef' | 'settingsWriteQueueRef' | 'setBetaAccess'
   | 'setBetaAccessLoading' | 'setBootstrapKey' | 'setSyncedSettings' | 'setSettingsSyncStatus'
-  | 'lastSyncedSettingsRef' | 'hasInitializedSettingsRef'>;
+  | 'lastSyncedSettingsRef' | 'hasInitializedSettingsRef' | 'setMigrationWarning'>;
 
 const resetClerkAccountState = (state: ClerkAccountResetContext): void => {
   setBetaApiTokenProvider(null);
@@ -829,6 +846,7 @@ const resetClerkAccountState = (state: ClerkAccountResetContext): void => {
   state.setBootstrapKey('');
   state.setSyncedSettings(null);
   state.setSettingsSyncStatus('idle');
+  state.setMigrationWarning(null);
   state.lastSyncedSettingsRef.current = null;
   state.hasInitializedSettingsRef.current = false;
 };
@@ -846,9 +864,11 @@ const useClerkAccountActions = (context: ClerkProviderActionsContext) => {
     setSettingsSyncStatus: state.setSettingsSyncStatus,
     lastSyncedSettingsRef: state.lastSyncedSettingsRef,
     hasInitializedSettingsRef: state.hasInitializedSettingsRef,
+    setMigrationWarning: state.setMigrationWarning,
   }), [state.betaAccessRequestIdRef, state.settingsRequestIdRef, state.settingsWriteQueueRef,
     state.setBetaAccess, state.setBetaAccessLoading, state.setBootstrapKey, state.setSyncedSettings,
-    state.setSettingsSyncStatus, state.lastSyncedSettingsRef, state.hasInitializedSettingsRef]);
+    state.setSettingsSyncStatus, state.lastSyncedSettingsRef, state.hasInitializedSettingsRef,
+    state.setMigrationWarning]);
   const signOutUser = useCallback(() => runClerkAccountAction({
     action: backend.signOut, fallbackMessage: 'Unable to sign out right now.',
     refreshBetaAccess, resetAccountState,
@@ -904,6 +924,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     authProvider: 'clerk',
     syncedSettings: state.bootstrapKey === currentUser?.uid ? state.syncedSettings : null,
     error: state.error,
+    migrationWarning: state.bootstrapKey === currentUser?.uid ? state.migrationWarning : null,
     hostedAuthEnabled: typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__),
     betaAccess: state.betaAccess,
     betaAccessLoading: state.betaAccessLoading,
@@ -915,7 +936,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     updateSyncedSettings,
     refreshBetaAccess,
   }), [authStatus, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
-    state.error, state.betaAccess, state.betaAccessLoading, deleteAccount, refreshBetaAccess, signOutUser, updateSyncedSettings]);
+    state.error, state.migrationWarning, state.betaAccess, state.betaAccessLoading, deleteAccount, refreshBetaAccess, signOutUser, updateSyncedSettings]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
