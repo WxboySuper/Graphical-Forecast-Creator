@@ -1,0 +1,19 @@
+e2e/forecast-header-navigation.spec.ts
+  s_770cac498a4d2c::t_2cd479b255c9d2 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b81f6d2e4c73e261fc3c4119366c4589f30cef24",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
