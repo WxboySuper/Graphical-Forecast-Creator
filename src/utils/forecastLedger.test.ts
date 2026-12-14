@@ -144,6 +144,18 @@ describe('backfill and re-saves', () => {
     expect(loadForecastLedger('u1')).toEqual([]);
   });
 
+  test('keeps a newer entry when an older empty save is backfilled', () => {
+    const empty = makeCycle('empty', { timestamp: recently(3) });
+    empty.forecastCycle.days[1]!.data = { tornado: new Map() };
+    const newer = makeCycle('newer', { timestamp: recently(1), lon: -100 });
+
+    backfillForecastLedger('u1', [newer]);
+    backfillForecastLedger('u1', [empty]);
+
+    expect(loadForecastLedger('u1')).toHaveLength(1);
+    expect(loadForecastLedger('u1')[0]?.days[1]?.hazards.tornado).toEqual([-100, 35]);
+  });
+
   test('restores the older entry when the cleared save is deleted', () => {
     const saved = makeCycle('saved', { timestamp: recently(2), lon: -90 });
     const cleared = makeCycle('cleared', { timestamp: recently(1) });
