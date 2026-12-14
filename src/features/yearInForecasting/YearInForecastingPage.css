@@ -891,6 +891,12 @@
     display: none;
   }
 
+  /* The sample-data switch stays available by URL (?data=sparse) on phones
+     so the voice toggle and skip control keep the header to two rows. */
+  .yif-toggle-group--data {
+    display: none;
+  }
+
   .yif-panel-scroll {
     padding: 0.8rem 0.55rem;
   }
@@ -922,16 +928,34 @@
   }
 
   .yif-card-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
+    gap: 0.6rem;
+    max-width: 340px;
     text-align: center;
+  }
+
+  .yif-card-actions .yif-primary-button {
+    flex-basis: 100%;
   }
 
   .yif-card-actions .yif-card-controls {
     justify-content: center;
   }
 
+  .yif-card-actions .yif-small-note {
+    display: none;
+  }
+
   .yif-card-preview {
-    height: min(38dvh, 340px);
+    height: min(24dvh, 215px);
+  }
+
+  .yif-focus-map,
+  .yif-map-loading {
+    height: clamp(150px, 20vh, 178px);
   }
 
   .yif-footer {
@@ -939,7 +963,20 @@
   }
 
   .yif-nav-button {
-    min-width: 76px;
-    padding: 0.5rem 0.9rem;
+    min-width: 62px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .yif-progress {
+    gap: 5px;
+  }
+
+  .yif-progress-tick {
+    width: 12px;
+  }
+
+  .yif-progress-tick.is-current {
+    width: 22px;
   }
 }
