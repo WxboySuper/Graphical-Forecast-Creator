@@ -47,7 +47,7 @@ describe('buildFeatureGatedRoutes', () => {
   test('registers exposed gated routes and lazy-loads their modules', async () => {
     withFlag('tropicalWorkspace', true, 'local');
 
-    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products']);
+    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting']);
 
     render(
       <MemoryRouter initialEntries={['/tropical']}>
