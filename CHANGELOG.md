@@ -11,6 +11,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Beta invoice billing events:** Paid and failed invoice events now update premium status on the beta backend, and a late paid invoice for a deleted account is refunded instead of kept.
 - **Beta billing events for unknown customers:** Billing events that arrive before an account is set up are now held for retry instead of being dropped, so premium access is not lost when the account appears later.
+- **Beta saved-data import:** Beta sign-in now checks the email and account ID stored inside a saved-data snapshot against your sign-in before importing it. A snapshot filed under the wrong email no longer loads into another person's account, and nothing is imported when the details do not match.
 - **Beta sign-in with a changed email:** If no saved beta data matches your sign-in email, the account page now says so instead of starting silently empty. Your data under the old email stays saved. Sign in with that verified email address or contact support to get it moved over.
 - **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
 - **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.

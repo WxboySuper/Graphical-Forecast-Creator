@@ -8,7 +8,7 @@ import {
   renderAutoTstm,
 } from '../../testing/autoTstmTestHarness';
 
-describe('useAutoTstm (HREF decommission disable)', () => {
+describe('useAutoTstm (kill-switch disable)', () => {
   beforeEach(() => {
     mockedRequestLatest.mockReset();
   });

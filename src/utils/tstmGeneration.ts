@@ -68,7 +68,7 @@ export const normalizeGeneratedTstmFeatures = (features: Feature[]): Feature[] =
         outlookType: 'categorical',
         probability: 'TSTM',
         isSignificant: false,
-        derivedFrom: 'spc-href-calibrated-thunder',
+        derivedFrom: 'spc-refs-calibrated-thunder',
         originalProbability: 'TSTM',
       },
     }));

@@ -100,6 +100,7 @@ interface DebouncedAutoSaveParams {
   cycleGeneration: ForecastSnapshot['cycleGeneration'];
   userId: string | null | undefined;
   workspaceId: ForecastWorkspaceId;
+  enabled: boolean;
   refs: Pick<
     AutoSaveRefs,
     | 'isFirstRenderRef'
@@ -468,7 +469,7 @@ const cancelPendingAutoSaveOnClear = (
 };
 
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
-const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, cycleGeneration, userId, workspaceId, refs }: DebouncedAutoSaveParams): void => {
+const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, cycleGeneration, userId, workspaceId, enabled, refs }: DebouncedAutoSaveParams): void => {
   const {
     isFirstRenderRef,
     saveGenerationRef,
@@ -481,6 +482,12 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
   useEffect(() => {
     const snapshot: ForecastSnapshot = { forecastCycle, mapView, workflowMetadata, cycleGeneration };
     latestSnapshotRef.current = snapshot;
+    // A disabled workspace owns its save slot itself. Track the snapshot as
+    // scheduled so a later scope change does not flush it to that slot.
+    if (!enabled) {
+      lastScheduledSnapshotRef.current = snapshot;
+      return;
+    }
     if (consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot)) return;
 
     const effectScope: AutoSaveScope = { userId, workspaceId };
@@ -505,6 +512,7 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
     mapView,
     userId,
     workspaceId,
+    enabled,
     workflowMetadata,
     cycleGeneration,
     isFirstRenderRef,
@@ -570,6 +578,7 @@ const useAutoSaveExitHandlers = (
 export const useAutoSave = (
   userId?: string | null,
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
+  enabled = true,
 ) => {
   const forecastCycle = useSelector(selectForecastCycle);
   const mapView = useSelector((state: RootState) => state.forecast.currentMapView);
@@ -604,6 +613,7 @@ export const useAutoSave = (
     cycleGeneration,
     userId,
     workspaceId,
+    enabled,
     refs: {
       isFirstRenderRef: isFirstRender,
       saveGenerationRef,

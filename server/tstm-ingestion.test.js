@@ -31,7 +31,7 @@ const SAMPLE_CACHE_DATA = {
   features: [
     {
       type: 'Feature',
-      id: 'href-tstm-0',
+      id: 'refs-tstm-0',
       geometry: { type: 'Polygon', coordinates: [[[-100, 30], [-99, 30], [-99, 31], [-100, 31], [-100, 30]]] },
       properties: { outlookType: 'categorical', probability: 'TSTM' },
     },
@@ -130,11 +130,38 @@ describe('tstm-ingestion', () => {
       assert.equal(candidates[1].run, '2026-06-14T12:00:00Z');
     });
 
-    it('returns empty before buffer window opens', () => {
-      // 00:30 UTC — before 0Z + 2h buffer
+    it('uses the previous 18Z cycle before the 00Z posting buffer elapses', () => {
+      // 00:30 UTC is before 00Z + 2h buffer, so the latest available REFS
+      // cycle is the previous day's 18Z; Day 2 stays anchored to 12Z.
       const now = new Date('2026-06-15T00:30:00Z').getTime();
       const candidates = computeCandidateRuns(now, 2);
-      assert.equal(candidates.length, 0);
+      assert.equal(candidates.length, 2);
+      assert.equal(candidates[0].day, 1);
+      assert.equal(candidates[0].run, '2026-06-14T18:00:00Z');
+      assert.equal(candidates[1].day, 2);
+      assert.equal(candidates[1].run, '2026-06-14T12:00:00Z');
+    });
+
+    it('returns day 1 (06Z) and day 2 (prev 12Z) after the 06Z posting buffer', () => {
+      // 09:00 UTC on 2026-06-15: 06Z + 2h buffer has elapsed.
+      const now = new Date('2026-06-15T09:00:00Z').getTime();
+      const candidates = computeCandidateRuns(now, 2);
+      assert.equal(candidates.length, 2);
+      assert.equal(candidates[0].day, 1);
+      assert.equal(candidates[0].run, '2026-06-15T06:00:00Z');
+      assert.equal(candidates[1].day, 2);
+      assert.equal(candidates[1].run, '2026-06-14T12:00:00Z');
+    });
+
+    it('returns day 1 (18Z) and day 2 (today 12Z) after the 18Z posting buffer', () => {
+      // 21:00 UTC on 2026-06-15: 18Z + 2h buffer has elapsed.
+      const now = new Date('2026-06-15T21:00:00Z').getTime();
+      const candidates = computeCandidateRuns(now, 2);
+      assert.equal(candidates.length, 2);
+      assert.equal(candidates[0].day, 1);
+      assert.equal(candidates[0].run, '2026-06-15T18:00:00Z');
+      assert.equal(candidates[1].day, 2);
+      assert.equal(candidates[1].run, '2026-06-15T12:00:00Z');
     });
   });
 
@@ -336,7 +363,7 @@ describe('tstm-ingestion', () => {
     it('persists source metadata for preview display', () => {
       const sources = {
         calibratedThunder: {
-          product: 'spc_hrefct_full',
+          product: 'spc_refsct_full',
           run: '2026-06-13T12:00:00Z',
           period: 'full',
         },

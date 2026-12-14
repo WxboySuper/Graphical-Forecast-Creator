@@ -905,9 +905,8 @@ function getInvoiceSubscriptionRef(invoice) {
 async function resolveInvoiceSubscription(env, invoice) {
   const reference = getInvoiceSubscriptionRef(invoice);
   if (!reference) return null;
-  if (isObject(reference)) return reference;
   const subscriptionId = stripeObjectId(reference);
-  if (!subscriptionId) return null;
+  if (!subscriptionId) return isObject(reference) ? reference : null;
   try {
     return await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, { method: 'GET' });
   } catch (error) {
@@ -937,6 +936,13 @@ function firstMetadataString(sources, key) {
     if (typeof source?.[key] === 'string' && source[key]) return source[key];
   }
   return '';
+}
+
+/** Persists the deleted-account tombstone so deleted evidence survives the cleanup queue flush. */
+function recordDeletedBillingTombstone(db, customerId, { clerkId, legacyUid }) {
+  return db.prepare(`INSERT INTO deleted_account_billing (stripe_customer_id, clerk_id, legacy_uid, deleted_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(stripe_customer_id) DO UPDATE SET clerk_id = excluded.clerk_id, legacy_uid = excluded.legacy_uid, deleted_at = excluded.deleted_at`)
+    .bind(customerId, clerkId || null, legacyUid || null, new Date().toISOString()).run();
 }
 
 /** Finds a deleted-account tombstone by Stripe customer ID, the billing identity a new account cannot reuse. */
@@ -977,14 +983,25 @@ async function findDeletedBillingEvidence(db, { customerId, clerkId, legacyUid }
  * log and return false, so a Clerk misconfiguration cannot block the D1
  * owner path; tombstone and queue evidence was already checked before this.
  */
-async function isClerkUserDeleted(clerkId, env) {
-  if (!clerkId || !env.CLERK_SECRET_KEY) return false;
-  const clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+/** Fetches a Clerk user by ID, returning null when the request itself fails. */
+function fetchClerkUser(clerkId, env) {
+  return fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
     headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
   }).catch(() => null);
+}
+
+/** True for Clerk statuses that are worth retrying: rate limited or server errors. */
+function isTransientClerkStatus(status) {
+  if (status === 429) return true;
+  return status >= 500;
+}
+
+async function isClerkUserDeleted(clerkId, env) {
+  if (!clerkId || !env.CLERK_SECRET_KEY) return false;
+  const clerkUser = await fetchClerkUser(clerkId, env);
   if (!clerkUser) throw new Error('Clerk user lookup is temporarily unavailable.');
   if (clerkUser.status === 404) return true;
-  if (clerkUser.status === 429 || clerkUser.status >= 500) throw new Error('Clerk user lookup is temporarily unavailable.');
+  if (isTransientClerkStatus(clerkUser.status)) throw new Error('Clerk user lookup is temporarily unavailable.');
   if (!clerkUser.ok) {
     console.warn('[beta-worker] Clerk user lookup returned a non-transient error', clerkUser.status);
     return false;
@@ -1019,7 +1036,7 @@ async function paymentIntentFromInvoicePaymentsList(env, invoice) {
  * Throws when no payment intent can be resolved, so Stripe redelivers instead of the
  * payment being silently kept on an acknowledged event.
  */
-async function refundDeletedAccountInvoice(env, invoice, customerId) {
+async function refundDeletedAccountInvoice(env, invoice, customerId, accountIds) {
   const paymentIntentId = await resolveInvoicePaymentIntentId(env, invoice);
   if (!paymentIntentId) throw new Error('Deleted-account invoice payment intent is not available yet.');
   await stripeRequest(env, 'refunds', { payment_intent: paymentIntentId },
@@ -1027,13 +1044,14 @@ async function refundDeletedAccountInvoice(env, invoice, customerId) {
   if (customerId) {
     await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
       .bind(customerId, new Date().toISOString()).run();
+    await recordDeletedBillingTombstone(env.DB, customerId, accountIds);
   }
 }
 
 /** Refunds only paid invoices. A failed invoice took no money, so there is nothing to give back. */
-async function refundDeletedInvoiceIfPaid(event, env, invoice, customerId) {
+async function refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds) {
   if (event.type !== 'invoice.paid') return;
-  await refundDeletedAccountInvoice(env, invoice, customerId);
+  await refundDeletedAccountInvoice(env, invoice, customerId, accountIds);
 }
 
 /**
@@ -1048,12 +1066,13 @@ async function processStripeInvoiceEvent(event, object, env) {
   const subscription = await resolveInvoiceSubscription(env, invoice);
   const metadata = invoiceAccountMetadata(invoice, subscription);
   const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(invoice.customer);
-  if (await findDeletedBillingEvidence(env.DB, { customerId, clerkId: metadata.clerkId, legacyUid: metadata.legacyUid })) {
-    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId);
+  const accountIds = { clerkId: metadata.clerkId, legacyUid: metadata.legacyUid };
+  if (await findDeletedBillingEvidence(env.DB, { customerId, ...accountIds })) {
+    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds);
     return null;
   }
   if (await isClerkUserDeleted(metadata.clerkId, env)) {
-    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId);
+    await refundDeletedInvoiceIfPaid(event, env, invoice, customerId, accountIds);
     return null;
   }
   const identity = await resolveStripeOwner(env.DB, metadata, invoice, subscription);
@@ -1224,7 +1243,7 @@ async function ensureUserForRequest(identity, env) {
 }
 
 function migrationErrorResponse(error) {
-  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotQuotaError(error) || snapshotDataError(error);
+  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
@@ -1241,6 +1260,20 @@ function linkedEmailError(error) {
 function snapshotQuotaError(error) {
   const quotaExceeded = /^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(error?.message || '');
   return quotaExceeded ? json({ error: 'Your saved beta data exceeds the automatic migration limits. The Firestore snapshot is retained; contact support before retrying migration.' }, 409) : null;
+}
+
+/** Maps a snapshot identity refusal to a 409 that says nothing was imported. */
+function snapshotIdentityError(error) {
+  if (error?.message === 'SNAPSHOT_IDENTITY_MISMATCH') {
+    return json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'LEGACY_UID_ALREADY_LINKED') {
+    return json({ error: 'The saved beta data stored for this email is linked to a different sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'SNAPSHOT_MIGRATION_CONFLICT') {
+    return json({ error: 'Another sign-in claimed this account data at the same time, so nothing was imported. Try again in a moment; if it keeps happening, contact support.' }, 409);
+  }
+  return null;
 }
 
 function snapshotDataError(error) {

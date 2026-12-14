@@ -37,7 +37,7 @@ describe('tstmGeneration utilities', () => {
           type: 'Polygon',
           coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]],
         },
-        properties: { source: 'spc-href' },
+        properties: { source: 'spc-refs' },
       },
     ]);
 
@@ -45,7 +45,7 @@ describe('tstmGeneration utilities', () => {
       outlookType: 'categorical',
       probability: 'TSTM',
       isSignificant: false,
-      derivedFrom: 'spc-href-calibrated-thunder',
+      derivedFrom: 'spc-refs-calibrated-thunder',
     });
     expect(feature.id).toBe('generated-tstm-0');
   });
@@ -123,14 +123,14 @@ describe('tstmGeneration utilities', () => {
       ...response,
       sources: {
         calibratedThunder: {
-          product: 'spc_hrefct_full',
+          product: 'spc_refsct_full',
           run: '2026-06-13T12:00:00Z',
           period: 'full',
         },
       },
     });
     expect(withSources.sources.calibratedThunder).toMatchObject({
-      product: 'spc_hrefct_full',
+      product: 'spc_refsct_full',
       period: 'full',
     });
     const malformedThresholds = parseTstmGenerationResponse({

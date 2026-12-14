@@ -18,10 +18,11 @@ const acceptAgreementsIfPresent = async (page: import('@playwright/test').Page) 
   }
 };
 
-// Auto-TSTM is temporarily disabled client-side while the SPC HREF source is
-// decommissioned (REFS / REFSCT replacement planned for v2). The client must not
-// hit /api/tstm/* in normal use and the entry point must stay visibly disabled.
-test.describe('Auto-TSTM disabled (HREF decommission)', () => {
+// Auto-TSTM stays disabled client-side behind the kill switch even though the
+// server generator has moved to the SPC REFS (refsct) product. The client must
+// not hit /api/tstm/* in normal use and the entry point must stay visibly
+// disabled until the maintainer re-enables it.
+test.describe('Auto-TSTM disabled (kill switch)', () => {
   test.beforeEach(async ({ page }) => {
     await bypassLocalBeta(page);
     // These tests measure the toolbar, so keep a live site-wide alert banner from shifting the layout.
@@ -53,14 +54,14 @@ test.describe('Auto-TSTM disabled (HREF decommission)', () => {
     await expect(page.locator('.map-container')).toBeVisible({ timeout: 10000 });
 
     await expect(page.getByTestId('auto-tstm-disabled-banner')).toContainText(
-      /temporarily disabled while the SPC HREF source/i,
+      /temporarily disabled/i,
     );
-    await expect(page.getByTestId('auto-tstm-disabled-banner')).toContainText(/REFSCT.*v2/i);
+    await expect(page.getByTestId('auto-tstm-disabled-banner')).toContainText(/SPC REFS/i);
 
     await page.getByRole('tab', { name: 'Tools' }).click();
     await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeDisabled();
     await page.getByRole('group', { name: /Auto-TSTM unavailable/ }).focus();
-    await expect(page.getByRole('tooltip')).toContainText(/temporarily disabled while the SPC HREF source/i);
+    await expect(page.getByRole('tooltip')).toContainText(/temporarily disabled/i);
 
     expect(tstmRequestCount).toBe(0);
   });
