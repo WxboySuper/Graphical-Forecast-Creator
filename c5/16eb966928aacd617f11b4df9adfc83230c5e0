@@ -1,0 +1,19 @@
+src/hooks/useWinterAutoSave.ts
+  s_bdc4bb10e3b634::t_aa4f9575531ec1 28-33,39-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c516eb966928aacd617f11b4df9adfc83230c5e0",
+  "prompts": {},
+  "sessions": {
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
