@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_e6485acf90d0e9::t_e090c5e61b4024 18
+src/pages/VerificationPage.chunkReload.test.tsx
+  s_e6485acf90d0e9::t_e090c5e61b4024 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fc264740bca5db93c83ac76e0de2667413ee02d5",
+  "prompts": {},
+  "sessions": {
+    "s_e6485acf90d0e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2dfec14b-16bc-4f60-9c54-b544a56a19db",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
