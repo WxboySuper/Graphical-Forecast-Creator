@@ -1,0 +1,39 @@
+src/components/Winter/WinterWorkspace.test.tsx
+  s_a0d8d901b41f71::t_648a0298eab942 9,22
+  s_a0d8d901b41f71::t_3aaf3b611f5021 2,4,14,17,20-21,23-31
+src/pages/WinterPage.tsx
+  s_a0d8d901b41f71::t_6a345ce71d217d 10
+src/components/Winter/WinterWorkspace.tsx
+  s_a0d8d901b41f71::t_82afadd2136e9e 55-70,75-143
+  s_a0d8d901b41f71::t_257fa80544f305 7
+  s_a0d8d901b41f71::t_88e728c380d490 231-291
+  s_a0d8d901b41f71::t_4b7e58d826e73e 3-4,8-52
+  s_a0d8d901b41f71::t_96b98e41801e8b 1-2,6
+  s_a0d8d901b41f71::t_ccfcbd43cb211c 144-174,177-191,193-230
+  s_a0d8d901b41f71::t_4eca37006fe1c1 192
+src/components/Winter/WinterMap.tsx
+  s_a0d8d901b41f71::t_b099504f77f4e6 1-156
+src/components/Winter/WinterWorkspace.css
+  s_a0d8d901b41f71::t_e31a5e720b8094 16
+  s_a0d8d901b41f71::t_2417a033b72a33 15
+  s_a0d8d901b41f71::t_fd57fa227d9f2a 1-10,12-14
+  s_a0d8d901b41f71::t_257fa80544f305 11
+server/flags.json
+  s_a0d8d901b41f71::t_3aaf3b611f5021 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de164414ee43930b4892fa244de675640789d46a",
+  "prompts": {},
+  "sessions": {
+    "s_a0d8d901b41f71": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2763f-66c9-71b0-bc27-07c403a328ac",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
