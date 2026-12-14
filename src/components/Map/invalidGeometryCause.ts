@@ -18,17 +18,20 @@ const isProjectablePosition = (value: unknown): value is Position =>
   && Number.isFinite(value[1])
   && Math.abs(value[1] as number) < 90;
 
+/** Returns every polygon ring; other geometry types have none. */
 const listRings = (geometry: Geometry): unknown[] => {
   if (geometry.type === "Polygon") return geometry.coordinates;
   if (geometry.type === "MultiPolygon") return geometry.coordinates.flat(1);
   return [];
 };
 
+/** Flattens nested coordinate arrays into their individual positions. */
 const listPositions = (value: unknown): unknown[] =>
   Array.isArray(value) && Array.isArray(value[0])
     ? value.flatMap(listPositions)
     : [value];
 
+/** Names what is wrong with a ring, or null when it is long enough and closed. */
 const findRingProblem = (ring: unknown): string | null => {
   if (!Array.isArray(ring) || ring.length < 4) return "short-ring";
   const first = ring[0] as Position;
@@ -36,6 +39,7 @@ const findRingProblem = (ring: unknown): string | null => {
   return first[0] === last[0] && first[1] === last[1] ? null : "unclosed-ring";
 };
 
+/** Picks the first matching cause, checking coordinates before ring structure. */
 const findCause = (geometry: Geometry): string => {
   const coordinates = (geometry as { coordinates?: unknown }).coordinates;
   if (!Array.isArray(coordinates) || coordinates.length === 0) return "empty-coordinates";

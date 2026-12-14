@@ -444,6 +444,7 @@ describe('instrument', () => {
   it.each([
     ['a line number', { filename: 'https://app.gfcweather.com/', function: '?', lineno: 12 }],
     ['a function name', { filename: 'https://app.gfcweather.com/', function: 'save', lineno: 0 }],
+    ['a script filename', { filename: 'https://app.gfcweather.com/assets/index-a1.js', function: '?', lineno: 0 }],
   ])('keeps opaque global errors whose frame has %s', (_label, frame) => {
     expectBeforeSendToKeep(() => createSdkPlaceholderStackError(frame));
   });

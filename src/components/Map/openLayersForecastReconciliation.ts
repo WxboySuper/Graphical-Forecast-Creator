@@ -17,6 +17,7 @@ const reportedCauses = new Set<string>();
 /** Forgets which causes were reported. Only tests need this. */
 export const resetReportedGeometryCauses = (): void => reportedCauses.clear();
 
+/** Sends one Sentry warning for a cause this page load has not reported yet. */
 const reportSkippedFeature = ({ feature }: FeatureSyncDescriptor, sourceName: string): void => {
   const { cause, geometryType } = describeInvalidGeometry(feature.geometry);
   const key = `${cause}:${geometryType}`;

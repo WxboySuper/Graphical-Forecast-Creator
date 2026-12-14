@@ -29,6 +29,7 @@ const OPENLAYERS_CANVAS_MESSAGE = /^null is not an object \(evaluating '[a-z]{1,
 const REQUEST_ANIMATION_FRAME_MECHANISM = 'auto.browser.browserapierrors.requestAnimationFrame';
 const OPAQUE_GLOBAL_ERROR_MESSAGE = /^uncaught exception: undefined$/i;
 const GLOBAL_ERROR_MECHANISM = 'auto.browser.global_handlers.onerror';
+const SCRIPT_FILENAME = /\.[cm]?[jt]sx?(?:[?#:]|$)/i;
 const DELETED_DATABASE_MESSAGE = /^(UnknownError: )?Database deleted by request of the user\.?$/i;
 const UNHANDLED_REJECTION_MECHANISM = 'auto.browser.global_handlers.onunhandledrejection';
 const KEYLESS_UNHANDLED_REJECTION_VALUES_BY_TYPE = new Map([
@@ -97,6 +98,7 @@ function isDeletedDatabaseRejection(value: SentryExceptionValue): boolean {
   );
 }
 
+/** True when a rejection wrapper's type and message are one of the known keyless pairs. */
 function hasKeylessUnhandledRejectionMessage(value: SentryExceptionValue): boolean {
   return KEYLESS_UNHANDLED_REJECTION_VALUES_BY_TYPE.get(value.type ?? '') === value.value;
 }
@@ -183,10 +185,15 @@ function hasApplicationStackFrame(values: SentryExceptionValue[]): boolean {
 
 /**
  * True for the stand-in frame the SDK's onerror handler adds when the browser
- * reports no stack: the page URL at line 0 with no function name.
+ * reports no stack: the page URL at line 0 with no function name. A script
+ * filename is kept even without a position, since it still says where to look.
  */
-function isPlaceholderFrame(frame: { function?: string; lineno?: number }): boolean {
-  return !frame.lineno && (!frame.function || frame.function === '?');
+function isPlaceholderFrame(frame: { filename?: string; function?: string; lineno?: number }): boolean {
+  return (
+    !frame.lineno &&
+    (!frame.function || frame.function === '?') &&
+    !SCRIPT_FILENAME.test(frame.filename ?? '')
+  );
 }
 
 /** True when an application frame points at real code rather than the SDK stand-in. */
