@@ -193,7 +193,6 @@ describe('site Worker stateless routes contract', { concurrency: false }, () => 
       ['emergency unknown and known keys', { SERVER_TARGET: 'production', ...enabled, EMERGENCY_DISABLED_CAPABILITIES: ' UNKNOWN_KEY , TSTM_GENERATION_ENABLED ' }],
       ['emergency interior control character', { SERVER_TARGET: 'production', ...enabled, EMERGENCY_DISABLED_CAPABILITIES: 'TSTM\nGENERATION_ENABLED' }],
       ['emergency trailing newline trims', { SERVER_TARGET: 'production', ...enabled, EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED\n' }],
-      ['invalid server target', { SERVER_TARGET: 'bogus' }],
       ['sentry environment fallback', { SENTRY_ENVIRONMENT: 'production', ...enabled }],
       ['invalid sentry environment ignored', { SENTRY_ENVIRONMENT: 'bogus', ...enabled }],
       ['empty server target uses sentry fallback', { SERVER_TARGET: '', SENTRY_ENVIRONMENT: 'beta', ...enabled }],
@@ -205,6 +204,24 @@ describe('site Worker stateless routes contract', { concurrency: false }, () => 
       const workerResult = await workerRequest('GET', '/api/capabilities/status', workerEnv(env));
       assertParity(`capabilities ${label}`, expressResult, workerResult);
     }
+  });
+
+  it('capabilities status with an invalid server target answers 500 on both sides', async () => {
+    // Main sanitizes thrown route errors to JSON; stable/2.x still serves the Express
+    // default HTML error page. Status and rate-limit headers match on both branches.
+    setEnv({ SERVER_TARGET: 'bogus' });
+    resetExpressCapabilitiesLimiter();
+    const expressResult = await expressRequest(sharedPort, 'GET', '/api/capabilities/status');
+    assert.equal(expressResult.status, 500);
+    assert.ok(
+      expressResult.text === '{"error":"Internal server error."}' || expressResult.text.startsWith('<!DOCTYPE html>'),
+      `unexpected express invalid-target body: ${expressResult.text.slice(0, 60)}`,
+    );
+    const workerResult = await workerRequest('GET', '/api/capabilities/status', workerEnv({ SERVER_TARGET: 'bogus' }));
+    assert.equal(workerResult.status, 500);
+    assert.equal(workerResult.text, '{"error":"Internal server error."}');
+    assert.equal(headerValue(workerResult.headers, 'ratelimit-limit'), headerValue(expressResult.headers, 'ratelimit-limit'));
+    assert.equal(headerValue(workerResult.headers, 'ratelimit-remaining'), headerValue(expressResult.headers, 'ratelimit-remaining'));
   });
 
   it('capabilities status routing variants match', async () => {
