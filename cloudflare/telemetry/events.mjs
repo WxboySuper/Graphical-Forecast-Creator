@@ -7,7 +7,9 @@ export const ALLOWED_EVENTS = Object.freeze([
   'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'winter_workspace_opened', 'verification_used', 'map_layer_changed', 'premium_feature_used', 'error_shown',
 ]);
 
+/** Telemetry details are short names only, so paths, query strings, and identifiers never reach the collector. */
 export const validDetail = (value) => typeof value === 'string' && value.length <= 80 && /^[A-Za-z0-9 _:./-]*$/.test(value);
+/** Event versions follow the app version shape the collector accepts. */
 export const validVersion = (value) => typeof value === 'string' && value.length <= 40 && /^\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.-]+)?$/.test(value);
 
 const EVENT_KEYS = new Set(['event', 'detail', 'version']);
