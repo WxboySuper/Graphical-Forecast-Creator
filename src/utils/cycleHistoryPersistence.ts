@@ -15,6 +15,11 @@ import { normalizeForecastCycle } from './outlookMapCoercion';
 import type { ForecastCycle, GFCForecastSaveData, CycleMetadata } from '../types/outlooks';
 import { getScopedStorageKey, getStorageScope } from './storageScope';
 import {
+  backfillForecastLedger,
+  claimAnonymousForecastLedger,
+  recordForecastLedgerChange,
+} from './forecastLedger';
+import {
   DEFAULT_FORECAST_WORKSPACE,
   resolveForecastWorkspaceId,
   type ForecastWorkspaceId,
@@ -241,8 +246,10 @@ const importLegacyCycleHistoryToScope = (userId: string, legacyValue: string): v
   const scopedCycles = parseStoredCycleHistory(scopedValue);
   if (scopedValue !== null && scopedCycles.length > 0) return;
 
+  const isFirstClaim = readLegacyCycleHistoryClaim() === null;
   localStorage.setItem(scopedKey, legacyValue);
   writeLegacyCycleHistoryClaim(userId);
+  if (isFirstClaim) claimAnonymousForecastLedger(userId);
 };
 
 /** Moves usable anonymous cycle history into the signed-in account scope when its current scope is empty or unusable. */
@@ -325,6 +332,7 @@ export const useCycleHistoryPersistence = (userId?: string | null): void => {
     dispatch(loadCycleHistory([]));
     migrateLegacyCycleHistory(userId);
     const snapshot = loadCycleHistorySnapshotFromStorage(userId);
+    backfillForecastLedger(userId, snapshot.cycles);
     if (snapshot.cycles.length > 0) {
       dispatch(loadCycleHistory(snapshot));
     }
@@ -348,6 +356,8 @@ export const setupCycleHistoryListener = (store: Store<RootState>, userId?: stri
       } else {
         saveCycleHistoryToStorage(currentCycles, undefined, state.forecast.lifetimeCycleStats);
       }
+      // After the history write, so the ledger never takes space a save needed.
+      recordForecastLedgerChange(userId, previousCycles, currentCycles);
       previousCycles = currentCycles;
     }
   });

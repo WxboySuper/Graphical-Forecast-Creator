@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Forecast history retention:** GFC keeps about 13 months of grade history and a small on-device record of each saved forecast, so a full year of forecasting is still available for the year-end report. The grade list still shows your latest 25 grades, and Cycle History still shows your latest 50 saved forecasts.
 - **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
 - **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored when you reopen the editor.
 - **Discussion text on exit:** Discussion text typed just before closing or reloading is now saved and restored when you reopen the editor.

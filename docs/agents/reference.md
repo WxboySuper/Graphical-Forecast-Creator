@@ -50,7 +50,9 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 ## Browser storage keys
 
-`forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
+`forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-forecast-ledger-v1` (+ user-scoped), `gfc-forecast-grade-cards-v1:user:<id>`, `gfc-forecast-grade-snapshot-v1:user:<id>:<card>`, `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
+
+Local history retention: saved cycles keep the latest 50. The forecast ledger (`src/utils/forecastLedger.ts`) keeps one small record per workspace and forecast date after a cycle is evicted, and drops it when the user deletes that forecast. Grade cards keep about 13 months and never fewer than the latest 25; the UI shows 25 and only those keep premium snapshots. The window lives in `src/utils/historyRetention.ts`.
 
 ## Environment variables (names only)
 
