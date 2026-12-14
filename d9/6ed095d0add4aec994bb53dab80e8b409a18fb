@@ -1,0 +1,27 @@
+server/tstm-ingestion.test.js
+  s_366b58df4544a9::t_ec5b0ec5b975ee 366
+  s_366b58df4544a9::t_d32b477bb828e0 34
+  s_366b58df4544a9::t_a5d5e15399121b 133-135,138-164
+server/tstm.test.js
+  s_366b58df4544a9::t_69ed309156b1a2 294
+server/tstm-ingestion.js
+  s_366b58df4544a9::t_a39f0291c4eada 95-111,113-119,122-126,132-138
+server/tstm.js
+  s_366b58df4544a9::t_ee832b103991fa 46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d96ed095d0add4aec994bb53dab80e8b409a18fb",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
