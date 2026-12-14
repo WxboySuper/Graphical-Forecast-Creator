@@ -4,16 +4,19 @@
  */
 import type { GradeAccountTier, GradeCard, GradeSnapshot } from '../../types/forecastGrade';
 import { isGradeSnapshot } from './gradeSnapshotValidation';
+import { isWithinHistoryRetention } from '../historyRetention';
 
 /**
  * Local persistence for Forecast Grade history (PR 05 — sources-history).
  *
- * Grade cards are the trend-only history kept for signed-in accounts (latest 25).
- * Snapshots are immutable full records stored for premium accounts to enable
- * restore. Runs never rewrite history — every completed run prepends a new card.
- * Signed-out sessions keep no history.
+ * Grade cards are the trend-only history kept for signed-in accounts: about 13
+ * months, and never fewer than the latest 25. Snapshots are immutable full
+ * records stored for premium accounts to enable restore, kept for the latest 25
+ * cards only. Every completed run prepends a new card. Signed-out sessions keep
+ * no history.
  */
 
+/** Cards the UI shows, and cards that keep a premium snapshot. */
 export const GRADE_HISTORY_LIMIT = 25;
 
 const CARDS_PREFIX = 'gfc-forecast-grade-cards-v1';
@@ -39,7 +42,7 @@ const safeStorage = (): Storage | null => {
   }
 };
 
-/** Reads the trend-only grade cards for a scope, newest first. */
+/** Reads every retained grade card for a scope, newest first. */
 export const loadGradeCards = (scope: string | null): GradeCard[] => {
   if (!scope) {
     return [];
@@ -61,9 +64,9 @@ export const loadGradeCards = (scope: string | null): GradeCard[] => {
 };
 
 /**
- * Persists a card list (trimmed to the limit) for a scope. Returns whether
- * `setItem` completed successfully so the caller can defer side effects that
- * should only happen once history is durably updated.
+ * Persists a card list for a scope. Returns whether `setItem` completed
+ * successfully so the caller can defer side effects that should only happen once
+ * history is durably updated.
  */
 const persistCards = (scope: string, cards: GradeCard[]): boolean => {
   const storage = safeStorage();
@@ -71,7 +74,7 @@ const persistCards = (scope: string, cards: GradeCard[]): boolean => {
     return false;
   }
   try {
-    storage.setItem(cardsKey(scope), JSON.stringify(cards.slice(0, GRADE_HISTORY_LIMIT)));
+    storage.setItem(cardsKey(scope), JSON.stringify(cards));
     return true;
   } catch {
     // Ignore quota / serialization failures; history is best-effort.
@@ -117,37 +120,41 @@ export interface RecordGradeOptions {
 }
 
 /**
- * Records a completed run: prepends the card and trims to the limit. When a
+ * Records a completed run and returns the latest cards for display. When a
  * snapshot is supplied (premium), it is written under the card id for restore.
- * Cards evicted past the limit have their snapshots removed to bound storage,
- * but only after the new card list is durably persisted — otherwise a failed
- * write would orphan the live snapshots. The returned card list reflects
- * the actual snapshot write so `hasSnapshot` never claims a snapshot that
- * was not stored.
+ * Cards past the latest 25 stay as trend-only records while inside the retention
+ * window, and their snapshots are removed to bound storage, but only after the
+ * new card list is durably persisted — otherwise a failed write would orphan the
+ * live snapshots. `hasSnapshot` never claims a snapshot that was not stored.
  */
 export const recordGradeResult = ({ scope, card, snapshot }: RecordGradeOptions): GradeCard[] => {
   if (!scope) {
     return [];
   }
   const existing = loadGradeCards(scope);
-  const next = [card, ...existing];
-  const trimmed = next.slice(0, GRADE_HISTORY_LIMIT);
-  const evicted = next.slice(GRADE_HISTORY_LIMIT);
-
   const snapshotPersisted = snapshot
     ? persistSnapshot({ scope, cardId: card.id, snapshot })
     : false;
-  const cardsPersisted = persistCards(scope, trimmed);
+  const next = [snapshot && !snapshotPersisted ? { ...card, hasSnapshot: false } : card, ...existing];
+  const recent = next.slice(0, GRADE_HISTORY_LIMIT);
+  const older = next.slice(GRADE_HISTORY_LIMIT);
+  const retained = [
+    ...recent,
+    ...older
+      .filter((entry) => isWithinHistoryRetention(entry.createdAt))
+      .map((entry) => ({ ...entry, hasSnapshot: false })),
+  ];
+
+  // On a full quota, fall back to holding the list at its current length so the
+  // new run still replaces the oldest card.
+  const cardsPersisted = persistCards(scope, retained)
+    || persistCards(scope, retained.slice(0, Math.max(existing.length, GRADE_HISTORY_LIMIT)));
 
   if (cardsPersisted) {
-    evictSnapshots({ scope, cardIds: evicted.map((c) => c.id) });
+    evictSnapshots({ scope, cardIds: older.map((entry) => entry.id) });
   }
 
-  if (snapshot && !snapshotPersisted) {
-    const corrected: GradeCard = { ...trimmed[0], hasSnapshot: false };
-    return [corrected, ...trimmed.slice(1)];
-  }
-  return trimmed;
+  return recent;
 };
 
 export interface LoadGradeSnapshotParams {

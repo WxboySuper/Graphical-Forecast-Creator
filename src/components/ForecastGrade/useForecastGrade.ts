@@ -39,6 +39,7 @@ import {
 import {
   accountScope,
   loadGradeCards,
+  GRADE_HISTORY_LIMIT,
   loadGradeSnapshot,
   recordGradeResult,
 } from '../../utils/verificationV2/gradeHistory';
@@ -175,7 +176,8 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   }, [abortDatLoad]);
 
   useEffect(() => {
-    setCards(loadGradeCards(scope));
+    // Storage holds about a year of cards; the dashboard shows the latest ones.
+    setCards(loadGradeCards(scope).slice(0, GRADE_HISTORY_LIMIT));
   }, [scope]);
 
   useEffect(() => () => abortDatLoad(), [abortDatLoad]);
