@@ -1,0 +1,22 @@
+docs/operations/auto-tstm-operations.md
+  s_366b58df4544a9::t_57960f5479b672 7-17
+  s_366b58df4544a9::t_5db55793c061d8 5-6
+server/weather/README.md
+  s_366b58df4544a9::t_ed06e2a82664d9 19-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d96ecbe721e06c7621e2ef2453c0e9b45c7eea9d",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
