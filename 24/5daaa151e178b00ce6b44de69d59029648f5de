@@ -1,0 +1,19 @@
+src/utils/winterValidation.ts
+  s_bdc4bb10e3b634::t_450a759bfc9e72 8-11,36,46-48,67-70,78-79,85-86,91-98,102-106,110-114,118-131,133-136,140-141,147-151,153-156,160-164,166-169,173-177,179-182,187-188,191-193,200-211,230-233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "245daaa151e178b00ce6b44de69d59029648f5de",
+  "prompts": {},
+  "sessions": {
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
