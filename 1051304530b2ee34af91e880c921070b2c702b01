@@ -1,0 +1,19 @@
+src/hooks/useAutoSave.ts
+  s_26770bd0cd1757::t_f14323dde2fe84 519-564,613-619
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1051304530b2ee34af91e880c921070b2c702b01",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
