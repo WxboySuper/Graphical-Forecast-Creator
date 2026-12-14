@@ -30,6 +30,7 @@ import {
   setSatelliteOpacity,
   setSatelliteProduct,
   setReferenceLayerEnabled,
+  setMonitorMesoscaleSettings,
 } from '../store/monitorSlice';
 import { selectForecastCycle, selectSavedCyclesForActiveWorkspace } from '../store/forecastSlice';
 import { useEntitlement } from '../billing/EntitlementProvider';
@@ -55,7 +56,6 @@ import { lazyWithReload } from '../routing/lazyWithReload';
 import { trackEvent } from '../lib/telemetry';
 import type { MesoscaleCatalogParameter, MesoscaleLayerSpec } from '../mesoscale';
 import type { MonitorMesoscaleView } from '../monitor/components/MonitorMesoscaleIntegration';
-import { setMonitorMesoscaleSettings } from '../store/monitorSlice';
 import './MonitorPage.css';
 
 const MonitorMesoscaleIntegration = lazyWithReload('monitor-mesoscale', () => import('../monitor/components/MonitorMesoscaleIntegration').then((module) => ({ default: module.MonitorMesoscaleIntegration })));
