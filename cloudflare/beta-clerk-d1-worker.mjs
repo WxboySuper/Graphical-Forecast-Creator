@@ -996,6 +996,7 @@ function isTransientClerkStatus(status) {
   return status >= 500;
 }
 
+/** True when Clerk reports the account no longer exists; transient failures throw, other errors return false. */
 async function isClerkUserDeleted(clerkId, env) {
   if (!clerkId || !env.CLERK_SECRET_KEY) return false;
   const clerkUser = await fetchClerkUser(clerkId, env);

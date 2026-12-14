@@ -1337,18 +1337,19 @@ test('Stripe invoice events resolve owners from top-level invoice metadata', asy
     }
     return originalFetch(input);
   };
-  let response;
-  try {
-    response = await sendSignedStripeEvent(env, {
-      id: 'evt_invoice_top_metadata', type: 'invoice.paid', created: 1300,
-      data: { object: {
-        id: 'in_top', customer: 'cus_other', metadata: { clerkId: 'user_invoice' },
-        subscription: { id: 'sub_top' },
-      } },
-    });
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const response = await (async () => {
+    try {
+      return await sendSignedStripeEvent(env, {
+        id: 'evt_invoice_top_metadata', type: 'invoice.paid', created: 1300,
+        data: { object: {
+          id: 'in_top', customer: 'cus_other', metadata: { clerkId: 'user_invoice' },
+          subscription: { id: 'sub_top' },
+        } },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  })();
   assert.equal(response.status, 200, await response.clone().text());
   assert.equal(JSON.parse(db.entitlements.get('user_invoice')).billingStatus, 'active');
   assert.equal(JSON.parse(db.entitlements.get('user_invoice')).lastStripeEventId, 'evt_invoice_top_metadata');
