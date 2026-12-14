@@ -1,0 +1,21 @@
+src/utils/verificationV2/gradeHistory.test.ts
+  s_db4f9c9751b069::t_ba73280001b239 117-143
+src/utils/verificationV2/gradeHistory.ts
+  s_db4f9c9751b069::t_46a65a446a05a7 115-127,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "49fd76d4aff1be226c6d6a8d193d6275d1a38ed1",
+  "prompts": {},
+  "sessions": {
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
