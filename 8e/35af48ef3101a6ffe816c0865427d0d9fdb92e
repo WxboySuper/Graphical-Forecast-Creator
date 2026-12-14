@@ -1,0 +1,29 @@
+src/components/Map/invalidGeometryCause.test.ts
+  s_fbe5e0717f52e3::t_a107443d844c8f 1-18
+src/components/Map/openLayersForecastReconciliation.test.ts
+  s_fbe5e0717f52e3::t_a107443d844c8f 13,54-72,76-96,118-124
+src/components/Map/OpenLayersForecastMap.tsx
+  s_fbe5e0717f52e3::t_a107443d844c8f 35,97,1186-1188
+src/components/Map/invalidGeometryCause.ts
+  s_fbe5e0717f52e3::t_a107443d844c8f 1-56
+src/components/Map/openLayersForecastReconciliation.ts
+  s_fbe5e0717f52e3::t_a107443d844c8f 10-11,13-31,37-38
+src/components/Map/openLayersFeatureSync.ts
+  s_fbe5e0717f52e3::t_a107443d844c8f 208,221,256,262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e35af48ef3101a6ffe816c0865427d0d9fdb92e",
+  "prompts": {},
+  "sessions": {
+    "s_fbe5e0717f52e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8936d872-2d49-409e-9ce6-045dff1de1f8",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
