@@ -1,0 +1,25 @@
+scripts/lib/git-bot-identity.mjs
+  s_26770bd0cd1757::t_02441c637d515f 1-8
+scripts/lib/git-bot-identity.test.mjs
+  s_26770bd0cd1757::t_d3674c76d6fd9c 1-31
+scripts/publish-opencode-changelog-audit.mjs
+  s_26770bd0cd1757::t_d9279779afb630 5,66
+scripts/publish-opencode-changelog.mjs
+  s_26770bd0cd1757::t_4fc76c4996cd7e 5,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c5d7ccb34c63b7f5113474ea5dbd6b4241ad10f3",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
