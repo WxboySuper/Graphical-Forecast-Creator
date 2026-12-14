@@ -13,6 +13,7 @@ const FORECAST_URL = '/forecast?localBetaBypass=true&forecastUi=tabbed_toolbar&l
 const VIEWPORTS = [
   { width: 1024, height: 800, label: '1024x800' },
   { width: 1280, height: 800, label: '1280x800' },
+  { width: 1440, height: 900, label: '1440x900' },
 ] as const;
 
 const mockAutoTstmCapabilities = async (page: Page) => {
@@ -123,3 +124,25 @@ for (const viewport of VIEWPORTS) {
     }
   });
 }
+
+test('Severe workspace fits 1440x900 without page vertical scroll or Draw/Layers horizontal scroll', async ({ page }) => {
+  await openTabbedForecast(page, { width: 1440, height: 900 });
+
+  const pageOverflow = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }));
+  expect(pageOverflow.scrollHeight).toBeLessThanOrEqual(pageOverflow.clientHeight);
+
+  for (const tabName of ['Draw', 'Days', 'Layers'] as const) {
+    await page.getByRole('tab', { name: tabName, exact: true }).click();
+    const rowMetrics = await page.evaluate(() => {
+      const row = document.querySelector(
+        '.tabbed-integrated-toolbar__panel[data-state="active"] .tabbed-integrated-toolbar__row',
+      ) as HTMLElement | null;
+      return row ? { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth } : null;
+    });
+    expect(rowMetrics).not.toBeNull();
+    expect(rowMetrics!.scrollWidth).toBeLessThanOrEqual(rowMetrics!.clientWidth + LAYOUT_TOLERANCE_PX);
+  }
+});

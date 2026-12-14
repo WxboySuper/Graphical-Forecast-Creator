@@ -143,7 +143,7 @@ const TabbedToolbarProbabilityButton: React.FC<{
       onClick={controller.probabilityHandlers[probability]}
       title={tooltipLabel}
       className={cn(
-        'tabbed-integrated-toolbar__probability-button flex h-9 min-w-[58px] items-center justify-center rounded-xl border px-3 text-sm font-black transition-all',
+        'tabbed-integrated-toolbar__probability-button flex h-9 min-w-[50px] items-center justify-center rounded-xl border px-2.5 text-sm font-black transition-all',
         isActive ? 'is-active shadow-sm' : 'hover:opacity-90'
       )}
       style={{
@@ -213,7 +213,7 @@ const TabbedToolbarStatPill: React.FC<{ label: string; value: string; compact?: 
 /** Existing severe-weather controls, unchanged when custom products are unavailable. */
 const SevereDrawControls: React.FC<{ controller: ForecastWorkspaceController }> = ({ controller }) => (
   <>
-    <TabbedToolbarStripSection label="Outlook Type" hint="T / W / H / C" className="tabbed-integrated-toolbar__section--type min-w-[316px] shrink-0">
+    <TabbedToolbarStripSection label="Outlook Type" hint="T / W / H / C" className="tabbed-integrated-toolbar__section--type shrink-0">
       <div className="tabbed-integrated-toolbar__type-grid flex flex-wrap items-center gap-0.5">
         {controller.availableTypes.map((type) => (
           <TabbedToolbarTypeButton key={type} controller={controller} type={type} />
@@ -237,7 +237,7 @@ const SevereDrawControls: React.FC<{ controller: ForecastWorkspaceController }> 
       </div>
     </TabbedToolbarStripSection>
 
-    <TabbedToolbarStripSection label="Current Selection" className="tabbed-integrated-toolbar__section--selection min-w-[384px] shrink-0">
+    <TabbedToolbarStripSection label="Current Selection" className="tabbed-integrated-toolbar__section--selection shrink-0">
       <TabbedToolbarSelectionStrip controller={controller} showShortcuts={false} />
     </TabbedToolbarStripSection>
   </>
@@ -380,7 +380,7 @@ const TabbedToolbarDaysTab: React.FC<{ controller: ForecastWorkspaceController }
 /** Layers tab exposing ghost layers and base map options. */
 const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController }> = ({ controller }) => (
   <TabbedToolbarTabRow>
-    <TabbedToolbarStripSection label="Ghost Layers" hint={`Day ${controller.currentDay}`} className="tabbed-integrated-toolbar__section--ghost-layers min-w-[560px] shrink-0 lg:min-w-[620px]">
+    <TabbedToolbarStripSection label="Ghost Layers" hint={`Day ${controller.currentDay}`} className="tabbed-integrated-toolbar__section--ghost-layers shrink-0">
       {controller.ghostTypes.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
           {controller.ghostTypes.map((type) => {
@@ -393,7 +393,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
                 type="button"
                 onClick={controller.ghostOutlookHandlers[type]}
                 className={cn(
-                  'tabbed-integrated-toolbar__ghost-layer-button relative flex h-10 min-w-[148px] items-center justify-start gap-3 rounded-xl border px-3.5 text-left transition-all',
+                  'tabbed-integrated-toolbar__ghost-layer-button relative flex h-10 min-w-[128px] items-center justify-start gap-2.5 rounded-xl border px-3 text-left transition-all',
                   isVisible
                     ? 'is-active shadow-md'
                     : 'border-border/80 bg-background text-foreground hover:border-primary/30 hover:bg-accent/60'
@@ -430,7 +430,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
       )}
     </TabbedToolbarStripSection>
 
-    <TabbedToolbarStripSection label="Base Map" className="tabbed-integrated-toolbar__section--base-map min-w-[330px] shrink-0">
+    <TabbedToolbarStripSection label="Base Map" className="tabbed-integrated-toolbar__section--base-map shrink-0">
       <div className="flex shrink-0 flex-nowrap items-center gap-2">
         {FORECAST_BASE_MAP_OPTIONS.map((option) => {
           const isActive = controller.baseMapStyle === option.value;
@@ -456,11 +456,11 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
     </TabbedToolbarStripSection>
 
     <OutlookTrimToolbarSection controller={controller} />
-    <TabbedToolbarStripSection label="Layer Status" className="tabbed-integrated-toolbar__section--layer-status min-w-[268px] shrink-0">
-      <div className="flex shrink-0 flex-nowrap items-center gap-2">
-        <TabbedToolbarStatPill label="Visible" value={`${controller.visibleGhostOutlooks.length}`} />
-        <TabbedToolbarStatPill label="Editing" value={outlookLabels[controller.activeOutlookType]} />
-        <TabbedToolbarStatPill label="Selected" value={controller.activeProbability} />
+    <TabbedToolbarStripSection label="Layer Status" className="tabbed-integrated-toolbar__section--layer-status shrink-0">
+      <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+        <TabbedToolbarStatPill compact label="Visible" value={`${controller.visibleGhostOutlooks.length}`} />
+        <TabbedToolbarStatPill compact label="Editing" value={outlookLabels[controller.activeOutlookType]} />
+        <TabbedToolbarStatPill compact label="Selected" value={controller.activeProbability} />
       </div>
     </TabbedToolbarStripSection>
   </TabbedToolbarTabRow>
