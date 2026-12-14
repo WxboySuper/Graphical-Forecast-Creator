@@ -23,6 +23,25 @@ on:
         required: false
         default: false
         type: boolean
+    secrets:
+      BETA_D1_DATABASE_ID:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      BETA_CLERK_PUBLISHABLE_KEY:
+        required: true
+      VITE_FIREBASE_PROJECT_ID:
+        required: false
+      VITE_SENTRY_DSN:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+      SENTRY_ORG:
+        required: false
+      SENTRY_PROJECT:
+        required: false
 
 permissions:
   contents: read
