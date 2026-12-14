@@ -1,0 +1,29 @@
+.github/PULL_REQUEST_TEMPLATE/stable_hotfix.md
+  s_26770bd0cd1757::t_20f5a8c3f51bbb 5-6
+docs/agents/ci-and-gotchas.md
+  s_26770bd0cd1757::t_d4598546603438 34
+docs/guide/04-shipping-code.md
+  s_26770bd0cd1757::t_835ff4a6fff4d6 65,69,73,92
+docs/guide/09-decisions-and-risks.md
+  s_26770bd0cd1757::t_e80ed2a20042a0 13
+docs/operations/hosted-rollout.md
+  s_26770bd0cd1757::t_1369b0c60c3d21 56
+docs/operations/release-workflow.md
+  s_26770bd0cd1757::t_4890abce284e33 87,100-101,118,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f3e94009a15aae1db21ba8953bf590013baa0397",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
