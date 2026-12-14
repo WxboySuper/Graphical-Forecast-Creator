@@ -114,6 +114,33 @@ describe('grade history persistence', () => {
     }
   });
 
+  test('shrinks by size when a larger new card does not fit at the previous length', () => {
+    for (let index = 0; index < GRADE_HISTORY_LIMIT + 5; index += 1) {
+      recordGradeResult({ scope, card: sampleCard({ id: `card-${index}` }) });
+    }
+    const existing = loadGradeCards(scope);
+    const bigCard = sampleCard({ id: 'newest', sourceLabel: 'x'.repeat(4000) });
+    const fittingSize = JSON.stringify([bigCard, ...existing].slice(0, GRADE_HISTORY_LIMIT)).length;
+    const realSetItem = Storage.prototype.setItem;
+    const setItemSpy = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key: string, value: string) {
+        if (key === `gfc-forecast-grade-cards-v1:${scope}` && value.length > fittingSize) {
+          throw new Error('Quota exceeded');
+        }
+        realSetItem.call(this, key, value);
+      });
+
+    try {
+      recordGradeResult({ scope, card: bigCard });
+      const cards = loadGradeCards(scope);
+      expect(cards).toHaveLength(GRADE_HISTORY_LIMIT);
+      expect(cards[0].id).toBe('newest');
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
   test('stores and restores premium snapshots and evicts them past the limit', () => {
     const card = sampleCard({ id: 'snap', hasSnapshot: true });
     const snapshot = sampleSnapshot(card);
