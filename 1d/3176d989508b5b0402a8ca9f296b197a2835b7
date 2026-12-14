@@ -1,0 +1,33 @@
+src/features/yearInForecasting/yearStats.test.ts
+  s_77f04fa6017051::t_cad3e8858c935d 1-103
+src/features/yearInForecasting/yearData.ts
+  s_77f04fa6017051::t_0a67cf7937a881 1-78
+src/features/yearInForecasting/yearStats.ts
+  s_77f04fa6017051::t_af6ab2f6835293 1-168
+server/flags.json
+  s_1c19134476c58f::t_8c7c8076675f79 26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d3176d989508b5b0402a8ca9f296b197a2835b7",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_77f04fa6017051": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f4d7207-3fbc-4c38-9579-9f71c0288e2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
