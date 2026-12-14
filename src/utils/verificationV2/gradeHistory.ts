@@ -117,10 +117,10 @@ const evictSnapshots = (params: { scope: string; cardIds: string[] }): void => {
  * shorter lists down to the display limit, since a new card can be larger than
  * the card it replaces even at the same list length.
  */
-const persistRetainedCards = (scope: string, cards: GradeCard[]): boolean => {
-  const smallest = Math.min(cards.length, GRADE_HISTORY_LIMIT);
-  for (let length = cards.length; length >= smallest; length -= 1) {
-    if (persistCards(scope, cards.slice(0, length))) return true;
+const persistRetainedCards = (params: { scope: string; cards: GradeCard[] }): boolean => {
+  const smallest = Math.min(params.cards.length, GRADE_HISTORY_LIMIT);
+  for (let length = params.cards.length; length >= smallest; length -= 1) {
+    if (persistCards(params.scope, params.cards.slice(0, length))) return true;
   }
   return false;
 };
@@ -158,7 +158,7 @@ export const recordGradeResult = ({ scope, card, snapshot }: RecordGradeOptions)
       .map((entry) => ({ ...entry, hasSnapshot: false })),
   ];
 
-  const cardsPersisted = persistRetainedCards(scope, retained);
+  const cardsPersisted = persistRetainedCards({ scope, cards: retained });
 
   if (cardsPersisted) {
     evictSnapshots({ scope, cardIds: older.map((entry) => entry.id) });
