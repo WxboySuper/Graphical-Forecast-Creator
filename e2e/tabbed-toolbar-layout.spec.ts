@@ -142,7 +142,9 @@ test('Severe workspace fits 1440x900 without page vertical scroll or Draw/Layers
       ) as HTMLElement | null;
       return row ? { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth } : null;
     });
-    expect(rowMetrics).not.toBeNull();
-    expect(rowMetrics!.scrollWidth).toBeLessThanOrEqual(rowMetrics!.clientWidth + LAYOUT_TOLERANCE_PX);
+    if (!rowMetrics) {
+      throw new Error(`Expected active toolbar row metrics on ${tabName} tab.`);
+    }
+    expect(rowMetrics.scrollWidth).toBeLessThanOrEqual(rowMetrics.clientWidth + LAYOUT_TOLERANCE_PX);
   }
 });
