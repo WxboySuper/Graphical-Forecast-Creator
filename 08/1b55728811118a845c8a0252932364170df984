@@ -1,0 +1,21 @@
+docs/agents/reference.md
+  s_26770bd0cd1757::t_cf9f3910be2290 48
+scripts/check-bundle-budget.mjs
+  s_26770bd0cd1757::t_f3144d52e350b3 12-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "081b55728811118a845c8a0252932364170df984",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "unknown"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
