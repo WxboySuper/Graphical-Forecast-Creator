@@ -25,14 +25,20 @@ interface WinterExitFlushParams {
   userId?: string | null;
 }
 
+/** True when a pagehide flush may write the latest forecast for the current scope. */
+const canFlushWinterOnPageHide = (params: WinterExitFlushParams): boolean =>
+  params.enabled
+  && params.restoredScope.current === getWinterStorageKey(params.userId)
+  && canPersistWinterForecast(params.preserveStoredSave.current, params.writeBaseline.current, params.latestForecast.current);
+
 /** Flushes the latest restored forecast when the browser discards pending timers. */
 const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId }: WinterExitFlushParams): void => {
   useEffect(() => {
     /** Flushes the latest restored forecast before reload or close discards its debounce. */
     const handlePageHide = () => {
-      const latest = latestForecast.current;
-      if (enabled && restoredScope.current === getWinterStorageKey(userId) && canPersistWinterForecast(preserveStoredSave.current, writeBaseline.current, latest)) {
-        try { saveWinterAutosave(latest, userId); } catch { /* local storage may be unavailable */ }
+      const flushParams: WinterExitFlushParams = { enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId };
+      if (canFlushWinterOnPageHide(flushParams)) {
+        try { saveWinterAutosave(latestForecast.current, userId); } catch { /* local storage may be unavailable */ }
       }
     };
     window.addEventListener('pagehide', handlePageHide);
