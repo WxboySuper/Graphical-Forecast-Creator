@@ -1,0 +1,19 @@
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_1c19134476c58f::t_28a2b4940445e7 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e4b06b4d0a4013c4c1fd6bff913e04e55ff61ea",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
