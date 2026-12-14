@@ -1,0 +1,459 @@
+/*
+ * Winter workspace. It follows the Severe shell: a slim surface bar above a
+ * full-width map, floating map tools and legend, and a bottom tabbed toolbar.
+ * Colours come from the app's theme tokens, so light and dark themes both work.
+ */
+.winter-page {
+  width: 100%;
+  min-width: 0;
+  height: calc(100vh - var(--app-header-height, 64px));
+  max-height: calc(100vh - var(--app-header-height, 64px));
+  overflow: hidden;
+}
+
+@supports (height: 100dvh) {
+  .winter-page {
+    height: calc(100dvh - var(--app-header-height, 64px));
+    max-height: calc(100dvh - var(--app-header-height, 64px));
+  }
+}
+
+.winter-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  flex-direction: column;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.winter-workspace__bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.winter-workspace__tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+}
+
+.winter-workspace__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.winter-workspace__tab:hover { color: var(--text-primary); background: var(--bg-tertiary); }
+
+.winter-workspace__tab[aria-selected='true'] {
+  border-color: var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.winter-workspace__tab:focus-visible,
+.winter-map-tools button:focus-visible,
+.winter-toolbar button:focus-visible,
+.winter-field:focus-visible {
+  outline: 2px solid rgb(37, 99, 235);
+  outline-offset: 2px;
+}
+
+.winter-workspace__tabIcon { width: 15px; height: 15px; flex: none; }
+
+.winter-workspace__status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.winter-workspace__content {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.winter-workspace__map {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* The map stays mounted while Discussion or Review shows, so it keeps its view. */
+.winter-workspace__map.is-offscreen {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.winter-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.winter-stage--compare > .winter-map { flex: 1 1 0; border-left: 1px solid var(--border-color); }
+.winter-stage--compare > .winter-map:first-child { border-left: 0; }
+
+.winter-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--map-bg, #e9f1f8);
+}
+
+.winter-map__target { position: absolute; inset: 0; }
+
+/* ---------- Floating map tools, hint, badge, legend ---------- */
+.winter-map-tools {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.winter-map-tools button,
+.winter-map-tools .winter-map-tools__divider + button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.winter-map-tools button[aria-pressed='true'] {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-color);
+}
+
+.winter-map-tools__divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 2px;
+  background: var(--border-color);
+}
+
+.winter-map-hint {
+  position: absolute;
+  top: 64px;
+  left: 12px;
+  z-index: 2;
+  margin: 0;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.winter-map-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+  font-size: 12.5px;
+}
+
+.winter-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  width: 260px;
+  max-height: 48%;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+}
+
+.winter-legend__title { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); }
+.winter-legend__layer + .winter-legend__layer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color); }
+.winter-legend__name { margin: 0 0 4px; font-weight: 700; }
+.winter-legend__row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+
+.winter-unofficial {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.92);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.winter-compare-picker {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+}
+
+.winter-compare-picker label { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- First-visit card ---------- */
+.winter-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.winter-empty__kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); }
+.winter-empty__title { margin: 4px 0 8px; font-size: 19px; }
+.winter-empty__body { margin: 0 0 14px; font-size: 13.5px; color: var(--text-secondary); }
+.winter-empty__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Bottom toolbar ---------- */
+.winter-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  max-height: 44%;
+  min-height: 0;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.winter-toolbar__tabs { display: flex; flex-direction: column; min-height: 0; }
+
+.winter-toolbar__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 0;
+}
+
+.winter-toolbar__context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.winter-toolbar__body {
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.winter-panel { display: flex; flex-direction: column; gap: 10px; }
+.winter-panel--split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+.winter-panel__column { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.winter-panel__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.winter-panel__label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); min-width: 64px; }
+.winter-panel__hint { margin: 0; font-size: 12px; color: var(--text-tertiary); }
+.winter-muted { color: var(--text-tertiary); font-size: 12px; }
+.small { font-size: 11.5px; }
+.winter-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); }
+
+.winter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.winter-chip[aria-pressed='true'] { border-color: rgb(37, 99, 235); background: rgba(37, 99, 235, 0.12); }
+.winter-chip--premium { min-height: 22px; padding: 0 8px; color: var(--premium, #6d28d9); background: var(--premium-bg, rgba(124, 58, 237, 0.1)); border-color: transparent; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.winter-swatch { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.15); }
+
+.winter-field {
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--input-border, #ced4da);
+  border-radius: 8px;
+  background: var(--input-bg, #fff);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.winter-field--num { width: 76px; }
+.winter-field--wide { width: 240px; max-width: 100%; }
+.winter-color { width: 36px; height: 30px; padding: 2px; border: 1px solid var(--input-border, #ced4da); border-radius: 8px; background: var(--input-bg, #fff); cursor: pointer; }
+
+.winter-table { display: flex; flex-direction: column; gap: 6px; }
+.winter-table__row { display: grid; align-items: center; gap: 8px; }
+.winter-table__row--window { grid-template-columns: minmax(140px, 1.6fr) 96px 80px 80px auto auto; }
+.winter-table__row--timeline { grid-template-columns: 80px minmax(160px, 1fr) 180px auto; }
+.winter-table__row--category { grid-template-columns: 36px minmax(120px, 1fr) 90px 90px auto; }
+.winter-table__row--head { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-tertiary); }
+.winter-table__row--window .winter-field,
+.winter-table__row--timeline .winter-field,
+.winter-table__row--category .winter-field { width: 100%; }
+.winter-table__row--category .winter-field--num { width: 100%; }
+
+.winter-lanes { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 0; }
+.winter-lane { position: relative; height: 26px; border-radius: 6px; background: var(--bg-secondary); }
+.winter-lane__bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.winter-lane__bar[aria-pressed='true'] { border-color: var(--text-primary); }
+.winter-lanes__axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-tertiary); padding: 0 2px; }
+
+.winter-layer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.winter-layer-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+.winter-layer-row[data-selected='true'] { border-color: rgb(37, 99, 235); box-shadow: inset 3px 0 0 rgb(37, 99, 235); }
+.winter-layer-row__name { display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; padding: 0; font: inherit; font-weight: 650; text-align: left; cursor: pointer; color: var(--text-primary); }
+.winter-layer-row__name[aria-pressed='true'] { color: rgb(37, 99, 235); }
+.winter-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.winter-add-layer, .winter-add-timeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.winter-category-editor { display: flex; flex-direction: column; gap: 6px; }
+
+.winter-tools { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Surfaces: Discussion and Review ---------- */
+.winter-surface { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px 20px; max-width: 920px; width: 100%; margin: 0 auto; }
+.winter-surface__title { margin: 0; font-size: 18px; }
+.winter-surface__subtitle { margin: 12px 0 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); }
+.winter-discussion__text { min-height: 320px; resize: vertical; }
+.winter-review__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.winter-review__stats div { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); }
+.winter-review__stats dt { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-tertiary); }
+.winter-review__stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+.winter-review__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.winter-legend-preview { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.winter-legend-preview li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.winter-legend-preview li .winter-muted { margin-left: auto; }
+
+/* ---------- Narrow screens: the stage keeps a usable height and the toolbar scrolls ---------- */
+@media (max-width: 820px) {
+  .winter-page { height: auto; max-height: none; overflow: visible; }
+  .winter-workspace { height: auto; min-height: 100%; }
+  .winter-workspace__content { overflow: visible; }
+  .winter-workspace__map { min-height: 0; }
+  .winter-stage { flex: none; height: 62vh; min-height: 400px; }
+  .winter-stage--compare { flex-direction: column; }
+  .winter-stage--compare > .winter-map { border-left: 0; border-top: 1px solid var(--border-color); }
+  .winter-map-tools { top: 8px; left: 8px; right: 8px; max-width: none; gap: 2px; padding: 4px; }
+  .winter-map-tools button { padding: 0 6px; font-size: 12px; }
+  .winter-map-hint { top: 92px; font-size: 11px; }
+  .winter-legend { width: auto; left: 8px; right: 8px; bottom: 44px; max-height: 34%; }
+  .winter-map-badge { right: 8px; bottom: 8px; font-size: 11.5px; }
+  .winter-toolbar { max-height: none; }
+  .winter-toolbar__body { overflow-x: auto; }
+  .winter-panel--split { grid-template-columns: minmax(0, 1fr); }
+  .winter-table__row--window,
+  .winter-table__row--timeline,
+  .winter-table__row--category { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .winter-review__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .winter-surface { padding: 14px; }
+}
