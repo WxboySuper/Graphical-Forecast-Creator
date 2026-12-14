@@ -6,6 +6,12 @@ import { render, screen } from '@testing-library/react';
 import { WinterPage } from './WinterPage';
 
 jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../components/Winter/WinterMap', () => ({
+  WinterMap: () => <div data-testid="winter-map-stub" />,
+}));
+jest.mock('../components/Winter/WinterCompareGrid', () => ({
+  WinterCompareGrid: () => <div data-testid="winter-compare-grid" />,
+}));
 
 describe('WinterPage', () => {
   it('renders the Winter shell inside the page frame', () => {
