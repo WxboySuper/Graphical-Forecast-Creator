@@ -8,6 +8,7 @@ const apiRequest = (path = '/api/capabilities/status', options = {}) =>
 
 const noAssetsForApi = { fetch: () => assert.fail('API paths must not fall through to assets') };
 
+/** Parse a Wrangler config, dropping the comments and trailing commas JSONC allows. */
 const parseJsonc = (source) => JSON.parse(source
   .replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
   .replace(/,\s*([}\]])/g, '$1'));
@@ -73,7 +74,7 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
 
 test('a missing app asset never receives the SPA HTML fallback', async () => {
   const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
-    ASSETS: { fetch: async () => new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } }) },
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
   });
   assert.equal(response.status, 404);
   assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -81,7 +82,7 @@ test('a missing app asset never receives the SPA HTML fallback', async () => {
 
 test('the exact assets mount never receives the SPA HTML fallback', async () => {
   const response = await worker.fetch(new Request('https://app.gfcweather.com/assets'), {
-    ASSETS: { fetch: async () => new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } }) },
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
   });
   assert.equal(response.status, 404);
   assert.equal(response.headers.get('cache-control'), 'no-store');
