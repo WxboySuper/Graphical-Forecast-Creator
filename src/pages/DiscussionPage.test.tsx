@@ -1,11 +1,12 @@
 /**
  * Discussion page tests. Verify discussion editing, loading, and forecast-context behavior.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, useSearchParams } from 'react-router';
 import { DiscussionPage } from './DiscussionPage';
+import { runExitPublishers } from '../utils/autoSaveExit';
 import forecastReducer, { setDiscussionGroupings, setForecastDay, setWorkflowActive } from '../store/forecastSlice';
 import overlaysReducer from '../store/overlaysSlice';
 import stormReportsReducer from '../store/stormReportsSlice';
@@ -215,5 +216,28 @@ describe('DiscussionPage', () => {
     store.dispatch(setForecastDay(2));
     renderPage();
     expect(screen.getByPlaceholderText(/Write your forecast discussion here/i)).toHaveValue('Day 2 draft');
+  });
+
+  test('publishes pending text at once when the page is closing', () => {
+    mockUseAuth.mockReturnValue({
+      syncedSettings: { defaultForecasterName: '' },
+      user: { displayName: '' },
+    });
+    const store = createStore();
+    render(
+      <MemoryRouter>
+        <Provider store={store}>
+          <DiscussionPage />
+        </Provider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/Write your forecast discussion here/i), {
+      target: { value: 'Typed just before leaving' },
+    });
+    expect(store.getState().forecast.forecastCycle.days[1]?.discussion).toBeUndefined();
+    act(() => runExitPublishers());
+
+    expect(store.getState().forecast.forecastCycle.days[1]?.discussion?.diyContent).toBe('Typed just before leaving');
   });
 });

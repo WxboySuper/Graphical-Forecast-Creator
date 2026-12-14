@@ -9,6 +9,7 @@ import { selectForecastCycle } from '../store/forecastSlice';
 import { getScopedStorageKey, getStorageScope } from '../utils/storageScope';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { runExitPublishers } from '../utils/autoSaveExit';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
 const AUTO_SAVE_CLEARED_EVENT = 'gfc:autosave-cleared';
@@ -535,13 +536,16 @@ const useAutoSaveExitHandlers = (
 
   useEffect(() => {
     /** Flushes a pending snapshot before reload or close discards its debounce. */
-    const handlePageHide = () => flushPendingAutoSaveOnPageHide({
-      latestSnapshotRef,
-      lastScheduledSnapshotRef,
-      pendingAutoSaveRef,
-      saveTimeoutRef,
-      saveGenerationRef,
-    });
+    const handlePageHide = () => {
+      runExitPublishers();
+      flushPendingAutoSaveOnPageHide({
+        latestSnapshotRef,
+        lastScheduledSnapshotRef,
+        pendingAutoSaveRef,
+        saveTimeoutRef,
+        saveGenerationRef,
+      });
+    };
     /** Cancels this hook's pending snapshot after its storage scope is explicitly cleared. */
     const handleAutoSaveCleared = (event: Event) => {
       const detail = (event as CustomEvent<AutoSaveClearedDetail>).detail;
