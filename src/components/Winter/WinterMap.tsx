@@ -13,6 +13,7 @@ import Feature from 'ol/Feature';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Collection from 'ol/Collection';
+import Zoom from 'ol/control/Zoom';
 import Draw, { type DrawEvent } from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import Snap from 'ol/interaction/Snap';
@@ -84,9 +85,13 @@ const toPolygon = (feature: Feature<Geometry>): Polygon | null => {
   return { type: 'Polygon', coordinates: lonLat.getCoordinates() as number[][][] };
 };
 
-/** Escape cancels the sketch and Backspace removes its last point, unless the user is typing. */
+/**
+ * Enter closes the sketch, Escape cancels it and Backspace removes its last point,
+ * unless the user is typing.
+ */
 const drawKeyHandler = (draw: Draw) => (event: KeyboardEvent): void => {
   if ((event.target as HTMLElement | null)?.closest?.(FORM_FIELD_SELECTOR)) return;
+  if (event.key === 'Enter') draw.finishDrawing();
   if (event.key === 'Escape') draw.abortDrawing();
   if (event.key === 'Backspace') draw.removeLastPoint();
 };
@@ -100,7 +105,7 @@ const useWinterMap = (target: HTMLDivElement | null, label: string): OLMap | nul
       target,
       layers: [],
       view: new View({ center: fromLonLat(CONUS_CENTER), zoom: DEFAULT_ZOOM, minZoom: 3, maxZoom: 9 }),
-      controls: [],
+      controls: [new Zoom()],
     });
     created.getTargetElement()?.setAttribute('aria-label', label);
     setMap(created);
