@@ -1,0 +1,69 @@
+cloudflare/telemetry-worker.test.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 170
+src/lib/telemetry/index.test.ts
+  s_3deca9e14f785f::t_e253efb14c4043 39
+src/config/forecastWorkspaces.test.ts
+  s_3deca9e14f785f::t_e253efb14c4043 86-95
+src/components/Winter/WinterWorkspace.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 1-27
+src/pages/WinterPage.test.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 1-17
+package.json
+  s_3deca9e14f785f::t_e253efb14c4043 3
+src/pages/AccountPage.test.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 192-225
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_3deca9e14f785f::t_e253efb14c4043 19,22-25,141-161
+cloudflare/telemetry/admin-page.test.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 11
+docs/workflow-analytics.md
+  s_3deca9e14f785f::t_e253efb14c4043 7
+src/auth/AuthProvider.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 84,104
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 160,196,205-208,219,225-277
+docs/research/beta-clerk-auth-migration.md
+  s_3deca9e14f785f::t_e253efb14c4043 19-20
+src/App.forecastWorkspaceGating.test.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 11,29-33,160-183
+src/components/Winter/WinterWorkspace.test.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 1-33
+src/App.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 47,60-69,195
+src/lib/telemetry/events.ts
+  s_3deca9e14f785f::t_e253efb14c4043 6
+src/pages/WinterPage.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 1-15
+cloudflare/telemetry/admin-page.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 65
+CHANGELOG.md
+  s_3deca9e14f785f::t_e253efb14c4043 13
+src/auth/ClerkAuthContextProvider.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 260,263,272-290,313,317,319,322,335,581,584,599,609,626,710,726,730,735,782,788,796,801,853,855,866,884,887-888,944,956
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 131-132,135-136
+cloudflare/telemetry/events.mjs
+  s_3deca9e14f785f::t_e253efb14c4043 7
+src/components/Layout/ForecastMenu.test.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 16,49-52,77-97
+src/pages/AccountPage.tsx
+  s_3deca9e14f785f::t_e253efb14c4043 499,521-526
+src/pages/useSignedInAccountSettings.ts
+  s_3deca9e14f785f::t_e253efb14c4043 13,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d52cd65eaef56bbc666da47fe4cd7b7c865dec02",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
