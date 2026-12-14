@@ -1,0 +1,234 @@
+/**
+ * Scenes that present a reveal without requiring input: cover, the year in numbers,
+ * graded forecasts, the convective-season placeholder, and the forecaster type.
+ */
+import { useState, type CSSProperties } from 'react';
+import { describeFocusSpan } from './copy';
+import { FORECASTER_TYPE_RULES } from './forecasterType';
+import { monthName, monthShort } from './format';
+import { useCountUp, useSceneReveal } from './sceneHooks';
+import type { SceneProps } from './sceneTypes';
+
+export const CoverScene: React.FC<SceneProps> = ({ copy }) => (
+  <div className="yif-copy yif-cover">
+    <p className="yif-eyebrow">{copy.cover.eyebrow}</p>
+    <div className="yif-cover__year" aria-hidden="true">
+      {copy.cover.year}
+    </div>
+    <h1 id="yif-heading-cover" className="yif-title yif-title--hero">
+      {copy.cover.title}
+    </h1>
+    <p className="yif-lede">{copy.cover.lede}</p>
+    <div className="yif-tease" role="group" aria-label={copy.cover.teaseLabel}>
+      {copy.cover.teases.map((tease) => (
+        <div className="yif-tease__chip" key={tease.label}>
+          <span className="yif-tease__value" aria-hidden="true">
+            {tease.value}
+          </span>
+          <span className="yif-tease__label">{tease.label}</span>
+          <span className="sr-only">hidden until the next scene</span>
+        </div>
+      ))}
+    </div>
+    <p className="yif-hint">{copy.cover.hint}</p>
+  </div>
+);
+
+interface StatCardProps {
+  value: number;
+  label: string;
+  note: string;
+  delay: number;
+  active: boolean;
+  reducedMotion: boolean;
+  index: number;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, reducedMotion, index }) => {
+  const shown = useCountUp(value, active, reducedMotion, delay);
+  return (
+    <article className={`yif-stat yif-stat--${index}`}>
+      <p className="yif-stat__value" aria-hidden="true">
+        {shown}
+      </p>
+      <span className="sr-only">{value}</span>
+      <h2 className="yif-stat__label">{label}</h2>
+      <p className="yif-stat__note">{note}</p>
+    </article>
+  );
+};
+
+export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion }) => (
+  <div className="yif-copy yif-volume">
+    <p className="yif-eyebrow">{copy.volume.eyebrow}</p>
+    <h1 id="yif-heading-volume" className="yif-title">
+      {copy.volume.heading}
+    </h1>
+    <p className="yif-lede">{copy.volume.lede}</p>
+    <div className="yif-stats">
+      {copy.volume.stats.map((stat, index) => (
+        <StatCard
+          key={stat.label}
+          value={stat.value}
+          label={stat.label}
+          note={stat.note}
+          delay={260 + index * 240}
+          active={active}
+          reducedMotion={reducedMotion}
+          index={index}
+        />
+      ))}
+    </div>
+    <p className="yif-footnote">{copy.volume.footnote}</p>
+  </div>
+);
+
+export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
+  const revealed = useSceneReveal(active, reducedMotion, 420);
+  const day = data.bestGradedDay;
+  if (!day) return null;
+  return (
+    <div className="yif-copy yif-graded">
+      <p className="yif-eyebrow">{copy.graded.eyebrow}</p>
+      <h1 id="yif-heading-graded" className="yif-title">
+        {copy.graded.heading}
+      </h1>
+      <div className={`yif-grade${revealed ? ' is-revealed' : ''}`}>
+        <div className="yif-grade__stamp">
+          <span className="yif-grade__badge">{copy.graded.bestBadge}</span>
+          <span className="yif-grade__letter">{day.grade}</span>
+        </div>
+        <dl className="yif-grade__facts">
+          <div>
+            <dt>{copy.graded.dateLabel}</dt>
+            <dd>
+              {monthName(day.month)} {day.day}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy.graded.hazardLabel}</dt>
+            <dd>
+              <span className={`yif-hazard-dot yif-hazard-dot--${day.hazard}`} aria-hidden="true" />
+              {day.hazard.charAt(0).toUpperCase() + day.hazard.slice(1)}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy.graded.gradeLabel}</dt>
+            <dd>{day.grade}</dd>
+          </div>
+        </dl>
+      </div>
+      <p className="yif-lede yif-grade__lede">{copy.graded.lede}</p>
+      <p className="yif-footnote">{copy.graded.note}</p>
+    </div>
+  );
+};
+
+export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
+  const revealed = useSceneReveal(active, reducedMotion, 260);
+  const { convective } = derived;
+  const max = Math.max(1, ...convective.months.map((entry) => entry.count));
+  const caption = `${copy.convective.monthsLabel}: ${convective.months
+    .map((entry) => `${monthName(entry.month)} ${entry.count}`)
+    .join(', ')}. ${copy.convective.totalLabel}: ${convective.total}.`;
+
+  return (
+    <div className="yif-copy yif-convective">
+      <p className="yif-eyebrow">{copy.convective.eyebrow}</p>
+      <div className="yif-badge-row">
+        <span className="yif-badge yif-badge--placeholder">{copy.convective.badge}</span>
+        <span className="yif-badge">{copy.convective.windowLabel}</span>
+      </div>
+      <h1 id="yif-heading-convective" className="yif-title">
+        {copy.convective.heading}
+      </h1>
+      <p className="yif-lede">{copy.convective.body}</p>
+      <div className="yif-season" role="img" aria-label={caption}>
+        {convective.months.map((entry, index) => {
+          const style = {
+            '--yif-bar-fraction': entry.count / max,
+            '--yif-bar-delay': `${index * 90}ms`,
+          } as CSSProperties;
+          return (
+            <div className="yif-season__col" key={entry.month} aria-hidden="true">
+              <span className="yif-season__count">{entry.count}</span>
+              <div className="yif-season__track">
+                <div className={`yif-season__bar${revealed ? ' is-grown' : ''}`} style={style} />
+              </div>
+              <span className="yif-season__month">{monthShort(entry.month)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="yif-footnote">{copy.convective.footnote}</p>
+    </div>
+  );
+};
+
+export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, active, reducedMotion }) => {
+  const revealed = useSceneReveal(active, reducedMotion, 220);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const { type } = derived;
+  const busiest = derived.peak
+    ? `${monthName(derived.peak.peak.month)} · ${derived.peak.peak.count}`
+    : 'None yet';
+  const inputs = [
+    { label: copy.title.inputLabels.forecasts, value: String(data.forecastCount) },
+    { label: copy.title.inputLabels.activeMonths, value: `${derived.activeMonths} / 12` },
+    { label: copy.title.inputLabels.focusSpan, value: describeFocusSpan(derived.span) },
+    { label: copy.title.inputLabels.busiest, value: busiest },
+  ];
+
+  return (
+    <div className="yif-copy yif-type">
+      <p className="yif-eyebrow">{copy.title.eyebrow}</p>
+      <p className="yif-type__kicker">{copy.title.kicker}</p>
+      <h1 id="yif-heading-title" className={`yif-type__name${revealed ? ' is-revealed' : ''}`}>
+        {type.title}
+      </h1>
+      <p className="yif-type__basis">
+        <span className="yif-type__basis-label">{copy.title.basisPrefix}</span>
+        {type.basis}
+      </p>
+      <dl className="yif-inputs">
+        {inputs.map((input) => (
+          <div className="yif-inputs__item" key={input.label}>
+            <dt>{input.label}</dt>
+            <dd>{input.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="yif-footnote">{copy.title.note}</p>
+      <div className="yif-rules">
+        <button
+          type="button"
+          className="yif-btn yif-btn--ghost yif-rules__toggle"
+          onClick={() => setRulesOpen((open) => !open)}
+          aria-expanded={rulesOpen}
+          aria-controls="yif-title-rules"
+        >
+          {copy.title.rulesHeading}
+        </button>
+        {rulesOpen ? (
+          <div className="yif-rules__panel" id="yif-title-rules">
+            <p className="yif-rules__intro">
+              {copy.title.rulesIntro} {voice === 'discussion' ? 'Rules are evaluated top to bottom.' : ''}
+            </p>
+            <ol className="yif-rules__list">
+              {FORECASTER_TYPE_RULES.map((rule, index) => {
+                const matched = index === type.matchedIndex;
+                return (
+                  <li key={rule.id} className={matched ? 'is-matched' : ''}>
+                    <strong>{rule.title}</strong>
+                    <span>{rule.rule}</span>
+                    {matched ? <em>{type.basis}</em> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
