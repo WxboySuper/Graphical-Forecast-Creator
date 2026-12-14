@@ -1,0 +1,57 @@
+src/features/yearInForecasting/YearInForecastingPage.css
+  s_1c19134476c58f::t_316d32d1bec628 746-765,767,770
+  s_1c19134476c58f::t_b59898020212c6 323,648,657
+  s_1c19134476c58f::t_4face8f36acd08 900-912,914
+  s_1c19134476c58f::t_e05d8ffab29177 21-24
+  s_1c19134476c58f::t_c5d4c6f297f323 888
+  s_1c19134476c58f::t_8600a0a2f96988 307
+  s_1c19134476c58f::t_93bca4ba8d923a 223,228,624
+  s_db4f9c9751b069::t_fb4ef66ce1e607 215
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_1c19134476c58f::t_db29caf32409dd 422,426-443
+  s_1c19134476c58f::t_6ff110d2c30cce 221-223,225
+  s_db4f9c9751b069::t_ca86e8e3a26805 444
+src/features/yearInForecasting/FocusMap.tsx
+  s_1c19134476c58f::t_cdecd2bac19fe3 45,57-58,101
+src/features/yearInForecasting/ShareCard.tsx
+  s_1c19134476c58f::t_851ea5d6d7cee0 133,137,168,172,188,207
+  s_1c19134476c58f::t_1fb10bbdacac8e 85-93
+  s_1c19134476c58f::t_90e6f74ffc0e7a 142
+  s_1c19134476c58f::t_996b80a6a098f5 148,151
+  s_1c19134476c58f::t_8ad535a3f4039c 177
+  s_1c19134476c58f::t_431b2c5de0a366 195
+  s_1c19134476c58f::t_efa709cde6dae5 210-212,215,218
+  s_01c6836275ad54::t_54174be1fec0cf 79-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "beaa4f95feb2ec740a991c99da169373b1268fa7",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
