@@ -16,11 +16,11 @@ export const WinterWorkspace: FC = () => {
   }, []);
 
   return (
-    <main className="p-6">
+    <div className="p-6">
       <h1 className="text-2xl font-semibold">Winter workspace</h1>
       <p className="mt-2">{workspace?.description}</p>
       <p className="mt-2 text-muted-foreground">Winter workspace foundations are under construction.</p>
-    </main>
+    </div>
   );
 };
 
