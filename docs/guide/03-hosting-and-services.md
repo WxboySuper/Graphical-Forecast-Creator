@@ -5,12 +5,12 @@
 | Target | URL | Hosted on | Purpose |
 |--------|-----|-----------|---------|
 | `local` | localhost:3000 | your machine | Development. Works with no credentials. |
-| `beta` | beta.gfcweather.com | Cloudflare Worker `gfc-beta` + beta API on the VPS | Open beta: prerelease testing of `main`, open to everyone, existing subscriptions apply. |
+| `beta` | beta.gfcweather.com | Cloudflare Worker `gfc-beta` (Clerk sign-in, D1 database) | Open beta: prerelease testing of `main`, open to everyone, existing subscriptions apply. |
 | `staging` | staging-gfc.weatherboysuper.com | VPS | Manual rehearsal of any ref before production. |
 | `production app` | app.gfcweather.com | Cloudflare Worker `gfc-production` + VPS API | Forecasting, discussion, monitoring, verification, account, and billing. Runs the `stable/2.x` line. |
 | `marketing` | gfcweather.com and www.gfcweather.com | Cloudflare Worker `gfc-marketing` | Public marketing pages. `www` redirects to the apex. Legacy app paths redirect to `app.gfcweather.com`. |
 
-> Some older docs and code comments still mention `beta-gfc.weatherboysuper.com`. The Cloudflare config (`cloudflare/wrangler.beta.jsonc`) says `beta.gfcweather.com` is current.
+> Some older docs and code comments still mention `beta-gfc.weatherboysuper.com`. The Cloudflare config (`cloudflare/wrangler.beta.clerk-d1.jsonc`) says `beta.gfcweather.com` is current.
 
 The target is chosen at build time with `VITE_BUILD_TARGET`. It is separate from Vite's mode. Beta is an open deployment, not an access gate.
 
@@ -26,9 +26,11 @@ flowchart LR
     prodFe["/var/www/gfc<br/>optional rollback frontend"]
     prodApi["/opt/gfc-analytics<br/>prod API"]
     stgApi["/opt/gfc-staging-analytics<br/>staging API :3008"]
-    betaApi["/opt/gfc-beta-analytics<br/>beta API"]
   end
-  W -->|/api/*| betaApi
+  subgraph D1["Cloudflare D1"]
+    betaDb["gfc-beta database"]
+  end
+  W -->|/api/*| betaDb
   P -->|/api/* and Sentry tunnel| prodApi
   prodFe -. rollback .-> prodApi
 ```
