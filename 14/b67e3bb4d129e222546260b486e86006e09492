@@ -1,0 +1,73 @@
+src/components/Winter/WinterToolbar.tsx
+  s_0931e04204605d::t_e8f883401cac67 1-81
+src/components/Winter/panels/WindowsPanel.tsx
+  s_0931e04204605d::t_c56d5b81630ffb 1-71,73-265
+  s_0931e04204605d::t_4fdc74b0b46854 72
+src/components/Winter/WinterMap.tsx
+  s_0931e04204605d::t_5f3352b8dac58d 84-95
+  s_0931e04204605d::t_a0c7016d87a289 1-7,9-31,33-83,96-318
+  s_0931e04204605d::t_9a3e3b96fcce4a 8,32
+src/pages/WinterPage.tsx
+  s_0931e04204605d::t_fb308ee9add061 3,8,10
+src/components/Winter/WinterDialogs.tsx
+  s_0931e04204605d::t_5d760efc6fc19f 1-254
+src/components/Winter/winterTypes.ts
+  s_0931e04204605d::t_0c91274ab5b4c0 1-80
+src/pages/WinterPage.test.tsx
+  s_0931e04204605d::t_10a8da7289a024 2-3,8-10,13,17
+src/components/Winter/winterModel.ts
+  s_0931e04204605d::t_e270ea11151635 1-625
+src/components/Winter/Winter.css
+  s_0931e04204605d::t_f284e7d28e41c3 1-1910
+src/components/Winter/WinterRail.tsx
+  s_0931e04204605d::t_d645717da54173 1-147
+src/components/Winter/panels/AreasPanel.tsx
+  s_0931e04204605d::t_3e66d712d54593 1-152
+src/components/Winter/WinterCompare.tsx
+  s_0931e04204605d::t_0ab4ad15c2f793 1-121
+src/App.forecastWorkspaceGating.test.tsx
+  s_0931e04204605d::t_fde4702c5dbe45 160-161,170-176
+src/components/Winter/WinterLegend.tsx
+  s_0931e04204605d::t_2336d22a0b28ff 1-33
+src/components/Winter/useWinterForecast.ts
+  s_0931e04204605d::t_c7ab2598ef6733 1-202
+src/components/Winter/panels/FilePanel.tsx
+  s_0931e04204605d::t_12c99d236cc934 1-175
+server/flags.json
+  s_0931e04204605d::t_048cb7cf17437d 21
+src/components/Winter/panels/DiscussionPanel.tsx
+  s_0931e04204605d::t_865c3fdb9f6de5 103
+  s_0931e04204605d::t_b1cee11925d2f5 1-102,104-109
+src/components/Winter/WinterWorkspace.tsx
+  s_0931e04204605d::t_44fcf4e610fe9d 7
+  s_0931e04204605d::t_5de6e227e3e532 2-5,8-22,24-41,43-87,93-307,309-427
+src/components/Winter/panels/LayersPanel.tsx
+  s_0931e04204605d::t_0df7bb71609d6c 1-480
+src/components/Winter/WinterWorkspace.test.tsx
+  s_0931e04204605d::t_5cff4b2f65856e 2-5,8,10,15-45,51-52,56-59,62-73,79-85,87,90-97,100-121,124-161,163-167,169,171-173,175,177-180,182-199,201-210,212-218,223-231
+  s_0931e04204605d::t_90724d7c51692b 60-61
+  s_0931e04204605d::t_4b4942e3c15341 7,219-221
+  s_0931e04204605d::t_77f41e1df653da 86,98
+  s_0931e04204605d::t_e3080663351fb0 46-48
+  s_0931e04204605d::t_9412ed628b2727 222
+  s_0931e04204605d::t_ba3f5f7f4a18ef 122-123,162
+  s_0931e04204605d::t_3e451b3dab98cf 168,170,174,176,181
+  s_0931e04204605d::t_b8caed4b6c3303 211
+  s_0931e04204605d::t_b1b7596da58c04 74-77,200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "14b67e3bb4d129e222546260b486e86006e09492",
+  "prompts": {},
+  "sessions": {
+    "s_0931e04204605d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c079feffe1r2F0HyyYiP0Zn",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
