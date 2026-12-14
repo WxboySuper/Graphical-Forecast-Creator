@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_d45325063e19a6::t_50062d95dba864 56
+e2e/autosave-reopen-regression.spec.ts
+  s_5ff3fe175c0bc6::t_61e0f4acae0f7d 17,20
+  s_d45325063e19a6::t_eb048d5ad4e8b7 118,146
+  s_d45325063e19a6::t_1f46886eb2da0e 1-16,18-19,21-117,119-145,147-148
+src/hooks/useAutoSave.test.tsx
+  s_d45325063e19a6::t_50062d95dba864 18-19,235-295
+src/hooks/useAutoSave.ts
+  s_d45325063e19a6::t_50062d95dba864 14-19,142-146,411-453,552-579
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "53ffc86e1c4b465743c5c310f02f3d60238d3e6b",
+  "prompts": {},
+  "sessions": {
+    "s_5ff3fe175c0bc6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271ff-6af4-7710-b9a3-29a128c1dabb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_d45325063e19a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271f2-4141-7723-bba6-409a8a79a5a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
