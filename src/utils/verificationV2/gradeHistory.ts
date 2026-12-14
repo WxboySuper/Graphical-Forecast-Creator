@@ -30,10 +30,14 @@ export const accountScope = (tier: GradeAccountTier, userId?: string): string | 
   return `user:${userId}`;
 };
 
+/** Returns the storage key for a scope's grade card list. */
 const cardsKey = (scope: string): string => `${CARDS_PREFIX}:${scope}`;
+
+/** Returns the storage key for one card's premium snapshot. */
 const snapshotKey = (scope: string, cardId: string): string =>
   `${SNAPSHOT_PREFIX}:${scope}:${cardId}`;
 
+/** Returns local storage when available, or null when access is blocked. */
 const safeStorage = (): Storage | null => {
   try {
     return typeof window !== 'undefined' ? window.localStorage : null;
