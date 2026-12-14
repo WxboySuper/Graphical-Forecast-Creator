@@ -1,0 +1,24 @@
+cloudflare/site-worker-stateless.mjs
+  s_7db33857f40c12::t_2ed05a08242d18 1-338
+cloudflare/wrangler.production.jsonc
+  s_7db33857f40c12::t_2b8ee62236857b 19-20
+cloudflare/site-worker.mjs
+  s_7db33857f40c12::t_d1fb384ba529c3 16-20
+  s_7db33857f40c12::t_e8dcd3885bf7ce 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "096e29d6d313214f2f4314f07f6e65a8c25c2d90",
+  "prompts": {},
+  "sessions": {
+    "s_7db33857f40c12": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e42c7ffe2SUznLzxXKGZEn",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
