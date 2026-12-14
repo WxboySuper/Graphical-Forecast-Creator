@@ -28,17 +28,20 @@ export const stableTagMatchesVersion = (tag, version) => {
   return packageVersionForStableTag(tag) === version;
 };
 
+/** Parse a padded stable package version into numeric comparison parts. */
 const parseVersion = (version) => {
   const match = String(version ?? '').match(VERSION_PATTERN);
   if (!match || match[4] !== undefined) return null;
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
 };
 
+/** Parse a short or historical padded stable tag into numeric comparison parts. */
 const parseTag = (tag) => {
   const version = packageVersionForStableTag(tag);
   return version ? parseVersion(version) : null;
 };
 
+/** Compare stable version components in ascending semantic-version order. */
 const compare = (left, right) => left.major - right.major || left.minor - right.minor || left.patch - right.patch;
 
 /** Select the highest existing stable tag below a padded target package version. */
