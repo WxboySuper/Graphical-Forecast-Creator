@@ -1,0 +1,20 @@
+src/components/Winter/Winter.css
+  s_9c50be1a1cef29::t_5c3e267d094ef3 451-452,454,456
+  s_9c50be1a1cef29::t_e990844c19cae2 455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c25393010e3c30b259de7ca57b53a4a8514c3098",
+  "prompts": {},
+  "sessions": {
+    "s_9c50be1a1cef29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "956f57fd-0104-4570-a086-e5ff9b9b8db9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
