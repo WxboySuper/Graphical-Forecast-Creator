@@ -1,0 +1,23 @@
+.github/workflows/release-beta.yml
+  s_26770bd0cd1757::t_a172aa0b71c444 467-468,521-525
+docs/agents/release-ops.md
+  s_26770bd0cd1757::t_706d0158a0a61a 123
+scripts/lib/beta-worker-sentry-secret.test.mjs
+  s_26770bd0cd1757::t_399e3bef674957 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d225058cd2b2b604498520beafe00ecb3665be7",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
