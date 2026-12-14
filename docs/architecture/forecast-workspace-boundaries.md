@@ -20,7 +20,7 @@ The planned Forecast routes are:
 | Severe | `/forecast/severe` | available now | core Forecast |
 | Mesoscale | `/forecast/mesoscale` | gated by `mesoscaleWorkspace` (local only); tracked in #919 | Workspace status |
 | Tropical | `/forecast/tropical` | future; tracked in #432 | Workspace status |
-| Winter | `/forecast/winter` | future; tracked in #913 | Workspace status |
+| Winter | `/forecast/winter` | gated by `winterWorkspace` (local only prototype); tracked in #913 | `winterWorkspace` flag |
 | Custom | `/forecast/custom` | gated; `customProducts` on for every target, availability follows implementation; `/custom-products` remains a separate library route | `customProducts` |
 
 `/forecast` is a compatibility entry point for the Severe workspace. The route
@@ -172,6 +172,7 @@ and lifecycle before its discussion UI is integrated:
   and draft lifecycle. Existing custom layers embedded in legacy
   Severe days remain readable while #915 moves the UI.
 - Tropical, Mesoscale, and Winter have no production state contract yet. Their planned `/forecast/*` workspaces remain unregistered while status is future. The separate legacy `/tropical` route and navigation remain gated by `tropicalWorkspace`; Mesoscale and Winter have no legacy gated surface.
+- The Winter prototype page owns its own local state (windows, layers, categories, polygons, timeline, discussion) with on-device autosave and JSON transfer only. It has no backend, no cloud saving, and no production persistence contract while `winterWorkspace` is local only.
 
 The URL is the only persistent active-workspace selector. Temporary controls,
 map interaction state, and open panels stay local to the active workspace. They
@@ -235,7 +236,7 @@ state by default.
 
 ## Exposure and side effects
 
-Workspace status keeps future Mesoscale, Tropical, and Winter pages unregistered. When implementation is ready, a future workspace must be deliberately promoted and a gated workspace must receive an explicit exposure key before route registration. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
+Workspace status keeps future Mesoscale, Tropical, and Winter pages unregistered. When implementation is ready, a future workspace must be deliberately promoted and a gated workspace must receive an explicit exposure key before route registration. Winter follows that path: its route registers only where `winterWorkspace` is on, and the flag carries a local value only, so release targets keep the unavailable page. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
 
 No future workspace page, provider client, map layer, or repository may be
 imported at module scope from the always-on application shell. Route loaders and
