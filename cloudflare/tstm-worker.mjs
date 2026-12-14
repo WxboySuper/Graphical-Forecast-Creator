@@ -49,17 +49,6 @@ const isExpired = (data, now) => {
   return now > effectiveEnd + EXPIRATION_HOURS * 3600_000;
 };
 
-/**
- * Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported as a state.
- * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
- */
-const readStored = async (bucket, day) => {
-  const loaded = await loadObjectText(bucket, day);
-  if (loaded.state !== 'text') return loaded;
-  const data = parseJson(loaded.text);
-  return data !== undefined && isStoredObject(data, day) ? { state: 'hit', data } : { state: 'corrupt' };
-};
-
 /** Fetches the object's text from R2, reporting a miss, an oversize object, or a failing read. */
 const loadObjectText = async (bucket, day) => {
   try {
@@ -79,6 +68,17 @@ const parseJson = (text) => {
   } catch {
     return undefined;
   }
+};
+
+/**
+ * Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported as a state.
+ * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
+ */
+const readStored = async (bucket, day) => {
+  const loaded = await loadObjectText(bucket, day);
+  if (loaded.state !== 'text') return loaded;
+  const data = parseJson(loaded.text);
+  return data !== undefined && isStoredObject(data, day) ? { state: 'hit', data } : { state: 'corrupt' };
 };
 
 const handleLatest = async (url, bucket, now) => {
