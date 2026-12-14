@@ -30,7 +30,7 @@ const bucketWith = (objects = {}, { size } = {}) => {
   const reads = [];
   return {
     reads,
-    get: async (key) => {
+    get: (key) => {
       reads.push(key);
       if (!(key in objects)) return null;
       const body = typeof objects[key] === 'string' ? objects[key] : JSON.stringify(objects[key]);
