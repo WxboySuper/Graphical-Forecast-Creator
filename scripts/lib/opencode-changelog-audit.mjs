@@ -22,6 +22,19 @@ export const validateChangelogAuditTarget = (targetRef, headSha) => {
   return { targetRef, headSha };
 };
 
+const isBetaTag = (tag) => Boolean(tag[4]);
+
+/** A flat line (stable/2.x) has no minor to match; a three-part line (stable/1.7.x) does. */
+const minorMatches = (lineMinor, tagMinor) => lineMinor === undefined || lineMinor === tagMinor;
+
+/** Check whether a padded stable tag version belongs to the selected stable line. */
+const isStableTagForTarget = (tag, targetRef) => {
+  const line = /^stable\/(\d+)(?:\.(\d+))?\.x$/.exec(targetRef);
+  if (!line) return false;
+  return tag[0] === Number(line[1]) && minorMatches(line[2] === undefined ? undefined : Number(line[2]), tag[1]);
+};
+
+/** Allow only a beta tag for main or a stable tag from the exact selected stable line. */
 const isManualBaselineForTarget = (baselineRef, targetRef) => {
   if (COMMIT_SHA_PATTERN.test(baselineRef)) return true;
   const betaTag = /^v(\d+)\.(\d+)\.(\d+)(-beta\.\d+)$/i.exec(baselineRef);
@@ -31,17 +44,7 @@ const isManualBaselineForTarget = (baselineRef, targetRef) => {
   return version !== null && isStableTagForTarget(version.split('.').map(Number), targetRef);
 };
 
-const isBetaTag = (tag) => Boolean(tag[4]);
-
-/** A flat line (stable/2.x) has no minor to match; a three-part line (stable/1.7.x) does. */
-const minorMatches = (lineMinor, tagMinor) => lineMinor === undefined || lineMinor === tagMinor;
-
-const isStableTagForTarget = (tag, targetRef) => {
-  const line = /^stable\/(\d+)(?:\.(\d+))?\.x$/.exec(targetRef);
-  if (!line) return false;
-  return tag[0] === Number(line[1]) && minorMatches(line[2] === undefined ? undefined : Number(line[2]), tag[1]);
-};
-
+/** Validate that an operator-provided baseline is a supported ref for this release line. */
 const validateManualBaselineRef = (baselineRef, targetRef) => {
   if (typeof baselineRef !== 'string' || !BASELINE_REF_PATTERN.test(baselineRef)) {
     throw new Error('Manual changelog audit baseline must be a full commit SHA or version tag.');

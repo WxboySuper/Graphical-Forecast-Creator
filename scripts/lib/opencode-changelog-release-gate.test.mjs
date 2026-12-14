@@ -44,6 +44,7 @@ test('stable release requires a clean final audit; beta does not run one', () =>
   assert.match(stableWf, /stableReleaseTagForVersion/);
   assert.match(stableWf, /refs\/tags\/\$\{PADDED_TAG\}/);
   assert.match(stableWf, /selectPreviousStableTag/);
+  assert.match(stableWf, /PREPARED_VERSION=\$\(awk[\s\S]*?selectPreviousStableTag\(\{ version: process\.argv\[1\]/);
   assert.doesNotMatch(stableWf, /confirmation:|RELEASE-STABLE|inputs\.ref/);
   const beta = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(beta, /final_changelog_audit|changelog_gate|opencode-changelog-audit/);

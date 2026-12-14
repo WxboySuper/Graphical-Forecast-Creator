@@ -154,6 +154,8 @@ jobs:
           MODE_ARGS=()
           if [ "$DRY_RUN" = true ]; then MODE_ARGS+=(--dry-run); fi
           node scripts/prepare-stable-release.mjs "${TAG_ARGS[@]}" "${MODE_ARGS[@]}"
+          PREPARED_VERSION=$(awk -F= '$1 == "version" {value=$2} END {print value}' "$GITHUB_OUTPUT")
+          if [ -z "$PREPARED_VERSION" ]; then echo "::error::Stable release preparation did not report a target version." >&2; exit 1; fi
           PREVIOUS_TAG="$REQUESTED_PREVIOUS_TAG"
           if [ -z "$PREVIOUS_TAG" ]; then
             # Only tags of this line's major: the first release of a major has none, and the release script then detects its own.
@@ -162,7 +164,7 @@ jobs:
               import { selectPreviousStableTag } from "./scripts/lib/stable-release-tag.mjs";
               const tags = readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean);
               console.log(selectPreviousStableTag({ version: process.argv[1], tags, majorOnly: true }) ?? "");
-            ' "$TARGET_VERSION")
+            ' "$PREPARED_VERSION")
           fi
           echo "Resolved line: $RELEASE_REF"
           echo "Current version: $CURRENT"
