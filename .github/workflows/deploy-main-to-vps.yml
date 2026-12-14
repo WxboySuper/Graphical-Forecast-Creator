@@ -108,7 +108,11 @@ jobs:
           RAW=$(node scripts/read-package-version.mjs)
           if [[ "$SOURCE_REF" == v* ]] || [ -n "$RELEASE_TAG" ]; then
             TAG="${RELEASE_TAG:-$SOURCE_REF}"
+          if [ -f scripts/lib/stable-release-tag.mjs ]; then
             node --input-type=module -e "import {stableTagMatchesVersion} from './scripts/lib/stable-release-tag.mjs'; if (!stableTagMatchesVersion(process.argv[1], process.argv[2])) { console.error('Release tag does not match package.json version.'); process.exit(1); }" "$TAG" "$RAW"
+          else
+            test "v${RAW}" = "$TAG" || { echo "Release tag does not match package.json version."; exit 1; }
+          fi
           fi
           if printf '%s' "$RAW" | grep -q '-beta'; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
           echo "raw=$RAW" >> "$GITHUB_OUTPUT"

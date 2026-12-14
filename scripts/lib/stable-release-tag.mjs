@@ -28,20 +28,6 @@ export const stableTagMatchesVersion = (tag, version) => {
   return packageVersionForStableTag(tag) === version;
 };
 
-/** Return stable tags for a major or minor production line, newest semantic version first. */
-export const stableTagsForLine = ({ line, tags }) => {
-  const match = String(line ?? '').match(/^(\d+)(?:\.(\d+))?$/);
-  if (!match) return [];
-  const major = Number(match[1]);
-  const minor = match[2] === undefined ? null : Number(match[2]);
-  return tags
-    .map((tag) => ({ tag, version: parseTag(tag) }))
-    .filter(({ version }) => version && version.major === major
-      && (minor === null ? version.patch === 0 : version.minor === minor))
-    .sort((left, right) => compare(right.version, left.version) || left.tag.localeCompare(right.tag))
-    .map(({ tag }) => tag);
-};
-
 /** Parse a padded stable package version into numeric comparison parts. */
 const parseVersion = (version) => {
   const match = String(version ?? '').match(VERSION_PATTERN);
@@ -57,6 +43,23 @@ const parseTag = (tag) => {
 
 /** Compare stable version components in ascending semantic-version order. */
 const compare = (left, right) => left.major - right.major || left.minor - right.minor || left.patch - right.patch;
+
+/** Build a tag matcher for a major line or a nested minor line. */
+const stableTagLinePattern = (line) => {
+  const match = String(line ?? '').match(/^(\d+)(?:\.(\d+))?$/);
+  if (!match) return null;
+  const [, major, minor] = match;
+  return minor === undefined
+    ? new RegExp(`^v${major}(?:\\.[1-9]\\d*(?:\\.0)?|\\.0\\.0)?$`)
+    : new RegExp(`^v${major}\\.${minor}(?:\\.\\d+)?$`);
+};
+
+/** Select stable tags belonging to a release line, preserving the caller's newest-first ordering. */
+export const stableTagsForLine = ({ line, tags }) => {
+  const pattern = stableTagLinePattern(line);
+  if (!pattern) return [];
+  return tags.filter((tag) => pattern.test(tag));
+};
 
 /** Select the highest existing stable tag below a padded target package version. */
 export const selectPreviousStableTag = ({ version, tags, majorOnly = false }) => {

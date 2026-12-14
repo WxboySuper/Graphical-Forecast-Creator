@@ -35,8 +35,8 @@ test('selects the previous stable tag numerically across short and padded histor
 });
 
 test('selects short and historical padded tags for the matching audit line', () => {
-  const tags = ['v3.0', 'v2.4.0', 'v2.4', 'v2.3.0', 'v2.4.1', 'v2.0.0', 'v2.4.0-beta.1'];
-  assert.deepEqual(stableTagsForLine({ line: '2', tags }), ['v2.4', 'v2.4.0', 'v2.3.0', 'v2.0.0']);
-  assert.deepEqual(stableTagsForLine({ line: '2.4', tags }), ['v2.4.1', 'v2.4', 'v2.4.0']);
+  const tags = ['v3.0', 'v2.4.1', 'v2.4.0', 'v2.4', 'v2.3.0', 'v2.0.0', 'v2.4.0-beta.1'];
+  assert.deepEqual(stableTagsForLine({ line: '2', tags }), ['v2.4.0', 'v2.4', 'v2.3.0', 'v2.0.0']);
+  assert.deepEqual(stableTagsForLine({ line: '2.4', tags }), ['v2.4.1', 'v2.4.0', 'v2.4']);
   assert.deepEqual(stableTagsForLine({ line: '2.x', tags }), []);
 });

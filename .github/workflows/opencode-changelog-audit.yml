@@ -145,7 +145,7 @@ jobs:
             if (!baselineSha) {
               const tags = targetRef === 'main'
                 ? git(['tag', '--merged', headSha, '--list', 'v*-beta.*', '--sort=-version:refname']).split(/\r?\n/).filter((tag) => /^v\d+\.\d+\.\d+-beta\.\d+$/.test(tag))
-                : stableTagsForLine({ line, tags: git(['tag', '--merged', headSha, '--list']).split(/\r?\n/).filter(Boolean) })
+                : stableTagsForLine({ line, tags: git(['tag', '--merged', headSha, '--list', '--sort=-version:refname']).split(/\r?\n/).filter(Boolean) })
               const releaseTag = process.env.RELEASE_TAG
               if (releaseTag) {
                 const index = tags.indexOf(releaseTag)
