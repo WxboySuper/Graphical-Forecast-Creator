@@ -17,6 +17,7 @@ export const isBetaSessionInitializing = (error: unknown): boolean => {
 
 /** True only for a beta build, which always uses Clerk and D1. */
 export const betaClerkPublishableKey = typeof __GFC_CLERK_PUBLISHABLE_KEY__ === 'undefined' ? '' : __GFC_CLERK_PUBLISHABLE_KEY__;
+/** True when this build runs on the beta Clerk+D1 backend. */
 export const isBetaClerkD1Mode = (): boolean => Boolean(
   typeof __GFC_BETA_CLERK_D1__ !== 'undefined' && __GFC_BETA_CLERK_D1__ && betaClerkPublishableKey,
 );

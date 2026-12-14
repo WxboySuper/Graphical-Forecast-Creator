@@ -27,8 +27,8 @@ const createEnv = (db = new D1Mock(), snapshot = null) => ({
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
   CLERK_SECRET_KEY: 'sk_test_worker',
-  ASSETS: { fetch: async () => new Response('assets') },
-  FIRESTORE_SNAPSHOT: { get: async () => snapshot ? ({ json: async () => snapshot }) : null },
+  ASSETS: { fetch: () => new Response('assets') },
+  FIRESTORE_SNAPSHOT: { get: () => snapshot ? ({ json: () => snapshot }) : null },
 });
 
 const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {

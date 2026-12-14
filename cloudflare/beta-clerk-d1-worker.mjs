@@ -1130,6 +1130,7 @@ function requestTimeoutError(error) {
   return timedOut ? json({ error: 'The beta API request timed out while contacting a billing provider.' }, 504) : null;
 }
 
+/** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url) {
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
   try { return await handleApi(request, env); }
