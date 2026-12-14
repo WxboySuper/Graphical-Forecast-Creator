@@ -97,8 +97,8 @@ For an urgent production fix:
 1. Create a `hotfix/*` branch from the current `stable/X.x` line.
 2. Open a reviewed PR into that stable branch.
 3. Add the fix to the current stable-line hotfix changelog lane.
-4. Run **Deploy Staging** with the hotfix commit SHA.
-5. After staging verification, merge the hotfix PR.
+4. Merge the hotfix PR after the required checks pass.
+5. Run **Deploy Staging** against the merged `stable/N.x` head and verify the deployed version/API smoke checks. Use this run ID for the readiness check and stable release.
 6. In Actions, open **Release | Stable**, choose **Run workflow**, and select the stable line. After the final changelog audit succeeds, publication triggers Deploy | Production; its preflight checks and builds run before the `production-promote` approval request.
 
 The hotfix release uses the curated hotfix entry first, followed by the merged-PR traceability notes. Publishing it activates production deployment.

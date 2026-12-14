@@ -50,9 +50,9 @@ test('staging evidence is emitted only after candidate tests and the deployed sm
   const e2e = workflow.indexOf('pnpm run test:e2e');
   const deploy = workflow.indexOf('- name: Deploy staging release');
   const smoke = workflow.indexOf('- name: Smoke test deployed staging candidate');
-  const evidence = workflow.indexOf('- name: Write staging candidate evidence');
+  const evidenceStepIndex = workflow.indexOf('- name: Write staging candidate evidence');
   const upload = workflow.indexOf('- name: Upload stable candidate evidence');
-  assert.ok(e2e >= 0 && e2e < deploy && deploy < smoke && smoke < evidence && evidence < upload);
+  assert.ok(e2e >= 0 && e2e < deploy && deploy < smoke && smoke < evidenceStepIndex && evidenceStepIndex < upload);
 });
 
 test('release requires the same staged SHA through the final audit and keeps readiness read-only', () => {

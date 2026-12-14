@@ -9,6 +9,7 @@ const evidencePath = process.env.STAGING_EVIDENCE_PATH ?? 'staging-evidence/cand
 
 if (!repository || !line || !stagingRunId) throw new Error('GITHUB_REPOSITORY, STABLE_LINE, and STAGING_RUN_ID are required.');
 
+/** Read and parse a GitHub API endpoint through the authenticated gh CLI. */
 const ghApi = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }));
 const run = ghApi(`repos/${repository}/actions/runs/${encodeURIComponent(stagingRunId)}`);
 const repo = ghApi(`repos/${repository}`);
