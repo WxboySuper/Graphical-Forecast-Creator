@@ -1,0 +1,29 @@
+src/components/Winter/WinterTimelinePanel.tsx
+  s_770cac498a4d2c::t_ee0ed8b8e37ca0 18-22,37-78
+  s_770cac498a4d2c::t_d3ba2a287fdadf 95
+  s_db4f9c9751b069::t_4b302875992d7b 79-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5102afe358fae005351a92824f6a36964d408a7f",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
