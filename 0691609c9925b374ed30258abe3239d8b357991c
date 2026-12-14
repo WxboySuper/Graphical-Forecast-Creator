@@ -1,0 +1,22 @@
+docs/agents/release-ops.md
+  h_47d0a2826d5f8b 65
+docs/operations/release-workflow.md
+  h_47d0a2826d5f8b 100-101
+scripts/lib/stable-release-readiness.mjs
+  h_47d0a2826d5f8b 14-24,34-35,38-41,51-54
+scripts/lib/stable-release-readiness.test.mjs
+  h_47d0a2826d5f8b 53,55
+scripts/verify-stable-release-readiness.mjs
+  h_47d0a2826d5f8b 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0691609c9925b374ed30258abe3239d8b357991c",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

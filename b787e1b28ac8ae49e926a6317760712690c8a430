@@ -1,0 +1,21 @@
+.github/workflows/deploy-staging.yml
+  s_26770bd0cd1757::t_f892d19d606449 16,25,75-84,97-124,235-258
+.github/workflows/stable-release-readiness.yml
+  s_26770bd0cd1757::t_210ad2ffd3a007 1-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b787e1b28ac8ae49e926a6317760712690c8a430",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
