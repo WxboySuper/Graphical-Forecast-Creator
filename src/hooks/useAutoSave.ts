@@ -12,16 +12,12 @@ import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
-<<<<<<< HEAD
-=======
 const AUTO_SAVE_CLEARED_EVENT = 'gfc:autosave-cleared';
 
 interface AutoSaveClearedDetail {
   userId?: string | null;
   workspaceId: ForecastWorkspaceId;
 }
-const LOCAL_STORAGE_KEY = 'forecastData';
->>>>>>> dc95f9da (Merge pull request #2030 from WxboySuper/fix/autosave-quick-exit-main)
 
 /** Storage keys whose saved draft is already back in the editor. */
 const restoredScopes = new Set<string>();
@@ -124,20 +120,6 @@ const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflow
   }
 };
 
-/** Returns the autosave key for an account scope, or the workspace key anonymously. */
-<<<<<<< HEAD
-=======
-const getWorkspaceAutoSaveBaseKey = (workspaceId: ForecastWorkspaceId): string =>
-  workspaceId === DEFAULT_FORECAST_WORKSPACE ? LOCAL_STORAGE_KEY : `${LOCAL_STORAGE_KEY}:${workspaceId}`;
-
-export const getAutoSaveStorageKey = (
-  userId?: string | null,
-  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
-): string => {
-  const baseKey = getWorkspaceAutoSaveBaseKey(workspaceId);
-  return userId ? getScopedStorageKey(baseKey, getStorageScope(userId)) : baseKey;
-};
-
 /**
  * Records that the editor holds this scope's restored draft. Until then it may still be blank, and
  * flushing it on exit would replace the draft.
@@ -149,7 +131,6 @@ export const markAutoSaveRestored = (
   restoredScopes.add(getAutoSaveStorageKey(userId, workspaceId));
 };
 
->>>>>>> dc95f9da (Merge pull request #2030 from WxboySuper/fix/autosave-quick-exit-main)
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
 export const clearAutoSave = (
   userId?: string | null,
