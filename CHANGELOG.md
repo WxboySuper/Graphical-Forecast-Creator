@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.
 - **Premium promo codes on beta checkout:** Checkout now has a promotion code field on the new sign-in backend, so codes such as YEAR25 can be applied.
 - **Verification tabs and days:** Verification's Load Data and Analysis switcher now works as tabs for screen readers and arrow keys, the outlook type buttons announce which one is selected, and the selected forecast day stays highlighted and is announced after you pick it.
 - **Toast keyboard focus:** Keyboard focus returns to its previous control when a focused notification is removed to make room for a new one instead of being lost.
@@ -40,6 +41,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.
+
 - **Mesoscale area styling:** Choose how each Mesoscale area looks. Pick the fill (none, hatch, or solid), its color and strength, and the outline color, width, and style (solid, dashed, dotted, or dash-dot) from colorblind-friendly swatches or any custom color. The legend and area list follow your choices, and **Reset to hazard default** returns an area to the color its hazard gives it. Areas you do not change look exactly as before.
 - **Beta Clerk and D1 migration:** Add a beta-only Clerk sign-in and Cloudflare D1 API path, with verified-email Firestore account migration and a retained R2 snapshot source. Firebase remains the beta release default until the migration is explicitly selected; production is unchanged.
 
@@ -56,6 +59,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Outlook land-mask trim:** Dropping degenerate sliver rings after land-mask clip no longer fails coastal outlook edits with invalid polygon errors.
 - **Usage statistics:** Count the first outlook shape in each cycle, JPEG map exports, and Mesoscale workspace opens when optional statistics are enabled.
 - **Monitor alerts:** Monitor again loads active weather alerts instead of failing the refresh.
+- **Monitor alert refresh:** Replacing the loading status after a refresh no longer crashes if browser translation has wrapped its text.
 - **Mesoscale session:** Opening the Mesoscale page restores the saved areas and discussion and keeps saving edits on this device.
 
 <!-- Production fixes for the stable v2.x line go here. -->
