@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_3deca9e14f785f::t_293f34cb84be72 12
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_6bd0353f18902a 825-827
+  s_3deca9e14f785f::t_f00ef2e8ceb382 841-869
+  s_3deca9e14f785f::t_0afc06060b707b 812
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_0523ecad41be3e 901-907
+docs/research/beta-clerk-auth-migration.md
+  s_3deca9e14f785f::t_9593de2937c3c9 65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "acfacc6d840e88f1405263ed78496c90dd9e9d97",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
