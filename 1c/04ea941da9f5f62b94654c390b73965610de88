@@ -1,0 +1,21 @@
+src/instrument.test.ts
+  s_fbe5e0717f52e3::t_4474caeefc2ea2 173,425-467
+src/instrument.ts
+  s_fbe5e0717f52e3::t_0871df7bc67e40 32,87-99,149-153,184-200,236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1c04ea941da9f5f62b94654c390b73965610de88",
+  "prompts": {},
+  "sessions": {
+    "s_fbe5e0717f52e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8936d872-2d49-409e-9ce6-045dff1de1f8",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
