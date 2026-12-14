@@ -11,18 +11,21 @@ Safety rules:
 - Nothing is written until the generated result is complete and inside the caps. A failed,
   partial or empty run therefore leaves the last good object in place.
 - The publisher never deletes. Stable keys are overwritten in place.
-- An identical run is not rewritten, and an older run never replaces a newer stored run.
+- An identical run and period is not rewritten. An older run never replaces a newer stored run.
+  The same run may be upgraded from a fallback period (4hr or 1hr) to full, but never downgraded.
 - The caps are constants, not settings, so a bad generator result cannot grow storage.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -36,6 +39,7 @@ PERIOD = "full"
 BUFFER_HOURS = 2
 REFS_CYCLE_HOURS = 6
 GENERATOR_TIMEOUT_SECONDS = 600
+STDERR_TAIL_BYTES = 4000
 
 KEY_PREFIX = "tstm/v1/"
 # Hard caps. One object per day is written, so the prefix holds at most two live objects. The object
@@ -44,6 +48,8 @@ KEY_PREFIX = "tstm/v1/"
 MAX_OBJECT_BYTES = 1024 * 1024
 MAX_FEATURES = 2000
 MAX_PREFIX_OBJECTS = 8
+# The generator prints one JSON object. Output past this is a fault, and the child is stopped.
+MAX_GENERATOR_STDOUT_BYTES = 4 * MAX_OBJECT_BYTES
 
 RUN_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 MISSING_OBJECT_CODES = {"404", "NoSuchKey", "NotFound"}
@@ -63,10 +69,17 @@ class Candidate:
     run: str
 
 
+@dataclass(frozen=True)
+class GeneratorOutput:
+    returncode: int
+    stdout: bytes
+    stderr_tail: str
+
+
 class ObjectStore(Protocol):
-    def stored_run(self, key: str) -> str | None: ...
+    def stored_state(self, key: str) -> tuple[str, str | None] | None: ...
     def list_keys(self, prefix: str, limit: int) -> list[str]: ...
-    def put_json(self, key: str, body: bytes, run: str) -> None: ...
+    def put_json(self, key: str, body: bytes, run: str, period: str) -> None: ...
 
 
 def format_run(moment: datetime) -> str:
@@ -107,6 +120,14 @@ def is_run_complete(result: Any) -> bool:
     return not (isinstance(completeness, dict) and completeness.get("complete") is False)
 
 
+def source_period(result: dict[str, Any]) -> str:
+    """The SPC period the generator actually used (full, 4hr or 1hr), or 'unknown' when it does not say."""
+    sources = result.get("sources")
+    calibrated = sources.get("calibratedThunder") if isinstance(sources, dict) else None
+    period = calibrated.get("period") if isinstance(calibrated, dict) else None
+    return period if isinstance(period, str) and period else "unknown"
+
+
 def validate_result(result: dict[str, Any]) -> None:
     run = result.get("run")
     if not isinstance(run, str) or not RUN_PATTERN.match(run):
@@ -145,29 +166,82 @@ def encode_object(obj: dict[str, Any]) -> bytes:
     return body
 
 
-def check_prefix_cap(store: ObjectStore) -> None:
-    """Refuses to write when the prefix already holds more objects than the cap allows."""
+def check_prefix_cap(store: ObjectStore, key: str) -> None:
+    """Refuses a write that would leave the prefix above the cap. Overwriting an existing key does not add one."""
     keys = store.list_keys(KEY_PREFIX, MAX_PREFIX_OBJECTS + 1)
-    if len(keys) > MAX_PREFIX_OBJECTS:
-        raise CapError(f"prefix {KEY_PREFIX} holds more than {MAX_PREFIX_OBJECTS} objects")
+    projected = len(keys) + (0 if key in keys else 1)
+    if projected > MAX_PREFIX_OBJECTS:
+        raise CapError(f"writing {key} would leave {KEY_PREFIX} with {projected} objects (cap {MAX_PREFIX_OBJECTS})")
 
 
-def run_generator(payload: dict[str, Any], runner: Callable[..., Any] = subprocess.run) -> dict[str, Any]:
-    """Runs generate_tstm.py the way the VPS server does: payload on stdin, JSON on stdout."""
-    proc = runner(
-        [sys.executable, str(GENERATOR), "--ingestion-mode"],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        timeout=GENERATOR_TIMEOUT_SECONDS,
-        check=False,
-    )
-    if proc.returncode != 0:
-        tail = (proc.stderr or "").strip()[-400:]
-        raise GeneratorError(f"generator exited {proc.returncode}: {tail}")
+def _drain_stdout(stream: Any, proc: subprocess.Popen, state: dict[str, Any]) -> None:
+    """Reads the child's stdout to the end. Past the limit it stops the child and keeps no more bytes."""
+    data = bytearray()
+    for chunk in iter(lambda: stream.read(65536), b""):
+        if state["overflow"]:
+            continue
+        data.extend(chunk)
+        if len(data) > MAX_GENERATOR_STDOUT_BYTES:
+            state["overflow"] = True
+            data = bytearray()
+            proc.kill()
+    state["stdout"] = bytes(data)
+
+
+def _drain_stderr(stream: Any, state: dict[str, Any]) -> None:
+    """Keeps only the last STDERR_TAIL_BYTES of the child's stderr, so a chatty child cannot grow memory."""
+    tail = b""
+    for chunk in iter(lambda: stream.read(4096), b""):
+        tail = (tail + chunk)[-STDERR_TAIL_BYTES:]
+    state["tail"] = tail
+
+
+def capture_generator(args: list[str], payload: str, timeout: float) -> GeneratorOutput:
+    """Runs the generator with bounded output. Both pipes are drained on threads so the timeout always applies."""
+    proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    out: dict[str, Any] = {"overflow": False, "stdout": b""}
+    err: dict[str, Any] = {"tail": b""}
+    readers = [
+        threading.Thread(target=_drain_stdout, args=(proc.stdout, proc, out), daemon=True),
+        threading.Thread(target=_drain_stderr, args=(proc.stderr, err), daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
     try:
-        result = json.loads(proc.stdout)
-    except (json.JSONDecodeError, TypeError) as exc:
+        with contextlib.suppress(BrokenPipeError):  # The child may exit before reading its input.
+            proc.stdin.write(payload.encode("utf-8"))
+        with contextlib.suppress(BrokenPipeError):
+            proc.stdin.close()
+        returncode = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        proc.kill()
+        proc.wait()
+        raise GeneratorError("generator timed out") from exc
+    finally:
+        for reader in readers:
+            reader.join(timeout=10)
+        proc.stdout.close()
+        proc.stderr.close()
+    if out["overflow"]:
+        raise GeneratorError(f"generator output exceeds {MAX_GENERATOR_STDOUT_BYTES} bytes")
+    return GeneratorOutput(returncode, out["stdout"], err["tail"].decode("utf-8", "replace"))
+
+
+def run_generator(
+    payload: dict[str, Any],
+    runner: Callable[[list[str], str, float], GeneratorOutput] = capture_generator,
+) -> dict[str, Any]:
+    """Runs generate_tstm.py the way the VPS server does: payload on stdin, one JSON object on stdout."""
+    output = runner(
+        [sys.executable, str(GENERATOR), "--ingestion-mode"],
+        json.dumps(payload),
+        GENERATOR_TIMEOUT_SECONDS,
+    )
+    if output.returncode != 0:
+        raise GeneratorError(f"generator exited {output.returncode}: {output.stderr_tail[-400:].strip()}")
+    try:
+        result = json.loads(output.stdout.decode("utf-8"))
+    except ValueError as exc:  # JSONDecodeError and UnicodeDecodeError both derive from ValueError.
         raise GeneratorError("generator output is not JSON") from exc
     if not isinstance(result, dict):
         raise GeneratorError("generator output is not a JSON object")
@@ -179,7 +253,7 @@ def publish_day(
     *,
     now: datetime,
     store: ObjectStore | None,
-    runner: Callable[..., Any] = subprocess.run,
+    runner: Callable[[list[str], str, float], GeneratorOutput] = capture_generator,
 ) -> str:
     """Generates and, when it is new and safe, writes one day. Returns the outcome label."""
     result = run_generator(
@@ -189,26 +263,30 @@ def publish_day(
     if not is_run_complete(result):
         return "not_ready"
     validate_result(result)
+    run = result["run"]
+    period = source_period(result)
     body = encode_object(build_object(result, candidate.day, now))
     if store is None:
         return "dry_run"
 
     key = object_key(candidate.day)
-    stored = store.stored_run(key)
-    run = result["run"]
-    if stored == run:
-        return "unchanged"
-    if stored is not None and run < stored:
-        return "older"
-    check_prefix_cap(store)
-    store.put_json(key, body, run)
+    state = store.stored_state(key)
+    if state is not None:
+        stored_run, stored_period = state
+        if run < stored_run:
+            return "older"
+        upgrades = period == PERIOD and stored_period != PERIOD
+        if run == stored_run and not upgrades:
+            return "unchanged"
+    check_prefix_cap(store, key)
+    store.put_json(key, body, run, period)
     return "written"
 
 
 def publish(
     now: datetime,
     store: ObjectStore | None,
-    runner: Callable[..., Any] = subprocess.run,
+    runner: Callable[[list[str], str, float], GeneratorOutput] = capture_generator,
     log: Callable[[str], None] = print,
 ) -> int:
     """Publishes every supported day. Returns 1 when any day failed, so the workflow run shows as failed."""
@@ -230,26 +308,30 @@ class R2Store:
         self.client = client
         self.bucket = bucket
 
-    def stored_run(self, key: str) -> str | None:
+    def stored_state(self, key: str) -> tuple[str, str | None] | None:
         try:
             head = self.client.head_object(Bucket=self.bucket, Key=key)
         except Exception as exc:
             if _error_code(exc) in MISSING_OBJECT_CODES:
                 return None
             raise
-        return (head.get("Metadata") or {}).get("run")
+        metadata = head.get("Metadata") or {}
+        run = metadata.get("run")
+        if not run:
+            return None
+        return run, metadata.get("period")
 
     def list_keys(self, prefix: str, limit: int) -> list[str]:
         response = self.client.list_objects_v2(Bucket=self.bucket, Prefix=prefix, MaxKeys=limit)
         return [item["Key"] for item in response.get("Contents", [])]
 
-    def put_json(self, key: str, body: bytes, run: str) -> None:
+    def put_json(self, key: str, body: bytes, run: str, period: str) -> None:
         self.client.put_object(
             Bucket=self.bucket,
             Key=key,
             Body=body,
             ContentType="application/json",
-            Metadata={"run": run},
+            Metadata={"run": run, "period": period},
         )
 
 

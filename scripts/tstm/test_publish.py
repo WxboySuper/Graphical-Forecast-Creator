@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import unittest
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from unittest import mock
 
 import publish
 
 NOW = datetime(2026, 6, 15, 15, 0, tzinfo=timezone.utc)
+KEY1 = "tstm/v1/day1/full.json"
+KEY2 = "tstm/v1/day2/full.json"
 
 
-def complete_result(run: str = "2026-06-15T12:00:00Z", features: int = 1) -> dict:
+def complete_result(run: str = "2026-06-15T12:00:00Z", features: int = 1, period: str = "full") -> dict:
     return {
         "run": run,
         "features": [{"type": "Feature", "properties": {"n": i}, "geometry": None} for i in range(features)],
@@ -23,46 +25,50 @@ def complete_result(run: str = "2026-06-15T12:00:00Z", features: int = 1) -> dic
         "forecastHours": [0, 12],
         "warnings": [],
         "thresholds": {"calibratedThunderCoreProbability": 0.30},
-        "sources": {"refs": "spc_post"},
+        "sources": {"calibratedThunder": {"period": period, "run": run}},
         "generatedAt": "2026-06-15T14:30:00Z",
         "domain": "conus",
     }
 
 
 def runner_returning(result: dict | None = None, *, returncode: int = 0, stdout: str | None = None):
-    """A subprocess stand-in that answers the generator with a fixed payload."""
+    """A generator stand-in: answers with a fixed payload and records each stdin payload it received."""
     calls: list[str] = []
 
-    def run(args, **kwargs):
-        calls.append(kwargs["input"])
+    def run(args, payload, timeout):
+        calls.append(payload)
         body = stdout if stdout is not None else json.dumps(result)
-        return SimpleNamespace(returncode=returncode, stdout=body, stderr="boom" if returncode else "")
+        return publish.GeneratorOutput(returncode, body.encode("utf-8"), "boom" if returncode else "")
 
     run.calls = calls
     return run
 
 
 class FakeStore:
-    """Records every R2 call. It deliberately has no delete method: publishing must never delete."""
+    """Records every R2 call. It deliberately has no delete method: publishing must never delete.
 
-    def __init__(self, stored: dict[str, str] | None = None, prefix_keys: list[str] | None = None):
-        self.stored = dict(stored or {})
+    `stored` maps a key to (run, period). A bare run string means a full-period object.
+    """
+
+    def __init__(self, stored: dict | None = None, prefix_keys: list[str] | None = None):
+        self.stored: dict[str, tuple[str, str | None]] = {}
+        for key, value in (stored or {}).items():
+            self.stored[key] = value if isinstance(value, tuple) else (value, "full")
         self.prefix_keys = prefix_keys
-        self.puts: list[tuple[str, bytes, str]] = []
+        self.puts: list[tuple[str, bytes, str, str]] = []
         self.lists = 0
 
-    def stored_run(self, key):
+    def stored_state(self, key):
         return self.stored.get(key)
 
     def list_keys(self, prefix, limit):
         self.lists += 1
-        if self.prefix_keys is not None:
-            return self.prefix_keys[:limit]
-        return [key for key in self.stored][:limit]
+        keys = self.prefix_keys if self.prefix_keys is not None else list(self.stored)
+        return keys[:limit]
 
-    def put_json(self, key, body, run):
-        self.puts.append((key, body, run))
-        self.stored[key] = run
+    def put_json(self, key, body, run, period):
+        self.puts.append((key, body, run, period))
+        self.stored[key] = (run, period)
 
 
 class CandidateRunTests(unittest.TestCase):
@@ -88,16 +94,16 @@ class CandidateRunTests(unittest.TestCase):
 
 
 class PublishTests(unittest.TestCase):
-    def test_writes_a_complete_result_to_a_stable_key_with_the_run_as_metadata(self):
+    def test_writes_a_complete_result_to_a_stable_key_with_run_and_period_as_metadata(self):
         store = FakeStore()
         runner = runner_returning(complete_result())
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner)
 
         self.assertEqual(outcome, "written")
         self.assertEqual(len(store.puts), 1)
-        key, body, run = store.puts[0]
-        self.assertEqual(key, "tstm/v1/day1/full.json")
-        self.assertEqual(run, "2026-06-15T12:00:00Z")
+        key, body, run, period = store.puts[0]
+        self.assertEqual(key, KEY1)
+        self.assertEqual((run, period), ("2026-06-15T12:00:00Z", "full"))
         obj = json.loads(body)
         self.assertEqual(obj["run"], run)
         self.assertEqual(obj["day"], 1)
@@ -117,29 +123,52 @@ class PublishTests(unittest.TestCase):
             complete_result(features=0),
             {**complete_result(), "completeness": {"complete": False}},
         ):
-            store = FakeStore({"tstm/v1/day1/full.json": "2026-06-15T06:00:00Z"})
+            store = FakeStore({KEY1: "2026-06-15T06:00:00Z"})
             outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(result))
             self.assertEqual(outcome, "not_ready")
             self.assertEqual(store.puts, [])
             self.assertEqual(store.lists, 0)
 
-    def test_an_identical_stored_run_is_not_rewritten(self):
-        store = FakeStore({"tstm/v1/day1/full.json": "2026-06-15T12:00:00Z"})
+    def test_an_identical_stored_run_and_period_is_not_rewritten(self):
+        store = FakeStore({KEY1: "2026-06-15T12:00:00Z"})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "unchanged")
         self.assertEqual(store.puts, [])
 
     def test_an_older_run_never_replaces_a_newer_stored_run(self):
-        store = FakeStore({"tstm/v1/day1/full.json": "2026-06-15T12:00:00Z"})
+        store = FakeStore({KEY1: "2026-06-15T12:00:00Z"})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T06:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result("2026-06-15T06:00:00Z")))
         self.assertEqual(outcome, "older")
         self.assertEqual(store.puts, [])
 
     def test_a_newer_run_replaces_the_stored_one_in_place(self):
-        store = FakeStore({"tstm/v1/day1/full.json": "2026-06-15T06:00:00Z"})
+        store = FakeStore({KEY1: "2026-06-15T06:00:00Z"})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "written")
-        self.assertEqual(store.puts[0][0], "tstm/v1/day1/full.json")
+        self.assertEqual(store.puts[0][0], KEY1)
+
+    def test_a_fallback_run_is_upgraded_to_full_once_full_guidance_posts(self):
+        # SPC posts 'full' after the 4hr fallback for the same run: the upgrade must not be skipped.
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "4hr")})
+        outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
+        self.assertEqual(outcome, "written")
+        self.assertEqual(store.puts[0][3], "full")
+
+    def test_a_legacy_object_without_a_period_is_upgraded_to_full_for_the_same_run(self):
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", None)})
+        outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
+        self.assertEqual(outcome, "written")
+
+    def test_a_full_object_is_never_downgraded_to_a_fallback_for_the_same_run(self):
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "full")})
+        outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result(period="4hr")))
+        self.assertEqual(outcome, "unchanged")
+        self.assertEqual(store.puts, [])
+
+    def test_a_fallback_over_a_fallback_for_the_same_run_is_not_rewritten(self):
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "1hr")})
+        outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result(period="4hr")))
+        self.assertEqual(outcome, "unchanged")
 
     def test_dry_run_validates_and_touches_no_store(self):
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=None, runner=runner_returning(complete_result()))
@@ -170,37 +199,52 @@ class CapTests(unittest.TestCase):
             publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(store.puts, [])
 
-    def test_the_object_cap_allows_exactly_the_cap(self):
-        store = FakeStore(prefix_keys=[f"tstm/v1/k{i}.json" for i in range(publish.MAX_PREFIX_OBJECTS)])
+    def test_a_new_key_that_would_be_the_ninth_object_is_refused(self):
+        # Eight other objects and no object at the destination key: the write would make nine.
+        others = [f"tstm/v1/extra/{i}.json" for i in range(publish.MAX_PREFIX_OBJECTS)]
+        store = FakeStore(prefix_keys=others)
+        with self.assertRaises(publish.CapError):
+            publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
+        self.assertEqual(store.puts, [])
+
+    def test_overwriting_an_existing_key_at_the_cap_is_allowed(self):
+        # Eight objects including the destination: the write replaces one and the count stays at the cap.
+        keys = [KEY1] + [f"tstm/v1/extra/{i}.json" for i in range(publish.MAX_PREFIX_OBJECTS - 1)]
+        store = FakeStore({KEY1: "2026-06-15T06:00:00Z"}, prefix_keys=keys)
+        outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
+        self.assertEqual(outcome, "written")
+
+    def test_a_new_key_is_allowed_while_seven_others_leave_room(self):
+        store = FakeStore(prefix_keys=[f"tstm/v1/extra/{i}.json" for i in range(publish.MAX_PREFIX_OBJECTS - 1)])
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "written")
 
 
 class FailureTests(unittest.TestCase):
     def test_a_failed_generator_leaves_the_last_good_object_and_deletes_nothing(self):
-        store = FakeStore({"tstm/v1/day1/full.json": "2026-06-15T06:00:00Z", "tstm/v1/day2/full.json": "2026-06-14T12:00:00Z"})
+        store = FakeStore({KEY1: "2026-06-15T06:00:00Z", KEY2: "2026-06-14T12:00:00Z"})
         logs: list[str] = []
         status = publish.publish(NOW, store, runner=runner_returning(returncode=1), log=logs.append)
         self.assertEqual(status, 1)
         self.assertEqual(store.puts, [])
         self.assertFalse(hasattr(store, "delete"))
-        self.assertEqual(store.stored["tstm/v1/day1/full.json"], "2026-06-15T06:00:00Z")
+        self.assertEqual(store.stored[KEY1], ("2026-06-15T06:00:00Z", "full"))
         self.assertEqual(sum("failed" in line for line in logs), 2)
 
     def test_one_failing_day_does_not_stop_the_other_day(self):
         store = FakeStore()
         calls = {"n": 0}
 
-        def flaky(args, **kwargs):
+        def flaky(args, payload, timeout):
             calls["n"] += 1
-            if json.loads(kwargs["input"])["day"] == 1:
-                return SimpleNamespace(returncode=1, stdout="", stderr="NOAA unreachable")
-            return SimpleNamespace(returncode=0, stdout=json.dumps(complete_result("2026-06-14T12:00:00Z")), stderr="")
+            if json.loads(payload)["day"] == 1:
+                return publish.GeneratorOutput(1, b"", "NOAA unreachable")
+            return publish.GeneratorOutput(0, json.dumps(complete_result("2026-06-14T12:00:00Z")).encode(), "")
 
         status = publish.publish(NOW, store, runner=flaky, log=lambda _line: None)
         self.assertEqual(status, 1)
         self.assertEqual(calls["n"], 2)
-        self.assertEqual([put[0] for put in store.puts], ["tstm/v1/day2/full.json"])
+        self.assertEqual([put[0] for put in store.puts], [KEY2])
 
     def test_not_ready_is_not_a_failure(self):
         store = FakeStore()
@@ -219,6 +263,38 @@ class FailureTests(unittest.TestCase):
             publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=FakeStore(), runner=runner_returning(result))
 
 
+class BoundedGeneratorTests(unittest.TestCase):
+    """Runs real child processes, so the bounded-output path is exercised for real."""
+
+    def child(self, code: str):
+        return [sys.executable, "-c", code]
+
+    def test_stdout_past_the_limit_stops_the_child_and_is_refused(self):
+        over = publish.MAX_GENERATOR_STDOUT_BYTES + 1024
+        args = self.child(f"import sys; sys.stdout.write('x' * {over})")
+        with self.assertRaises(publish.GeneratorError) as raised:
+            publish.capture_generator(args, "{}", timeout=60)
+        self.assertIn("exceeds", str(raised.exception))
+
+    def test_a_small_output_is_captured_with_its_exit_code(self):
+        args = self.child("import sys; sys.stdout.write('{\"run\": 1}'); sys.stderr.write('note')")
+        output = publish.capture_generator(args, "{}", timeout=60)
+        self.assertEqual(output.returncode, 0)
+        self.assertEqual(output.stdout, b'{"run": 1}')
+        self.assertEqual(output.stderr_tail, "note")
+
+    def test_stderr_keeps_only_a_tail(self):
+        args = self.child(f"import sys; sys.stderr.write('a' * {publish.STDERR_TAIL_BYTES * 3})")
+        output = publish.capture_generator(args, "{}", timeout=60)
+        self.assertEqual(len(output.stderr_tail), publish.STDERR_TAIL_BYTES)
+
+    def test_a_child_past_the_timeout_is_stopped_and_reported(self):
+        args = self.child("import time; time.sleep(60)")
+        with self.assertRaises(publish.GeneratorError) as raised:
+            publish.capture_generator(args, "{}", timeout=1)
+        self.assertIn("timed out", str(raised.exception))
+
+
 class R2StoreTests(unittest.TestCase):
     class ClientError(Exception):
         def __init__(self, code):
@@ -226,35 +302,44 @@ class R2StoreTests(unittest.TestCase):
             self.response = {"Error": {"Code": code}}
 
     class FakeClient:
-        def __init__(self, error=None):
+        def __init__(self, error=None, metadata=None):
             self.error = error
+            self.metadata = metadata if metadata is not None else {"run": "2026-06-15T12:00:00Z", "period": "full"}
             self.puts = []
 
         def head_object(self, **kwargs):
             if self.error:
                 raise self.error
-            return {"Metadata": {"run": "2026-06-15T12:00:00Z"}}
+            return {"Metadata": self.metadata}
 
         def list_objects_v2(self, **kwargs):
-            return {"Contents": [{"Key": "tstm/v1/day1/full.json"}]}
+            return {"Contents": [{"Key": KEY1}]}
 
         def put_object(self, **kwargs):
             self.puts.append(kwargs)
 
-    def test_a_missing_object_has_no_stored_run(self):
+    def test_a_missing_object_has_no_stored_state(self):
         store = publish.R2Store(self.FakeClient(self.ClientError("404")), "bucket")
-        self.assertIsNone(store.stored_run("tstm/v1/day1/full.json"))
+        self.assertIsNone(store.stored_state(KEY1))
+
+    def test_stored_state_reports_the_run_and_period(self):
+        store = publish.R2Store(self.FakeClient(), "bucket")
+        self.assertEqual(store.stored_state(KEY1), ("2026-06-15T12:00:00Z", "full"))
+
+    def test_an_object_without_a_run_is_treated_as_no_state(self):
+        store = publish.R2Store(self.FakeClient(metadata={}), "bucket")
+        self.assertIsNone(store.stored_state(KEY1))
 
     def test_other_head_errors_are_raised_not_hidden(self):
         store = publish.R2Store(self.FakeClient(self.ClientError("AccessDenied")), "bucket")
         with self.assertRaises(self.ClientError):
-            store.stored_run("tstm/v1/day1/full.json")
+            store.stored_state(KEY1)
 
-    def test_put_sends_the_run_as_metadata_and_never_deletes(self):
+    def test_put_sends_the_run_and_period_as_metadata_and_never_deletes(self):
         client = self.FakeClient()
         store = publish.R2Store(client, "bucket")
-        store.put_json("tstm/v1/day1/full.json", b"{}", "2026-06-15T12:00:00Z")
-        self.assertEqual(client.puts[0]["Metadata"], {"run": "2026-06-15T12:00:00Z"})
+        store.put_json(KEY1, b"{}", "2026-06-15T12:00:00Z", "4hr")
+        self.assertEqual(client.puts[0]["Metadata"], {"run": "2026-06-15T12:00:00Z", "period": "4hr"})
         self.assertEqual(client.puts[0]["ContentType"], "application/json")
         self.assertFalse(hasattr(store, "delete_object"))
 
