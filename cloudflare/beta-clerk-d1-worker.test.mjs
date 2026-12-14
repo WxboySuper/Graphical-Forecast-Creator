@@ -184,7 +184,7 @@ test('first verified Clerk request migrates matching snapshot data and verifies 
     assert.equal(body.entitlement.billingStatus, 'active');
     assert.equal(body.entitlement.pendingStripeSync, false);
     assert.ok(body.entitlement.lastStripeEventCreated > 0);
-    assert.equal(body.entitlement.lastStripeEventType, undefined);
+    assert.equal(Object.hasOwn(body.entitlement, 'lastStripeEventType'), false);
     assert.equal(body.metrics.uid, 'user_beta_test');
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
   }, async (input) => {
