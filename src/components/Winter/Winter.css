@@ -129,6 +129,8 @@
 
 .winter-stage--compare > .winter-map { flex: 1 1 0; border-left: 1px solid var(--border-color); }
 .winter-stage--compare > .winter-map:first-child { border-left: 0; }
+/* In compare mode the unofficial label sits under the picker row, clear of the bottom tools. */
+.winter-stage--compare .winter-unofficial { top: 56px; bottom: auto; }
 
 .winter-map {
   position: relative;
@@ -144,8 +146,8 @@
 /* ---------- Floating map tools, hint, badge, legend ---------- */
 .winter-map-tools {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  bottom: 12px;
+  right: 12px;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -181,8 +183,8 @@
 
 .winter-map-hint {
   position: absolute;
-  top: 64px;
-  left: 12px;
+  bottom: 64px;
+  right: 12px;
   z-index: 2;
   margin: 0;
   max-width: min(420px, calc(100% - 24px));
@@ -197,7 +199,7 @@
 .winter-map-badge {
   position: absolute;
   right: 12px;
-  bottom: 12px;
+  top: 12px;
   z-index: 2;
   max-width: calc(100% - 24px);
   padding: 8px 10px;
@@ -250,7 +252,7 @@
 .winter-compare-picker {
   position: absolute;
   top: 12px;
-  right: 12px;
+  left: 56px;
   z-index: 2;
   padding: 6px 8px;
   border: 1px solid var(--border-color);
@@ -443,11 +445,12 @@
   .winter-stage { flex: none; height: 62vh; min-height: 400px; }
   .winter-stage--compare { flex-direction: column; }
   .winter-stage--compare > .winter-map { border-left: 0; border-top: 1px solid var(--border-color); }
-  .winter-map-tools { top: 8px; left: 8px; right: 8px; max-width: none; gap: 2px; padding: 4px; }
+  .winter-map-tools { bottom: 8px; left: 8px; right: 8px; max-width: none; gap: 2px; padding: 4px; }
   .winter-map-tools button { padding: 0 6px; font-size: 12px; }
-  .winter-map-hint { top: 92px; font-size: 11px; }
-  .winter-legend { width: auto; left: 8px; right: 8px; bottom: 44px; max-height: 120px; }
-  .winter-map-badge { right: 8px; bottom: 8px; font-size: 11.5px; }
+  .winter-map-hint { display: none; }
+  .winter-legend { width: auto; left: 8px; right: 8px; bottom: 96px; max-height: 110px; }
+  .winter-map-badge { right: 8px; top: 8px; bottom: auto; font-size: 11.5px; }
+  .winter-unofficial { top: 44px; bottom: auto; }
   .winter-page { overflow-x: hidden; }
   .winter-toolbar { max-height: none; min-width: 0; }
   .winter-toolbar__tabs { max-width: 100%; }
