@@ -50,7 +50,7 @@ const stableTagLinePattern = (line) => {
   if (!match) return null;
   const [, major, minor] = match;
   return minor === undefined
-    ? new RegExp(`^v${major}(?:\\.[1-9]\\d*(?:\\.0)?|\\.0\\.0)?$`)
+    ? new RegExp(`^v${major}(?:\\.[1-9]\\d*(?:\\.\\d+)?|\\.0\\.0)?$`)
     : new RegExp(`^v${major}\\.${minor}(?:\\.\\d+)?$`);
 };
 
