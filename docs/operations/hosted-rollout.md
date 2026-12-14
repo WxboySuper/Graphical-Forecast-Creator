@@ -53,7 +53,7 @@ bash /opt/gfc-analytics/current/release/promote-release.sh
 
 ## Current release author flow
 
-1. Run **Deploy Staging** against the exact `main`, stable, or hotfix ref.
+1. Test the change on beta or locally. There is no staging environment in use, so skip it.
 2. For production, merge the reviewed stable-line PR and run **Create Stable Release**.
 3. The release event activates **Deploy Production to VPS**.
 
