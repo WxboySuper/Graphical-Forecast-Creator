@@ -7,7 +7,7 @@ import { WinterWorkspace } from '../components/Winter/WinterWorkspace';
 
 /** Renders the Winter workspace shell inside the page frame. */
 export const WinterPage: FC = () => (
-  <div data-testid="winter-page">
+  <div data-testid="winter-page" className="mesoscale-page">
     <WinterWorkspace />
   </div>
 );
