@@ -1,0 +1,22 @@
+src/components/Winter/WinterToolbar.tsx
+  s_770cac498a4d2c::t_048e3d48805cd7 282-284
+  s_770cac498a4d2c::t_54bf9435daa9ab 259-271
+src/components/Winter/WinterWorkspace.tsx
+  s_770cac498a4d2c::t_552269ebec79cb 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f926778043ed10ed58553eaa14bd912d1d9193a2",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
