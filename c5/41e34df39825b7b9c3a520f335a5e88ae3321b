@@ -1,0 +1,50 @@
+src/features/yearInForecasting/derive.ts
+  s_1c19134476c58f::t_eac13022f0fe0e 1-150
+src/features/yearInForecasting/derive.test.ts
+  s_1c19134476c58f::t_bfc6e8c4912da6 1-15,17,19-42
+  s_1c19134476c58f::t_76c80d7105f525 16,18
+src/features/yearInForecasting/FocusMap.tsx
+  s_1c19134476c58f::t_01fae391ab3d17 1-14,16-51,59-134
+  s_1c19134476c58f::t_a6fda755558e7e 15
+  s_1c19134476c58f::t_fa01495b4ceb9d 52-58
+src/features/yearInForecasting/copy.ts
+  s_1c19134476c58f::t_6a33cd4d310a90 1-115
+src/features/yearInForecasting/fixture.ts
+  s_1c19134476c58f::t_782b14a74d9e90 1-87
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_1c19134476c58f::t_00d6719743f4d5 1-114,116-220,222-516,518-556
+  s_1c19134476c58f::t_6508d67b053bc2 115
+  s_1c19134476c58f::t_cb636994c84859 517
+  s_1c19134476c58f::t_8c45d56836b45a 221
+src/features/yearInForecasting/YearInForecastingPage.css
+  s_1c19134476c58f::t_6a2545664dd9b4 1-899
+src/routing/buildFeatureGatedRoutes.tsx
+  s_1c19134476c58f::t_21151a3f3ed71c 19
+src/features/yearInForecasting/README.md
+  s_1c19134476c58f::t_3ba7b85070afc2 1-27
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_1c19134476c58f::t_585cc023cdd2a5 1-43,45-79
+  s_1c19134476c58f::t_d1150cadbaa5b2 44
+server/flags.json
+  s_1c19134476c58f::t_92adf8444de66c 26-27
+src/features/yearInForecasting/ShareCard.tsx
+  s_1c19134476c58f::t_fa5f30bc665dd0 1-6,8-199,201-225
+  s_1c19134476c58f::t_1caf14fb3c2aae 7
+  s_1c19134476c58f::t_6647a7472f3d3b 200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c541e34df39825b7b9c3a520f335a5e88ae3321b",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
