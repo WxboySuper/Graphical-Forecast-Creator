@@ -1,0 +1,23 @@
+cloudflare/mesoscale-scheduler.test.mjs
+  s_01c6836275ad54::t_80eae64bfc6ae7 76-82
+cloudflare/mesoscale-scheduler.mjs
+  s_01c6836275ad54::t_ff5113a81205c3 27-29
+cloudflare/wrangler.mesoscale-scheduler.jsonc
+  s_01c6836275ad54::t_60d2e6aedb6420 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7aebd4f90c815d3d2f53c642b3c125603f33ff57",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
