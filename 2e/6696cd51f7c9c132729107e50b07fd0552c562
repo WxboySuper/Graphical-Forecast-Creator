@@ -1,0 +1,19 @@
+scripts/lib/stable-release-readiness.mjs
+  s_26770bd0cd1757::t_3abc5ab7eb931d 14-15,18-21,24-27,59-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2e6696cd51f7c9c132729107e50b07fd0552c562",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
