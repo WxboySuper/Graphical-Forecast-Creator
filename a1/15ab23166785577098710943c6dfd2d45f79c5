@@ -1,0 +1,25 @@
+docs/research/beta-clerk-auth-migration.md
+  s_959190278f839e::t_1ca9f7e8adb266 73
+docs/agents/codebase.md
+  s_959190278f839e::t_471233a60f0f47 14
+cloudflare/migration-rehearsal/README.md
+  s_959190278f839e::t_687a0e8d69930c 1-161
+.gitignore
+  s_959190278f839e::t_e3b53368f30f15 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a115ab23166785577098710943c6dfd2d45f79c5",
+  "prompts": {},
+  "sessions": {
+    "s_959190278f839e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e04f7ffeR55yHC3LfCvguX",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
