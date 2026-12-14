@@ -1,0 +1,43 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_26770bd0cd1757::t_5824f76f44b54f 21,81-82,111
+.github/workflows/release-stable.yml
+  s_26770bd0cd1757::t_aff53b9adde878 149-150,153,160-165,173-178
+docs/agents/release-ops.md
+  s_26770bd0cd1757::t_0d9d38f7fe33bb 14
+docs/operations/release-workflow.md
+  s_26770bd0cd1757::t_2efe89ddce492c 89,118
+scripts/create-github-release.mjs
+  s_26770bd0cd1757::t_5390706b55a1bf 10,154,194
+scripts/create-github-release.test.mjs
+  s_26770bd0cd1757::t_73a9aa027feb11 107-115
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_26770bd0cd1757::t_00376609396e59 44-46
+scripts/lib/release-notes.mjs
+  s_26770bd0cd1757::t_9aa891c9eb8f71 6,12-14,16
+scripts/lib/release-notes.test.mjs
+  s_26770bd0cd1757::t_6fb81f51af41b0 13-14,25-34,55
+scripts/lib/stable-release-tag.mjs
+  s_26770bd0cd1757::t_4b1bcb379b8e0c 1-52
+scripts/lib/stable-release-tag.test.mjs
+  s_26770bd0cd1757::t_90527dcc92f208 1-34
+.github/workflows/deploy-staging.yml
+  s_26770bd0cd1757::t_ef50fff801d486 51,74-77
+scripts/deploy-production-rollback.test.mjs
+  s_26770bd0cd1757::t_8a52dc673eba87 57,66-67,70-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1423634961a81484bb298d0d67fe397783942d5e",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
