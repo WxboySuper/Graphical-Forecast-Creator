@@ -121,8 +121,8 @@ const latestRefs12zCycle = (date) => {
 const resolveRuns = (utcNow, bufferHours) => {
   const availableFrom = new Date(utcNow.getTime() - bufferHours * 3600_000);
   return {
-    day1Run: floorToRefsCycle(availableFrom).toISOString().slice(0, 19) + 'Z',
-    day2Run: latestRefs12zCycle(availableFrom).toISOString().slice(0, 19) + 'Z',
+    day1Run: `${floorToRefsCycle(availableFrom).toISOString().slice(0, 19)}Z`,
+    day2Run: `${latestRefs12zCycle(availableFrom).toISOString().slice(0, 19)}Z`,
   };
 };
 
