@@ -1,0 +1,22 @@
+src/components/Winter/WinterWorkspace.tsx
+  s_770cac498a4d2c::t_76addd34f50fe6 547-548
+src/components/Winter/WinterToolbar.tsx
+  s_770cac498a4d2c::t_4705e4c9866e35 13,22,24
+  s_770cac498a4d2c::t_e5dfdcb51e89bf 133-147,152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89cb398c612609c876aa7b595f83920941387443",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
