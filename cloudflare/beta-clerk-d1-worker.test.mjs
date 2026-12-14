@@ -1001,7 +1001,7 @@ test('Stripe invoice.paid refreshes the entitlement from the current subscriptio
   const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
     id: 'evt_invoice_paid', type: 'invoice.paid', created: 500,
     data: { object: { id: 'in_paid', customer: 'cus_invoice', subscription: 'sub_invoice', payment_intent: 'pi_paid' } },
-  }), async (url) => {
+  }), (url) => {
     assert.match(url, /subscriptions\/sub_invoice$/);
     return Response.json({
       id: 'sub_invoice', customer: 'cus_invoice', status: 'past_due', current_period_end: 1_800_000_000,

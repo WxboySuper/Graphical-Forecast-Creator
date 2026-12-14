@@ -979,14 +979,10 @@ async function findDeletedBillingEvidence(db, { customerId, clerkId, legacyUid }
  */
 async function isClerkUserDeleted(clerkId, env) {
   if (!clerkId || !env.CLERK_SECRET_KEY) return false;
-  let clerkUser;
-  try {
-    clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
-      headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
-    });
-  } catch {
-    throw new Error('Clerk user lookup is temporarily unavailable.');
-  }
+  const clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+    headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
+  }).catch(() => null);
+  if (!clerkUser) throw new Error('Clerk user lookup is temporarily unavailable.');
   if (clerkUser.status === 404) return true;
   if (clerkUser.status === 429 || clerkUser.status >= 500) throw new Error('Clerk user lookup is temporarily unavailable.');
   if (!clerkUser.ok) {

@@ -286,7 +286,7 @@ class D1Mock {
     }
     return null;
   }
-  async all(sql, params) {
+  all(sql, params) {
     return listAll(this, sql, params);
   }
   async run(sql, params) {
