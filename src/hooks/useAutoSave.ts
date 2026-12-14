@@ -516,6 +516,52 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
   ]);
 };
 
+/** Flushes a pending edit on exit, and drops it when its storage scope is cleared. */
+const useAutoSaveExitHandlers = (
+  userId: string | null | undefined,
+  workspaceId: ForecastWorkspaceId,
+  { latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef }: Pick<
+    AutoSaveRefs,
+    'latestSnapshotRef' | 'lastScheduledSnapshotRef' | 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef'
+  >,
+): void => {
+  // Leaving a scope resets the editor, so its draft must be restored again before a flush.
+  useLayoutEffect(() => {
+    const scopeKey = getAutoSaveStorageKey(userId, workspaceId);
+    return () => {
+      restoredScopes.delete(scopeKey);
+    };
+  }, [userId, workspaceId]);
+
+  useEffect(() => {
+    /** Flushes a pending snapshot before reload or close discards its debounce. */
+    const handlePageHide = () => flushPendingAutoSaveOnPageHide({
+      latestSnapshotRef,
+      lastScheduledSnapshotRef,
+      pendingAutoSaveRef,
+      saveTimeoutRef,
+      saveGenerationRef,
+    });
+    /** Cancels this hook's pending snapshot after its storage scope is explicitly cleared. */
+    const handleAutoSaveCleared = (event: Event) => {
+      const detail = (event as CustomEvent<AutoSaveClearedDetail>).detail;
+      if (detail) cancelPendingAutoSaveOnClear(detail, {
+        pendingAutoSaveRef,
+        saveTimeoutRef,
+        saveGenerationRef,
+        latestSnapshotRef,
+        lastScheduledSnapshotRef,
+      });
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    };
+  }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
+};
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 export const useAutoSave = (
   userId?: string | null,
@@ -564,40 +610,11 @@ export const useAutoSave = (
       latestSnapshotRef,
     },
   });
-
-  // Leaving a scope resets the editor, so its draft must be restored again before a flush.
-  useLayoutEffect(() => {
-    const scopeKey = getAutoSaveStorageKey(userId, workspaceId);
-    return () => {
-      restoredScopes.delete(scopeKey);
-    };
-  }, [userId, workspaceId]);
-
-  useEffect(() => {
-    /** Flushes a pending snapshot before reload or close discards its debounce. */
-    const handlePageHide = () => flushPendingAutoSaveOnPageHide({
-      latestSnapshotRef,
-      lastScheduledSnapshotRef,
-      pendingAutoSaveRef,
-      saveTimeoutRef,
-      saveGenerationRef,
-    });
-    /** Cancels this hook's pending snapshot after its storage scope is explicitly cleared. */
-    const handleAutoSaveCleared = (event: Event) => {
-      const detail = (event as CustomEvent<AutoSaveClearedDetail>).detail;
-      if (detail) cancelPendingAutoSaveOnClear(detail, {
-        pendingAutoSaveRef,
-        saveTimeoutRef,
-        saveGenerationRef,
-        latestSnapshotRef,
-        lastScheduledSnapshotRef,
-      });
-    };
-    window.addEventListener('pagehide', handlePageHide);
-    window.addEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-      window.removeEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
-    };
-  }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
+  useAutoSaveExitHandlers(userId, workspaceId, {
+    latestSnapshotRef,
+    lastScheduledSnapshotRef,
+    pendingAutoSaveRef,
+    saveTimeoutRef,
+    saveGenerationRef,
+  });
 };
