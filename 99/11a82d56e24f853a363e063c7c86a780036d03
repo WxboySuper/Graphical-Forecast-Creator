@@ -1,0 +1,58 @@
+docs/research/beta-clerk-auth-migration.md
+  s_3deca9e14f785f::t_3ada0e9647f2fb 19-20
+CHANGELOG.md
+  s_3deca9e14f785f::t_7202ffa37e79b0 12
+src/auth/ClerkAuthContextProvider.tsx
+  s_3deca9e14f785f::t_71f117aedcf079 271-277
+  s_3deca9e14f785f::t_bca87326cecfa6 927
+  s_3deca9e14f785f::t_b1af9fcc923c16 849
+  s_3deca9e14f785f::t_2287d1a1053285 694
+  s_3deca9e14f785f::t_5309e7a7512663 719
+  s_3deca9e14f785f::t_9fb687d6db1b7c 837
+  s_3deca9e14f785f::t_c461c6f3b49cf6 710,714
+  s_3deca9e14f785f::t_57733cdb72472d 593
+  s_3deca9e14f785f::t_875a7ca2c7536e 566
+  s_3deca9e14f785f::t_43668e07e42b3e 867,870-871
+  s_3deca9e14f785f::t_e89c8957b759a3 780,785
+  s_3deca9e14f785f::t_799f4676d83364 766,772
+  s_3deca9e14f785f::t_f2c152d9376daa 583
+  s_3deca9e14f785f::t_03f125fbe6c66a 305
+  s_3deca9e14f785f::t_9138159c0bd21f 610
+  s_3deca9e14f785f::t_3486fd1ef988e6 260
+  s_3deca9e14f785f::t_5acf6e5b4836a0 939
+  s_3deca9e14f785f::t_8e9620449431d3 320
+src/pages/AccountPage.tsx
+  s_3deca9e14f785f::t_9480881c07c9c9 499
+  s_3deca9e14f785f::t_c93cf01ba5fddc 521-526
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_ccc4fc90700d61 160
+  s_3deca9e14f785f::t_af79a80cd43fa4 196
+  s_3deca9e14f785f::t_6c269ff64f3f89 225-269
+  s_3deca9e14f785f::t_6a0c8b612a8c73 219
+  s_3deca9e14f785f::t_4c71288385e00a 205-208
+src/pages/AccountPage.test.tsx
+  s_3deca9e14f785f::t_32f2bb4b5479d1 192-225
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_c67d60c1f582f0 131-132,135-136
+src/pages/useSignedInAccountSettings.ts
+  s_3deca9e14f785f::t_2e80767b8b328e 13
+  s_3deca9e14f785f::t_901b2fa70b17e1 70
+src/auth/AuthProvider.tsx
+  s_3deca9e14f785f::t_43dc915399c515 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9911a82d56e24f853a363e063c7c86a780036d03",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
