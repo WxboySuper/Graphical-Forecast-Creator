@@ -280,7 +280,8 @@ async function appendSnapshotProducts(customProducts, context) {
     occupiedSlots: new Set(rows.map((row) => row.slot_id)),
     existingIds: new Map(rows.map((row) => [row.product_id, row.migration_import === 1])),
   };
-  for (const [index, product] of customProducts.entries()) await appendSnapshotProduct(product, index, context, state);
+  // Sequential on purpose: appendSnapshotProduct mutates the shared slot state.
+  for (const [index, product] of customProducts.entries()) appendSnapshotProduct(product, index, context, state);
 }
 
 /** Reads the three snapshot collections, treating missing collections as empty and rejecting non-arrays. */
@@ -505,9 +506,9 @@ function nestedSnapshotUids(snapshot) {
   ];
 }
 
-/** Throws when a nested uid copy is present and differs from the top-level uid. */
+/** Throws when a nested uid copy is a non-empty string differing from the top-level uid. */
 function assertUidMatchesSnapshot(uid, expectedUid) {
-  if (uid === undefined || uid === null) return;
+  if (!isNonEmptyString(uid)) return;
   if (uid !== expectedUid) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
 }
 
