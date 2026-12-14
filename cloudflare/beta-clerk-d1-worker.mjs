@@ -82,18 +82,19 @@ const readBody = async (request) => {
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
 };
 
-async function stripeRequest(env, endpoint, params, method = 'POST') {
+async function stripeRequest(env, endpoint, params, method = 'POST', idempotencyKey = null) {
   const response = await fetch(`https://api.stripe.com/v1/${endpoint}`, {
-    ...createStripeRequestOptions(env, params, method),
+    ...createStripeRequestOptions(env, params, method, idempotencyKey),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw createStripeRequestError(body);
   return body;
 }
 
-const createStripeRequestOptions = (env, params, method) => ({
+const createStripeRequestOptions = (env, params, method, idempotencyKey) => ({
   method,
-  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
   ...(params ? { body: new URLSearchParams(params) } : {}),
   signal: AbortSignal.timeout(8_000),
 });
@@ -777,7 +778,7 @@ async function lookupStripeOwner(db, query, value) {
 
 async function resolveStripeOwner(db, metadata, object, subscription) {
   const clerkId = metadata.clerkId || object.client_reference_id || '';
-  const legacyUid = metadata.legacyUid || '';
+  const legacyUid = metadata.legacyUid || metadata.uid || '';
   const customerId = [subscription?.customer, object?.customer].find((value) => typeof value === 'string' && value) || '';
   const owner = await findStripeOwner(db, [
     ['SELECT clerk_id FROM users WHERE clerk_id = ?', clerkId],
@@ -867,6 +868,127 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
       .bind(`stripe:${event.id}:${metricType === 'upgrades' ? 'upgrade' : 'cancellation'}`, entitlement.updatedAt.slice(0, 10), event.id, metricType, ownerId, ownerId, event.id));
   }
   await saveStripeEntitlementBatch(db, statements, event.id, metricType);
+}
+
+async function processStripeEvent(event, object, env) {
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+    return processStripeInvoiceEvent(event, object, env);
+  }
+  return processStripeSubscriptionEvent(event, object, env);
+}
+
+function stripeObjectId(value) {
+  if (typeof value === 'string' && value) return value;
+  return typeof value?.id === 'string' && value.id ? value.id : null;
+}
+
+function getInvoiceSubscriptionRef(invoice) {
+  return invoice.subscription || invoice.parent?.subscription_details?.subscription || null;
+}
+
+async function resolveInvoiceSubscription(env, invoice) {
+  const reference = getInvoiceSubscriptionRef(invoice);
+  if (!reference) return null;
+  if (isObject(reference)) return reference;
+  const subscriptionId = stripeObjectId(reference);
+  if (!subscriptionId) return null;
+  try {
+    return await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, 'GET');
+  } catch (error) {
+    // A late event can reference a subscription deleted with the account.
+    if (error?.code === 'resource_missing') return null;
+    throw error;
+  }
+}
+
+function invoiceAccountMetadata(invoice, subscription) {
+  const parentMetadata = invoice.parent?.subscription_details?.metadata || invoice.subscription_details?.metadata || {};
+  return {
+    clerkId: subscription?.metadata?.clerkId || parentMetadata.clerkId || '',
+    legacyUid: subscription?.metadata?.legacyUid || subscription?.metadata?.uid
+      || parentMetadata.legacyUid || parentMetadata.uid || '',
+  };
+}
+
+async function findDeletedBillingRecord(db, { customerId, clerkId, legacyUid }) {
+  const conditions = [];
+  const params = [];
+  if (customerId) { conditions.push('stripe_customer_id = ?'); params.push(customerId); }
+  if (clerkId) { conditions.push('clerk_id = ?'); params.push(clerkId); }
+  if (legacyUid) { conditions.push('legacy_uid = ?'); params.push(legacyUid); }
+  if (!conditions.length) return null;
+  return db.prepare(`SELECT stripe_customer_id, clerk_id, legacy_uid FROM deleted_account_billing WHERE ${conditions.join(' OR ')} LIMIT 1`)
+    .bind(...params).first();
+}
+
+async function findDeletedBillingEvidence(db, { customerId, clerkId, legacyUid }) {
+  if (await findDeletedBillingRecord(db, { customerId, clerkId, legacyUid })) return true;
+  if (!customerId) return false;
+  const queued = await db.prepare('SELECT stripe_customer_id FROM billing_cleanup_queue WHERE stripe_customer_id = ?')
+    .bind(customerId).first();
+  return Boolean(queued);
+}
+
+async function isClerkUserDeleted(clerkId, env) {
+  if (!clerkId || !env.CLERK_SECRET_KEY) return false;
+  const clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+    headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
+  });
+  if (clerkUser.status === 404) return true;
+  if (clerkUser.status === 429 || clerkUser.status >= 500) throw new Error('Clerk user lookup is temporarily unavailable.');
+  if (!clerkUser.ok) throw new Error('Clerk user lookup failed.');
+  return false;
+}
+
+async function resolveInvoicePaymentIntentId(env, invoice) {
+  const direct = stripeObjectId(invoice.payment_intent);
+  if (direct) return direct;
+  const fromPayments = (invoice.payments?.data || [])
+    .map((payment) => stripeObjectId(payment?.payment?.payment_intent)).find(Boolean);
+  if (fromPayments) return fromPayments;
+  const invoiceId = stripeObjectId(invoice.id);
+  if (!invoiceId) return null;
+  const result = await stripeRequest(env, `invoice_payments?invoice=${encodeURIComponent(invoiceId)}&limit=10`, null, 'GET');
+  const payments = Array.isArray(result?.data) ? result.data : [];
+  return payments.map((payment) => stripeObjectId(payment?.payment?.payment_intent)).find(Boolean) || null;
+}
+
+async function refundDeletedAccountInvoice(env, invoice, customerId) {
+  const paymentIntentId = await resolveInvoicePaymentIntentId(env, invoice);
+  if (!paymentIntentId) return;
+  await stripeRequest(env, 'refunds', { payment_intent: paymentIntentId }, 'POST',
+    `account-deletion-invoice-refund:${stripeObjectId(invoice.id)}`);
+  if (customerId) {
+    await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
+      .bind(customerId, new Date().toISOString()).run();
+  }
+}
+
+// Mirrors the VPS invoice handler: refresh the entitlement from the current
+// subscription, and refund a late paid invoice when the account is deleted
+// or being deleted. Unknown accounts stay retryable, never linked by guess.
+async function processStripeInvoiceEvent(event, object, env) {
+  const invoice = object;
+  const subscription = await resolveInvoiceSubscription(env, invoice);
+  const metadata = invoiceAccountMetadata(invoice, subscription);
+  const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(invoice.customer);
+  const deletedEvidence = { customerId, clerkId: metadata.clerkId, legacyUid: metadata.legacyUid };
+  if (await findDeletedBillingEvidence(env.DB, deletedEvidence)) {
+    if (event.type === 'invoice.paid') await refundDeletedAccountInvoice(env, invoice, customerId);
+    return null;
+  }
+  const identity = await resolveStripeOwner(env.DB, metadata, invoice, subscription);
+  if (identity.owner) {
+    if (!subscription) return null;
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
+    return null;
+  }
+  if (await isClerkUserDeleted(metadata.clerkId, env)) {
+    if (event.type === 'invoice.paid') await refundDeletedAccountInvoice(env, invoice, customerId);
+    return null;
+  }
+  console.warn('[beta-worker] Stripe invoice event has no known or deleted billing account; returning 503 for retry');
+  return json({ received: false, error: 'Billing account is not known yet.' }, 503);
 }
 
 async function processStripeSubscriptionEvent(event, object, env) {
@@ -961,7 +1083,7 @@ async function handleStripeWebhook(request, env) {
   const claimResponse = await claimStripeEvent(env.DB, event.id);
   if (claimResponse) return claimResponse;
   try {
-    const response = await processStripeSubscriptionEvent(event, object, env);
+    const response = await processStripeEvent(event, object, env);
     if (response) {
       if (response.status < 500) await env.DB.prepare('UPDATE stripe_events SET status = ?, processed_at = ? WHERE event_id = ?')
           .bind('completed', new Date().toISOString(), event.id).run();
@@ -1077,10 +1199,16 @@ async function flushStripeCleanupQueue(env) {
 
 async function deleteBetaUserData(userId, env) {
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', userId);
+  const deletedUser = await env.DB.prepare('SELECT clerk_id, legacy_uid FROM users WHERE clerk_id = ?').bind(userId).first();
   const statements = [];
   if (typeof entitlement?.stripeCustomerId === 'string' && entitlement.stripeCustomerId) {
+    const now = new Date().toISOString();
     statements.push(env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
-      .bind(entitlement.stripeCustomerId, new Date().toISOString()));
+      .bind(entitlement.stripeCustomerId, now));
+    // Retained after the queue flushes so a late paid invoice can still be
+    // matched to this deleted account and refunded.
+    statements.push(env.DB.prepare('INSERT OR IGNORE INTO deleted_account_billing (stripe_customer_id, clerk_id, legacy_uid, deleted_at) VALUES (?, ?, ?, ?)')
+      .bind(entitlement.stripeCustomerId, userId, deletedUser?.legacy_uid || null, now));
   }
   statements.push(
     env.DB.prepare('DELETE FROM cloud_cycles WHERE user_id = ?').bind(userId),
