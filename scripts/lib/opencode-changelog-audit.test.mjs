@@ -30,10 +30,10 @@ test('publisher target validation excludes protected release branches and stale 
 test('manual audit baseline resolves only a full ancestor SHA or version tag', () => {
   const head = 'b'.repeat(40);
   const baseline = 'a'.repeat(40);
-    // Map version tags to a commit while leaving supplied SHAs unchanged.
-    const resolveCommit = (ref) => ref.startsWith('v') ? baseline : ref;
-    // Model ancestry for the baseline/head pair exercised by this test.
-    const isAncestor = (candidate, target) => candidate === baseline && target === head;
+  // Map version tags to a commit while leaving supplied SHAs unchanged.
+  const resolveCommit = (ref) => ref.startsWith('v') ? baseline : ref;
+  // Model ancestry for the baseline/head pair exercised by this test.
+  const isAncestor = (candidate, target) => candidate === baseline && target === head;
 
   const common = { targetRef: 'main', headSha: head, resolveCommit, isAncestor };
   assert.equal(resolveManualChangelogAuditBaseline({ ...common, baselineRef: baseline }), baseline);
