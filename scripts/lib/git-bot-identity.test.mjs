@@ -11,6 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 test('the bot authors its commit without saving an identity to the repository', () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'bot-identity-'));
+  /** Runs git inside the throwaway repository. */
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
   try {
     git('init', '--quiet');
