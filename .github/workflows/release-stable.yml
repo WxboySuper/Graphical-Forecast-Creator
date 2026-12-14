@@ -25,9 +25,15 @@ on:
         required: false
         default: '237df100ff54bb373b730e9bac084b8830247310'
         type: string
+      staging_run_id:
+        description: 'Successful Deploy | Staging run that tested the exact stable candidate'
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: read
+  issues: read
 
 jobs:
   resolve_line:
@@ -62,8 +68,20 @@ jobs:
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "Resolved stable line: $REF"
 
-  final_changelog_audit:
+  readiness:
     needs: [resolve_line]
+    name: Verify exact staged candidate
+    uses: ./.github/workflows/stable-release-readiness.yml
+    with:
+      line: ${{ needs.resolve_line.outputs.ref }}
+      staging_run_id: ${{ inputs.staging_run_id }}
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+
+  final_changelog_audit:
+    needs: [resolve_line, readiness]
     name: Final changelog audit
     uses: ./.github/workflows/opencode-changelog-audit.yml
     with:
@@ -103,7 +121,7 @@ jobs:
         run: node scripts/require-opencode-changelog-clean.mjs
 
   release:
-    needs: [resolve_line, final_changelog_audit, changelog_gate]
+    needs: [resolve_line, readiness, final_changelog_audit, changelog_gate]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -113,6 +131,7 @@ jobs:
     env:
       RELEASE_REF: ${{ needs.resolve_line.outputs.ref }}
       AUDITED_HEAD: ${{ needs.final_changelog_audit.outputs.head_sha }}
+      STAGED_SHA: ${{ needs.readiness.outputs.candidate_sha }}
     steps:
       - name: Checkout release line
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -139,6 +158,10 @@ jobs:
           LINE_MAJOR="${BASH_REMATCH[1]}"
           if [ "$(git rev-parse HEAD)" != "$AUDITED_HEAD" ]; then
             echo "::error::${RELEASE_REF} moved after the final changelog audit; rerun the release workflow." >&2
+            exit 1
+          fi
+          if [ "$AUDITED_HEAD" != "$STAGED_SHA" ]; then
+            echo "::error::The audited stable candidate differs from the successfully staged SHA ${STAGED_SHA}; rerun staging and readiness." >&2
             exit 1
           fi
           CURRENT=$(node -p "require('./package.json').version")

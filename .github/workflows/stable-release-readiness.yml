@@ -1,0 +1,83 @@
+name: Release | Stable Readiness
+
+# This workflow only verifies evidence and open blocker labels. It never creates a tag,
+# GitHub Release, deployment, or PR. Release | Stable calls it as a required preflight.
+on:
+  workflow_dispatch:
+    inputs:
+      line:
+        description: 'Exact stable line to prepare, such as stable/2.x'
+        required: true
+        type: string
+      staging_run_id:
+        description: 'Successful Deploy | Staging run that tested this exact stable candidate'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      line:
+        required: true
+        type: string
+      staging_run_id:
+        required: true
+        type: string
+    outputs:
+      candidate_sha:
+        description: 'Full SHA verified by the staging run and current stable branch'
+        value: ${{ jobs.verify.outputs.candidate_sha }}
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+
+jobs:
+  verify:
+    name: Verify staged stable candidate and blocker queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+    outputs:
+      candidate_sha: ${{ steps.candidate.outputs.sha }}
+    env:
+      STABLE_LINE: ${{ inputs.line }}
+      STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout trusted readiness verifier
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Resolve current stable candidate
+        id: candidate
+        run: |
+          set -euo pipefail
+          if [[ ! "$STABLE_LINE" =~ ^stable/[0-9]+\.x$ ]]; then
+            echo '::error::Readiness requires an exact stable/N.x line.' >&2
+            exit 1
+          fi
+          git fetch origin "refs/heads/${STABLE_LINE}:refs/remotes/origin/${STABLE_LINE}"
+          SHA=$(git rev-parse "refs/remotes/origin/${STABLE_LINE}")
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Download successful staging evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: stable-staging-evidence
+          path: staging-evidence
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.staging_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Require exact tested candidate and no known blockers
+        env:
+          STABLE_SHA: ${{ steps.candidate.outputs.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          STAGING_EVIDENCE_PATH: staging-evidence/candidate.json
+        run: node scripts/verify-stable-release-readiness.mjs

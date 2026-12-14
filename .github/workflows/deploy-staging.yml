@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: deploy-staging
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       RSYNC_RSH: ssh -o StrictHostKeyChecking=yes
       DEPLOY_REF: ${{ inputs.ref }}
@@ -71,6 +72,16 @@ jobs:
           ref: ${{ env.DEPLOY_REF }}
           fetch-depth: 0
 
+      - name: Record exact stable candidate
+        id: candidate
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          VERSION=$(node -p "require('./package.json').version")
+          echo "ref=$DEPLOY_REF" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
 
@@ -82,6 +93,34 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Lint and typecheck candidate
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+
+      - name: Run unit, server, and script tests
+        run: |
+          set -euo pipefail
+          if node -e "process.exit(require('./package.json').scripts?.['test:all'] ? 0 : 1)"; then
+            if node -e "process.exit(require('./package.json').scripts?.['test:server'] ? 0 : 1)"; then
+              npm ci --prefix server
+            fi
+            pnpm run test:all
+          else
+            pnpm run test
+            if node -e "process.exit(require('./package.json').scripts?.['test:scripts'] ? 0 : 1)"; then pnpm run test:scripts; fi
+            if [ -f server/package.json ] && node -e "process.exit(require('./server/package.json').scripts?.test ? 0 : 1)"; then
+              npm ci --prefix server
+              npm test --prefix server
+            fi
+          fi
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        run: pnpm run test:e2e
 
       - name: Read app version
         id: app_version
@@ -193,3 +232,27 @@ jobs:
           fi
           pm2 save
           REMOTE
+
+      - name: Smoke test deployed staging candidate
+        run: node scripts/smoke-test-beta-site.mjs
+        env:
+          SITE_ORIGIN: https://staging-gfc.weatherboysuper.com
+          EXPECTED_VERSION: ${{ steps.candidate.outputs.version }}
+
+      - name: Write staging candidate evidence
+        env:
+          SOURCE_REF: ${{ steps.candidate.outputs.ref }}
+          SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          PACKAGE_VERSION: ${{ steps.candidate.outputs.version }}
+          STAGING_RUN_ID: ${{ github.run_id }}
+        run: |
+          mkdir -p staging-evidence
+          node --input-type=module -e "import {writeFileSync} from 'node:fs'; const evidence={schema:1,source_ref:process.env.SOURCE_REF,source_sha:process.env.SOURCE_SHA,package_version:process.env.PACKAGE_VERSION,run_id:process.env.STAGING_RUN_ID,tests_passed:true,smoke_passed:true}; writeFileSync('staging-evidence/candidate.json',JSON.stringify(evidence,null,2)+'\\n');"
+
+      - name: Upload stable candidate evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stable-staging-evidence
+          path: staging-evidence/candidate.json
+          if-no-files-found: error
+          retention-days: 90
