@@ -3,7 +3,7 @@ import { postTelemetry } from './network';
 
 export const TELEMETRY_EVENTS = [
   'page_view', 'forecast_created', 'first_shape_drawn', 'forecast_exported', 'forecast_shared',
-  'forecast_saved_cloud', 'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'verification_used',
+  'forecast_saved_cloud', 'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'winter_workspace_opened', 'verification_used',
   'map_layer_changed', 'premium_feature_used', 'error_shown',
 ] as const;
 

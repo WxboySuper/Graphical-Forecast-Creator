@@ -62,7 +62,7 @@ function el(tag,props,kids){let n=document.createElement(tag);Object.keys(props|
 function sv(tag,attrs){let n=document.createElementNS(SVGNS,tag);Object.keys(attrs||{}).forEach(function(k){if(k==='text')n.textContent=attrs[k];else n.setAttribute(k,attrs[k]);});return n;}
 function fmt(n){return Number(n||0).toLocaleString();}
 function words(s){return String(s).replace(/_/g,' ').replace(/^./,function(c){return c.toUpperCase();});}
-function eventLabel(name){return ({forecast_created:'New cycle started',first_shape_drawn:'First shape drawn',mesoscale_workspace_opened:'Mesoscale workspace opened'})[name]||words(name);}
+function eventLabel(name){return ({forecast_created:'New cycle started',first_shape_drawn:'First shape drawn',mesoscale_workspace_opened:'Mesoscale workspace opened',winter_workspace_opened:'Winter workspace opened'})[name]||words(name);}
 let KNOWN_FAILURES={401:'Your Access session ended or you are not allowed here. Reload the page to sign in again.',403:'Your Access session ended or you are not allowed here. Reload the page to sign in again.'};
 function failure(status,body){if(KNOWN_FAILURES[status])return new Error(KNOWN_FAILURES[status]);
   if(status===503)return new Error('Not configured yet: '+(body.error||'the service needs its Cloudflare settings.'));
