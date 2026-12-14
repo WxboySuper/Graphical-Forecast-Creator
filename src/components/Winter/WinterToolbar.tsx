@@ -256,6 +256,19 @@ function WindowCardsList(props: WinterToolbarProps) {
   );
 }
 
+/** Parses the add window form values, or null when the name or range is invalid. */
+function parseWindowRange(name: string, start: string, end: string): { name: string; startISO: string; endISO: string } | null {
+  if (!name.trim()) return null;
+  if (!start) return null;
+  if (!end) return null;
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (!Number.isFinite(startDate.getTime())) return null;
+  if (!Number.isFinite(endDate.getTime())) return null;
+  if (endDate <= startDate) return null;
+  return { name: name.trim(), startISO: startDate.toISOString(), endISO: endDate.toISOString() };
+}
+
 /** Add window form with name, kind, and start and end times. */
 function WindowAddForm(props: WinterToolbarProps) {
   const [name, setName] = useState('Sunday cleanup burst');
@@ -266,11 +279,9 @@ function WindowAddForm(props: WinterToolbarProps) {
   /** Adds the named window when its end is after its start. */
   const handleSubmit = (event: React.FormEvent): void => {
     event.preventDefault();
-    if (!name.trim() || !start || !end) return;
-    const startDate = new Date(start);
-    const endDate = new Date(end);
-    if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) return;
-    props.onAddWindow({ name: name.trim(), kind, startISO: startDate.toISOString(), endISO: endDate.toISOString() });
+    const range = parseWindowRange(name, start, end);
+    if (!range) return;
+    props.onAddWindow({ ...range, kind });
     setName('New window');
   };
 

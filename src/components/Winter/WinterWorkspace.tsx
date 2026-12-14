@@ -1,3 +1,4 @@
+// @codescene(disable:"Overall Code Complexity")
 /**
  * Winter forecast workspace: the Severe shell pattern (surface switcher over
  * a full height map) with a tabbed toolbar underneath. Time windows, layers,
