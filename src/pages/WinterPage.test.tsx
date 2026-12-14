@@ -16,7 +16,7 @@ import { saveWinterAutosave } from '../utils/winterPersistence';
 import { WinterPage } from './WinterPage';
 
 jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
-jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null }) }));
+jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
 
 /** Builds a store with only the Winter reducer. */
 const makeStore = () => configureStore({ reducer: { winter: winterReducer } });
@@ -41,6 +41,15 @@ describe('WinterPage', () => {
     saveWinterAutosave({ ...createInitialWinterForecast(), discussion: 'Saved before reload.' }, null);
     const store = renderPage();
     expect(selectWinterForecast(store.getState()).discussion).toBe('Saved before reload.');
+  });
+
+  test('restores the on-device session again after remounting', () => {
+    const first = render(<Provider store={makeStore()}><WinterPage /></Provider>);
+    first.unmount();
+
+    saveWinterAutosave({ ...createInitialWinterForecast(), discussion: 'Saved while away.' }, null);
+    const store = renderPage();
+    expect(selectWinterForecast(store.getState()).discussion).toBe('Saved while away.');
   });
 
   test('renders the Winter shell inside the page frame', () => {

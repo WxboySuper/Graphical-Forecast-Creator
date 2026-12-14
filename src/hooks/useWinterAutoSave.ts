@@ -2,15 +2,38 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../store';
 import { replaceWinterForecast, selectWinterForecast } from '../store/winterSlice';
+import type { WinterForecast } from '../types/winter';
 import { getWinterStorageKey, loadWinterAutosave, saveWinterAutosave } from '../utils/winterPersistence';
 
 const DEBOUNCE_MS = 5000;
 interface Scope { userId?: string | null; enabled: boolean }
-let activeRestoredScope: string | null = null;
 
 /** True when pending edits belong to a scope that is ending. */
 const shouldFlushScope = (previous: Scope, userId: string | null | undefined, enabled: boolean): boolean =>
   previous.enabled && (previous.userId !== userId || !enabled);
+
+interface WinterExitFlushParams {
+  enabled: boolean;
+  latestForecast: { current: WinterForecast };
+  restoredScope: { current: string | null };
+  userId?: string | null;
+}
+
+/** Flushes the latest restored forecast when the browser discards pending timers. */
+const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, userId }: WinterExitFlushParams): void => {
+  useEffect(() => {
+    /** Flushes the latest restored forecast before reload or close discards its debounce. */
+    const handlePageHide = () => {
+      if (enabled && restoredScope.current === getWinterStorageKey(userId)) {
+        try { saveWinterAutosave(latestForecast.current, userId); } catch { /* local storage may be unavailable */ }
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [enabled, latestForecast, restoredScope, userId]);
+};
 
 /** Restores the Winter session and flushes pending edits before account-scope changes. */
 export const useWinterAutoSave = (userId?: string | null, enabled = true): void => {
@@ -32,28 +55,14 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
   useEffect(() => {
     if (enabled) {
       const scopeKey = getWinterStorageKey(userId);
-      if (activeRestoredScope === scopeKey) {
-        restoredScope.current = scopeKey;
-      } else {
+      if (restoredScope.current !== scopeKey) {
         dispatch(replaceWinterForecast(loadWinterAutosave(userId)));
-        activeRestoredScope = scopeKey;
         restoredScope.current = scopeKey;
       }
     }
   }, [dispatch, enabled, userId]);
 
-  useEffect(() => {
-    /** Flushes the latest restored forecast before reload or close discards its debounce. */
-    const handlePageHide = () => {
-      if (enabled && restoredScope.current === getWinterStorageKey(userId)) {
-        try { saveWinterAutosave(latestForecast.current, userId); } catch { /* local storage may be unavailable */ }
-      }
-    };
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, [enabled, userId]);
+  useWinterPageHideFlush({ enabled, latestForecast, restoredScope, userId });
 
   useEffect(() => {
     if (!enabled || restoredScope.current !== getWinterStorageKey(userId)) return;
