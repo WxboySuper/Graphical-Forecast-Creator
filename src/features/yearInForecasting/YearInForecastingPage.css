@@ -876,6 +876,35 @@
   }
 }
 
+/* Short desktop windows (720p): tighten vertically so scenes rest whole. */
+@media (max-height: 760px) {
+  .yif-panel {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .yif-body {
+    margin-bottom: 0.95rem;
+  }
+
+  .yif-scene-inner {
+    gap: 0.85rem;
+  }
+
+  .yif-focus-map,
+  .yif-map-loading {
+    height: clamp(148px, 23vh, 182px);
+  }
+
+  .yif-bars {
+    height: clamp(140px, 24vh, 180px);
+  }
+
+  .yif-card-preview {
+    height: min(36dvh, 320px);
+  }
+}
+
 /* Phone layout */
 
 @media (max-width: 640px) {
