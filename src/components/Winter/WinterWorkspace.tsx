@@ -128,10 +128,7 @@ export const WinterWorkspace: React.FC = () => {
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setAutosaveLabel(`Autosaved on this device · ${time}`);
     }, 450);
-    return () => {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-      return undefined;
-    };
+    return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [state]);
 
   const activeWindow = findWindow(state, state.activeWindowId) ?? state.windows[0];
