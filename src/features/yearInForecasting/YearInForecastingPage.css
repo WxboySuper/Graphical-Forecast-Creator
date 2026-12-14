@@ -561,13 +561,22 @@
 /* Rhythm bars */
 
 .yif-bars {
+  position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: clamp(4px, 1.2vw, 12px);
   width: min(640px, 100%);
-  height: clamp(150px, 26vh, 210px);
+  height: clamp(170px, 28vh, 220px);
+}
+
+/* Baseline sits at the bottom of the bar tracks, above the month labels. */
+.yif-bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1.45rem;
   border-bottom: 1px solid var(--yif-border);
-  padding-top: 1.2rem;
 }
 
 .yif-bar-column {
@@ -575,12 +584,23 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   align-items: center;
   gap: 0.3rem;
 }
 
+.yif-bar-track {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
 .yif-bar-value {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 0.78rem;
   font-weight: 700;
@@ -614,14 +634,14 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--yif-faint);
-  transform: translateY(1.35rem);
+  margin-top: 0.35rem;
 }
 
 .yif-window-row {
   display: flex;
   gap: clamp(4px, 1.2vw, 12px);
   width: min(640px, 100%);
-  margin-top: -0.35rem;
+  margin-top: -0.55rem;
 }
 
 .yif-window-row span {

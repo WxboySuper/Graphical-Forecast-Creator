@@ -294,11 +294,18 @@ export const YearInForecastingPage: React.FC = () => {
             const inWindow = index >= CONVECTIVE_WINDOW.startMonthIndex && index <= CONVECTIVE_WINDOW.endMonthIndex;
             return (
               <div key={MONTH_LABELS[index]} className="yif-bar-column">
-                <span className="yif-bar-value">{count > 0 ? count : ''}</span>
-                <div
-                  className={`yif-bar-fill${inWindow ? ' is-window' : ''}${platesOpen ? ' is-grown' : ''}`}
-                  style={{ height: `${Math.max((count / maxCount) * 100, count > 0 ? 4 : 0)}%`, transitionDelay: `${index * 70}ms` }}
-                />
+                <div className="yif-bar-track">
+                  <span
+                    className="yif-bar-value"
+                    style={{ bottom: `calc(${Math.max((count / maxCount) * 100, count > 0 ? 4 : 0)}% + 6px)` }}
+                  >
+                    {count > 0 ? count : ''}
+                  </span>
+                  <div
+                    className={`yif-bar-fill${inWindow ? ' is-window' : ''}${platesOpen ? ' is-grown' : ''}`}
+                    style={{ height: `${Math.max((count / maxCount) * 100, count > 0 ? 4 : 0)}%`, transitionDelay: `${index * 70}ms` }}
+                  />
+                </div>
                 <span className="yif-bar-month">{MONTH_LABELS[index]}</span>
               </div>
             );
