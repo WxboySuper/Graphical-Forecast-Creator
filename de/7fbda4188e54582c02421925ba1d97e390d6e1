@@ -1,0 +1,39 @@
+e2e/tabbed-toolbar-layout.spec.ts
+  s_30e63b0b7886a2::t_bfc4032cbf16b8 16,127-148
+src/components/Layout/Navbar.css
+  s_30e63b0b7886a2::t_4fcfaa1361b4ff 27-28
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_30e63b0b7886a2::t_c5f04e2ad426d1 233-250
+CHANGELOG.md
+  s_30e63b0b7886a2::t_793fa513d29892 12
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_30e63b0b7886a2::t_3b02ef5597ac3c 146,216,240,383,396,433,459-463
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_30e63b0b7886a2::t_e395284f9ba6a4 177
+src/tailwind.generated.css
+  s_3deca9e14f785f::t_a1aeb7d94a56c9 705-706,714-716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de7fbda4188e54582c02421925ba1d97e390d6e1",
+  "prompts": {},
+  "sessions": {
+    "s_30e63b0b7886a2": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "076015ef-b644-4270-bc41-071e077657d7",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
