@@ -358,7 +358,7 @@ test('snapshot migration refuses a legacy uid already linked to another Clerk ac
   await withClerkFetch(async () => {
     const response = await call('/api/me/bootstrap', env);
     assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /already linked/);
+    assert.match((await response.json()).error, /linked to a different sign-in/);
     assert.equal(db.cloudCycles.size, 0);
     assert.equal(db.users.has('user_beta_test'), false);
   });
@@ -380,7 +380,7 @@ test('snapshot migration refuses a snapshot whose uid differs from the linked le
   await withClerkFetch(async () => {
     const response = await call('/api/me/bootstrap', env);
     assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /already linked to another account/);
+    assert.match((await response.json()).error, /linked to a different sign-in/);
     assert.equal(db.cloudCycles.size, 0);
     assert.equal(db.settings.has('user_beta_test'), false);
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_linked_uid');
