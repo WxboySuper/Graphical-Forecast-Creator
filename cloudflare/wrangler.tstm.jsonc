@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-tstm",
+  "account_id": "00000000000000000000000000000000",
+  "main": "./tstm-worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "r2_buckets": [
+    {
+      "binding": "TSTM_BUCKET",
+      "bucket_name": "tstm-bucket-placeholder",
+      "preview_bucket_name": "tstm-preview-placeholder"
+    }
+  ],
+  "vars": {
+    "CORS_ALLOWED_ORIGINS": "https://app.gfcweather.com,https://gfcweather.com,https://gfc.weatherboysuper.com,https://staging-gfc.weatherboysuper.com,https://beta.gfcweather.com,http://localhost:3000,http://localhost:3002"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  }
+}
