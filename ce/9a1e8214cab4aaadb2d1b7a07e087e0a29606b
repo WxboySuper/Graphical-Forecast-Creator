@@ -1,0 +1,35 @@
+src/components/Winter/WinterModals.tsx
+  s_ea10eaa5efb644::t_73d67fc83fce94 1-350
+src/components/Winter/WinterWorkspace.test.tsx
+  s_ea10eaa5efb644::t_1f462be4d72d08 56,60
+  s_ea10eaa5efb644::t_9ae451936a02d0 2-4,6,11-24,28,40-55,57-59,61-75
+src/components/Winter/Winter.css
+  s_ea10eaa5efb644::t_db333120ddd78f 1-630,632-635,651-859,864-909,911-1185,1190-1209
+  s_ea10eaa5efb644::t_95e5227490d401 631,636-650,860-863,910,1186-1189
+src/pages/WinterPage.test.tsx
+  s_ea10eaa5efb644::t_64c4f2a612f3c4 9-14
+src/components/Winter/WinterRail.tsx
+  s_ea10eaa5efb644::t_439540ad3b7abb 1-630
+src/pages/WinterPage.tsx
+  s_ea10eaa5efb644::t_59ab0c7ff92180 7,11
+src/components/Winter/WinterWorkspace.tsx
+  s_ea10eaa5efb644::t_28883b33fe066c 57-65,68-76,98-102,105-112,115-122,337,416-417,496,525
+  s_ea10eaa5efb644::t_fa0026e1695e19 446
+  s_ea10eaa5efb644::t_a8db751974907b 2-4,6-7,9-39,41-56,66-67,82-97,103-104,113-114,123-336,338-362,364-415,418-445,447-495,497-524,526-555
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce9a1e8214cab4aaadb2d1b7a07e087e0a29606b",
+  "prompts": {},
+  "sessions": {
+    "s_ea10eaa5efb644": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "10cb9730-1b11-4221-8c51-d82aeefc0be9",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
