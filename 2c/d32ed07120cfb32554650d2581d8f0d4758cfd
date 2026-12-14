@@ -1,0 +1,19 @@
+scripts/lib/stable-release-readiness.mjs
+  s_4663ee878e9088::t_32b4ee4da077d6 4-15,17-18,20-23,27-28,30-33,42-53,61-62,64-67,71-72,74-77,83,85-90,92-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2cd32ed07120cfb32554650d2581d8f0d4758cfd",
+  "prompts": {},
+  "sessions": {
+    "s_4663ee878e9088": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271ff-5394-7342-a4b8-fe3d865c83ab",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
