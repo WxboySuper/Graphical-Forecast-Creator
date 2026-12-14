@@ -1,0 +1,38 @@
+cloudflare/migration-rehearsal/synthetic-users.mjs
+  s_959190278f839e::t_64a57d6b44bda5 1-674
+cloudflare/migration-rehearsal/expected-state.mjs
+  s_959190278f839e::t_f53c77a725ca70 1-198
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_959190278f839e::t_bf8a07a1a06cb4 753
+  s_959190278f839e::t_1ba532c8055f8c 680
+  s_959190278f839e::t_2691275d9d04fb 17-73,80-86
+  s_959190278f839e::t_8d7e8cae8038df 673-675,692-694
+  s_959190278f839e::t_c693c1e6d8186d 555
+  s_959190278f839e::t_ae0b9b30fc402b 360
+  s_959190278f839e::t_5bae249e2f1130 623-642
+  s_959190278f839e::t_3c45cab4a784c7 738
+  s_959190278f839e::t_3eba8bb41b9c93 164-165
+  s_959190278f839e::t_157f2e09b55906 612-613,615-622
+  s_959190278f839e::t_1c93a4d81f644f 2-6,8-16,74-79,87-163,166-359,361-554,556-601,610-611,614,643,657-672,676-679,681-691,695-731,734-737,739-752,754-794
+  s_959190278f839e::t_1bceabbc29809a 732-733
+  s_959190278f839e::t_432fe3ed869c23 7,607
+  s_959190278f839e::t_f74a802ae00b43 1
+  s_959190278f839e::t_efae9d49c9571d 602-606,608-609
+  s_959190278f839e::t_d28fc3a081ae2c 644-656
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1e1292a75ca571bd47157831c588a078af136369",
+  "prompts": {},
+  "sessions": {
+    "s_959190278f839e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e04f7ffeR55yHC3LfCvguX",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
