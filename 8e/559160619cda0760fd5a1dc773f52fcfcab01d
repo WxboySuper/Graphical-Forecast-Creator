@@ -1,0 +1,19 @@
+src/features/yearInForecasting/YearInForecastingPage.css
+  s_1c19134476c58f::t_580a3a9f0389f0 879-907
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e559160619cda0760fd5a1dc773f52fcfcab01d",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
