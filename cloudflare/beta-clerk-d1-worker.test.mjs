@@ -220,6 +220,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
 test('snapshot migration preserves cycles and products beyond new-account quotas in bounded batches', async () => {
   const db = new D1Mock();
   const env = createEnv(db, {
+    email: 'test@example.com',
     cloudCycles: Array.from({ length: 105 }, (_, index) => ({ id: `cycle-${index}`, label: `Cycle ${index}`, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} })),
     customProducts: Array.from({ length: 20 }, (_, index) => ({ id: `legacy-${index}`, data: { id: `product-${index}`, version: 1 } })),
   });
@@ -286,6 +287,64 @@ test('snapshot migration rejects malformed account sub-documents as a permanent 
     assert.equal(response.status, 409);
     assert.match((await response.json()).error, /could not be migrated automatically/);
     assert.equal(db.settings.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a snapshot whose email does not match the sign-in', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    uid: 'firebase_other_uid', email: 'someone-else@example.com',
+    userProfile: { email: 'someone-else@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-other', label: 'Other person', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.settings.has('user_beta_test'), false);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a snapshot whose uid fields disagree', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userEntitlement: { uid: 'firebase_someone_else', premiumActive: true },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.entitlements.has('user_beta_test'), false);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a legacy uid already linked to another Clerk account', async () => {
+  const db = new D1Mock();
+  db.users.set('other_clerk_user', {
+    clerk_id: 'other_clerk_user', email: 'other@example.com', legacy_uid: 'firebase_owner_uid',
+    display_name: 'Other', beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  const env = createEnv(db, {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-owner', label: 'Owner cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /already linked/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.has('user_beta_test'), false);
   });
 });
 

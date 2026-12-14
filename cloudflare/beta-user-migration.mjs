@@ -379,7 +379,7 @@ async function readUserSnapshot(env, email) {
   const object = await env.FIRESTORE_SNAPSHOT.get(await emailSnapshotKey(email));
   if (!object) return null;
   const snapshot = await parseSnapshotObject(object);
-  validateSnapshotProfile(snapshot);
+  validateSnapshotIdentity(snapshot, email);
   return snapshot;
 }
 
@@ -402,6 +402,48 @@ function validateSnapshotProfile(snapshot) {
   const profile = snapshot.userProfile;
   if (profile === undefined || profile === null) return;
   if (!isObject(profile)) throw new Error('SNAPSHOT_PROFILE_INVALID');
+}
+
+// The R2 key is only a hash of an email address. A file stored under the wrong
+// key must not import into the account that happens to fetch it, so the
+// identity written inside the snapshot has to match the verified Clerk email
+// fetched under that key, and every uid inside has to agree.
+function validateSnapshotIdentity(snapshot, email) {
+  validateSnapshotProfile(snapshot);
+  assertSnapshotEmailsMatch(snapshot, email);
+  assertSnapshotUidsAgree(snapshot);
+}
+
+function assertSnapshotEmailsMatch(snapshot, email) {
+  const expected = normalizeEmail(email);
+  const candidates = [snapshot.email, snapshot.userProfile?.email]
+    .filter((value) => value !== undefined && value !== null);
+  if (candidates.length === 0) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || normalizeEmail(candidate) !== expected) {
+      throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+    }
+  }
+}
+
+function assertSnapshotUidsAgree(snapshot) {
+  const candidates = [
+    snapshot.uid,
+    isObject(snapshot.userEntitlement) ? snapshot.userEntitlement.uid : undefined,
+    isObject(snapshot.userMetrics) ? snapshot.userMetrics.uid : undefined,
+  ].filter((value) => value !== undefined && value !== null);
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate || candidate !== candidates[0]) {
+      throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+    }
+  }
+}
+
+async function assertSnapshotLegacyUidAvailable(db, user, snapshot) {
+  const legacyUid = typeof snapshot?.uid === 'string' ? snapshot.uid : null;
+  if (!legacyUid) return;
+  const owner = await db.prepare('SELECT clerk_id FROM users WHERE legacy_uid = ?').bind(legacyUid).first();
+  if (owner && owner.clerk_id !== user.clerkId) throw new Error('EMAIL_ALREADY_LINKED');
 }
 
 async function insertMigratingUser(db, user, snapshot, now) {
@@ -474,6 +516,7 @@ export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (us
   }
 
   const snapshot = await readUserSnapshot(env, user.email);
+  await assertSnapshotLegacyUidAvailable(env.DB, user, snapshot);
   if (canSkipSnapshotMigration(existing, snapshot)) return findClerkUser(env.DB, user.clerkId);
   await migrateClerkUserSnapshot(env, user, existing, snapshot);
   await refreshStripeEntitlementBestEffort(env, user.clerkId, refreshMigratedStripeEntitlement);

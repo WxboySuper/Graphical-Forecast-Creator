@@ -1013,7 +1013,7 @@ async function ensureUserForRequest(identity, env) {
 }
 
 function migrationErrorResponse(error) {
-  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotQuotaError(error) || snapshotDataError(error);
+  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
@@ -1030,6 +1030,12 @@ function linkedEmailError(error) {
 function snapshotQuotaError(error) {
   const quotaExceeded = /^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(error?.message || '');
   return quotaExceeded ? json({ error: 'Your saved beta data exceeds the automatic migration limits. The Firestore snapshot is retained; contact support before retrying migration.' }, 409) : null;
+}
+
+function snapshotIdentityError(error) {
+  return error?.message === 'SNAPSHOT_IDENTITY_MISMATCH'
+    ? json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409)
+    : null;
 }
 
 function snapshotDataError(error) {
