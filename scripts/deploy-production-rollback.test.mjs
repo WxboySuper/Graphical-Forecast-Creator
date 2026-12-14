@@ -61,7 +61,7 @@ test('production deploy publishes prebuilt Sentry maps only after approval and v
   assert.match(workflow, /script not present on this ref/);
 });
 
-test('production dispatch accepts flat stable branches and padded stable tags only', () => {
+test('production dispatch accepts flat stable branches and short or padded stable tags', () => {
   const refValidation = workflow.split('\n').find((line) => line.includes('GHA_INPUT_REF') && line.includes('grep -Eq'));
   const pattern = refValidation?.match(/grep -Eq '([^']+)'/)?.[1];
   assert.ok(pattern, 'production ref validation pattern must exist');
@@ -70,6 +70,17 @@ test('production dispatch accepts flat stable branches and padded stable tags on
 
   assert.equal(accepts('stable/2.x'), true);
   assert.equal(accepts('stable/2.1.x'), true);
+  assert.equal(accepts('v2'), true);
+  assert.equal(accepts('v2.4'), true);
   assert.equal(accepts('v2.0.0'), true);
   assert.equal(accepts('v2.0.0-beta.16'), false);
+  assert.match(workflow, /stableTagMatchesVersion/);
+  assert.match(workflow, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{RAW\}" = "\$TAG"/);
+});
+
+test('staging accepts and validates short or historical padded stable tags', () => {
+  const staging = readFileSync(new URL('../.github/workflows/deploy-staging.yml', import.meta.url), 'utf8');
+  assert.ok(staging.includes('v[0-9]+(\\.[0-9]+(\\.[0-9]+)?)?)$'));
+  assert.match(staging, /Verify selected stable tag matches package version[\s\S]*?stableTagMatchesVersion/);
+  assert.match(staging, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{VERSION\}" = "\$DEPLOY_REF"/);
 });

@@ -235,7 +235,8 @@ merges, releases, or deploys.
 
 Manual runs also accept an optional `baseline_ref`, which must be a full commit
 SHA or an ancestor version tag for the selected release line. `main` accepts
-beta tags; `stable/X.x` accepts padded stable semver tags from that same line.
+padded beta tags; `stable/X.x` accepts short new stable tags and historical
+padded stable tags from that same line.
 This prevents a baseline from another release line from widening the audit.
 It overrides the saved/tag baseline for that run only; a clean result records the
 audited head as the next normal baseline. Leave it blank for ordinary runs.
