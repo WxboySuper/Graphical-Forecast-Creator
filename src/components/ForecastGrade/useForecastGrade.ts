@@ -465,7 +465,6 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
           setDatEvidence(null);
           setDatError(loadError instanceof SourceLoadError ? loadError.message : 'NOAA DAT surveys could not be loaded.');
         });
-      return undefined;
     },
     [abortDatLoad, addToast, dispatch, loadDatEvidenceWithTimeout]
   );
