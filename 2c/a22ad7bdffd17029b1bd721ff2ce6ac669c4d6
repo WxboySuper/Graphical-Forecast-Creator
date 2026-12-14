@@ -1,0 +1,46 @@
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_225960b773fef8::t_1eb5b08a8683c9 1-7,9,11-25,27-36,38-48,50-51,62-84,89-100,102-211,213-229,231-236,238-255,258-293,298,310-311,313-347
+  s_225960b773fef8::t_890691caa6665f 256-257
+  s_225960b773fef8::t_eefa4d067a77ec 101,237
+  s_225960b773fef8::t_da699646b68757 10,49,52-61
+  s_225960b773fef8::t_a5e97ab54d2411 300-309,312
+  s_225960b773fef8::t_df73071f915119 8,26,37,85-88,230,294-297,299
+  s_225960b773fef8::t_5202b5c895c42d 212
+server/flags.json
+  s_225960b773fef8::t_0edb9d49634dd8 23
+src/features/yearInForecasting/fixtures.ts
+  s_225960b773fef8::t_bd32774dd468e6 15
+  s_225960b773fef8::t_b1341d39edca4b 1-14,16-60
+src/routing/buildFeatureGatedRoutes.tsx
+  s_225960b773fef8::t_0edb9d49634dd8 19
+src/features/yearInForecasting/fixtures.test.ts
+  s_225960b773fef8::t_f4588c080b11a2 1-18
+src/features/yearInForecasting/yearInForecasting.css
+  s_225960b773fef8::t_8a3fa6bc0b7a28 37,227,249
+  s_225960b773fef8::t_6e23ca61331ccd 1-24,26-36,38-63,65-70,72-90,92-133,172-175,177-178,180-191,193-199,201-226,228-237,239-240,242-245,247-248,250-259,267-272
+  s_225960b773fef8::t_a555631c22f470 260-266
+  s_225960b773fef8::t_35c6133161bd8c 137-140,142-167,169-171
+  s_225960b773fef8::t_a631002fdefcc7 192,241
+  s_225960b773fef8::t_9bd28207898738 64,71,91,179
+  s_225960b773fef8::t_fe87f31b232eaf 134-136,168,238
+  s_225960b773fef8::t_11922a54cf4a03 176
+  s_225960b773fef8::t_14a7b07726f813 25,141,200,246
+src/features/yearInForecasting/README.md
+  s_225960b773fef8::t_f4588c080b11a2 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2ca22ad7bdffd17029b1bd721ff2ce6ac669c4d6",
+  "prompts": {},
+  "sessions": {
+    "s_225960b773fef8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a276b0-d202-7b80-bcc1-51d701300cf7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
