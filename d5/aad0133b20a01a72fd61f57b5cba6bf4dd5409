@@ -1,0 +1,25 @@
+src/components/ForecastGrade/useForecastGrade.ts
+  s_c45d2aa2ba4ab9::t_1b33b29dde0dc7 42,179-180
+src/utils/verificationV2/gradeHistory.test.ts
+  s_c45d2aa2ba4ab9::t_80d4a1754516ab 70-94,98-114,127
+src/utils/verificationV2/gradeHistory.ts
+  s_c45d2aa2ba4ab9::t_1b33b29dde0dc7 7,12-16,19,45,67-69,77,123,125-128,138-151,154,157
+src/utils/historyRetention.ts
+  s_c45d2aa2ba4ab9::t_3f72d8e91b8549 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d5aad0133b20a01a72fd61f57b5cba6bf4dd5409",
+  "prompts": {},
+  "sessions": {
+    "s_c45d2aa2ba4ab9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "14feae31-5db5-41d9-b0da-a4ed2e1e7d68",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
