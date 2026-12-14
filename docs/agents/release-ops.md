@@ -5,9 +5,9 @@ Do not run release/deploy workflows unless the owner asks. Procedures here are c
 ## Model
 
 - `main` = fast trunk and beta source. `stable/2.x` = v2 production. Beta = prerelease cut from `main` (not a branch). Merging deploys nothing.
-- Targets: `local`, `beta` (`beta.gfcweather.com`, Cloudflare Worker `gfc-beta` + VPS API at `/opt/gfc-beta-analytics`), `staging` (`staging-gfc.weatherboysuper.com`), `production` (`app.gfcweather.com`, Cloudflare Worker `gfc-production` + VPS API at `/opt/gfc-analytics`). The apex and `www` hostnames serve the separate `gfc-marketing` Worker.
+- Targets: `local`, `beta` (`beta.gfcweather.com`, Cloudflare Worker `gfc-beta` with Clerk+D1), `staging` (`staging-gfc.weatherboysuper.com`), `production` (`app.gfcweather.com`, Cloudflare Worker `gfc-production` + VPS API at `/opt/gfc-analytics`). The apex and `www` hostnames serve the separate `gfc-marketing` Worker.
 - Old docs/comments may say `beta-gfc.weatherboysuper.com`; the Cloudflare config uses `beta.gfcweather.com`.
-- `release-beta.yml` resolves the beta auth backend from the `auth_backend` dispatch input, else the `BETA_AUTH_BACKEND` repository variable (`firebase` or `clerk-d1`), else `firebase`. Scheduled runs and the default `repo-default` dispatch choice follow the variable, so switching beta's backend is one variable change and later scheduled releases keep it. The `clerk-d1` path uses `cloudflare/wrangler.beta.clerk-d1.jsonc` and its dedicated Worker entry, then skips the beta VPS API deploy. With the variable unset, the Firebase/VPS path remains the default. Do not choose Clerk+D1 until the migration setup and owner go/no-go review are complete; production stays on Firebase and `gfc-production`.
+- Every beta deploy uses the Clerk+D1 backend (`cloudflare/wrangler.beta.clerk-d1.jsonc` and `cloudflare/beta-clerk-d1-worker.mjs`). There is no switch back to the Firebase/VPS beta. `deploy-beta-workers.yml` is the one deploy path: `release-beta.yml` calls it for a normal cut, and a manual run redeploys `main` or a `vX.Y.Z-beta.N` tag. Production stays on Firebase and `gfc-production`.
 
 ## Versioning
 
@@ -27,8 +27,8 @@ Run the deploy workflow after the bindings and GitHub secrets are set. It runs `
 
 | Workflow | Purpose | Key inputs |
 |----------|---------|-----------|
-| `release-beta.yml` | Full beta cut from `main`; scheduled every six hours and manually started with a click. It skips when main has no new commits since the latest beta. | `dry_run`, `deploy_api`, `only_if_changed`, optional version (`X.Y.Z-beta.N`), `previous_tag` |
-| `deploy-beta-workers.yml` | Redeploy existing ref to Worker | `ref=vX.Y.Z-beta.N` |
+| `release-beta.yml` | Full beta cut from `main`; scheduled every six hours and manually started with a click. It skips when main has no new commits since the latest beta. | `dry_run`, `only_if_changed`, optional version (`X.Y.Z-beta.N`), `previous_tag` |
+| `deploy-beta-workers.yml` | The one beta Worker deploy path, called by `release-beta.yml` and run by hand to redeploy an existing ref | `ref=main` (manual) or `ref=vX.Y.Z-beta.N` |
 | `prepare-stable-promotion.yml` | Promotion PR into `main` | `source_ref=main`, `version=auto` |
 | `bootstrap-stable-release.yml` | Create `stable/X.x` at the approved main commit | |
 | `release-stable.yml` | Manually create a stable/hotfix release after a clean final audit; publishing triggers production deploy | `line=auto` or `N.x`, `dry_run`, optional `previous_tag`, `baseline_ref` |
@@ -41,18 +41,17 @@ The changelog audit reviews the net diff from the verified baseline, split only 
 
 Beta release notes list only the pull requests merged since the previous beta tag (`RELEASE_NOTES_MODE: prs`, previous beta found automatically or from `previous_tag`) and link to the full changelog. The stable release owns the corresponding major changelog.
 
-Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --ref main -f dry_run=false -f deploy_api=true`. Concurrency group `beta-release`. Beta cuts only bump `package.json`; `CHANGELOG.md` is not rewritten.
+Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --ref main -f dry_run=false`. Concurrency group `beta-release`. Beta cuts only bump `package.json`; `CHANGELOG.md` is not rewritten.
 
 ### Beta sequence
 
-lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> build with hidden Sentry maps (debug IDs stamped into emitted JS), `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, deploy Worker, deploy VPS API (rsync `server/` excluding `.env`, `.env` mode 600, pm2 restart) -> smoke `/`, `/version.json`, `/api/capabilities/status` -> publish.
+lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> call `deploy-beta-workers.yml` (build with hidden Sentry maps, `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, D1 backup and snapshot verification, D1 migrations, Sentry Worker secret, deploy Worker) -> smoke `/`, `/version.json`, `/api/health`, unauthenticated `/api/me/bootstrap` returns 401 -> publish.
 
 ### Beta failure recovery
 
 | Situation | Action |
 |-----------|--------|
-| Worker deploy failed, tag exists | `deploy-beta-workers.yml ref=vX.Y.Z-beta.N` or `wrangler rollback` |
-| VPS API deploy failed | Redo API steps manually. **Do not rerun the Release Beta workflow** (cuts a new version). Worker-only redeploy does not update the API. |
+| Worker deploy failed, tag exists | `deploy-beta-workers.yml ref=vX.Y.Z-beta.N` from `main`, or `wrangler rollback --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc` |
 | Smoke failed | Fix, redeploy by tag, then publish the draft |
 | Draft left open | Redeploy by tag, confirm smoke, publish draft in GitHub or delete it |
 | Tag exists, release abandoned | Delete tag + draft before reusing the version |
@@ -111,7 +110,7 @@ Production frontend deploys require `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_
 /var/www/gfc-staging/{releases/<v>,current->}    staging (beta-mode build)
 /opt/gfc-analytics/{releases,current->,config/{production-release.json,.env},logs}
 /opt/gfc-staging-analytics/   port 3008, own .env (never prod credentials)
-/opt/gfc-beta-analytics/      beta API, pm2 process gfc-beta-analytics
+/opt/gfc-beta-analytics/      retired beta API (no beta workflow deploys it any more)
 ```
 
 Setup: `scripts/setup-vps.sh`; nginx `server/nginx.conf`, `server/nginx-staging.conf`. Optional timed rollout: `/etc/cron.d/gfc-rollout` runs `node release/check-rollout.mjs`; manual promote `bash /opt/gfc-analytics/current/release/promote-release.sh [--force]`. Emergency full deploy: set `"action": "live"` in `deploy/production-release.json`. Server capability switches live in `deploy/{beta,staging,production,common}-deployment-config.json` and are read from the ref being deployed. Validate with `node scripts/validate-production-release.mjs`.
@@ -120,7 +119,7 @@ Troubleshooting: [hosted-rollout](../operations/hosted-rollout.md).
 
 ## Secrets (names only)
 
-`GH_PAT`, `OPENCODE_API_KEY`, `VITE_FIREBASE_*`, `VITE_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (web project), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CF_ACCOUNT_ID`, `CF_ANALYTICS_API_TOKEN`, `TELEMETRY_HASH_SECRET`, `BETA_SSH_*`, `PROD_SSH_*`, `ADMIN_UID_ALLOWLIST`, `METRICS_HASH_SALT`, `STRIPE_*`, `FIREBASE_ADMIN_*`, `BETA_WORKER_SHARED_SECRET`, `PRODUCTION_WORKER_SHARED_SECRET` (same GitHub Actions and Worker value, copied into the VPS API environment), `TODOIST_API_TOKEN`. Never print or commit values. Deploy workflows copy `VITE_SENTRY_DSN` to `SENTRY_BROWSER_DSN` on the VPS for `/api/sentry-tunnel`. With `BETA_AUTH_BACKEND=clerk-d1` there is no VPS deploy, so Release | Beta sets the same value as a secret on the `gfc-beta` Worker, which serves the tunnel itself.
+`GH_PAT`, `OPENCODE_API_KEY`, `VITE_FIREBASE_*`, `VITE_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` (web project), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CF_ACCOUNT_ID`, `CF_ANALYTICS_API_TOKEN`, `TELEMETRY_HASH_SECRET`, `PROD_SSH_*`, `ADMIN_UID_ALLOWLIST`, `METRICS_HASH_SALT`, `STRIPE_*`, `FIREBASE_ADMIN_*`, `BETA_CLERK_PUBLISHABLE_KEY`, `BETA_D1_DATABASE_ID`, `PRODUCTION_WORKER_SHARED_SECRET` (same GitHub Actions and Worker value, copied into the VPS API environment), `TODOIST_API_TOKEN`. Never print or commit values. Deploy workflows copy `VITE_SENTRY_DSN` to `SENTRY_BROWSER_DSN` on the VPS for `/api/sentry-tunnel`. The beta Worker serves the tunnel itself, so the shared beta deploy sets the same value as a secret on the `gfc-beta` Worker.
 
 ## Other ops references
 

@@ -1,11 +1,9 @@
 import { applyTrustedClientIp, getTrustedClientIp, WORKER_CLIENT_IP_HEADER, WORKER_SECRET_HEADER } from './site-worker-client-ip.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 
-/** Picks the one configured origin and its paired secret; fails closed when none or both are set. */
+/** Picks the configured origin and its paired secret; fails closed when none is set. */
 const selectOrigin = (env) => {
-  if (env?.API_ORIGIN && env?.BETA_API_ORIGIN) return { message: 'Set only one of API_ORIGIN and BETA_API_ORIGIN.' };
   if (env?.API_ORIGIN) return { configured: env.API_ORIGIN, workerSecret: env.PRODUCTION_WORKER_SHARED_SECRET };
-  if (env?.BETA_API_ORIGIN) return { configured: env.BETA_API_ORIGIN, workerSecret: env.BETA_WORKER_SHARED_SECRET };
   return { message: 'The API origin is not configured.' };
 };
 

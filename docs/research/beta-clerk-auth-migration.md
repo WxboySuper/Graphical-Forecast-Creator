@@ -1,18 +1,16 @@
 # Beta Clerk and D1 migration
 
-**Status:** Implementation is prepared behind an explicit beta release input. The default beta release remains Firebase + the VPS API.
-
-**Merge and rollout hold:** Keep this pull request in draft. Do not merge or select `clerk-d1` for a beta release until the owner clears the existing hold and approves the post-v2 go/no-go checklist below. Production remains on Firebase + the VPS.
+**Status:** Shipped. Every beta deploy uses Clerk+D1. The Firebase beta path and the switch that selected it have been removed. Production remains on Firebase + the VPS.
 
 ## What changed
 
-- Added a beta-only Clerk provider. `VITE_BETA_AUTH_BACKEND=clerk-d1` enables Clerk's React components, Google One Tap, email/password sign-in, and the Worker API session token. Other build targets continue using Firebase.
-- Added a Cloudflare Worker API path backed by D1. The existing Worker proxy remains the default Firebase beta path until a release explicitly selects `clerk-d1`.
+- Added a beta-only Clerk provider for beta builds, covering Clerk's React components, Google One Tap, email/password sign-in, and the Worker API session token. Other build targets continue using Firebase.
+- Added a Cloudflare Worker API path backed by D1.
 - Added D1 tables for Clerk users, settings, entitlements, metrics, cloud cycles, workflow awareness, custom products, Stripe event idempotency, and user forecast/discussion/verification records.
 - Added the beta Firestore snapshot exporter. It requires the configured Firebase project to exactly match `BETA_FIREBASE_PROJECT_ID`, normalizes and hashes email addresses, and writes per-user JSON files with private file permissions. The files are intended for the beta R2 snapshot bucket; no user snapshot is committed to this repository.
 - Snapshot JSON converts Firestore timestamps to ISO strings and tags GeoPoint, DocumentReference, and bytes (Buffer) values so their types remain distinguishable in the archival export.
 - Added first-request migration. The Worker accepts only a Clerk session with a verified primary email, fetches that email from Clerk's Backend API, matches it to the snapshot, and moves owned records into D1 under the Clerk user ID. D1's `users` row records the legacy Firebase UID for continuity with migrated billing metadata; there is no identity mapping table. Migration writes are idempotent, failed attempts can retry, and the R2 snapshot has no automatic expiry.
-- Added beta release selection for Firebase or Clerk+D1. The VPS API deploy job only runs for Firebase releases. The Clerk+D1 path applies D1 migrations and deploys the Worker using a generated config containing the database ID.
+- The beta deploy applies D1 migrations and deploys the Worker using a generated config containing the database ID. No beta workflow deploys the VPS API.
 
 ## Firestore inventory and record scope
 
@@ -60,7 +58,7 @@ Keep the R2 objects until the maintainer explicitly decides the migration source
 
 ## Beta deployment
 
-The beta release workflow uses Firebase unless the `BETA_AUTH_BACKEND` repository variable says otherwise; scheduled releases and the default `repo-default` dispatch choice both follow it. After the owner clears the hold, approves the post-v2 go/no-go, all required Cloudflare/Clerk secrets exist, and the snapshot is uploaded, set `BETA_AUTH_BACKEND=clerk-d1` and dispatch the beta release workflow. Later scheduled releases keep Clerk+D1; to go back, set the variable to `firebase` (new D1 writes are not copied back to Firestore). An explicit `firebase` or `clerk-d1` dispatch choice overrides the variable for that one run, and the next scheduled release returns to the variable. Before applying D1 migrations, the workflow exports the current D1 database, uploads the SQL backup to the beta R2 bucket, downloads and byte-compares it, then verifies the Firestore manifest, full-snapshot count, and every hashed per-user snapshot object. The release stops if any backup or snapshot check fails. That path applies `cloudflare/migrations` to the beta D1 database and deploys the Clerk+D1 Worker configuration. It skips deployment of the VPS API: Clerk+D1 clients call the same-origin Worker API on `beta.gfcweather.com`, so the VPS service does not receive requests in that mode and remains available for rollback. Production release and deploy workflows are not changed.
+Every beta deploy now uses Clerk+D1. The switch that chose between Firebase and Clerk+D1 (the `auth_backend` dispatch input, the `BETA_AUTH_BACKEND` repository variable, and the Firebase beta Worker) has been removed in favour of [releasing-beta.md](../releasing-beta.md): `release-beta.yml` calls the shared `deploy-beta-workers.yml`, which backs up D1, verifies the Firestore snapshot, applies `cloudflare/migrations`, sets the Sentry tunnel secret, and deploys the Clerk+D1 Worker. New D1 writes are not copied back to Firestore, so there is no route back to the Firebase beta. Production release and deploy workflows are not changed.
 
 The workflow smoke check verifies `/api/health` reports `gfc-beta-worker` with D1 available and that `/api/me/bootstrap` rejects an unauthenticated request with 401. After deployment, verify representative sign-in, invite claim, settings, entitlement, cloud-cycle create/list/load/rename/delete, workflow awareness, custom products, billing, and account deletion in beta. Existing snapshots above the new-account cloud-cycle or custom-product quotas retain all records and remain editable/deletable; additional creates stay blocked until the account is below quota. Verify forecast, discussion, and verification remain functional in their existing local persistence flows; the new D1 records API can be exercised independently but is not their current storage path.
 
@@ -68,7 +66,7 @@ The workflow smoke check verifies `/api/health` reports `gfc-beta-worker` with D
 
 - This repository does not include real Clerk credentials, D1 IDs, R2 contents, or Firebase exports. Those must be provisioned in the beta accounts after v1.8.
 - `cloudflare/wrangler.beta.clerk-d1.jsonc` is a template. The release workflow generates a temporary config from `BETA_D1_DATABASE_ID`; the database and R2 bucket must already exist.
-- Beta D1 currently disables Auto-TSTM and returns an unavailable response for `/api/tstm/latest`; its server implementation launches a Python/GRIB workflow and is not part of the user-data/auth migration. Do not select Clerk+D1 if beta requires Auto-TSTM until that workload has a Worker-compatible service design.
+- Beta D1 currently disables Auto-TSTM and returns an unavailable response for `/api/tstm/latest`; its server implementation launches a Python/GRIB workflow and is not part of the user-data/auth migration.
 - D1 admin summaries contain current totals only; the prior Firestore daily admin history is not migrated.
-- Keep the Clerk+D1 release choice off until the owner clears the existing hold. Switching the workflow input back to Firebase after D1 users have written new data does not copy those new writes back to Firestore.
+- There is no switch back to Firebase. New D1 writes are not copied back to Firestore.
 - Automatic first-login migration is bounded to 300 cloud cycles, 200 workflow-awareness records, 48 custom products, and 20 MB of serialized account data. Oversized accounts receive a migration error while the R2 snapshot remains available. Review snapshot counts and account sizes before rollout and provide a manual migration path for any account above these limits.

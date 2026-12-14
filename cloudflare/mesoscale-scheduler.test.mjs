@@ -20,7 +20,7 @@ test('the beta release job only releases when main changed', () => {
   assert.ok(url.endsWith('/actions/workflows/release-beta.yml/dispatches'));
   const body = JSON.parse(init.body);
   assert.equal(body.ref, 'main');
-  assert.deepEqual(body.inputs, { confirmation: 'RELEASE-BETA', dry_run: 'false', deploy_api: 'true', only_if_changed: 'true' });
+  assert.deepEqual(body.inputs, { dry_run: 'false', only_if_changed: 'true' });
   assert.ok(Object.values(body.inputs).every((value) => typeof value === 'string'));
 });
 

@@ -1,7 +1,8 @@
 name: Deploy beta to Cloudflare Workers
 
-# Emergency redeploy of an existing main commit or v*-beta.* tag. Normal beta cuts
-# should use release-beta.yml (version, changelog, GitHub prerelease, deploy, smoke test).
+# The only path that deploys the gfc-beta Worker. release-beta.yml calls it for a
+# normal cut; run it by hand (from main) to redeploy an existing main commit or
+# v*-beta.* tag. Every beta deploy uses the Clerk+D1 backend.
 
 on:
   workflow_dispatch:
@@ -11,16 +12,48 @@ on:
         required: true
         default: main
         type: string
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Beta release tag to deploy'
+        required: true
+        type: string
+      called_from_release:
+        description: 'Set by release-beta.yml, which already holds the beta-release concurrency group'
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      BETA_D1_DATABASE_ID:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      BETA_CLERK_PUBLISHABLE_KEY:
+        required: true
+      VITE_FIREBASE_PROJECT_ID:
+        required: false
+      VITE_SENTRY_DSN:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+      SENTRY_ORG:
+        required: false
+      SENTRY_PROJECT:
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: beta-release
+  # A called run must not queue behind its caller's own group.
+  group: ${{ inputs.called_from_release && 'beta-release-deploy' || 'beta-release' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
+    name: Build and deploy gfc-beta
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,16 +76,25 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - name: Verify Cloudflare beta deployment files
+      - name: Verify Clerk+D1 deployment files and version
+        env:
+          DEPLOY_REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
-          for path in cloudflare/wrangler.beta.jsonc cloudflare/beta-worker.mjs; do
+          for path in cloudflare/wrangler.beta.clerk-d1.jsonc cloudflare/beta-clerk-d1-worker.mjs scripts/prepare-beta-clerk-d1-config.mjs scripts/verify-beta-snapshot-manifest.mjs; do
             if [ ! -f "$path" ]; then
-              echo "::error::Ref ${{ inputs.ref }} is missing ${path}. Beta tags from before the Cloudflare Workers migration cannot be deployed with this workflow."
+              echo "::error::Ref ${DEPLOY_REF} is missing ${path}. Refs from before the Clerk+D1 backend cannot be deployed."
               exit 1
             fi
           done
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$DEPLOY_REF" != "main" ] && [ "v${VERSION}" != "$DEPLOY_REF" ]; then
+            echo "::error::Package version ${VERSION} does not match ${DEPLOY_REF}." >&2
+            exit 1
+          fi
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -66,18 +108,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Cache the pinned beta migration verifier
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/beta-migration-tools
+          key: ${{ runner.os }}-beta-wrangler-4.149.0-node24
+
       - name: Build beta frontend
         run: pnpm run build
         env:
+          # Tags up to v3.0.0-beta.24 pick Clerk+D1 with this; later refs ignore it.
+          VITE_BETA_AUTH_BACKEND: clerk-d1
           PUBLIC_URL: https://beta.gfcweather.com
           VITE_BUILD_TARGET: beta
-          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_SENTRY_ENVIRONMENT: beta
+          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
@@ -103,12 +150,76 @@ jobs:
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
 
       - name: Deploy beta Worker and static assets
-        run: |
-          if [ -n "$BETA_WORKER_SHARED_SECRET" ]; then
-            printf '%s' "$BETA_WORKER_SHARED_SECRET" | pnpm dlx wrangler@4 secret put BETA_WORKER_SHARED_SECRET --config cloudflare/wrangler.beta.jsonc
-          fi
-          pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.beta.jsonc
+        id: deploy
         env:
+          BETA_D1_DATABASE_ID: ${{ secrets.BETA_D1_DATABASE_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          BETA_WORKER_SHARED_SECRET: ${{ secrets.BETA_WORKER_SHARED_SECRET }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+          EXPECTED_BETA_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          # The Worker validates /api/sentry-tunnel envelopes itself, so it holds the browser DSN.
+          SENTRY_BROWSER_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLERK_PUBLISHABLE_KEY" ]; then
+            echo "::error::BETA_CLERK_PUBLISHABLE_KEY is required." >&2
+            exit 1
+          fi
+          if [ -z "$BETA_D1_DATABASE_ID" ]; then
+            echo "::error::BETA_D1_DATABASE_ID is required." >&2
+            exit 1
+          fi
+          node scripts/prepare-beta-clerk-d1-config.mjs
+          pnpm dlx wrangler@4.149.0 d1 export gfc-beta --remote --skip-confirmation --output beta-d1-backup.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          BACKUP_KEY="d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql"
+          pnpm dlx wrangler@4.149.0 r2 object put --remote "gfc-beta-firestore-migration-snapshot/$BACKUP_KEY" --file beta-d1-backup.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@4.149.0 r2 object get --remote "gfc-beta-firestore-migration-snapshot/$BACKUP_KEY" --file beta-d1-backup-verified.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          test -s beta-d1-backup-verified.sql || { echo "::error::D1 backup round-trip verification produced an empty file." >&2; exit 1; }
+          cmp --silent beta-d1-backup.sql beta-d1-backup-verified.sql || { echo "::error::D1 backup round-trip mismatch." >&2; exit 1; }
+          pnpm dlx wrangler@4.149.0 r2 object get --remote gfc-beta-firestore-migration-snapshot/manifest.json --file beta-firestore-manifest.json --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@4.149.0 r2 object get --remote gfc-beta-firestore-migration-snapshot/full-snapshot.jsonl --file beta-firestore-full-snapshot.jsonl --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          test -s beta-firestore-full-snapshot.jsonl || { echo "::error::Firestore full snapshot download produced an empty file." >&2; exit 1; }
+          node scripts/verify-beta-snapshot-manifest.mjs manifest beta-firestore-manifest.json beta-firestore-full-snapshot.jsonl beta-firestore-email-hashes.txt
+          SNAPSHOT_VERIFY_DIR=$(mktemp -d)
+          trap 'rm -rf "$SNAPSHOT_VERIFY_DIR"' EXIT
+          WRANGLER_BIN="$RUNNER_TEMP/beta-migration-tools/node_modules/.bin/wrangler"
+          if [ ! -x "$WRANGLER_BIN" ]; then
+            # One pinned install serves the complete per-email verification batch.
+            for attempt in 1 2 3; do
+              if npm install --prefix "$RUNNER_TEMP/beta-migration-tools" --no-save --no-package-lock wrangler@4.149.0; then break; fi
+              if [ "$attempt" -eq 3 ]; then echo "::error::Unable to install the pinned Wrangler snapshot verifier after three attempts." >&2; exit 1; fi
+              sleep "$((attempt * 3))"
+            done
+          fi
+          export SNAPSHOT_VERIFY_DIR WRANGLER_BIN
+          WRANGLER_CONFIG=cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          export WRANGLER_CONFIG
+          xargs -r -P 4 -I '{}' bash -euo pipefail -c '
+            EMAIL_HASH="$1"
+            attempt=1
+            until "$WRANGLER_BIN" r2 object get --remote "gfc-beta-firestore-migration-snapshot/by-email/$EMAIL_HASH.json" --file "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" --config "$WRANGLER_CONFIG"; do
+              if [[ "$attempt" -ge 3 ]]; then echo "::error::Could not download snapshot for email hash $EMAIL_HASH." >&2; exit 1; fi
+              sleep "$((attempt * 2))"
+              attempt=$((attempt + 1))
+            done
+            test -s "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" || { echo "::error::Snapshot for email hash $EMAIL_HASH is empty." >&2; exit 1; }
+            node scripts/verify-beta-snapshot-manifest.mjs user "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" "$EMAIL_HASH"
+          ' _ '{}' < beta-firestore-email-hashes.txt
+          pnpm dlx wrangler@4.149.0 d1 migrations list gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@4.149.0 d1 migrations apply gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          if [ -n "$SENTRY_BROWSER_DSN" ]; then
+            printf '%s' "$SENTRY_BROWSER_DSN" | pnpm dlx wrangler@4.149.0 secret put SENTRY_BROWSER_DSN --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          else
+            echo "::warning::VITE_SENTRY_DSN is not set; the beta Worker's Sentry tunnel is left unchanged."
+          fi
+          pnpm dlx wrangler@4.149.0 deploy --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+
+      - name: Print rollback command on deploy failure
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          echo "::error::Worker deploy failed. After fixing the issue, redeploy from main with deploy-beta-workers.yml and ref=v${RELEASE_VERSION}."
+          CONFIG=cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          echo "Set BETA_D1_DATABASE_ID in a repository checkout, then run: node scripts/prepare-beta-clerk-d1-config.mjs"
+          echo "pnpm dlx wrangler@4.149.0 rollback --config $CONFIG"
+          BACKUP_KEY="d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql"
+          echo "If D1 needs restoring, retrieve and verify $BACKUP_KEY from R2, then run: pnpm dlx wrangler@4.149.0 r2 object get --remote gfc-beta-firestore-migration-snapshot/$BACKUP_KEY --file beta-d1-backup-verified.sql --config $CONFIG && pnpm dlx wrangler@4.149.0 d1 execute gfc-beta --remote --file beta-d1-backup-verified.sql --config $CONFIG"
