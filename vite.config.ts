@@ -45,14 +45,17 @@ export default defineConfig(({ mode }) => {
   const uploadSourceMaps = Boolean(
     env.SENTRY_AUTH_TOKEN && env.SENTRY_ORG && env.SENTRY_PROJECT
   );
-  /** Create Sentry plugins for the application and Worker builds when uploads are configured. */
+  // Preflight builds may emit hidden maps for the exact artifact without receiving
+  // Sentry credentials; upload remains controlled only by the credentials above.
+  const emitSourceMaps = uploadSourceMaps || env.VITE_SENTRY_SOURCEMAPS === 'true';
+  /** Stamp build and Worker maps whenever emitted; credentials are supplied only for post-approval upload. */
   const createSentryPlugins = () =>
-    uploadSourceMaps
+    emitSourceMaps
       ? [
           sentryVitePlugin({
-            org: env.SENTRY_ORG,
-            project: env.SENTRY_PROJECT,
-            authToken: env.SENTRY_AUTH_TOKEN,
+            org: uploadSourceMaps ? env.SENTRY_ORG : undefined,
+            project: uploadSourceMaps ? env.SENTRY_PROJECT : undefined,
+            authToken: uploadSourceMaps ? env.SENTRY_AUTH_TOKEN : undefined,
             release: { name: releaseName, create: false, finalize: false, setCommits: false },
             telemetry: false,
             // Inject and stamp debug IDs into emitted artifacts during the build.
@@ -123,7 +126,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'build',
       emptyOutDir: true,
-      sourcemap: uploadSourceMaps ? 'hidden' : false,
+      sourcemap: emitSourceMaps ? 'hidden' : false,
       // Separate the heaviest third-party families into their own chunks so the
       // application shell stays independent of map/editor and utility bundles.
       rollupOptions: {

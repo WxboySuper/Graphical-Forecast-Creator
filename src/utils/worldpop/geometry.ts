@@ -20,6 +20,12 @@ export const unionForecastPolygons = (features: Feature[]): WorldPopGeometry | n
   if (polygons.length === 0) return null;
   if (polygons.length === 1) return polygons[0].geometry;
 
-  const merged = union(featureCollection(polygons));
-  return merged?.geometry ?? null;
+  try {
+    const merged = union(featureCollection(polygons));
+    return merged?.geometry ?? null;
+  } catch {
+    // Invalid or degenerate forecast shapes can make polygon-clipping throw.
+    // The caller renders its existing invalid-geometry message for a null result.
+    return null;
+  }
 };

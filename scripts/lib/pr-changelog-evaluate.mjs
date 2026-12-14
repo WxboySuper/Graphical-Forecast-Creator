@@ -5,19 +5,28 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { evaluateChangelogPolicy, isChangelogSkip } from './changelog-policy.mjs';
+import { evaluateChangelogPolicy, isChangelogSkip, parseChangelogDeclaration } from './changelog-policy.mjs';
 
 export const CHANGELOG_PATH = 'CHANGELOG.md';
 
 const CURSOR_AGENT_PR_BODY_PATTERN =
   /<!-- CURSOR_AGENT_PR_BODY_BEGIN -->[\s\S]*?<!-- CURSOR_AGENT_PR_BODY_END -->\s*/gi;
 
+const CURSOR_AGENT_INNER_PATTERN =
+  /<!-- CURSOR_AGENT_PR_BODY_BEGIN -->\s*([\s\S]*?)\s*<!-- CURSOR_AGENT_PR_BODY_END -->/i;
+
 /**
  * Removes Cursor Cloud Agent metadata blocks that duplicate changelog declarations.
+ * When the declaration lives only inside the agent block, use that text so CI still passes.
  * @param {string} body
  */
-export const normalizePrBodyForChangelog = (body = '') =>
-  String(body).replace(CURSOR_AGENT_PR_BODY_PATTERN, '').trimEnd();
+export const normalizePrBodyForChangelog = (body = '') => {
+  const text = String(body);
+  const withoutCursor = text.replace(CURSOR_AGENT_PR_BODY_PATTERN, '').trimEnd();
+  if (parseChangelogDeclaration(withoutCursor).ok) return withoutCursor;
+  const inner = text.match(CURSOR_AGENT_INNER_PATTERN)?.[1]?.trim();
+  return inner && parseChangelogDeclaration(inner).ok ? inner : withoutCursor;
+};
 
 /**
  * Reads a file from a remote ref, falling back to the checked-out file.
