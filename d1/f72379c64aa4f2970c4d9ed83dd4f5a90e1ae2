@@ -1,0 +1,107 @@
+CHANGELOG.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 14
+server/tstm-ingestion.test.js
+  s_3deca9e14f785f::t_ec5553c8dcb4be 34,133-135,138-164,366
+src/store/winterSlice.test.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-114
+src/hooks/useAutoSave.test.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 18-19,359-381
+docs/architecture/forecast-workspace-boundaries.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 170-181,186,232-243
+server/weather/test_generate_tstm.py
+  s_3deca9e14f785f::t_ec5553c8dcb4be 3,37,42-55,64,68,74-99,123-124,149,155,249,253,256,298,311,315-374
+cloudflare/beta-worker-test-mock.mjs
+  s_3deca9e14f785f::t_ec5553c8dcb4be 235,237-240,262
+server/weather/README.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 19-34
+src/components/AutoTstm/AutoTstmPanel.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 37
+src/utils/tstmGeneration.test.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 40,48,126,133
+src/utils/winterValidation.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-311
+src/hooks/__tests__/useAutoTstm.test.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 11
+docs/agents/reference.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 19,52,56-57
+server/tstm.test.js
+  s_3deca9e14f785f::t_ec5553c8dcb4be 294
+src/utils/winterPersistence.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-109
+server/tstm.js
+  s_3deca9e14f785f::t_ec5553c8dcb4be 46-47
+server/tstm-ingestion.js
+  s_3deca9e14f785f::t_ec5553c8dcb4be 95-111,113-119,122-126,132-138
+src/types/winter.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-125
+THIRD_PARTY_NOTICES.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 87
+src/utils/tstmGeneration.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 71
+server/weather/tstm_geometry.py
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-155
+src/hooks/useWinterAutoSave.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-103
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3deca9e14f785f::t_9beb05c1dba89a 1039,1047,1052,1054
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1246,1265-1278
+  s_3deca9e14f785f::t_417dfc76ba86bd 909
+  s_3deca9e14f785f::t_aa28d0db70576e 1069-1071,1075
+  s_3deca9e14f785f::t_54407802ed0b7b 941-947
+  s_3deca9e14f785f::t_80aca1a42a23df 986-988,991-1001,1004
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3deca9e14f785f::t_fbe346976a74eb 1141,1145,1147-1153
+  s_3deca9e14f785f::t_3b430393889965 1328-1333,1336-1351
+  s_3deca9e14f785f::t_623693af28409a 1298
+  s_3deca9e14f785f::t_ec5553c8dcb4be 304,374-490,493,504
+src/store/index.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 16,32
+src/pages/WinterPage.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 2-4,7,9,11-23
+cloudflare/beta-user-migration.mjs
+  s_3deca9e14f785f::t_ec5553c8dcb4be 9,11,16,39,61,71,82,89,107,113,118,129,134,143,149,154,159,173,178,188,195,200,205,210,215,220,234,241,246,251,261-262,275,283-284,287,289,303,314,320,327,337,346,358,369,379,393-394,398,405,417,425,431,435,443,452,459-524,532,534-547,550-564,570,572,574,578-579,583,591,597,606,611-620,628,630-631,633,637,639-641
+src/hooks/useAutoSave.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 103,472,485-490,515,581,616
+src/pages/WinterPage.test.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 2-4,6-15,19-28,31-67,69-70,74-89
+server/requirements.txt
+  s_3deca9e14f785f::t_ec5553c8dcb4be 2
+src/utils/winterPersistence.test.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-201
+src/pages/ForecastPage.test.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 515,518-519
+src/App.tsx
+  s_3deca9e14f785f::t_ec5553c8dcb4be 129-131
+e2e/auto-tstm.spec.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 21-25,57,59,64
+src/store/winterSlice.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 1-136
+docs/research/beta-clerk-auth-migration.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 12
+server/weather/generate_tstm.py
+  s_3deca9e14f785f::t_ec5553c8dcb4be 2,11-17,37-38,40,42-55,75,125,127,132,171,174,184,187,189,191,232-233,239,285-288,291,295-357,367,369-370,372,385,389,393,401,410-428,464,467,471,584,588,630,634,649,654,690
+docs/operations/auto-tstm-operations.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 5-17
+src/types/README.md
+  s_3deca9e14f785f::t_ec5553c8dcb4be 4-5
+src/config/autoTstmDisable.ts
+  s_3deca9e14f785f::t_ec5553c8dcb4be 2-10,15
+scripts/generate-third-party-notices.mjs
+  s_3deca9e14f785f::t_ec5553c8dcb4be 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d1f72379c64aa4f2970c4d9ed83dd4f5a90e1ae2",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
