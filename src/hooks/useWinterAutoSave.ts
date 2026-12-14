@@ -43,6 +43,19 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
   }, [dispatch, enabled, userId]);
 
   useEffect(() => {
+    /** Flushes the latest restored forecast before reload or close discards its debounce. */
+    const handlePageHide = () => {
+      if (enabled && restoredScope.current === getWinterStorageKey(userId)) {
+        try { saveWinterAutosave(latestForecast.current, userId); } catch { /* local storage may be unavailable */ }
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [enabled, userId]);
+
+  useEffect(() => {
     if (!enabled || restoredScope.current !== getWinterStorageKey(userId)) return;
     const snapshot = forecast;
     const timeout = setTimeout(() => {

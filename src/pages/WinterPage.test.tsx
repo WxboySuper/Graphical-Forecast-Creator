@@ -49,6 +49,14 @@ describe('WinterPage', () => {
     expect(screen.getByRole('heading', { name: 'Winter workspace' })).toBeInTheDocument();
   });
 
+  test('flushes Winter edits on pagehide before the autosave delay', () => {
+    const store = renderPage();
+    act(() => { store.dispatch(setWinterDiscussion('Typed just before closing.')); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toBeNull();
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toContain('Typed just before closing.');
+  });
+
   test('saves Winter edits to this device after the autosave delay', () => {
     const store = renderPage();
     act(() => { store.dispatch(setWinterDiscussion('Written on the page.')); });
