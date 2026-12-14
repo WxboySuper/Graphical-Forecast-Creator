@@ -1,0 +1,22 @@
+docs/operations/auto-tstm-operations.md
+  s_01c6836275ad54::t_462c08234e702d 19-71
+docs/architecture/mesoscale-ingest-operations.md
+  s_01c6836275ad54::t_4d8ca69608500d 45
+  s_01c6836275ad54::t_8d740a382ed60a 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a8c3883579841a130715d38c85631c1aa0a1ff8",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
