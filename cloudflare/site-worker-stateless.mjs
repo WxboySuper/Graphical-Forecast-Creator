@@ -1,7 +1,46 @@
-import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
-import { readLimitedBody } from './beta-worker-utils.mjs';
 // Single source of truth for server-backed features; mirrors server/lib/flags.js SERVER_FEATURES derivation.
 import flagsRegistry from '../server/flags.json' with { type: 'json' };
+
+// Copied verbatim from beta-sentry-utils.mjs and beta-worker-utils.mjs (readLimitedBody).
+// Inlined because those beta modules do not exist on stable/2.x and this Worker must run from either branch.
+const parseSentryDsn = (value) => {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^https:\/\/(?:[^@/]+@)?(o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io)\/(\d+)\/?$/iu);
+  // Restrict forwarding to Sentry's hosted ingest domains to prevent arbitrary DSNs becoming an SSRF proxy.
+  return match ? { host: match[1].toLowerCase(), projectId: match[2] } : null;
+};
+
+const parseSentryEnvelopeDsn = (envelope) => {
+  const firstLine = new TextDecoder().decode(envelope).split('\n').find((line) => line.trim());
+  if (!firstLine) return null;
+  try { return parseSentryDsn(JSON.parse(firstLine)?.dsn); } catch { return null; }
+};
+
+async function readLimitedBody(request, limit) {
+  const contentLength = Number(request.headers.get('Content-Length'));
+  if (Number.isFinite(contentLength) && contentLength > limit) return null;
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
 
 export const STATELESS_ROUTES_FLAG = 'STATELESS_API_ROUTES_ENABLED';
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
@@ -282,7 +321,7 @@ const forwardSentryEnvelope = async (configured, envelope, limit) => {
 };
 
 /**
- * Answers POST /api/sentry-tunnel. DSN parsing reuses the beta Worker utils; status and body
+ * Answers POST /api/sentry-tunnel. DSN parsing copies the beta Worker utils verbatim; status and body
  * shapes mirror server/sentry-tunnel.js (empty bodies, 413 JSON from the server error handler).
  */
 const handleSentryTunnel = async (request, env) => {
