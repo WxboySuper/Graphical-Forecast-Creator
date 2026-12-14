@@ -1,0 +1,32 @@
+src/hooks/useWinterAutoSave.ts
+  s_bdc4bb10e3b634::t_e3ee20ae7a5b50 5,15-37,58,65
+src/pages/WinterPage.test.tsx
+  s_bdc4bb10e3b634::t_e364923f1d95f8 19,46-52
+  s_3deca9e14f785f::t_2651336a770ea4 53-54
+src/pages/WinterPage.tsx
+  s_bdc4bb10e3b634::t_a08c4560784d10 13-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a50b6685d2e51ad9df3ad30f6d89dad2c1e91891",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
