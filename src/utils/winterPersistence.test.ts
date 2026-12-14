@@ -6,6 +6,7 @@ import {
   getWinterStorageKey,
   importWinterJson,
   loadWinterAutosave,
+  loadWinterAutosaveOutcome,
   saveWinterAutosave,
 } from './winterPersistence';
 
@@ -175,6 +176,20 @@ describe('Winter persistence', () => {
     expect(loadWinterAutosave('user-1')).toEqual(forecast);
     expect(localStorage.getItem('forecastData:user-user-1')).toBeNull();
     expect(localStorage.getItem('forecastData:mesoscale:user-user-1')).toBeNull();
+  });
+
+  test('reports a rejected stored save instead of hiding it behind the fallback', () => {
+    expect(loadWinterAutosaveOutcome(null)).toEqual({ forecast: createInitialWinterForecast(), rejectedStoredSave: false });
+
+    localStorage.setItem(getWinterStorageKey(null), JSON.stringify({ schemaVersion: 1, workspaceId: 'winter', forecast: { nope: true } }));
+    expect(loadWinterAutosaveOutcome(null)).toEqual({ forecast: createInitialWinterForecast(), rejectedStoredSave: true });
+
+    localStorage.setItem(getWinterStorageKey(null), 'not json');
+    expect(loadWinterAutosaveOutcome(null).rejectedStoredSave).toBe(true);
+
+    const forecast = fullForecast();
+    saveWinterAutosave(forecast, null);
+    expect(loadWinterAutosaveOutcome(null)).toEqual({ forecast, rejectedStoredSave: false });
   });
 
   test('falls back to an empty forecast when the stored save is malformed', () => {

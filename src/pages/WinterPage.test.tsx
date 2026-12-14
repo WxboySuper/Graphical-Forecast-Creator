@@ -52,6 +52,20 @@ describe('WinterPage', () => {
     expect(selectWinterForecast(store.getState()).discussion).toBe('Saved while away.');
   });
 
+  test('preserves a rejected stored save until the forecast changes', () => {
+    const corrupt = JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: {} });
+    localStorage.setItem(getWinterAutoSaveKey(null), corrupt);
+    const store = renderPage();
+
+    act(() => { jest.advanceTimersByTime(5000); });
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toBe(corrupt);
+
+    act(() => { store.dispatch(setWinterDiscussion('Typed after the bad save.')); });
+    act(() => { jest.advanceTimersByTime(5000); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toContain('Typed after the bad save.');
+  });
+
   test('renders the Winter shell inside the page frame', () => {
     renderPage();
     expect(screen.getByTestId('winter-page')).toBeInTheDocument();

@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../store';
 import { replaceWinterForecast, selectWinterForecast } from '../store/winterSlice';
 import type { WinterForecast } from '../types/winter';
-import { getWinterStorageKey, loadWinterAutosave, saveWinterAutosave } from '../utils/winterPersistence';
+import { getWinterStorageKey, loadWinterAutosaveOutcome, saveWinterAutosave } from '../utils/winterPersistence';
 
 const DEBOUNCE_MS = 5000;
 interface Scope { userId?: string | null; enabled: boolean }
@@ -12,27 +12,34 @@ interface Scope { userId?: string | null; enabled: boolean }
 const shouldFlushScope = (previous: Scope, userId: string | null | undefined, enabled: boolean): boolean =>
   previous.enabled && (previous.userId !== userId || !enabled);
 
+/** True when writing forecast would not discard a rejected stored save untouched. */
+const canPersistWinterForecast = (preserveStoredSave: boolean, baseline: WinterForecast | null, forecast: WinterForecast): boolean =>
+  !preserveStoredSave || JSON.stringify(forecast) !== JSON.stringify(baseline);
+
 interface WinterExitFlushParams {
   enabled: boolean;
   latestForecast: { current: WinterForecast };
   restoredScope: { current: string | null };
+  preserveStoredSave: { current: boolean };
+  writeBaseline: { current: WinterForecast | null };
   userId?: string | null;
 }
 
 /** Flushes the latest restored forecast when the browser discards pending timers. */
-const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, userId }: WinterExitFlushParams): void => {
+const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId }: WinterExitFlushParams): void => {
   useEffect(() => {
     /** Flushes the latest restored forecast before reload or close discards its debounce. */
     const handlePageHide = () => {
-      if (enabled && restoredScope.current === getWinterStorageKey(userId)) {
-        try { saveWinterAutosave(latestForecast.current, userId); } catch { /* local storage may be unavailable */ }
+      const latest = latestForecast.current;
+      if (enabled && restoredScope.current === getWinterStorageKey(userId) && canPersistWinterForecast(preserveStoredSave.current, writeBaseline.current, latest)) {
+        try { saveWinterAutosave(latest, userId); } catch { /* local storage may be unavailable */ }
       }
     };
     window.addEventListener('pagehide', handlePageHide);
     return () => {
       window.removeEventListener('pagehide', handlePageHide);
     };
-  }, [enabled, latestForecast, restoredScope, userId]);
+  }, [enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId]);
 };
 
 /** Restores the Winter session and flushes pending edits before account-scope changes. */
@@ -42,6 +49,8 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
   const previousScope = useRef<Scope>({ userId, enabled });
   const latestForecast = useRef(forecast);
   const restoredScope = useRef<string | null>(null);
+  const writeBaseline = useRef<WinterForecast | null>(null);
+  const preserveStoredSave = useRef(false);
 
   useLayoutEffect(() => {
     const oldScope = previousScope.current;
@@ -56,16 +65,20 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
     if (enabled) {
       const scopeKey = getWinterStorageKey(userId);
       if (restoredScope.current !== scopeKey) {
-        dispatch(replaceWinterForecast(loadWinterAutosave(userId)));
+        const outcome = loadWinterAutosaveOutcome(userId);
+        dispatch(replaceWinterForecast(outcome.forecast));
+        writeBaseline.current = outcome.forecast;
+        preserveStoredSave.current = outcome.rejectedStoredSave;
         restoredScope.current = scopeKey;
       }
     }
   }, [dispatch, enabled, userId]);
 
-  useWinterPageHideFlush({ enabled, latestForecast, restoredScope, userId });
+  useWinterPageHideFlush({ enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId });
 
   useEffect(() => {
     if (!enabled || restoredScope.current !== getWinterStorageKey(userId)) return;
+    if (!canPersistWinterForecast(preserveStoredSave.current, writeBaseline.current, forecast)) return;
     const snapshot = forecast;
     const timeout = setTimeout(() => {
       try { saveWinterAutosave(snapshot, userId); } catch { /* local storage may be unavailable */ }

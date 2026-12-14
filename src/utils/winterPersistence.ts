@@ -63,18 +63,32 @@ export const restoreWinterSave = (value: unknown): WinterForecast => {
 export const getWinterStorageKey = (userId?: string | null): string =>
   getScopedStorageKey('forecastData:winter', getStorageScope(userId));
 
+/** Reading the on-device Winter autosave, with whether a stored save was rejected. */
+export interface WinterAutosaveLoadOutcome {
+  forecast: WinterForecast;
+  /** True when a stored save existed but failed validation, so it stays recoverable until the forecast changes. */
+  rejectedStoredSave: boolean;
+}
+
 /**
- * Reads the on-device Winter autosave. Missing, malformed, or wrong-owner
- * data falls back to an empty forecast. Bad stored data never reaches Redux.
+ * Reads the on-device Winter autosave. Missing data falls back to an empty
+ * forecast. Malformed or wrong-owner data also falls back, but reports the
+ * rejection so the caller can leave the stored bytes untouched. Bad stored
+ * data never reaches Redux.
  */
-export const loadWinterAutosave = (userId?: string | null): WinterForecast => {
+export const loadWinterAutosaveOutcome = (userId?: string | null): WinterAutosaveLoadOutcome => {
   try {
     const text = localStorage.getItem(getWinterStorageKey(userId));
-    return text ? restoreWinterSave(JSON.parse(text)) : createInitialWinterForecast();
+    if (!text) return { forecast: createInitialWinterForecast(), rejectedStoredSave: false };
+    return { forecast: restoreWinterSave(JSON.parse(text)), rejectedStoredSave: false };
   } catch {
-    return createInitialWinterForecast();
+    return { forecast: createInitialWinterForecast(), rejectedStoredSave: true };
   }
 };
+
+/** Reads the on-device Winter autosave, falling back to an empty forecast for missing or rejected data. */
+export const loadWinterAutosave = (userId?: string | null): WinterForecast =>
+  loadWinterAutosaveOutcome(userId).forecast;
 
 /** Writes a forecast to the scoped Winter autosave key. */
 export const saveWinterAutosave = (forecast: WinterForecast, userId?: string | null): void => {
