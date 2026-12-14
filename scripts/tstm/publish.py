@@ -38,7 +38,9 @@ SUPPORTED_DAYS = (1, 2)
 PERIOD = "full"
 BUFFER_HOURS = 2
 REFS_CYCLE_HOURS = 6
-GENERATOR_TIMEOUT_SECONDS = 600
+# A real generation takes seconds (measured 3-11 s). The limit bounds a hung child, and it must keep the
+# job inside tstm-ingest.yml's timeout-minutes; a test checks the two against each other.
+GENERATOR_TIMEOUT_SECONDS = 300
 STDERR_TAIL_BYTES = 4000
 
 KEY_PREFIX = "tstm/v1/"

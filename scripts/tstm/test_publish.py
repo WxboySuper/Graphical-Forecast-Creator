@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -356,6 +357,19 @@ class MainTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True), \
                 mock.patch.object(publish, "run_generator", lambda payload, runner=None: complete_result()):
             self.assertEqual(publish.main(["--dry-run"]), 0)
+
+
+class WorkflowBudgetTests(unittest.TestCase):
+    """The job timeout must cover two worst-case generator runs plus the installs, or a hang cancels the job."""
+
+    INSTALL_BUDGET_SECONDS = 15 * 60
+
+    def test_the_job_timeout_covers_two_generator_timeouts_and_the_installs(self):
+        workflow = (publish.REPO_ROOT / ".github" / "workflows" / "tstm-ingest.yml").read_text(encoding="utf-8")
+        match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", workflow, re.MULTILINE)
+        self.assertIsNotNone(match, "tstm-ingest.yml declares timeout-minutes")
+        needed = 2 * publish.GENERATOR_TIMEOUT_SECONDS + self.INSTALL_BUDGET_SECONDS
+        self.assertGreaterEqual(int(match.group(1)) * 60, needed)
 
 
 if __name__ == "__main__":

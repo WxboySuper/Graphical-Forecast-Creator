@@ -22,7 +22,9 @@ jobs:
     # until the maintainer sets TSTM_INGEST_ENABLED to true. See docs/operations/auto-tstm-operations.md.
     if: vars.TSTM_INGEST_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Two generator runs (each capped by GENERATOR_TIMEOUT_SECONDS in scripts/tstm/publish.py) plus the
+    # apt and pip installs. test_publish.py checks that the cap leaves room for the installs.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
