@@ -6,11 +6,14 @@ const MAX_MIGRATED_CLOUD_CYCLES = 300;
 const MAX_MIGRATED_WORKFLOW_RECORDS = MAX_WORKFLOW_RECORDS;
 const MAX_MIGRATED_CUSTOM_PRODUCTS = 48;
 const MAX_MIGRATION_BYTES = 20_000_000;
+/** Returns the plan interval only when it is a known monthly or annual value. */
 const normalizePlanInterval = (value) => value === 'annual' || value === 'monthly' ? value : null;
+/** Returns the R2 key for the snapshot stored under a normalized email address. */
 const emailSnapshotKey = async (email) => {
   return `by-email/${await sha256Hex(normalizeEmail(email))}.json`;
 };
 
+/** Queues the snapshot settings write, excluding legacy cloud cycles handled separately. */
 function appendSnapshotSettings({ snapshot, user, env, now, statements, accountForMigrationBytes }) {
   const settings = snapshot.userSettings;
   if (settings === null || settings === undefined) return;
@@ -33,6 +36,7 @@ const ENTITLEMENT_UPSERT_SQL = `INSERT INTO user_entitlements (user_id, data_jso
           )
         ), updated_at = excluded.updated_at`;
 
+/** Returns the value when it is a string, else null. */
 const stringOrNull = (value) => (typeof value === 'string' ? value : null);
 
 /** Builds the pending-verification entitlement for a snapshot; Stripe re-verifies paid access, beta overrides carry over. */
@@ -54,6 +58,7 @@ function buildSnapshotEntitlement(entitlement, userId) {
   };
 }
 
+/** Queues the pending-verification entitlement write built from the snapshot. */
 function appendSnapshotEntitlement({ snapshot, user, env, now, statements, accountForMigrationBytes }) {
   const entitlement = snapshot.userEntitlement;
   if (entitlement === null || entitlement === undefined) return;
@@ -63,6 +68,7 @@ function appendSnapshotEntitlement({ snapshot, user, env, now, statements, accou
     .bind(user.clerkId, JSON.stringify(buildSnapshotEntitlement(entitlement, user.clerkId)), now));
 }
 
+/** Queues the snapshot metrics write with the uid rewritten to the Clerk ID. */
 function appendSnapshotMetrics({ snapshot, user, env, now, statements, accountForMigrationBytes }) {
   const metrics = snapshot.userMetrics;
   if (metrics === null || metrics === undefined) return;
@@ -73,12 +79,14 @@ function appendSnapshotMetrics({ snapshot, user, env, now, statements, accountFo
     .bind(user.clerkId, JSON.stringify({ ...metrics, uid: user.clerkId }), now));
 }
 
+/** Queues settings, entitlement, and metrics writes for a snapshot. */
 function appendSnapshotAccountDocuments(context) {
   appendSnapshotSettings(context);
   appendSnapshotEntitlement(context);
   appendSnapshotMetrics(context);
 }
 
+/** Validates one snapshot cycle and returns it with normalized labels and payload size. */
 function validateSnapshotCycle(cycle) {
   assertCycleObject(cycle);
   assertCycleId(cycle.id);
@@ -96,15 +104,18 @@ function validateSnapshotCycle(cycle) {
   };
 }
 
+/** Returns the value when it parses as a date, else the fallback. */
 function normalizeSnapshotTimestamp(value, fallback) {
   if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return fallback;
   return value;
 }
 
+/** Throws unless the cycle is a plain object. */
 function assertCycleObject(cycle) {
   if (!isObject(cycle)) throw new Error('SNAPSHOT_CYCLE_INVALID');
 }
 
+/** Throws unless the cycle ID passes snapshot ID validation. */
 function assertCycleId(id) {
   assertSnapshotId(id, 'SNAPSHOT_CYCLE_ID_INVALID');
 }
@@ -115,10 +126,12 @@ const SNAPSHOT_ID_VALIDATORS = [
   (id) => !id.includes('/'),
 ];
 
+/** Throws with the given code unless the ID passes every snapshot ID validator. */
 function assertSnapshotId(id, code) {
   if (!SNAPSHOT_ID_VALIDATORS.every((validate) => validate(id))) throw new Error(code);
 }
 
+/** Reads and validates the label and cycle date from a snapshot cycle. */
 function readCycleLabels(cycle) {
   const label = typeof cycle.label === 'string' ? cycle.label.trim() : '';
   const cycleDate = typeof cycle.cycleDate === 'string' ? cycle.cycleDate : '';
@@ -127,19 +140,23 @@ function readCycleLabels(cycle) {
   return { label, cycleDate };
 }
 
+/** Throws unless cycle metadata is absent or a plain object. */
 function assertCycleMetadata(metadata) {
   if (metadata === undefined || metadata === null) return;
   if (!isObject(metadata)) throw new Error('SNAPSHOT_CYCLE_METADATA_INVALID');
 }
 
+/** Serializes a cycle payload value to its JSON string form. */
 function serializeCyclePayload(payload) {
   return typeof payload === 'string' ? payload : JSON.stringify(payload ?? {});
 }
 
+/** Throws unless the payload text parses as JSON. */
 function assertJsonPayload(payloadJson) {
   try { JSON.parse(payloadJson); } catch { throw new Error('SNAPSHOT_CYCLE_INVALID'); }
 }
 
+/** Validates and queues one migrated cloud cycle row. */
 function appendSnapshotCycle(cycle, context) {
   const validated = validateSnapshotCycle(cycle);
   const { user, env, now, statements, accountForMigrationBytes } = context;
@@ -153,10 +170,12 @@ function appendSnapshotCycle(cycle, context) {
       validated.payloadJson, validated.payloadBytes, validated.createdAt || now, validated.updatedAt || now));
 }
 
+/** Queues migrated cloud cycle rows for every snapshot cycle. */
 function appendSnapshotCycles(cloudCycles, context) {
   for (const cycle of cloudCycles) appendSnapshotCycle(cycle, context);
 }
 
+/** Validates and queues one migrated workflow awareness row. */
 function appendSnapshotWorkflow(record, context) {
   validateWorkflowRecord(record);
   const workflowJson = serializeWorkflowData(record.data);
@@ -166,32 +185,39 @@ function appendSnapshotWorkflow(record, context) {
     .bind(context.user.clerkId, record.id, workflowJson));
 }
 
+/** Validates one snapshot workflow record shape and ID. */
 function validateWorkflowRecord(record) {
   assertWorkflowRecordObject(record);
   assertWorkflowRecordData(record.data);
   assertWorkflowRecordId(record.id);
 }
 
+/** Throws unless the workflow record is a plain object. */
 function assertWorkflowRecordObject(record) {
   if (!isObject(record)) throw new Error('SNAPSHOT_WORKFLOW_INVALID');
 }
 
+/** Throws unless workflow record data is a plain object. */
 function assertWorkflowRecordData(data) {
   if (!isObject(data)) throw new Error('SNAPSHOT_WORKFLOW_INVALID');
 }
 
+/** Throws unless the workflow record ID passes snapshot ID validation. */
 function assertWorkflowRecordId(id) {
   assertSnapshotId(id, 'SNAPSHOT_WORKFLOW_ID_INVALID');
 }
 
+/** Serializes workflow record data to JSON. */
 function serializeWorkflowData(data) {
   return JSON.stringify(data);
 }
 
+/** Queues migrated workflow rows for every snapshot record. */
 function appendSnapshotWorkflows(workflowAwareness, context) {
   for (const record of workflowAwareness) appendSnapshotWorkflow(record, context);
 }
 
+/** Normalizes one snapshot product into its migrated D1 shape and JSON. */
 function normalizeSnapshotProduct(product, userId) {
   assertProductObject(product);
   const migrated = { ...(product.data || {}), userId };
@@ -205,20 +231,24 @@ function normalizeSnapshotProduct(product, userId) {
   return { id, migrated, dataJson };
 }
 
+/** Throws unless the product and its data, when present, are plain objects. */
 function assertProductObject(product) {
   if (!isObject(product)) throw new Error('SNAPSHOT_PRODUCT_INVALID');
   if (product.data === undefined || product.data === null) return;
   if (!isObject(product.data)) throw new Error('SNAPSHOT_PRODUCT_INVALID');
 }
 
+/** Throws unless the product ID passes snapshot ID validation. */
 function assertProductId(id) {
   assertSnapshotId(id, 'SNAPSHOT_PRODUCT_ID_INVALID');
 }
 
+/** Throws when a snapshot product claims to be built in. */
 function assertNotBuiltIn(product) {
   if (product.builtIn === true) throw new Error('SNAPSHOT_PRODUCT_INVALID');
 }
 
+/** Returns the first free standard slot, or a legacy slot name when standard slots are full. */
 function findProductSlot(index, occupied) {
   const slot = Array.from({ length: MAX_CUSTOM_PRODUCTS }, (_, n) => `product-${String(n + 1).padStart(2, '0')}`).find((id) => !occupied.has(id));
   if (slot) return slot;
@@ -228,6 +258,7 @@ function findProductSlot(index, occupied) {
   return candidate;
 }
 
+/** Queues one migrated custom product unless the account already has that product ID. */
 async function appendSnapshotProduct(product, index, context, state) {
   const { id, migrated, dataJson } = normalizeSnapshotProduct(product, context.user.clerkId);
   if (state.existingIds.has(id)) {
@@ -241,6 +272,7 @@ async function appendSnapshotProduct(product, index, context, state) {
     .bind(context.user.clerkId, slotId, id, JSON.stringify(migrated)));
 }
 
+/** Queues migrated custom products around slots already present in D1. */
 async function appendSnapshotProducts(customProducts, context) {
   const rows = (await context.env.DB.prepare('SELECT slot_id, product_id, migration_import FROM custom_products WHERE user_id = ?')
     .bind(context.user.clerkId).all()).results || [];
@@ -251,6 +283,7 @@ async function appendSnapshotProducts(customProducts, context) {
   for (const [index, product] of customProducts.entries()) await appendSnapshotProduct(product, index, context, state);
 }
 
+/** Reads the three snapshot collections, treating missing collections as empty and rejecting non-arrays. */
 function readSnapshotCollections(snapshot) {
   const read = (key) => {
     const value = snapshot[key];
@@ -265,6 +298,7 @@ function readSnapshotCollections(snapshot) {
   };
 }
 
+/** Throws when two records in a collection share the same non-empty ID. */
 function assertUniqueSnapshotIds(records, readId, code) {
   const ids = new Set();
   for (const record of records) {
@@ -275,17 +309,20 @@ function assertUniqueSnapshotIds(records, readId, code) {
   }
 }
 
+/** Validates snapshot collection uniqueness and size limits. */
 function validateSnapshotCollections({ cloudCycles, workflowAwareness, customProducts }) {
   validateUniqueCollections({ cloudCycles, workflowAwareness, customProducts });
   validateCollectionLimits({ cloudCycles, workflowAwareness, customProducts });
 }
 
+/** Validates ID uniqueness across cycles, workflow records, and products. */
 function validateUniqueCollections({ cloudCycles, workflowAwareness, customProducts }) {
   assertUniqueSnapshotIds(cloudCycles, (record) => record?.id, 'SNAPSHOT_CYCLE_DUPLICATE_ID');
   assertUniqueSnapshotIds(workflowAwareness, (record) => record?.id, 'SNAPSHOT_WORKFLOW_DUPLICATE_ID');
   assertUniqueSnapshotIds(customProducts, (record) => record?.data?.id || record?.id, 'SNAPSHOT_PRODUCT_DUPLICATE_ID');
 }
 
+/** Throws when a snapshot collection exceeds its migration limit. */
 function validateCollectionLimits({ cloudCycles, workflowAwareness, customProducts }) {
   const limits = [
     [cloudCycles, MAX_MIGRATED_CLOUD_CYCLES, 'SNAPSHOT_CYCLE_QUOTA_EXCEEDED'],
@@ -295,6 +332,7 @@ function validateCollectionLimits({ cloudCycles, workflowAwareness, customProduc
   for (const [records, limit, error] of limits) if (records.length > limit) throw new Error(error);
 }
 
+/** Returns a counter that throws once migrated bytes exceed the snapshot ceiling. */
 function createMigrationByteCounter() {
   let bytes = 0;
   return (value) => {
@@ -303,6 +341,7 @@ function createMigrationByteCounter() {
   };
 }
 
+/** Builds all D1 statements for a snapshot migration without executing them. */
 async function buildSnapshotStatements({ user, env, snapshot, now, collections }) {
   const accountForMigrationBytes = createMigrationByteCounter();
   const statements = [];
@@ -314,6 +353,7 @@ async function buildSnapshotStatements({ user, env, snapshot, now, collections }
   return statements;
 }
 
+/** Marks the user migrating, then writes statements in batches of 50. */
 async function executeSnapshotMigration(db, user, now, statements) {
   statements.push(db.prepare('UPDATE users SET migration_status = ?, migrated_at = ?, updated_at = ? WHERE clerk_id = ?')
     .bind('complete', now, now, user.clerkId));
@@ -324,6 +364,7 @@ async function executeSnapshotMigration(db, user, now, statements) {
   for (let offset = 0; offset < statements.length; offset += 50) await db.batch(statements.slice(offset, offset + 50));
 }
 
+/** Records migration failure on the user row, logging instead of throwing on write errors. */
 async function markSnapshotMigrationFailed(db, user) {
   try {
     await db.prepare('UPDATE users SET migration_status = ?, updated_at = ? WHERE clerk_id = ?')
@@ -333,6 +374,7 @@ async function markSnapshotMigrationFailed(db, user) {
   }
 }
 
+/** Validates and applies a snapshot, marking the user failed and rethrowing on any error. */
 async function applySnapshotMigration(user, env, snapshot, now) {
   if (!snapshot) return;
   try {
@@ -346,16 +388,19 @@ async function applySnapshotMigration(user, env, snapshot, now) {
   }
 }
 
+/** Returns the D1 user row for a Clerk ID, if present. */
 async function findClerkUser(db, clerkId) {
   return db.prepare('SELECT * FROM users WHERE clerk_id = ?').bind(clerkId).first();
 }
 
+/** Throws when the normalized email belongs to a different Clerk account. */
 async function assertEmailAvailable(db, user) {
   const email = normalizeEmail(user.email);
   const owner = await db.prepare('SELECT clerk_id FROM users WHERE email = ?').bind(email).first();
   if (owner && owner.clerk_id !== user.clerkId) throw new Error('EMAIL_ALREADY_LINKED');
 }
 
+/** Updates email, verified flag, and display name for an existing Clerk user. */
 async function updateClerkProfile(db, user) {
   try {
     await db.prepare('UPDATE users SET email = ?, email_verified = 1, display_name = ?, updated_at = ? WHERE clerk_id = ?')
@@ -367,6 +412,7 @@ async function updateClerkProfile(db, user) {
   }
 }
 
+/** True when an error is the users.email unique constraint, by D1 code or message. */
 function isEmailUniqueViolation(error, message) {
   const code = error?.code || error?.cause?.code;
   return code === 'SQLITE_CONSTRAINT_UNIQUE'
@@ -374,6 +420,7 @@ function isEmailUniqueViolation(error, message) {
     || /UNIQUE constraint failed:\s*users\.email\b/i.test(message);
 }
 
+/** Fetches and parses the snapshot for a verified email, verifying its stored identity. */
 async function readUserSnapshot(env, email) {
   requireSnapshotBinding(env);
   const object = await env.FIRESTORE_SNAPSHOT.get(await emailSnapshotKey(email));
@@ -383,6 +430,7 @@ async function readUserSnapshot(env, email) {
   return snapshot;
 }
 
+/** Throws a coded configuration error when the snapshot R2 binding is absent. */
 function requireSnapshotBinding(env) {
   if (env.FIRESTORE_SNAPSHOT) return;
   const error = new Error('FIRESTORE_SNAPSHOT binding is not configured.');
@@ -390,6 +438,7 @@ function requireSnapshotBinding(env) {
   throw error;
 }
 
+/** Parses a snapshot object body, throwing when it is not a JSON object. */
 async function parseSnapshotObject(object) {
   try {
     const snapshot = await object.json();
@@ -398,18 +447,21 @@ async function parseSnapshotObject(object) {
   throw new Error('SNAPSHOT_INVALID');
 }
 
+/** Throws when a present snapshot profile is not a plain object. */
 function validateSnapshotProfile(snapshot) {
   const profile = snapshot.userProfile;
   if (profile === undefined || profile === null) return;
   if (!isObject(profile)) throw new Error('SNAPSHOT_PROFILE_INVALID');
 }
 
-// The R2 key is only a hash of an email address. A file stored under the wrong
-// key must not import into the account that happens to fetch it, so the
-// identity written inside the snapshot has to match the verified Clerk email
-// fetched under that key, the top-level uid has to be present, and the uid
-// copies checked in the entitlement, metrics, profile, and settings
-// documents have to agree with it.
+/**
+ * Verifies the identity stored inside a snapshot against the verified Clerk
+ * email it was fetched for. The R2 key is only a hash of an email address, so
+ * a file stored under the wrong key must not import into the account that
+ * happens to fetch it: stored emails must match, a top-level uid must be
+ * present, and the uid copies in the entitlement, metrics, profile, and
+ * settings documents must agree with it.
+ */
 function validateSnapshotIdentity(snapshot, email) {
   validateSnapshotProfile(snapshot);
   assertSnapshotEmailsMatch(snapshot, email);
@@ -475,6 +527,7 @@ async function insertMigratingUser(db, user, snapshot, now) {
       snapshot ? 'migrating' : 'no_match', now, now).run();
 }
 
+/** Updates migration status and claims the legacy uid, mapping a unique conflict to LEGACY_UID_ALREADY_LINKED. */
 async function updateMigratingUser(db, user, snapshot, now) {
   try {
     await db.prepare(`UPDATE users SET migration_status = ?, legacy_uid = COALESCE(legacy_uid, ?),
@@ -500,6 +553,7 @@ function isLegacyUidUniqueViolation(error) {
   return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
 }
 
+/** Inserts the migrating user, or updates the row a concurrent insert created. */
 async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
   const result = await insertMigratingUser(db, user, snapshot, now);
   if (result.meta.changes) return;
@@ -512,6 +566,7 @@ async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
   await updateMigratingUser(db, user, snapshot, now);
 }
 
+/** Loads the existing user, checks email ownership, and refreshes a changed profile. */
 async function prepareClerkUser(env, user) {
   const existing = await findClerkUser(env.DB, user.clerkId);
   await assertEmailAvailable(env.DB, user);
@@ -519,6 +574,7 @@ async function prepareClerkUser(env, user) {
   return existing;
 }
 
+/** True when the stored email or display name differs from the Clerk profile. */
 function needsClerkProfileUpdate(existing, user) {
   if (!existing) return false;
   const emailChanged = normalizeEmail(existing.email) !== normalizeEmail(user.email);
@@ -526,11 +582,13 @@ function needsClerkProfileUpdate(existing, user) {
   return emailChanged || displayNameChanged;
 }
 
+/** Refreshes a pending migrated entitlement, then returns the user row. */
 async function finishCompletedUser(env, user, refreshMigratedStripeEntitlement) {
   await refreshStripeEntitlementBestEffort(env, user.clerkId, refreshMigratedStripeEntitlement);
   return findClerkUser(env.DB, user.clerkId);
 }
 
+/** Runs the Stripe refresh, logging failures so sign-in never fails on them. */
 async function refreshStripeEntitlementBestEffort(env, userId, refreshMigratedStripeEntitlement) {
   try {
     await refreshMigratedStripeEntitlement(env, userId);
@@ -539,10 +597,12 @@ async function refreshStripeEntitlementBestEffort(env, userId, refreshMigratedSt
   }
 }
 
+/** True when a no_match user still has no snapshot to import. */
 function canSkipSnapshotMigration(existing, snapshot) {
   return existing && !snapshot && existing.migration_status === 'no_match';
 }
 
+/** Marks the user migrating and applies the snapshot for this sign-in. */
 async function migrateClerkUserSnapshot(env, user, existing, snapshot) {
   const now = new Date().toISOString();
   if (existing) await updateMigratingUser(env.DB, user, snapshot, now);
