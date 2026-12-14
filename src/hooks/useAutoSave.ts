@@ -19,6 +19,9 @@ interface AutoSaveClearedDetail {
 }
 const LOCAL_STORAGE_KEY = 'forecastData';
 
+/** Storage keys whose saved draft is already back in the editor. */
+const restoredScopes = new Set<string>();
+
 interface AutoSaveScope {
   userId?: string | null;
   workspaceId: ForecastWorkspaceId;
@@ -127,6 +130,17 @@ export const getAutoSaveStorageKey = (
 ): string => {
   const baseKey = getWorkspaceAutoSaveBaseKey(workspaceId);
   return userId ? getScopedStorageKey(baseKey, getStorageScope(userId)) : baseKey;
+};
+
+/**
+ * Records that the editor holds this scope's restored draft. Until then it may still be blank, and
+ * flushing it on exit would replace the draft.
+ */
+export const markAutoSaveRestored = (
+  userId?: string | null,
+  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
+): void => {
+  restoredScopes.add(getAutoSaveStorageKey(userId, workspaceId));
 };
 
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
@@ -415,6 +429,7 @@ const flushPendingAutoSaveOnPageHide = (refs: Pick<
 >): void => {
   const pending = refs.pendingAutoSaveRef.current;
   if (!pending) return;
+  if (!restoredScopes.has(getAutoSaveStorageKey(pending.userId, pending.workspaceId))) return;
 
   if (refs.saveTimeoutRef.current !== null) {
     clearTimeout(refs.saveTimeoutRef.current);
@@ -549,6 +564,14 @@ export const useAutoSave = (
       latestSnapshotRef,
     },
   });
+
+  // Leaving a scope resets the editor, so its draft must be restored again before a flush.
+  useLayoutEffect(() => {
+    const scopeKey = getAutoSaveStorageKey(userId, workspaceId);
+    return () => {
+      restoredScopes.delete(scopeKey);
+    };
+  }, [userId, workspaceId]);
 
   useEffect(() => {
     /** Flushes a pending snapshot before reload or close discards its debounce. */

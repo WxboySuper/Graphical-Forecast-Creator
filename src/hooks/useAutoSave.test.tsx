@@ -7,7 +7,7 @@ import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace } from '../store/forecastSlice';
-import { clearAutoSave, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
+import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
 
@@ -244,6 +244,8 @@ describe('useAutoSave', () => {
       </Provider>
     );
 
+    markAutoSaveRestored();
+
     act(() => {
       store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
     });
@@ -266,6 +268,25 @@ describe('useAutoSave', () => {
     expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
   });
 
+  test('leaves the stored draft alone on pagehide before it has been restored', () => {
+    localStorage.setItem('forecastData', 'stored draft');
+    const store = createStore();
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(localStorage.getItem('forecastData')).toBe('stored draft');
+  });
+
   test('does not resurrect a cleared autosave or write pending edits to another scope', async () => {
     const store = createStore();
     render(
@@ -277,6 +298,10 @@ describe('useAutoSave', () => {
         </>
       </Provider>
     );
+
+    markAutoSaveRestored('alice', 'severe');
+    markAutoSaveRestored('bob', 'severe');
+    markAutoSaveRestored('alice', 'custom');
 
     act(() => {
       store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
