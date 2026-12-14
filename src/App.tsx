@@ -44,6 +44,7 @@ import {
   getExposedForecastWorkspaceRoutes,
   getUnavailableForecastWorkspaceRoutes,
   resolveRouteForecastWorkspaceContext,
+  type ForecastWorkspaceId,
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
 
@@ -59,6 +60,13 @@ const MesoscalePage = lazyWithReload('mesoscale', () =>
 const WinterPage = lazyWithReload('winter', () =>
   import('./pages/WinterPage').then((module) => ({ default: module.WinterPage }))
 );
+
+/** Renders the page for an exposed forecast workspace route. */
+const ForecastWorkspaceRoutePage: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ workspaceId }) => {
+  if (workspaceId === 'mesoscale') return <MesoscalePage />;
+  if (workspaceId === 'winter') return <WinterPage />;
+  return <ForecastPage workspaceId={workspaceId} />;
+};
 const VerificationPage = lazyWithReload('verification', () =>
   import('./pages/VerificationPage').then((module) => ({ default: module.VerificationPage }))
 );
@@ -184,7 +192,7 @@ const AppRoutes: React.FC = () => {
             <Route
               key={route.id}
               path={route.routePath}
-              element={<Suspense fallback={<RouteFallback />}>{route.id === 'mesoscale' ? <MesoscalePage /> : route.id === 'winter' ? <WinterPage /> : <ForecastPage workspaceId={route.id} />}</Suspense>}
+              element={<Suspense fallback={<RouteFallback />}><ForecastWorkspaceRoutePage workspaceId={route.id} /></Suspense>}
             />
           ))}
           {getUnavailableForecastWorkspaceRoutes().map((route) => (
