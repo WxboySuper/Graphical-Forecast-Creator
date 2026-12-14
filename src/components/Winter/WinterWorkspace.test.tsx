@@ -1,25 +1,34 @@
 /**
- * Winter workspace shell tests. The telemetry module is mocked, so these tests
- * cover what the shell itself does: it names the workspace from the registry,
- * shows the placeholder copy, and records one workspace-open usage event.
+ * Winter workspace local session tests.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { WinterWorkspace } from './WinterWorkspace';
 import { trackEvent } from '../../lib/telemetry/events';
 
 jest.mock('../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('./WinterMap', () => ({ WinterMap: () => <div aria-label="Winter forecast map" /> }));
 
 describe('WinterWorkspace', () => {
   beforeEach(() => {
     jest.mocked(trackEvent).mockClear();
+    localStorage.clear();
   });
 
-  it('renders the Winter shell from the workspace registry', () => {
+  it('starts blank and offers an optional sample forecast', () => {
     render(<WinterWorkspace />);
 
-    expect(screen.getByRole('heading', { name: 'Winter workspace' })).toBeInTheDocument();
-    expect(screen.getByText('Outlooks for snow, ice, and mixed precipitation.')).toBeInTheDocument();
-    expect(screen.getByText(/under construction/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Plan a winter forecast' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Explore a sample' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Start a forecast' })).toHaveLength(2);
+  });
+
+  it('creates a sample and autosaves the local session', async () => {
+    render(<WinterWorkspace />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explore a sample' }));
+    expect(screen.getByDisplayValue('Lake effect setup')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Layers' })).toBeInTheDocument();
+    await new Promise(resolve => window.setTimeout(resolve, 400));
+    expect(localStorage.getItem('gfc-winter-session-v1')).toContain('Lake effect setup');
   });
 
   it('tracks one workspace open when the component mounts', () => {
