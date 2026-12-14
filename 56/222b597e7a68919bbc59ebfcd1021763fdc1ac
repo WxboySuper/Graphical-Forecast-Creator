@@ -1,0 +1,81 @@
+src/components/Winter/winterModel.ts
+  s_770cac498a4d2c::t_437dca0246fae5 235
+  s_770cac498a4d2c::t_0507c6e97d7e7c 96
+  s_770cac498a4d2c::t_76f73ef5931d4c 258
+  s_770cac498a4d2c::t_d9eace820c462d 87
+  s_770cac498a4d2c::t_1f51cbef261e5e 208,212,216,220,279
+  s_770cac498a4d2c::t_bead5499f30a2b 81
+  s_770cac498a4d2c::t_b874f398e2d1ea 294,308,330
+  s_a0d8d901b41f71::t_d5819b09bdc45a 77,134
+src/components/Winter/WinterWorkspace.tsx
+  s_770cac498a4d2c::t_6185742e01250a 62
+  s_770cac498a4d2c::t_47efae5935f2c0 133
+  s_770cac498a4d2c::t_64a6b3a2afa9bc 38
+  s_770cac498a4d2c::t_c99e64e1b9fb44 48,83-84,539-540
+  s_770cac498a4d2c::t_4e48063b4cfda8 9,182-185
+src/components/Winter/WinterDiscussionEditor.tsx
+  s_770cac498a4d2c::t_98c92b9ec716ad 15,19,32,69
+src/components/Winter/WinterPolygonLayer.tsx
+  s_770cac498a4d2c::t_21a5778ed8a9e3 170-177,179
+  s_770cac498a4d2c::t_fd5153b92d0e7a 151
+  s_770cac498a4d2c::t_95b0dcd6b00162 41
+  s_770cac498a4d2c::t_205c855533efd1 195,202
+  s_c336634486abff::t_0ac68a5a9667b7 121-123
+src/components/Winter/WinterToolbar.tsx
+  s_770cac498a4d2c::t_bc75d8bfdd7655 498,590-591,593-603
+  s_770cac498a4d2c::t_1407011ecc6c51 174
+  s_770cac498a4d2c::t_9c49848103fe42 8,592
+  s_770cac498a4d2c::t_1e8d6e1cab1fd9 402,410-411,421-422,432
+  s_770cac498a4d2c::t_50448079cd09ca 106-107,153,164
+  s_770cac498a4d2c::t_ec1ad9db532175 122
+  s_770cac498a4d2c::t_069c3a7c245c43 469-476
+  s_770cac498a4d2c::t_e751198d12c845 439-450
+  s_770cac498a4d2c::t_c646bcd484f9d8 83,94-95,140
+  s_770cac498a4d2c::t_df0172971cf71d 181-215,241-249,256,258-259,264-265,267-268,270
+  s_01c6836275ad54::t_375683f5d91167 64-73,282-387
+src/components/Winter/WinterTimelinePanel.tsx
+  s_770cac498a4d2c::t_1d381e14c49f14 17,23
+src/components/Winter/WinterMapPane.tsx
+  s_770cac498a4d2c::t_e120875989a74d 27,93
+  s_770cac498a4d2c::t_e7f80e10ee1e71 7,136,142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "56222b597e7a68919bbc59ebfcd1021763fdc1ac",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_a0d8d901b41f71": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2763f-66c9-71b0-bc27-07c403a328ac",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
