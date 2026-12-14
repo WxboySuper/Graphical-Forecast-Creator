@@ -1,3 +1,4 @@
+// @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
@@ -55,6 +56,7 @@ const withClerkFetch = async (action, stripeFetch = null) => {
   try { return await action(); } finally { globalThis.fetch = originalFetch; }
 };
 
+/** Sends one signed Stripe webhook delivery for the given event. */
 const sendSignedStripeEvent = (env, event) => {
   const raw = JSON.stringify(event);
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -64,9 +66,10 @@ const sendSignedStripeEvent = (env, event) => {
   }), env);
 };
 
+/** Runs an action with Stripe API calls answered by the given stub and all other fetches passed through. */
 const withStripeFetch = async (action, stripeFetch) => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
+  globalThis.fetch = (input, init) => {
     if (String(input).startsWith('https://api.stripe.com/v1/')) return stripeFetch(String(input), init);
     return originalFetch(input, init);
   };
@@ -390,6 +393,7 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   });
 });
 
+/** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
   const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, workerSource] = await Promise.all([
@@ -924,6 +928,7 @@ test('Stripe webhook rejects malformed JSON even when its signature is valid', a
   assert.deepStrictEqual(await response.json(), { error: 'Invalid webhook payload.' });
 });
 
+/** Seeds a live user with an active-looking entitlement for invoice webhook tests. */
 const setupInvoiceAccount = (db) => {
   db.users.set('user_invoice', { clerk_id: 'user_invoice', email: 'invoice@example.com', beta_access: 1 });
   db.entitlements.set('user_invoice', JSON.stringify({
@@ -985,7 +990,7 @@ test('Stripe invoice.paid refunds a late payment for a deleted account', async (
   const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
     id: 'evt_invoice_late', type: 'invoice.paid', created: 700,
     data: { object: { id: 'in_late', customer: 'cus_deleted', subscription: 'sub_gone', payment_intent: 'pi_late' } },
-  }), async (url, init) => {
+  }), (url, init) => {
     if (url.includes('/subscriptions/')) {
       return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
     }
@@ -1012,7 +1017,7 @@ test('Stripe invoice.paid refunds a late payment for an account still in the del
       id: 'in_queue', customer: 'cus_deleting', subscription: 'sub_queue',
       payments: { data: [{ payment: { payment_intent: 'pi_queue' } }] },
     } },
-  }), async (url, init) => {
+  }), (url, init) => {
     if (url.includes('/subscriptions/')) {
       return Response.json({
         id: 'sub_queue', customer: 'cus_deleting', status: 'active', metadata: {},
@@ -1034,7 +1039,7 @@ test('Stripe invoice events for unknown accounts stay retryable and do not refun
   const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
     id: 'evt_invoice_unknown', type: 'invoice.paid', created: 900,
     data: { object: { id: 'in_unknown', customer: 'cus_unknown', subscription: 'sub_unknown', payment_intent: 'pi_unknown' } },
-  }), async (url, init) => {
+  }), (url, init) => {
     if (url.includes('/subscriptions/')) {
       return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
     }
@@ -1044,6 +1049,115 @@ test('Stripe invoice events for unknown accounts stay retryable and do not refun
   assert.equal(response.status, 503);
   assert.equal(db.stripeEvents.get('evt_invoice_unknown').status, 'processing');
   assert.equal(refunds.length, 0);
+});
+
+test('Stripe invoice.paid for a re-registered account with a new customer is not refunded as deleted', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_old', {
+    stripe_customer_id: 'cus_old', clerk_id: 'user_old_clerk', legacy_uid: 'legacy_shared', deleted_at: new Date().toISOString(),
+  });
+  db.users.set('user_new_clerk', { clerk_id: 'user_new_clerk', email: 'back@example.com', legacy_uid: 'legacy_shared', beta_access: 1 });
+  db.entitlements.set('user_new_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_new', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_returning', type: 'invoice.paid', created: 1000,
+    data: { object: { id: 'in_returning', customer: 'cus_new', subscription: 'sub_new', payment_intent: 'pi_new' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({
+        id: 'sub_new', customer: 'cus_new', status: 'active', metadata: { legacyUid: 'legacy_shared' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 0);
+  assert.equal(JSON.parse(db.entitlements.get('user_new_clerk')).billingStatus, 'active');
+  assert.equal(db.billingCleanupQueue.has('cus_new'), false);
+});
+
+test('Stripe invoice.paid refunds when Clerk has deleted the account but D1 cleanup has not run', async () => {
+  const db = new D1Mock();
+  db.users.set('user_gone_clerk', { clerk_id: 'user_gone_clerk', email: 'gone@example.com', beta_access: 1 });
+  db.entitlements.set('user_gone_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_gone', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    if (url.startsWith('https://api.clerk.com/v1/users/')) return Promise.resolve(new Response(null, { status: 404 }));
+    if (url.includes('/subscriptions/')) {
+      return Promise.resolve(Response.json({
+        id: 'sub_gone_clerk', customer: 'cus_gone', status: 'active', metadata: { clerkId: 'user_gone_clerk' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      }));
+    }
+    if (url.includes('/refunds')) {
+      refunds.push({ url, init });
+      return Promise.resolve(Response.json({ id: 're_gone' }));
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_invoice_clerk_gone', type: 'invoice.paid', created: 1100,
+      data: { object: { id: 'in_clerk_gone', customer: 'cus_gone', subscription: 'sub_gone_clerk', payment_intent: 'pi_gone' } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(refunds.length, 1);
+  assert.equal(JSON.parse(db.entitlements.get('user_gone_clerk')).billingStatus, 'inactive');
+});
+
+test('Stripe invoice.paid for a deleted account stays retryable when no payment intent can be resolved', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_nopi', {
+    stripe_customer_id: 'cus_nopi', clerk_id: 'user_nopi', legacy_uid: null, deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_nopi', type: 'invoice.paid', created: 1200,
+    data: { object: { id: 'in_nopi', customer: 'cus_nopi', subscription: 'sub_nopi' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    if (url.includes('/invoice_payments')) return Response.json({ data: [] });
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 500);
+  assert.equal(refunds.length, 0);
+  assert.equal(db.stripeEvents.has('evt_invoice_nopi'), false);
+});
+
+test('Stripe invoice events resolve owners from top-level invoice metadata', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withClerkFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_top_metadata', type: 'invoice.paid', created: 1300,
+    data: { object: {
+      id: 'in_top', customer: 'cus_other', metadata: { clerkId: 'user_invoice' },
+      subscription: {
+        id: 'sub_top', customer: 'cus_other', status: 'active', metadata: {}, current_period_end: 1_800_000_000,
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      },
+    } },
+  }));
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).billingStatus, 'active');
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).lastStripeEventId, 'evt_invoice_top_metadata');
 });
 
 test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts', async () => {
