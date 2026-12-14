@@ -287,7 +287,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  max-height: 44%;
+  max-height: 32%;
   min-height: 0;
   border-top: 1px solid var(--border-color);
   background: var(--bg-primary);
