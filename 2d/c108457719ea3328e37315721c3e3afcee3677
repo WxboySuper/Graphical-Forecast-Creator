@@ -1,0 +1,20 @@
+cloudflare/beta-user-migration.mjs
+  s_3deca9e14f785f::t_521b4deef4d6f3 9,11,16,39,61,71,82,89,107,113,118,129,134,143,149,154,159,173,178,188,195,200,205,210,215,220,234,241,246,251,261,275,286,301,312,318,325,335,344,356,367,377,391,396,403,415,423,433,441,450,530,556,569,577,585,591,600,605
+  s_3deca9e14f785f::t_851f8e6fa2fc23 457-464
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2dc108457719ea3328e37315721c3e3afcee3677",
+  "prompts": {},
+  "sessions": {
+    "s_3deca9e14f785f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c520fdffeEOhK32qTrMhh3L",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
