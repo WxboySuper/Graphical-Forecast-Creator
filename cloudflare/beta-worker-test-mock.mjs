@@ -205,6 +205,7 @@ function listAll(database, sql, params) {
   return { results: [] };
 }
 
+/** Inserts a mock user row unless the Clerk ID or email already exists, or a forced conflict is armed. */
 function insertUser(database, sql, params) {
   if (database.conflictNextUserInsert) {
     database.conflictNextUserInsert = false;
