@@ -61,15 +61,21 @@ const coarseCenter = (features: Feature[]): LedgerPoint | null => {
   return [average(0), average(1)];
 };
 
-/** Summarizes one forecast day, or returns null when nothing was forecast on it. */
-const buildLedgerDay = (day: OutlookDay): LedgerDay | null => {
+/** Counts outlooks and finds a coarse center per hazard type for one day's stored maps. */
+const summarizeOutlooks = (data: OutlookDay['data']): { outlooks: number; hazards: LedgerDay['hazards'] } => {
   const hazards: LedgerDay['hazards'] = {};
   let outlooks = 0;
-  Object.entries(day.data).forEach(([type, map]) => {
+  Object.entries(data).forEach(([type, map]) => {
     if (!(map instanceof Map) || map.size === 0) return;
     outlooks += map.size;
     hazards[type as OutlookType] = coarseCenter(Array.from(map.values()).flat() as Feature[]);
   });
+  return { outlooks, hazards };
+};
+
+/** Summarizes one forecast day, or returns null when nothing was forecast on it. */
+const buildLedgerDay = (day: OutlookDay): LedgerDay | null => {
+  const { outlooks, hazards } = summarizeOutlooks(day.data);
   const customFeatures = day.customLayers?.layers.flatMap((layer) => layer.features) ?? [];
   if (customFeatures.length > 0) hazards.custom = coarseCenter(customFeatures);
   const hasData = Object.keys(hazards).length > 0 || Boolean(day.metadata?.lowProbabilityOutlooks?.length);
@@ -154,7 +160,11 @@ const updateLedger = (
     const stored = localStorage.getItem(key);
     const next = update(loadForecastLedger(userId)).filter((entry) => isWithinHistoryRetention(entry.savedAt));
     const serialized = JSON.stringify(next);
-    if (serialized === stored || (stored === null && next.length === 0)) return;
+    if (stored === null) {
+      if (next.length === 0) return;
+    } else if (serialized === stored) {
+      return;
+    }
     localStorage.setItem(key, serialized);
   } catch {
     // Best-effort.
