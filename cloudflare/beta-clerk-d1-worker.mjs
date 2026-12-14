@@ -1016,7 +1016,7 @@ async function ensureUserForRequest(identity, env) {
 }
 
 function migrationErrorResponse(error) {
-  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotQuotaError(error) || snapshotDataError(error);
+  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
@@ -1033,6 +1033,20 @@ function linkedEmailError(error) {
 function snapshotQuotaError(error) {
   const quotaExceeded = /^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(error?.message || '');
   return quotaExceeded ? json({ error: 'Your saved beta data exceeds the automatic migration limits. The Firestore snapshot is retained; contact support before retrying migration.' }, 409) : null;
+}
+
+/** Maps a snapshot identity refusal to a 409 that says nothing was imported. */
+function snapshotIdentityError(error) {
+  if (error?.message === 'SNAPSHOT_IDENTITY_MISMATCH') {
+    return json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'LEGACY_UID_ALREADY_LINKED') {
+    return json({ error: 'The saved beta data stored for this email is linked to a different sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'SNAPSHOT_MIGRATION_CONFLICT') {
+    return json({ error: 'Another sign-in claimed this account data at the same time, so nothing was imported. Try again in a moment; if it keeps happening, contact support.' }, 409);
+  }
+  return null;
 }
 
 function snapshotDataError(error) {
