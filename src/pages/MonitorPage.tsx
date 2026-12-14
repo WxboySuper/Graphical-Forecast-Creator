@@ -51,13 +51,14 @@ import { useRadarSiteOptions } from '../monitor/useRadarSiteOptions';
 import { getLocalCalendarDate } from '../utils/localDate';
 import { FeatureBoundary } from '../features/FeatureBoundary';
 import { flag } from '../config/flags';
+import { lazyWithReload } from '../routing/lazyWithReload';
 import { trackEvent } from '../lib/telemetry';
 import type { MesoscaleCatalogParameter, MesoscaleLayerSpec } from '../mesoscale';
 import type { MonitorMesoscaleView } from '../monitor/components/MonitorMesoscaleIntegration';
 import { setMonitorMesoscaleSettings } from '../store/monitorSlice';
 import './MonitorPage.css';
 
-const MonitorMesoscaleIntegration = React.lazy(() => import('../monitor/components/MonitorMesoscaleIntegration').then((module) => ({ default: module.MonitorMesoscaleIntegration })));
+const MonitorMesoscaleIntegration = lazyWithReload('monitor-mesoscale', () => import('../monitor/components/MonitorMesoscaleIntegration').then((module) => ({ default: module.MonitorMesoscaleIntegration })));
 
 interface PageContext {
   addToast: AddToastFn;

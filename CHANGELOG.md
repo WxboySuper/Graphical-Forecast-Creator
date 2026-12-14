@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
 - **Population estimate:** Invalid outlook geometry now shows an error instead of crashing while forecast polygons are combined.
 - **Premium promo codes on beta checkout:** Checkout now has a promotion code field on the new sign-in backend, so codes such as YEAR25 can be applied.
 - **Verification tabs and days:** Verification's Load Data and Analysis switcher now works as tabs for screen readers and arrow keys, the outlook type buttons announce which one is selected, and the selected forecast day stays highlighted and is announced after you pick it.

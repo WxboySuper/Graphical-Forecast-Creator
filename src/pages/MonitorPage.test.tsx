@@ -1,7 +1,7 @@
 /**
  * Monitor page tests. Cover the mocked workspace shell and SPC MCD reference-attribution rules.
  */
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
@@ -69,6 +69,11 @@ jest.mock('../monitor/useRadarSiteOptions', () => ({
 
 jest.mock('../monitor/components/MonitorMap', () => () => <div data-testid="monitor-map-stub" />);
 
+// Stands in for a deploy that replaced the hashed mesoscale assets under a running tab.
+jest.mock('../monitor/components/MonitorMesoscaleIntegration', () => {
+  throw new Error('Unable to preload CSS for https://gfc.example.test/assets/MonitorMesoscaleIntegration-abc.css');
+});
+
 jest.mock('../monitor/wms', () => {
   const actual = jest.requireActual('../monitor/wms');
   return {
@@ -126,6 +131,12 @@ describe('MonitorPage', () => {
     expect(screen.getByRole('complementary', { name: /Monitor controls/i })).toBeInTheDocument();
     expect(screen.getByTestId('monitor-map-stub')).toBeInTheDocument();
     expect(screen.getByText(/SPC reports, and NWS alerts/i)).toBeInTheDocument();
+  });
+
+  test('reloads once instead of dropping the mesoscale panel when its assets are gone', async () => {
+    renderMonitorPage();
+
+    await waitFor(() => expect(sessionStorage.getItem('gfc-chunk-reload:monitor-mesoscale')).toBe('1'));
   });
 
   test('rebuilds the radar layer config only when radar inputs change', () => {
