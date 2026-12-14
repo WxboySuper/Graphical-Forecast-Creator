@@ -13,6 +13,7 @@ import themeReducer from './themeSlice';
 import verificationReducer from './verificationSlice';
 import monitorReducer from './monitorSlice';
 import mesoscaleReducer from './mesoscaleSlice';
+import winterReducer from './winterSlice';
 import {
   SERIALIZABLE_IGNORED_ACTIONS,
   SERIALIZABLE_IGNORED_PATHS,
@@ -28,6 +29,7 @@ export const store = configureStore({
     verification: verificationReducer,
     monitor: monitorReducer,
     mesoscale: mesoscaleReducer,
+    winter: winterReducer,
   },
   enhancers: (getDefaultEnhancers) => {
     const defaults = getDefaultEnhancers();
