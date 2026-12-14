@@ -1,0 +1,38 @@
+cloudflare/mesoscale-scheduler.mjs
+  s_2320bc398822b2::t_7d0f2fa48f1c4e 30
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_2320bc398822b2::t_426517f7487390 57,59,61
+scripts/lib/beta-worker-sentry-secret.test.mjs
+  s_2320bc398822b2::t_a7c850eecf8deb 5-10,13-16
+  s_2320bc398822b2::t_25c46f23e572ae 17
+.github/workflows/release-beta.yml
+  s_3fc0984b303e9c::t_cb45ee88b1bef0 6-7,238,240,243,252,346-351,435,506-508
+.github/workflows/deploy-beta-workers.yml
+  s_3fc0984b303e9c::t_cb45ee88b1bef0 3-5,15-25,31-32,37,60,62-64,67,69,73-78,92-97,101-102,105,108,134,136,139-206
+cloudflare/mesoscale-scheduler.test.mjs
+  s_2320bc398822b2::t_feeab65a99ce1d 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e4d55878a7c92d278c8afba0be1277155611b853",
+  "prompts": {},
+  "sessions": {
+    "s_2320bc398822b2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8abf3fdeffet55rNRur6gzg2z",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_3fc0984b303e9c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bde4ad76-17da-4ee8-bbcb-1be05b87bb32",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
