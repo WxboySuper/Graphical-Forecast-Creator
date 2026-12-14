@@ -24,7 +24,8 @@
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 16px;
-  height: 64px;
+  /* Reserve 1px for .app-navbar's bottom border so total header height stays 64px (NAVBAR_HEIGHT). */
+  height: 63px;
   max-width: 80rem;
   margin: 0 auto;
   padding: 0 24px;
