@@ -109,6 +109,42 @@ export const buildLedgerEntry = (cycle: SavedCycle): ForecastLedgerEntry | null 
 /** Returns the key that identifies one forecast: workspace and forecast date. */
 const entryKey = (entry: ForecastLedgerEntry): string => `${entry.workspaceId}|${entry.date}`;
 
+/** Returns the key for a saved cycle's forecast, or null when its timestamp is unreadable. */
+const cycleKey = (cycle: SavedCycle): string | null => {
+  if (Number.isNaN(Date.parse(cycle.timestamp))) return null;
+  const date = resolveEntryDate(cycle.cycleDate, cycle.timestamp);
+  return `${resolveForecastWorkspaceId(cycle.workspaceId)}|${date}`;
+};
+
+/** Maps each forecast key to its latest cycle by save time. */
+const latestCycleByKey = (cycles: SavedCycle[]): Map<string, SavedCycle> => {
+  const byKey = new Map<string, SavedCycle>();
+  cycles.forEach((cycle) => {
+    const key = cycleKey(cycle);
+    if (!key) return;
+    const current = byKey.get(key);
+    if (!current || Date.parse(cycle.timestamp) >= Date.parse(current.timestamp)) {
+      byKey.set(key, cycle);
+    }
+  });
+  return byKey;
+};
+
+/** Drops entries whose latest known save holds no forecast, because the user cleared it. */
+const removeClearedEntries = (ledger: ForecastLedgerEntry[], cycles: SavedCycle[]): ForecastLedgerEntry[] => {
+  const latestByKey = latestCycleByKey(cycles);
+  return ledger.filter((entry) => {
+    const latest = latestByKey.get(entryKey(entry));
+    return !latest || buildLedgerEntry(latest) !== null;
+  });
+};
+
+/** Builds the entry for the latest of the given cycles under one key, if it holds a forecast. */
+const latestEntryForKey = (cycles: SavedCycle[], key: string): ForecastLedgerEntry | null => {
+  const latest = latestCycleByKey(cycles).get(key);
+  return latest ? buildLedgerEntry(latest) : null;
+};
+
 /** Builds ledger entries for saved cycles, dropping cycles that hold no forecast. */
 const buildLedgerEntries = (cycles: SavedCycle[]): ForecastLedgerEntry[] =>
   cycles.map(buildLedgerEntry).filter((entry): entry is ForecastLedgerEntry => entry !== null);
@@ -172,9 +208,16 @@ const updateLedger = (
   }
 };
 
-/** Adds any saved cycles the ledger does not already reflect. Safe to run on every load. */
+/**
+ * Adds any saved cycles the ledger does not already reflect. Safe to run on every
+ * load. Only the latest save per forecast counts, so an older save still in the
+ * list cannot resurrect a forecast the latest save cleared.
+ */
 export const backfillForecastLedger = (userId: string | null | undefined, cycles: SavedCycle[]): void =>
-  updateLedger(userId, (ledger) => mergeEntries(ledger, buildLedgerEntries(cycles)));
+  updateLedger(userId, (ledger) => mergeEntries(
+    removeClearedEntries(ledger, cycles),
+    buildLedgerEntries(Array.from(latestCycleByKey(cycles).values())),
+  ));
 
 /**
  * Follows one change to the saved-cycle list. A save adds a cycle (and may push
@@ -198,12 +241,12 @@ export const recordForecastLedgerChange = (
   const removed = previous.filter((cycle) => !currentIds.has(cycle.id));
   if (removed.length !== 1) return;
   updateLedger(userId, (ledger) => {
-    const deleted = buildLedgerEntry(removed[0]);
-    if (!deleted) return ledger;
-    const key = entryKey(deleted);
+    const key = cycleKey(removed[0]);
+    if (!key) return ledger;
+    const rebuilt = latestEntryForKey(current, key);
     return mergeEntries(
       ledger.filter((entry) => entryKey(entry) !== key),
-      buildLedgerEntries(current).filter((entry) => entryKey(entry) === key),
+      rebuilt ? [rebuilt] : [],
     );
   });
 };

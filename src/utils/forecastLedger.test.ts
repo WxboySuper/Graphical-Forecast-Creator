@@ -124,6 +124,37 @@ describe('backfill and re-saves', () => {
     backfillForecastLedger('u1', [makeCycle('a', { timestamp: recently(500) })]);
     expect(loadForecastLedger('u1')).toEqual([]);
   });
+
+  test('removes the entry when the latest save clears every outlook, on record and on backfill', () => {
+    const saved = makeCycle('saved', { timestamp: recently(2) });
+    const cleared = makeCycle('cleared', { timestamp: recently(1) });
+    cleared.forecastCycle.days[1]!.data = { tornado: new Map() };
+
+    backfillForecastLedger('u1', [saved]);
+    expect(loadForecastLedger('u1')).toHaveLength(1);
+
+    recordForecastLedgerChange('u1', [saved], [cleared]);
+    expect(loadForecastLedger('u1')).toEqual([]);
+
+    // A reload backfills from the saved cycles together. The older save still
+    // in the list must not bring the cleared entry back.
+    backfillForecastLedger('u1', [saved]);
+    recordForecastLedgerChange('u1', [saved], [cleared]);
+    backfillForecastLedger('u1', [saved, cleared]);
+    expect(loadForecastLedger('u1')).toEqual([]);
+  });
+
+  test('restores the older entry when the cleared save is deleted', () => {
+    const saved = makeCycle('saved', { timestamp: recently(2), lon: -90 });
+    const cleared = makeCycle('cleared', { timestamp: recently(1) });
+    cleared.forecastCycle.days[1]!.data = { tornado: new Map() };
+
+    backfillForecastLedger('u1', [saved, cleared]);
+    expect(loadForecastLedger('u1')).toEqual([]);
+
+    recordForecastLedgerChange('u1', [saved, cleared], [saved]);
+    expect(loadForecastLedger('u1')[0]?.days[1]?.hazards.tornado).toEqual([-90, 35]);
+  });
 });
 
 describe('deletion and eviction', () => {
