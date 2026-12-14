@@ -1,0 +1,19 @@
+server/tstm-ingestion.js
+  s_366b58df4544a9::t_a5107b41e6fc66 124-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6895b26269693fb3610f9367f7b8d35d611c4ad7",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
