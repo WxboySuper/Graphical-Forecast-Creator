@@ -49,14 +49,23 @@ const isExpired = (data, now) => {
   return now > effectiveEnd + EXPIRATION_HOURS * 3600_000;
 };
 
-/** Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported, never thrown. */
+/**
+ * Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported as a state.
+ * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
+ */
 const readStored = async (bucket, day) => {
-  const object = await bucket.get(objectKey(day));
-  if (!object) return { state: 'miss' };
-  if (object.size > MAX_OBJECT_BYTES) return { state: 'corrupt' };
+  let text;
+  try {
+    const object = await bucket.get(objectKey(day));
+    if (!object) return { state: 'miss' };
+    if (object.size > MAX_OBJECT_BYTES) return { state: 'corrupt' };
+    text = await object.text();
+  } catch {
+    return { state: 'unavailable' };
+  }
   let data;
   try {
-    data = JSON.parse(await object.text());
+    data = JSON.parse(text);
   } catch {
     return { state: 'corrupt' };
   }
@@ -71,6 +80,7 @@ const handleLatest = async (url, bucket, now) => {
   if (period !== STORED_PERIOD) return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
 
   const entry = await readStored(bucket, day);
+  if (entry.state === 'unavailable') return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
   if (entry.state === 'miss') return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
   if (entry.state === 'corrupt') return apiError(404, 'Cached TSTM data is unavailable.', 'cache_corrupt', MISS_CACHE);
   if (isExpired(entry.data, now)) return apiError(404, 'Cached TSTM data has expired.', 'cache_stale', MISS_CACHE);
@@ -88,6 +98,7 @@ const dayHealth = async (bucket, day, now) => {
 
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
+  if (entry.state === 'unavailable') return { available: false, reason: 'unavailable' };
   if (entry.state === 'miss') return { available: false, reason: 'cache_miss' };
   if (entry.state === 'corrupt') return { available: false, reason: 'cache_corrupt' };
   const { run, ingestedAt, effectiveEnd } = entry.data;
@@ -106,7 +117,8 @@ const route = async (url, env, now) => {
   const bucket = env?.TSTM_BUCKET;
   if (!bucket || typeof bucket.get !== 'function') return apiError(503, 'TSTM storage is not configured.', undefined, NO_STORE);
   if (url.pathname === '/api/tstm/latest') return handleLatest(url, bucket, now);
-  return handleStatus(bucket, now);
+  if (url.pathname === '/api/tstm/status') return handleStatus(bucket, now);
+  return apiError(404, 'Not found.', undefined, NO_STORE);
 };
 
 const allowedOrigins = (env) => new Set(String(env?.CORS_ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean));
@@ -136,11 +148,22 @@ const lookupCache = async (cache, key) => {
 /** Runs the write after the response is sent when the runtime allows it, otherwise awaits it. */
 const settleWrite = (ctx, write) => (ctx?.waitUntil ? ctx.waitUntil(write) : write);
 
-/** Caches 200 and 404 responses that carry a max-age, keyed by the GET URL. */
+/**
+ * The edge-cache key. Query parameters the handlers ignore are dropped, so they cannot split one
+ * answer across several cache entries. `latest` keeps day and period, with period defaulting to full.
+ */
+const cacheKeyUrl = (url) => {
+  if (url.pathname !== '/api/tstm/latest') return `${url.origin}${url.pathname}`;
+  const day = encodeURIComponent(url.searchParams.get('day') ?? '');
+  const period = encodeURIComponent(url.searchParams.get('period') ?? STORED_PERIOD);
+  return `${url.origin}${url.pathname}?day=${day}&period=${period}`;
+};
+
+/** Caches 200 and 404 responses that carry a max-age, keyed by the normalized GET URL. */
 const cachedRoute = async (request, env, ctx, now) => {
   const cache = globalThis.caches?.default;
   if (!cache) return route(new URL(request.url), env, now);
-  const key = new Request(request.url, { method: 'GET' });
+  const key = new Request(cacheKeyUrl(new URL(request.url)), { method: 'GET' });
   const hit = await lookupCache(cache, key);
   if (hit) return hit;
   const response = await route(new URL(request.url), env, now);

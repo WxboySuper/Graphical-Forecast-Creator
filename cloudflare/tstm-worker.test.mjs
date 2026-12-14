@@ -172,8 +172,59 @@ test('the edge cache serves repeat reads without touching R2, and never stores a
 
     const failing = bucketWith({});
     await serve('/api/tstm/latest?day=2', failing);
-    assert.equal(store.get('https://tstm.example.invalid/api/tstm/latest?day=2')?.status, 404, 'a miss is cached for its short TTL');
+    assert.equal(store.get('https://tstm.example.invalid/api/tstm/latest?day=2&period=full')?.status, 404, 'a miss is cached for its short TTL, under the normalized key');
     assert.equal(store.size, 2, 'the 200 and the miss are each cached once');
+  } finally {
+    delete globalThis.caches;
+  }
+});
+
+/** A bucket whose reads fail, as during an R2 outage or a binding error. */
+const failingBucket = () => ({
+  get: async () => {
+    throw new Error('R2 unavailable');
+  },
+});
+
+test('an R2 read failure answers 503 unavailable and is never cached, instead of an unhandled error', async () => {
+  const response = await serve('/api/tstm/latest?day=1', failingBucket());
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).reason, 'unavailable');
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+});
+
+test('status reports an R2 read failure as unavailable for that period, still answering 200', async () => {
+  const response = await serve('/api/tstm/status', failingBucket());
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'unavailable' });
+});
+
+test('unknown paths under the Worker are 404, not routed to status by default', async () => {
+  const bucket = bucketWith({});
+  assert.equal((await serve('/api/tstm/latests', bucket)).status, 404);
+  assert.equal((await serve('/api/tstm/latest/extra', bucket)).status, 404);
+  assert.deepEqual(bucket.reads, []);
+});
+
+test('query parameters the handlers ignore do not split the edge cache', async () => {
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      match: async (request) => store.get(request.url)?.clone(),
+      put: async (request, response) => store.set(request.url, response),
+    },
+  };
+  try {
+    const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored() });
+    await withFrozenClock(() => serve('/api/tstm/latest?day=1', bucket));
+    const other = await withFrozenClock(() => serve('/api/tstm/latest?day=1&period=full&noise=42', bucket));
+    assert.equal(other.status, 200);
+    assert.equal(bucket.reads.length, 1, 'the second request shares the first entry');
+
+    await withFrozenClock(() => serve('/api/tstm/status?x=1', bucket));
+    await withFrozenClock(() => serve('/api/tstm/status?x=2', bucket));
+    assert.equal(store.size, 2, 'one latest entry and one status entry');
   } finally {
     delete globalThis.caches;
   }
