@@ -10,6 +10,7 @@ import {
   applyForecastFeatureMetadata,
   createFeatureApplier,
   reconcileForecastSource,
+  resetReportedGeometryCauses,
 } from "./openLayersForecastReconciliation";
 import type { FeatureSyncDescriptor } from "./openLayersFeatureSync";
 
@@ -50,9 +51,49 @@ const createInvalidDescriptor = (
   apply: () => {},
 });
 
+const createStoredDescriptor = (
+  id: string,
+  coordinates: number[][][],
+  format: GeoJSON,
+): FeatureSyncDescriptor => {
+  const feature = { ...createPolygonFeature(id), geometry: { type: "Polygon" as const, coordinates } };
+  return {
+    key: `normal:${id}`,
+    feature,
+    stableId: id,
+    signature: id,
+    read: () => format.readFeature(feature, {
+      dataProjection: "EPSG:4326",
+      featureProjection: "EPSG:3857",
+    }),
+    apply: () => {},
+  };
+};
+
 describe("reconcileForecastSource", () => {
   beforeEach(() => {
     mockedCaptureMessage.mockClear();
+    resetReportedGeometryCauses();
+  });
+
+  test("reports each distinct cause once, however often and wherever it is retried", () => {
+    const format = new GeoJSON();
+    const forecast = new VectorSource();
+    const ghost = new VectorSource();
+    const shortRing = createStoredDescriptor("short", [[[0, 0], [1, 0], [0, 0]]], format);
+    const otherShortRing = createStoredDescriptor("short-2", [[[2, 2], [3, 2], [2, 2]]], format);
+    const empty = createStoredDescriptor("empty", [], format);
+
+    for (let pass = 0; pass < 5; pass += 1) {
+      reconcileForecastSource(forecast, [shortRing, otherShortRing], "forecast");
+      reconcileForecastSource(ghost, [shortRing], "ghost");
+    }
+    reconcileForecastSource(forecast, [shortRing, empty], "forecast");
+
+    expect(mockedCaptureMessage.mock.calls.map(([, context]) => context.tags.cause)).toEqual([
+      "short-ring",
+      "empty-coordinates",
+    ]);
   });
 
   test.each(["forecast", "categorical", "ghost"])(
@@ -74,7 +115,13 @@ describe("reconcileForecastSource", () => {
         "Forecast map skipped invalid geometry",
         {
           level: "warning",
-          tags: { source: sourceName, reason: "invalid-geometry" },
+          tags: {
+            source: sourceName,
+            reason: "invalid-geometry",
+            // The stored geometry is fine here; only the read() stub rejects it.
+            cause: "unreadable",
+            geometryType: "Polygon",
+          },
         },
       );
     },
