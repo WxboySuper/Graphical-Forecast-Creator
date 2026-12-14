@@ -170,7 +170,7 @@ describe('instrument', () => {
             handled: false,
           },
           stacktrace: withStack
-            ? { frames: [{ filename: 'src/App.tsx', function: 'renderForecast' }] }
+            ? { frames: [{ filename: 'src/App.tsx', function: 'renderForecast', lineno: 10 }] }
             : undefined,
         },
       ],
@@ -420,6 +420,50 @@ describe('instrument', () => {
 
       expect(beforeSend(event, {})).toBe(shouldDrop ? null : event);
     });
+  });
+
+  const createSdkPlaceholderStackError = (frame: object) => {
+    const event = createOpaqueGlobalError();
+    return {
+      exception: {
+        values: [{ ...event.exception.values[0], stacktrace: { frames: [frame] } }],
+      },
+    };
+  };
+
+  it('drops the opaque global error carrying only the SDK stand-in frame (GFC-WEB-15)', () => {
+    expectBeforeSendToDrop(() => createSdkPlaceholderStackError({
+      filename: 'https://app.gfcweather.com/',
+      function: '?',
+      lineno: 0,
+      colno: 1,
+      in_app: true,
+    }));
+  });
+
+  it.each([
+    ['a line number', { filename: 'https://app.gfcweather.com/', function: '?', lineno: 12 }],
+    ['a function name', { filename: 'https://app.gfcweather.com/', function: 'save', lineno: 0 }],
+    ['a script filename', { filename: 'https://app.gfcweather.com/assets/index-a1.js', function: '?', lineno: 0 }],
+  ])('keeps opaque global errors whose frame has %s', (_label, frame) => {
+    expectBeforeSendToKeep(() => createSdkPlaceholderStackError(frame));
+  });
+
+  const deletedDatabaseMessage = 'UnknownError: Database deleted by request of the user';
+
+  it('drops the cleared-site-data IndexedDB rejection despite breadcrumbs (GFC-WEB-14)', () => {
+    expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'Error',
+      breadcrumbs: [{ category: 'console', message: 'Error thrown when reading from IndexedDB.' }],
+    }));
+  });
+
+  it.each([
+    ['has a stack frame', deletedDatabaseMessage, { frameFilename: 'src/App.tsx' }],
+    ['was not an unhandled rejection', deletedDatabaseMessage, { mechanismType: 'generic' }],
+    ['is a different IndexedDB failure', 'UnknownError: Internal error opening backing store', {}],
+  ])('keeps an IndexedDB error that %s', (_label, message, options) => {
+    expectBeforeSendToKeep(() => createKeylessUnhandledRejection(message, { type: 'Error', ...options }));
   });
 
   it('keeps opaque global errors when they have application stack frames', () => {

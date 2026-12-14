@@ -7,29 +7,36 @@ import { captureMessage } from "@sentry/react";
 import type VectorSource from "ol/source/Vector";
 import type OLFeature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
-import { reconcileFeatureSource, type FeatureSyncDescriptor, type FeatureSyncStats } from "./openLayersFeatureSync";
+import { reconcileFeatureSource, type FeatureSyncDescriptor } from "./openLayersFeatureSync";
+import { describeInvalidGeometry } from "./invalidGeometryCause";
 
-/** Reconciles a forecast source and reports skipped invalid geometry with its source name. */
+// A skipped feature is never added to its source, so every later reconcile
+// retries it. Remember what this page load already reported (GFC-WEB-1H).
+const reportedCauses = new Set<string>();
+
+/** Forgets which causes were reported. Only tests need this. */
+export const resetReportedGeometryCauses = (): void => reportedCauses.clear();
+
+/** Sends one Sentry warning for a cause this page load has not reported yet. */
+const reportSkippedFeature = ({ feature }: FeatureSyncDescriptor, sourceName: string): void => {
+  const { cause, geometryType } = describeInvalidGeometry(feature.geometry);
+  const key = `${cause}:${geometryType}`;
+  if (reportedCauses.has(key)) return;
+  reportedCauses.add(key);
+  captureMessage("Forecast map skipped invalid geometry", {
+    level: "warning",
+    tags: { source: sourceName, reason: "invalid-geometry", cause, geometryType },
+  });
+};
+
+/** Reconciles a forecast source and reports each distinct invalid-geometry cause once. */
 export const reconcileForecastSource = (
   targetSource: VectorSource,
   descriptors: FeatureSyncDescriptor[],
   sourceName: string,
 ): void => {
-  const stats: FeatureSyncStats = {
-    parsed: 0,
-    added: 0,
-    updated: 0,
-    removed: 0,
-    reused: 0,
-    skipped: 0,
-  };
-  reconcileFeatureSource(targetSource, descriptors, stats);
-  if (stats.skipped > 0) {
-    captureMessage("Forecast map skipped invalid geometry", {
-      level: "warning",
-      tags: { source: sourceName, reason: "invalid-geometry" },
-    });
-  }
+  reconcileFeatureSource(targetSource, descriptors, undefined, (descriptor) =>
+    reportSkippedFeature(descriptor, sourceName));
 };
 
 /** Applies the shared identity and outlook metadata to a rendered feature. */
