@@ -1,0 +1,27 @@
+src/components/Map/precisionPolygonEditing.ts
+  s_30e63b0b7886a2::t_ea3e82cd3acad1 7-37
+src/components/Map/OpenLayersForecastMap.tsx
+  s_30e63b0b7886a2::t_fbf84067a4768d 104,1405-1411
+e2e/smoke.spec.ts
+  s_30e63b0b7886a2::t_b558af98b746be 118,120,123-126
+src/components/Map/precisionPolygonEditing.test.ts
+  s_30e63b0b7886a2::t_4b88ebd5b6f6b5 4-8,11-12,14,18-30
+CHANGELOG.md
+  s_30e63b0b7886a2::t_b44b9fa27f0d5a 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3198fc23fb771721374a522e3e1065e743433965",
+  "prompts": {},
+  "sessions": {
+    "s_30e63b0b7886a2": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "076015ef-b644-4270-bc41-071e077657d7",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
