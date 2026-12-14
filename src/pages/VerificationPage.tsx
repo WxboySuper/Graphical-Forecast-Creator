@@ -1,11 +1,16 @@
-import React, { lazy, Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { flag } from '../config/flags';
 import VerificationMode from '../components/VerificationMode/VerificationMode';
+<<<<<<< HEAD
+=======
+import { RouteFallback } from '../components/ui/RouteFallback';
+import { lazyWithReload } from '../routing/lazyWithReload';
+>>>>>>> e067d2bf (Merge pull request #2043 from WxboySuper/t3/fix-forecast-grade-css-preload)
 
 // Lazily loaded so the Verification v2 dashboard and its grading engine never
 // import as a side effect while verificationRelaunch is disabled.
 // Verification owns the Turf-backed grading graph; keep it behind this route's lazy boundary.
-const ForecastGradeDashboard = lazy(() => import('../components/ForecastGrade/ForecastGradeDashboard'));
+const ForecastGradeDashboard = lazyWithReload('forecast-grade', () => import('../components/ForecastGrade/ForecastGradeDashboard'));
 
 /** Verification v2 loading placeholder. */
 const DashboardFallback = () => (

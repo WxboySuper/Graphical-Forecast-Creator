@@ -50,7 +50,7 @@ const markReloadedFor = (chunkKey: string): boolean => {
 };
 
 /**
- * Wraps a lazy route import so a stale hashed asset self-heals. When a deploy
+ * Wraps a lazy route or nested component import so a stale hashed asset self-heals. When a deploy
  * replaces or deletes the hashed JS/CSS a running tab references, the first
  * load fails; one reload pulls fresh index.html with current hashes. The
  * sessionStorage guard keeps this to a single reload per chunk, and any
