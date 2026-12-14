@@ -126,8 +126,9 @@ const AppHooks = () => {
   // Use the auto categorical hook to generate categorical outlooks
   useAutoCategorical();
 
-  // Enable account-scoped Auto-Save
-  useAutoSave(userId, workspaceId);
+  // Enable account-scoped Auto-Save. Winter owns its save slot through its
+  // own hook, so the shared severe-shaped save must never write there.
+  useAutoSave(userId, workspaceId, workspaceId !== 'winter');
 
   // Keep Redux workspace ownership aligned with the canonical URL so local
   // history and future workspace-specific UI consume the same identity.
