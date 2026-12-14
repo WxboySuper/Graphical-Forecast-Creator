@@ -1,0 +1,30 @@
+src/store/winterSlice.ts
+  s_bdc4bb10e3b634::t_37998603af3c61 1-122
+src/store/index.ts
+  s_bdc4bb10e3b634::t_2407054e74775d 32
+  s_bdc4bb10e3b634::t_95433ad6bcad4c 16
+src/types/winter.ts
+  s_bdc4bb10e3b634::t_c3c074d7c86ffa 1-125
+src/store/winterSlice.test.ts
+  s_bdc4bb10e3b634::t_483eef696cebd0 1-114
+src/utils/winterValidation.ts
+  s_bdc4bb10e3b634::t_2539f9ff2e09d6 184-187
+  s_bdc4bb10e3b634::t_8f0b99275cd4c6 1-159,161-163,165-183,188-190
+  s_bdc4bb10e3b634::t_88d9fe68808370 160,164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e14483635a228174ace38681cc15d527ae942091",
+  "prompts": {},
+  "sessions": {
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
