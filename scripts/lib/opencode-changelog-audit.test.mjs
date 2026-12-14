@@ -45,7 +45,11 @@ test('manual audit baseline resolves only a full ancestor SHA or version tag', (
     ...common, baselineRef: 'v1.8.3', targetRef: 'stable/1.8.x',
   }), baseline);
   assert.equal(resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2.1.0', targetRef: 'stable/2.x' }), baseline);
+  assert.equal(resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2.1', targetRef: 'stable/2.x' }), baseline);
+  assert.equal(resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2', targetRef: 'stable/2.x' }), baseline);
+  assert.equal(resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2.1', targetRef: 'stable/2.1.x' }), baseline);
   assert.throws(() => resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v1.9.0', targetRef: 'stable/2.x' }), /match the selected release line/);
+  assert.throws(() => resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2.1', targetRef: 'stable/2.2.x' }), /match the selected release line/);
   assert.throws(() => resolveManualChangelogAuditBaseline({ ...common, baselineRef: 'v2.1.0-beta.1', targetRef: 'stable/2.x' }), /match the selected release line/);
   assert.throws(() => resolveManualChangelogAuditBaseline({ ...common, baselineRef: baseline, resolveCommit: () => null }), /did not resolve/);
   assert.throws(() => resolveManualChangelogAuditBaseline({ ...common, baselineRef: baseline, isAncestor: () => false }), /must be an ancestor/);

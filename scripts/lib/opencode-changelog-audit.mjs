@@ -1,8 +1,9 @@
 import { parseOpenCodeChangelogResult } from './opencode-changelog.mjs';
+import { packageVersionForStableTag } from './stable-release-tag.mjs';
 
 const TARGET_REF_PATTERN = /^(main|stable\/\d+(?:\.\d+)?\.x)$/;
 const COMMIT_SHA_PATTERN = /^[a-f0-9]{40}$/i;
-const BASELINE_REF_PATTERN = /^(?:[a-f0-9]{40}|v\d+\.\d+\.\d+(?:-beta\.\d+)?)$/i;
+const BASELINE_REF_PATTERN = /^(?:[a-f0-9]{40}|v\d+(?:\.\d+)?(?:\.\d+)?(?:-beta\.\d+)?)$/i;
 
 const validateTargetRef = (targetRef) => {
   if (typeof targetRef !== 'string') throw new Error('Prepared changelog audit target is invalid.');
@@ -23,10 +24,11 @@ export const validateChangelogAuditTarget = (targetRef, headSha) => {
 
 const isManualBaselineForTarget = (baselineRef, targetRef) => {
   if (COMMIT_SHA_PATTERN.test(baselineRef)) return true;
-  const tag = /^v(\d+)\.(\d+)\.(\d+)(-beta\.\d+)?$/i.exec(baselineRef);
-  if (!tag) return false;
-  if (targetRef === 'main') return isBetaTag(tag);
-  return isStableTagForTarget(tag, targetRef);
+  const betaTag = /^v(\d+)\.(\d+)\.(\d+)(-beta\.\d+)$/i.exec(baselineRef);
+  if (betaTag) return targetRef === 'main' && isBetaTag(betaTag);
+  if (targetRef === 'main') return false;
+  const version = packageVersionForStableTag(baselineRef);
+  return version !== null && isStableTagForTarget(version.split('.').map(Number), targetRef);
 };
 
 const isBetaTag = (tag) => Boolean(tag[4]);
@@ -36,8 +38,8 @@ const minorMatches = (lineMinor, tagMinor) => lineMinor === undefined || lineMin
 
 const isStableTagForTarget = (tag, targetRef) => {
   const line = /^stable\/(\d+)(?:\.(\d+))?\.x$/.exec(targetRef);
-  if (!line || tag[4]) return false;
-  return tag[1] === line[1] && minorMatches(line[2], tag[2]);
+  if (!line) return false;
+  return tag[0] === Number(line[1]) && minorMatches(line[2] === undefined ? undefined : Number(line[2]), tag[1]);
 };
 
 const validateManualBaselineRef = (baselineRef, targetRef) => {
