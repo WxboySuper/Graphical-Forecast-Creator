@@ -54,8 +54,9 @@ test.describe('Forecast header navigation', () => {
     await expect(menu).toBeVisible();
     const menuBounds = await menu.boundingBox();
     expect(menuBounds).not.toBeNull();
-    expect(menuBounds!.x).toBeGreaterThanOrEqual(0);
-    expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(375);
+    if (menuBounds === null) throw new Error('Forecast menu has no bounding box');
+    expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+    expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(375);
     await page.screenshot({ path: testInfo.outputPath('forecast-menu-mobile.png') });
   });
 });
