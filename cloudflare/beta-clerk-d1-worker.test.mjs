@@ -983,7 +983,9 @@ test('the Stripe entitlement write ignores events older than the last applied on
     write('evt_resubscribed', 'customer.subscription.created', 300, true);
     assert.equal(read().premiumActive, true);
     const refreshCreated = Math.floor(Date.now() / 1000);
-    write('evt_migration_refresh', undefined, refreshCreated, false);
+    upsert.run('user_stripe', JSON.stringify({
+      premiumActive: false, lastStripeEventId: 'evt_migration_refresh', lastStripeEventCreated: refreshCreated,
+    }), 'now');
     write('evt_replayed_old', 'customer.subscription.updated', refreshCreated - 10, true);
     assert.equal(read().premiumActive, false);
     assert.equal(read().lastStripeEventId, 'evt_migration_refresh');
