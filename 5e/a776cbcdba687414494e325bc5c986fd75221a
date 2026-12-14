@@ -1,0 +1,43 @@
+cloudflare/telemetry-worker.test.mjs
+  s_8f1cf3a4a22687::t_804613205738e9 170
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_8f1cf3a4a22687::t_9199a25fd28a1b 22-25,141-161
+  s_0a8241bc90e27f::t_1183c440a51d3c 19
+src/pages/WinterPage.test.tsx
+  s_8f1cf3a4a22687::t_5c2a07bc81e9e0 1-17
+src/lib/telemetry/index.test.ts
+  s_8f1cf3a4a22687::t_5d0d65cdbe5574 39
+src/components/Layout/ForecastMenu.test.tsx
+  s_8f1cf3a4a22687::t_ec1837fb262722 16,49-52,77-96
+  s_0a8241bc90e27f::t_16e9d83c8c0647 97
+src/config/forecastWorkspaces.test.ts
+  s_8f1cf3a4a22687::t_c3113a1fd801f0 86-95
+src/components/Winter/WinterWorkspace.test.tsx
+  s_8f1cf3a4a22687::t_19c4087573c993 1-33
+cloudflare/telemetry/admin-page.test.mjs
+  s_8f1cf3a4a22687::t_09590bf9825e9f 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5ea776cbcdba687414494e325bc5c986fd75221a",
+  "prompts": {},
+  "sessions": {
+    "s_0a8241bc90e27f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c99c69ffen61P45hN6wcL9Q",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_8f1cf3a4a22687": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c542adffeIY793TmK1bAy2B",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
