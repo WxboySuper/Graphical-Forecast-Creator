@@ -31,6 +31,7 @@ import {
 import type { RootState } from '../store';
 import { DiscussionMode, DiscussionData, DayType, ForecastCycle, WorkflowMetadata } from '../types/outlooks';
 import { compileDiscussionToText, exportDiscussionToFile } from '../utils/discussionUtils';
+import { registerExitPublisher } from '../utils/autoSaveExit';
 import useDiscussionFormState, { GuidedContentState, buildDiscussionDataFrom } from './useDiscussionFormState';
 import { useAuth } from '../auth/AuthProvider';
 import { queueProductMetric } from '../utils/productMetrics';
@@ -293,7 +294,7 @@ const DiscussionPreviewPane: React.FC<{ compiledText: string }> = ({ compiledTex
 
 // Discussion form state lives in useDiscussionFormState to keep the page focused on composition.
 // Auto-save hook keeps the effect isolated and simple. Accepts a single options object
-/** Persists edited discussion data after the configured idle delay. */
+/** Persists edited discussion data after the configured idle delay, or at once if the page is closing. */
 const useDiscussionAutoSave = (opts: {
   hasUnsavedChanges: boolean;
   buildDiscussionData: () => DiscussionData;
@@ -305,15 +306,18 @@ const useDiscussionAutoSave = (opts: {
   const { hasUnsavedChanges, buildDiscussionData, currentDay, scopeId, dispatch, clearUnsaved } = opts;
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    if (hasUnsavedChanges) {
-      timer = setTimeout(() => {
-        dispatch(updateDiscussion({ day: currentDay, scopeId, discussion: buildDiscussionData() }));
-        clearUnsaved(false);
-      }, DISCUSSION_AUTOSAVE_DELAY_MS);
-    }
+    if (!hasUnsavedChanges) return undefined;
+    const publish = () => {
+      dispatch(updateDiscussion({ day: currentDay, scopeId, discussion: buildDiscussionData() }));
+      clearUnsaved(false);
+    };
+    const timer = setTimeout(publish, DISCUSSION_AUTOSAVE_DELAY_MS);
+    const unregisterExitPublisher = registerExitPublisher(publish);
 
-    return () => { if (timer !== null) clearTimeout(timer); };
+    return () => {
+      clearTimeout(timer);
+      unregisterExitPublisher();
+    };
   }, [hasUnsavedChanges, buildDiscussionData, currentDay, dispatch, clearUnsaved, scopeId]);
 };
 
