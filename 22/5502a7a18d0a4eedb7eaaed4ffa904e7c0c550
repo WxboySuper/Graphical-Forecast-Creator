@@ -1,0 +1,54 @@
+src/components/Winter/WinterFields.tsx
+  s_9c50be1a1cef29::t_3fccebd834573e 1-48
+src/components/Winter/winterModel.ts
+  s_9c50be1a1cef29::t_eb62a89ccede48 1-296
+src/components/Winter/WinterToolbar.tsx
+  s_9c50be1a1cef29::t_c240fcc9d432bd 257-258,279,288
+  s_9c50be1a1cef29::t_9eea4ce199527b 1-256,259-278,280-287,289-563
+src/components/Winter/Winter.css
+  s_9c50be1a1cef29::t_6992eba868a539 1-459
+src/pages/WinterPage.test.tsx
+  s_9c50be1a1cef29::t_52bec77eaaa13c 3-4,10-14,17,21-22
+src/pages/WinterPage.tsx
+  s_9c50be1a1cef29::t_52bec77eaaa13c 3,8,10
+src/components/Winter/WinterWorkspace.tsx
+  s_9c50be1a1cef29::t_4d4fe39517986d 2-6,8-11,13-28,30-90,96-160,164-298,300-423
+  s_9c50be1a1cef29::t_312631096b3207 161-163
+  s_9c50be1a1cef29::t_56c725c4800db7 428
+src/components/Winter/WinterWorkspace.test.tsx
+  s_9c50be1a1cef29::t_8f070a24f017e6 57
+  s_9c50be1a1cef29::t_032836ce50e838 2-4,8,12-16,20,24,27-30,41-44,46-55,58-59
+  s_9c50be1a1cef29::t_10749772a60b69 6,45,56
+src/components/Winter/winterModel.test.ts
+  s_9c50be1a1cef29::t_032836ce50e838 1-100
+src/components/Winter/useWinterForecast.ts
+  s_9c50be1a1cef29::t_c8b6aa33b6de86 6
+  s_9c50be1a1cef29::t_d84cd1f1cf50fc 85,88
+  s_9c50be1a1cef29::t_0cde6b80842aae 1-5,7-84,86-87,89-106
+src/components/Winter/winterExport.ts
+  s_9c50be1a1cef29::t_2ed1d0886c349f 90-91,95
+  s_9c50be1a1cef29::t_312631096b3207 97-102
+  s_9c50be1a1cef29::t_a917118fd9fecb 71,74
+  s_9c50be1a1cef29::t_9400cf545cafc8 1-70,72-73,75-81,85-89,92-94,96,103-110
+  s_9c50be1a1cef29::t_363738c5191b3b 82-84
+src/components/Winter/WinterMap.tsx
+  s_9c50be1a1cef29::t_39addf73d2332c 1-304
+src/components/Winter/WinterSurfaces.tsx
+  s_9c50be1a1cef29::t_417651f6d6bb2f 1-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "225502a7a18d0a4eedb7eaaed4ffa904e7c0c550",
+  "prompts": {},
+  "sessions": {
+    "s_9c50be1a1cef29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "956f57fd-0104-4570-a086-e5ff9b9b8db9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
