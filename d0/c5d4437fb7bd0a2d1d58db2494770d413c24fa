@@ -1,0 +1,28 @@
+src/pages/DiscussionPage.tsx
+  s_26770bd0cd1757::t_3e17ecc6a68b3e 34,297,309-315,317-320
+src/hooks/useAutoSave.ts
+  s_26770bd0cd1757::t_3e17ecc6a68b3e 12,539-548
+src/pages/DiscussionPage.test.tsx
+  s_26770bd0cd1757::t_00cc4433e0db2f 220-238,240-242
+  s_26770bd0cd1757::t_3e17ecc6a68b3e 4,9,239
+src/utils/autoSaveExit.ts
+  s_26770bd0cd1757::t_3e17ecc6a68b3e 1-20
+e2e/discussion-exit-flush.spec.ts
+  s_26770bd0cd1757::t_5ee35004273b2f 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d0c5d4437fb7bd0a2d1d58db2494770d413c24fa",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
