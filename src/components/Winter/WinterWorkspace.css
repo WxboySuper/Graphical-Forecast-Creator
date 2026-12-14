@@ -784,6 +784,13 @@
     max-width: 62%;
   }
 
+  .winter-map-pane .unofficial-badge-inner {
+    max-width: calc(100vw - 48px);
+    white-space: normal;
+    text-align: center;
+    font-size: 0.62rem;
+  }
+
   .winter-map-legend {
     left: 10px;
     bottom: 10px;
