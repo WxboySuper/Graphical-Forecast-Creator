@@ -1,0 +1,33 @@
+cloudflare/tstm-worker.mjs
+  s_01c6836275ad54::t_d69a8eed02da16 99,110-116
+  s_01c6836275ad54::t_34419493a622b0 126
+  s_01c6836275ad54::t_70e5ece5a5c4dc 57-64,69,73-76,78,80,117
+  s_01c6836275ad54::t_bc61d5c2f5e93a 181-182
+  s_c336634486abff::t_830b5997b5750c 118
+cloudflare/tstm-worker.test.mjs
+  s_01c6836275ad54::t_ba3f61ff20896a 37,160-161,184,214-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "34510702d3f2ac645267e1720d05444f235aba2b",
+  "prompts": {},
+  "sessions": {
+    "s_01c6836275ad54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "071de2fd-d926-405e-8e5e-71a74be59d9a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
