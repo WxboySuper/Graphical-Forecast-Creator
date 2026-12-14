@@ -56,6 +56,26 @@ const withClerkFetch = async (action, stripeFetch = null) => {
   try { return await action(); } finally { globalThis.fetch = originalFetch; }
 };
 
+/** Sends one signed Stripe webhook delivery for the given event. */
+const sendSignedStripeEvent = (env, event) => {
+  const raw = JSON.stringify(event);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+  return worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+    method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+  }), env);
+};
+
+/** Runs an action with Stripe API calls answered by the given stub and all other fetches passed through. */
+const withStripeFetch = async (action, stripeFetch) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    if (String(input).startsWith('https://api.stripe.com/v1/')) return stripeFetch(String(input), init);
+    return originalFetch(input, init);
+  };
+  try { return await action(); } finally { globalThis.fetch = originalFetch; }
+};
+
 test('the Worker serves health and public billing configuration without a user session', async () => {
   const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
   assert.deepStrictEqual(verified.errors, undefined);
@@ -164,6 +184,8 @@ test('first verified Clerk request migrates matching snapshot data and verifies 
     assert.equal(body.entitlement.premiumActive, true);
     assert.equal(body.entitlement.billingStatus, 'active');
     assert.equal(body.entitlement.pendingStripeSync, false);
+    assert.ok(body.entitlement.lastStripeEventCreated > 0);
+    assert.equal(Object.hasOwn(body.entitlement, 'lastStripeEventType'), false);
     assert.equal(body.metrics.uid, 'user_beta_test');
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
   }, async (input) => {
@@ -547,17 +569,20 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   });
 });
 
+/** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
   sqlite.exec(workflowLimitMigration);
   sqlite.exec(cyclePayloadLimitMigration);
+  sqlite.exec(deletedBillingMigration);
   return { sqlite, schema, workerSource };
 }
 
@@ -573,7 +598,8 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
       (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
       (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
       (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
-      (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events`).get());
+      (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events,
+      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing`).get());
   } finally { sqlite.close(); }
 });
 
@@ -917,6 +943,8 @@ test('Clerk deletion cleanup removes D1-owned user records idempotently', async 
   assert.equal(db.workflowAwareness.size, 0);
   assert.equal(db.customProducts.size, 0);
   assert.equal(db.billingCleanupQueue.has('cus_beta_test'), true);
+  assert.deepEqual({ ...db.deletedBilling.get('cus_beta_test'), deleted_at: 'set' },
+    { stripe_customer_id: 'cus_beta_test', clerk_id: 'user_beta_test', legacy_uid: null, deleted_at: 'set' });
   assert.equal(db.metricEvents.size, 0);
   assert.equal(db.records.size, 0);
 });
@@ -986,7 +1014,7 @@ test('Stripe subscription events remain retryable until the Clerk user exists', 
   assert.equal(JSON.parse(db.entitlements.get('not-created-yet')).billingStatus, 'active');
 });
 
-test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', async () => {
+test('Stripe webhook keeps missing-metadata events retryable and acknowledges deleted Clerk accounts', async () => {
   const db = new D1Mock();
   const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
   const send = async (event) => {
@@ -999,8 +1027,9 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     return await action();
   };
   const missing = await send({ id: 'evt_missing_owner', type: 'customer.subscription.updated', data: { object: {} } });
-  assert.equal(missing.status, 200);
-  assert.equal((await missing.json()).ignored, 'missing-account-metadata');
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).received, false);
+  assert.equal(db.stripeEvents.get('evt_missing_owner').status, 'processing');
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => String(input) === 'https://api.clerk.com/v1/users/deleted-user'
     ? new Response(null, { status: 404 })
@@ -1012,6 +1041,36 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     assert.equal(deleted.status, 200);
     assert.equal((await deleted.json()).ignored, 'deleted-account');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Stripe webhook applies an unknown-customer event after the customer is provisioned', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const event = { id: 'evt_unknown_customer', type: 'customer.subscription.updated', data: { object: {
+    id: 'sub_late', customer: 'cus_late', status: 'active', metadata: {},
+  } } };
+  /** Sends one signed delivery of the test event with a fresh signature timestamp. */
+  const send = () => {
+    const raw = JSON.stringify(event);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    return worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+    }), env);
+  };
+
+  const first = await send();
+  assert.equal(first.status, 503);
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'processing');
+  assert.equal(db.entitlements.has('user_late'), false);
+
+  db.users.set('user_late', { clerk_id: 'user_late', email: 'late@example.com', beta_access: 1 });
+  db.entitlements.set('user_late', JSON.stringify({ stripeCustomerId: 'cus_late', premiumActive: false }));
+  db.stripeEvents.get('evt_unknown_customer').processed_at = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  const retry = await send();
+  assert.equal(retry.status, 200, await retry.clone().text());
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'completed');
+  assert.equal(JSON.parse(db.entitlements.get('user_late')).billingStatus, 'active');
 });
 
 test('Stripe webhook retries when Clerk rejects a temporary or misconfigured lookup', async () => {
@@ -1043,6 +1102,279 @@ test('Stripe webhook rejects malformed JSON even when its signature is valid', a
   }), { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' });
   assert.equal(response.status, 400);
   assert.deepStrictEqual(await response.json(), { error: 'Invalid webhook payload.' });
+});
+
+/** Seeds a live user with an active-looking entitlement for invoice webhook tests. */
+const setupInvoiceAccount = (db) => {
+  db.users.set('user_invoice', { clerk_id: 'user_invoice', email: 'invoice@example.com', beta_access: 1 });
+  db.entitlements.set('user_invoice', JSON.stringify({
+    stripeCustomerId: 'cus_invoice', premiumActive: true, billingStatus: 'active',
+  }));
+};
+
+/** Sends one invoice event with a stubbed current subscription and returns the updated entitlement. */
+const runInvoiceRefreshScenario = async ({ db, event, subscription }) => {
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, event), (url) => {
+    assert.match(url, new RegExp(`/subscriptions/${subscription.id}$`));
+    return Response.json(subscription);
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  return JSON.parse(db.entitlements.get('user_invoice'));
+};
+
+test('Stripe invoice.paid refreshes the entitlement from the current subscription', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_paid', type: 'invoice.paid', created: 500,
+      data: { object: { id: 'in_paid', customer: 'cus_invoice', subscription: 'sub_invoice', payment_intent: 'pi_paid' } },
+    },
+    subscription: {
+      id: 'sub_invoice', customer: 'cus_invoice', status: 'past_due', current_period_end: 1_800_000_000,
+      items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+    },
+  });
+  assert.equal(entitlement.billingStatus, 'past_due');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_invoice_paid');
+});
+
+test('Stripe invoice.payment_failed refreshes the entitlement from the current subscription', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  db.users.set('user_invoice', { ...db.users.get('user_invoice'), legacy_uid: 'legacy_invoice' });
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_failed', type: 'invoice.payment_failed', created: 600,
+      data: { object: {
+        id: 'in_failed', customer: 'cus_invoice',
+        parent: { subscription_details: { subscription: { id: 'sub_embedded' } } },
+      } },
+    },
+    subscription: {
+      id: 'sub_embedded', customer: 'cus_invoice', status: 'unpaid', current_period_end: 1_800_000_000,
+      metadata: { uid: 'legacy_invoice' },
+      items: { data: [{ price: { recurring: { interval: 'year' } } }] },
+    },
+  });
+  assert.equal(entitlement.billingStatus, 'unpaid');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.planInterval, 'annual');
+});
+
+test('Stripe invoice.paid refunds a late payment for a deleted account', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_deleted', {
+    stripe_customer_id: 'cus_deleted', clerk_id: 'user_gone', legacy_uid: 'legacy_gone', deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_late', type: 'invoice.paid', created: 700,
+    data: { object: { id: 'in_late', customer: 'cus_deleted', subscription: 'sub_gone', payment_intent: 'pi_late' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_late' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 1);
+  assert.match(refunds[0].url, /\/refunds$/);
+  assert.equal(new URLSearchParams(String(refunds[0].init.body)).get('payment_intent'), 'pi_late');
+  assert.equal(refunds[0].init.headers['Idempotency-Key'], 'account-deletion-invoice-refund:in_late');
+  assert.equal(db.billingCleanupQueue.has('cus_deleted'), true);
+  assert.equal(db.stripeEvents.get('evt_invoice_late').status, 'completed');
+});
+
+test('Stripe invoice.paid refunds a late payment for an account still in the deletion queue', async () => {
+  const db = new D1Mock();
+  db.billingCleanupQueue.set('cus_deleting', { customer_id: 'cus_deleting', created_at: new Date().toISOString(), attempts: 0 });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_queue', type: 'invoice.paid', created: 800,
+    data: { object: {
+      id: 'in_queue', customer: 'cus_deleting', subscription: 'sub_queue',
+      payments: { data: [{ payment: { payment_intent: 'pi_queue' } }] },
+    } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({
+        id: 'sub_queue', customer: 'cus_deleting', status: 'active', metadata: {},
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_queue' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 1);
+  assert.equal(new URLSearchParams(String(refunds[0].init.body)).get('payment_intent'), 'pi_queue');
+});
+
+test('Stripe invoice events for unknown accounts stay retryable and do not refund', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_unknown', type: 'invoice.paid', created: 900,
+    data: { object: { id: 'in_unknown', customer: 'cus_unknown', subscription: 'sub_unknown', payment_intent: 'pi_unknown' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 503);
+  assert.equal(db.stripeEvents.get('evt_invoice_unknown').status, 'processing');
+  assert.equal(refunds.length, 0);
+});
+
+test('Stripe invoice.paid for a re-registered account with a new customer is not refunded as deleted', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_old', {
+    stripe_customer_id: 'cus_old', clerk_id: 'user_old_clerk', legacy_uid: 'legacy_shared', deleted_at: new Date().toISOString(),
+  });
+  db.users.set('user_new_clerk', { clerk_id: 'user_new_clerk', email: 'back@example.com', legacy_uid: 'legacy_shared', beta_access: 1 });
+  db.entitlements.set('user_new_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_new', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_returning', type: 'invoice.paid', created: 1000,
+    data: { object: { id: 'in_returning', customer: 'cus_new', subscription: 'sub_new', payment_intent: 'pi_new' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({
+        id: 'sub_new', customer: 'cus_new', status: 'active', metadata: { legacyUid: 'legacy_shared' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 0);
+  assert.equal(JSON.parse(db.entitlements.get('user_new_clerk')).billingStatus, 'active');
+  assert.equal(db.billingCleanupQueue.has('cus_new'), false);
+});
+
+test('Stripe invoice.paid refunds when Clerk has deleted the account but D1 cleanup has not run', async () => {
+  const db = new D1Mock();
+  db.users.set('user_gone_clerk', { clerk_id: 'user_gone_clerk', email: 'gone@example.com', beta_access: 1 });
+  db.entitlements.set('user_gone_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_gone', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    if (url.startsWith('https://api.clerk.com/v1/users/')) return Promise.resolve(new Response(null, { status: 404 }));
+    if (url.includes('/subscriptions/')) {
+      return Promise.resolve(Response.json({
+        id: 'sub_gone_clerk', customer: 'cus_gone', status: 'active', metadata: { clerkId: 'user_gone_clerk' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      }));
+    }
+    if (url.includes('/refunds')) {
+      refunds.push({ url, init });
+      return Promise.resolve(Response.json({ id: 're_gone' }));
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_invoice_clerk_gone', type: 'invoice.paid', created: 1100,
+      data: { object: { id: 'in_clerk_gone', customer: 'cus_gone', subscription: 'sub_gone_clerk', payment_intent: 'pi_gone' } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(refunds.length, 1);
+  assert.equal(JSON.parse(db.entitlements.get('user_gone_clerk')).billingStatus, 'inactive');
+  assert.equal(db.deletedBilling.get('cus_gone')?.clerk_id, 'user_gone_clerk');
+});
+
+test('Stripe invoice.paid for a deleted account stays retryable when no payment intent can be resolved', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_nopi', {
+    stripe_customer_id: 'cus_nopi', clerk_id: 'user_nopi', legacy_uid: null, deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_nopi', type: 'invoice.paid', created: 1200,
+    data: { object: { id: 'in_nopi', customer: 'cus_nopi', subscription: 'sub_nopi' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    if (url.includes('/invoice_payments')) return Response.json({ data: [] });
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 500);
+  assert.equal(refunds.length, 0);
+  assert.equal(db.stripeEvents.has('evt_invoice_nopi'), false);
+});
+
+test('Stripe invoice events resolve owners from top-level invoice metadata', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input) => {
+    const url = String(input);
+    if (url.startsWith('https://api.clerk.com/v1/users/')) return Promise.resolve(Response.json({ id: 'user_invoice' }));
+    if (url.includes('/subscriptions/sub_top')) {
+      return Promise.resolve(Response.json({
+        id: 'sub_top', customer: 'cus_other', status: 'active', metadata: {}, current_period_end: 1_800_000_000,
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      }));
+    }
+    return originalFetch(input);
+  };
+  const response = await (async () => {
+    try {
+      return await sendSignedStripeEvent(env, {
+        id: 'evt_invoice_top_metadata', type: 'invoice.paid', created: 1300,
+        data: { object: {
+          id: 'in_top', customer: 'cus_other', metadata: { clerkId: 'user_invoice' },
+          subscription: { id: 'sub_top' },
+        } },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  })();
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).billingStatus, 'active');
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).lastStripeEventId, 'evt_invoice_top_metadata');
+});
+
+test('Stripe invoice.paid for a live owner whose subscription is gone writes the inactive fallback', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_sub_gone', type: 'invoice.paid', created: 1400,
+    data: { object: { id: 'in_sub_gone', customer: 'cus_invoice', subscription: 'sub_deleted', payment_intent: 'pi_gone_sub' } },
+  }), () => Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 }));
+  assert.equal(response.status, 200, await response.clone().text());
+  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
+  assert.equal(entitlement.billingStatus, 'inactive');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_invoice_sub_gone');
 });
 
 test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts', async () => {
@@ -1125,6 +1457,15 @@ test('the Stripe entitlement write ignores events older than the last applied on
     write('evt_same_second_update', 'customer.subscription.updated', 200, true);
     assert.equal(read().lastStripeEventId, 'evt_deleted');
     write('evt_resubscribed', 'customer.subscription.created', 300, true);
+    assert.equal(read().premiumActive, true);
+    const refreshCreated = Math.floor(Date.now() / 1000);
+    upsert.run('user_stripe', JSON.stringify({
+      premiumActive: false, lastStripeEventId: 'evt_migration_refresh', lastStripeEventCreated: refreshCreated,
+    }), 'now');
+    write('evt_replayed_old', 'customer.subscription.updated', refreshCreated - 10, true);
+    assert.equal(read().premiumActive, false);
+    assert.equal(read().lastStripeEventId, 'evt_migration_refresh');
+    write('evt_after_refresh', 'customer.subscription.updated', refreshCreated + 10, true);
     assert.equal(read().premiumActive, true);
   } finally { sqlite.close(); }
 });

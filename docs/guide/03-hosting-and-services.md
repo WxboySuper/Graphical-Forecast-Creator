@@ -6,7 +6,6 @@
 |--------|-----|-----------|---------|
 | `local` | localhost:3000 | your machine | Development. Works with no credentials. |
 | `beta` | beta.gfcweather.com | Cloudflare Worker `gfc-beta` (Clerk sign-in, D1 database) | Open beta: prerelease testing of `main`, open to everyone, existing subscriptions apply. |
-| `staging` | staging-gfc.weatherboysuper.com | VPS | Manual rehearsal of any ref before production. |
 | `production app` | app.gfcweather.com | Cloudflare Worker `gfc-production` + VPS API | Forecasting, discussion, monitoring, verification, account, and billing. Runs the `stable/2.x` line. |
 | `marketing` | gfcweather.com and www.gfcweather.com | Cloudflare Worker `gfc-marketing` | Public marketing pages. `www` redirects to the apex. Legacy app paths redirect to `app.gfcweather.com`. |
 
