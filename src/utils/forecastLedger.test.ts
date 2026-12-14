@@ -99,12 +99,24 @@ describe('backfill and re-saves', () => {
     expect(loadForecastLedger()).toEqual([]);
   });
 
-  test('keeps days from an evicted save and lets an older save only fill gaps', () => {
+  test('lets a re-save replace the entry so removed days do not linger', () => {
+    backfillForecastLedger('u1', [
+      makeCycle('first-day', { timestamp: recently(3), day: 1 }),
+      makeCycle('second-day', { timestamp: recently(3), day: 2 }),
+    ]);
+    backfillForecastLedger('u1', [makeCycle('new', { timestamp: recently(1), day: 2 })]);
+
+    const [entry] = loadForecastLedger('u1');
+    expect(Object.keys(entry.days)).toEqual(['2']);
+    expect(Date.parse(entry.savedAt)).toBeGreaterThan(Date.now() - 2 * DAY_MS);
+  });
+
+  test('does not let an older save overwrite a newer entry', () => {
     backfillForecastLedger('u1', [makeCycle('new', { timestamp: recently(1), day: 2 })]);
     backfillForecastLedger('u1', [makeCycle('old', { timestamp: recently(3), day: 1 })]);
 
     const [entry] = loadForecastLedger('u1');
-    expect(Object.keys(entry.days)).toEqual(['1', '2']);
+    expect(Object.keys(entry.days)).toEqual(['2']);
     expect(Date.parse(entry.savedAt)).toBeGreaterThan(Date.now() - 2 * DAY_MS);
   });
 

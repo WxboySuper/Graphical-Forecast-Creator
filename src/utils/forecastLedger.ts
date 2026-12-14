@@ -56,6 +56,7 @@ const coarseCenter = (features: Feature[]): LedgerPoint | null => {
     return Number.isFinite(bounds[0]) ? [[(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]] : [];
   });
   if (centers.length === 0) return null;
+  /** Averages one axis of the feature centers, rounded to one decimal place. */
   const average = (axis: number): number =>
     Math.round((centers.reduce((total, center) => total + center[axis], 0) / centers.length) * 10) / 10;
   return [average(0), average(1)];
@@ -105,12 +106,17 @@ export const buildLedgerEntry = (cycle: SavedCycle): ForecastLedgerEntry | null 
   };
 };
 
+/** Returns the key that identifies one forecast: workspace and forecast date. */
 const entryKey = (entry: ForecastLedgerEntry): string => `${entry.workspaceId}|${entry.date}`;
 
+/** Builds ledger entries for saved cycles, dropping cycles that hold no forecast. */
 const buildLedgerEntries = (cycles: SavedCycle[]): ForecastLedgerEntry[] =>
   cycles.map(buildLedgerEntry).filter((entry): entry is ForecastLedgerEntry => entry !== null);
 
-/** Combines entries for the same forecast. The later save wins for any day both contain. */
+/**
+ * Combines entries for the same forecast. The latest save replaces the entry, so
+ * a day or hazard removed before re-saving does not linger in the ledger.
+ */
 const mergeEntries = (
   ledger: ForecastLedgerEntry[],
   incoming: ForecastLedgerEntry[],
@@ -118,14 +124,9 @@ const mergeEntries = (
   const byKey = new Map(ledger.map((entry) => [entryKey(entry), entry]));
   incoming.forEach((entry) => {
     const current = byKey.get(entryKey(entry));
-    if (!current) {
+    if (!current || Date.parse(entry.savedAt) >= Date.parse(current.savedAt)) {
       byKey.set(entryKey(entry), entry);
-      return;
     }
-    const [older, newer] = Date.parse(entry.savedAt) >= Date.parse(current.savedAt)
-      ? [current, entry]
-      : [entry, current];
-    byKey.set(entryKey(entry), { ...newer, days: { ...older.days, ...newer.days } });
   });
   return Array.from(byKey.values());
 };
