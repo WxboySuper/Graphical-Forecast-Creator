@@ -35,7 +35,7 @@ export { getForecastImportWorkspaceError };
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastDataFromWorkspacePayload, type ForecastWorkspacePayload } from '../utils/forecastWorkspacePersistence';
 import type { ForecastImportResult } from '../utils/forecastTransfer';
-import { getAutoSaveStorageKey, migrateWorkspaceAutoSaves, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
+import { getAutoSaveStorageKey, markAutoSaveRestored, migrateWorkspaceAutoSaves, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
 import {
   DAY_ROLLOVER_CHECK_INTERVAL_MS,
   DAY_ROLLOVER_LAST_ACTIVE_KEY,
@@ -578,6 +578,7 @@ export const useSessionRestore = (
       previousUserIdRef.current = userId;
       const restoreKey = buildRestoreKey(userId, workspaceId);
       if (appliedRestoreKeyRef.current === restoreKey) {
+        markAutoSaveRestored(userId, workspaceId);
         setRestoreAttempted(true);
         return;
       }
@@ -587,6 +588,7 @@ export const useSessionRestore = (
         discussionDraftsByScope: initialDraftsRef.current,
         onCloudCycleLoaded: onCloudCycleLoadedRef.current,
       }, userId, workspaceId));
+      markAutoSaveRestored(userId, workspaceId);
     } catch {
       setRestoredSession(false);
     } finally {
