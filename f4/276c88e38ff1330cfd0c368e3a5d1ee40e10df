@@ -1,0 +1,59 @@
+server/weather/test_generate_tstm.py
+  s_366b58df4544a9::t_190e3467922f87 249
+  s_366b58df4544a9::t_0c9b022a7fc86c 330
+  s_366b58df4544a9::t_be9c60ed5fb608 311
+  s_366b58df4544a9::t_8cdaadbc49edb9 42,68,315-316
+  s_366b58df4544a9::t_cdba55a4689ef1 37,43-55
+  s_366b58df4544a9::t_720566361d5b0b 86-99
+  s_366b58df4544a9::t_fc24a5d7ac402c 123-124
+  s_366b58df4544a9::t_0287c286da43cf 64
+  s_366b58df4544a9::t_e14585000c7731 149,155
+  s_366b58df4544a9::t_862bdbedd891b1 256
+  s_366b58df4544a9::t_b1809f7a95794c 74-85
+  s_366b58df4544a9::t_5095b5337627eb 298
+  s_366b58df4544a9::t_726e6131f1c144 253
+  s_366b58df4544a9::t_3305ec7bba2097 317-329,331-333
+server/weather/generate_tstm.py
+  s_366b58df4544a9::t_d1424352a64041 38,40-53
+  s_366b58df4544a9::t_f27370e730802f 764,769
+  s_366b58df4544a9::t_f17056e4677ba6 169,172
+  s_366b58df4544a9::t_6042892fe8fff4 293,296-300,302-304,306-311
+  s_366b58df4544a9::t_ae5862bda63330 283-286,289
+  s_366b58df4544a9::t_e7bdaf3e4b1693 805
+  s_366b58df4544a9::t_67d192b88afab3 73
+  s_366b58df4544a9::t_32112ab3d32951 16-17
+  s_366b58df4544a9::t_17241a94d9db2f 745,749
+  s_366b58df4544a9::t_c6f757a2abb923 123,125
+  s_366b58df4544a9::t_26157d286e8a52 294-295,301,305,312-313,328,331,339,360,364,368,376,385-386,388-403
+  s_366b58df4544a9::t_785ec7cd5f94f8 439,442,446
+  s_366b58df4544a9::t_c5984415d17b95 182,185,187,189
+  s_366b58df4544a9::t_1072a824d7f1d8 230-231
+  s_366b58df4544a9::t_3ebb5325bb3b86 324-326
+  s_366b58df4544a9::t_84ecb69da9b4df 2,11-15,387
+  s_366b58df4544a9::t_57f3151270ce38 130
+  s_366b58df4544a9::t_a2431c351a6c59 697,703
+  s_366b58df4544a9::t_b3f92bb79e860a 559,563
+  s_366b58df4544a9::t_250e13a2683f96 237
+server/requirements.txt
+  s_366b58df4544a9::t_a562265ad688ed 2
+THIRD_PARTY_NOTICES.md
+  s_366b58df4544a9::t_65ed6e485f8b2b 87
+scripts/generate-third-party-notices.mjs
+  s_366b58df4544a9::t_8ccfa8086f142e 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f4276c88e38ff1330cfd0c368e3a5d1ee40e10df",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
