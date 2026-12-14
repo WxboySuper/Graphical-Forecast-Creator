@@ -1,0 +1,19 @@
+src/features/yearInForecasting/ShareCard.tsx
+  s_1c19134476c58f::t_699efd671ff87c 7,176-187,224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e4110abd59dbc970027486b182fa5a7e1c009d70",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
