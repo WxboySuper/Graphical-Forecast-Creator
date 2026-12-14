@@ -1,0 +1,21 @@
+cloudflare/wrangler.legacy-redirect.jsonc
+  s_d0a389b105c781::t_15b663a27d5290 1-34
+cloudflare/legacy-redirect-worker.mjs
+  s_d0a389b105c781::t_c05c3996174b03 1-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e09ef5476fe38dcf4e7063c2510e518dbf0c248",
+  "prompts": {},
+  "sessions": {
+    "s_d0a389b105c781": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e22afffegyiBH5uYzy1Qe6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
