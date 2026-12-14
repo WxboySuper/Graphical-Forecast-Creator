@@ -1,0 +1,23 @@
+src/hooks/useAutoSave.test.tsx
+  s_26770bd0cd1757::t_d5aab95490a35b 10,247-248,271-289,302-305
+src/hooks/useAutoSave.ts
+  s_26770bd0cd1757::t_fce7afa8419321 22-24,135-145,432,568-575
+src/pages/forecastPageController.ts
+  s_26770bd0cd1757::t_1a8b45f7919cc2 38,581,591
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b51346257eac518792cbb940d272db5370d3b22",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
