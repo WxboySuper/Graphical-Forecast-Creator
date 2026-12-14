@@ -32,7 +32,7 @@ test('stable release requires a clean final audit; beta does not run one', () =>
   assert.match(stableWf, /AUDITED_HEAD:[\s\S]*?needs\.final_changelog_audit\.outputs\.head_sha/);
   assert.doesNotMatch(stableWf, /Dispatch post-release changelog audit/);
   assert.match(stableWf, /RELEASE_NOTES_MODE: changelog-and-prs/);
-  assert.match(stableWf, /needs: \[resolve_line, final_changelog_audit, changelog_gate\]/);
+  assert.match(stableWf, /needs: \[resolve_line, readiness, final_changelog_audit, changelog_gate\]/);
   assert.match(stableWf, /Create GitHub stable release[\s\S]*?GH_TOKEN: \$\{\{ secrets\.GH_PAT \}\}/);
   assert.match(stableWf, /line:[\s\S]*?default: auto/);
   assert.match(stableWf, /dry_run:[\s\S]*?type: boolean/);
