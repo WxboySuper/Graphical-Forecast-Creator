@@ -158,7 +158,7 @@ describe('App forecast workspace gating', () => {
   });
 
   test('gated Winter URL shows the unavailable page while winterWorkspace is off', async () => {
-    renderAppAt('/forecast/winter');
+    runWithBuildTarget('production', () => renderAppAt('/forecast/winter'));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /winter forecast is not available yet/i }),

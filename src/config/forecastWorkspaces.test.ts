@@ -50,7 +50,7 @@ describe('forecast workspace product contract', () => {
     production: ['severe'],
     staging: ['severe'],
     beta: ['severe', 'mesoscale', 'custom'],
-    local: ['severe', 'mesoscale', 'custom'],
+    local: ['severe', 'mesoscale', 'winter', 'custom'],
   };
 
   test.each(BUILD_TARGETS)('exposes Severe and gates Custom and Mesoscale on the %s target', (target: BuildTarget) => {

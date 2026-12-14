@@ -146,7 +146,6 @@ describe("CloudLibraryPage", () => {
   it.each([
     ["mesoscale", false, "local", "Mesoscale"],
     ["tropical", true, "stripe", "Tropical"],
-    ["winter", false, "stripe", "Winter"],
   ] as const)(
     "does not fetch a cloud cycle owned by hidden workspace %s (premium: %s, source: %s)",
     async (workspaceId, premiumActive, effectiveSource, workspaceLabel) => {
@@ -439,6 +438,11 @@ describe("CloudLibraryPage", () => {
     expect(screen.queryByText("Custom save")).not.toBeInTheDocument();
 
     fireEvent.keyDown(severeTab, { key: "ArrowRight" });
+    const winterTab = screen.getByRole("tab", { name: /Winter 0/i });
+    expect(winterTab).toHaveAttribute("aria-selected", "true");
+    expect(winterTab).toHaveFocus();
+
+    fireEvent.keyDown(winterTab, { key: "ArrowRight" });
     const customTab = screen.getByRole("tab", { name: /Custom 1/i });
     expect(customTab).toHaveAttribute("aria-selected", "true");
     expect(customTab).toHaveFocus();
@@ -531,7 +535,7 @@ describe("CloudLibraryPage", () => {
     expect(isSupportedCloudLoadWorkspace("custom", getForecastWorkspace("custom"))).toBe(true);
     expect(isSupportedCloudLoadWorkspace("mesoscale", getForecastWorkspace("mesoscale"))).toBe(false);
     expect(isSupportedCloudLoadWorkspace("tropical", getForecastWorkspace("tropical"))).toBe(false);
-    expect(isSupportedCloudLoadWorkspace("winter", getForecastWorkspace("winter"))).toBe(false);
+    expect(isSupportedCloudLoadWorkspace("winter", getForecastWorkspace("winter"), "beta")).toBe(false);
     expect(isSupportedCloudLoadWorkspace("severe", undefined)).toBe(false);
     expect(isSupportedCloudLoadWorkspace("severe", getForecastWorkspace("custom"))).toBe(false);
   });
@@ -620,6 +624,10 @@ describe("CloudLibraryPage", () => {
     expect(window.history.length).toBe(entriesBefore);
 
     fireEvent.keyDown(screen.getByRole("tab", { name: /Severe 1/i }), { key: "ArrowRight" });
+    expect(window.location.search).toBe("?workspace=winter");
+    expect(window.history.length).toBe(entriesBefore);
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Winter 0/i }), { key: "ArrowRight" });
     expect(window.location.search).toBe("?workspace=custom");
     expect(window.history.length).toBe(entriesBefore);
 
