@@ -88,6 +88,23 @@ test('the exact assets mount never receives the SPA HTML fallback', async () => 
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('only HTML under the assets mount is turned into a 404', async () => {
+  const serve = (path, contentType) => worker.fetch(new Request(`https://app.gfcweather.com${path}`), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('body', { headers: { 'content-type': contentType } })) },
+  });
+  assert.equal((await serve('/forecast', 'text/html')).status, 200);
+  assert.equal((await serve('/assets-guide', 'text/html')).status, 200);
+  assert.equal((await serve('/assets/app.js', 'application/javascript')).status, 200);
+});
+
+test('a failing asset binding answers 503 without caching', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.reject(new Error('binding failed')) },
+  });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
 test('redirects www to the canonical host with a method-preserving permanent redirect', async () => {
   const request = new Request('https://www.gfcweather.com/api/feedback?mode=full', {
     method: 'POST',

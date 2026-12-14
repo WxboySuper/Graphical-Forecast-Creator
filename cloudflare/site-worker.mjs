@@ -20,7 +20,12 @@ export default {
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');
     }
-    const assetResponse = await env.ASSETS.fetch(request);
+    let assetResponse;
+    try {
+      assetResponse = await env.ASSETS.fetch(request);
+    } catch {
+      return serviceUnavailable('The static assets are unavailable.');
+    }
     const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
     if (isAssetPath(requestUrl.pathname) && contentType === 'text/html') {
       return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
