@@ -277,6 +277,7 @@ const readClerkMigrationWarning = (body: Record<string, unknown>): string | null
   return readMigrationWarningString((user as { migrationWarning?: unknown }).migrationWarning);
 };
 
+/** Returns the warning text when the stored value is a non-empty string, else null. */
 function readMigrationWarningString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   return value || null;
