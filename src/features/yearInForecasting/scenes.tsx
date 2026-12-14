@@ -107,7 +107,7 @@ export const MonthsScene = ({ data, copy, final }: SceneProps) => {
             width: `${(CONVECTIVE_MONTH_INDEXES.length / 12) * 100}%`,
           }}
         >
-          <span className="yiy-band-label">{copy.seasonPlaceholder}</span>
+          <span className="yiy-band-label" title={copy.seasonPlaceholder}>Mar–Jun</span>
         </div>
         {counts.map((count, index) => (
           <div key={index} className="yiy-bar-col">

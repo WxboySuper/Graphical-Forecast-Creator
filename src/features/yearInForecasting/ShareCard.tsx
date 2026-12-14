@@ -72,7 +72,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
       <div className="yiy-card-glow" />
 
       <header className="yiy-card-brand">
-        <img src="/brand/brand-lockup.png" alt="" className="yiy-card-lockup" style={{ height: isStory ? 132 : 104, width: 'auto' }} />
+        <img src="/brand/brand-lockup.png" alt="" className="yiy-card-lockup" style={{ height: isStory ? 110 : 84, width: 'auto' }} />
         <span className="yiy-card-wordmark">Graphical Forecast Creator</span>
       </header>
 
@@ -110,7 +110,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
       <div className="yiy-card-months" aria-label="Forecasts by month">
         {months.map((count, index) => (
           <div key={index} className="yiy-card-month">
-            <span className="yiy-card-month-bar" style={{ height: `${(count / maxMonth) * 100}%` }} />
+            <span className="yiy-card-month-bar" style={{ height: Math.max(6, (count / maxMonth) * (isStory ? 110 : 60)) }} />
             <span className="yiy-card-month-label">{MONTH_SHORT[index].charAt(0)}</span>
           </div>
         ))}

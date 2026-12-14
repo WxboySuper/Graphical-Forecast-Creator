@@ -199,7 +199,7 @@ const UsStatesMap = ({ data, position, lastIndex }: Props) => {
         {anchorPx ? (
           <g className="yiy-anchor">
             <circle cx={anchorPx.x} cy={anchorPx.y} r={9} />
-            <text className="yiy-anchor-label" x={anchorPx.x - 14} y={anchorPx.y - 12} textAnchor="end">
+            <text className="yiy-anchor-label" x={anchorPx.x - 16} y={anchorPx.y + 26} textAnchor="end">
               Jan
             </text>
           </g>

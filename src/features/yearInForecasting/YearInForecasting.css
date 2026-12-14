@@ -244,12 +244,27 @@
   transform: translateX(0);
 }
 
-.yiy-root .yiy-cover-word.is-split .yiy-cover-half:first-child {
-  transform: translateX(-0.06em);
+.yiy-root .yiy-cover-word {
+  position: relative;
 }
 
-.yiy-root .yiy-cover-word.is-split .yiy-cover-half:last-child {
-  transform: translateX(0.06em);
+/* A front line draws under the whole word once it lands. The word itself is never split. */
+.yiy-root .yiy-cover-word::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.14em;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--yiy-amber);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 1100ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.yiy-root .yiy-cover-word.is-split::after {
+  transform: scaleX(1);
 }
 
 .yiy-root .yiy-lede {
@@ -422,16 +437,16 @@
 }
 
 .yiy-root .yiy-states-behind path {
-  fill: var(--yiy-lit);
-  stroke: #8fa3bd;
+  fill: #c4d6ea;
+  stroke: #5d7898;
   stroke-width: 0.8;
   stroke-linejoin: round;
   transition: fill 400ms ease;
 }
 
 .yiy-root .yiy-states-ahead path {
-  fill: var(--yiy-ahead);
-  stroke: #c3cdd9;
+  fill: #f6f7f9;
+  stroke: #cfd6e0;
   stroke-width: 0.8;
   stroke-linejoin: round;
 }
@@ -764,7 +779,7 @@
 }
 
 .yiy-root .yiy-card-kicker {
-  margin: 110px 0 0;
+  margin: 72px 0 0;
   font-size: 40px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -778,7 +793,7 @@
 
 .yiy-root .yiy-card-shift {
   margin: 12px 0 0;
-  font-size: 330px;
+  font-size: 290px;
   font-weight: 900;
   line-height: 0.92;
   letter-spacing: -0.02em;
@@ -790,7 +805,7 @@
 }
 
 .yiy-root .yiy-card-title {
-  margin-top: 40px;
+  margin-top: 28px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -812,7 +827,7 @@
 }
 
 .yiy-root .yiy-card-stats {
-  margin-top: 56px;
+  margin-top: 40px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 36px 48px;
@@ -826,7 +841,7 @@
 }
 
 .yiy-root .yiy-card-stat-value {
-  font-size: 96px;
+  font-size: 84px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -839,7 +854,7 @@
 }
 
 .yiy-root .yiy-card-hazards {
-  margin-top: 56px;
+  margin-top: 36px;
   display: flex;
   gap: 8px;
   height: 84px;
@@ -866,8 +881,8 @@
 }
 
 .yiy-root .yiy-card-months {
-  margin-top: 56px;
-  height: 180px;
+  margin-top: 36px;
+  height: 150px;
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 12px;
@@ -897,7 +912,7 @@
 }
 
 .yiy-root .yiy-card-trail {
-  margin-top: 40px;
+  margin-top: 28px;
   align-self: center;
   overflow: visible;
 }
@@ -915,7 +930,7 @@
 }
 
 .yiy-root .yiy-card-best {
-  margin: 40px 0 0;
+  margin: 28px 0 0;
   font-size: 36px;
   font-weight: 700;
   color: #f8fafc;
@@ -929,7 +944,7 @@
 
 .yiy-root .yiy-card-footer {
   margin-top: auto;
-  padding-top: 40px;
+  padding-top: 28px;
   font-size: 40px;
   font-weight: 700;
   color: #f8fafc;
@@ -1031,4 +1046,151 @@
 .yiy-root .yiy-card-lockup {
   width: auto;
   flex: 0 0 auto;
+}
+
+.yiy-root .yiy-card-story .yiy-card-trail {
+  height: 300px;
+  width: auto;
+}
+
+.yiy-root .yiy-card-post .yiy-card-trail {
+  height: 190px;
+  width: auto;
+}
+
+/* Card fit: the story and post designs must end inside their frames, footer included. */
+.yiy-root .yiy-card-story {
+  padding: 80px 88px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-kicker {
+  margin-top: 56px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-shift {
+  font-size: 250px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-title {
+  margin-top: 36px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-title-name {
+  font-size: 80px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-stats {
+  margin-top: 32px;
+  gap: 20px 48px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-stat {
+  padding-top: 12px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-stat-value {
+  font-size: 72px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-hazards {
+  margin-top: 28px;
+  height: 80px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-months {
+  margin-top: 28px;
+  height: 110px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-trail {
+  margin-top: 24px;
+  height: 200px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-best {
+  margin-top: 24px;
+  font-size: 32px;
+}
+
+.yiy-root .yiy-card-story .yiy-card-footer {
+  padding-top: 24px;
+  font-size: 36px;
+}
+
+.yiy-root .yiy-card-post {
+  padding: 64px 80px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-kicker {
+  margin-top: 40px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-shift {
+  font-size: 200px;
+  margin-top: 6px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-title {
+  margin-top: 24px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-title-name {
+  font-size: 64px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-title-tag {
+  font-size: 34px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-stats {
+  margin-top: 24px;
+  gap: 16px 48px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-stat {
+  padding-top: 10px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-stat-value {
+  font-size: 60px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-stat-label {
+  font-size: 28px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-hazards {
+  margin-top: 24px;
+  height: 70px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-hazard-label {
+  font-size: 26px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-months {
+  margin-top: 24px;
+  height: 80px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-trail {
+  display: none;
+}
+
+.yiy-root .yiy-card-post .yiy-card-best {
+  margin-top: 20px;
+  font-size: 30px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-footer {
+  padding-top: 20px;
+  font-size: 34px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-months {
+  height: 110px;
+}
+
+.yiy-root .yiy-card-post .yiy-card-title {
+  margin-top: 36px;
 }
