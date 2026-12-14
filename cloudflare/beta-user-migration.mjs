@@ -259,7 +259,7 @@ function findProductSlot(index, occupied) {
 }
 
 /** Queues one migrated custom product unless the account already has that product ID. */
-async function appendSnapshotProduct(product, index, context, state) {
+function appendSnapshotProduct(product, index, context, state) {
   const { id, migrated, dataJson } = normalizeSnapshotProduct(product, context.user.clerkId);
   if (state.existingIds.has(id)) {
     return;
@@ -285,6 +285,7 @@ async function appendSnapshotProducts(customProducts, context) {
 
 /** Reads the three snapshot collections, treating missing collections as empty and rejecting non-arrays. */
 function readSnapshotCollections(snapshot) {
+  /** Reads one collection by key, treating a missing collection as empty. */
   const read = (key) => {
     const value = snapshot[key];
     if (value === null || value === undefined) return [];
@@ -389,7 +390,7 @@ async function applySnapshotMigration(user, env, snapshot, now) {
 }
 
 /** Returns the D1 user row for a Clerk ID, if present. */
-async function findClerkUser(db, clerkId) {
+function findClerkUser(db, clerkId) {
   return db.prepare('SELECT * FROM users WHERE clerk_id = ?').bind(clerkId).first();
 }
 
@@ -519,7 +520,7 @@ async function assertSnapshotLegacyUidAvailable(db, user, snapshot) {
 }
 
 /** Inserts the Clerk user in `migrating` or `no_match` state. Returns changes 0 when a concurrent row won the insert. */
-async function insertMigratingUser(db, user, snapshot, now) {
+function insertMigratingUser(db, user, snapshot, now) {
   return db.prepare(`INSERT INTO users (clerk_id, email, legacy_uid, email_verified, display_name, beta_access,
     migration_status, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)
     ON CONFLICT DO NOTHING`)
@@ -545,12 +546,12 @@ function migrationUserUpdateParams(user, snapshot, now) {
     snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId];
 }
 
-/** True when an error is the `users.legacy_uid` unique constraint, by D1 error code or message. */
+/** True when an error is the `users.legacy_uid` unique constraint, by message or by unique-violation code with no other column named. */
 function isLegacyUidUniqueViolation(error) {
-  const code = error?.code || error?.cause?.code;
-  if (code === 'SQLITE_CONSTRAINT_UNIQUE' || code === 'SQLITE_CONSTRAINT') return true;
   const message = String(error?.message || '');
-  return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
+  if (/UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message)) return true;
+  const code = error?.code || error?.cause?.code;
+  return code === 'SQLITE_CONSTRAINT_UNIQUE' && !/UNIQUE constraint failed:/i.test(message);
 }
 
 /** Inserts the migrating user, or updates the row a concurrent insert created. */
@@ -561,7 +562,7 @@ async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
   if (!racedUser) {
     await assertSnapshotLegacyUidAvailable(db, user, snapshot);
     await assertEmailAvailable(db, user);
-    throw new Error('EMAIL_ALREADY_LINKED');
+    throw new Error('SNAPSHOT_MIGRATION_CONFLICT');
   }
   await updateMigratingUser(db, user, snapshot, now);
 }
@@ -610,6 +611,7 @@ async function migrateClerkUserSnapshot(env, user, existing, snapshot) {
   await applySnapshotMigration(user, env, snapshot, now);
 }
 
+/** Builds the first-login user ensurer, optionally refreshing migrated Stripe entitlements. */
 export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (user, env) => {
   const existing = await prepareClerkUser(env, user);
   if (existing?.migration_status === 'complete') {
