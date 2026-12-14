@@ -39,6 +39,10 @@ function buildMigratedStripeEntitlement({ entitlement, attempted, userId, subscr
     planInterval: stripePlanInterval(subscription, entitlement.planInterval),
     effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
     pendingStripeSync: false, stripeSyncAttemptAt: undefined, updatedAt: attemptedAt,
+    // Order marker for the webhook guard: this refresh just read current
+    // Stripe state, so a redelivered event created before it must not win.
+    lastStripeEventId: undefined, lastStripeEventType: undefined,
+    lastStripeEventCreated: Math.floor(Date.parse(attemptedAt) / 1000),
   };
 }
 

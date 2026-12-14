@@ -162,6 +162,8 @@ test('first verified Clerk request migrates matching snapshot data and verifies 
     assert.equal(body.entitlement.premiumActive, true);
     assert.equal(body.entitlement.billingStatus, 'active');
     assert.equal(body.entitlement.pendingStripeSync, false);
+    assert.ok(body.entitlement.lastStripeEventCreated > 0);
+    assert.equal(body.entitlement.lastStripeEventType, undefined);
     assert.equal(body.metrics.uid, 'user_beta_test');
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
   }, async (input) => {
@@ -844,7 +846,8 @@ test('Stripe webhook applies an unknown-customer event after the customer is pro
   const event = { id: 'evt_unknown_customer', type: 'customer.subscription.updated', data: { object: {
     id: 'sub_late', customer: 'cus_late', status: 'active', metadata: {},
   } } };
-  const send = async () => {
+  /** Sends one signed delivery of the test event with a fresh signature timestamp. */
+  const send = () => {
     const raw = JSON.stringify(event);
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
@@ -978,6 +981,13 @@ test('the Stripe entitlement write ignores events older than the last applied on
     write('evt_same_second_update', 'customer.subscription.updated', 200, true);
     assert.equal(read().lastStripeEventId, 'evt_deleted');
     write('evt_resubscribed', 'customer.subscription.created', 300, true);
+    assert.equal(read().premiumActive, true);
+    const refreshCreated = Math.floor(Date.now() / 1000);
+    write('evt_migration_refresh', undefined, refreshCreated, false);
+    write('evt_replayed_old', 'customer.subscription.updated', refreshCreated - 10, true);
+    assert.equal(read().premiumActive, false);
+    assert.equal(read().lastStripeEventId, 'evt_migration_refresh');
+    write('evt_after_refresh', 'customer.subscription.updated', refreshCreated + 10, true);
     assert.equal(read().premiumActive, true);
   } finally { sqlite.close(); }
 });
