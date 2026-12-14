@@ -3,8 +3,8 @@
  * a legend built from the selected layer categories, and, on the active pane,
  * the floating polygon tools the other workspaces use.
  */
-import React from 'react';
-import { MousePointer2, Pentagon, SlidersHorizontal, Trash2, Undo2, Redo2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { List, MousePointer2, Pentagon, SlidersHorizontal, Trash2, Undo2, Redo2 } from 'lucide-react';
 import type { Polygon } from 'geojson';
 import { MesoscaleMap } from '../Mesoscale/MesoscaleMap';
 import UnofficialBadge from '../Map/UnofficialBadge';
@@ -45,8 +45,8 @@ interface WinterLegendProps {
 }
 
 /** Legend for the selected layer, using the same frosted treatment as the forecast legend. */
-const WinterLegend: React.FC<WinterLegendProps> = ({ layer, window: win, units }) => (
-  <div className="winter-map-legend" aria-label={`Legend for ${layer?.name ?? 'no layer'}`}>
+const WinterLegend: React.FC<WinterLegendProps & { mobileOpen: boolean }> = ({ layer, window: win, units, mobileOpen }) => (
+  <div className={`winter-map-legend${mobileOpen ? ' is-mobile-open' : ''}`} aria-label={`Legend for ${layer?.name ?? 'no layer'}`}>
     <h3>{layer ? layer.name : 'No layer'}</h3>
     {layer ? (
       <div className="legend-items" role="list">
@@ -94,6 +94,7 @@ export const WinterMapPane: React.FC<WinterMapPaneProps> = ({
   canUndo, canRedo, onToolChange, onDrawn, onModified, onSelectPolygon,
   onDeletePolygon, onDeleteSelected, onUndo, onRedo, resolved,
 }) => {
+  const [legendMobileOpen, setLegendMobileOpen] = useState(false);
   const legendLayer = state.layers.find((l) => l.id === state.selectedLayerId) ?? state.layers[0];
   const mapTool: WinterMapTool = interactive ? tool : 'view';
   const toolHint = {
@@ -125,7 +126,7 @@ export const WinterMapPane: React.FC<WinterMapPaneProps> = ({
           {win.name} · {formatWindowTime(win.startISO)} to {formatWindowTime(win.endISO)}
         </div>
       ) : null}
-      <WinterLegend layer={legendLayer} window={win} units={state.units} />
+      <WinterLegend layer={legendLayer} window={win} units={state.units} mobileOpen={legendMobileOpen} />
       {interactive ? (
         <>
           <div className="mesoscale-toolbar winter-map-toolbar" role="toolbar" aria-label="Winter polygon tools">
@@ -146,6 +147,9 @@ export const WinterMapPane: React.FC<WinterMapPaneProps> = ({
             <ToolButton label="Redo drawing change" disabled={!canRedo} onClick={onRedo}><Redo2 aria-hidden="true" /></ToolButton>
             <ToolButton label="Delete selected polygon" disabled={!selectedPolygonId} onClick={onDeleteSelected}>
               <Trash2 aria-hidden="true" />
+            </ToolButton>
+            <ToolButton label="Toggle legend" pressed={legendMobileOpen} onClick={() => setLegendMobileOpen((open) => !open)}>
+              <List aria-hidden="true" />
             </ToolButton>
           </div>
           <p className="winter-map-hint" role="status">{toolHint}</p>

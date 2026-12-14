@@ -88,6 +88,10 @@
   transform: none;
 }
 
+.winter-map-toolbar .mesoscale-tool[aria-label='Toggle legend'] {
+  display: none;
+}
+
 .winter-map-hint {
   position: absolute;
   left: 14px;
@@ -792,10 +796,19 @@
   }
 
   .winter-map-legend {
+    display: none;
     left: 10px;
     bottom: 10px;
     width: 168px;
     max-height: 44%;
+  }
+
+  .winter-map-legend.is-mobile-open {
+    display: block;
+  }
+
+  .winter-map-toolbar .mesoscale-tool[aria-label='Toggle legend'] {
+    display: grid;
   }
 
   .winter-category-head,
