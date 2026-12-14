@@ -115,9 +115,15 @@ test.describe('App smoke tests', () => {
   });
 
   test('forecast page loads without crashing', async ({ page }) => {
+    await bypassLocalBeta(page);
     await page.goto('/forecast?localBetaBypass=true');
+    await acceptAgreementsIfPresent(page);
     // The OpenLayers map container renders with class .map-container
     await expect(page.locator('.map-container')).toBeVisible({ timeout: 10000 });
+    const helpSurface = page.locator('.map-toolbar-help-surface');
+    await expect(helpSurface).toBeVisible();
+    const helpText = await helpSurface.innerText();
+    expect(helpText.match(/Pan mode:/g)).toHaveLength(1);
   });
 
   test('forecast editor is usable at mobile width', async ({ page }) => {
