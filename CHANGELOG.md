@@ -10,6 +10,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Severe workspace layout at 1440x900:** Matched the navigation bar height to the 64px header offset to remove the 1px page vertical scrollbar, and tightened the Severe bottom toolbar Draw and Layers spacing so controls fit without horizontal scrolling at 1440x900.
+- **Severe map Pan mode help text:** Removed the repeated `Pan mode: drag map to move, scroll to zoom.` prefix from the map toolbar help box so the Pan mode instructions appear once.
 - **Beta saved-data import:** Beta sign-in now checks the email and account ID stored inside a saved-data snapshot against your sign-in before importing it. A snapshot filed under the wrong email no longer loads into another person's account, and nothing is imported when the details do not match.
 - **Beta sign-in with a changed email:** If no saved beta data matches your sign-in email, the account page now says so instead of starting silently empty. Your data under the old email stays saved. Sign in with that verified email address or contact support to get it moved over.
 - **Loading after an update:** If GFC is updated while your tab is open, Forecast Grade and the Monitor mesoscale panel and legend now refresh the page once instead of showing an error.
