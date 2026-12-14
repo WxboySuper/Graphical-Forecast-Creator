@@ -70,7 +70,8 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
     const timeout = setTimeout(() => {
       try { saveWinterAutosave(snapshot, userId); } catch { /* local storage may be unavailable */ }
     }, DEBOUNCE_MS);
-    return () => {
+    // skipcq: JS-0045 React effects intentionally return cleanup callbacks.
+    return function cleanupWinterAutoSaveTimeout() {
       clearTimeout(timeout);
       if (latestForecast.current === snapshot) {
         try { saveWinterAutosave(snapshot, userId); } catch { /* local storage may be unavailable */ }
