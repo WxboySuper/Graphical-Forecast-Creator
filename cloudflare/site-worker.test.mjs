@@ -170,8 +170,7 @@ test('uses the secret paired with the selected API origin and replaces spoofed h
     },
   });
   const cases = [
-    { API_ORIGIN: 'https://production.example.test', PRODUCTION_WORKER_SHARED_SECRET: 'production-secret', BETA_WORKER_SHARED_SECRET: 'beta-secret', expectedOrigin: 'https://production.example.test/api/test', expectedSecret: 'production-secret' },
-    { BETA_API_ORIGIN: 'https://beta.example.test', PRODUCTION_WORKER_SHARED_SECRET: 'production-secret', BETA_WORKER_SHARED_SECRET: 'beta-secret', expectedOrigin: 'https://beta.example.test/api/test', expectedSecret: 'beta-secret' },
+    { API_ORIGIN: 'https://production.example.test', PRODUCTION_WORKER_SHARED_SECRET: 'production-secret', expectedOrigin: 'https://production.example.test/api/test', expectedSecret: 'production-secret' },
   ];
   try {
     for (const env of cases) {
@@ -300,9 +299,8 @@ test('API requests with no environment fail closed without needing the assets bi
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
-test('setting both API origins fails closed so beta can never inherit the production origin', async () => {
+test('a beta API origin alone fails closed; only the production origin is read', async () => {
   const response = await worker.fetch(apiRequest(), {
-    API_ORIGIN: 'https://api.example.test',
     BETA_API_ORIGIN: 'https://beta-api.example.test',
     ASSETS: noAssetsForApi,
   });

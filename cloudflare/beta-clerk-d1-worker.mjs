@@ -1,6 +1,5 @@
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
-import { proxyFirebaseApi } from './beta-worker-routing.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
@@ -1132,7 +1131,6 @@ function requestTimeoutError(error) {
 }
 
 async function handleBetaApiRequest(request, env, url) {
-  if (env.BETA_AUTH_BACKEND !== 'clerk-d1') return proxyFirebaseApi(request, url, env);
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
   try { return await handleApi(request, env); }
   catch (error) { return workerErrorResponse(error); }

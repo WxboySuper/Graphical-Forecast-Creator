@@ -15,15 +15,6 @@
       ]
     },
     {
-      "matching_content_path": "cloudflare/beta-worker.mjs",
-      "rules": [
-        {
-          "name": "Overall Code Complexity",
-          "weight": 0.0
-        }
-      ]
-    },
-    {
       "matching_content_path": "server/export-firestore-beta-snapshot.mjs",
       "rules": [
         {

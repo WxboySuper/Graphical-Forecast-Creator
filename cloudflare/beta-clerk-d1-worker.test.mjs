@@ -27,7 +27,6 @@ const createEnv = (db = new D1Mock(), snapshot = null) => ({
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
   CLERK_SECRET_KEY: 'sk_test_worker',
-  BETA_AUTH_BACKEND: 'clerk-d1',
   ASSETS: { fetch: async () => new Response('assets') },
   FIRESTORE_SNAPSHOT: { get: async () => snapshot ? ({ json: async () => snapshot }) : null },
 });
@@ -136,22 +135,6 @@ test('beta invite claim updates the authenticated user with the D1 bind order', 
     assert.equal((await response.json()).betaAccess, true);
     assert.equal(db.users.get('user_beta_test')?.beta_access, 1);
   });
-});
-
-test('Firebase beta mode proxies API requests to the configured VPS origin', async () => {
-  const originalFetch = globalThis.fetch;
-  let forwarded = '';
-  globalThis.fetch = async (input) => {
-    forwarded = input instanceof Request ? input.url : String(input);
-    return Response.json({ from: 'vps' });
-  };
-  try {
-    const env = { BETA_AUTH_BACKEND: 'firebase', BETA_API_ORIGIN: 'https://beta-gfc.weatherboysuper.com', ASSETS: { fetch: async () => new Response('assets') } };
-    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/user/settings?scope=beta'), env);
-    assert.equal(response.status, 200);
-    assert.deepStrictEqual(await response.json(), { from: 'vps' });
-    assert.equal(forwarded, 'https://beta-gfc.weatherboysuper.com/api/user/settings?scope=beta');
-  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('first verified Clerk request migrates matching snapshot data and verifies Stripe entitlement', async () => {

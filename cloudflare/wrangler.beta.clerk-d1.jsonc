@@ -35,7 +35,6 @@
     }
   ],
   "vars": {
-    "BETA_AUTH_BACKEND": "clerk-d1",
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com"
   },
   "triggers": {

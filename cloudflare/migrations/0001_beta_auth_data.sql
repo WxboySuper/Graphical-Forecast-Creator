@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS cloud_cycles (
   cycle_date TEXT NOT NULL,
   metadata_json TEXT NOT NULL CHECK (json_valid(metadata_json)),
   payload_json TEXT NOT NULL CHECK (json_valid(payload_json)),
-  -- Keep the 750000-byte ceiling synchronized with MAX_CYCLE_BYTES in beta-worker.mjs.
+  -- Keep the 750000-byte ceiling synchronized with MAX_CYCLE_BYTES in beta-worker-utils.mjs.
   payload_bytes INTEGER NOT NULL CHECK (payload_bytes >= 0 AND payload_bytes <= 750000),
   migration_import INTEGER NOT NULL DEFAULT 0 CHECK (migration_import IN (0, 1)),
   created_at TEXT NOT NULL,
@@ -52,7 +52,7 @@ WHEN NEW.payload_bytes > 750000
 BEGIN
   SELECT RAISE(ABORT, 'cloud_cycle_too_large');
 END;
--- Keep this quota synchronized with MAX_CLOUD_CYCLES in cloudflare/beta-worker.mjs.
+-- Keep this quota synchronized with MAX_CLOUD_CYCLES in cloudflare/beta-clerk-d1-worker.mjs.
 CREATE TRIGGER IF NOT EXISTS enforce_cloud_cycle_user_limit
 BEFORE INSERT ON cloud_cycles
 WHEN NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = NEW.user_id AND id = NEW.id)
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS workflow_awareness (
   migration_import INTEGER NOT NULL DEFAULT 0 CHECK (migration_import IN (0, 1)),
   PRIMARY KEY (user_id, cycle_id)
 );
--- Keep this quota synchronized with MAX_WORKFLOW_RECORDS in cloudflare/beta-worker.mjs.
+-- Keep this quota synchronized with MAX_WORKFLOW_RECORDS in cloudflare/beta-clerk-d1-worker.mjs.
 CREATE TRIGGER IF NOT EXISTS enforce_workflow_awareness_user_limit
 BEFORE INSERT ON workflow_awareness
 WHEN NOT EXISTS (SELECT 1 FROM workflow_awareness WHERE user_id = NEW.user_id AND cycle_id = NEW.cycle_id)
@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS custom_products (
   PRIMARY KEY (user_id, slot_id),
   UNIQUE (user_id, product_id)
 );
--- Keep this quota synchronized with MAX_CUSTOM_PRODUCTS in cloudflare/beta-worker.mjs.
+-- Keep this quota synchronized with MAX_CUSTOM_PRODUCTS in cloudflare/beta-clerk-d1-worker.mjs.
 CREATE TRIGGER IF NOT EXISTS enforce_custom_product_user_limit
 BEFORE INSERT ON custom_products
 WHEN NOT EXISTS (SELECT 1 FROM custom_products WHERE user_id = NEW.user_id AND product_id = NEW.product_id)
@@ -150,7 +150,7 @@ CREATE INDEX IF NOT EXISTS product_metric_events_date_user_idx ON product_metric
 CREATE INDEX IF NOT EXISTS product_metric_events_user_idx ON product_metric_events(user_id);
 CREATE INDEX IF NOT EXISTS product_metric_events_reporting_idx ON product_metric_events(event_date, event_type, installation_id);
 -- Limit event growth to 500 per account per day.
--- Keep this quota synchronized with MAX_PRODUCT_METRIC_DAILY_EVENTS in beta-worker.mjs.
+-- Keep this quota synchronized with MAX_PRODUCT_METRIC_DAILY_EVENTS in beta-clerk-d1-worker.mjs.
 CREATE TRIGGER IF NOT EXISTS enforce_product_metric_daily_user_limit
 BEFORE INSERT ON product_metric_events
 WHEN NEW.event_type NOT IN ('upgrades', 'cancellations')
@@ -173,7 +173,7 @@ CREATE TABLE IF NOT EXISTS user_records (
   PRIMARY KEY (user_id, record_type, record_id)
 );
 CREATE INDEX IF NOT EXISTS user_records_user_type_updated_idx ON user_records(user_id, record_type, updated_at DESC);
--- Keep this quota synchronized with MAX_USER_RECORDS in cloudflare/beta-worker.mjs.
+-- Keep this quota synchronized with MAX_USER_RECORDS in cloudflare/beta-clerk-d1-worker.mjs.
 CREATE TRIGGER IF NOT EXISTS enforce_user_record_user_limit
 BEFORE INSERT ON user_records
 WHEN NOT EXISTS (SELECT 1 FROM user_records WHERE user_id = NEW.user_id AND record_type = NEW.record_type AND record_id = NEW.record_id)
