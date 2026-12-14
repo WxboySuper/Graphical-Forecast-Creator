@@ -120,24 +120,32 @@ const withCors = (response, origin, allowed) => {
   return new Response(response.body, { status: response.status, headers });
 };
 
-/** Caches 200 and 404 responses that carry a max-age, keyed by the GET URL. Errors and 503s are never cached. */
-const cachedRoute = async (request, env, ctx, now) => {
-  const compute = () => route(new URL(request.url), env, now);
-  const cache = globalThis.caches?.default;
-  if (!cache) return compute();
-  const key = new Request(request.url, { method: 'GET' });
-  let hit;
+/** Only 200 and 404 answers that carry a max-age are cacheable. Errors and 503s are never cached. */
+const isCacheable = (response) => [200, 404].includes(response.status)
+  && response.headers.get('Cache-Control')?.includes('max-age=') === true;
+
+/** A cache read that treats a failing cache as a miss, so the route still answers. */
+const lookupCache = async (cache, key) => {
   try {
-    hit = await cache.match(key);
+    return await cache.match(key);
   } catch {
-    return compute();
+    return undefined;
   }
+};
+
+/** Runs the write after the response is sent when the runtime allows it, otherwise awaits it. */
+const settleWrite = (ctx, write) => (ctx?.waitUntil ? ctx.waitUntil(write) : write);
+
+/** Caches 200 and 404 responses that carry a max-age, keyed by the GET URL. */
+const cachedRoute = async (request, env, ctx, now) => {
+  const cache = globalThis.caches?.default;
+  if (!cache) return route(new URL(request.url), env, now);
+  const key = new Request(request.url, { method: 'GET' });
+  const hit = await lookupCache(cache, key);
   if (hit) return hit;
-  const response = await compute();
-  if ([200, 404].includes(response.status) && response.headers.get('Cache-Control')?.includes('max-age=')) {
-    const put = cache.put(key, response.clone()).catch(() => {});
-    if (ctx?.waitUntil) ctx.waitUntil(put);
-    else await put;
+  const response = await route(new URL(request.url), env, now);
+  if (isCacheable(response)) {
+    await settleWrite(ctx, cache.put(key, response.clone()).catch(() => {}));
   }
   return response;
 };
