@@ -41,8 +41,8 @@ of its own, so changing a model's stale limit in the Worker changes the alert to
 ## Cron trigger (Cloudflare Worker)
 
 GitHub's `schedule` event is delayed or dropped under load, so the repository's primary cron is the
-`gfc-mesoscale-scheduler` Worker (`cloudflare/mesoscale-scheduler.mjs`). It starts two workflows
-through `workflow_dispatch`: the ingest (below) and the beta release (`release-beta.yml` at 03:23,
+`gfc-mesoscale-scheduler` Worker (`cloudflare/mesoscale-scheduler.mjs`). It starts three workflows
+through `workflow_dispatch`: the ingest (below), the Auto-TSTM publish (`tstm-ingest.yml` at minutes 7 and 37, see [auto-tstm-operations](../operations/auto-tstm-operations.md#off-vps-hosting-r2)), and the beta release (`release-beta.yml` at 03:23,
 09:23, 15:23, and 21:23 UTC with `only_if_changed`, so it skips when `main` has no new commits since the
 latest beta tag). Each cron expression needs an entry in the job table in the Worker and in
 `wrangler.mesoscale-scheduler.jsonc`; a test keeps them in sync, and an unknown expression fails

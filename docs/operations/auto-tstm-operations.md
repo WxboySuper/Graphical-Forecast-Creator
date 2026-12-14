@@ -16,6 +16,59 @@ The generator (`server/weather/generate_tstm.py`) downloads from `https://nomads
 
 GRIB decoding needs ecCodes with JPEG2000 support (these files use JPEG2000, WMO DRT 40). The pip `eccodes` wheel on Windows cannot decode them; on Linux the wheel copy may also lack JPEG support. Use a host ecCodes instead: on Debian/Ubuntu install `libeccodes-dev` and run the generator with `FINDLIBS_DISABLE_PACKAGE=yes` and `FINDLIBS_DISABLE_PYTHON=yes` (the same setup as the mesoscale ingest workflow), or run under a conda-forge environment, which `configure_conda_grib_runtime()` in the generator supports on Windows. `server/requirements.txt` pins `eccodes==2.41.0` to match the mesoscale ingest pin.
 
+## Off-VPS hosting (R2)
+
+The hosted path runs without the VPS. Nothing here turns Auto-TSTM on: the switches above stay `false`.
+
+```
+cron (gfc-mesoscale-scheduler, :07 and :37)
+  -> workflow_dispatch tstm-ingest.yml   (backup schedule :17 and :47)
+  -> scripts/tstm/publish.py             (runs generate_tstm.py --ingestion-mode per day)
+  -> R2: tstm/v1/day1/full.json, tstm/v1/day2/full.json   (stable keys, overwritten)
+  -> cloudflare/tstm-worker.mjs          (serves /api/tstm/latest and /api/tstm/status)
+```
+
+- **Stable keys, no growth.** Each run overwrites one object per day. Publishing never deletes. Storage is at most two objects.
+- **Last good data wins.** Nothing is written until the generated result is complete and inside the caps. A failed, partial or empty run leaves the stored object alone. An identical stored run is not rewritten, and an older run never replaces a newer one.
+- **Hard caps** (constants in `scripts/tstm/publish.py`, mirrored in `cloudflare/tstm-worker.mjs`): 1 MiB per object, 2,000 features, and at most 8 objects under `tstm/v1/`. Going over any cap fails the run and writes nothing.
+- **Gate.** The workflow job runs only when the repository variable `TSTM_INGEST_ENABLED` is `true`. Until then, the scheduler's dispatches are skipped, not failed.
+- **Response contract.** The Worker answers the VPS routes with the same JSON and `reason` codes, so the app can point at it without a client change. Only the `full` period is stored, so `4hr` and `1hr` are misses. The Worker sends `Cache-Control: max-age=300` on guidance, 60 on misses, and reads R2 only on an edge-cache miss.
+
+### Maintainer setup (nothing below was done by the PR)
+
+1. **Create the R2 bucket** for guidance in the same Cloudflare account, for example `gfc-tstm`.
+2. **Repository secrets** (Settings, Secrets and variables, Actions):
+   - `TSTM_R2_BUCKET`: the bucket name from step 1 (new).
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: already used by mesoscale. Their R2 API token must also have object read and write on the TSTM bucket. Check its scope, and widen it or create a second token limited to both buckets.
+3. **Worker config**: replace the placeholder bucket names and the account id in `cloudflare/wrangler.tstm.jsonc`, then deploy with `pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.tstm.jsonc`. The Worker has no `workers_dev` URL; it needs a route. Choose one of:
+   - attach `/api/tstm/*` on the app hostname (a route change on the app Worker); or
+   - point the app's `/api/tstm/*` proxy at it.
+   Either is a deploy change, and the maintainer makes it.
+4. **Scheduler**: the `7,37 * * * *` cron ships with the next release of `gfc-mesoscale-scheduler`, through the existing `release-beta.yml` deploy. The existing `GITHUB_DISPATCH_TOKEN` covers the new dispatch.
+5. **Enable ingestion** (only when ready): set repository variable `TSTM_INGEST_ENABLED=true`, then run `tstm-ingest.yml` manually once and read its log. Expect `day N run ...: written` (or `not_ready` before SPC posts).
+6. **Verify** with `curl https://<tstm-route>/api/tstm/status`, then leave `TSTM_GENERATION_ENABLED` and the client kill switch unchanged until the maintainer decides to re-enable Auto-TSTM.
+
+Known gaps: the Worker has no per-client rate limit (the table above describes the VPS). Add a Cloudflare rate-limiting rule if traffic needs one. There is no TSTM-specific health alert yet; a failed `tstm-ingest.yml` run emails the owner through GitHub, and the Worker's `/status` shows staleness.
+
+### Cost check (Cloudflare pricing page, checked 2026-12-14)
+
+Allowances: R2 10 GB-month storage, 1 million Class A and 10 million Class B operations per month, shared by all buckets on the account. Workers Paid includes 10 million requests and 30 million CPU-ms per month. Operations: `PutObject`, `ListObjectsV2` and `CopyObject` are Class A; `HeadObject` and `GetObject` are Class B; `DeleteObject` is free.
+
+| Item | Mesoscale, existing (from [mesoscale-ingest-operations](../architecture/mesoscale-ingest-operations.md)) | TSTM, added | Total, realistic | Limit |
+| --- | ---: | ---: | ---: | --- |
+| R2 storage | about 0.66 GB | 2 objects, at most 2 MiB | about 0.66 GB | 10 GB, about 7% |
+| R2 Class A | about 128,160 | about 300 (150 writes × LIST and PUT) | about 128,460 | 1,000,000, about 13% |
+| R2 Class B | about 15,120 | 2,880 (2 HEAD per run, 1,440 runs) | about 18,000 | 10,000,000 |
+| Workers requests | 2,280 scheduler crons | 1,440 TSTM cron, plus one per app read | depends on app reads | 10,000,000 |
+
+Worst cases, with edge caching in place:
+
+- **Class A ceiling** (every run wrote both keys): 1,440 LIST plus 2,880 PUT. Total about 132,480 (13%). The guards prevent this in practice.
+- **Class B from public reads**: each colo reads each key at most once per 300 s. That is 17,280 per colo per month for the latest route. Status adds the same again if polled. Staying under 10 million needs fewer than about 578 colos seeing traffic in every window, or about 289 if status is polled at the same rate. An app this size will not reach that, but it is the one place the limit could be crossed, so the mitigation is a longer edge TTL or a Cloudflare cache rule in front of the Worker.
+- **Worker requests**: edge-cache hits still count as Worker invocations, so reads count against the 10 million included requests. A zone-level cache rule would serve hits without invoking the Worker.
+- **CPU**: not measured. At about 1 ms per request, 10 million requests stay under 30 million CPU-ms.
+- **GitHub Actions**: 2,880 dispatched and scheduled runs per month. Confirm the repository is public (free minutes) before enabling it.
+
 ## Public read policy
 
 Auto-TSTM exposes only cached, read-only guidance routes once the deployment enables the capability:
