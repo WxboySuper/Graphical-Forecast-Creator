@@ -252,6 +252,7 @@ jobs:
     name: Record verified staging evidence
     needs: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       contents: read
