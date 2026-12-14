@@ -1040,6 +1040,9 @@ function snapshotIdentityError(error) {
   if (error?.message === 'LEGACY_UID_ALREADY_LINKED') {
     return json({ error: 'The saved beta data for this email is already linked to another account, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
   }
+  if (error?.message === 'SNAPSHOT_MIGRATION_CONFLICT') {
+    return json({ error: 'Another sign-in claimed this account data at the same time, so nothing was imported. Try again in a moment; if it keeps happening, contact support.' }, 409);
+  }
   return null;
 }
 

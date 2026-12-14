@@ -546,12 +546,33 @@ function migrationUserUpdateParams(user, snapshot, now) {
     snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId];
 }
 
-/** True when an error is the `users.legacy_uid` unique constraint, by message or by unique-violation code with no other column named. */
+/** True when an error is the `users.legacy_uid` unique constraint, by message or by a constraint code naming no other constraint. */
 function isLegacyUidUniqueViolation(error) {
   const message = String(error?.message || '');
-  if (/UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message)) return true;
+  if (isLegacyUidUniqueMessage(message)) return true;
+  if (!hasGenericConstraintCode(error)) return false;
+  return !messageNamesOtherConstraint(message);
+}
+
+/** True when the message names the `users.legacy_uid` unique constraint. */
+function isLegacyUidUniqueMessage(message) {
+  return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
+}
+
+/** True when the error carries a generic SQLite constraint code. */
+function hasGenericConstraintCode(error) {
   const code = error?.code || error?.cause?.code;
-  return code === 'SQLITE_CONSTRAINT_UNIQUE' && !/UNIQUE constraint failed:/i.test(message);
+  if (code === 'SQLITE_CONSTRAINT_UNIQUE') return true;
+  return code === 'SQLITE_CONSTRAINT';
+}
+
+/** True when the message names a CHECK, NOT NULL, foreign key, or other-column unique constraint. */
+function messageNamesOtherConstraint(message) {
+  if (!message) return false;
+  if (/CHECK constraint failed:/i.test(message)) return true;
+  if (/NOT NULL constraint failed:/i.test(message)) return true;
+  if (/FOREIGN KEY constraint failed:/i.test(message)) return true;
+  return /UNIQUE constraint failed:/i.test(message);
 }
 
 /** Inserts the migrating user, or updates the row a concurrent insert created. */
