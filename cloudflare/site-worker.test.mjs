@@ -8,6 +8,10 @@ const apiRequest = (path = '/api/capabilities/status', options = {}) =>
 
 const noAssetsForApi = { fetch: () => assert.fail('API paths must not fall through to assets') };
 
+const parseJsonc = (source) => JSON.parse(source
+  .replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  .replace(/,\s*([}\]])/g, '$1'));
+
 test('serves application paths from the SPA asset binding on the canonical host', async () => {
   const request = new Request('https://gfcweather.com/forecast/workspace');
   const expected = new Response('app shell');
@@ -62,12 +66,21 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
   assert.match(headers, /\/alert-banner\.json\s+Cache-Control: no-store/);
   const nginx = readFileSync(new URL('../server/nginx-legacy-redirect.conf', import.meta.url), 'utf8');
   assert.match(nginx, /return 308 https:\/\/app\.gfcweather\.com\$request_uri;/);
-  const productionConfig = JSON.parse(readFileSync(new URL('./wrangler.production.jsonc', import.meta.url), 'utf8'));
+  const productionConfig = parseJsonc(readFileSync(new URL('./wrangler.production.jsonc', import.meta.url), 'utf8'));
+  assert.ok(productionConfig.assets.run_worker_first.includes('/assets'));
   assert.ok(productionConfig.assets.run_worker_first.includes('/assets/*'));
 });
 
 test('a missing app asset never receives the SPA HTML fallback', async () => {
   const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
+    ASSETS: { fetch: async () => new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } }) },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('the exact assets mount never receives the SPA HTML fallback', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets'), {
     ASSETS: { fetch: async () => new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } }) },
   });
   assert.equal(response.status, 404);
