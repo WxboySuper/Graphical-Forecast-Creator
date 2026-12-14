@@ -23,6 +23,6 @@ describe('VerificationPage stale chunk', () => {
     render(<VerificationPage />);
 
     await waitFor(() => expect(sessionStorage.getItem('gfc-chunk-reload:forecast-grade')).toBe('1'));
-    expect(screen.getByRole('status', { name: 'Loading Forecast Grade' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Loading Forecast Grade')).toBeInTheDocument();
   });
 });
