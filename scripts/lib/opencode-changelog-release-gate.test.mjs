@@ -41,6 +41,10 @@ test('stable release requires a clean final audit; beta does not run one', () =>
   assert.doesNotMatch(stableWf, /environment: production-promote|production_approval/,
     'stable publication follows manual dispatch and a clean audit; deployment has its own gate');
   assert.match(stableWf, /final_changelog_audit:\s*\n\s+needs: \[resolve_line, readiness\]/);
+  assert.match(stableWf, /stableReleaseTagForVersion/);
+  assert.match(stableWf, /refs\/tags\/\$\{PADDED_TAG\}/);
+  assert.match(stableWf, /selectPreviousStableTag/);
+  assert.match(stableWf, /PREPARED_VERSION=\$\(awk[\s\S]*?selectPreviousStableTag\(\{ version: process\.argv\[1\]/);
   assert.doesNotMatch(stableWf, /confirmation:|RELEASE-STABLE|inputs\.ref/);
   const beta = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(beta, /final_changelog_audit|changelog_gate|opencode-changelog-audit/);
@@ -65,4 +69,5 @@ test('reusable changelog audit exports status and audited head and reads target 
   assert.match(workflow, /path: target-source/);
   assert.match(workflow, /SOURCE_PATH: \$\{\{ github\.workspace \}\}\/target-source/);
   assert.match(workflow, /working-directory: target-source[\s\S]*?prepare-opencode-changelog-audit\.mjs/);
+  assert.match(workflow, /stableTagsForLine\(\{ line, tags:/);
 });

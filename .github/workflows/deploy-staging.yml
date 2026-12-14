@@ -26,6 +26,7 @@ jobs:
       candidate_ref: ${{ steps.candidate.outputs.ref }}
       candidate_sha: ${{ steps.candidate.outputs.sha }}
       candidate_version: ${{ steps.candidate.outputs.version }}
+      releasable: ${{ steps.candidate.outputs.releasable }}
     env:
       RSYNC_RSH: ssh -o StrictHostKeyChecking=yes
       DEPLOY_REF: ${{ inputs.ref }}
@@ -57,7 +58,7 @@ jobs:
           STAGING_REF: ${{ env.DEPLOY_REF }}
         run: |
           set -euo pipefail
-          if printf '%s' "$STAGING_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+\.[0-9]+\.[0-9]+)$'; then
+          if printf '%s' "$STAGING_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+(\.[0-9]+(\.[0-9]+)?)?)$'; then
             exit 0
           fi
 
@@ -80,6 +81,16 @@ jobs:
           ref: ${{ env.DEPLOY_REF }}
           fetch-depth: 0
 
+      - name: Verify selected stable tag matches package version
+        if: startsWith(env.DEPLOY_REF, 'v')
+        run: |
+          if [ -f scripts/lib/stable-release-tag.mjs ]; then
+            node --input-type=module -e "import {readFileSync} from 'node:fs'; import {stableTagMatchesVersion} from './scripts/lib/stable-release-tag.mjs'; const version=JSON.parse(readFileSync('package.json','utf8')).version; if (!stableTagMatchesVersion(process.env.DEPLOY_REF, version)) { console.error('Selected release tag does not match package.json version.'); process.exit(1); }"
+          else
+            VERSION=$(node -p "require('./package.json').version")
+            test "v${VERSION}" = "$DEPLOY_REF" || { echo "Selected release tag does not match package.json version."; exit 1; }
+          fi
+
       - name: Record exact stable candidate
         id: candidate
         run: |
@@ -89,6 +100,8 @@ jobs:
           echo "ref=$DEPLOY_REF" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # Only a stable/N.x branch can be released; tag and commit rehearsals record no evidence.
+          if [[ "$DEPLOY_REF" =~ ^stable/[0-9]+\.x$ ]]; then echo "releasable=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -251,6 +264,7 @@ jobs:
   record_evidence:
     name: Record verified staging evidence
     needs: deploy
+    if: needs.deploy.outputs.releasable == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

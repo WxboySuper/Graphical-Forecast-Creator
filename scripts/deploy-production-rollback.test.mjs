@@ -38,6 +38,7 @@ test('production deploy updates the app before marketing and skips marketing on 
 
 test('production deploy publishes prebuilt Sentry maps only after approval and verifies them before deploy', () => {
   const buildStep = workflow.indexOf('- name: Build production app with hidden maps and no Sentry upload credentials');
+  const stagingBuildStep = workflow.indexOf('- name: Build staging app artifact');
   const versionStep = workflow.indexOf('- name: Write production version and banner artifacts');
   const gateStep = workflow.indexOf('environment: production-promote');
   const publishStep = workflow.indexOf('- name: Publish Sentry source maps (production)');
@@ -49,12 +50,18 @@ test('production deploy publishes prebuilt Sentry maps only after approval and v
   assert.ok(publishStep > gateStep);
   assert.ok(verifyStep > publishStep);
   assert.match(workflow.slice(buildStep, versionStep), /VITE_SENTRY_SOURCEMAPS: 'true'/);
-  assert.doesNotMatch(workflow.slice(buildStep, versionStep), /SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT/);
+  const productionBuild = workflow.slice(buildStep, versionStep);
+  const stagingBuild = workflow.slice(stagingBuildStep, workflow.indexOf('- name: Build marketing artifact'));
+  for (const key of ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT']) {
+    assert.equal((productionBuild.match(new RegExp(`${key}: 'preflight-no-upload'`, 'g')) ?? []).length, 1);
+    assert.equal((stagingBuild.match(new RegExp(`${key}: 'preflight-no-upload'`, 'g')) ?? []).length, 1);
+  }
+  assert.doesNotMatch(productionBuild + stagingBuild, /\$\{\{\s*secrets\.(?:SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)/);
   assert.match(workflow, /node scripts\/publish-sentry-sourcemaps\.mjs/);
   assert.match(workflow, /script not present on this ref/);
 });
 
-test('production dispatch accepts flat stable branches and padded stable tags only', () => {
+test('production dispatch accepts flat stable branches and short or padded stable tags', () => {
   const refValidation = workflow.split('\n').find((line) => line.includes('GHA_INPUT_REF') && line.includes('grep -Eq'));
   const pattern = refValidation?.match(/grep -Eq '([^']+)'/)?.[1];
   assert.ok(pattern, 'production ref validation pattern must exist');
@@ -63,6 +70,17 @@ test('production dispatch accepts flat stable branches and padded stable tags on
 
   assert.equal(accepts('stable/2.x'), true);
   assert.equal(accepts('stable/2.1.x'), true);
+  assert.equal(accepts('v2'), true);
+  assert.equal(accepts('v2.4'), true);
   assert.equal(accepts('v2.0.0'), true);
   assert.equal(accepts('v2.0.0-beta.16'), false);
+  assert.match(workflow, /stableTagMatchesVersion/);
+  assert.match(workflow, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{RAW\}" = "\$TAG"/);
+});
+
+test('staging accepts and validates short or historical padded stable tags', () => {
+  const staging = readFileSync(new URL('../.github/workflows/deploy-staging.yml', import.meta.url), 'utf8');
+  assert.ok(staging.includes('v[0-9]+(\\.[0-9]+(\\.[0-9]+)?)?)$'));
+  assert.match(staging, /Verify selected stable tag matches package version[\s\S]*?stableTagMatchesVersion/);
+  assert.match(staging, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{VERSION\}" = "\$DEPLOY_REF"/);
 });

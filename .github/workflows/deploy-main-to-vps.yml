@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Stable branch or padded semver release tag to deploy (auto selects highest stable branch)'
+        description: 'Stable branch or supported stable release tag to deploy (auto selects highest stable branch)'
         required: false
         default: auto
         type: string
@@ -78,8 +78,8 @@ jobs:
           if [ "$GHA_EVENT_NAME" = "release" ]; then
             REF="$GHA_TAG_NAME"
           elif [ -n "$GHA_INPUT_REF" ] && [ "$GHA_INPUT_REF" != auto ]; then
-            if ! printf '%s' "$GHA_INPUT_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+\.[0-9]+\.[0-9]+)$'; then
-              echo "::error::Manual production deploys must target a stable/X.x branch or padded semver release tag." >&2; exit 1
+            if ! printf '%s' "$GHA_INPUT_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+(\.[0-9]+(\.[0-9]+)?)?)$'; then
+              echo "::error::Manual production deploys must target a stable/X.x branch or supported stable release tag." >&2; exit 1
             fi
             REF="$GHA_INPUT_REF"
           else
@@ -108,7 +108,11 @@ jobs:
           RAW=$(node scripts/read-package-version.mjs)
           if [[ "$SOURCE_REF" == v* ]] || [ -n "$RELEASE_TAG" ]; then
             TAG="${RELEASE_TAG:-$SOURCE_REF}"
-            test "v${RAW}" = "$TAG" || { echo "::error::Release tag ${TAG} does not match package.json ${RAW}"; exit 1; }
+          if [ -f scripts/lib/stable-release-tag.mjs ]; then
+            node --input-type=module -e "import {stableTagMatchesVersion} from './scripts/lib/stable-release-tag.mjs'; if (!stableTagMatchesVersion(process.argv[1], process.argv[2])) { console.error('Release tag does not match package.json version.'); process.exit(1); }" "$TAG" "$RAW"
+          else
+            test "v${RAW}" = "$TAG" || { echo "Release tag does not match package.json version."; exit 1; }
+          fi
           fi
           if printf '%s' "$RAW" | grep -q '-beta'; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
           echo "raw=$RAW" >> "$GITHUB_OUTPUT"
@@ -154,6 +158,11 @@ jobs:
       - name: Build production app with hidden maps and no Sentry upload credentials
         run: pnpm run build
         env:
+          # Older stable tags require all three values to enable Sentry debug-ID stamping.
+          # These fixed sentinels are not credentials; upload remains disabled in the Vite plugin.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
           PUBLIC_URL: https://app.gfcweather.com
           VITE_BUILD_TARGET: production
           VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
@@ -188,6 +197,11 @@ jobs:
           mv build build-staging
           mv build-production build
         env:
+          # Older stable tags require all three values to enable debug-ID stamping.
+          # These fixed sentinels are not credentials; sourcemap upload stays disabled.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
           VITE_BUILD_TARGET: staging
           VITE_MESOSCALE_WORKER_URL_STAGING: ${{ vars.MESOSCALE_WORKER_URL }}
           PUBLIC_URL: https://staging-gfc.weatherboysuper.com

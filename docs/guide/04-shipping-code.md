@@ -27,7 +27,7 @@ gitGraph
 
 To ship a change in a minor release of the production line, add `backport-2.x` to its PR before or after it merges. The bot opens a PR against `stable/2.x`. Foundations and refactors can be backported too. The maintainer decides whether a major feature belongs on the stable line.
 
-GFC displays flat release labels such as `v2` and `v2.1`. Package versions and git tags use padded semver (`2.0.0` and `v2.0.0`); the patch slot stays `0`. Beta versions use `2.0.0-beta.N` with a continuing counter. Hotfixes use the next flat minor label, such as `v2.1`. See [release operations](../agents/release-ops.md#versioning).
+GFC displays flat release labels such as `v2` and `v2.1`. Package versions stay padded SemVer (`2.0.0`); new flat stable git tags use the same short label (`v2`), while historical padded tags (`v2.0.0`) remain supported and unchanged. The patch slot stays `0`. Beta versions and tags remain padded (`2.0.0-beta.N` and `v2.0.0-beta.N`). Hotfixes use the next flat minor label, such as `v2.1`. See [release operations](../agents/release-ops.md#versioning).
 
 ## Every PR
 

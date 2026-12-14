@@ -104,6 +104,15 @@ test('publishes the generated Markdown notes with every GitHub release', () => {
   ]);
 });
 
+test('stable GitHub release title and tag use the short flat label', () => {
+  const args = buildGitHubReleaseCreateArgs({
+    tag: 'v2.4', targetRef: 'stable/2.x', notesFile: 'stable-release-notes.md', prerelease: false,
+  });
+  assert.equal(args[2], 'v2.4');
+  assert.equal(args[args.indexOf('--title') + 1], 'v2.4');
+  assert.ok(args.includes('stable-release-notes.md#GFC-v2.4-release-notes.md'));
+});
+
 test('dry run writes notes without publishing', () => {
   const changelog = '## [Unreleased]\n\n### Next major / beta\n\n#### Added\n- Beta item.\n';
   const notes = buildReleaseNotes({

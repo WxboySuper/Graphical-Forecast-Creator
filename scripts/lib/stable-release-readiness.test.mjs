@@ -57,6 +57,7 @@ test('staging evidence is emitted only after candidate tests and the deployed sm
   assert.doesNotMatch(workflow.slice(0, workflow.indexOf('jobs:')), /actions: write/);
   assert.match(workflow, /record_evidence:[\s\S]*?permissions:\n[ ]{6}actions: write/);
   assert.match(workflow, /record_evidence:[\s\S]*?timeout-minutes: 10/);
+  assert.match(workflow, /record_evidence:[\s\S]*?if: needs\.deploy\.outputs\.releasable == 'true'/);
   assert.match(workflow, /Require trusted default-branch workflow definition/);
 });
 

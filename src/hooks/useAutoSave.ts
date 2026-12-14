@@ -9,9 +9,19 @@ import { selectForecastCycle } from '../store/forecastSlice';
 import { getScopedStorageKey, getStorageScope } from '../utils/storageScope';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { runExitPublishers } from '../utils/autoSaveExit';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
+const AUTO_SAVE_CLEARED_EVENT = 'gfc:autosave-cleared';
+
+interface AutoSaveClearedDetail {
+  userId?: string | null;
+  workspaceId: ForecastWorkspaceId;
+}
 const LOCAL_STORAGE_KEY = 'forecastData';
+
+/** Storage keys whose saved draft is already back in the editor. */
+const restoredScopes = new Set<string>();
 
 interface AutoSaveScope {
   userId?: string | null;
@@ -123,6 +133,17 @@ export const getAutoSaveStorageKey = (
   return userId ? getScopedStorageKey(baseKey, getStorageScope(userId)) : baseKey;
 };
 
+/**
+ * Records that the editor holds this scope's restored draft. Until then it may still be blank, and
+ * flushing it on exit would replace the draft.
+ */
+export const markAutoSaveRestored = (
+  userId?: string | null,
+  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
+): void => {
+  restoredScopes.add(getAutoSaveStorageKey(userId, workspaceId));
+};
+
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
 export const clearAutoSave = (
   userId?: string | null,
@@ -132,6 +153,11 @@ export const clearAutoSave = (
     localStorage.removeItem(getAutoSaveStorageKey(userId, workspaceId));
     if (userId) {
       localStorage.removeItem(getWorkspaceAutoSaveBaseKey(workspaceId));
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent<AutoSaveClearedDetail>(AUTO_SAVE_CLEARED_EVENT, {
+        detail: { userId, workspaceId },
+      }));
     }
   } catch {
     // Ignore storage failures so starting a workflow remains usable.
@@ -397,6 +423,50 @@ const cleanupScheduledAutoSave = ({ pending, effectScope, refs }: ScheduledAutoS
   pendingAutoSaveRef.current = null;
 };
 
+/** Flushes the latest dirty forecast snapshot before pagehide discards its debounce timer. */
+const flushPendingAutoSaveOnPageHide = (refs: Pick<
+  AutoSaveRefs,
+  'latestSnapshotRef' | 'lastScheduledSnapshotRef' | 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef'
+>): void => {
+  const pending = refs.pendingAutoSaveRef.current;
+  if (!pending) return;
+  if (!restoredScopes.has(getAutoSaveStorageKey(pending.userId, pending.workspaceId))) return;
+
+  if (refs.saveTimeoutRef.current !== null) {
+    clearTimeout(refs.saveTimeoutRef.current);
+    refs.saveTimeoutRef.current = null;
+  }
+
+  const latest = refs.latestSnapshotRef.current;
+  const snapshotToPersist = isSameSnapshot(pending, latest)
+    ? pending
+    : createPendingAutoSave(pending, latest);
+  persistAutoSave(snapshotToPersist);
+  refs.pendingAutoSaveRef.current = null;
+  refs.saveGenerationRef.current += 1;
+  refs.lastScheduledSnapshotRef.current = latest;
+};
+
+/** Cancels a pending write only when clearAutoSave removed that snapshot's storage scope. */
+const cancelPendingAutoSaveOnClear = (
+  detail: AutoSaveClearedDetail,
+  refs: Pick<AutoSaveRefs, 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef' | 'latestSnapshotRef' | 'lastScheduledSnapshotRef'>,
+): void => {
+  const pending = refs.pendingAutoSaveRef.current;
+  if (!pending || pending.workspaceId !== detail.workspaceId) return;
+  const sameAccount = (pending.userId ?? null) === (detail.userId ?? null);
+  const clearRemovedAnonymousSlot = detail.userId != null && pending.userId == null;
+  if (!sameAccount && !clearRemovedAnonymousSlot) return;
+
+  if (refs.saveTimeoutRef.current !== null) {
+    clearTimeout(refs.saveTimeoutRef.current);
+    refs.saveTimeoutRef.current = null;
+  }
+  refs.pendingAutoSaveRef.current = null;
+  refs.saveGenerationRef.current += 1;
+  refs.lastScheduledSnapshotRef.current = refs.latestSnapshotRef.current;
+};
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, cycleGeneration, userId, workspaceId, refs }: DebouncedAutoSaveParams): void => {
   const {
@@ -447,6 +517,55 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
   ]);
 };
 
+/** Flushes a pending edit on exit, and drops it when its storage scope is cleared. */
+const useAutoSaveExitHandlers = (
+  userId: string | null | undefined,
+  workspaceId: ForecastWorkspaceId,
+  { latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef }: Pick<
+    AutoSaveRefs,
+    'latestSnapshotRef' | 'lastScheduledSnapshotRef' | 'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef'
+  >,
+): void => {
+  // Leaving a scope resets the editor, so its draft must be restored again before a flush.
+  useLayoutEffect(() => {
+    const scopeKey = getAutoSaveStorageKey(userId, workspaceId);
+    return () => {
+      restoredScopes.delete(scopeKey);
+    };
+  }, [userId, workspaceId]);
+
+  useEffect(() => {
+    /** Flushes a pending snapshot before reload or close discards its debounce. */
+    const handlePageHide = () => {
+      runExitPublishers();
+      flushPendingAutoSaveOnPageHide({
+        latestSnapshotRef,
+        lastScheduledSnapshotRef,
+        pendingAutoSaveRef,
+        saveTimeoutRef,
+        saveGenerationRef,
+      });
+    };
+    /** Cancels this hook's pending snapshot after its storage scope is explicitly cleared. */
+    const handleAutoSaveCleared = (event: Event) => {
+      const detail = (event as CustomEvent<AutoSaveClearedDetail>).detail;
+      if (detail) cancelPendingAutoSaveOnClear(detail, {
+        pendingAutoSaveRef,
+        saveTimeoutRef,
+        saveGenerationRef,
+        latestSnapshotRef,
+        lastScheduledSnapshotRef,
+      });
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener(AUTO_SAVE_CLEARED_EVENT, handleAutoSaveCleared);
+    };
+  }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
+};
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 export const useAutoSave = (
   userId?: string | null,
@@ -494,5 +613,12 @@ export const useAutoSave = (
       lastScheduledSnapshotRef,
       latestSnapshotRef,
     },
+  });
+  useAutoSaveExitHandlers(userId, workspaceId, {
+    latestSnapshotRef,
+    lastScheduledSnapshotRef,
+    pendingAutoSaveRef,
+    saveTimeoutRef,
+    saveGenerationRef,
   });
 };

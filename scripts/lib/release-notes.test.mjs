@@ -10,6 +10,8 @@ const releases = [
   { tagName: 'v1.7.0-beta.8', isPrerelease: true },
   { tagName: 'v1.7.0-beta.9', isPrerelease: true },
   { tagName: 'v1.5.4', isPrerelease: false },
+  { tagName: 'v1.6', isPrerelease: false },
+  { tagName: 'v1', isPrerelease: false },
 ];
 
 test('selects the previous beta on the same beta line', () => {
@@ -18,6 +20,16 @@ test('selects the previous beta on the same beta line', () => {
 
 test('selects the latest stable release before a new stable version', () => {
   assert.equal(selectPreviousReleaseTag({ version: '1.7.0', releases }), 'v1.6.6');
+});
+
+test('orders short and historical padded stable tags by their semantic versions', () => {
+  const mixed = [
+    { tagName: 'v2.9.0', isPrerelease: false },
+    { tagName: 'v2.4', isPrerelease: false },
+    { tagName: 'v2.3.0', isPrerelease: false },
+    { tagName: 'v2.10.0-beta.1', isPrerelease: true },
+  ];
+  assert.equal(selectPreviousReleaseTag({ version: '2.10.0', releases: mixed }), 'v2.9.0');
 });
 
 test('keeps curated notes primary for stable releases', () => {
