@@ -1,0 +1,29 @@
+src/App.forecastWorkspaceGating.test.tsx
+  s_8f1cf3a4a22687::t_58cb57df9a3694 11
+  s_8f1cf3a4a22687::t_9f8f5c5ef939c1 160-182
+  s_770cac498a4d2c::t_02104ad8d55dcc 29-33,183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "931686840bc6c47b5147b751a977e4824aee0866",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_8f1cf3a4a22687": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c542adffeIY793TmK1bAy2B",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
