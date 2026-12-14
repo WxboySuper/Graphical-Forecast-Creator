@@ -24,6 +24,9 @@ export const JOBS = {
   '12,42 * * * *': [{ workflow: 'mesoscale-ingest.yml' }],
   // Well after the ingest at :12 has finished, so the check sees the freshly published cycle.
   '32 * * * *': [{ workflow: 'mesoscale-health.yml' }],
+  // Auto-TSTM publish, every 30 minutes at :07 and :37. It writes nothing when the newest guidance is
+  // already stored, and it never replaces a newer stored run with an older one.
+  '7,37 * * * *': [{ workflow: 'tstm-ingest.yml' }],
   '23 3,9,15,21 * * *': [
     {
       workflow: 'release-beta.yml',

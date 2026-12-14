@@ -73,6 +73,13 @@ test('the hourly cron starts the feed health check', () => {
   assert.deepEqual(jobsForCron('32 * * * *'), [{ workflow: 'mesoscale-health.yml' }]);
 });
 
+test('the half-hourly cron starts the Auto-TSTM publish, with no inputs', () => {
+  assert.deepEqual(jobsForCron('7,37 * * * *'), [{ workflow: 'tstm-ingest.yml' }]);
+  const { url, init } = buildDispatchRequest(env, jobsForCron('7,37 * * * *')[0]);
+  assert.ok(url.endsWith('/actions/workflows/tstm-ingest.yml/dispatches'));
+  assert.deepEqual(JSON.parse(init.body), { ref: 'main' });
+});
+
 test('an unknown cron expression is an error, not a silent no-op', () => {
   assert.equal(jobsForCron('12,42 * * * *')[0].workflow, 'mesoscale-ingest.yml');
   assert.throws(() => jobsForCron('0 0 * * *'), /No scheduler job/);
