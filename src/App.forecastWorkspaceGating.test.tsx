@@ -157,14 +157,21 @@ describe('App forecast workspace gating', () => {
     expect(store.getState().forecast.workspaceId).toBe('severe');
   });
 
-  test('gated Winter URL shows the unavailable page while winterWorkspace is off', async () => {
-    renderAppAt('/forecast/winter');
+  test('gated Winter URL shows the unavailable page while winterWorkspace is off outside local', async () => {
+    runWithBuildTarget('production', () => renderAppAt('/forecast/winter'));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /winter forecast is not available yet/i }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Winter workspace mock')).not.toBeInTheDocument();
     expect(screen.queryByText('Forecast editor mock')).not.toBeInTheDocument();
+  });
+
+  test('the Winter route is exposed locally so the design prototype can be opened', async () => {
+    renderAppAt('/forecast/winter');
+
+    expect(await screen.findByText('Winter workspace mock')).toBeInTheDocument();
+    expect(screen.queryByText(/is not available yet/i)).not.toBeInTheDocument();
   });
 
   test('the Winter route renders the Winter page while winterWorkspace is on for beta', async () => {
