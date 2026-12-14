@@ -1,0 +1,51 @@
+src/features/yearInForecasting/sceneTypes.ts
+  s_960669521a9727::t_f2f08e076b1061 1-13
+src/features/yearInForecasting/derive.ts
+  s_960669521a9727::t_9864d51caa0ee6 1-187
+src/features/yearInForecasting/scenes.test.ts
+  s_960669521a9727::t_b7597a62061008 1-74
+src/features/yearInForecasting/model.ts
+  s_960669521a9727::t_9a5efef5ef038a 1-43
+src/features/yearInForecasting/derive.test.ts
+  s_960669521a9727::t_ca78883e411e95 131,135,165,169-172,174-176
+  s_960669521a9727::t_346d670604f602 1-130,132-134,136-164,166-168,173,177-217
+src/features/yearInForecasting/format.ts
+  s_960669521a9727::t_98b1a2b679bd43 1-76
+src/features/yearInForecasting/copy.ts
+  s_960669521a9727::t_278ec79351e2c4 313
+  s_960669521a9727::t_f3e8e5bfdfac01 200
+  s_960669521a9727::t_b4f3cceeb8bdfd 330
+  s_960669521a9727::t_dcb83470b3ac4a 262,395-396,398
+  s_960669521a9727::t_57e80f7657c161 78,506-508
+  s_960669521a9727::t_bb0e55679ab6c7 362-363,407,411,414-416,450
+  s_960669521a9727::t_40a33eb9793bb6 52,478,483
+  s_960669521a9727::t_cb38e1664a6f66 1-51,53-77,79-199,201-261,263-312,314-329,331-361,364-394,397,399-406,408-410,412-413,417-449,451-477,479-482,484-505,509-561
+src/features/yearInForecasting/scenes.ts
+  s_960669521a9727::t_6479a584f1147e 1-56
+src/features/yearInForecasting/fixtures.ts
+  s_960669521a9727::t_ac49a5961ca36a 1-106
+src/features/yearInForecasting/copy.test.ts
+  s_960669521a9727::t_6f2a46b7d76bbd 53,56-57,60-81
+  s_960669521a9727::t_fab26323dbeb0d 1-52,54-55,58-59,82-155,159-171,173-185,187-188,190-191,193-194,196-197,199-225
+  s_960669521a9727::t_b128d301530930 156-158,172,186,189,192,195,198
+src/features/yearInForecasting/forecasterType.test.ts
+  s_960669521a9727::t_27d636f58f44ed 1-141
+src/features/yearInForecasting/forecasterType.ts
+  s_960669521a9727::t_f37207ffe9f18f 1-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "63191d11ed989c0823be3e1d3a30d6ed85aa4c20",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

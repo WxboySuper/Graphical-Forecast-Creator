@@ -1,0 +1,21 @@
+src/features/README.md
+  s_960669521a9727::t_8393eeb1298b20 10-12
+src/features/yearInForecasting/README.md
+  s_960669521a9727::t_5911766fd3d33b 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7a27dff5cac3c1f38ea1d51150cdbb9f3c8b95c0",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
