@@ -364,6 +364,29 @@ test('snapshot migration refuses a legacy uid already linked to another Clerk ac
   });
 });
 
+test('snapshot migration refuses a snapshot whose uid differs from the linked legacy uid', async () => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: 'firebase_linked_uid',
+    display_name: 'Beta Tester', beta_access: 1, migration_status: 'no_match', email_verified: 1,
+  });
+  const env = createEnv(db, {
+    uid: 'firebase_other_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-other', label: 'Other cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /already linked to another account/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.settings.has('user_beta_test'), false);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_linked_uid');
+  });
+});
+
 test('snapshot migration rejects cycle fields that fail the API schema', async () => {
   const env = createEnv(new D1Mock(), {
     uid: 'firebase_bad_uid', userProfile: { email: 'test@example.com' }, userSettings: {},

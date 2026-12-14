@@ -603,6 +603,15 @@ function canSkipSnapshotMigration(existing, snapshot) {
   return existing && !snapshot && existing.migration_status === 'no_match';
 }
 
+/** Refuses a snapshot whose uid differs from the legacy uid already linked to this Clerk account. */
+function assertSnapshotLegacyUidMatchesExisting(existing, snapshot) {
+  const existingUid = typeof existing?.legacy_uid === 'string' ? existing.legacy_uid : null;
+  const snapshotUid = typeof snapshot?.uid === 'string' ? snapshot.uid : null;
+  if (existingUid && snapshotUid && existingUid !== snapshotUid) {
+    throw new Error('LEGACY_UID_ALREADY_LINKED');
+  }
+}
+
 /** Marks the user migrating and applies the snapshot for this sign-in. */
 async function migrateClerkUserSnapshot(env, user, existing, snapshot) {
   const now = new Date().toISOString();
@@ -620,6 +629,7 @@ export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (us
 
   const snapshot = await readUserSnapshot(env, user.email);
   await assertSnapshotLegacyUidAvailable(env.DB, user, snapshot);
+  assertSnapshotLegacyUidMatchesExisting(existing, snapshot);
   if (canSkipSnapshotMigration(existing, snapshot)) return findClerkUser(env.DB, user.clerkId);
   await migrateClerkUserSnapshot(env, user, existing, snapshot);
   await refreshStripeEntitlementBestEffort(env, user.clerkId, refreshMigratedStripeEntitlement);
