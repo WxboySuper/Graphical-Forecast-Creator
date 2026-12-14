@@ -16,7 +16,7 @@ Facts verified against the code on 2026-11-26 (v3 beta 6). Re-verify with grep b
 
 ## Redux slices (`src/store`)
 
-`appModeSlice`, `forecastSlice` (+ `forecastSliceSelectors`, `forecastSliceWorkspaceHelpers`, custom layer/category/feature reducers, cycle hydration/copy/completion/blank-cycle helpers), `verificationSlice`, `monitorSlice`, `stormReportsSlice`, `overlaysSlice`, `themeSlice`. Rules: [deterministic transitions](../architecture/deterministic-redux-transitions.md); reducers pure; Immer configured in `src/immerSetup.ts`.
+`appModeSlice`, `forecastSlice` (+ `forecastSliceSelectors`, `forecastSliceWorkspaceHelpers`, custom layer/category/feature reducers, cycle hydration/copy/completion/blank-cycle helpers), `verificationSlice`, `monitorSlice`, `stormReportsSlice`, `overlaysSlice`, `themeSlice`, `mesoscaleSlice`, `winterSlice`. Rules: [deterministic transitions](../architecture/deterministic-redux-transitions.md); reducers pure; Immer configured in `src/immerSetup.ts`.
 
 ## Core types (`src/types/outlooks.ts`)
 
@@ -49,9 +49,11 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 ## Browser storage keys
 
-`forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
+`forecastData` (+ `:user-<id>`, `:custom`, `:mesoscale`, `:winter` variants), `gfc-cycle-history` (+ user-scoped, `-claim`), `gfc-active-forecast-workflow`, `gfc-monitor-settings`, `gfc-forecast-ui-variant`, `gfc-last-active-local-day`, `gfc-completion-handoff-handled`, `darkMode`, `gfcInstallationId`, `gfc-telemetry-consent`, `gfc-telemetry-active-day`, `gfc-privacy-policy-accepted`, `gfc-tos-accepted`, dev-only `gfc-local-beta-bypass`, `gfc-local-test-account`. Changing a key or its shape needs migration/compat handling and a note in the relevant doc.
 
 Mesoscale areas (`forecastData:mesoscale`, JSON export/import) may carry an optional `style` (fill pattern, colors, strength, outline width and dash); `schemaVersion` stays 1 and an area without `style` is unchanged. Loading runs `sanitizeSavedAreaStyles` (`src/utils/mesoscaleAreaStyleValidation.ts`), which clamps or drops bad style fields instead of rejecting the save. Older builds reject a save that contains `style`, so a rollback of the `mesoscaleAreaStyling` flag must not precede a rollback of the code.
+
+Winter saves (`forecastData:winter`, JSON export/import) use the envelope `{schemaVersion: 1, workspaceId: 'winter', forecast}` (`src/utils/winterPersistence.ts`), where `forecast` is a `WinterForecast` (`src/types/winter.ts`): user named windows, snow and ice layers with user defined categories and thresholds, drawn areas, timeline entries, an inline discussion, and an `amountUnit` user setting that amounts are written in. Loading runs `getWinterValidationError` (`src/utils/winterValidation.ts`), which checks each entry on its own and rejects unknown or malformed saves. It does not check windows against each other, category ranges against each other, or limits on how many entries a forecast holds, and it does not require links between entries to resolve. Cloud storage is not wired yet. The cloud payload contract is #1919.
 
 ## Environment variables (names only)
 

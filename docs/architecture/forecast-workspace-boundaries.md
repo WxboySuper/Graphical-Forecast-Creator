@@ -167,11 +167,23 @@ and lifecycle before its discussion UI is integrated:
   local autosaves and JSON transfers use Mesoscale ownership and validation.
   Cloud storage remains unsupported until a separate premium decision. It must
   not write into Severe outlook maps.
+- Winter owns its named time windows, its snow and ice layers with user
+  defined categories and thresholds, its drawn areas, its timeline entries,
+  its inline discussion, and its amount unit setting. Its versioned save is
+  `{schemaVersion: 1, workspaceId: 'winter', forecast}` with a
+  `WinterForecast` payload (`src/types/winter.ts`), validated entry by entry
+  by `src/utils/winterValidation.ts`. Validation rejects unknown or
+  malformed entries. It does not compare windows with each other, category
+  ranges with each other, or entry counts, and links between entries may be
+  absent or unresolved. Local autosave and JSON transfer use Winter
+  ownership. Cloud storage follows the shared cloud-cycle contract in #1919
+  and is not wired in this step. It must not write into Severe outlook maps
+  or Mesoscale areas.
 - Custom owns custom forecast layers, category/product editing, and its product
   metadata. Any later discussion feature must define a Custom-specific scope ID
   and draft lifecycle. Existing custom layers embedded in legacy
   Severe days remain readable while #915 moves the UI.
-- Tropical, Mesoscale, and Winter have no production state contract yet. Their planned `/forecast/*` workspaces remain unregistered while status is future. The separate legacy `/tropical` route and navigation remain gated by `tropicalWorkspace`; Mesoscale and Winter have no legacy gated surface.
+- Tropical has no production state contract yet. Its planned `/forecast/*` workspace remains unregistered while status is future. The separate legacy `/tropical` route and navigation remain gated by `tropicalWorkspace`; Winter has no legacy gated surface.
 
 The URL is the only persistent active-workspace selector. Temporary controls,
 map interaction state, and open panels stay local to the active workspace. They
@@ -216,6 +228,18 @@ interface ForecastWorkspaceSaveEnvelope {
   readers keep working;
 - restore selects the route from validated metadata, then hydrates only the
   selected workspace's state.
+
+Winter does not use `ForecastWorkspaceSaveEnvelope`, whose `forecast` field
+holds Severe `GFCForecastSaveData`. Winter saves use their own versioned
+envelope, `{schemaVersion: 1, workspaceId: 'winter', forecast}`, where
+`forecast` is a `WinterForecast`. The Winter persistence module owns
+creating, classifying, migrating, and restoring that envelope. Classification
+rejects missing or unknown owners, unsupported schema versions, unsupported
+fields, and malformed forecasts, and a rejected save changes no state. The
+migration step is a pure function of the stored record. Version 1 passes
+through unchanged; a later version adds its step there. Local autosave for
+Winter uses `forecastData:winter`. The shared cloud-cycle payload rules for
+Winter land with #1919.
 
 Cloud product records follow the same rule. `workspaceId` is required for new
 records and is used for filtering, restore, and product-specific rendering. Under the proposal (not current code),
