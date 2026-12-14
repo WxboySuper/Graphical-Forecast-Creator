@@ -4,6 +4,7 @@ import {
   packageVersionForStableTag,
   selectPreviousStableTag,
   stableReleaseTagForVersion,
+  stableTagsForLine,
   stableTagMatchesVersion,
 } from './stable-release-tag.mjs';
 
@@ -31,4 +32,11 @@ test('selects the previous stable tag numerically across short and padded histor
     tags: ['v2.9.0', 'v2.4', 'v2.3.0', 'v2.10', 'v3.0.0-beta.1', 'v1.9.0'],
   }), 'v2.9.0');
   assert.equal(selectPreviousStableTag({ version: '3.0.0', tags: ['v2.4', 'v2.3.0'] }), 'v2.4');
+});
+
+test('selects short and historical padded tags for the matching audit line', () => {
+  const tags = ['v3.0', 'v2.4.0', 'v2.4', 'v2.3.0', 'v2.4.1', 'v2.0.0', 'v2.4.0-beta.1'];
+  assert.deepEqual(stableTagsForLine({ line: '2', tags }), ['v2.4', 'v2.4.0', 'v2.3.0', 'v2.0.0']);
+  assert.deepEqual(stableTagsForLine({ line: '2.4', tags }), ['v2.4.1', 'v2.4', 'v2.4.0']);
+  assert.deepEqual(stableTagsForLine({ line: '2.x', tags }), []);
 });

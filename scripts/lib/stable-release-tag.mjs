@@ -28,6 +28,20 @@ export const stableTagMatchesVersion = (tag, version) => {
   return packageVersionForStableTag(tag) === version;
 };
 
+/** Return stable tags for a major or minor production line, newest semantic version first. */
+export const stableTagsForLine = ({ line, tags }) => {
+  const match = String(line ?? '').match(/^(\d+)(?:\.(\d+))?$/);
+  if (!match) return [];
+  const major = Number(match[1]);
+  const minor = match[2] === undefined ? null : Number(match[2]);
+  return tags
+    .map((tag) => ({ tag, version: parseTag(tag) }))
+    .filter(({ version }) => version && version.major === major
+      && (minor === null ? version.patch === 0 : version.minor === minor))
+    .sort((left, right) => compare(right.version, left.version) || left.tag.localeCompare(right.tag))
+    .map(({ tag }) => tag);
+};
+
 /** Parse a padded stable package version into numeric comparison parts. */
 const parseVersion = (version) => {
   const match = String(version ?? '').match(VERSION_PATTERN);

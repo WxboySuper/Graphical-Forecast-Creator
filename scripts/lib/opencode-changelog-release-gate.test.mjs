@@ -68,4 +68,5 @@ test('reusable changelog audit exports status and audited head and reads target 
   assert.match(workflow, /path: target-source/);
   assert.match(workflow, /SOURCE_PATH: \$\{\{ github\.workspace \}\}\/target-source/);
   assert.match(workflow, /working-directory: target-source[\s\S]*?prepare-opencode-changelog-audit\.mjs/);
+  assert.match(workflow, /stableTagsForLine\(\{ line, tags:/);
 });

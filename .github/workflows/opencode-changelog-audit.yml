@@ -126,8 +126,11 @@ jobs:
               catch { return false }
             }
             const { pathToFileURL } = require('url')
-            const auditHelper = require('path').join(process.env.GITHUB_WORKSPACE, 'scripts/lib/opencode-changelog-audit.mjs')
+            const path = require('path')
+            const auditHelper = path.join(process.env.GITHUB_WORKSPACE, 'scripts/lib/opencode-changelog-audit.mjs')
             const { resolveManualChangelogAuditBaseline } = await import(pathToFileURL(auditHelper).href)
+            const releaseTagHelper = path.join(process.env.GITHUB_WORKSPACE, 'scripts/lib/stable-release-tag.mjs')
+            const { stableTagsForLine } = await import(pathToFileURL(releaseTagHelper).href)
             const manualBaselineSha = resolveManualChangelogAuditBaseline({
               baselineRef: process.env.BASELINE_REF,
               targetRef,
@@ -142,7 +145,7 @@ jobs:
             if (!baselineSha) {
               const tags = targetRef === 'main'
                 ? git(['tag', '--merged', headSha, '--list', 'v*-beta.*', '--sort=-version:refname']).split(/\r?\n/).filter((tag) => /^v\d+\.\d+\.\d+-beta\.\d+$/.test(tag))
-                : git(['tag', '--merged', headSha, '--list', `v${line}.*`, '--sort=-version:refname']).split(/\r?\n/).filter((tag) => (flatLine ? new RegExp(`^v${line}\\.\\d+\\.\\d+$`) : new RegExp(`^v${line.replace('.', '\\.')}\\.\\d+$`)).test(tag))
+                : stableTagsForLine({ line, tags: git(['tag', '--merged', headSha, '--list']).split(/\r?\n/).filter(Boolean) })
               const releaseTag = process.env.RELEASE_TAG
               if (releaseTag) {
                 const index = tags.indexOf(releaseTag)
