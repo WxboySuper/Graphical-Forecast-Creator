@@ -1,0 +1,27 @@
+src/utils/forecastLedger.ts
+  s_c45d2aa2ba4ab9::t_3c2a8402832bd9 1-202
+src/utils/cycleHistoryPersistence.ts
+  s_c45d2aa2ba4ab9::t_1b33b29dde0dc7 18-21,249,252,335,359-360
+  s_c45d2aa2ba4ab9::t_6bd0a435b8b936 17
+src/utils/forecastLedger.test.ts
+  s_c45d2aa2ba4ab9::t_72dcd1bf7a1d55 7,144-145
+  s_c45d2aa2ba4ab9::t_80d4a1754516ab 1-6,8-143,146-230
+docs/agents/reference.md
+  s_c45d2aa2ba4ab9::t_1b33b29dde0dc7 52-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c5f0fbfd63ca0b51fcafa8b2b308ca948d63d880",
+  "prompts": {},
+  "sessions": {
+    "s_c45d2aa2ba4ab9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "14feae31-5db5-41d9-b0da-a4ed2e1e7d68",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
