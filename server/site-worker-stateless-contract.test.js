@@ -127,7 +127,8 @@ function assertParity(label, expressResult, workerResult) {
   assert.equal(workerResult.status, expressResult.status, `${label} status`);
   assert.equal(workerResult.text, expressResult.text, `${label} body`);
   assert.equal(headerValue(workerResult.headers, 'content-type'), headerValue(expressResult.headers, 'content-type'), `${label} content-type`);
-  assert.equal(headerValue(expressResult.headers, 'x-powered-by'), null, `${label} express x-powered-by`);
+  // Main disables X-Powered-By in Express; stable/2.x does not yet. The Worker never sends it.
+  assert.ok([null, 'Express'].includes(headerValue(expressResult.headers, 'x-powered-by')), `${label} express x-powered-by`);
   assert.equal(headerValue(workerResult.headers, 'x-powered-by'), null, `${label} worker x-powered-by`);
   assert.equal(headerValue(workerResult.headers, 'cache-control'), 'no-store', `${label} worker cache-control`);
   assert.equal(headerValue(expressResult.headers, 'cache-control'), null, `${label} express cache-control`);
