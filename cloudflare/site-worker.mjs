@@ -1,6 +1,7 @@
 import { redirectAlias } from './site-worker-hosts.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { proxySiteApi } from './site-worker-api.mjs';
+import { handleStatelessApiRoute } from './site-worker-stateless.mjs';
 
 const API_PREFIX = '/api';
 const ASSET_MOUNT = '/assets';
@@ -16,7 +17,11 @@ export default {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;
-    if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
+    if (isApiPath(requestUrl.pathname)) {
+      const statelessResponse = await handleStatelessApiRoute(request, requestUrl, env);
+      if (statelessResponse) return statelessResponse;
+      return proxySiteApi(request, requestUrl, env);
+    }
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');
     }
