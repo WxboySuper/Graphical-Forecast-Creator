@@ -1,0 +1,19 @@
+src/utils/forecastLedger.ts
+  s_db4f9c9751b069::t_b3d3ccdcd988f1 64-65,68,73-78,163-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bb7a49bfa03885acce20bbe76c14a4eba37bbd53",
+  "prompts": {},
+  "sessions": {
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
