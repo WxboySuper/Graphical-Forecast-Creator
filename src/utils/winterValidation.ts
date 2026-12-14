@@ -5,6 +5,10 @@
  * with each other, or thresholds with each other, and nothing limits how
  * many windows, layers, categories, areas, or timeline entries a forecast
  * holds. Those calls belong to the forecaster.
+ *
+ * Validators follow one shape: small field checks first, then a record
+ * check that reads as a list of checks. Each helper stays tiny enough to
+ * read on its own.
  */
 import type {
   WinterAmountUnit,
@@ -29,6 +33,7 @@ const CATEGORY_KEYS = ['id', 'label', 'color', 'minAmount', 'maxAmount'];
 const LAYER_KEYS = ['id', 'windowId', 'name', 'precipitationType', 'displayMode', 'categories', 'thresholds', 'visible'];
 const AREA_KEYS = ['id', 'layerId', 'windowId', 'categoryId', 'threshold', 'geometry', 'createdAt', 'updatedAt'];
 const TIMELINE_ENTRY_KEYS = ['id', 'windowId', 'at', 'title', 'detail'];
+const GEOMETRY_KEYS = ['type', 'coordinates'];
 
 const WINDOW_KINDS: readonly WinterTimeWindowKind[] = ['period', 'event'];
 const PRECIPITATION_TYPES: readonly WinterPrecipitationType[] = ['snow', 'ice'];
@@ -38,7 +43,9 @@ const AMOUNT_UNITS: readonly WinterAmountUnit[] = ['inches', 'centimeters'];
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-const hasOnlyKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
+type WinterRecord = Record<string, unknown>;
+
+const hasOnlyKeys = (value: WinterRecord, keys: readonly string[]): boolean =>
   Object.keys(value).every((key) => keys.includes(key));
 const isIsoTime = (value: unknown): value is string =>
   typeof value === 'string' && ISO_TIME.test(value) && Number.isFinite(Date.parse(value));
@@ -57,6 +64,10 @@ const isPercent = (value: unknown): boolean => isFiniteNumber(value) && value >=
 const isNullablePercent = (value: unknown): boolean => value === null || isPercent(value);
 const isEnum = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
   typeof value === 'string' && allowed.includes(value as T);
+const isNonEmptyArray = (value: unknown): value is unknown[] =>
+  Array.isArray(value) && value.length > 0;
+const isDiscussion = (value: unknown): boolean =>
+  typeof value === 'string' && value.length <= MAX_WINTER_DISCUSSION_LENGTH;
 
 const hasUniqueIds = (values: ReadonlyArray<{ id: string }>): boolean =>
   new Set(values.map((value) => value.id)).size === values.length;
@@ -64,105 +75,140 @@ const hasUniqueIds = (values: ReadonlyArray<{ id: string }>): boolean =>
 const isLongitude = (value: unknown): boolean => isFiniteNumber(value) && value >= -180 && value <= 180;
 const isLatitude = (value: unknown): boolean => isFiniteNumber(value) && value >= -90 && value <= 90;
 const isPosition = (value: unknown): boolean => {
-  if (!Array.isArray(value) || value.length !== 2) return false;
+  if (!Array.isArray(value)) return false;
+  if (value.length !== 2) return false;
   const [longitude, latitude] = value;
   return isLongitude(longitude) && isLatitude(latitude);
 };
 const isClosedRing = (ring: unknown): boolean => {
   if (!Array.isArray(ring)) return false;
-  if (ring.length < 4 || !ring.every(isPosition)) return false;
+  if (ring.length < 4) return false;
+  if (!ring.every(isPosition)) return false;
   return JSON.stringify(ring[0]) === JSON.stringify(ring[ring.length - 1]);
 };
 const countVertices = (rings: unknown[]): number =>
   rings.reduce<number>((total, ring) => total + (Array.isArray(ring) ? ring.length : 0), 0);
+const isPolygonRings = (coordinates: unknown[]): boolean =>
+  coordinates.every(isClosedRing) && countVertices(coordinates) <= MAX_WINTER_AREA_VERTICES;
+const isRingSet = (polygon: unknown): boolean =>
+  Array.isArray(polygon) && polygon.length > 0 && polygon.every(isClosedRing);
+const countMultiPolygonVertices = (coordinates: unknown[]): number =>
+  coordinates.reduce<number>((total, polygon) => total + countVertices(polygon as unknown[]), 0);
+const isMultiPolygonRings = (coordinates: unknown[]): boolean =>
+  coordinates.every(isRingSet) && countMultiPolygonVertices(coordinates) <= MAX_WINTER_AREA_VERTICES;
 
 /** Polygon and MultiPolygon only, with closed rings and a shared vertex budget per area. */
 const isWinterGeometry = (value: unknown): boolean => {
-  if (!isRecord(value) || !hasOnlyKeys(value, ['type', 'coordinates'])) return false;
-  if (!Array.isArray(value.coordinates) || value.coordinates.length === 0) return false;
-  if (value.type === 'Polygon') {
-    return value.coordinates.every(isClosedRing) && countVertices(value.coordinates) <= MAX_WINTER_AREA_VERTICES;
-  }
-  if (value.type === 'MultiPolygon') {
-    const polygons = value.coordinates;
-    if (!polygons.every((polygon) => Array.isArray(polygon) && polygon.length > 0 && polygon.every(isClosedRing))) return false;
-    const vertices = polygons.reduce((total, polygon) => total + countVertices(polygon as unknown[]), 0);
-    return vertices <= MAX_WINTER_AREA_VERTICES;
-  }
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, GEOMETRY_KEYS)) return false;
+  if (!isNonEmptyArray(value.coordinates)) return false;
+  if (value.type === 'Polygon') return isPolygonRings(value.coordinates);
+  if (value.type === 'MultiPolygon') return isMultiPolygonRings(value.coordinates);
   return false;
 };
 
-export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow => {
-  if (!isRecord(value) || !hasOnlyKeys(value, WINDOW_KEYS)) return false;
-  if (!isId(value.id) || !isName(value.name) || !isEnum(value.kind, WINDOW_KINDS)) return false;
-  if (!isIsoTime(value.startsAt) || !isIsoTime(value.endsAt)) return false;
+const isWindowIdentity = (value: WinterRecord): boolean =>
+  [isId(value.id), isName(value.name), isEnum(value.kind, WINDOW_KINDS)].every(Boolean);
+const isWindowTimes = (value: WinterRecord): boolean => {
+  if (!isIsoTime(value.startsAt)) return false;
+  if (!isIsoTime(value.endsAt)) return false;
   return Date.parse(value.startsAt) <= Date.parse(value.endsAt);
 };
 
+export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow => {
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, WINDOW_KEYS)) return false;
+  if (!isWindowIdentity(value)) return false;
+  return isWindowTimes(value);
+};
+
+const isCategoryIdentity = (value: WinterRecord): boolean =>
+  [isId(value.id), isLabel(value.label), isHexColor(value.color)].every(Boolean);
+const isOrderedAmountRange = (minAmount: unknown, maxAmount: unknown): boolean =>
+  typeof minAmount !== 'number' || typeof maxAmount !== 'number' || minAmount <= maxAmount;
+const isAmountRange = (value: WinterRecord): boolean =>
+  [isAmount(value.minAmount), isAmount(value.maxAmount), isOrderedAmountRange(value.minAmount, value.maxAmount)].every(Boolean);
+
 export const isWinterCategory = (value: unknown): value is WinterCategory => {
-  if (!isRecord(value) || !hasOnlyKeys(value, CATEGORY_KEYS)) return false;
-  if (!isId(value.id) || !isLabel(value.label) || !isHexColor(value.color)) return false;
-  if (!isAmount(value.minAmount) || !isAmount(value.maxAmount)) return false;
-  if (typeof value.minAmount === 'number' && typeof value.maxAmount === 'number' && value.minAmount > value.maxAmount) return false;
-  return true;
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, CATEGORY_KEYS)) return false;
+  if (!isCategoryIdentity(value)) return false;
+  return isAmountRange(value);
 };
 
 const isCategories = (value: unknown): value is WinterCategory[] => {
-  if (!Array.isArray(value) || !value.every(isWinterCategory)) return false;
+  if (!Array.isArray(value)) return false;
+  if (!value.every(isWinterCategory)) return false;
   return hasUniqueIds(value);
 };
-
 const isThresholds = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every(isPercent);
 
+const isLayerIdentity = (value: WinterRecord): boolean =>
+  [isId(value.id), isNullableId(value.windowId), isName(value.name)].every(Boolean);
+const isLayerSettings = (value: WinterRecord): boolean =>
+  [isEnum(value.precipitationType, PRECIPITATION_TYPES), isEnum(value.displayMode, DISPLAY_MODES), typeof value.visible === 'boolean'].every(Boolean);
+
 export const isWinterLayer = (value: unknown): value is WinterLayer => {
-  if (!isRecord(value) || !hasOnlyKeys(value, LAYER_KEYS)) return false;
-  if (!isId(value.id) || !isNullableId(value.windowId) || !isName(value.name)) return false;
-  if (!isEnum(value.precipitationType, PRECIPITATION_TYPES) || !isEnum(value.displayMode, DISPLAY_MODES)) return false;
-  if (typeof value.visible !== 'boolean') return false;
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, LAYER_KEYS)) return false;
+  if (!isLayerIdentity(value)) return false;
+  if (!isLayerSettings(value)) return false;
   return isCategories(value.categories) && isThresholds(value.thresholds);
 };
 
+const isAreaIdentity = (value: WinterRecord): boolean =>
+  [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), isNullablePercent(value.threshold)].every(Boolean);
+const isAreaTimes = (value: WinterRecord): boolean =>
+  isIsoTime(value.createdAt) && isIsoTime(value.updatedAt);
+
 export const isWinterArea = (value: unknown): value is WinterArea => {
-  if (!isRecord(value) || !hasOnlyKeys(value, AREA_KEYS)) return false;
-  if (!isId(value.id) || !isId(value.layerId)) return false;
-  if (!isNullableId(value.windowId) || !isNullableId(value.categoryId)) return false;
-  if (!isNullablePercent(value.threshold)) return false;
-  if (!isIsoTime(value.createdAt) || !isIsoTime(value.updatedAt)) return false;
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, AREA_KEYS)) return false;
+  if (!isAreaIdentity(value)) return false;
+  if (!isAreaTimes(value)) return false;
   return isWinterGeometry(value.geometry);
 };
 
+const isTimelineIdentity = (value: WinterRecord): boolean =>
+  [isId(value.id), isNullableId(value.windowId), isIsoTime(value.at), isName(value.title)].every(Boolean);
+const isTimelineDetail = (value: WinterRecord): boolean =>
+  value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= 1000);
+
 export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEntry => {
-  if (!isRecord(value) || !hasOnlyKeys(value, TIMELINE_ENTRY_KEYS)) return false;
-  if (!isId(value.id) || !isNullableId(value.windowId) || !isIsoTime(value.at)) return false;
-  if (!isName(value.title)) return false;
-  return value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= 1000);
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, TIMELINE_ENTRY_KEYS)) return false;
+  if (!isTimelineIdentity(value)) return false;
+  return isTimelineDetail(value);
 };
 
 const isCollectionOf = <T>(value: unknown, check: (entry: unknown) => entry is T): value is T[] =>
   Array.isArray(value) && value.every(check) && hasUniqueIds(value as Array<{ id: string }>);
+const isForecastHeader = (value: WinterRecord): boolean =>
+  isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion);
 
 export const validateWinterForecast = (value: unknown): value is WinterForecast => {
-  if (!isRecord(value) || !hasOnlyKeys(value, FORECAST_KEYS)) return false;
-  if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return false;
-  if (typeof value.discussion !== 'string' || value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH) return false;
+  if (!isRecord(value)) return false;
+  if (!hasOnlyKeys(value, FORECAST_KEYS)) return false;
+  if (!isForecastHeader(value)) return false;
   return isCollectionOf(value.windows, isWinterTimeWindow)
     && isCollectionOf(value.layers, isWinterLayer)
     && isCollectionOf(value.areas, isWinterArea)
     && isCollectionOf(value.timeline, isWinterTimelineEntry);
 };
 
-const getCollectionError = <T>(
-  value: Record<string, unknown>,
-  key: string,
-  check: (entry: unknown) => entry is T,
-  label: string,
-  singularLabel: string,
-): string | null => {
-  const entries = value[key];
-  if (!Array.isArray(entries)) return `Winter ${label} must be a list.`;
-  if (!entries.every(check)) return `A Winter ${singularLabel} has invalid fields.`;
-  return hasUniqueIds(entries as Array<{ id: string }>) ? null : `Winter ${label} IDs must be unique.`;
+interface CollectionErrorSpec<T> {
+  check: (entry: unknown) => entry is T;
+  key: string;
+  label: string;
+  singularLabel: string;
+}
+
+const getCollectionError = <T>(value: WinterRecord, spec: CollectionErrorSpec<T>): string | null => {
+  const entries = value[spec.key];
+  if (!Array.isArray(entries)) return `Winter ${spec.label} must be a list.`;
+  if (!entries.every(spec.check)) return `A Winter ${spec.singularLabel} has invalid fields.`;
+  return hasUniqueIds(entries as Array<{ id: string }>) ? null : `Winter ${spec.label} IDs must be unique.`;
 };
 
 /**
@@ -181,10 +227,10 @@ export const getWinterValidationError = (value: unknown): string | null => {
     return `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`;
   }
   const errors = [
-    getCollectionError(value, 'windows', isWinterTimeWindow, 'windows', 'window'),
-    getCollectionError(value, 'layers', isWinterLayer, 'layers', 'layer'),
-    getCollectionError(value, 'areas', isWinterArea, 'areas', 'area'),
-    getCollectionError(value, 'timeline', isWinterTimelineEntry, 'timeline entries', 'timeline entry'),
+    getCollectionError(value, { key: 'windows', check: isWinterTimeWindow, label: 'windows', singularLabel: 'window' }),
+    getCollectionError(value, { key: 'layers', check: isWinterLayer, label: 'layers', singularLabel: 'layer' }),
+    getCollectionError(value, { key: 'areas', check: isWinterArea, label: 'areas', singularLabel: 'area' }),
+    getCollectionError(value, { key: 'timeline', check: isWinterTimelineEntry, label: 'timeline entries', singularLabel: 'timeline entry' }),
   ];
   return errors.find((error) => error !== null) ?? null;
 };
