@@ -1,0 +1,32 @@
+src/features/yearInForecasting/ShareCard.tsx
+  s_77f04fa6017051::t_c1ce4a7d75a1d7 113
+  s_77f04fa6017051::t_5bdf20ecbf3ab0 75
+src/features/yearInForecasting/YearInForecasting.css
+  s_77f04fa6017051::t_5bdf20ecbf3ab0 1060-1188
+  s_77f04fa6017051::t_8aa7d2027857cd 247-263,266-267
+  s_77f04fa6017051::t_788cad973ba4f1 440-441,448-449
+  s_77f04fa6017051::t_ff4f3383875e9a 782,796,808,830,844,857,884-885,915,933,947,1050-1058
+  s_77f04fa6017051::t_c1ce4a7d75a1d7 1059,1189-1196
+src/features/yearInForecasting/copy.ts
+  s_77f04fa6017051::t_2752039fabf6b7 64,115
+src/features/yearInForecasting/scenes.tsx
+  s_77f04fa6017051::t_c8d28a89b556f4 110
+src/features/yearInForecasting/UsStatesMap.tsx
+  s_77f04fa6017051::t_788cad973ba4f1 202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cab3bb420641391054c5a55c570667c6f9dfea7c",
+  "prompts": {},
+  "sessions": {
+    "s_77f04fa6017051": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f4d7207-3fbc-4c38-9579-9f71c0288e2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
