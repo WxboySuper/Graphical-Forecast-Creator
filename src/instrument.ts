@@ -29,6 +29,7 @@ const OPENLAYERS_CANVAS_MESSAGE = /^null is not an object \(evaluating '[a-z]{1,
 const REQUEST_ANIMATION_FRAME_MECHANISM = 'auto.browser.browserapierrors.requestAnimationFrame';
 const OPAQUE_GLOBAL_ERROR_MESSAGE = /^uncaught exception: undefined$/i;
 const GLOBAL_ERROR_MECHANISM = 'auto.browser.global_handlers.onerror';
+const DELETED_DATABASE_MESSAGE = /^(UnknownError: )?Database deleted by request of the user\.?$/i;
 const UNHANDLED_REJECTION_MECHANISM = 'auto.browser.global_handlers.onunhandledrejection';
 const KEYLESS_UNHANDLED_REJECTION_VALUES_BY_TYPE = new Map([
   ['CustomEvent', 'Event `CustomEvent` (type=unhandledrejection) captured as promise rejection'],
@@ -83,6 +84,19 @@ function isOpaqueGlobalError(value: SentryExceptionValue): boolean {
   );
 }
 
+/**
+ * True for the stackless rejection raised when someone clears site data while
+ * Firebase's heartbeat store is writing to IndexedDB (GFC-WEB-14). GFC keeps no
+ * user data of its own in IndexedDB, so there is nothing to recover or fix.
+ */
+function isDeletedDatabaseRejection(value: SentryExceptionValue): boolean {
+  return (
+    DELETED_DATABASE_MESSAGE.test(value.value ?? '') &&
+    hasUnhandledRejectionMechanism(value) &&
+    (value.stacktrace?.frames?.length ?? 0) === 0
+  );
+}
+
 function hasKeylessUnhandledRejectionMessage(value: SentryExceptionValue): boolean {
   return KEYLESS_UNHANDLED_REJECTION_VALUES_BY_TYPE.get(value.type ?? '') === value.value;
 }
@@ -132,7 +146,11 @@ function isNoStackAbortError(value: SentryExceptionValue): boolean {
 
 /** True when any exception value is SDK/browser noise safe to drop unconditionally. */
 function isUnconditionalSdkNoise(values: SentryExceptionValue[]): boolean {
-  return values.some((value) => isOpenLayersCanvasNoise(value) || isNoStackAbortError(value));
+  return values.some((value) =>
+    isOpenLayersCanvasNoise(value) ||
+    isNoStackAbortError(value) ||
+    isDeletedDatabaseRejection(value)
+  );
 }
 
 /** True when an exception value matches known request-lifecycle browser noise. */
@@ -160,6 +178,23 @@ function isApplicationStackFrame(frame: { filename?: string }): boolean {
 function hasApplicationStackFrame(values: SentryExceptionValue[]): boolean {
   return values.some((value) =>
     (value.stacktrace?.frames ?? []).some(isApplicationStackFrame)
+  );
+}
+
+/**
+ * True for the stand-in frame the SDK's onerror handler adds when the browser
+ * reports no stack: the page URL at line 0 with no function name.
+ */
+function isPlaceholderFrame(frame: { function?: string; lineno?: number }): boolean {
+  return !frame.lineno && (!frame.function || frame.function === '?');
+}
+
+/** True when an application frame points at real code rather than the SDK stand-in. */
+function hasLocatedApplicationStackFrame(values: SentryExceptionValue[]): boolean {
+  return values.some((value) =>
+    (value.stacktrace?.frames ?? []).some(
+      (frame) => !isPlaceholderFrame(frame) && isApplicationStackFrame(frame)
+    )
   );
 }
 
@@ -198,7 +233,7 @@ function isKnownBrowserNoise(event: Sentry.Event): boolean {
   // frame nor breadcrumbs that could explain what was happening. Redux's initial
   // store action is not useful context for an otherwise stackless browser error.
   if (values.some(isOpaqueGlobalError)) {
-    return !(hasApplicationStackFrame(values) || hasActionableBreadcrumbs(event));
+    return !(hasLocatedApplicationStackFrame(values) || hasActionableBreadcrumbs(event));
   }
 
   if (isKeylessUnhandledRejectionNoise(event)) {
