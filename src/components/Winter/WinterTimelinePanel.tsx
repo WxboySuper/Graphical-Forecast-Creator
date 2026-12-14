@@ -40,11 +40,9 @@ export const WinterTimelinePanel: React.FC<Props> = ({ entries, windows, onAdd, 
         {entries.length === 0 ? (
           <p className="winter-empty-note">No timeline entries yet. Add the first one below.</p>
         ) : (
-          <div className="winter-timeline__list" role="list" aria-label="Storm timeline entries">
-            {entries.map((entry) => (
-              <TimelineEntryItem key={entry.id} entry={entry} windows={windows} onSelectWindow={onSelectWindow} />
-            ))}
-          </div>
+          entries.map((entry) => (
+            <TimelineEntryItem key={entry.id} entry={entry} windows={windows} onSelectWindow={onSelectWindow} />
+          ))
         )}
 
       <form className="winter-timeline__form" onSubmit={handleSubmit}>
