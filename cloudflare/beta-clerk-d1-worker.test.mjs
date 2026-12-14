@@ -1160,6 +1160,21 @@ test('Stripe invoice events resolve owners from top-level invoice metadata', asy
   assert.equal(JSON.parse(db.entitlements.get('user_invoice')).lastStripeEventId, 'evt_invoice_top_metadata');
 });
 
+test('Stripe invoice.paid for a live owner whose subscription is gone writes the inactive fallback', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_sub_gone', type: 'invoice.paid', created: 1400,
+    data: { object: { id: 'in_sub_gone', customer: 'cus_invoice', subscription: 'sub_deleted', payment_intent: 'pi_gone_sub' } },
+  }), () => Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 }));
+  assert.equal(response.status, 200, await response.clone().text());
+  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
+  assert.equal(entitlement.billingStatus, 'inactive');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_invoice_sub_gone');
+});
+
 test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts', async () => {
   const env = { ...createEnv(), SENTRY_BROWSER_DSN: 'https://public-key@o123.ingest.eu.sentry.io/456' };
   const originalFetch = globalThis.fetch;

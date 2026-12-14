@@ -968,15 +968,28 @@ async function findDeletedBillingEvidence(db, { customerId, clerkId, legacyUid }
   return Boolean(await findDeletedBillingByAccountIds(db, clerkId, legacyUid));
 }
 
-/** True when Clerk reports the account no longer exists. Transient Clerk failures throw so the delivery stays retryable. */
+/**
+ * True when Clerk reports the account no longer exists. Transient failures
+ * (network, 429, 5xx) throw so the delivery stays retryable. Other errors
+ * log and return false, so a Clerk misconfiguration cannot block the D1
+ * owner path; tombstone and queue evidence was already checked before this.
+ */
 async function isClerkUserDeleted(clerkId, env) {
   if (!clerkId || !env.CLERK_SECRET_KEY) return false;
-  const clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
-    headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
-  });
+  let clerkUser;
+  try {
+    clerkUser = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+      headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
+    });
+  } catch {
+    throw new Error('Clerk user lookup is temporarily unavailable.');
+  }
   if (clerkUser.status === 404) return true;
   if (clerkUser.status === 429 || clerkUser.status >= 500) throw new Error('Clerk user lookup is temporarily unavailable.');
-  if (!clerkUser.ok) throw new Error('Clerk user lookup failed.');
+  if (!clerkUser.ok) {
+    console.warn('[beta-worker] Clerk user lookup returned a non-transient error', clerkUser.status);
+    return false;
+  }
   return false;
 }
 
@@ -1049,7 +1062,12 @@ async function processStripeInvoiceEvent(event, object, env) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
     return null;
   }
-  if (identity.owner) return null;
+  if (identity.owner) {
+    // Subscription is gone at Stripe. Write the inactive fallback instead of
+    // acking with stale premium state preserved.
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
+    return null;
+  }
   console.warn('[beta-worker] Stripe invoice event has no known or deleted billing account; returning 503 for retry');
   return json({ received: false, error: 'Billing account is not known yet.' }, 503);
 }
