@@ -18,6 +18,7 @@ import '../ForecastWorkspace/SevereWorkspaceShell.css';
 import '../Mesoscale/Mesoscale.css';
 import '../Map/StatusOverlay.css';
 import { Button } from '../ui/button';
+import { MesoscaleMap } from '../Mesoscale/MesoscaleMap';
 import { WinterDiscussionEditor } from './WinterDiscussionEditor';
 import { WinterMapPane } from './WinterMapPane';
 import { WinterTimelinePanel } from './WinterTimelinePanel';
@@ -499,6 +500,10 @@ export const WinterWorkspace: React.FC = () => {
         >
           <div className="winter-maps">
             {displayWindows.length === 0 ? (
+              <>
+              <div className="winter-map-pane" aria-hidden="true">
+                <MesoscaleMap layers={[]} domainBounds={[-125, 24, -66, 50]} />
+              </div>
               <div className="winter-map-empty" role="status">
                 <h2>Start your first winter forecast</h2>
                 <p>No windows, layers, or polygons yet. Nothing here is preset for you, and nothing locks until you draw.</p>
@@ -512,6 +517,7 @@ export const WinterWorkspace: React.FC = () => {
                   <Button type="button" size="sm" variant="outline" onClick={handleLoadExample}>Load example storm</Button>
                 </div>
               </div>
+              </>
             ) : displayWindows.map((win) => (
               <WinterMapPane
                 key={win.id}

@@ -66,7 +66,7 @@ const DrawPanel: React.FC<WinterToolbarProps> = (props) => {
   return (
     <div className="tabbed-integrated-toolbar__row winter-toolbar__row">
       <div className="winter-toolbar__sections">
-        <ToolbarSection label="Drawing with" hint="Window, layer, category">
+        <ToolbarSection label="Drawing with" hint="Pickers">
           <div className="winter-field-row">
             <span className="winter-field">
               <label htmlFor="winter-draw-window">Time window</label>

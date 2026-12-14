@@ -65,11 +65,10 @@
 
 .winter-map-pane__label {
   position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 12px;
+  left: 12px;
   z-index: 6;
-  max-width: 92%;
+  max-width: 44%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,11 +90,11 @@
 
 .winter-map-hint {
   position: absolute;
-  left: 244px;
-  bottom: 12px;
+  left: 14px;
+  top: 58px;
   z-index: 5;
   margin: 0;
-  max-width: min(440px, calc(100% - 270px));
+  max-width: min(320px, calc(100% - 28px));
   padding: 8px 12px;
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -158,6 +157,7 @@
 }
 
 .winter-swatch {
+  display: inline-block;
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -239,12 +239,23 @@
 }
 
 .winter-toolbar__section {
+  --tabbed-toolbar-section-label-width: 8.5rem;
   display: flex;
   align-items: stretch;
   gap: 10px;
   padding-right: 14px;
   border-right: 1px solid var(--border-color);
   min-width: 0;
+}
+
+.winter-toolbar .tabbed-integrated-toolbar__section-label,
+.winter-toolbar .tabbed-integrated-toolbar__section-hint {
+  display: block;
+}
+
+.winter-toolbar .tabbed-integrated-toolbar__section-hint {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 
 .winter-toolbar__section:last-child {
@@ -758,6 +769,19 @@
 @media (max-width: 640px) {
   .winter-autosave {
     display: none;
+  }
+
+  .winter-maps {
+    flex-direction: column;
+  }
+
+  .winter-map-pane + .winter-map-pane {
+    border-left: 0;
+    border-top: 2px solid var(--bg-primary);
+  }
+
+  .winter-map-pane__label {
+    max-width: 62%;
   }
 
   .winter-map-legend {

@@ -4,6 +4,7 @@
  * Winter state and autosaves with the rest of the prototype.
  */
 import React, { useRef } from 'react';
+import '../DiscussionEditor/DIYDiscussionEditor.css';
 import './WinterDiscussionEditor.css';
 
 interface Props {
