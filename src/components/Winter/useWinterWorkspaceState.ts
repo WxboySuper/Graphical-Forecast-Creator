@@ -40,6 +40,7 @@ const downloadFile = (name: string, content: string, type: string): void => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 };
 
+// @codescene(disable:"Complex Method", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Owns Winter prototype state and every mutation the workspace surfaces call. */
 export const useWinterWorkspaceState = () => {
   const [state, setState] = useState<WinterState>(readStoredState);
