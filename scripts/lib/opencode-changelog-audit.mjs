@@ -54,6 +54,7 @@ const validateManualBaselineRef = (baselineRef, targetRef) => {
   }
 };
 
+/** Resolve the supplied baseline and require it to be an ancestor of the audited head. */
 const resolveAndValidateManualBaseline = ({ baselineRef, headSha, resolveCommit, isAncestor }) => {
   const baselineSha = resolveCommit(baselineRef);
   if (typeof baselineSha !== 'string' || !COMMIT_SHA_PATTERN.test(baselineSha)) {
@@ -88,10 +89,12 @@ const parseAuditJson = (raw) => {
   try { return JSON.parse(raw); } catch { throw new Error('Changelog audit result must be JSON.'); }
 };
 
+/** Reject missing or unsupported status values from the changelog audit model. */
 const validateAuditResult = (result) => {
   if (!result || !['current', 'update', 'inconclusive'].includes(result.status)) throw new Error('Changelog audit status is invalid.');
 };
 
+/** Convert a validated update into the canonical changelog update representation. */
 const parseAuditUpdate = (result) => {
   const validated = parseOpenCodeChangelogResult(JSON.stringify({
     status: 'complete',
