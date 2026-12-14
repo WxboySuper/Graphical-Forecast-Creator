@@ -1,0 +1,36 @@
+e2e/auto-tstm.spec.ts
+  s_366b58df4544a9::t_7d8ded3d5679ff 21-25
+  s_366b58df4544a9::t_ead5c4533df72d 57,59
+  s_366b58df4544a9::t_1cd12b68e51905 64
+src/utils/tstmGeneration.test.ts
+  s_366b58df4544a9::t_50a7d58ef9a8f2 133
+  s_366b58df4544a9::t_323beee364f211 40
+  s_366b58df4544a9::t_1cc9d6fda7e2dd 48
+  s_366b58df4544a9::t_d2c55bb84049f5 126
+src/config/autoTstmDisable.ts
+  s_366b58df4544a9::t_497ee457de3949 2-10,15
+src/hooks/__tests__/useAutoTstm.test.tsx
+  s_366b58df4544a9::t_5bb9de4d5e3d09 11
+src/pages/ForecastPage.test.tsx
+  s_366b58df4544a9::t_5618884bc1484e 515,518-519
+src/components/AutoTstm/AutoTstmPanel.tsx
+  s_366b58df4544a9::t_5dfa04aea41115 37
+src/utils/tstmGeneration.ts
+  s_366b58df4544a9::t_365a32ae6887fc 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "16d10d82b7be650c96594baa29c6a0a923544b11",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
