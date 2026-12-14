@@ -22,6 +22,7 @@ export const MAP_HEIGHT = Math.round((LAT_MAX - LAT_MIN) * SCALE);
 const FRONT_TILT = MAP_HEIGHT * 0.2;
 const EXCLUDED_IDS = new Set(['02', '15']);
 
+/** Projects a coarse centre onto the map frame (equirectangular, scaled for the US mid-latitude). */
 export const projectPoint = ({ lat, lon }: Coordinate): { x: number; y: number } => ({
   x: (lon - LON_MIN) * COS_MID * SCALE,
   y: (LAT_MAX - lat) * SCALE,
@@ -30,13 +31,14 @@ export const projectPoint = ({ lat, lon }: Coordinate): { x: number; y: number }
 type Ring = number[][];
 type StateFeature = { id: string; geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown } };
 
-const ringToPath = (ring: Ring): string =>
-  ring
-    .map(([lon, lat], index) => {
-      const { x, y } = projectPoint({ lat, lon });
-      return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(' ') + ' Z';
+/** Converts one GeoJSON ring to an SVG subpath. */
+const ringToPath = (ring: Ring): string => {
+  const segments = ring.map(([lon, lat], index) => {
+    const { x, y } = projectPoint({ lat, lon });
+    return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  });
+  return `${segments.join(' ')} Z`;
+};
 
 /** Converts one GeoJSON state feature to an SVG path string. */
 export const featureToPath = (feature: StateFeature): string => {
@@ -82,8 +84,10 @@ type Props = {
   lastIndex: number;
 };
 
+/** Formats points as an SVG polygon points list. */
 const polygonPoints = (points: Array<[number, number]>): string => points.map(([x, y]) => `${x},${y}`).join(' ');
 
+/** The SHIFT map: state outlines, the sweeping front and the focus trail. */
 const UsStatesMap = ({ data, position, lastIndex }: Props) => {
   const [paths, setPaths] = useState<string[] | null>(null);
   const [status, setStatus] = useState<MapStatus>('loading');
@@ -161,13 +165,13 @@ const UsStatesMap = ({ data, position, lastIndex }: Props) => {
         {paths ? (
           <>
             <g clipPath="url(#yiy-clip-ahead)" className="yiy-states-ahead">
-              {paths.map((d, index) => (
-                <path key={index} d={d} />
+              {paths.map((d) => (
+                <path key={d} d={d} />
               ))}
             </g>
             <g clipPath="url(#yiy-clip-behind)" className="yiy-states-behind">
-              {paths.map((d, index) => (
-                <path key={index} d={d} />
+              {paths.map((d) => (
+                <path key={d} d={d} />
               ))}
             </g>
           </>
@@ -210,7 +214,7 @@ const UsStatesMap = ({ data, position, lastIndex }: Props) => {
           const isCurrent = current !== null && index === current.index;
           return (
             <circle
-              key={index}
+              key={`${x}-${y}`}
               className={isCurrent ? 'yiy-dot yiy-dot-current' : 'yiy-dot'}
               cx={x}
               cy={y}

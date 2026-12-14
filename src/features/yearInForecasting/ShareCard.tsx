@@ -5,7 +5,7 @@
  * as unlabelled points.
  */
 import { forwardRef } from 'react';
-import { HAZARD_LABEL, MONTH_SHORT, convectiveForecastCount, isSmallSample, shareOf, topHazard } from './yearStats';
+import { HAZARD_LABEL, MONTH_NAMES, MONTH_SHORT, convectiveForecastCount, isSmallSample, shareOf, topHazard } from './yearStats';
 import type { ForecasterTitle } from './yearStats';
 import type { Coordinate, HazardKey, YearData } from './yearData';
 
@@ -40,6 +40,21 @@ export const trailPoints = (points: Coordinate[]): Array<{ x: number; y: number 
     x: (p.lon - minLon) * Math.cos((37 * Math.PI) / 180) * scale + 20,
     y: (maxLat - p.lat) * scale + 20,
   }));
+};
+
+/** One headline number on the card. */
+const Stat = ({ value, label }: { value: number | string; label: string }) => (
+  <div className="yiy-card-stat">
+    <span className="yiy-card-stat-value">{value}</span>
+    <span className="yiy-card-stat-label">{label}</span>
+  </div>
+);
+
+/** Formats an ISO date as "May 19" without relying on the viewer's time zone. */
+export const formatShortDate = (iso: string): string => {
+  const [, month, day] = iso.split('-').map(Number);
+  const name = MONTH_SHORT[(month ?? 1) - 1] ?? '';
+  return `${name} ${day ?? ''}`.trim();
 };
 
 type Props = {
@@ -109,7 +124,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
 
       <div className="yiy-card-months" aria-label="Forecasts by month">
         {months.map((count, index) => (
-          <div key={index} className="yiy-card-month">
+          <div key={MONTH_NAMES[index]} className="yiy-card-month">
             <span className="yiy-card-month-bar" style={{ height: Math.max(6, (count / maxMonth) * (isStory ? 110 : 60)) }} />
             <span className="yiy-card-month-label">{MONTH_SHORT[index].charAt(0)}</span>
           </div>
@@ -120,7 +135,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
         <svg className="yiy-card-trail" viewBox="0 0 900 380" width={900} height={380} aria-hidden="true">
           <polyline points={path.map((p) => `${p.x + 20},${p.y + 20}`).join(' ')} />
           {path.map((p, index) => (
-            <circle key={index} cx={p.x + 20} cy={p.y + 20} r={index === path.length - 1 ? 12 : 7} />
+            <circle key={`${p.x}-${p.y}`} cx={p.x + 20} cy={p.y + 20} r={index === path.length - 1 ? 12 : 7} />
           ))}
         </svg>
       ) : null}
@@ -140,18 +155,6 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
 
 ShareCard.displayName = 'ShareCard';
 
-const Stat = ({ value, label }: { value: number | string; label: string }) => (
-  <div className="yiy-card-stat">
-    <span className="yiy-card-stat-value">{value}</span>
-    <span className="yiy-card-stat-label">{label}</span>
-  </div>
-);
 
-/** Formats an ISO date as "May 19" without relying on the viewer's time zone. */
-export const formatShortDate = (iso: string): string => {
-  const [, month, day] = iso.split('-').map(Number);
-  const name = MONTH_SHORT[(month ?? 1) - 1] ?? '';
-  return `${name} ${day ?? ''}`.trim();
-};
 
 export default ShareCard;

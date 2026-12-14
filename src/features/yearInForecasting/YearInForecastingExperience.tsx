@@ -41,6 +41,7 @@ const WHEEL_THRESHOLD = 24;
 const WHEEL_LOCK_MS = 700;
 const SWIPE_THRESHOLD = 40;
 
+/** The recap deck: navigation, URL controls (voice, sample, review) and the scene list. */
 const YearInForecastingExperience = () => {
   const [params, setParams] = useSearchParams();
   const voiceParam = params.get('voice');
@@ -92,6 +93,7 @@ const YearInForecastingExperience = () => {
   );
 
   // Keyboard: arrows and page keys move scenes. A focused range input keeps its own arrow keys.
+  /** Arrow keys and page keys move scenes. */
   useEffect(() => {
     if (review) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -108,6 +110,7 @@ const YearInForecastingExperience = () => {
   }, [review, step]);
 
   // Wheel: a scroll moves one scene, and page scroll resumes at the first and last scene.
+  /** Wheel moves one scene; page scroll resumes at the first and last scene. */
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || review) return undefined;
@@ -123,10 +126,12 @@ const YearInForecastingExperience = () => {
     return () => stage.removeEventListener('wheel', onWheel);
   }, [review, step]);
 
+  /** Records where a touch began, for swipe detection. */
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     touchStartRef.current = event.touches[0]?.clientY ?? null;
   };
 
+  /** A swipe of at least the threshold moves one scene. */
   const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
     const start = touchStartRef.current;
     const end = event.changedTouches[0]?.clientY;
@@ -136,6 +141,7 @@ const YearInForecastingExperience = () => {
     if (Math.abs(delta) >= SWIPE_THRESHOLD) step(delta > 0 ? 1 : -1);
   };
 
+  /** A tap on the stage, outside any control, moves to the next scene. */
   const onStageClick = (event: MouseEvent<HTMLDivElement>) => {
     if (review) return;
     const target = event.target as Element;
