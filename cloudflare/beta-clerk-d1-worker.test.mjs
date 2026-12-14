@@ -220,7 +220,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
 test('snapshot migration preserves cycles and products beyond new-account quotas in bounded batches', async () => {
   const db = new D1Mock();
   const env = createEnv(db, {
-    email: 'test@example.com',
+    uid: 'firebase_old_uid', email: 'test@example.com',
     cloudCycles: Array.from({ length: 105 }, (_, index) => ({ id: `cycle-${index}`, label: `Cycle ${index}`, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} })),
     customProducts: Array.from({ length: 20 }, (_, index) => ({ id: `legacy-${index}`, data: { id: `product-${index}`, version: 1 } })),
   });
@@ -326,6 +326,22 @@ test('snapshot migration refuses a snapshot whose uid fields disagree', async ()
   });
 });
 
+test('snapshot migration refuses a snapshot with no top-level uid', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userEntitlement: { uid: 'firebase_nested_only', premiumActive: true },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.entitlements.has('user_beta_test'), false);
+  });
+});
+
 test('snapshot migration refuses a legacy uid already linked to another Clerk account', async () => {
   const db = new D1Mock();
   db.users.set('other_clerk_user', {
@@ -350,7 +366,7 @@ test('snapshot migration refuses a legacy uid already linked to another Clerk ac
 
 test('snapshot migration rejects cycle fields that fail the API schema', async () => {
   const env = createEnv(new D1Mock(), {
-    userProfile: { email: 'test@example.com' }, userSettings: {},
+    uid: 'firebase_bad_uid', userProfile: { email: 'test@example.com' }, userSettings: {},
     cloudCycles: [{ id: 'cycle-bad-label', label: { text: 'bad' }, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
     workflowAwareness: [], customProducts: [],
   });
@@ -361,7 +377,7 @@ test('snapshot migration rejects cycle fields that fail the API schema', async (
   });
 
   const invalidIdEnv = createEnv(new D1Mock(), {
-    userProfile: { email: 'test@example.com' }, userSettings: {},
+    uid: 'firebase_bad_uid', userProfile: { email: 'test@example.com' }, userSettings: {},
     cloudCycles: [{ id: 'invalid/cycle', label: 'Morning', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
     workflowAwareness: [], customProducts: [],
   });

@@ -414,38 +414,51 @@ function validateSnapshotIdentity(snapshot, email) {
   assertSnapshotUidsAgree(snapshot);
 }
 
+/** Requires at least one stored email, and every stored email to match the verified Clerk email. */
 function assertSnapshotEmailsMatch(snapshot, email) {
   const expected = normalizeEmail(email);
   const candidates = [snapshot.email, snapshot.userProfile?.email]
     .filter((value) => value !== undefined && value !== null);
   if (candidates.length === 0) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string' || normalizeEmail(candidate) !== expected) {
-      throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
-    }
-  }
+  for (const candidate of candidates) assertEmailCandidateMatches(candidate, expected);
 }
 
+function assertEmailCandidateMatches(candidate, expected) {
+  if (typeof candidate !== 'string') throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+  if (normalizeEmail(candidate) !== expected) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+}
+
+/** Requires a top-level uid, and every other stored uid to equal it. */
 function assertSnapshotUidsAgree(snapshot) {
-  const candidates = [
-    snapshot.uid,
+  if (!isNonEmptyString(snapshot.uid)) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+  for (const uid of nestedSnapshotUids(snapshot)) assertUidMatchesSnapshot(uid, snapshot.uid);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function nestedSnapshotUids(snapshot) {
+  return [
     isObject(snapshot.userEntitlement) ? snapshot.userEntitlement.uid : undefined,
     isObject(snapshot.userMetrics) ? snapshot.userMetrics.uid : undefined,
-  ].filter((value) => value !== undefined && value !== null);
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string' || !candidate || candidate !== candidates[0]) {
-      throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
-    }
-  }
+  ];
 }
 
+function assertUidMatchesSnapshot(uid, expectedUid) {
+  if (uid === undefined || uid === null) return;
+  if (uid !== expectedUid) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+}
+
+/** Refuses a snapshot whose legacy uid already belongs to a different Clerk account. */
 async function assertSnapshotLegacyUidAvailable(db, user, snapshot) {
   const legacyUid = typeof snapshot?.uid === 'string' ? snapshot.uid : null;
   if (!legacyUid) return;
   const owner = await db.prepare('SELECT clerk_id FROM users WHERE legacy_uid = ?').bind(legacyUid).first();
-  if (owner && owner.clerk_id !== user.clerkId) throw new Error('EMAIL_ALREADY_LINKED');
+  if (owner && owner.clerk_id !== user.clerkId) throw new Error('LEGACY_UID_ALREADY_LINKED');
 }
 
+/** Inserts the Clerk user in `migrating` or `no_match` state. Returns changes 0 when a concurrent row won the insert. */
 async function insertMigratingUser(db, user, snapshot, now) {
   return db.prepare(`INSERT INTO users (clerk_id, email, legacy_uid, email_verified, display_name, beta_access,
     migration_status, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)
@@ -455,9 +468,19 @@ async function insertMigratingUser(db, user, snapshot, now) {
 }
 
 async function updateMigratingUser(db, user, snapshot, now) {
-  await db.prepare(`UPDATE users SET migration_status = ?, legacy_uid = COALESCE(legacy_uid, ?),
-    beta_access = CASE WHEN ? = 1 THEN 1 ELSE beta_access END, updated_at = ? WHERE clerk_id = ?`)
-    .bind(snapshot ? 'migrating' : 'no_match', snapshot?.uid || null, snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId).run();
+  try {
+    await db.prepare(`UPDATE users SET migration_status = ?, legacy_uid = COALESCE(legacy_uid, ?),
+      beta_access = CASE WHEN ? = 1 THEN 1 ELSE beta_access END, updated_at = ? WHERE clerk_id = ?`)
+      .bind(snapshot ? 'migrating' : 'no_match', snapshot?.uid || null, snapshot?.userProfile?.betaAccess === true ? 1 : 0, now, user.clerkId).run();
+  } catch (error) {
+    if (isLegacyUidUniqueViolation(error)) throw new Error('LEGACY_UID_ALREADY_LINKED');
+    throw error;
+  }
+}
+
+function isLegacyUidUniqueViolation(error) {
+  const message = String(error?.message || '');
+  return /UNIQUE constraint failed:\s*users\.legacy_uid\b/i.test(message);
 }
 
 async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
@@ -465,6 +488,7 @@ async function insertOrUpdateMigratingUser(db, user, snapshot, now) {
   if (result.meta.changes) return;
   const racedUser = await findClerkUser(db, user.clerkId);
   if (!racedUser) {
+    await assertSnapshotLegacyUidAvailable(db, user, snapshot);
     await assertEmailAvailable(db, user);
     throw new Error('EMAIL_ALREADY_LINKED');
   }

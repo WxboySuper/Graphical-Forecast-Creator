@@ -1032,10 +1032,15 @@ function snapshotQuotaError(error) {
   return quotaExceeded ? json({ error: 'Your saved beta data exceeds the automatic migration limits. The Firestore snapshot is retained; contact support before retrying migration.' }, 409) : null;
 }
 
+/** Maps a snapshot identity refusal to a 409 that says nothing was imported. */
 function snapshotIdentityError(error) {
-  return error?.message === 'SNAPSHOT_IDENTITY_MISMATCH'
-    ? json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409)
-    : null;
+  if (error?.message === 'SNAPSHOT_IDENTITY_MISMATCH') {
+    return json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'LEGACY_UID_ALREADY_LINKED') {
+    return json({ error: 'The saved beta data for this email is already linked to another account, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  return null;
 }
 
 function snapshotDataError(error) {
