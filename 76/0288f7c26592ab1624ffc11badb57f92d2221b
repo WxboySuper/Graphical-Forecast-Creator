@@ -1,0 +1,19 @@
+THIRD_PARTY_NOTICES.md
+  s_4663ee878e9088::t_04c4beb8620c42 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "760288f7c26592ab1624ffc11badb57f92d2221b",
+  "prompts": {},
+  "sessions": {
+    "s_4663ee878e9088": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271ff-5394-7342-a4b8-fe3d865c83ab",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
