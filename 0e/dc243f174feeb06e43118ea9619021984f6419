@@ -1,0 +1,26 @@
+src/components/Winter/WinterMap.tsx
+  s_a0d8d901b41f71::t_370831174f855a 1,49-54,56-57,61-62,64-65,70,77-179,195,199,204,207,209-210,212,218
+src/components/Winter/WinterWorkspace.tsx
+  s_a0d8d901b41f71::t_0d2a47e12ba2d0 1,101-118
+  s_a0d8d901b41f71::t_9b51582accd6ec 74-100,119-120
+  s_a0d8d901b41f71::t_682ac0461d8ed8 24,26,28,30,32-43,45-48,50,60,67
+  s_a0d8d901b41f71::t_29724fd8f8485a 121,155,159,161,178,182,187,193,200-211,213-217,219,224,230,237,239,253,261,267
+  s_a0d8d901b41f71::t_4baaae5b9e3604 353
+  s_a0d8d901b41f71::t_8f314d414a8a0d 273-337
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0edc243f174feeb06e43118ea9619021984f6419",
+  "prompts": {},
+  "sessions": {
+    "s_a0d8d901b41f71": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2763f-66c9-71b0-bc27-07c403a328ac",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
