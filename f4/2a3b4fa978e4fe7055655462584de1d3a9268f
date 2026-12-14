@@ -1,0 +1,19 @@
+src/pages/home/useHomePageLogic.test.tsx
+  s_770cac498a4d2c::t_3f0a2d031a6656 218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f42a3b4fa978e4fe7055655462584de1d3a9268f",
+  "prompts": {},
+  "sessions": {
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
