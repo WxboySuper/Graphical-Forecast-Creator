@@ -1,0 +1,20 @@
+server/weather/generate_tstm.py
+  s_366b58df4544a9::t_e1d5850407a61b 369
+  s_366b58df4544a9::t_97d9f79dcb5a7a 316-336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "844d2391670830055062ff2186464a10645f5085",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
