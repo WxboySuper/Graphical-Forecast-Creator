@@ -880,7 +880,7 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
 }
 
 /** Routes invoice events to the invoice handler and all other events to subscription handling. */
-async function processStripeEvent(event, object, env) {
+function processStripeEvent(event, object, env) {
   if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
     return processStripeInvoiceEvent(event, object, env);
   }
@@ -937,13 +937,13 @@ function firstMetadataString(sources, key) {
 }
 
 /** Finds a deleted-account tombstone by Stripe customer ID, the billing identity a new account cannot reuse. */
-async function findDeletedBillingByCustomer(db, customerId) {
+function findDeletedBillingByCustomer(db, customerId) {
   return db.prepare('SELECT stripe_customer_id, clerk_id, legacy_uid FROM deleted_account_billing WHERE stripe_customer_id = ? LIMIT 1')
     .bind(customerId).first();
 }
 
 /** Finds a deleted-account tombstone by Clerk ID or legacy uid. Used only when an invoice carries no customer ID. */
-async function findDeletedBillingByAccountIds(db, clerkId, legacyUid) {
+function findDeletedBillingByAccountIds(db, clerkId, legacyUid) {
   const conditions = [];
   const params = [];
   if (clerkId) { conditions.push('clerk_id = ?'); params.push(clerkId); }
