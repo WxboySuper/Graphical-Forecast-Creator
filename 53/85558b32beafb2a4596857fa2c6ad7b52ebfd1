@@ -1,0 +1,31 @@
+src/components/Winter/WinterCompareGrid.tsx
+  s_ea10eaa5efb644::t_7b7abfe2022ef7 18,51,69-70,73
+  s_ea10eaa5efb644::t_36e415576e6652 1-17,19-50,52-68,71-72,74-150
+src/components/Winter/WinterMap.tsx
+  s_ea10eaa5efb644::t_10294d036cede7 382-392,394-401
+  s_ea10eaa5efb644::t_195e0d10e41f2d 1-100,102-338,340-381,393,402-505
+  s_ea10eaa5efb644::t_d6e1af1de086e1 101
+  s_ea10eaa5efb644::t_cffe89cd8a4bbb 339
+src/components/Winter/winterSampleData.ts
+  s_ea10eaa5efb644::t_40021fbe427b9b 1-331
+src/components/Winter/winterPersistence.ts
+  s_ea10eaa5efb644::t_159e7f87b99c8f 1-60
+src/components/Winter/winterTypes.ts
+  s_ea10eaa5efb644::t_84b59d216cdb7d 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5385558b32beafb2a4596857fa2c6ad7b52ebfd1",
+  "prompts": {},
+  "sessions": {
+    "s_ea10eaa5efb644": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "10cb9730-1b11-4221-8c51-d82aeefc0be9",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
