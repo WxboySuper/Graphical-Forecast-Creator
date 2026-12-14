@@ -1,0 +1,19 @@
+e2e/discussion-exit-flush.spec.ts
+  s_26770bd0cd1757::t_b52fd1b79dc2d9 30,33-34,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d10a59d5500be5ea7be1cab3f81fdceddecf1ec",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
