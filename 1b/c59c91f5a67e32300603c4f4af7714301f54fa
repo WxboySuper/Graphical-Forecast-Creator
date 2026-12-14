@@ -1,0 +1,19 @@
+scripts/lib/opencode-changelog-audit.test.mjs
+  s_5ff3fe175c0bc6::t_f9f4a1045ab1e1 33-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1bc59c91f5a67e32300603c4f4af7714301f54fa",
+  "prompts": {},
+  "sessions": {
+    "s_5ff3fe175c0bc6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271ff-6af4-7710-b9a3-29a128c1dabb",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
