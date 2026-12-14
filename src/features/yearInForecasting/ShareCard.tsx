@@ -4,7 +4,7 @@
  * page. The two plates and the fault seam carry over from the scenes.
  */
 import React, { useEffect } from 'react';
-import type { YearInForecastingData } from './fixture';
+import { MONTH_LABELS, type YearInForecastingData } from './fixture';
 
 export type CardFormat = 'story' | 'post';
 
@@ -173,6 +173,18 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
     });
   });
 
+  if (!data.hazardMix) {
+    const activeMonths = data.forecastsByMonth
+      .map((count, index) => (count > 0 ? MONTH_LABELS[index] : null))
+      .filter(Boolean)
+      .join(' · ');
+    if (activeMonths) {
+      ctx.font = `600 ${30 * u}px ui-monospace, monospace`;
+      ctx.fillStyle = 'rgba(165, 243, 252, 0.85)';
+      paintText(`Forecasts in ${activeMonths}`, margin, statsY + 210 * u);
+    }
+  }
+
   if (data.hazardMix) {
     const barY = H * anchors.bar;
     const barHeight = 36 * u;
@@ -209,7 +221,7 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
 
   // Sparse cards have no hazard bar or best-day chip, so the footer moves
   // up instead of leaving a blank band under the stats.
-  const footerY = data.hazardMix || data.bestGradedDay ? anchors.footer : anchors.stats + 0.24;
+  const footerY = data.hazardMix || data.bestGradedDay ? anchors.footer : anchors.stats + 0.3;
   ctx.fillStyle = '#ffffff';
   ctx.font = `850 ${58 * u}px system-ui, sans-serif`;
   paintText('gfcweather.com', margin, H * footerY);
