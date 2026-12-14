@@ -1,0 +1,81 @@
+.github/workflows/deploy-staging.yml
+  s_26770bd0cd1757::t_b2f360843f8d4d 51,74-83
+scripts/lib/opencode-changelog-audit.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 33,35,50-52,54
+e2e/autosave-reopen-regression.spec.ts
+  s_26770bd0cd1757::t_b2f360843f8d4d 1-148
+cloudflare/site-worker.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 6,8-10,23-33
+.github/workflows/deploy-main-to-vps.yml
+  s_26770bd0cd1757::t_b2f360843f8d4d 21,81-82,111-115
+scripts/lib/release-notes.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 6,12-14,16
+.github/workflows/release-stable.yml
+  s_26770bd0cd1757::t_b2f360843f8d4d 149-150,153,157-158,162-167,175-180
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 44-47,72
+scripts/check-bundle-budget.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 12-16
+docs/operations/release-workflow.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 89,118
+package.json
+  s_26770bd0cd1757::t_b2f360843f8d4d 3
+scripts/lib/stable-release-tag.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 1-47
+THIRD_PARTY_NOTICES.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 81
+scripts/create-github-release.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 10,154,194
+docs/agents/reference.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 48
+scripts/lib/opencode-changelog-audit.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 2,6,30,33-44,47,57,92,97
+CHANGELOG.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 29,58
+scripts/lib/stable-release-tag.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 1-72
+src/pages/forecastPageController.ts
+  s_26770bd0cd1757::t_b2f360843f8d4d 38,581,591
+scripts/lib/release-notes.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 13-14,25-34,55
+cloudflare/wrangler.production.jsonc
+  s_26770bd0cd1757::t_b2f360843f8d4d 15
+cloudflare/site-worker.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 11-15,70-105
+docs/guide/04-shipping-code.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 30
+docs/agents/release-ops.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 14
+server/package.json
+  s_26770bd0cd1757::t_b2f360843f8d4d 13
+src/hooks/useAutoSave.test.tsx
+  s_26770bd0cd1757::t_b2f360843f8d4d 10,18-19,235-320
+src/hooks/useAutoSave.ts
+  s_26770bd0cd1757::t_b2f360843f8d4d 14-19,22-24,135-145,156-160,425-468,519-564,613-619
+scripts/deploy-production-rollback.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 64,73-74,77-85
+scripts/create-github-release.test.mjs
+  s_26770bd0cd1757::t_b2f360843f8d4d 107-115
+.github/workflows/opencode-changelog-audit.yml
+  s_26770bd0cd1757::t_b2f360843f8d4d 129-130,132-133,148
+docs/operations/opencode-maintenance.md
+  s_26770bd0cd1757::t_b2f360843f8d4d 238-239
+server/package-lock.json
+  s_26770bd0cd1757::t_ab8b03a70c5f71 11,879-881,884,886,908-910,917-919,922,929-931,935-940,947-949,952-953,963-965,968-969,976-978,982-983
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a81c4d38d3306fba3a86c742774e42b67d3022e1",
+  "prompts": {},
+  "sessions": {
+    "s_26770bd0cd1757": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "962dca19-5e5d-4008-9655-480023706f0a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
