@@ -1,0 +1,19 @@
+src/utils/winterPersistence.test.ts
+  s_bdc4bb10e3b634::t_e0948253a89229 98-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "393d406bb85b10ab3a12ec2573020d8c6a598b14",
+  "prompts": {},
+  "sessions": {
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
