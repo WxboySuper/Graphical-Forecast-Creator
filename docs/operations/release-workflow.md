@@ -84,7 +84,7 @@ To promote the next-major line to production:
 1. Click **Prepare Main Stable Promotion**. The default source is `main`, and `auto` reads the package version. The `production-promote` environment gates the workflow once.
 2. Review and merge the generated promotion PR into `main`.
 3. Click **Bootstrap Stable Release Line** to create `stable/X.x` at that exact approved main commit. The workflow opens a `GH_PAT`-authenticated PR that starts `main` at `(X+1).0.0-beta.1`; the promotion PR has already emptied the next-major changelog lane.
-4. Rehearse the stable branch with **Deploy Staging**, using `auto` to select the highest stable branch or choosing a tag or commit. Then, in Actions, open **Release | Stable**, choose **Run workflow**, and select `auto` or a stable line such as `2.x`. The workflow runs the final changelog audit and release checks without an approval gate. If the branch still has a beta package version (for example `2.0.0-beta.16`), the workflow converts it to `2.0.0`. If the current `X.Y.0` tag already exists, it prepares `X.(Y+1).0`. The workflow commits the version and changelog update to the stable branch before creating the release. Use `dry_run` to inspect the decision without pushing or publishing.
+4. There is no staging environment in use, so skip it. In Actions, open **Release | Stable**, choose **Run workflow**, and select `auto` or a stable line such as `2.x`. The workflow runs the final changelog audit and release checks without an approval gate. If the branch still has a beta package version (for example `2.0.0-beta.16`), the workflow converts it to `2.0.0`. If the current `X.Y.0` tag already exists, it prepares `X.(Y+1).0`. The workflow commits the version and changelog update to the stable branch before creating the release. Use `dry_run` to inspect the decision without pushing or publishing.
 
 The stable GitHub Release title and git tag use the concise flat label for new releases (`v2` for package version `2.0.0`, `v2.4` for `2.4.0`). Historical padded tags such as `v2.0.0` and `v2.3.0` remain valid and are never renamed. Package, runtime, and Sentry release versions remain padded SemVer; beta tags also remain padded (`v3.0.0-beta.N`). Release lookup, duplicate detection, previous-tag selection, staging, and production validation accept both historical padded and new short stable tags. GitHub's release event carries the tag itself, so its Discord webhook shows the same short label. The release starts with the curated changelog entry and may include GitHub's generated merged-PR notes. Publishing triggers the production workflow. For a live manifest action, it deploys the VPS API and `gfc-production` Cloudflare Worker frontend, then smoke-checks the production hostname and version marker. The VPS frontend is not deployed by default. After publication, the workflow dispatches the same changelog audit against the selected stable branch, such as `stable/2.x`; any corrective changelog update is proposed through a separate PR.
 
@@ -97,8 +97,8 @@ For an urgent production fix:
 1. Create a `hotfix/*` branch from the current `stable/X.x` line.
 2. Open a reviewed PR into that stable branch.
 3. Add the fix to the current stable-line hotfix changelog lane.
-4. Run **Deploy Staging** with the hotfix commit SHA.
-5. After staging verification, merge the hotfix PR.
+4. Test the hotfix commit. There is no staging environment in use, so skip it.
+5. Merge the hotfix PR.
 6. In Actions, open **Release | Stable**, choose **Run workflow**, and select the stable line. After the final changelog audit succeeds, publication triggers Deploy | Production; its preflight checks and builds run before the `production-promote` approval request.
 
 The hotfix release uses the curated hotfix entry first, followed by the merged-PR traceability notes. Publishing it activates production deployment.
@@ -115,7 +115,7 @@ A fix that only applies to production goes directly to `stable/X.x` as a `hotfix
 
 ## Staging
 
-**Deploy Staging** is a manual rehearsal of stable code before production. Its `auto` ref selects the highest `stable/N.x`; operators can also choose a new short flat stable tag (`v2.4`), a historical padded stable tag (`v2.3.0`), or a commit SHA. Tag inputs must match the padded `package.json` version after normalization. It never runs on ordinary pushes, merges, or release creation.
+**Deploy Staging** is not in use: there is no staging environment behind it.
 
 After the v2 cut, `main` is the v3 beta line. Beta tags use `3.0.0-beta.N`, and the counter restarts at 1 for each new base version. Production deployments accept stable branches or version tags only. The production release-published trigger is unchanged.
 
@@ -142,7 +142,7 @@ The release script resolves the previous tag from the same release history, or a
 | `bootstrap-stable-release.yml` | Create the immutable `stable/X.x` branch from the approved main commit |
 | `release-stable.yml` | Create a stable or hotfix release |
 | `opencode-changelog-audit.yml` | Manually or weekly compare code changes with the Unreleased changelog and open a corrective PR when needed; manual runs can set `baseline_ref` to bound the range |
-| `deploy-staging.yml` | Manually deploy a rehearsal ref |
+| `deploy-staging.yml` | Not in use (no staging) |
 | `deploy-main-to-vps.yml` | Deploy the production Worker frontend and VPS API, or manually deploy a selected stable ref; VPS frontend is an opt-in rollback path |
 | `backport.yml` | Open a stable PR from a labelled merged `main` PR |
 

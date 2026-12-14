@@ -77,7 +77,7 @@ Read [`docs/agents/README.md`](docs/agents/README.md) for the index; load only w
 - **Every PR** declares exactly one `Changelog-Impact: beta|hotfix|none` (CI-enforced). See [`docs/agents/workflow.md`](docs/agents/workflow.md).
 - **Feature flags** fail closed; one registry, `pnpm flags`: [`docs/agents/feature-exposure.md`](docs/agents/feature-exposure.md).
 - **Where code goes**: [`docs/agents/codebase.md`](docs/agents/codebase.md) and the `README.md` in the target folder.
-- **Releases/deploys** are manual and owner-initiated: [`docs/agents/release-ops.md`](docs/agents/release-ops.md).
+- **Releases/deploys**: beta is free to start; ask the owner before a production release. No staging. [`docs/agents/release-ops.md`](docs/agents/release-ops.md).
 - **Validate**: `pnpm run typecheck`, `pnpm run lint`, focused `pnpm test --runInBand <path>`, `pnpm run build`; exercise UI changes in a real browser.
 - **Traps and lookups**: [`docs/agents/ci-and-gotchas.md`](docs/agents/ci-and-gotchas.md), [`docs/agents/reference.md`](docs/agents/reference.md).
 - **Docs**: update the relevant doc in the same PR as the change. Don't add point-in-time plan/investigation/release-note docs; use the issue or PR.

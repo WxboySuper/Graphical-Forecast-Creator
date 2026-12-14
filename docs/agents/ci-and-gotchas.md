@@ -31,6 +31,6 @@ Other automation (OpenCode, Todoist, release): [release-ops](release-ops.md), [o
 - **Bot commits**: changelog drafter and Dependabot automation push to PR branches. `git pull --rebase` before pushing again.
 - **Dependabot entries** in `CHANGELOG.md` sit under a `<!-- dependabot-automation -->` marker; do not hand-edit inside it.
 - **Hostnames**: beta is `beta.gfcweather.com`; some old comments say `beta-gfc.weatherboysuper.com`.
-- **Never run** release, deploy, or secret-touching workflows unless asked; they act on real infrastructure.
+- **Release and deploy workflows** act on real infrastructure. Beta releases and deploys may be started without asking; ask before a production one (see [release operations](release-ops.md)). Never run secret-touching workflows unless asked.
 - **Unused/odd labels and the Leaflet wording** in GitHub label descriptions are stale; the map is OpenLayers (`ol`).
 - Local docs checks: `node --test scripts/build-local-docs.test.mjs` verifies every markdown link/anchor in the corpus. Run it after editing docs.
