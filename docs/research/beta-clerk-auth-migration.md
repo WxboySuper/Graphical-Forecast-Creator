@@ -66,6 +66,8 @@ The workflow smoke check verifies `/api/health` reports `gfc-beta-worker` with D
 
 Stripe subscription events that carry no Clerk or legacy account metadata and match no known Stripe customer return 503 instead of being acknowledged. The event is not marked completed, so Stripe redelivers it and it can apply after the account is provisioned or migrated. Stripe stops retrying after its own retry window, so an event for a customer that never provisions still needs a manual replay from Stripe.
 
+`invoice.paid` and `invoice.payment_failed` refresh the entitlement from the current Stripe subscription, matching the VPS handler. When the subscription no longer exists at Stripe, the Worker retrieves it and treats `resource_missing` as absent. A late paid invoice for a deleted or deleting account is refunded with the idempotency key `account-deletion-invoice-refund:<invoice id>` and the customer is queued for deletion, also matching the VPS. Deletion writes a `deleted_account_billing` tombstone (migration `0004`) holding the Stripe customer ID, Clerk ID, and legacy uid. The tombstone stays after the cleanup queue flushes, so a paid invoice that arrives days later still matches the deleted account. Failed invoices never refund, because no payment was taken. Invoice metadata from the subscription, including the VPS-era `uid`, resolves through the same Clerk ID, legacy uid, and known-customer paths as subscription events. Unknown invoice accounts return 503 and are not refunded or linked by guess.
+
 ## Operational notes and limits
 
 - This repository does not include real Clerk credentials, D1 IDs, R2 contents, or Firebase exports. Those must be provisioned in the beta accounts after v1.8.

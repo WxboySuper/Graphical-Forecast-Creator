@@ -24,8 +24,13 @@ function firstUserLookup(database, sql, params) {
   return firstUserLegacyLookup(database, sql, params);
 }
 
+/** Handles direct user lookups by Clerk ID for the shapes the Worker issues. */
 function firstUserDirectLookup(database, sql, params) {
   if (sql.startsWith('SELECT * FROM users WHERE clerk_id')) return database.users.get(params[0]) || null;
+  if (sql.startsWith('SELECT clerk_id, legacy_uid FROM users WHERE clerk_id')) {
+    const user = database.users.get(params[0]);
+    return user ? { clerk_id: user.clerk_id, legacy_uid: user.legacy_uid ?? null } : null;
+  }
   if (!sql.startsWith('SELECT beta_access FROM users WHERE clerk_id')) return UNHANDLED_QUERY;
   const user = database.users.get(params[0]);
   return user ? { beta_access: user.beta_access } : null;
@@ -47,6 +52,28 @@ function firstUserLegacyLookup(database, sql, params) {
   return user ? { clerk_id: user.clerk_id } : null;
 }
 
+/** Handles deleted-account tombstone lookups by whichever identifier columns the query binds. */
+function firstDeletedBilling(database, sql, params) {
+  if (!sql.startsWith('SELECT stripe_customer_id, clerk_id, legacy_uid FROM deleted_account_billing')) return UNHANDLED_QUERY;
+  const fields = [
+    ['stripe_customer_id = ?', 'stripe_customer_id'],
+    ['clerk_id = ?', 'clerk_id'],
+    ['legacy_uid = ?', 'legacy_uid'],
+  ].filter(([fragment]) => sql.includes(fragment));
+  let index = 0;
+  const predicates = fields.map(([, field]) => ({ field, value: params[index++] }));
+  const row = [...database.deletedBilling.values()].find((entry) =>
+    predicates.some(({ field, value }) => entry[field] === value));
+  return row ? { ...row } : null;
+}
+
+/** Handles the single-customer cleanup queue lookup used by invoice deleted-evidence checks. */
+function firstBillingCleanupQueue(database, sql, params) {
+  if (!sql.startsWith('SELECT stripe_customer_id FROM billing_cleanup_queue WHERE stripe_customer_id')) return UNHANDLED_QUERY;
+  return database.billingCleanupQueue.has(params[0]) ? { stripe_customer_id: params[0] } : null;
+}
+
+/** Handles account JSON-record and entitlement-owner lookups. */
 function firstAccountQuery(database, sql, params) {
   const record = firstAccountRecord(database, sql, params);
   if (record !== UNHANDLED_QUERY) return record;
@@ -230,12 +257,15 @@ class D1Mock {
     this.stripeEvents = new Map();
     this.metricEvents = new Set();
     this.billingCleanupQueue = new Map();
+    this.deletedBilling = new Map();
     this.batchSizes = [];
   }
+  /** Creates a bound statement handle for the given SQL, mirroring the D1 prepare API. */
   prepare(sql) { return new D1Statement(this, sql); }
+  /** Runs statements with snapshot rollback on failure, mirroring D1 batch atomicity for these tests. */
   async batch(statements) {
     this.batchSizes.push(statements.length);
-    const state = Object.fromEntries(['users', 'settings', 'records', 'entitlements', 'metrics', 'cloudCycles', 'workflowAwareness', 'customProducts', 'stripeEvents', 'billingCleanupQueue']
+    const state = Object.fromEntries(['users', 'settings', 'records', 'entitlements', 'metrics', 'cloudCycles', 'workflowAwareness', 'customProducts', 'stripeEvents', 'billingCleanupQueue', 'deletedBilling']
       .map((key) => [key, new Map([...this[key]].map(([id, value]) => [id, structuredClone(value)]))]));
     const metricEvents = new Set(this.metricEvents);
     try {
@@ -248,10 +278,11 @@ class D1Mock {
       throw error;
     }
   }
+  /** Dispatches a first-row query to the mock handlers in order. */
   async first(sql, params) {
-    for (const query of [firstUserQuery, firstAccountQuery, firstRecordQuery]) {
-      const result = query(this, sql, params);
-      if (result !== UNHANDLED_QUERY) return result;
+    for (const query of [firstUserQuery, firstDeletedBilling, firstBillingCleanupQueue, firstAccountQuery, firstRecordQuery]) {
+      const queryResult = query(this, sql, params);
+      if (queryResult !== UNHANDLED_QUERY) return queryResult;
     }
     return null;
   }
@@ -466,9 +497,12 @@ function addProductMetric(events, params) {
   return result();
 }
 
+/** Handles cleanup-queue and deleted-account tombstone writes. */
 function runBillingMutation(db, sql, params) {
   if (sql.startsWith('INSERT OR IGNORE INTO billing_cleanup_queue')) {
     db.billingCleanupQueue.set(params[0], { customer_id: params[0], created_at: params[1], attempts: 0 });
+  } else if (sql.startsWith('INSERT INTO deleted_account_billing') || sql.startsWith('INSERT OR IGNORE INTO deleted_account_billing')) {
+    db.deletedBilling.set(params[0], { stripe_customer_id: params[0], clerk_id: params[1], legacy_uid: params[2], deleted_at: params[3] });
   } else if (sql.startsWith('UPDATE billing_cleanup_queue')) {
     updateCleanupRecord(db.billingCleanupQueue, params);
   } else if (sql.startsWith('DELETE FROM billing_cleanup_queue')) {
