@@ -1,17 +1,56 @@
 /**
- * Winter page tests. The telemetry module is mocked because the shell records
- * a usage event on mount; the page itself only owns the route frame.
+ * Winter page tests. The route renders this page directly, so it must restore
+ * the saved Winter session on mount and write edits back to this device.
+ * The telemetry module is mocked because the shell records a usage event.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import winterReducer, {
+  selectWinterForecast,
+  setWinterDiscussion,
+} from '../store/winterSlice';
+import { createInitialWinterForecast } from '../types/winter';
+import { getWinterAutoSaveKey } from '../hooks/useWinterAutoSave';
+import { saveWinterAutosave } from '../utils/winterPersistence';
 import { WinterPage } from './WinterPage';
 
 jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null }) }));
+
+const makeStore = () => configureStore({ reducer: { winter: winterReducer } });
+const renderPage = (store = makeStore()) => {
+  render(<Provider store={store}><WinterPage /></Provider>);
+  return store;
+};
 
 describe('WinterPage', () => {
-  it('renders the Winter shell inside the page frame', () => {
-    render(<WinterPage />);
+  beforeEach(() => {
+    localStorage.clear();
+    jest.useFakeTimers();
+  });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('restores the saved Winter session when the page opens', () => {
+    saveWinterAutosave({ ...createInitialWinterForecast(), discussion: 'Saved before reload.' }, null);
+    const store = renderPage();
+    expect(selectWinterForecast(store.getState()).discussion).toBe('Saved before reload.');
+  });
+
+  test('renders the Winter shell inside the page frame', () => {
+    renderPage();
     expect(screen.getByTestId('winter-page')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Winter workspace' })).toBeInTheDocument();
+  });
+
+  test('saves Winter edits to this device after the autosave delay', () => {
+    const store = renderPage();
+    act(() => { store.dispatch(setWinterDiscussion('Written on the page.')); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toBeNull();
+    act(() => { jest.advanceTimersByTime(5000); });
+    expect(localStorage.getItem(getWinterAutoSaveKey(null))).toContain('Written on the page.');
   });
 });

@@ -74,7 +74,7 @@ const isClosedRing = (ring: unknown): boolean => {
   return JSON.stringify(ring[0]) === JSON.stringify(ring[ring.length - 1]);
 };
 const countVertices = (rings: unknown[]): number =>
-  rings.reduce((total, ring) => total + (Array.isArray(ring) ? ring.length : 0), 0);
+  rings.reduce<number>((total, ring) => total + (Array.isArray(ring) ? ring.length : 0), 0);
 
 /** Polygon and MultiPolygon only, with closed rings and a shared vertex budget per area. */
 const isWinterGeometry = (value: unknown): boolean => {
@@ -103,7 +103,7 @@ export const isWinterCategory = (value: unknown): value is WinterCategory => {
   if (!isRecord(value) || !hasOnlyKeys(value, CATEGORY_KEYS)) return false;
   if (!isId(value.id) || !isLabel(value.label) || !isHexColor(value.color)) return false;
   if (!isAmount(value.minAmount) || !isAmount(value.maxAmount)) return false;
-  if (value.minAmount !== null && value.maxAmount !== null && value.minAmount > value.maxAmount) return false;
+  if (typeof value.minAmount === 'number' && typeof value.maxAmount === 'number' && value.minAmount > value.maxAmount) return false;
   return true;
 };
 
