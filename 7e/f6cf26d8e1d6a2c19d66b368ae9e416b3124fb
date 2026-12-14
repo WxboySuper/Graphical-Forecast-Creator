@@ -1,0 +1,19 @@
+src/pages/MonitorPage.tsx
+  s_e6485acf90d0e9::t_5a33d96db796d2 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ef6cf26d8e1d6a2c19d66b368ae9e416b3124fb",
+  "prompts": {},
+  "sessions": {
+    "s_e6485acf90d0e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2dfec14b-16bc-4f60-9c54-b544a56a19db",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
