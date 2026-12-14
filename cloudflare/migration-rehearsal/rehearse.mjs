@@ -122,19 +122,19 @@ function syntheticSubscription(intent) {
  */
 export function installExternalStubs(people, { deletedClerkIds = new Set() } = {}) {
   const originalFetch = globalThis.fetch;
-  const byClerkId = new Map(people.filter((person) => person.clerkId).map((person) => [person.clerkId, person]));
-  const bySubscriptionId = new Map();
-  const byCustomerId = new Map();
-  for (const person of people) {
-    if (!person.stripeIntent) continue;
-    bySubscriptionId.set(person.stripeIntent.subscriptionId, person.stripeIntent);
-    byCustomerId.set(person.stripeIntent.customerId, person.stripeIntent);
-  }
+  // Lookups run against the live people array on every call. The rehearsal
+  // passes a fixed array, while the focused test registers people after the
+  // stub is installed in its shared setup.
+  const byClerkId = (clerkId) => people.find((person) => person.clerkId === clerkId);
+  const intentBySubscriptionId = (subscriptionId) => people
+    .find((person) => person.stripeIntent?.subscriptionId === subscriptionId)?.stripeIntent;
+  const intentByCustomerId = (customerId) => people
+    .find((person) => person.stripeIntent?.customerId === customerId)?.stripeIntent;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.startsWith('https://api.clerk.com/v1/users/')) {
       const clerkId = decodeURIComponent(url.slice('https://api.clerk.com/v1/users/'.length).split('?')[0]);
-      const person = byClerkId.get(clerkId);
+      const person = byClerkId(clerkId);
       if (!person || deletedClerkIds.has(clerkId)) {
         return Response.json({ errors: [{ code: 'not_found', message: 'synthetic user not found' }] }, { status: 404 });
       }
@@ -154,7 +154,7 @@ export function installExternalStubs(people, { deletedClerkIds = new Set() } = {
       const rest = url.slice('https://api.stripe.com/v1/subscriptions'.length);
       const byCustomer = rest.startsWith('?customer=');
       const key = decodeURIComponent(byCustomer ? rest.slice('?customer='.length).split('&')[0] : rest.replace(/^\//, '').split('?')[0]);
-      const intent = byCustomer ? byCustomerId.get(key) : bySubscriptionId.get(key);
+      const intent = byCustomer ? intentByCustomerId(key) : intentBySubscriptionId(key);
       if (!intent || intent.status === 'missing') {
         return Response.json(
           { error: { message: 'No such subscription (synthetic rehearsal stub)', code: 'resource_missing' } },
@@ -209,7 +209,7 @@ async function readAllRows(db, table, orderBy) {
   return rows;
 }
 
-async function readAllTables(db) {
+export async function readAllTables(db) {
   const [users, settings, entitlements, metrics, cloudCycles, workflowAwareness, customProducts,
     stripeEvents, productMetricEvents, billingCleanupQueue] = await Promise.all([
     readAllRows(db, 'users', 'clerk_id'),
@@ -250,7 +250,7 @@ function childCounts(rows, clerkId) {
   };
 }
 
-function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement = true } = {}) {
+export function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement = true } = {}) {
   const mismatches = [];
   const clerkId = person.clerkId;
   const userRow = rows.users.get(clerkId);
@@ -321,7 +321,7 @@ function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement = true }
   return { outcome: wrongAccount ? 'migrated-wrong-account' : 'migrated-exact', mismatches, expected, actual };
 }
 
-async function callBootstrap(env, person, privateKey) {
+export async function callBootstrap(env, person, privateKey) {
   const response = await worker.fetch(new Request(`${ORIGIN}/api/me/bootstrap`, {
     headers: { Authorization: `Bearer ${createRehearsalToken(person.clerkId, privateKey)}` },
   }), env);
@@ -331,7 +331,7 @@ async function callBootstrap(env, person, privateKey) {
   return response;
 }
 
-async function postStripeEvent(env, event, { secret = STRIPE_WEBHOOK_SECRET, timestamp } = {}) {
+export async function postStripeEvent(env, event, { secret = STRIPE_WEBHOOK_SECRET, timestamp } = {}) {
   const raw = JSON.stringify(event);
   return worker.fetch(new Request(`${ORIGIN}/api/billing/webhook`, {
     method: 'POST',
@@ -340,7 +340,7 @@ async function postStripeEvent(env, event, { secret = STRIPE_WEBHOOK_SECRET, tim
   }), env);
 }
 
-async function entitlementFor(db, clerkId) {
+export async function entitlementFor(db, clerkId) {
   const row = await db.prepare('SELECT data_json FROM user_entitlements WHERE user_id = ?').bind(clerkId).first();
   return row ? JSON.parse(row.data_json) : null;
 }
