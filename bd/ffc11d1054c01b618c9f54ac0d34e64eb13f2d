@@ -1,0 +1,35 @@
+src/types/README.md
+  s_bdc4bb10e3b634::t_339dd5a56780c7 4-5
+docs/architecture/forecast-workspace-boundaries.md
+  s_bdc4bb10e3b634::t_f1c984532b2960 170-181
+  s_bdc4bb10e3b634::t_89e2969258e674 232-243
+  s_bdc4bb10e3b634::t_23a9500931f3e2 186
+docs/agents/reference.md
+  s_bdc4bb10e3b634::t_2d26c811bc7ae8 56-57
+  s_bdc4bb10e3b634::t_5b2c3b32e41477 52
+  s_366b58df4544a9::t_45a41459b9a617 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bdffc11d1054c01b618c9f54ac0d34e64eb13f2d",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_bdc4bb10e3b634": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89a9bfe1ffeIX6sS7HwZe7qLr",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
