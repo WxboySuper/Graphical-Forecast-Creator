@@ -10,6 +10,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Severe workspace layout at 1440x900:** Matched the navigation bar height to the 64px header offset to remove the 1px page vertical scrollbar, and tightened the Severe bottom toolbar Draw and Layers spacing so controls fit without horizontal scrolling at 1440x900.
+- **Forecast history retention:** GFC keeps about 13 months of grade history and a small on-device record of each saved forecast, so a full year of forecasting is still available for the year-end report. The grade list still shows your latest 25 grades, and Cycle History still shows your latest 50 saved forecasts.
 - **Beta invoice billing events:** Paid and failed invoice events now update premium status on the beta backend, and a late paid invoice for a deleted account is refunded instead of kept.
 - **Beta billing events for unknown customers:** Billing events that arrive before an account is set up are now held for retry instead of being dropped, so premium access is not lost when the account appears later.
 - **Severe map Pan mode help text:** Removed the repeated `Pan mode: drag map to move, scroll to zoom.` prefix from the map toolbar help box so the Pan mode instructions appear once.
