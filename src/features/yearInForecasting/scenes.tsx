@@ -17,6 +17,7 @@ import {
   convectiveForecastCount,
   deriveForecasterTitle,
   focusMovement,
+  furthestFocus,
   roundKm,
   shareOf,
   topHazard,
@@ -130,6 +131,7 @@ export const ShiftScene = ({ data, copy, final }: SceneProps) => {
   const sweep = useSweep(true, final, SWEEP_LAST);
   const monthIndex = Math.round(sweep.position);
   const movement = focusMovement(data, monthIndex);
+  const peak = furthestFocus(data);
   const km = movement ? roundKm(movement.km) : null;
   const direction = movement?.direction ?? null;
   return (
@@ -151,6 +153,9 @@ export const ShiftScene = ({ data, copy, final }: SceneProps) => {
         />
       </div>
       <p className="yiy-body">{copy.shiftLine(km, direction, MONTH_NAMES[monthIndex])}</p>
+      {peak ? (
+        <p className="yiy-body-soft">{copy.shiftPeak(MONTH_NAMES[peak.monthIndex], peak.km, peak.direction)}</p>
+      ) : null}
       <p className="yiy-note">{copy.shiftNote}</p>
     </SceneFrame>
   );

@@ -72,17 +72,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title }, re
       <div className="yiy-card-glow" />
 
       <header className="yiy-card-brand">
-        <img src="/logo512.png" alt="" width={isStory ? 120 : 96} height={isStory ? 120 : 96} />
-        <span className="yiy-card-divider" />
-        <svg className="yiy-card-cloud" viewBox="0 0 120 80" width={isStory ? 150 : 120} height={isStory ? 100 : 80}>
-          <path
-            d="M28 66 h58 a18 18 0 0 0 2 -36 a24 24 0 0 0 -44 -6 a18 18 0 0 0 -16 42 z"
-            fill="none"
-            stroke="#e2e8f0"
-            strokeWidth="6"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <img src="/brand/brand-lockup.png" alt="" className="yiy-card-lockup" style={{ height: isStory ? 132 : 104, width: 'auto' }} />
         <span className="yiy-card-wordmark">Graphical Forecast Creator</span>
       </header>
 

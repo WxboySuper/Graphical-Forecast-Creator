@@ -96,7 +96,7 @@ const YearInForecastingExperience = () => {
     if (review) return undefined;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && target.closest('input[type="range"], textarea, select')) return;
+      if (target instanceof Element && target.closest('input[type="range"], textarea, select')) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       let direction: 1 | -1 | 0 = 0;
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'PageDown') direction = 1;
@@ -180,7 +180,7 @@ const YearInForecastingExperience = () => {
     <div className={`yiy-root${review ? ' is-review' : ''}`} data-voice={voice} data-sample={dataKey}>
       <header className="yiy-topbar">
         <div className="yiy-brand">
-          <img src="/logo512.png" alt="" width={28} height={28} />
+          <img src="/brand/brand-lockup.png" alt="" className="yiy-brand-lockup" style={{ height: 26, width: 'auto' }} />
           <span>Year in Forecasting</span>
         </div>
         <div className="yiy-controls">

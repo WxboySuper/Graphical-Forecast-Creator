@@ -25,6 +25,7 @@ export type Copy = {
   seasonLine: (inSeason: number, total: number, percent: number | null) => string;
   shiftKicker: string;
   shiftLine: (km: number | null, direction: string | null, monthName: string) => string;
+  shiftPeak: (monthName: string, km: number, direction: string) => string;
   shiftNote: string;
   shiftSweepLabel: string;
   hazardKicker: string;
@@ -73,6 +74,8 @@ const DISCUSSION: Copy = {
     km === null || direction === null
       ? `Through ${monthName}, your focus has not moved from its January position.`
       : `Through ${monthName}, your focus sits about ${km.toLocaleString('en-US')} km ${direction} of its January position.`,
+  shiftPeak: (monthName, km, direction) =>
+    `Furthest point of the year: ${monthName}, about ${km.toLocaleString('en-US')} km ${direction} of January.`,
   shiftNote: 'Each point is the coarse centre of that month’s forecast areas. Not a polygon.',
   shiftSweepLabel: 'Month of the year',
   hazardKicker: 'Hazard mix',
@@ -122,6 +125,8 @@ const PLAYFUL: Copy = {
     km === null || direction === null
       ? `Through ${monthName}, your focus has stayed right where it started.`
       : `Through ${monthName}, your focus wandered about ${km.toLocaleString('en-US')} km ${direction} from January.`,
+  shiftPeak: (monthName, km, direction) =>
+    `Your farthest wander: ${monthName}, about ${km.toLocaleString('en-US')} km ${direction} from January.`,
   shiftNote: 'Dots are rough centres of each month’s areas. Not the exact shapes.',
   shiftSweepLabel: 'Slide through the year',
   hazardKicker: 'The hazard lineup',

@@ -29,7 +29,7 @@
   box-sizing: border-box;
 }
 
-.yiy-topbar {
+.yiy-root .yiy-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -39,7 +39,7 @@
   margin: 0 auto;
 }
 
-.yiy-brand {
+.yiy-root .yiy-brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -48,14 +48,14 @@
   color: var(--yiy-ink);
 }
 
-.yiy-controls {
+.yiy-root .yiy-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
 
-.yiy-seg {
+.yiy-root .yiy-seg {
   display: inline-flex;
   padding: 0.2rem;
   border: 1px solid var(--yiy-line);
@@ -63,7 +63,7 @@
   background: var(--yiy-cloud);
 }
 
-.yiy-seg button {
+.yiy-root .yiy-seg button {
   border: 0;
   background: transparent;
   color: var(--yiy-ink-soft);
@@ -75,13 +75,13 @@
   min-height: 2.25rem;
 }
 
-.yiy-seg button[aria-pressed='true'] {
+.yiy-root .yiy-seg button[aria-pressed='true'] {
   background: var(--yiy-ink);
   color: var(--yiy-cloud);
 }
 
 .yiy-button,
-.yiy-button-quiet {
+.yiy-root .yiy-button-quiet {
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -91,24 +91,24 @@
   cursor: pointer;
 }
 
-.yiy-button {
+.yiy-root .yiy-button {
   border: 1px solid var(--yiy-ink);
   background: var(--yiy-ink);
   color: var(--yiy-cloud);
 }
 
-.yiy-button:disabled {
+.yiy-root .yiy-button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-.yiy-button-quiet {
+.yiy-root .yiy-button-quiet {
   border: 1px solid var(--yiy-line);
   background: var(--yiy-cloud);
   color: var(--yiy-ink);
 }
 
-.yiy-button-quiet[aria-pressed='true'] {
+.yiy-root .yiy-button-quiet[aria-pressed='true'] {
   border-color: var(--yiy-ink);
 }
 
@@ -116,12 +116,12 @@
 .yiy-button-quiet:focus-visible,
 .yiy-seg button:focus-visible,
 .yiy-chip:focus-visible,
-.yiy-dots button:focus-visible {
+.yiy-root .yiy-dots button:focus-visible {
   outline: 3px solid var(--yiy-amber);
   outline-offset: 2px;
 }
 
-.yiy-data-note {
+.yiy-root .yiy-data-note {
   max-width: 72rem;
   margin: 0.75rem auto 0;
   font-size: 0.875rem;
@@ -130,7 +130,7 @@
 
 /* ---- Deck ---- */
 
-.yiy-stage {
+.yiy-root .yiy-stage {
   max-width: 72rem;
   margin: 1rem auto 0;
   min-height: min(38rem, calc(100dvh - 15rem));
@@ -139,7 +139,7 @@
   justify-content: center;
 }
 
-.yiy-scene {
+.yiy-root .yiy-scene {
   background: var(--yiy-cloud);
   border: 1px solid var(--yiy-line);
   border-radius: 1.75rem;
@@ -148,11 +148,11 @@
   animation: yiy-rise 520ms ease-out both;
 }
 
-.yiy-review-block + .yiy-review-block {
+.yiy-root .yiy-review-block + .yiy-review-block {
   margin-top: 1.5rem;
 }
 
-.is-review .yiy-stage {
+.yiy-root.is-review .yiy-stage {
   min-height: 0;
 }
 
@@ -167,7 +167,7 @@
   }
 }
 
-.yiy-kicker {
+.yiy-root .yiy-kicker {
   margin: 0 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -176,7 +176,7 @@
   color: var(--yiy-storm);
 }
 
-.yiy-body {
+.yiy-root .yiy-body {
   font-size: 1.125rem;
   line-height: 1.55;
   margin: 1.25rem 0 0;
@@ -186,7 +186,7 @@
 }
 
 .yiy-body-soft,
-.yiy-lede-soft {
+.yiy-root .yiy-lede-soft {
   font-size: 1.0625rem;
   line-height: 1.5;
   color: var(--yiy-ink-soft);
@@ -194,7 +194,7 @@
   min-height: 1.5em;
 }
 
-.yiy-note {
+.yiy-root .yiy-note {
   font-size: 0.9375rem;
   line-height: 1.5;
   color: var(--yiy-storm);
@@ -202,12 +202,12 @@
   min-height: 1.4em;
 }
 
-.yiy-tease {
+.yiy-root .yiy-tease {
   color: var(--yiy-storm);
   letter-spacing: 0.1em;
 }
 
-.yiy-landed {
+.yiy-root .yiy-landed {
   animation: yiy-land 480ms ease-out both;
 }
 
@@ -224,7 +224,7 @@
 
 /* ---- Cover ---- */
 
-.yiy-cover-word {
+.yiy-root .yiy-cover-word {
   margin: 0.25rem 0 0;
   display: flex;
   font-size: clamp(5rem, 22vw, 12.5rem);
@@ -235,24 +235,24 @@
   user-select: none;
 }
 
-.yiy-cover-half {
+.yiy-root .yiy-cover-half {
   display: inline-block;
   transition: transform 1100ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-.yiy-cover-half:last-child {
+.yiy-root .yiy-cover-half:last-child {
   transform: translateX(0);
 }
 
-.yiy-cover-word.is-split .yiy-cover-half:first-child {
+.yiy-root .yiy-cover-word.is-split .yiy-cover-half:first-child {
   transform: translateX(-0.06em);
 }
 
-.yiy-cover-word.is-split .yiy-cover-half:last-child {
+.yiy-root .yiy-cover-word.is-split .yiy-cover-half:last-child {
   transform: translateX(0.06em);
 }
 
-.yiy-lede {
+.yiy-root .yiy-lede {
   font-size: clamp(1.25rem, 2.4vw, 1.75rem);
   font-weight: 650;
   line-height: 1.3;
@@ -262,20 +262,20 @@
 
 /* ---- Numbers ---- */
 
-.yiy-big-pair {
+.yiy-root .yiy-big-pair {
   display: flex;
   flex-wrap: wrap;
   gap: 2.5rem;
   align-items: flex-end;
 }
 
-.yiy-big {
+.yiy-root .yiy-big {
   display: flex;
   flex-direction: column;
 }
 
 .yiy-big-value,
-.yiy-season-value {
+.yiy-root .yiy-season-value {
   font-size: clamp(4rem, 13vw, 8.5rem);
   font-weight: 800;
   line-height: 1;
@@ -283,17 +283,17 @@
   letter-spacing: -0.02em;
 }
 
-.yiy-big-label {
+.yiy-root .yiy-big-label {
   font-size: 1.125rem;
   color: var(--yiy-ink-soft);
   margin-top: 0.25rem;
 }
 
-.yiy-season-value {
+.yiy-root .yiy-season-value {
   font-size: clamp(3.5rem, 10vw, 6.5rem);
 }
 
-.yiy-season-of {
+.yiy-root .yiy-season-of {
   font-size: 0.4em;
   color: var(--yiy-storm);
   font-weight: 600;
@@ -301,7 +301,7 @@
 
 /* ---- Months ---- */
 
-.yiy-bars {
+.yiy-root .yiy-bars {
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, 1fr);
@@ -313,7 +313,7 @@
   border-bottom: 1px solid var(--yiy-line);
 }
 
-.yiy-band {
+.yiy-root .yiy-band {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -323,7 +323,7 @@
   pointer-events: none;
 }
 
-.yiy-band-label {
+.yiy-root .yiy-band-label {
   position: absolute;
   top: -1.9rem;
   left: 0.25rem;
@@ -333,7 +333,7 @@
   font-weight: 600;
 }
 
-.yiy-bar-col {
+.yiy-root .yiy-bar-col {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -341,7 +341,7 @@
   min-width: 0;
 }
 
-.yiy-bar-track {
+.yiy-root .yiy-bar-track {
   position: relative;
   flex: 1;
   width: 100%;
@@ -351,7 +351,7 @@
   justify-content: center;
 }
 
-.yiy-bar {
+.yiy-root .yiy-bar {
   display: block;
   width: 100%;
   max-width: 2.5rem;
@@ -361,7 +361,7 @@
   min-height: 0;
 }
 
-.yiy-bar-count {
+.yiy-root .yiy-bar-count {
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -369,7 +369,7 @@
   min-height: 1.2em;
 }
 
-.yiy-bar-month {
+.yiy-root .yiy-bar-month {
   font-size: 0.8125rem;
   color: var(--yiy-storm);
   margin-top: 0.4rem;
@@ -377,7 +377,7 @@
 
 /* ---- Season meter ---- */
 
-.yiy-meter {
+.yiy-root .yiy-meter {
   height: 1rem;
   border-radius: 999px;
   background: var(--yiy-ahead);
@@ -386,7 +386,7 @@
   margin-top: 1.5rem;
 }
 
-.yiy-meter-fill {
+.yiy-root .yiy-meter-fill {
   display: block;
   height: 100%;
   background: var(--yiy-ink);
@@ -395,7 +395,7 @@
 
 /* ---- Shift (map) ---- */
 
-.yiy-map {
+.yiy-root .yiy-map {
   margin-top: 1.25rem;
   border-radius: 1.25rem;
   border: 1px solid var(--yiy-line);
@@ -403,13 +403,13 @@
   padding: 0.75rem;
 }
 
-.yiy-map-svg {
+.yiy-root .yiy-map-svg {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.yiy-map-fallback {
+.yiy-root .yiy-map-fallback {
   margin: 0;
   padding: 2rem 1rem;
   text-align: center;
@@ -417,11 +417,11 @@
   font-size: 0.9375rem;
 }
 
-.yiy-map-svg[hidden] {
+.yiy-root .yiy-map-svg[hidden] {
   display: none;
 }
 
-.yiy-states-behind path {
+.yiy-root .yiy-states-behind path {
   fill: var(--yiy-lit);
   stroke: #8fa3bd;
   stroke-width: 0.8;
@@ -429,26 +429,26 @@
   transition: fill 400ms ease;
 }
 
-.yiy-states-ahead path {
+.yiy-root .yiy-states-ahead path {
   fill: var(--yiy-ahead);
   stroke: #c3cdd9;
   stroke-width: 0.8;
   stroke-linejoin: round;
 }
 
-.yiy-front {
+.yiy-root .yiy-front {
   stroke: var(--yiy-ink);
   stroke-width: 3.5;
   stroke-linecap: round;
 }
 
-.yiy-front-shadow {
+.yiy-root .yiy-front-shadow {
   stroke: rgb(15 27 45 / 0.12);
   stroke-width: 26;
   stroke-linecap: round;
 }
 
-.yiy-trail {
+.yiy-root .yiy-trail {
   fill: none;
   stroke: var(--yiy-ink);
   stroke-width: 2.5;
@@ -457,19 +457,19 @@
   stroke-linejoin: round;
 }
 
-.yiy-dot {
+.yiy-root .yiy-dot {
   fill: var(--yiy-cloud);
   stroke: var(--yiy-ink);
   stroke-width: 2.5;
 }
 
-.yiy-dot-current {
+.yiy-root .yiy-dot-current {
   fill: var(--yiy-ink);
   stroke: var(--yiy-cloud);
   stroke-width: 3;
 }
 
-.yiy-anchor circle {
+.yiy-root .yiy-anchor circle {
   fill: none;
   stroke: var(--yiy-storm);
   stroke-width: 2;
@@ -477,7 +477,7 @@
 }
 
 .yiy-anchor text,
-.yiy-current-label {
+.yiy-root .yiy-current-label {
   font-size: 15px;
   font-weight: 700;
   fill: var(--yiy-ink);
@@ -486,25 +486,25 @@
   stroke-width: 4px;
 }
 
-.yiy-elastic {
+.yiy-root .yiy-elastic {
   stroke: var(--yiy-storm);
   stroke-width: 2;
   stroke-dasharray: 6 6;
 }
 
-.yiy-sweep {
+.yiy-root .yiy-sweep {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 1rem;
 }
 
-.yiy-sweep-label {
+.yiy-root .yiy-sweep-label {
   font-size: 0.9375rem;
   color: var(--yiy-ink-soft);
 }
 
-.yiy-sweep input[type='range'] {
+.yiy-root .yiy-sweep input[type='range'] {
   width: 100%;
   accent-color: var(--yiy-ink);
   min-height: 2rem;
@@ -512,21 +512,21 @@
 
 /* ---- Guess and mix ---- */
 
-.yiy-prompt {
+.yiy-root .yiy-prompt {
   font-size: clamp(1.25rem, 2.4vw, 1.625rem);
   font-weight: 700;
   line-height: 1.3;
   margin: 0;
 }
 
-.yiy-guess {
+.yiy-root .yiy-guess {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 1.25rem;
 }
 
-.yiy-chip {
+.yiy-root .yiy-chip {
   font: inherit;
   font-size: 1rem;
   font-weight: 700;
@@ -539,31 +539,31 @@
   cursor: pointer;
 }
 
-.yiy-chip.is-picked {
+.yiy-root .yiy-chip.is-picked {
   background: var(--yiy-ink);
   color: var(--yiy-cloud);
 }
 
-.yiy-mix {
+.yiy-root .yiy-mix {
   margin-top: 1.5rem;
   display: grid;
   gap: 0.75rem;
   max-width: 40rem;
 }
 
-.yiy-mix-row {
+.yiy-root .yiy-mix-row {
   display: grid;
   grid-template-columns: 5.5rem 1fr 3.5rem;
   align-items: center;
   gap: 0.75rem;
 }
 
-.yiy-mix-label {
+.yiy-root .yiy-mix-label {
   font-weight: 700;
   font-size: 1rem;
 }
 
-.yiy-mix-track {
+.yiy-root .yiy-mix-track {
   height: 1.25rem;
   border-radius: 999px;
   background: var(--yiy-ahead);
@@ -571,25 +571,25 @@
   border: 1px solid var(--yiy-line);
 }
 
-.yiy-mix-fill {
+.yiy-root .yiy-mix-fill {
   display: block;
   height: 100%;
   transition: width 900ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-.yiy-mix-hail {
+.yiy-root .yiy-mix-hail {
   background: var(--yiy-hail);
 }
 
-.yiy-mix-wind {
+.yiy-root .yiy-mix-wind {
   background: var(--yiy-wind);
 }
 
-.yiy-mix-tornado {
+.yiy-root .yiy-mix-tornado {
   background: var(--yiy-tornado);
 }
 
-.yiy-mix-value {
+.yiy-root .yiy-mix-value {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -597,7 +597,7 @@
 
 /* ---- Grades ---- */
 
-.yiy-grade-chip {
+.yiy-root .yiy-grade-chip {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -608,13 +608,13 @@
   min-width: 10rem;
 }
 
-.yiy-grade-letter {
+.yiy-root .yiy-grade-letter {
   font-size: clamp(3.5rem, 9vw, 5rem);
   font-weight: 800;
   line-height: 1;
 }
 
-.yiy-grade-meta {
+.yiy-root .yiy-grade-meta {
   font-size: 0.9375rem;
   margin-top: 0.5rem;
   opacity: 0.9;
@@ -622,7 +622,7 @@
 
 /* ---- Title ---- */
 
-.yiy-title-card {
+.yiy-root .yiy-title-card {
   margin-top: 0.5rem;
   padding: clamp(1.5rem, 4vw, 2.5rem);
   border-radius: 1.5rem;
@@ -630,7 +630,7 @@
   color: var(--yiy-cloud);
 }
 
-.yiy-title-name {
+.yiy-root .yiy-title-name {
   margin: 0;
   font-size: clamp(2.5rem, 8vw, 5rem);
   font-weight: 850;
@@ -638,23 +638,23 @@
   color: var(--yiy-cloud);
 }
 
-.yiy-title-tag {
+.yiy-root .yiy-title-tag {
   margin: 0.75rem 0 0;
   font-size: 1.125rem;
   color: #cbd6e6;
 }
 
-.yiy-rules {
+.yiy-root .yiy-rules {
   margin-top: 1.5rem;
 }
 
-.yiy-rules-heading {
+.yiy-root .yiy-rules-heading {
   margin: 0 0 0.5rem;
   font-size: 1rem;
   font-weight: 700;
 }
 
-.yiy-rules ol {
+.yiy-root .yiy-rules ol {
   margin: 0;
   padding-left: 1.25rem;
   font-size: 1rem;
@@ -663,7 +663,7 @@
 
 /* ---- Share previews ---- */
 
-.yiy-previews {
+.yiy-root .yiy-previews {
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
@@ -671,7 +671,7 @@
   align-items: flex-start;
 }
 
-.yiy-preview {
+.yiy-root .yiy-preview {
   position: relative;
   width: calc(1080px * var(--card-scale, 0.22));
   flex: 0 0 auto;
@@ -680,21 +680,21 @@
   box-shadow: 0 16px 36px -18px rgb(15 27 45 / 0.5);
 }
 
-.yiy-preview-story {
+.yiy-root .yiy-preview-story {
   height: calc(1920px * var(--card-scale, 0.22));
 }
 
-.yiy-preview-post {
+.yiy-root .yiy-preview-post {
   height: calc(1350px * var(--card-scale, 0.22));
 }
 
-.yiy-preview-inner {
+.yiy-root .yiy-preview-inner {
   width: 1080px;
   transform: scale(var(--card-scale, 0.22));
   transform-origin: top left;
 }
 
-.yiy-export-row {
+.yiy-root .yiy-export-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -702,7 +702,7 @@
 }
 
 /* Export copies sit off-screen at full size; html2canvas reads them directly. */
-.yiy-export-stage {
+.yiy-root .yiy-export-stage {
   position: fixed;
   left: -20000px;
   top: 0;
@@ -712,7 +712,7 @@
 
 /* ---- Share card (1080 px design size; never scaled inside the export) ---- */
 
-.yiy-card {
+.yiy-root .yiy-card {
   position: relative;
   overflow: hidden;
   background: #0b1626;
@@ -723,11 +723,11 @@
   padding: 96px 88px;
 }
 
-.yiy-card-post {
+.yiy-root .yiy-card-post {
   padding: 72px 80px;
 }
 
-.yiy-card-glow {
+.yiy-root .yiy-card-glow {
   position: absolute;
   inset: 0;
   background:
@@ -737,24 +737,24 @@
   pointer-events: none;
 }
 
-.yiy-card > * {
+.yiy-root .yiy-card > * {
   position: relative;
 }
 
-.yiy-card-brand {
+.yiy-root .yiy-card-brand {
   display: flex;
   align-items: center;
   gap: 28px;
 }
 
-.yiy-card-divider {
+.yiy-root .yiy-card-divider {
   width: 4px;
   height: 84px;
   background: #e2e8f0;
   border-radius: 2px;
 }
 
-.yiy-card-wordmark {
+.yiy-root .yiy-card-wordmark {
   font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -763,7 +763,7 @@
   line-height: 1.2;
 }
 
-.yiy-card-kicker {
+.yiy-root .yiy-card-kicker {
   margin: 110px 0 0;
   font-size: 40px;
   font-weight: 700;
@@ -772,11 +772,11 @@
   color: #7dd3fc;
 }
 
-.yiy-card-post .yiy-card-kicker {
+.yiy-root .yiy-card-post .yiy-card-kicker {
   margin-top: 64px;
 }
 
-.yiy-card-shift {
+.yiy-root .yiy-card-shift {
   margin: 12px 0 0;
   font-size: 330px;
   font-weight: 900;
@@ -785,87 +785,87 @@
   color: #f8fafc;
 }
 
-.yiy-card-post .yiy-card-shift {
+.yiy-root .yiy-card-post .yiy-card-shift {
   font-size: 250px;
 }
 
-.yiy-card-title {
+.yiy-root .yiy-card-title {
   margin-top: 40px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.yiy-card-title-name {
+.yiy-root .yiy-card-title-name {
   font-size: 96px;
   font-weight: 850;
   line-height: 1.05;
 }
 
-.yiy-card-post .yiy-card-title-name {
+.yiy-root .yiy-card-post .yiy-card-title-name {
   font-size: 80px;
 }
 
-.yiy-card-title-tag {
+.yiy-root .yiy-card-title-tag {
   font-size: 40px;
   color: #cbd6e6;
 }
 
-.yiy-card-stats {
+.yiy-root .yiy-card-stats {
   margin-top: 56px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 36px 48px;
 }
 
-.yiy-card-stat {
+.yiy-root .yiy-card-stat {
   display: flex;
   flex-direction: column;
   border-top: 2px solid rgb(203 214 230 / 0.35);
   padding-top: 18px;
 }
 
-.yiy-card-stat-value {
+.yiy-root .yiy-card-stat-value {
   font-size: 96px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.yiy-card-stat-label {
+.yiy-root .yiy-card-stat-label {
   margin-top: 12px;
   font-size: 32px;
   color: #cbd6e6;
 }
 
-.yiy-card-hazards {
+.yiy-root .yiy-card-hazards {
   margin-top: 56px;
   display: flex;
   gap: 8px;
   height: 84px;
 }
 
-.yiy-card-hazard {
+.yiy-root .yiy-card-hazard {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   min-width: 0;
 }
 
-.yiy-card-hazard-bar {
+.yiy-root .yiy-card-hazard-bar {
   display: block;
   height: 36px;
   border-radius: 10px;
 }
 
-.yiy-card-hazard-label {
+.yiy-root .yiy-card-hazard-label {
   margin-top: 10px;
   font-size: 30px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.yiy-card-months {
+.yiy-root .yiy-card-months {
   margin-top: 56px;
   height: 180px;
   display: grid;
@@ -874,7 +874,7 @@
   align-items: end;
 }
 
-.yiy-card-month {
+.yiy-root .yiy-card-month {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -882,7 +882,7 @@
   align-items: center;
 }
 
-.yiy-card-month-bar {
+.yiy-root .yiy-card-month-bar {
   display: block;
   width: 100%;
   background: #e2e8f0;
@@ -890,19 +890,19 @@
   min-height: 6px;
 }
 
-.yiy-card-month-label {
+.yiy-root .yiy-card-month-label {
   margin-top: 10px;
   font-size: 26px;
   color: #94a3b8;
 }
 
-.yiy-card-trail {
+.yiy-root .yiy-card-trail {
   margin-top: 40px;
   align-self: center;
   overflow: visible;
 }
 
-.yiy-card-trail polyline {
+.yiy-root .yiy-card-trail polyline {
   fill: none;
   stroke: #7dd3fc;
   stroke-width: 5;
@@ -910,24 +910,24 @@
   stroke-linecap: round;
 }
 
-.yiy-card-trail circle {
+.yiy-root .yiy-card-trail circle {
   fill: #f8fafc;
 }
 
-.yiy-card-best {
+.yiy-root .yiy-card-best {
   margin: 40px 0 0;
   font-size: 36px;
   font-weight: 700;
   color: #f8fafc;
 }
 
-.yiy-card-note {
+.yiy-root .yiy-card-note {
   margin: 20px 0 0;
   font-size: 30px;
   color: #cbd6e6;
 }
 
-.yiy-card-footer {
+.yiy-root .yiy-card-footer {
   margin-top: auto;
   padding-top: 40px;
   font-size: 40px;
@@ -938,7 +938,7 @@
 
 /* ---- Deck navigation ---- */
 
-.yiy-deck-nav {
+.yiy-root .yiy-deck-nav {
   max-width: 72rem;
   margin: 1.25rem auto 0;
   display: flex;
@@ -948,7 +948,7 @@
   gap: 0.75rem 1rem;
 }
 
-.yiy-dots {
+.yiy-root .yiy-dots {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -958,7 +958,7 @@
   justify-content: center;
 }
 
-.yiy-dots button {
+.yiy-root .yiy-dots button {
   width: 0.875rem;
   height: 0.875rem;
   min-width: 0.875rem;
@@ -969,11 +969,11 @@
   cursor: pointer;
 }
 
-.yiy-dots button[aria-current='step'] {
+.yiy-root .yiy-dots button[aria-current='step'] {
   background: var(--yiy-ink);
 }
 
-.yiy-deck-end {
+.yiy-root .yiy-deck-end {
   font-weight: 700;
   color: var(--yiy-storm);
 }
@@ -981,24 +981,24 @@
 /* ---- Small screens (390 px) ---- */
 
 @media (max-width: 640px) {
-  .yiy-scene {
+  .yiy-root .yiy-scene {
     border-radius: 1.25rem;
   }
 
-  .yiy-bar-month {
+  .yiy-root .yiy-bar-month {
     font-size: 0.6875rem;
   }
 
-  .yiy-band-label {
+  .yiy-root .yiy-band-label {
     font-size: 0.6875rem;
     top: -1.5rem;
   }
 
-  .yiy-mix-row {
+  .yiy-root .yiy-mix-row {
     grid-template-columns: 4.25rem 1fr 3rem;
   }
 
-  .yiy-previews {
+  .yiy-root .yiy-previews {
     gap: 1rem;
   }
 }
@@ -1012,4 +1012,23 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Buttons: the app's dark-mode rules out-rank class selectors, so the feature sets its colours with !important. */
+.yiy-root button.yiy-button { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
+.yiy-root button.yiy-button-quiet { background-color: var(--yiy-cloud) !important; color: var(--yiy-ink) !important; }
+.yiy-root .yiy-seg button { background-color: transparent !important; color: var(--yiy-ink-soft) !important; }
+.yiy-root .yiy-seg button[aria-pressed='true'] { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
+.yiy-root button.yiy-chip { background-color: var(--yiy-cloud) !important; color: var(--yiy-ink) !important; }
+.yiy-root button.yiy-chip.is-picked { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
+.yiy-root .yiy-dots button { background-color: transparent !important; }
+.yiy-root .yiy-dots button[aria-current='step'] { background-color: var(--yiy-ink) !important; }
+
+.yiy-root .yiy-brand-lockup {
+  width: auto;
+}
+
+.yiy-root .yiy-card-lockup {
+  width: auto;
+  flex: 0 0 auto;
 }

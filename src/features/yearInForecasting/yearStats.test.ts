@@ -5,6 +5,7 @@ import {
   deriveForecasterTitle,
   distanceKm,
   focusMovement,
+  furthestFocus,
   roundKm,
   sceneAvailability,
   shareOf,
@@ -99,5 +100,17 @@ describe('geometry helpers', () => {
   it('returns a compass direction, or null for the same point', () => {
     expect(compassFrom({ lat: 30, lon: -90 }, { lat: 30, lon: -90 })).toBeNull();
     expect(compassFrom({ lat: 30, lon: -90 }, { lat: 40, lon: -90 })).toBe('north');
+  });
+});
+
+describe('furthestFocus', () => {
+  it('finds July as the farthest dense centre from January', () => {
+    const peak = furthestFocus(DENSE_YEAR);
+    expect(peak?.monthIndex).toBe(6);
+    expect(peak?.direction).toBe('north-west');
+  });
+
+  it('returns null when there is no centre', () => {
+    expect(furthestFocus({ ...DENSE_YEAR, focusByMonth: DENSE_YEAR.focusByMonth.map(() => null) })).toBeNull();
   });
 });

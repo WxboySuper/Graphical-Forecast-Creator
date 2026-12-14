@@ -166,3 +166,17 @@ export const focusMovement = (
   if (!start || !current) return null;
   return { km: distanceKm(start, current), direction: compassFrom(start, current) };
 };
+
+/** The month whose focus centre sits farthest from the first centre of the year, or null if fewer than two centres exist. */
+export const furthestFocus = (data: YearData): { monthIndex: number; km: number; direction: string } | null => {
+  const start = data.focusByMonth.find((point): point is Coordinate => point !== null);
+  if (!start) return null;
+  let best: { monthIndex: number; km: number; direction: string } | null = null;
+  data.focusByMonth.forEach((point, monthIndex) => {
+    if (!point) return;
+    const km = distanceKm(start, point);
+    const direction = compassFrom(start, point);
+    if (direction && (!best || km > best.km)) best = { monthIndex, km: roundKm(km), direction };
+  });
+  return best;
+};
