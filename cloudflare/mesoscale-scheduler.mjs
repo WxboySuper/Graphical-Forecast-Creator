@@ -27,7 +27,7 @@ export const JOBS = {
   '23 3,9,15,21 * * *': [
     {
       workflow: 'release-beta.yml',
-      inputs: { confirmation: 'RELEASE-BETA', dry_run: 'false', deploy_api: 'true', only_if_changed: 'true' },
+      inputs: { dry_run: 'false', only_if_changed: 'true' },
     },
   ],
 };
