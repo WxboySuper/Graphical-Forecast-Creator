@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { evaluateStableReleaseReadiness } from './lib/stable-release-readiness.mjs';
 
@@ -13,7 +13,6 @@ if (!repository || !line || !stagingRunId) throw new Error('GITHUB_REPOSITORY, S
 const ghApi = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }));
 const run = ghApi(`repos/${repository}/actions/runs/${encodeURIComponent(stagingRunId)}`);
 const repo = ghApi(`repos/${repository}`);
-const stableRef = ghApi(`repos/${repository}/git/ref/heads/${line}`);
 const evidence = JSON.parse(readFileSync(evidencePath, 'utf8'));
 
 const blockers = [];
@@ -27,9 +26,10 @@ for (let page = 1; ; page += 1) {
 }
 
 run.default_branch = repo.default_branch;
+const stableSha = process.env.STABLE_SHA;
 const result = evaluateStableReleaseReadiness({
   line,
-  stableSha: stableRef.object?.sha,
+  stableSha,
   evidence,
   run,
   blockers,
@@ -44,3 +44,5 @@ if (!result.ready) {
 console.log(`Release candidate is ready: ${line}@${evidence.source_sha} (${evidence.package_version}).`);
 console.log(`Verified staging run: ${stagingRunId}; test and deployed smoke evidence passed.`);
 console.log('No open issues labeled P0 or Status: Blocked were found. This check is read-only and does not publish a release.');
+if (!process.env.GITHUB_OUTPUT) throw new Error('GITHUB_OUTPUT is required to report the validated candidate SHA.');
+appendFileSync(process.env.GITHUB_OUTPUT, `candidate_sha=${stableSha}\n`);

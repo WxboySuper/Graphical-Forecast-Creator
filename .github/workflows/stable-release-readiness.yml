@@ -41,7 +41,7 @@ jobs:
       contents: read
       issues: read
     outputs:
-      candidate_sha: ${{ steps.candidate.outputs.sha }}
+      candidate_sha: ${{ steps.verified.outputs.candidate_sha }}
     env:
       STABLE_LINE: ${{ inputs.line }}
       STAGING_RUN_ID: ${{ inputs.staging_run_id }}
@@ -75,6 +75,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Require exact tested candidate and no known blockers
+        id: verified
         env:
           STABLE_SHA: ${{ steps.candidate.outputs.sha }}
           GITHUB_REPOSITORY: ${{ github.repository }}

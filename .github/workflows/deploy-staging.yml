@@ -13,7 +13,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: deploy-staging
@@ -23,11 +22,20 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      candidate_ref: ${{ steps.candidate.outputs.ref }}
+      candidate_sha: ${{ steps.candidate.outputs.sha }}
+      candidate_version: ${{ steps.candidate.outputs.version }}
     env:
       RSYNC_RSH: ssh -o StrictHostKeyChecking=yes
       DEPLOY_REF: ${{ inputs.ref }}
       STAGING_HOST: ${{ secrets.PROD_SSH_HOST }}
     steps:
+      - name: Require trusted default-branch workflow definition
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
+
       - name: Checkout repository metadata
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -239,13 +247,27 @@ jobs:
           SITE_ORIGIN: https://staging-gfc.weatherboysuper.com
           EXPECTED_VERSION: ${{ steps.candidate.outputs.version }}
 
+
+  record_evidence:
+    name: Record verified staging evidence
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      SOURCE_REF: ${{ needs.deploy.outputs.candidate_ref }}
+      SOURCE_SHA: ${{ needs.deploy.outputs.candidate_sha }}
+      PACKAGE_VERSION: ${{ needs.deploy.outputs.candidate_version }}
+      STAGING_RUN_ID: ${{ github.run_id }}
+    steps:
       - name: Write staging candidate evidence
-        env:
-          SOURCE_REF: ${{ steps.candidate.outputs.ref }}
-          SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
-          PACKAGE_VERSION: ${{ steps.candidate.outputs.version }}
-          STAGING_RUN_ID: ${{ github.run_id }}
         run: |
+          set -euo pipefail
+          [[ "$SOURCE_REF" =~ ^stable/[0-9]+\.x$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.0$ ]]
+          [[ "$STAGING_RUN_ID" =~ ^[0-9]+$ ]]
           mkdir -p staging-evidence
           node --input-type=module -e "import {writeFileSync} from 'node:fs'; const evidence={schema:1,source_ref:process.env.SOURCE_REF,source_sha:process.env.SOURCE_SHA,package_version:process.env.PACKAGE_VERSION,run_id:process.env.STAGING_RUN_ID,tests_passed:true,smoke_passed:true}; writeFileSync('staging-evidence/candidate.json',JSON.stringify(evidence,null,2)+'\\n');"
 

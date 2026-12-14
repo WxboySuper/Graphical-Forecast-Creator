@@ -53,6 +53,10 @@ test('staging evidence is emitted only after candidate tests and the deployed sm
   const evidenceStepIndex = workflow.indexOf('- name: Write staging candidate evidence');
   const upload = workflow.indexOf('- name: Upload stable candidate evidence');
   assert.ok(e2e >= 0 && e2e < deploy && deploy < smoke && smoke < evidenceStepIndex && evidenceStepIndex < upload);
+  assert.match(workflow, /permissions:\n[ ]{2}contents: read\n/);
+  assert.doesNotMatch(workflow.slice(0, workflow.indexOf('jobs:')), /actions: write/);
+  assert.match(workflow, /record_evidence:[\s\S]*?permissions:\n[ ]{6}actions: write/);
+  assert.match(workflow, /Require trusted default-branch workflow definition/);
 });
 
 test('release requires the same staged SHA through the final audit and keeps readiness read-only', () => {
@@ -61,6 +65,9 @@ test('release requires the same staged SHA through the final audit and keeps rea
   assert.match(release, /staging_run_id:[\s\S]*?required: true/);
   assert.match(release, /STAGED_SHA:[\s\S]*?needs\.readiness\.outputs\.candidate_sha/);
   assert.match(release, /AUDITED_HEAD" != "\$STAGED_SHA/);
+  const verifier = readFileSync(new URL('../verify-stable-release-readiness.mjs', import.meta.url), 'utf8');
+  assert.match(verifier, /appendFileSync\(process\.env\.GITHUB_OUTPUT, `candidate_sha=\$\{stableSha\}/);
+  assert.doesNotMatch(verifier, /git\/ref\/heads/);
   assert.match(readiness, /workflow_dispatch:[\s\S]*?staging_run_id:[\s\S]*?required: true/);
   assert.doesNotMatch(readiness, /contents: write|issues: write|create-github-release|workflow_dispatch: released/);
 });
