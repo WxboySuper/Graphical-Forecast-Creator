@@ -1,0 +1,19 @@
+.gitignore
+  s_d0a389b105c781::t_02a9e4be7f5cac 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e8ebdae9b38e75c82ae83a9e7ac99fa5b49b0f3f",
+  "prompts": {},
+  "sessions": {
+    "s_d0a389b105c781": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e22afffegyiBH5uYzy1Qe6",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
