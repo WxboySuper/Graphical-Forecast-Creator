@@ -1,0 +1,24 @@
+server/flags.json
+  s_960669521a9727::t_c8082c271fce3b 26-27
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_960669521a9727::t_b4bcdcf7f40f26 55,65-78
+  s_960669521a9727::t_845892ce0fb671 24-28,79
+src/routing/buildFeatureGatedRoutes.tsx
+  s_960669521a9727::t_2a5146e0fb6332 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "55d73f16cb81efeaaf4ccf76a24e98b7ebf737ee",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
