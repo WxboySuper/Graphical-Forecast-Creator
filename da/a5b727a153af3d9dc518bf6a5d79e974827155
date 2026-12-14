@@ -1,0 +1,38 @@
+src/components/Winter/WinterToolbar.tsx
+  s_770cac498a4d2c::t_fbf7af004dc83b 69
+src/components/Winter/WinterDiscussionEditor.css
+  s_770cac498a4d2c::t_a9510119d937de 5
+src/components/Winter/WinterDiscussionEditor.tsx
+  s_770cac498a4d2c::t_5cce57a7a6cf15 7
+src/components/Winter/WinterWorkspace.tsx
+  s_770cac498a4d2c::t_ccb196dc5024ee 520
+  s_770cac498a4d2c::t_a1b34dfddc3f9e 21,503-506
+src/components/Winter/WinterWorkspace.css
+  s_770cac498a4d2c::t_fe5a1cec49640e 774-786
+  s_770cac498a4d2c::t_7a5b7902b31601 68-69,71
+  s_366b58df4544a9::t_78ef52bef3c318 93-94,97,160,242,251-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "daa5b727a153af3d9dc518bf6a5d79e974827155",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_770cac498a4d2c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c0c451ffeq6snwTQgDNOZoh",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
