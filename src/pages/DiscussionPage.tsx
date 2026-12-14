@@ -307,6 +307,7 @@ const useDiscussionAutoSave = (opts: {
 
   useEffect(() => {
     if (!hasUnsavedChanges) return undefined;
+    /** Moves the typed text into the forecast, where autosave can see it. */
     const publish = () => {
       dispatch(updateDiscussion({ day: currentDay, scopeId, discussion: buildDiscussionData() }));
       clearUnsaved(false);
