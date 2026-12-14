@@ -1,0 +1,24 @@
+cloudflare/site-worker.mjs
+  s_95237035a90c63::t_429cb37fe902b0 22-28
+  s_95237035a90c63::t_b6c758bc95d4d1 8-9,14
+cloudflare/wrangler.production.jsonc
+  s_95237035a90c63::t_b6c758bc95d4d1 15
+cloudflare/site-worker.test.mjs
+  s_95237035a90c63::t_0e7e9ac299995c 11-14,69-70,82-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2b2d991d69ced55a62d5f98f5a8a12b3b367657c",
+  "prompts": {},
+  "sessions": {
+    "s_95237035a90c63": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271f1-f748-7a02-b725-ac0ff3d7b6be",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    }
+  }
+}
