@@ -11,12 +11,20 @@ const validateLine = ({ line, stableSha }) => {
   return { problems, expectedMajor: Number(lineMatch?.[1]) };
 };
 
-/** Validate the staging artifact schema, branch, and commit identity. */
-const validateEvidenceIdentity = ({ line, stableSha, evidence, run }) => [
+/** Validate the staging artifact schema and stable-line reference. */
+const validateEvidenceReference = ({ line, evidence }) => [
   (!evidence || evidence.schema !== 1) && 'staging evidence is missing or has an unsupported schema',
   (evidence?.source_ref !== line) && `staging evidence ref must be ${line}`,
+].filter(Boolean);
+
+/** Validate that the staging artifact names the exact current stable commit. */
+const validateEvidenceCommit = ({ stableSha, evidence }) => [
   (!SHA_PATTERN.test(String(evidence?.source_sha ?? ''))) && 'staging evidence has no full candidate SHA',
   (evidence?.source_sha !== stableSha) && 'stable line has moved since the candidate was staged',
+].filter(Boolean);
+
+/** Validate that the staging artifact belongs to the requested workflow run. */
+const validateEvidenceRun = ({ evidence, run }) => [
   (evidence?.run_id !== String(run?.id ?? '')) && 'staging artifact does not belong to the requested workflow run',
 ].filter(Boolean);
 
@@ -48,7 +56,9 @@ export const evaluateStableReleaseReadiness = ({ line, stableSha, evidence, run,
   const { problems: lineProblems, expectedMajor } = validateLine({ line, stableSha });
   const problems = [
     ...lineProblems,
-    ...validateEvidenceIdentity({ line, stableSha, evidence, run }),
+    ...validateEvidenceReference({ line, evidence }),
+    ...validateEvidenceCommit({ stableSha, evidence }),
+    ...validateEvidenceRun({ evidence, run }),
     ...validateEvidenceResults({ line, evidence, expectedMajor }),
     ...validateRunIdentity(run),
     ...validateRunResult(run),
