@@ -1,11 +1,11 @@
 /**
  * Editorial scene views for Year in Forecasting 2026 ("SHIFT").
  */
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { MONTHS } from './fixtures';
 import { drawTrajectoryMap, MAP_VIEWBOX_HEIGHT, MAP_VIEWBOX_WIDTH, type ProjectedBoundaries } from './geoMap';
 import { GfcCloudMark } from './GfcCloudMark';
-import { ShareCardPreview } from './ShareCardView';
+import { renderShareCardToCanvas } from './ShareCardRenderer';
 import { ShiftWordmark } from './ShiftWordmark';
 import { formatDegreesPlain } from './titleRules';
 import type {
@@ -18,366 +18,222 @@ import type {
   YearInForecastingData,
   YearRecapVoice,
 } from './types';
-import type { RecapVoiceCopy } from './voiceCopy';
+import { formatHazardOutcome, type RecapVoiceCopy } from './voiceCopy';
 
-export type SceneModelTuple = [
-  SceneId,
-  YearInForecastingData,
-  RecapDerivedMetrics,
-  RecapVoiceCopy,
-  ForecasterTitleResult,
-  YearRecapVoice,
+const HAZARD_ITEMS: ReadonlyArray<[HazardKind, string]> = [
+  ['hail', 'Hail'],
+  ['wind', 'Wind'],
+  ['tornado', 'Tornado'],
 ];
-
-export type SceneStateTuple = [
-  boolean,
-  HazardKind | 'skip' | null,
-  number,
-  ShareCardFormat,
-  ProjectedBoundaries | null,
-  string | null,
-  boolean,
-];
-
-export type SceneActionsTuple = [
-  () => void,
-  () => void,
-  () => void,
-  (choice: HazardKind | 'skip') => void,
-  (monthIndex: number) => void,
-  (format: ShareCardFormat) => void,
-  () => void,
-];
-
-const HAZARD_ITEMS: ReadonlyArray<[HazardKind, string, string]> = [
-  ['hail', 'Hail', 'Hail contours'],
-  ['wind', 'Wind', 'Wind corridors'],
-  ['tornado', 'Tornado', 'Tornado contours'],
-];
-
-/** Renders the bright high-contrast Albers trajectory map canvas. */
-const FocusAtlasCanvas: React.FC<{
-  boundaries: ProjectedBoundaries | null;
-  centres: readonly MonthlyFocusPoint[];
-  activeIdx: number;
-}> = ({ boundaries, centres, activeIdx }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !context || centres.length === 0) return;
-    canvas.width = MAP_VIEWBOX_WIDTH;
-    canvas.height = MAP_VIEWBOX_HEIGHT;
-    drawTrajectoryMap(context, { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, centres, activeIdx);
-  }, [boundaries, centres, activeIdx]);
-
-  return <canvas ref={canvasRef} className="yif-ac" aria-label="CONUS focus map" />;
-};
 
 /** Formats a coordinate pair into plain readable hemisphere text. */
-function formatPlainCoords(point: MonthlyFocusPoint): string {
-  return `${Math.abs(point.lat).toFixed(1)}°${point.lat >= 0 ? 'N' : 'S'}, ${Math.abs(point.lon).toFixed(1)}°${point.lon <= 0 ? 'W' : 'E'}`;
-}
+const fmtCoords = (pt: MonthlyFocusPoint) =>
+  `${Math.abs(pt.lat).toFixed(1)}°${pt.lat >= 0 ? 'N' : 'S'}, ${Math.abs(pt.lon).toFixed(1)}°${pt.lon <= 0 ? 'W' : 'E'}`;
 
 /** Describes how a selected month shifted relative to January in plain words. */
-function describeShiftFromJan(current: MonthlyFocusPoint, january: MonthlyFocusPoint): string {
-  if (current.monthIndex === january.monthIndex) return 'Starting anchor';
-  const latD = Number((current.lat - january.lat).toFixed(1));
-  const lonD = Number((current.lon - january.lon).toFixed(1));
-  const latS = Math.abs(latD) < 0.2 ? 'same lat' : `${formatDegreesPlain(Math.abs(latD))} ${latD > 0 ? 'north' : 'south'} of Jan`;
-  const lonS = Math.abs(lonD) < 0.2 ? 'same lon' : `${formatDegreesPlain(Math.abs(lonD))} ${lonD < 0 ? 'west' : 'east'}`;
-  return `${latS} · ${lonS}`;
+function describeShift(cur: MonthlyFocusPoint, jan: MonthlyFocusPoint): string {
+  if (cur.monthIndex === jan.monthIndex) return 'Starting anchor';
+  const [latD, lonD] = [+(cur.lat - jan.lat).toFixed(1), +(cur.lon - jan.lon).toFixed(1)];
+  return `${Math.abs(latD) < 0.2 ? 'same lat' : `${formatDegreesPlain(Math.abs(latD))} ${latD > 0 ? 'north' : 'south'} of Jan`} · ${Math.abs(lonD) < 0.2 ? 'same lon' : `${formatDegreesPlain(Math.abs(lonD))} ${lonD < 0 ? 'west' : 'east'}`}`;
 }
 
-type HeadingSpec = [string, string, string, string?, boolean?];
+const toCls = (cls: readonly string[]): string => cls.map((c) => (c.startsWith('is-') ? c : `yif-${c}`)).join(' ');
 
-/** Renders a styled container div for concise chapter markup. */
-const box = (className: string, children?: React.ReactNode): React.ReactElement => (
-  <div className={className}>{children}</div>
-);
-
-/** Renders a chapter eyebrow, title, and optional subtitle from a tuple spec. */
-function renderHeading([kicker, tone, title, subtitle, light]: HeadingSpec): React.ReactElement {
-  return (
-    <div>
-      <p className={`yif-k yif-k-${tone}`}>{kicker}</p>
-      <h2 className={light ? 'yif-h2 yif-h2-l' : 'yif-h2'}>{title}</h2>
-      {subtitle ? <p className={light ? 'yif-sub yif-sub-l' : 'yif-sub'}>{subtitle}</p> : null}
-    </div>
-  );
-}
-
-/** Wraps one chapter palette, inner shell, and optional chapter heading. */
-function renderChapter(
-  kind: 'opening' | 'cadence' | 'season' | 'hazard' | 'focus' | 'verification' | 'card',
-  heading: HeadingSpec | null,
-  body: React.ReactNode,
-  extra?: React.ReactNode,
+/** Creates a DOM element from `'tag.cls1.cls2'` or `'.cls'` shorthand, auto-prefixing YIF classes. */
+export function e(
+  spec: string | React.ElementType,
+  pOrC?: Record<string, unknown> | React.ReactNode,
+  ...ch: React.ReactNode[]
 ): React.ReactElement {
-  return box(
-    `yif-ch yif-c-${kind}`,
-    <>
-      {extra}
-      {box(`yif-in yif-s-${kind}`, <>{heading ? renderHeading(heading) : null}{body}</>)}
-    </>,
-  );
+  if (typeof spec !== 'string') return React.createElement(spec, (pOrC as Record<string, unknown> | null) ?? null, ...ch);
+  const [rawTag, ...cls] = spec.split('.');
+  const isProps = !!pOrC && typeof pOrC === 'object' && !Array.isArray(pOrC) && !('$$typeof' in pOrC);
+  const props = isProps ? { ...(pOrC as Record<string, unknown>) } : {};
+  if (cls.length) props.className = props.className ? `${props.className} ${toCls(cls)}` : toCls(cls);
+  return React.createElement(rawTag || 'div', props, ...(isProps ? ch : [pOrC as React.ReactNode, ...ch]));
 }
+
+/** Renders a styled non-submitting button from `'cls1.cls2'` shorthand. */
+export const btn = (cls: string, label: React.ReactNode, onClick: () => void, extra?: Record<string, unknown>): React.ReactElement =>
+  e(`button.${cls}`, { type: 'button', onClick, ...extra }, label);
+
+type HdrTuple = [string, string, string, string?, boolean?];
+
+/** Renders a chapter eyebrow, title, optional subtitle, and optional trailing slot. */
+function hdr([kicker, tone, title, sub, light]: HdrTuple, rowCls?: string, trailing?: React.ReactNode): React.ReactElement {
+  const block = e('div', e(`p.k.k-${tone}`, kicker), e(light ? 'h2.h2.h2-l' : 'h2.h2', title), sub ? e(light ? 'p.sub.sub-l' : 'p.sub', sub) : null);
+  return rowCls ? e(`.${rowCls}`, block, trailing) : block;
+}
+
+/** Renders a chapter frame with optional header config `[head, rowCls, trailing]` and extra leading node. */
+const chap = (kind: string, cfg: [HdrTuple, string?, React.ReactNode?] | null, extra: React.ReactNode, ...body: React.ReactNode[]): React.ReactElement =>
+  e(`.ch.c-${kind}`, extra, e(`.in.s-${kind}`, cfg ? hdr(cfg[0], cfg[1], cfg[2]) : null, ...body));
 
 /** Renders the active editorial scene for Year in Forecasting 2026. */
 export function renderActiveScene(
-  model: SceneModelTuple,
-  state: SceneStateTuple,
-  actions: SceneActionsTuple,
+  [scene, data, metrics, copy, titleResult, voice]: [SceneId, YearInForecastingData, RecapDerivedMetrics, RecapVoiceCopy, ForecasterTitleResult, YearRecapVoice],
+  [revealed, guess, centreIdx, cardFormat, boundaries, boundaryError, isExporting]: [boolean, HazardKind | 'skip' | null, number, ShareCardFormat, ProjectedBoundaries | null, string | null, boolean],
+  [onRevealNow, onBegin, onSkipToCard, onGuess, onSelectCentre, onChangeFormat, onExportPng]: [() => void, () => void, () => void, (c: HazardKind | 'skip') => void, (i: number) => void, (f: ShareCardFormat) => void, () => void],
 ): React.ReactElement | null {
-  const [scene, data, metrics, copy, titleResult, voice] = model;
-  const [revealed, guess, centreIdx, cardFormat, boundaries, boundaryError, isExporting] = state;
-  const [onRevealNow, onBegin, onSkipToCard, onGuess, onSelectCentre, onChangeFormat, onExportPng] = actions;
+  const { year, forecastsMade: fm, forecastDays: fd, longestStreakDays: ls, forecastsByMonth: byM, hazardMix: hm, monthlyCentres: pts, gradedCount: gc, bestGradedDay: best } = data;
+  const { convectiveCount: cc, convectiveSharePct: cs, peakMonthIndex: pmi, isSmallSample: iss, topHazard: th, topHazardPct: thp, gradedSharePct: gsp, ungradedCount: ug } = metrics;
+  const { title, ruleId, basisFact, rationaleDiscussion, rationalePlayful } = titleResult;
+  const c = copy;
+  const revCls = revealed ? '' : '.is-t';
 
   if (scene === 'opening') {
-    return renderChapter(
+    return chap(
       'opening',
       null,
-      <>
-        {box(
-          'yif-ot',
-          <>
-            {box('yif-ob', <><GfcCloudMark tone="paper" /><span>Graphical Forecast Creator</span></>)}
-            <span className="yif-rc">{data.year} · {data.forecastsMade} FORECASTS</span>
-          </>,
-        )}
-        {box(
-          'yif-oc',
-          <>
-            <p className="yif-k yif-k-teal">{copy.opening[0]}</p>
-            <ShiftWordmark label="SHIFT 2026" />
-            <p className="yif-ol">{copy.opening[1]}</p>
-          </>,
-        )}
-        {box(
-          'yif-oa',
-          <>
-            <button type="button" className="yif-b yif-b-ink" onClick={onBegin}>{copy.opening[2]}</button>
-            <button type="button" className="yif-b yif-b-ghost-paper" onClick={onSkipToCard}>Skip to my card</button>
-          </>,
-        )}
-      </>,
-      <div className="yif-ow" aria-hidden="true" />,
+      e('.ow', { 'aria-hidden': true }),
+      e('.ot', e('.ob', e(GfcCloudMark, { tone: 'paper' }), e('span', 'Graphical Forecast Creator')), e('span.rc', `${year} · ${fm} FORECASTS`)),
+      e('.oc', e('p.k.k-teal', c[0]), e(ShiftWordmark, { label: 'SHIFT 2026' }), e('p.ol', `${fm} forecasts, ${fd} days.`)),
+      e('.oa', btn('b.b-ink', c[1], onBegin), btn('b.b-gp', 'Skip to my card', onSkipToCard)),
     );
   }
 
   if (scene === 'cadence') {
-    const revCls = revealed ? 'is-revealed' : 'is-teasing';
-    return renderChapter(
+    return chap(
       'cadence',
+      [[c[2], 'mint', `${fd} forecast days.`, revealed ? c[21] : undefined, true], 'chd', !revealed ? btn('b.b-mint', 'Reveal', onRevealNow) : null],
       null,
-      <>
-        {box(
-          'yif-chd',
-          <>
-            {renderHeading([copy.cadence[0], 'mint', copy.cadence[1], revealed ? copy.cadence[3] : undefined, true])}
-            {!revealed ? <button type="button" onClick={onRevealNow} className="yif-b yif-b-mint">Reveal</button> : null}
-          </>,
-        )}
-        {box(
-          `yif-mg ${revCls}`,
-          <>
-            {box('yif-mo yif-mo-l', <><span className="yif-mn">{revealed ? data.forecastsMade : '--'}</span><span className="yif-ml">{copy.cadence[2]}</span></>)}
-            <div className="yif-fd" aria-hidden="true" />
-            {box('yif-mo yif-mo-r', <><span className="yif-mn yif-mn-m">{revealed ? data.forecastDays : '--'}</span><span className="yif-ml">Forecast days</span></>)}
-          </>,
-        )}
-        {box(
-          `yif-st ${revCls}`,
-          <>
-            <span>{copy.cadence[4]}</span>
-            <strong>{revealed ? `${data.longestStreakDays} days` : '--'}</strong>
-            {metrics.isSmallSample ? <em>Averages withheld below 5</em> : null}
-          </>,
-        )}
-      </>,
+      e(
+        `.mg${revCls}`,
+        ...([['l', fm, c[3], ''], ['r', fd, 'Days', '.mn-m']] as const).map(([sd, val, lbl, nc]) =>
+          e(`.mo.mo-${sd}`, { key: sd }, e(`span.mn${nc}`, revealed ? val : '--'), e('span.ml', lbl)),
+        ),
+        e('.fd', { 'aria-hidden': true }),
+      ),
+      e(`.st${revCls}`, e('span', c[4]), e('strong', revealed ? `${ls} days` : '--'), iss ? e('em', 'No averages <5') : null),
     );
   }
 
   if (scene === 'season') {
-    const maxCount = Math.max(1, ...data.forecastsByMonth);
-    const calloutVal = metrics.isSmallSample ? `${metrics.convectiveCount} of ${data.forecastsMade}` : `${metrics.convectiveCount} of ${data.forecastsMade} (${metrics.convectiveSharePct}%)`;
-    return renderChapter(
+    const maxCnt = Math.max(1, ...byM);
+    const sCnt = `${cc}/${fm}`;
+    return chap(
       'season',
+      [[c[5], 'teal', revealed ? `${sCnt} in Mar-Jun` : c[6], revealed ? c[22] : 'Spring split.'], 'shd', e('.sc', e('span.sc-l', 'Mar-Jun'), e('strong.sc-v', iss ? sCnt : `${sCnt} (${cs}%)`), !revealed ? btn('b.b-teal', 'Reveal', onRevealNow) : null)],
       null,
-      <>
-        {box(
-          'yif-shd',
-          <>
-            {renderHeading([copy.season[0], 'teal', revealed ? copy.season[2] : copy.season[1], revealed ? copy.season[3] : 'Mar-Jun vs rest of year.'])}
-            {box(
-              'yif-sc',
-              <>
-                <span className="yif-sc-l">Mar-Jun window</span>
-                <strong className="yif-sc-v">{calloutVal}</strong>
-                {!revealed ? <button type="button" onClick={onRevealNow} className="yif-b yif-b-teal">Reveal</button> : null}
-              </>,
-            )}
-          </>,
-        )}
-        <div className={`yif-hg ${revealed ? 'is-revealed' : 'is-teasing'}`} role="img" aria-label="Monthly forecasts">
-          {data.forecastsByMonth.map((count, monthIdx) => {
-            const isConv = monthIdx >= 2 && monthIdx <= 5;
-            const barH = count > 0 ? Math.max(14, Math.round((count / maxCount) * 100)) : 4;
-            return (
-              <div key={MONTHS[monthIdx]} className="yif-hco">
-                <span className={`yif-hc ${count > 0 && monthIdx === metrics.peakMonthIndex ? 'is-peak' : ''}`}>{revealed ? count : '-'}</span>
-                <div className="yif-ht"><div className={`yif-hb ${isConv ? 'is-convective' : 'is-offseason'}`} style={{ height: revealed ? `${barH}%` : '6%' }} /></div>
-                <span className={`yif-hl ${isConv ? 'is-convective' : ''}`}>{MONTHS[monthIdx].slice(0, 3)}</span>
-              </div>
-            );
-          })}
-        </div>
-      </>,
+      e(
+        `.hg${revCls}`,
+        { role: 'img', 'aria-label': 'Monthly forecasts' },
+        ...byM.map((cnt, mIdx) => {
+          const conv = mIdx >= 2 && mIdx <= 5;
+          const barH = cnt > 0 ? Math.max(14, Math.round((cnt / maxCnt) * 100)) : 4;
+          return e(
+            '.hco',
+            { key: mIdx },
+            e(`span.hc${cnt > 0 && mIdx === pmi ? '.is-k' : ''}`, revealed ? cnt : '-'),
+            e('.ht', e(`.hb.${conv ? 'is-c' : 'is-o'}`, { style: { height: revealed ? `${barH}%` : '6%' } })),
+            e(`span.hl${conv ? '.is-c' : ''}`, MONTHS[mIdx].slice(0, 3)),
+          );
+        }),
+      ),
     );
   }
 
-  if (scene === 'hazard-guess' && data.hazardMix && metrics.topHazard && metrics.topHazardPct !== null) {
-    const mix = data.hazardMix;
-    const top = metrics.topHazard;
-    const topPct = metrics.topHazardPct;
-    const isDone = guess !== null;
+  if (scene === 'hazard-guess' && hm && th && thp !== null) {
+    const done = guess !== null;
     const picked = guess && guess !== 'skip' ? guess : null;
-    const sub = isDone ? (picked ? copy.hazardResult(picked, top, topPct) : '2026 actual hazard share.') : copy.hazard[2];
-    return renderChapter(
+    return chap(
       'hazard',
-      [copy.hazard[0], 'lavender', isDone ? `${top[0].toUpperCase() + top.slice(1)} led at ${topPct}%` : copy.hazard[1], sub, true],
-      <>
-        <div className="yif-hss" role="group" aria-label="Guess hazard">
-          {HAZARD_ITEMS.map(([kind, label, hint]) => (
-            <button key={kind} type="button" data-hazard={kind} data-testid={`yif-guess-${kind}`} onClick={() => onGuess(kind)} className={`yif-hs ${picked === kind ? 'is-selected' : ''} ${isDone && kind === top ? 'is-winner' : ''}`}>
-              <span className="yif-hs-m"><span className="yif-hd" data-hazard={kind} /><strong>{label}</strong></span>
-              <span className="yif-hs-t">{isDone ? `${mix[kind]}%` : hint}</span>
-            </button>
-          ))}
-        </div>
-        {!isDone ? (
-          <button type="button" className="yif-b yif-b-ghost-dark" onClick={() => onGuess('skip')}>{copy.hazard[3]}</button>
-        ) : (
-          <div className="yif-hr" data-testid="yif-hazard-revealed">
-            {box('yif-hr-m', <><span>{picked ? `CALL: ${picked.toUpperCase()}` : 'ACTUAL'}</span><span>Hail {mix.hail}% · Wind {mix.wind}% · Tornado {mix.tornado}%</span></>)}
-            {box('yif-hrib', HAZARD_ITEMS.map(([kind]) => <div key={kind} data-hazard={kind} className="yif-hsg" style={{ width: `${mix[kind]}%` }} />))}
-          </div>
-        )}
-      </>,
-    );
-  }
-
-  if (scene === 'focus-shift' && data.monthlyCentres && data.monthlyCentres.length > 0) {
-    const centres = data.monthlyCentres;
-    const activeIdx = Math.min(centres.length - 1, Math.max(0, centreIdx));
-    const activePt = centres[activeIdx];
-    return renderChapter(
-      'focus',
-      [copy.focus[0], 'violet', revealed ? copy.focus[2] : copy.focus[1], copy.focus[3]],
-      <>
-        {box(
-          'yif-fg',
-          <>
-            {box('yif-af', <><FocusAtlasCanvas boundaries={boundaries} centres={centres} activeIdx={activeIdx} />{boundaryError ? box('yif-ae', boundaryError) : null}</>)}
-            {box(
-              'yif-frl',
-              <>
-                {box(
-                  'yif-fr',
-                  <>
-                    <span className="yif-k yif-k-teal">{MONTHS[activePt.monthIndex]} focus</span>
-                    <div className="yif-fco" data-testid="yif-active-coords">{formatPlainCoords(activePt)}</div>
-                    <p className="yif-fde">{describeShiftFromJan(activePt, centres[0])}</p>
-                  </>,
-                )}
-                {box(
-                  'yif-fc',
-                  <>
-                    <label htmlFor="yif-ms" className="yif-k">{copy.focus[4]}</label>
-                    <input id="yif-ms" type="range" min={0} max={centres.length - 1} value={activeIdx} onChange={(event) => onSelectCentre(Number(event.target.value))} className="yif-rs" />
-                    {box(
-                      'yif-mps',
-                      centres.map((point, ptIdx) => (
-                        <button key={MONTHS[point.monthIndex]} type="button" onClick={() => onSelectCentre(ptIdx)} className={`yif-mp ${ptIdx === activeIdx ? 'is-active' : ''}`} aria-label={MONTHS[point.monthIndex]}>
-                          {MONTHS[point.monthIndex][0]}
-                        </button>
-                      )),
-                    )}
-                    <p className="yif-mn2">Coarse centres only.</p>
-                  </>,
-                )}
-              </>,
-            )}
-          </>,
-        )}
-      </>,
-    );
-  }
-
-  if (scene === 'verification' && data.gradedCount > 0 && data.bestGradedDay) {
-    const bestDay = data.bestGradedDay;
-    const gradedTxt = revealed ? `${data.gradedCount}${metrics.gradedSharePct !== null ? ` (${metrics.gradedSharePct}%)` : ''}` : '--';
-    return renderChapter(
-      'verification',
+      [[c[7], 'lavender', done ? `${th[0].toUpperCase() + th.slice(1)} led at ${thp}%` : c[8], done ? (picked ? formatHazardOutcome(c, picked, th, thp) : '2026 share.') : c[9], true]],
       null,
-      <>
-        {box(
-          'yif-vh',
-          <>
-            {renderHeading([copy.verification[0], 'teal', revealed ? copy.verification[2] : copy.verification[1], revealed ? 'Missing grades never count as zero.' : undefined])}
-            {!revealed ? <button type="button" onClick={onRevealNow} className="yif-b yif-b-teal">Open log</button> : null}
-          </>,
-        )}
-        {box(
-          `yif-vs ${revealed ? 'is-revealed' : 'is-teasing'}`,
-          <>
-            {box(
-              'yif-gs',
-              <>
-                <span className="yif-gs-k">{copy.verification[5]}</span>
-                <strong className="yif-gs-v">{revealed ? bestDay.letterGrade : '--'}</strong>
-                <span className="yif-gs-m">{bestDay.monthLabel} {bestDay.day} · {bestDay.hazard}</span>
-              </>,
-            )}
-            {box(
-              'yif-vl',
-              ([[copy.verification[3], gradedTxt], [copy.verification[4], revealed ? metrics.ungradedCount : '--'], ['Total forecasts', data.forecastsMade]] as const).map(([label, value]) => (
-                <div key={label} className="yif-lr"><span>{label}</span><strong>{value}</strong></div>
-              )),
-            )}
-          </>,
-        )}
-      </>,
+      e(
+        '.hss',
+        { role: 'group', 'aria-label': 'Guess hazard' },
+        ...HAZARD_ITEMS.map(([kind, label]) =>
+          btn(
+            `hs.${picked === kind ? 'is-s.' : ''}${done && kind === th ? 'is-w' : ''}`,
+            [e('span.hs-m', { key: 0 }, e('span.hd'), e('strong', label)), e('span.hs-t', { key: 1 }, done ? `${hm[kind]}%` : kind === 'wind' ? 'Corridors' : 'Contours')],
+            () => onGuess(kind),
+            { key: kind, 'data-hazard': kind, 'data-testid': `yif-guess-${kind}` },
+          ),
+        ),
+      ),
+      !done
+        ? btn('b.b-gd', c[10], () => onGuess('skip'))
+        : e(
+          '.hr',
+          { 'data-testid': 'yif-hazard-revealed' },
+          e('.hr-m', e('span', picked ? `CALL: ${picked.toUpperCase()}` : 'ACTUAL'), e('span', `Hail ${hm.hail}% · Wind ${hm.wind}% · Tornado ${hm.tornado}%`)),
+          e('.hrib', ...HAZARD_ITEMS.map(([kind]) => e('.hsg', { key: kind, 'data-hazard': kind, style: { width: `${hm[kind]}%` } }))),
+        ),
     );
   }
 
-  return renderChapter('card', null, <>
-    {box(
-      'yif-cc2',
-      <>
-        {renderHeading([copy.card[0], 'mint', titleResult.title, voice === 'discussion' ? titleResult.rationaleDiscussion : titleResult.rationalePlayful, true])}
-        {box(
-          'yif-cp',
-          <>
-            <span className="yif-k yif-k-mint">Poster format</span>
-            {box(
-              'yif-frow',
-              ([['story', 'Story 1080×1920'], ['post', 'Post 1080×1350']] as const).map(([fmt, label]) => (
-                <button key={fmt} type="button" onClick={() => onChangeFormat(fmt)} className={`yif-b ${cardFormat === fmt ? 'yif-b-mint' : 'yif-b-ghost-dark'}`}>{label}</button>
-              )),
-            )}
-            <button type="button" data-testid="yif-export-png-btn" onClick={onExportPng} disabled={isExporting} className="yif-b yif-b-violet yif-b-block">
-              {isExporting ? 'Rendering...' : copy.card[2]}
-            </button>
-          </>,
-        )}
-        <details className="yif-rd">
-          <summary><span>{copy.card[1]}</span><span>Rule: {titleResult.ruleId}</span></summary>
-          <p>{titleResult.basisFact}</p>
-        </details>
-      </>,
-    )}
-    {box(`yif-pst ${cardFormat === 'post' ? 'is-post' : ''}`, <ShareCardPreview card={{ format: cardFormat, data, metrics, titleResult, voice, boundaries }} />)}
-  </>);
-}
+  if (scene === 'focus-shift' && pts?.length) {
+    const activeIdx = Math.min(pts.length - 1, Math.max(0, centreIdx));
+    const pt = pts[activeIdx];
+    return chap(
+      'focus',
+      [[c[11], 'violet', revealed ? c[23] : c[12], c[24]]],
+      null,
+      e(
+        '.fg',
+        e('.af', e('canvas.ac', {
+          'aria-label': 'CONUS focus map',
+          ref: (el: HTMLCanvasElement | null) => {
+            const ctx = el?.getContext('2d');
+            if (!el || !ctx || !pts.length) return;
+            el.width = MAP_VIEWBOX_WIDTH; el.height = MAP_VIEWBOX_HEIGHT;
+            drawTrajectoryMap(ctx, { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, pts, activeIdx);
+          },
+        }), boundaryError ? e('.ae', boundaryError) : null),
+        e(
+          '.frl',
+          e('.fr', e('span.k.k-teal', `${MONTHS[pt.monthIndex]} focus`), e('.fco', { 'data-testid': 'yif-active-coords' }, fmtCoords(pt)), e('p.fde', describeShift(pt, pts[0]))),
+          e(
+            '.fc',
+            e('label.k', { htmlFor: 'yif-ms' }, c[13]),
+            e('input.rs', { id: 'yif-ms', type: 'range', min: 0, max: pts.length - 1, value: activeIdx, onChange: (ev: React.ChangeEvent<HTMLInputElement>) => onSelectCentre(Number(ev.target.value)) }),
+            e('.mps', ...pts.map((it, pi) => btn(`mp${pi === activeIdx ? '.is-a' : ''}`, MONTHS[it.monthIndex][0], () => onSelectCentre(pi), { key: it.monthIndex, 'aria-label': MONTHS[it.monthIndex] }))),
+            e('p.mn2', 'Coarse centres.'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  if (scene === 'verification' && gc > 0 && best) {
+    const gTxt = revealed ? `${gc}${gsp !== null ? ` (${gsp}%)` : ''}` : '--';
+    return chap(
+      'verification',
+      [[c[14], 'teal', revealed ? `${gc} graded` : `${fm} logged.`, revealed ? 'Ungraded not zero.' : undefined], 'vh', !revealed ? btn('b.b-teal', 'Open log', onRevealNow) : null],
+      null,
+      e(
+        `.vs${revCls}`,
+        e('.gs', e('span.gs-k', c[15]), e('strong.gs-v', revealed ? best.letterGrade : '--'), e('span.gs-m', `${best.monthLabel} ${best.day} · ${best.hazard}`)),
+        e('.vl', ...([['Graded', gTxt], ['Ungraded', revealed ? ug : '--'], ['Total', fm]] as const).map(([lbl, val]) => e('.lr', { key: lbl }, e('span', lbl), e('strong', val)))),
+      ),
+    );
+  }
+
+  return chap(
+    'card',
+    null,
+    null,
+    e(
+      '.cc2',
+      hdr([c[18], 'mint', title, voice === 'discussion' ? rationaleDiscussion : rationalePlayful, true]),
+      e(
+        '.cp',
+        e('span.k.k-mint', 'Poster format'),
+        e('.frow', ...([['story', 'Story 1080×1920'], ['post', 'Post 1080×1350']] as const).map(([fmt, lbl]) => btn(`b.${cardFormat === fmt ? 'b-mint' : 'b-gd'}`, lbl, () => onChangeFormat(fmt), { key: fmt }))),
+        btn('b.b-v.b-bl', isExporting ? 'Rendering...' : c[17], onExportPng, { 'data-testid': 'yif-export-png-btn', disabled: isExporting }),
+      ),
+      e('details.rd', e('summary', e('span', c[16]), e('span', `Rule: ${ruleId}`)), e('p', basisFact)),
+    ),
+    e(
+      `.pst${cardFormat === 'post' ? '.is-pt' : ''}`,
+      e(
+        'article.sca',
+        { 'aria-label': `Share card preview (${cardFormat})`, 'data-testid': 'yif-share-card-preview', 'data-card-format': cardFormat },
+        e('canvas.scc', { ref: (el: HTMLCanvasElement | null) => { if (el) renderShareCardToCanvas(el, { format: cardFormat, data, metrics, titleResult, voice, boundaries }); } }),
+        e('span.sr-only', title),
+        e('span.sr-only', 'gfcweather.com'),
+      ),
+    ),
+  );
+};

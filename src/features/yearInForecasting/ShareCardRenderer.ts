@@ -30,273 +30,130 @@ export interface ShareCardRenderParams {
   boundaries: ProjectedBoundaries | null;
 }
 
-const INK = '#131417';
-const INK_CARD = '#1D1F25';
-const PAPER = '#F4EFE6';
-const WHITE = '#FFFFFF';
-const TEAL = '#0F766E';
-const MINT = '#2DD4BF';
-const VIOLET = '#6D28D9';
-const LAVENDER = '#C4B5FD';
-const MUTED = '#52525B';
-const LIGHT = '#CBD5E1';
-const BORDER = 'rgba(19,20,23,.16)';
-const HAZARD_HEX = ['#16a34a', '#2563eb', '#8b5cf6'] as const;
-
-/** Draws single-line canvas text at [posX, posY] with [fontSpec, color, align?, maxWidth?]. */
-function drawText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  pos: [number, number],
-  style: [string, string, CanvasTextAlign?, number?],
-): void {
-  const [fontSpec, color, align, maxWidth] = style;
-  const isMono = fontSpec.endsWith('m');
-  const cleanSpec = isMono ? fontSpec.slice(0, -1) : fontSpec;
-  ctx.font = `${cleanSpec}px ${isMono ? 'ui-monospace,Consolas,monospace' : 'Inter,system-ui,sans-serif'}`;
-  ctx.fillStyle = color;
-  ctx.textAlign = align ?? 'left';
-  ctx.fillText(text, pos[0], pos[1], maxWidth);
-}
-
-/** Draws a rounded rectangle with fill and optional stroke. */
-function drawBox(
-  ctx: CanvasRenderingContext2D,
-  rect: [number, number, number, number, number],
-  fill: string,
-  stroke?: string,
-): void {
-  ctx.beginPath();
-  ctx.roundRect(rect[0], rect[1], rect[2], rect[3], rect[4]);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-}
-
-/** Renders the upper obsidian plate, custom SHIFT wordmark, title, and 3-stat strip. */
-function drawUpperPlate(
-  ctx: CanvasRenderingContext2D,
-  params: ShareCardRenderParams,
-  seamY: number,
-  isStory: boolean,
-): void {
-  const { data, titleResult, voice } = params;
-  const padX = 72;
-  const contentW = 936;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(1080, 0);
-  ctx.lineTo(1080, seamY - 24);
-  ctx.lineTo(0, seamY + 24);
-  ctx.closePath();
-  ctx.clip();
-
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, 1080, seamY + 40);
-
-  drawGfcCloudMarkOnCanvas(ctx, padX, 50, 66);
-  for (const [label, pos, style] of [
-    ['Graphical Forecast Creator', [156, 79], ['700 26', PAPER]],
-    [`2026 · ${voice.toUpperCase()}`, [156, 111], ['700 19m', MINT]],
-    ['FORECASTER TYPE', [padX, isStory ? 204 : 168], ['700 20m', MINT]],
-    [titleResult.title, [padX, isStory ? 272 : 226], [`800 ${isStory ? 62 : 52}`, WHITE, 'left', contentW]],
-    [titleResult.basisFact, [padX, isStory ? 330 : 274], ['500 23', LIGHT, 'left', contentW]],
-  ] as ReadonlyArray<[string, [number, number], [string, string, CanvasTextAlign?, number?]]>) {
-    drawText(ctx, label, pos, style);
-  }
-  drawShiftWordmarkOnCanvas(ctx, [760, 46, 248], [MINT, PAPER, 'rgba(196, 181, 253, 0.5)']);
-
-  const stats: ReadonlyArray<[string, string, string]> = [
-    [`${data.forecastsMade}`, 'FORECASTS', PAPER],
-    [`${data.forecastDays}`, 'FORECAST DAYS', MINT],
-    [`${data.longestStreakDays}d`, 'STREAK', LAVENDER],
-  ];
-  const statY = isStory ? 416 : 330;
-  const statH = isStory ? 182 : 128;
-  const statW = (contentW - 40) / 3;
-  stats.forEach(([value, label, accent], idx) => {
-    const statX = padX + idx * (statW + 20);
-    drawBox(ctx, [statX, statY, statW, statH, 14], INK_CARD, 'rgba(244,239,230,.16)');
-    ctx.fillStyle = accent;
-    ctx.fillRect(statX + 20, statY + 14, statW - 40, 5);
-    drawText(ctx, value, [statX + 22, statY + (isStory ? 102 : 76)], [`800 ${isStory ? 58 : 44}m`, accent]);
-    drawText(ctx, label, [statX + 22, statY + (isStory ? 148 : 108)], ['700 18m', LIGHT]);
-  });
-  ctx.restore();
-
-  for (const [offsetY, stroke, lineW] of [[0, MINT, 8], [10, VIOLET, 4]] as const) {
-    ctx.lineWidth = lineW;
-    ctx.strokeStyle = stroke;
-    ctx.beginPath();
-    ctx.moveTo(0, seamY + 24 + offsetY);
-    ctx.lineTo(1080, seamY - 24 + offsetY);
-    ctx.stroke();
-  }
-}
-
-/** Draws the map trajectory or monthly histogram box in the lower plate. */
-function drawMapOrHistogram(
-  ctx: CanvasRenderingContext2D,
-  params: ShareCardRenderParams,
-  rect: [number, number, number, number],
-): void {
-  const [posX, posY, width, height] = rect;
-  const { data, metrics, boundaries } = params;
-  drawBox(ctx, [posX, posY, width, height, 18], WHITE, BORDER);
-
-  if (data.monthlyCentres && data.monthlyCentres.length >= 2) {
-    drawTrajectoryMap(ctx, { x: posX + 14, y: posY + 14, width: width - 28, height: height - 64 }, boundaries, data.monthlyCentres);
-    const caption = metrics.latSpanDeg !== null
-      ? `Moved ${formatDegreesPlain(metrics.latSpanDeg)} north (${metrics.latMin?.toFixed(1)}°N-${metrics.latMax?.toFixed(1)}°N)`
-      : 'Focus trajectory';
-    drawText(ctx, caption, [posX + 24, posY + height - 20], ['700 20', INK, 'left', width - 48]);
-    return;
-  }
-
-  drawText(ctx, 'MONTHLY LOG', [posX + 28, posY + 42], ['700 20m', TEAL]);
-  drawText(ctx, `${metrics.convectiveCount} of ${data.forecastsMade} in Mar-Jun`, [posX + 28, posY + 84], ['700 28', INK, 'left', width - 56]);
-
-  const baseY = posY + height - 46;
-  const maxM = Math.max(1, ...data.forecastsByMonth);
-  const barW = (width - 216) / 12;
-  data.forecastsByMonth.forEach((count, monthIdx) => {
-    const barX = posX + 34 + monthIdx * (barW + 14);
-    const barH = count > 0 ? Math.max(14, (count / maxM) * (height - 165)) : 4;
-    const conv = monthIdx >= 2 && monthIdx <= 5;
-    drawBox(ctx, [barX, baseY - barH, barW, barH, 4], conv ? TEAL : 'rgba(19,20,23,.22)');
-    drawText(ctx, MONTHS[monthIdx][0], [barX + barW * 0.3, baseY + 26], ['700 18m', conv ? TEAL : MUTED]);
-  });
-}
-
-/** Draws one standard labelled summary panel on the lower paper plate. */
-function drawSummaryBox(
-  ctx: CanvasRenderingContext2D,
-  rect: [number, number, number, number],
-  copyLines: [string, string, string, string?],
-): void {
-  const [posX, posY, width, height] = rect;
-  const [eyebrow, headline, accent, subline] = copyLines;
-  drawBox(ctx, [posX, posY, width, height, 16], WHITE, BORDER);
-  drawText(ctx, eyebrow, [posX + 26, posY + 38], ['700 19m', accent, 'left', width - 52]);
-  drawText(ctx, headline, [posX + 26, posY + 88], ['800 31', INK, 'left', width - 52]);
-  if (subline) {
-    drawText(ctx, subline, [posX + 26, posY + 126], ['600 20', MUTED, 'left', width - 52]);
-  }
-}
-
-/** Draws the proportional hazard mix bar panel. */
-function drawHazardPanel(
-  ctx: CanvasRenderingContext2D,
-  hazardMix: Record<'hail' | 'wind' | 'tornado', number>,
-  rect: [number, number, number, number],
-): void {
-  const [posX, posY, width, height] = rect;
-  drawBox(ctx, [posX, posY, width, height, 16], WHITE, BORDER);
-  drawText(ctx, 'HAZARD MIX', [posX + 26, posY + 38], ['700 19m', INK]);
-
-  const barX = posX + 26;
-  const barY = posY + 56;
-  const barW = width - 52;
-  const hazards = ['hail', 'wind', 'tornado'] as const;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(barX, barY, barW, 28, 7);
-  ctx.clip();
-  let cursorX = barX;
-  hazards.forEach((hazard, idx) => {
-    const segW = (hazardMix[hazard] / 100) * barW;
-    ctx.fillStyle = HAZARD_HEX[idx];
-    ctx.fillRect(cursorX, barY, segW + 1, 28);
-    cursorX += segW;
-  });
-  ctx.restore();
-
-  hazards.forEach((hazard, idx) => {
-    drawText(ctx, `${hazard.toUpperCase()} ${hazardMix[hazard]}%`, [barX + idx * 240, posY + height - 26], ['700 22m', HAZARD_HEX[idx]]);
-  });
-}
+const C = ['#131417', '#1D1F25', '#F4EFE6', '#FFF', '#0F766E', '#2DD4BF', '#6D28D9', '#C4B5FD', '#52525B', '#CBD5E1', 'rgba(19,20,23,.16)'] as const;
+const HAZ = [['hail', '#16a34a'], ['wind', '#2563eb'], ['tornado', '#8b5cf6']] as const;
 
 /** Renders the complete 2026 SHIFT Share Card at exact Story (1080x1920) or Post (1080x1350) pixels. */
-export function renderShareCardToCanvas(canvas: HTMLCanvasElement, params: ShareCardRenderParams): void {
-  const { width, height } = SHARE_CARD_DIMENSIONS[params.format];
-  canvas.width = width;
-  canvas.height = height;
+export function renderShareCardToCanvas(canvas: HTMLCanvasElement, { format, data, metrics, titleResult, voice, boundaries }: ShareCardRenderParams): void {
+  const { width, height } = SHARE_CARD_DIMENSIONS[format];
+  canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const { data, metrics } = params;
-  const isStory = params.format === 'story';
-  const seamY = isStory ? 720 : 510;
-  const padX = 72;
-  const contentW = 936;
-  const footerY = height - 88;
+  const { forecastsMade: fm, forecastDays: fd, longestStreakDays: ls, forecastsByMonth: byM, hazardMix: hm, monthlyCentres: pts, gradedCount: gc, bestGradedDay: bestDay } = data;
+  const { latSpanDeg: laD, latMin: la0, latMax: la1, convectiveCount: cc, convectiveSharePct: cs, isSmallSample: iss, peakMonthIndex: pmi, peakMonthCount: pmc } = metrics;
+  const { title, basisFact } = titleResult;
 
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, width, height);
+  const txt = (str: string, px: number, py: number, spec: string, col: string | number, maxW?: number) => {
+    const m = spec.endsWith('m');
+    ctx.font = `${m ? spec.slice(0, -1) : spec}px ${m ? 'monospace' : 'Inter,sans-serif'}`;
+    ctx.fillStyle = (C[col as number] ?? col) as string;
+    ctx.fillText(str, px, py, maxW);
+  };
+  const box = (px: number, py: number, pw: number, ph: number, rad: number, fill: string | number, stroke?: string | number) => {
+    ctx.fillStyle = (C[fill as number] ?? fill) as string;
+    if (!rad) { ctx.fillRect(px, py, pw, ph); return; }
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, rad); ctx.fill();
+    if (stroke !== undefined) { ctx.strokeStyle = (C[stroke as number] ?? stroke) as string; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+  const drawCard = (px: number, py: number, pw: number, ph: number, l0: string, l1: string, acc: number, l2?: string) => {
+    box(px, py, pw, ph, 16, 3, 10);
+    txt(l0, px + 26, py + 38, '700 19m', acc, pw - 52);
+    txt(l1, px + 26, py + 88, '800 31', 0, pw - 52);
+    if (l2) txt(l2, px + 26, py + 126, '600 20', 8, pw - 52);
+  };
 
-  ctx.fillStyle = 'rgba(19,20,23,.08)';
-  for (let gridX = 24; gridX < width; gridX += 28) {
-    for (let gridY = seamY + 14; gridY < footerY - 12; gridY += 28) ctx.fillRect(gridX, gridY, 2, 2);
+  const S = format === 'story';
+  const [seamY, stY, mapY, mapH, footY] = S ? [720, 416, 770, 445, height - 88] : [510, 330, 556, 285, height - 88];
+
+  ctx.textAlign = 'left';
+  box(0, 0, width, height, 0, 2);
+
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(1080, 0); ctx.lineTo(1080, seamY - 24); ctx.lineTo(0, seamY + 24); ctx.closePath(); ctx.clip();
+  box(0, 0, 1080, seamY + 40, 0, 0);
+  drawGfcCloudMarkOnCanvas(ctx, 72, 50, 66);
+  txt('Graphical Forecast Creator', 156, 79, '700 26', 2);
+  txt(`2026 · ${voice.toUpperCase()}`, 156, 111, '700 19m', 5);
+  txt('FORECASTER TYPE', 72, S ? 204 : 168, '700 20m', 5);
+  txt(title, 72, S ? 272 : 226, `800 ${S ? 62 : 52}`, 3, 936);
+  txt(basisFact, 72, S ? 330 : 274, '500 23', 9, 936);
+  drawShiftWordmarkOnCanvas(ctx, [760, 46, 248], [C[5], C[2], 'rgba(196,181,253,.5)']);
+
+  [[`${fm}`, 'FORECASTS', 2], [`${fd}`, 'DAYS', 5], [`${ls}d`, 'STREAK', 7]].forEach(([val, lbl, acc], idx) => {
+    const sx = 72 + idx * 319;
+    box(sx, stY, 298, S ? 182 : 128, 14, 1, 'rgba(244,239,230,.16)');
+    box(sx + 20, stY + 14, 258, 5, 0, acc);
+    txt(val as string, sx + 22, stY + (S ? 102 : 76), `800 ${S ? 58 : 44}m`, acc);
+    txt(lbl as string, sx + 22, stY + (S ? 148 : 108), '700 18m', 9);
+  });
+  ctx.restore();
+
+  for (const [oy, clr, lw] of [[0, 5, 8], [10, 6, 4]]) {
+    ctx.lineWidth = lw; ctx.strokeStyle = C[clr];
+    ctx.beginPath(); ctx.moveTo(0, seamY + 24 + oy); ctx.lineTo(1080, seamY - 24 + oy); ctx.stroke();
   }
-  drawUpperPlate(ctx, params, seamY, isStory);
-  const mapY = isStory ? 770 : 556;
-  const mapH = isStory ? 445 : 285;
-  drawMapOrHistogram(ctx, params, [padX, mapY, contentW, mapH]);
 
-  const seasonHeadline = metrics.isSmallSample ? `${metrics.convectiveCount} of ${data.forecastsMade}` : `${metrics.convectiveCount} forecasts (${metrics.convectiveSharePct}%)`;
-  const bestDay = data.gradedCount > 0 ? data.bestGradedDay : null;
-
-  if (isStory) {
-    let cursorY = mapY + mapH + 28;
-    drawSummaryBox(ctx, [padX, cursorY, contentW, 152], ['MAR-JUN SEASON', seasonHeadline, TEAL, `Peak: ${MONTHS[metrics.peakMonthIndex]} (${metrics.peakMonthCount})`]);
-    cursorY += 180;
-    if (data.hazardMix && !metrics.isSmallSample) {
-      drawHazardPanel(ctx, data.hazardMix, [padX, cursorY, contentW, 172]);
-      cursorY += 200;
-    }
-    if (bestDay) drawSummaryBox(ctx, [padX, cursorY, contentW, 164], [`${data.gradedCount} GRADED`, `Best Day: ${bestDay.monthLabel} ${bestDay.day} (${bestDay.letterGrade}, ${bestDay.hazard})`, VIOLET, 'Missing grades never count as zero.']);
+  box(72, mapY, 936, mapH, 18, 3, 10);
+  if ((pts?.length ?? 0) >= 2 && pts) {
+    drawTrajectoryMap(ctx, { x: 86, y: mapY + 14, width: 908, height: mapH - 64 }, boundaries, pts);
+    txt(laD !== null ? `Moved ${formatDegreesPlain(laD)} north (${la0?.toFixed(1)}-${la1?.toFixed(1)}°N)` : 'Trajectory', 96, mapY + mapH - 20, '700 20', 0, 888);
   } else {
-    const rowY = mapY + mapH + 24;
-    if (bestDay) {
-      const halfW = (contentW - 20) / 2;
-      drawSummaryBox(ctx, [padX, rowY, halfW, 164], ['MAR-JUN SEASON', seasonHeadline, TEAL]);
-      drawSummaryBox(ctx, [padX + halfW + 20, rowY, halfW, 164], [`${data.gradedCount} GRADED`, `${bestDay.monthLabel} ${bestDay.day} · ${bestDay.letterGrade}`, VIOLET, `Best day (${bestDay.hazard})`]);
-    } else {
-      drawSummaryBox(ctx, [padX, rowY, contentW, 156], ['MAR-JUN SEASON', seasonHeadline, TEAL, 'Unbacked averages omitted.']);
-    }
-    if (data.hazardMix && !metrics.isSmallSample) drawHazardPanel(ctx, data.hazardMix, [padX, rowY + 188, contentW, 154]);
+    txt('MONTHLY LOG', 100, mapY + 42, '700 20m', 4);
+    txt(`${cc} of ${fm} in Mar-Jun`, 100, mapY + 84, '700 28', 0, 880);
+    const baseY = mapY + mapH - 46;
+    const maxM = Math.max(1, ...byM);
+    byM.forEach((cnt, idx) => {
+      const bx = 106 + idx * 74;
+      const bh = cnt ? Math.max(14, (cnt / maxM) * (mapH - 165)) : 4;
+      const conv = idx >= 2 && idx <= 5;
+      box(bx, baseY - bh, 60, bh, 4, conv ? 4 : 'rgba(19,20,23,.22)');
+      txt(MONTHS[idx][0], bx + 18, baseY + 26, '700 18m', conv ? 4 : 8);
+    });
   }
 
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, footerY, width, 88);
-  ctx.fillStyle = TEAL;
-  ctx.fillRect(0, footerY, width, 4);
+  const sTxt = iss ? `${cc}/${fm}` : `${cc} forecasts (${cs}%)`;
+  const best = gc > 0 ? bestDay : null;
+  let curY = mapY + mapH + (S ? 28 : 24);
+  drawCard(72, curY, !S && best ? 458 : 936, S ? 152 : best ? 164 : 156, 'MAR-JUN SEASON', sTxt, 4, S ? `Peak: ${MONTHS[pmi]} (${pmc})` : best ? undefined : '<5 runs: no avg');
+  if (!S && best) drawCard(550, curY, 458, 164, `${gc} GRADED`, `${best.monthLabel} ${best.day} · ${best.letterGrade}`, 6, `Best (${best.hazard})`);
+  curY += S ? 180 : best ? 188 : 0;
 
-  drawGfcCloudMarkOnCanvas(ctx, padX, footerY + 21, 46);
-  drawText(ctx, 'gfcweather.com', [136, footerY + 54], ['700 28m', PAPER]);
-  drawText(ctx, 'YEAR IN FORECASTING 2026', [width - padX, footerY + 52], ['600 20m', LIGHT, 'right']);
+  if (hm && !iss) {
+    const hpH = S ? 172 : 154;
+    box(72, curY, 936, hpH, 16, 3, 10);
+    txt('HAZARD MIX', 98, curY + 38, '700 19m', 0);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(98, curY + 56, 884, 28, 7); ctx.clip();
+    let cx = 98;
+    HAZ.forEach(([haz, col]) => {
+      const sw = (hm[haz] / 100) * 884;
+      box(cx, curY + 56, sw + 1, 28, 0, col);
+      cx += sw;
+    });
+    ctx.restore();
+    HAZ.forEach(([haz, col], idx) => txt(`${haz.toUpperCase()} ${hm[haz]}%`, 98 + idx * 240, curY + hpH - 26, '700 22m', col));
+    curY += 200;
+  }
+
+  if (S && best) drawCard(72, curY, 936, 164, `${gc} GRADED`, `Best Day: ${best.monthLabel} ${best.day} (${best.letterGrade}, ${best.hazard})`, 6, 'Ungraded != 0');
+
+  box(0, footY, width, 88, 0, 0);
+  box(0, footY, width, 4, 0, 4);
+  drawGfcCloudMarkOnCanvas(ctx, 72, footY + 21, 46);
+  txt('gfcweather.com', 136, footY + 54, '700 28m', 2);
+  ctx.textAlign = 'right';
+  txt('YEAR IN FORECASTING 2026', width - 72, footY + 52, '600 20m', 9);
+  ctx.textAlign = 'left';
 }
 
 /** Exports the Share Card immediately as a PNG download without waiting for animations. */
 export async function exportShareCardPng(params: Omit<ShareCardRenderParams, 'boundaries'>): Promise<void> {
   const boundaries = await loadRealBoundaries().catch(() => null);
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    await document.fonts.ready;
-  }
+  if (document.fonts?.ready) await document.fonts.ready;
   const canvas = document.createElement('canvas');
   renderShareCardToCanvas(canvas, { ...params, boundaries });
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  const downloadUrl = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
-  const link = document.createElement('a');
-  link.href = downloadUrl;
-  link.download = `gfc-yif-2026-${params.data.datasetKey}-${params.format}.png`;
-  link.click();
-  if (blob) URL.revokeObjectURL(downloadUrl);
+  const url = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+  Object.assign(document.createElement('a'), { href: url, download: `gfc-yif-2026-${params.data.datasetKey}-${params.format}.png` }).click();
+  if (blob) URL.revokeObjectURL(url);
 }

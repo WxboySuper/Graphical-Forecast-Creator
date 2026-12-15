@@ -13,10 +13,8 @@ export const SHIFT_LOWER_PATH =
 /** Renders the custom geometric sliced SHIFT wordmark with registration crosshairs. */
 export const ShiftWordmark: React.FC<{ label?: string }> = ({ label = 'SHIFT' }) => (
   <svg viewBox="0 0 520 132" role="img" aria-label={label} className="yif-sw">
-    <g aria-hidden="true">
-      <path d="M6 66H514" className="yif-sfl" />
-      <path d="M10 10V22M4 16H16M510 110V122M504 116H516" className="yif-sx" />
-    </g>
+    <path d="M6 66H514" className="yif-sfl" aria-hidden="true" />
+    <path d="M10 10V22M4 16H16M510 110V122M504 116H516" className="yif-sx" aria-hidden="true" />
     <path d={SHIFT_UPPER_PATH} className="yif-su" />
     <path d={SHIFT_LOWER_PATH} className="yif-sl" />
   </svg>
@@ -25,39 +23,21 @@ export const ShiftWordmark: React.FC<{ label?: string }> = ({ label = 'SHIFT' })
 /** Draws the custom sliced SHIFT wordmark onto a 2D Canvas context for Share Card PNGs. */
 export function drawShiftWordmarkOnCanvas(
   ctx: CanvasRenderingContext2D,
-  bounds: [number, number, number],
-  colors: [string, string, string?],
+  [posX, posY, width]: [number, number, number],
+  [upperFill, lowerFill, faultStroke]: [string, string, string?],
 ): void {
-  const [posX, posY, width] = bounds;
-  const [upperFill, lowerFill, faultStroke] = colors;
-  const scaleFactor = width / 520;
-
+  const sf = width / 520;
   ctx.save();
   ctx.translate(posX, posY);
-  ctx.scale(scaleFactor, scaleFactor);
-
+  ctx.scale(sf, sf);
   if (faultStroke) {
-    ctx.save();
     ctx.strokeStyle = faultStroke;
     ctx.lineWidth = 2;
     ctx.setLineDash([7, 7]);
-    ctx.beginPath();
-    ctx.moveTo(6, 66);
-    ctx.lineTo(514, 66);
-    ctx.stroke();
-    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(6, 66); ctx.lineTo(514, 66); ctx.stroke();
+    ctx.setLineDash([]);
   }
-
-  for (const [offsetX, fill, pathData] of [
-    [8, upperFill, SHIFT_UPPER_PATH],
-    [-8, lowerFill, SHIFT_LOWER_PATH],
-  ] as const) {
-    ctx.save();
-    ctx.translate(offsetX, 0);
-    ctx.fillStyle = fill;
-    ctx.fill(new Path2D(pathData));
-    ctx.restore();
-  }
-
+  ctx.translate(8, 0); ctx.fillStyle = upperFill; ctx.fill(new Path2D(SHIFT_UPPER_PATH));
+  ctx.translate(-16, 0); ctx.fillStyle = lowerFill; ctx.fill(new Path2D(SHIFT_LOWER_PATH));
   ctx.restore();
 }

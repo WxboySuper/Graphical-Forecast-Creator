@@ -25,25 +25,22 @@ export function drawGfcCloudMarkOnCanvas(
   posY: number,
   size: number,
 ): void {
-  const radius = size * (12 / 38);
+  const s = size / 38;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(posX, posY, size, size, radius);
-  ctx.fillStyle = 'rgba(45, 212, 191, 0.14)';
+  ctx.roundRect(posX, posY, size, size, s * 12);
+  ctx.fillStyle = 'rgba(45,212,191,.14)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(45, 212, 191, 0.4)';
-  ctx.lineWidth = Math.max(1.5, size * (1 / 38));
+  ctx.strokeStyle = 'rgba(45,212,191,.4)';
+  ctx.lineWidth = Math.max(1.5, s);
   ctx.stroke();
 
-  const iconSize = size * (18 / 38);
-  const iconOffset = (size - iconSize) / 2;
-  const iconScale = iconSize / 24;
-  ctx.translate(posX + iconOffset, posY + iconOffset);
-  ctx.scale(iconScale, iconScale);
+  const off = s * 10;
+  ctx.translate(posX + off, posY + off);
+  ctx.scale(s * 0.75, s * 0.75);
   ctx.strokeStyle = '#5EEAD4';
   ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  ctx.lineCap = ctx.lineJoin = 'round';
   ctx.stroke(new Path2D(LUCIDE_CLOUD_PATH));
   ctx.restore();
 }

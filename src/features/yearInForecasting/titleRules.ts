@@ -4,198 +4,90 @@
 import type {
   ForecasterTitleResult,
   HazardKind,
-  MonthlyFocusPoint,
   RecapDerivedMetrics,
   SceneId,
   YearInForecastingData,
 } from './types';
 
-const HAZARDS: readonly HazardKind[] = ['hail', 'wind', 'tornado'];
+const HAZ: readonly HazardKind[] = ['hail', 'wind', 'tornado'];
 
-const HAZARD_TITLES: Record<HazardKind, string> = {
-  hail: 'Hail-Focused Forecaster',
-  wind: 'Wind-Focused Forecaster',
-  tornado: 'Tornado-Focused Forecaster',
-};
+/** Capitalizes the first letter of a word. */
+export const capWord = (word: string): string => (word ? word[0].toUpperCase() + word.slice(1) : '');
 
-/** Rounds a floating-point number to one decimal place. */
-const roundOneDecimal = (value: number): number => Number(value.toFixed(1));
+/** Rounds a value to one decimal place. */
+const r1 = (val: number): number => Number(val.toFixed(1));
 
-/** Formats degree spans cleanly without trailing ".0" noise. */
-export const formatDegreesPlain = (value: number): string =>
-  Number.isInteger(value) ? `${value}°` : `${value.toFixed(1)}°`;
+/** Formats degree spans cleanly without trailing ".0". */
+export const formatDegreesPlain = (val: number): string => (Number.isInteger(val) ? `${val}°` : `${val.toFixed(1)}°`);
 
-/** Finds the highest-count month index and value from monthly totals. */
-function findPeakMonth(forecastsByMonth: readonly number[]): [number, number] {
-  let peakMonthIndex = 0;
-  let peakMonthCount = 0;
-  forecastsByMonth.forEach((count, monthIndex) => {
-    if (count > peakMonthCount) {
-      peakMonthCount = count;
-      peakMonthIndex = monthIndex;
-    }
-  });
-  return [peakMonthIndex, peakMonthCount];
-}
-
-/** Finds the dominant hazard and share when the sample has at least 5 forecasts. */
-function findTopHazard(
-  hazardMix: Record<HazardKind, number> | null,
-  isSmallSample: boolean,
-): [HazardKind | null, number | null] {
-  if (!hazardMix || isSmallSample) return [null, null];
-  let topHazard: HazardKind | null = null;
-  let topHazardPct: number | null = null;
-  for (const hazard of HAZARDS) {
-    const share = hazardMix[hazard];
-    if (topHazardPct === null || share > topHazardPct) {
-      topHazard = hazard;
-      topHazardPct = share;
-    }
-  }
-  return [topHazard, topHazardPct];
-}
-
-/** Computes latitude/longitude bounds across coarse monthly forecast centres. */
-function summarizeCentreBounds(monthlyCentres: readonly MonthlyFocusPoint[] | null): [number | null, number | null, number | null, number | null, number | null, number | null] {
-  if (!monthlyCentres || monthlyCentres.length === 0) return [null, null, null, null, null, null];
-
-  let latMin = monthlyCentres[0].lat;
-  let latMax = monthlyCentres[0].lat;
-  let lonMin = monthlyCentres[0].lon;
-  let lonMax = monthlyCentres[0].lon;
-  let southIdx = monthlyCentres[0].monthIndex;
-  let peakIdx = monthlyCentres[0].monthIndex;
-
-  for (const point of monthlyCentres) {
-    if (point.lat < latMin) { latMin = point.lat; southIdx = point.monthIndex; }
-    if (point.lat > latMax) { latMax = point.lat; peakIdx = point.monthIndex; }
-    if (point.lon < lonMin) lonMin = point.lon;
-    if (point.lon > lonMax) lonMax = point.lon;
-  }
-
-  return [latMin, latMax, roundOneDecimal(latMax - latMin), roundOneDecimal(lonMax - lonMin), peakIdx, southIdx];
-}
-
-/** Computes factual summary metrics from a year's allowed recap fields. */
+/** Computes summary recap metrics from allowed year fields. */
 export function buildRecapMetrics(data: YearInForecastingData): RecapDerivedMetrics {
-  const convectiveCount = [2, 3, 4, 5].reduce(
-    (sum, monthIndex) => sum + (data.forecastsByMonth[monthIndex] ?? 0),
-    0,
-  );
-  const forecastsMade = data.forecastsMade;
-  const isSmallSample = forecastsMade < 5;
-  const [peakMonthIndex, peakMonthCount] = findPeakMonth(data.forecastsByMonth);
-  const [topHazard, topHazardPct] = findTopHazard(data.hazardMix, isSmallSample);
-  const [latMin, latMax, latSpanDeg, lonSpanDeg, peakLatMonthIndex, southLatMonthIndex] = summarizeCentreBounds(data.monthlyCentres);
+  const { forecastsMade: tot, forecastDays: days, forecastsByMonth: mon, hazardMix: mix, monthlyCentres: pts, gradedCount: grd } = data;
+  const conv = mon[2] + mon[3] + mon[4] + mon[5];
+  const small = tot < 5;
+  let peakIdx = 0;
+  mon.forEach((cnt, idx) => { if (cnt > mon[peakIdx]) peakIdx = idx; });
+
+  const topHaz = mix && !small ? HAZ.reduce((b, k) => (mix[k] > mix[b] ? k : b), HAZ[0]) : null;
+  const p0 = pts?.[0];
+  let [la0, la1, lo0, lo1, pL, sL] = p0 ? [p0.lat, p0.lat, p0.lon, p0.lon, p0.monthIndex, p0.monthIndex] : [null, null, null, null, null, null];
+  if (pts) {
+    for (const pt of pts) {
+      if (pt.lat < la0!) { la0 = pt.lat; sL = pt.monthIndex; }
+      if (pt.lat > la1!) { la1 = pt.lat; pL = pt.monthIndex; }
+      if (pt.lon < lo0!) lo0 = pt.lon;
+      if (pt.lon > lo1!) lo1 = pt.lon;
+    }
+  }
 
   return {
-    convectiveCount,
-    offSeasonCount: Math.max(0, forecastsMade - convectiveCount),
-    convectiveSharePct: forecastsMade > 0 ? Math.round((convectiveCount / forecastsMade) * 100) : 0,
-    peakMonthIndex,
-    peakMonthCount,
-    daysPerForecast: !isSmallSample && forecastsMade > 0 ? roundOneDecimal(data.forecastDays / forecastsMade) : null,
-    isSmallSample,
-    topHazard,
-    topHazardPct,
-    latMin,
-    latMax,
-    latSpanDeg,
-    lonSpanDeg,
-    peakLatMonthIndex,
-    southLatMonthIndex,
-    gradedSharePct:
-      !isSmallSample && forecastsMade > 0 && data.gradedCount > 0
-        ? Math.round((data.gradedCount / forecastsMade) * 100)
-        : null,
-    ungradedCount: Math.max(0, forecastsMade - data.gradedCount),
+    convectiveCount: conv,
+    offSeasonCount: Math.max(0, tot - conv),
+    convectiveSharePct: tot ? Math.round((conv / tot) * 100) : 0,
+    peakMonthIndex: peakIdx,
+    peakMonthCount: mon[peakIdx],
+    daysPerForecast: !small && tot ? r1(days / tot) : null,
+    isSmallSample: small,
+    topHazard: topHaz,
+    topHazardPct: topHaz && mix ? mix[topHaz] : null,
+    latMin: la0,
+    latMax: la1,
+    latSpanDeg: la0 !== null && la1 !== null ? r1(la1 - la0) : null,
+    lonSpanDeg: lo0 !== null && lo1 !== null ? r1(lo1 - lo0) : null,
+    peakLatMonthIndex: pL,
+    southLatMonthIndex: sL,
+    gradedSharePct: !small && tot && grd > 0 ? Math.round((grd / tot) * 100) : null,
+    ungradedCount: Math.max(0, tot - grd),
   };
 }
 
 /** Returns only scenes backed by real data for this dataset. */
 export function selectVisibleScenes(data: YearInForecastingData): SceneId[] {
-  const scenes: SceneId[] = ['opening', 'cadence'];
-  if (data.forecastsMade > 0) scenes.push('season');
-  if (data.hazardMix && data.forecastsMade >= 5) scenes.push('hazard-guess');
-  if (data.monthlyCentres && data.monthlyCentres.length >= 2) scenes.push('focus-shift');
-  if (data.gradedCount > 0 && data.bestGradedDay) scenes.push('verification');
-  scenes.push('card');
-  return scenes;
+  const list: SceneId[] = ['opening', 'cadence'];
+  if (data.forecastsMade > 0) list.push('season');
+  if (data.hazardMix && data.forecastsMade >= 5) list.push('hazard-guess');
+  if ((data.monthlyCentres?.length ?? 0) >= 2) list.push('focus-shift');
+  if (data.gradedCount > 0 && data.bestGradedDay) list.push('verification');
+  list.push('card');
+  return list;
 }
 
-/** Builds a ForecasterTitleResult from compact positional tuples. */
-const makeTitle = (
-  title: string,
-  ruleId: string,
-  basisFact: string,
-  rationales: [string, string],
-): ForecasterTitleResult => ({
-  title,
-  ruleId,
-  basisFact,
-  rationaleDiscussion: rationales[0],
-  rationalePlayful: rationales[1],
-});
+/** Evaluates ordered descriptive title rules against allowed metrics (never claims skill). */
+export function deriveForecasterTitle(data: YearInForecastingData, pre?: RecapDerivedMetrics): ForecasterTitleResult {
+  const { isSmallSample: iss, latSpanDeg: laD, latMin: la0, latMax: la1, convectiveCount: cc, convectiveSharePct: cs, topHazard: th, topHazardPct: thp } = pre ?? buildRecapMetrics(data);
+  const { forecastsMade: cnt, forecastDays: days, longestStreakDays: stk, hazardMix: mix } = data;
+  const span = laD !== null ? formatDegreesPlain(laD) : '';
+  const diff = mix ? Math.max(mix.hail, mix.wind, mix.tornado) - Math.min(mix.hail, mix.wind, mix.tornado) : 99;
+  const thC = th ? capWord(th) : '';
+  const F = 'Forecaster';
+  const r = (title: string, ruleId: string, basisFact: string, rationaleDiscussion: string, rationalePlayful: string): ForecasterTitleResult =>
+    ({ title, ruleId, basisFact, rationaleDiscussion, rationalePlayful });
 
-/** Checks if all three hazards sit within 20 percentage points of each other. */
-function getGeneralistSpread(hazardMix: Record<HazardKind, number> | null, forecastsMade: number): number | null {
-  if (!hazardMix || forecastsMade < 15) return null;
-  const values = HAZARDS.map((hazard) => hazardMix[hazard]);
-  const spread = Math.max(...values) - Math.min(...values);
-  return spread <= 20 ? spread : null;
-}
-
-/** Evaluates ordered descriptive rules against allowed metrics (never claims skill). */
-export function deriveForecasterTitle(
-  data: YearInForecastingData,
-  precomputed?: RecapDerivedMetrics,
-): ForecasterTitleResult {
-  const metrics = precomputed ?? buildRecapMetrics(data);
-  const count = data.forecastsMade;
-
-  if (metrics.isSmallSample) {
-    return makeTitle('Early-Season Observer', 'small-sample', `${count} forecasts, ${data.forecastDays} days`, [
-      'Under 5 forecasts; averages withheld.',
-      `${count} logged, zero fake averages.`,
-    ]);
-  }
-  if (data.longestStreakDays >= 10) {
-    return makeTitle('Multi-Day Tracker', 'multi-day-tracker', `${data.longestStreakDays}-day streak, ${count} forecasts`, [
-      'Streak reached 10+ days.',
-      `${data.longestStreakDays} straight days active.`,
-    ]);
-  }
-  if (metrics.latSpanDeg !== null && metrics.latSpanDeg >= 10 && count >= 20) {
-    const spanText = formatDegreesPlain(metrics.latSpanDeg);
-    const northText = metrics.latMax !== null ? `${metrics.latMax.toFixed(1)}°N` : '';
-    const southText = metrics.latMin !== null ? `${metrics.latMin.toFixed(1)}°N` : '';
-    return makeTitle('Cross-Latitude Forecaster', 'cross-latitude', `${count} forecasts, ${spanText} S to N (${southText}-${northText})`, [
-      `Focus shifted ${spanText} N-S across ${count} forecasts.`,
-      `Your focus marched ${spanText} north this year.`,
-    ]);
-  }
-  if (metrics.convectiveSharePct >= 55 && count >= 15) {
-    return makeTitle('Spring-Peak Forecaster', 'spring-peak', `${metrics.convectiveCount}/${count} (${metrics.convectiveSharePct}%) Mar-Jun`, [
-      '55%+ fell in March-June.',
-      `${metrics.convectiveSharePct}% happened in spring.`,
-    ]);
-  }
-  if (data.hazardMix && metrics.topHazard && metrics.topHazardPct !== null && metrics.topHazardPct >= 50 && count >= 15) {
-    return makeTitle(HAZARD_TITLES[metrics.topHazard], 'single-hazard', `${metrics.topHazardPct}% on ${metrics.topHazard}`, [
-      `${metrics.topHazard} led >= 50% of cycles.`,
-      `${metrics.topHazard[0].toUpperCase() + metrics.topHazard.slice(1)} took ${metrics.topHazardPct}%.`,
-    ]);
-  }
-  const hazardSpread = getGeneralistSpread(data.hazardMix, count);
-  if (data.hazardMix && hazardSpread !== null) {
-    return makeTitle('Three-Hazard Generalist', 'three-hazard', `Hail ${data.hazardMix.hail}% · Wind ${data.hazardMix.wind}% · Tornado ${data.hazardMix.tornado}%`, [
-      `Hazards within ${hazardSpread} points.`,
-      `Balanced within ${hazardSpread} points.`,
-    ]);
-  }
-  return makeTitle('Steady-Cycle Forecaster', 'steady-cycle', `${count} forecasts, ${data.forecastDays} days`, [
-    'Steady cadence without one dominant bias.',
-    `${count} forecasts logged steadily.`,
-  ]);
+  if (iss) return r('Early-Season Observer', 'small-sample', `${cnt} forecasts, ${days}d`, 'Under 5 runs.', `${cnt} logged.`);
+  if (stk >= 10) return r('Multi-Day Tracker', 'multi-day-tracker', `${stk}d streak, ${cnt} runs`, '10+ day streak.', `${stk}d straight.`);
+  if (laD !== null && laD >= 10 && cnt >= 20) return r(`Cross-Latitude ${F}`, 'cross-latitude', `${cnt} runs, ${span} (${la0?.toFixed(1)}-${la1?.toFixed(1)}°N)`, `Moved ${span} north.`, `Marched ${span} north.`);
+  if (cs >= 55 && cnt >= 15) return r(`Spring-Peak ${F}`, 'spring-peak', `${cc}/${cnt} (${cs}%) Mar-Jun`, '55%+ in spring.', `${cs}% in spring.`);
+  if (th && thp !== null && thp >= 50 && cnt >= 15) return r(`${thC}-Focused ${F}`, 'single-hazard', `${thp}% ${th}`, `${th} >= 50%.`, `${thC} led at ${thp}%.`);
+  if (mix && cnt >= 15 && diff <= 20) return r('Three-Hazard Generalist', 'three-hazard', `Hail ${mix.hail}% · Wind ${mix.wind}% · Tornado ${mix.tornado}%`, `Spread <= ${diff} pts.`, `Within ${diff} pts.`);
+  return r(`Steady-Cycle ${F}`, 'steady-cycle', `${cnt} forecasts, ${days}d`, 'Steady mix.', `${cnt} logged.`);
 }
