@@ -136,7 +136,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
     if (!database) throw new Error('unavailable');
     if (!isZeroRowDelete(writeSql)) throw new Error('invalid probe');
     const row = await database.prepare('SELECT 1').first();
-    if (row == null) throw new Error('empty read');
+    if (row === null || row === undefined) throw new Error('empty read');
     await database.prepare(writeSql).run();
     return healthJson(true);
   } catch {
@@ -187,7 +187,7 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 const rootMountPattern = (rootId) => {
   const escapedId = escapeRegExp(rootId ?? 'root');
-  return new RegExp(`(?:^|[^\\w-])id\\s*=\\s*(?:(["'])${escapedId}\\1|${escapedId}(?![\\w-]))`, 'i');
+  return new RegExp(`<[A-Za-z][A-Za-z0-9-]*[^>]*\\sid\\s*=\\s*(?:(["'])${escapedId}\\1|${escapedId}(?![\\w-]))`, 'i');
 };
 
 /**
@@ -282,15 +282,14 @@ const stripHtmlComments = (html) => {
 /**
  * Selects every same-origin script and module-preload bundle under the app asset directory.
  *
- * @param {string} html The fetched root HTML.
+ * @param {string} visibleHtml The fetched root HTML with comments already removed.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
-const findAppBundles = (html, rootUrl, assetPrefix) => {
+const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  const visibleHtml = stripHtmlComments(html);
   const addBundle = (source) => {
     const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
     if (!bundleUrl) return;
