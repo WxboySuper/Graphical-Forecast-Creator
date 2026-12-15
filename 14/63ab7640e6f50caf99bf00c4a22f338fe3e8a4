@@ -1,0 +1,23 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_eae9406c502ecc::t_549240a15ceb33 116-139,223-225
+cloudflare/beta-worker-test-mock.mjs
+  s_eae9406c502ecc::t_ba5ece13d50be2 299
+cloudflare/beta-clerk-d1-worker.mjs
+  s_eae9406c502ecc::t_f568a4fb1bf81d 1205,1236-1237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1463ab7640e6f50caf99bf00c4a22f338fe3e8a4",
+  "prompts": {},
+  "sessions": {
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
