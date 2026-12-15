@@ -128,12 +128,17 @@ const externalLinks: ExternalActionLink[] = [
 const getNavLinkClassName = (isActive: boolean) =>
   cn('app-navbar__tab', isActive && 'is-active');
 
+/** Renders the top-bar GFC cloud mark inside its rounded square container. */
+export const BrandMark: FC<{ className?: string }> = ({ className }) => (
+  <div className={cn('app-navbar__brandMark', className)} data-testid="gfc-brand-mark">
+    <Cloud className="h-4 w-4" aria-hidden="true" />
+  </div>
+);
+
 // The BrandSection component provides a compact product anchor without competing with the navigation.
 export const BrandSection: FC = () => (
   <div className="app-navbar__brand">
-    <div className="app-navbar__brandMark">
-      <Cloud className="h-4 w-4" />
-    </div>
+    <BrandMark />
     <div className="app-navbar__brandText">
       <span className="app-navbar__brandName app-navbar__brandName--full">
         Graphical Forecast Creator

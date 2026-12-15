@@ -9,6 +9,7 @@ const SECTION_TITLES: Record<string, string> = {
   'year-in-forecasting': 'Year in Forecasting 2026',
 };
 
+/** Capitalizes the first character of a route segment label. */
 const capitalize = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
 const describeSection = (segments: string[], search: string): string | null => {
