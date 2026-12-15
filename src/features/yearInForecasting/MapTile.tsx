@@ -4,7 +4,7 @@
  * and July layers line up perfectly until they slide apart.
  */
 import type { FocusStop } from './derive';
-import { monthShort } from './format';
+import { MONTH_SHORT } from './format';
 import type { LonLat } from './fixtures';
 import { worldFromLonLat, type BaseMapPaths } from './mapProjection';
 
@@ -78,7 +78,7 @@ export const MapTile: React.FC<MapTileProps> = ({ map, stops, centre, focusMonth
       </g>
       <g className="yif-tile__label" transform={`translate(${TILE_WIDTH / 2} ${TILE_HEIGHT / 2})`}>
         <text y="-26" textAnchor="middle" className="yif-tile__month">
-          {monthShort(focusMonth).toUpperCase()}
+          {MONTH_SHORT[focusMonth].toUpperCase()}
         </text>
       </g>
     </svg>

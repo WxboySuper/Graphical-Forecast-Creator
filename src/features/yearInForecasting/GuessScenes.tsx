@@ -7,9 +7,10 @@
  */
 import { useEffect, useState, type ElementType } from 'react';
 import { CloudHail, Tornado, Wind } from 'lucide-react';
-import { buildHazardFeedback, buildRhythmFeedback } from './copy';
-import type { HazardKey } from './fixtures';
-import { monthName, monthShort, plural } from './format';
+import { buildHazardFeedback, buildRhythmFeedback, type Voice, type YearCopy } from './copy';
+import type { HazardKey, MonthlyFocus } from './fixtures';
+import type { HazardSlice, PeakMonthSummary } from './derive';
+import { MONTH_NAMES, MONTH_SHORT, plural } from './format';
 import type { SceneProps } from './sceneTypes';
 
 export interface RhythmSceneProps extends SceneProps {
@@ -17,16 +18,122 @@ export interface RhythmSceneProps extends SceneProps {
   onHighlight: (months: number[] | null) => void;
 }
 
-export const RhythmScene: React.FC<RhythmSceneProps> = ({
-  data,
-  derived,
-  copy,
+interface RhythmColumnProps {
+  month: MonthlyFocus;
+  revealed: boolean;
+  peakMonth: number | null;
+  guessedMonth: number | null;
+  onPick: (month: number) => void;
+  max: number;
+}
+
+const columnHeight = ({ month, revealed, max }: { month: MonthlyFocus; revealed: boolean; max: number }): number => {
+  if (!revealed) return 9;
+  if (month.forecasts === 0) return 3;
+  return Math.max(8, (month.forecasts / max) * 100);
+};
+
+const columnClass = ({ month, revealed, peakMonth, guessedMonth }: RhythmColumnProps): string =>
+  [
+    'yif-chart__col',
+    revealed && peakMonth === month.month ? 'is-peak' : '',
+    guessedMonth === month.month ? 'is-guessed' : '',
+    revealed && month.forecasts === 0 ? 'is-low' : '',
+    revealed ? 'is-locked' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+const columnLabel = ({ month, revealed, isPeak }: { month: MonthlyFocus; revealed: boolean; isPeak: boolean }): string => {
+  if (!revealed) return `${MONTH_NAMES[month.month]}: lock in this guess`;
+  const suffix = isPeak ? ', busiest month' : '';
+  return `${MONTH_NAMES[month.month]}: ${plural({ count: month.forecasts, singular: 'forecast' })}${suffix}`;
+};
+
+const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
+  const { month, revealed, peakMonth, guessedMonth, onPick, max } = props;
+  const isPeak = revealed && peakMonth === month.month;
+  const height = `${columnHeight({ month, revealed, max })}%`;
+  const delay = revealed ? `${month.month * 42}ms` : '0ms';
+  return (
+    <button
+      type="button"
+      className={columnClass(props)}
+      onClick={() => onPick(month.month)}
+      tabIndex={revealed ? -1 : 0}
+      aria-label={columnLabel({ month, revealed, isPeak })}
+      aria-pressed={revealed ? undefined : guessedMonth === month.month}
+    >
+      <span className="yif-chart__count" aria-hidden="true">
+        {revealed ? month.forecasts : '?'}
+      </span>
+      <span className="yif-chart__track" aria-hidden="true">
+        <span className="yif-chart__bar" style={{ height, transitionDelay: delay }} />
+      </span>
+      <span className="yif-chart__month" aria-hidden="true">
+        {MONTH_SHORT[month.month]}
+      </span>
+    </button>
+  );
+};
+
+const rhythmFeedbackFor = ({
+  revealed,
+  peak,
   voice,
-  onHighlight,
-}) => {
+  guess,
+}: {
+  revealed: boolean;
+  peak: PeakMonthSummary | null;
+  voice: Voice;
+  guess: number | null;
+}): string => {
+  if (!revealed || !peak) return '';
+  return buildRhythmFeedback({ voice, peak, guessedMonth: guess });
+};
+
+const callTagFor = ({ guess }: { guess: number | null }): string => (guess === null ? '' : MONTH_NAMES[guess]);
+
+const rhythmClassFor = ({ guess, peak }: { guess: number | null; peak: PeakMonthSummary | null }): string => {
+  if (guess === null) return '';
+  return guess === peak?.peak.month ? ' is-correct' : ' is-wrong';
+};
+
+interface RhythmResultProps {
+  revealed: boolean;
+  copy: YearCopy;
+  feedback: string;
+  feedbackClass: string;
+  callTag: string;
+  onSkip: () => void;
+}
+
+const RhythmResult: React.FC<RhythmResultProps> = ({ revealed, copy, feedback, feedbackClass, callTag, onSkip }) => {
+  if (!revealed) {
+    return (
+      <div className="yif-rhythm__actions">
+        <button type="button" className="yif-btn yif-btn--ghost" onClick={onSkip}>
+          {copy.rhythm.skipGuess}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <p className={`yif-feedback${feedbackClass}`} role="status">
+      {callTag ? (
+        <span className="yif-feedback__tag">
+          {copy.rhythm.yourCall}: {callTag}
+        </span>
+      ) : null}
+      {feedback}
+    </p>
+  );
+};
+
+export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, voice, onHighlight }) => {
   const [guess, setGuess] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const peak = derived.peak;
+  const { peak } = derived;
   const max = Math.max(1, ...data.months.map((month) => month.forecasts));
 
   const lockGuess = (month: number | null) => {
@@ -36,9 +143,6 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({
     onHighlight([peak.peak.month]);
   };
 
-  const feedback = revealed && peak ? buildRhythmFeedback(voice, peak, guess) : '';
-  const correct = revealed && guess !== null && peak !== null && guess === peak.peak.month;
-
   return (
     <div className="yif-copy yif-rhythm">
       <p className="yif-eyebrow">{copy.rhythm.eyebrow}</p>
@@ -47,83 +151,28 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({
       </h1>
       <p className="yif-lede">{revealed ? copy.rhythm.promptAfter : copy.rhythm.prompt}</p>
 
-      <div
-        className={`yif-chart${revealed ? ' is-revealed' : ''}`}
-        role="group"
-        aria-label={copy.rhythm.countsCaption}
-      >
-        {data.months.map((month) => {
-          const isPeak = revealed && peak !== null && month.month === peak.peak.month;
-          const isGuess = guess === month.month;
-          const isLow = month.forecasts === 0;
-          const heightPercent = revealed
-            ? month.forecasts === 0
-              ? 3
-              : Math.max(8, (month.forecasts / max) * 100)
-            : 9;
-          const columnClass = [
-            'yif-chart__col',
-            isPeak ? 'is-peak' : '',
-            isGuess ? 'is-guessed' : '',
-            isLow ? 'is-low' : '',
-            revealed ? 'is-locked' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
-
-          return (
-            <button
-              key={month.month}
-              type="button"
-              className={columnClass}
-              onClick={() => lockGuess(month.month)}
-              tabIndex={revealed ? -1 : 0}
-              aria-label={
-                revealed
-                  ? `${monthName(month.month)}: ${plural(month.forecasts, 'forecast')}${isPeak ? ', busiest month' : ''}`
-                  : `${monthName(month.month)}: lock in this guess`
-              }
-              aria-pressed={revealed ? undefined : isGuess}
-            >
-              <span className="yif-chart__count" aria-hidden="true">
-                {revealed ? month.forecasts : '?'}
-              </span>
-              <span className="yif-chart__track" aria-hidden="true">
-                <span
-                  className="yif-chart__bar"
-                  style={{
-                    height: `${heightPercent}%`,
-                    transitionDelay: revealed ? `${month.month * 42}ms` : '0ms',
-                  }}
-                />
-              </span>
-              <span className="yif-chart__month" aria-hidden="true">
-                {monthShort(month.month)}
-              </span>
-            </button>
-          );
-        })}
+      <div className={`yif-chart${revealed ? ' is-revealed' : ''}`} role="group" aria-label={copy.rhythm.countsCaption}>
+        {data.months.map((month) => (
+          <RhythmColumn
+            key={month.month}
+            month={month}
+            max={max}
+            revealed={revealed}
+            peakMonth={peak?.peak.month ?? null}
+            guessedMonth={guess}
+            onPick={lockGuess}
+          />
+        ))}
       </div>
 
-      {!revealed ? (
-        <div className="yif-rhythm__actions">
-          <button type="button" className="yif-btn yif-btn--ghost" onClick={() => lockGuess(null)}>
-            {copy.rhythm.skipGuess}
-          </button>
-        </div>
-      ) : (
-        <p
-          className={`yif-feedback${guess === null ? '' : correct ? ' is-correct' : ' is-wrong'}`}
-          role="status"
-        >
-          {guess !== null ? (
-            <span className="yif-feedback__tag">
-              {copy.rhythm.yourCall}: {monthName(guess)}
-            </span>
-          ) : null}
-          {feedback}
-        </p>
-      )}
+      <RhythmResult
+        revealed={revealed}
+        copy={copy}
+        feedback={rhythmFeedbackFor({ revealed, peak, voice, guess })}
+        feedbackClass={rhythmClassFor({ guess, peak })}
+        callTag={callTagFor({ guess })}
+        onSkip={() => lockGuess(null)}
+      />
     </div>
   );
 };
@@ -134,11 +183,56 @@ const HAZARD_ICONS: Record<HazardKey, ElementType> = {
   tornado: Tornado,
 };
 
-export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reducedMotion }) => {
-  const [guess, setGuess] = useState<HazardKey | null>(null);
-  const [grown, setGrown] = useState(false);
-  const hazards = derived.hazards ?? [];
+const HAZARD_LABELS: Record<HazardKey, string> = {
+  hail: 'Hail',
+  wind: 'Wind',
+  tornado: 'Tornado',
+};
 
+const HazardOptionButton: React.FC<{ hazard: HazardKey; onPick: (hazard: HazardKey) => void }> = ({ hazard, onPick }) => {
+  const Icon = HAZARD_ICONS[hazard];
+  return (
+    <button type="button" className={`yif-option yif-option--${hazard}`} onClick={() => onPick(hazard)}>
+      <span className="yif-option__icon" aria-hidden="true">
+        <Icon size={26} strokeWidth={1.9} />
+      </span>
+      <span className="yif-option__label">{HAZARD_LABELS[hazard]}</span>
+    </button>
+  );
+};
+
+interface HazardBarRowProps {
+  slice: HazardSlice;
+  grown: boolean;
+  isTop: boolean;
+  picked: boolean;
+  index: number;
+}
+
+const HazardBarRow: React.FC<HazardBarRowProps> = ({ slice, grown, isTop, picked, index }) => {
+  const Icon = HAZARD_ICONS[slice.key];
+  const classes = ['yif-hazard-row', `yif-hazard-row--${slice.key}`, isTop ? 'is-top' : '', picked ? 'is-picked' : '']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <li className={classes}>
+      <span className="yif-hazard-row__icon" aria-hidden="true">
+        <Icon size={22} strokeWidth={1.9} />
+      </span>
+      <span className="yif-hazard-row__label">{HAZARD_LABELS[slice.key]}</span>
+      <span className="yif-hazard-row__track" aria-hidden="true">
+        <span
+          className="yif-hazard-row__fill"
+          style={{ width: `${grown ? slice.share : 0}%`, transitionDelay: `${index * 110}ms` }}
+        />
+      </span>
+      <span className="yif-hazard-row__value">{slice.share}%</span>
+    </li>
+  );
+};
+
+const useHazardGrow = ({ guess, reducedMotion }: { guess: HazardKey | null; reducedMotion: boolean }): boolean => {
+  const [grown, setGrown] = useState(false);
   useEffect(() => {
     if (guess === null) return undefined;
     if (reducedMotion) {
@@ -148,10 +242,68 @@ export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reduce
     const timer = window.setTimeout(() => setGrown(true), 60);
     return () => window.clearTimeout(timer);
   }, [guess, reducedMotion]);
+  return grown;
+};
 
-  if (hazards.length === 0) return null;
+const hazardFeedbackFor = ({
+  guess,
+  hazards,
+  voice,
+}: {
+  guess: HazardKey | null;
+  hazards: ReadonlyArray<HazardSlice>;
+  voice: Voice;
+}): string => {
+  if (!guess) return '';
+  return buildHazardFeedback({ voice, slices: hazards, guessed: guess });
+};
+
+const HazardChoices: React.FC<{ copy: YearCopy; onPick: (hazard: HazardKey) => void }> = ({ copy, onPick }) => (
+  <div className="yif-options" role="group" aria-label={copy.hazards.heading}>
+    {copy.hazards.options.map((option) => (
+      <HazardOptionButton key={option.key} hazard={option.key} onPick={onPick} />
+    ))}
+  </div>
+);
+
+interface HazardResultsProps {
+  copy: YearCopy;
+  hazards: ReadonlyArray<HazardSlice>;
+  guess: HazardKey;
+  grown: boolean;
+  feedback: string;
+}
+
+const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, grown, feedback }) => {
   const top = hazards[0];
-  const feedback = guess ? buildHazardFeedback(voice, hazards, guess) : '';
+  const verdict = guess === top.key ? ' is-correct' : ' is-wrong';
+  return (
+    <div className="yif-hazard-results">
+      <p className="yif-hazard-results__caption">{copy.hazards.mixLabel}</p>
+      <ul className="yif-hazard-bars">
+        {hazards.map((slice, index) => (
+          <HazardBarRow
+            key={slice.key}
+            slice={slice}
+            grown={grown}
+            isTop={slice.key === top.key}
+            picked={guess === slice.key}
+            index={index}
+          />
+        ))}
+      </ul>
+      <p className={`yif-feedback${verdict}`} role="status">
+        {feedback}
+      </p>
+    </div>
+  );
+};
+
+export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reducedMotion }) => {
+  const [guess, setGuess] = useState<HazardKey | null>(null);
+  const grown = useHazardGrow({ guess, reducedMotion });
+  const hazards = derived.hazards ?? [];
+  if (hazards.length === 0) return null;
 
   return (
     <div className="yif-copy yif-hazards">
@@ -160,67 +312,17 @@ export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reduce
         {copy.hazards.heading}
       </h1>
       <p className="yif-lede">{guess === null ? copy.hazards.prompt : copy.hazards.promptAfter}</p>
-
       {guess === null ? (
-        <div className="yif-options" role="group" aria-label={copy.hazards.heading}>
-          {copy.hazards.options.map((option) => {
-            const Icon = HAZARD_ICONS[option.key];
-            return (
-              <button
-                key={option.key}
-                type="button"
-                className={`yif-option yif-option--${option.key}`}
-                onClick={() => setGuess(option.key)}
-              >
-                <span className="yif-option__icon" aria-hidden="true">
-                  <Icon size={26} strokeWidth={1.9} />
-                </span>
-                <span className="yif-option__label">{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <HazardChoices copy={copy} onPick={setGuess} />
       ) : (
-        <div className="yif-hazard-results">
-          <p className="yif-hazard-results__caption">{copy.hazards.mixLabel}</p>
-          <ul className="yif-hazard-bars">
-            {hazards.map((slice, index) => {
-              const Icon = HAZARD_ICONS[slice.key];
-              const label = copy.hazards.options.find((option) => option.key === slice.key)?.label ?? slice.key;
-              return (
-                <li
-                  key={slice.key}
-                  className={`yif-hazard-row yif-hazard-row--${slice.key}${
-                    slice.key === top.key ? ' is-top' : ''
-                  }${guess === slice.key ? ' is-picked' : ''}`}
-                >
-                  <span className="yif-hazard-row__icon" aria-hidden="true">
-                    <Icon size={22} strokeWidth={1.9} />
-                  </span>
-                  <span className="yif-hazard-row__label">{label}</span>
-                  <span className="yif-hazard-row__track" aria-hidden="true">
-                    <span
-                      className="yif-hazard-row__fill"
-                      style={{
-                        width: `${grown ? slice.share : 0}%`,
-                        transitionDelay: `${index * 110}ms`,
-                      }}
-                    />
-                  </span>
-                  <span className="yif-hazard-row__value">{slice.share}%</span>
-                </li>
-              );
-            })}
-          </ul>
-          <p
-            className={`yif-feedback${guess === top.key ? ' is-correct' : ' is-wrong'}`}
-            role="status"
-          >
-            {feedback}
-          </p>
-        </div>
+        <HazardResults
+          copy={copy}
+          hazards={hazards}
+          guess={guess}
+          grown={grown}
+          feedback={hazardFeedbackFor({ guess, hazards, voice })}
+        />
       )}
-
       <p className="yif-footnote">{copy.hazards.footnote}</p>
     </div>
   );

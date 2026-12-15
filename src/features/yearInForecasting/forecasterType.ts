@@ -8,7 +8,7 @@
  */
 import { getActiveMonthCount, getFocusSpan, getFocusStops, getPeakMonth } from './derive';
 import type { YearInForecastingData } from './fixtures';
-import { formatDegrees, monthName, plural } from './format';
+import { MONTH_NAMES, formatDegrees, plural } from './format';
 
 export type ForecasterTypeId =
   | 'fresh-on-the-map'
@@ -58,7 +58,7 @@ export const FORECASTER_TYPE_RULES: readonly ForecasterTypeRule[] = [
     rule: `Fewer than ${MIN_TYPED_FORECASTS} forecasts in the year.`,
     matches: (facts) => facts.forecastCount < MIN_TYPED_FORECASTS,
     basis: (facts) =>
-      `Fewer than ${MIN_TYPED_FORECASTS} forecasts on record (${plural(facts.forecastCount, 'forecast')} across ${plural(facts.activeMonths, 'month')}).`,
+      `Fewer than ${MIN_TYPED_FORECASTS} forecasts on record (${plural({ count: facts.forecastCount, singular: 'forecast' })} across ${plural({ count: facts.activeMonths, singular: 'month' })}).`,
   },
   {
     id: 'seasonal-drifter',
@@ -68,7 +68,7 @@ export const FORECASTER_TYPE_RULES: readonly ForecasterTypeRule[] = [
       facts.focusStops >= 2 &&
       (facts.latSpan >= DRIFT_DEGREES || facts.lonSpan >= DRIFT_DEGREES),
     basis: (facts) =>
-      `Monthly focus centres spanned ${formatDegrees(facts.latSpan)} of latitude and ${formatDegrees(facts.lonSpan)} of longitude.`,
+      `Monthly focus centres spanned ${formatDegrees({ value: facts.latSpan })} of latitude and ${formatDegrees({ value: facts.lonSpan })} of longitude.`,
   },
   {
     id: 'year-round-regular',
@@ -85,7 +85,7 @@ export const FORECASTER_TYPE_RULES: readonly ForecasterTypeRule[] = [
       facts.peakMonth !== null && facts.peakMonth.sharePercent >= SPRINT_SHARE_PERCENT,
     basis: (facts) => {
       if (!facts.peakMonth) return 'No busiest month on record.';
-      return `${monthName(facts.peakMonth.month)} held ${facts.peakMonth.sharePercent}% of the year's forecasts (${facts.peakMonth.count} of ${facts.forecastCount}).`;
+      return `${MONTH_NAMES[facts.peakMonth.month]} held ${facts.peakMonth.sharePercent}% of the year's forecasts (${facts.peakMonth.count} of ${facts.forecastCount}).`;
     },
   },
   {

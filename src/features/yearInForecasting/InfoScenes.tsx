@@ -5,7 +5,7 @@
 import { useState, type CSSProperties } from 'react';
 import { describeFocusSpan } from './copy';
 import { FORECASTER_TYPE_RULES } from './forecasterType';
-import { monthName, monthShort } from './format';
+import { MONTH_NAMES, MONTH_SHORT } from './format';
 import { useCountUp, useSceneReveal } from './sceneHooks';
 import type { SceneProps } from './sceneTypes';
 
@@ -45,7 +45,7 @@ interface StatCardProps {
 }
 
 const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, reducedMotion, index }) => {
-  const shown = useCountUp(value, active, reducedMotion, delay);
+  const shown = useCountUp({ target: value, active, reducedMotion, delayMs: delay });
   return (
     <article className={`yif-stat yif-stat--${index}`}>
       <p className="yif-stat__value" aria-hidden="true">
@@ -84,7 +84,7 @@ export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion 
 );
 
 export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
-  const revealed = useSceneReveal(active, reducedMotion, 420);
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 420 });
   const day = data.bestGradedDay;
   if (!day) return null;
   return (
@@ -102,7 +102,7 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
           <div>
             <dt>{copy.graded.dateLabel}</dt>
             <dd>
-              {monthName(day.month)} {day.day}
+              {MONTH_NAMES[day.month]} {day.day}
             </dd>
           </div>
           <div>
@@ -125,11 +125,11 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
 };
 
 export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
-  const revealed = useSceneReveal(active, reducedMotion, 260);
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 260 });
   const { convective } = derived;
   const max = Math.max(1, ...convective.months.map((entry) => entry.count));
   const caption = `${copy.convective.monthsLabel}: ${convective.months
-    .map((entry) => `${monthName(entry.month)} ${entry.count}`)
+    .map((entry) => `${MONTH_NAMES[entry.month]} ${entry.count}`)
     .join(', ')}. ${copy.convective.totalLabel}: ${convective.total}.`;
 
   return (
@@ -155,7 +155,7 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
               <div className="yif-season__track">
                 <div className={`yif-season__bar${revealed ? ' is-grown' : ''}`} style={style} />
               </div>
-              <span className="yif-season__month">{monthShort(entry.month)}</span>
+              <span className="yif-season__month">{MONTH_SHORT[entry.month]}</span>
             </div>
           );
         })}
@@ -166,16 +166,16 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
 };
 
 export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, active, reducedMotion }) => {
-  const revealed = useSceneReveal(active, reducedMotion, 220);
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 220 });
   const [rulesOpen, setRulesOpen] = useState(false);
   const { type } = derived;
   const busiest = derived.peak
-    ? `${monthName(derived.peak.peak.month)} · ${derived.peak.peak.count}`
+    ? `${MONTH_NAMES[derived.peak.peak.month]} · ${derived.peak.peak.count}`
     : 'None yet';
   const inputs = [
     { label: copy.title.inputLabels.forecasts, value: String(data.forecastCount) },
     { label: copy.title.inputLabels.activeMonths, value: `${derived.activeMonths} / 12` },
-    { label: copy.title.inputLabels.focusSpan, value: describeFocusSpan(derived.span) },
+    { label: copy.title.inputLabels.focusSpan, value: describeFocusSpan({ span: derived.span }) },
     { label: copy.title.inputLabels.busiest, value: busiest },
   ];
 

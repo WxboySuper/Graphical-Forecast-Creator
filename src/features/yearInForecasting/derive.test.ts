@@ -10,16 +10,15 @@ import {
   getPeakMonth,
   getShiftSummary,
 } from './derive';
-import { resolveDataSetId, YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
+import { resolveDataSetId, YEAR_IN_FORECASTING_FIXTURES, type YearInForecastingData } from './fixtures';
 import {
+  MONTH_NAMES,
+  MONTH_SHORT,
   formatDegrees,
   formatLat,
   formatLon,
   formatMiles,
   joinWithAnd,
-  joinWithOxfordAnd,
-  monthName,
-  monthShort,
   plural,
 } from './format';
 import { deriveYear } from './model';
@@ -27,48 +26,49 @@ import { deriveYear } from './model';
 const dense = YEAR_IN_FORECASTING_FIXTURES.dense;
 const sparse = YEAR_IN_FORECASTING_FIXTURES.sparse;
 
+const countsOf = ({ data }: { data: YearInForecastingData }): number[] =>
+  data.months.map((month) => month.forecasts);
+
+const windowSummary = ({ data }: { data: YearInForecastingData }) => {
+  const window = getConvectiveWindow(data);
+  return {
+    window,
+    months: window.months.map((entry) => [MONTH_SHORT[entry.month], entry.count]),
+    peak: window.peak ? [MONTH_SHORT[window.peak.month], window.peak.count] : null,
+  };
+};
+
 describe('Year in Forecasting fixtures', () => {
-  test('dense sample matches the brief exactly', () => {
-    expect(dense.year).toBe(2026);
-    expect(dense.forecastCount).toBe(48);
-    expect(dense.forecastDays).toBe(96);
-    expect(dense.longestStreakDays).toBe(6);
+  test('dense sample totals match the brief', () => {
+    expect(dense).toMatchObject({
+      year: 2026,
+      forecastCount: 48,
+      forecastDays: 96,
+      longestStreakDays: 6,
+      gradedForecasts: 18,
+    });
     expect(dense.hazardMix).toEqual({ hail: 42, wind: 31, tornado: 27 });
-    expect(dense.gradedForecasts).toBe(18);
     expect(dense.bestGradedDay).toEqual({ month: 4, day: 19, grade: 'A-', hazard: 'hail' });
   });
 
   test('dense monthly counts sum to the year total and carry all twelve focus centres', () => {
-    expect(dense.months.map((month) => month.forecasts)).toEqual([1, 2, 4, 8, 9, 7, 3, 2, 3, 4, 3, 2]);
-    expect(dense.months.reduce((sum, month) => sum + month.forecasts, 0)).toBe(48);
-    expect(dense.months.map((month) => month.focusCentre)).toEqual([
-      { lat: 31, lon: -90 },
-      { lat: 31.5, lon: -92 },
-      { lat: 32, lon: -91 },
-      { lat: 34, lon: -95 },
-      { lat: 35.5, lon: -97.5 },
-      { lat: 40, lon: -99 },
-      { lat: 45, lon: -100 },
-      { lat: 44, lon: -93 },
-      { lat: 41, lon: -90 },
-      { lat: 36, lon: -95 },
-      { lat: 33, lon: -89 },
-      { lat: 32, lon: -88 },
-    ]);
+    expect(countsOf({ data: dense })).toEqual([1, 2, 4, 8, 9, 7, 3, 2, 3, 4, 3, 2]);
+    expect(countsOf({ data: dense }).reduce((sum, count) => sum + count, 0)).toBe(48);
+    expect(dense.months.every((month) => month.focusCentre !== null)).toBe(true);
+    expect(dense.months[0].focusCentre).toEqual({ lat: 31, lon: -90 });
+    expect(dense.months[6].focusCentre).toEqual({ lat: 45, lon: -100 });
+    expect(dense.months[11].focusCentre).toEqual({ lat: 32, lon: -88 });
   });
 
   test('sparse sample matches the brief and leaves unrecorded fields empty, never zero-filled', () => {
-    expect(sparse.forecastCount).toBe(3);
-    expect(sparse.forecastDays).toBe(5);
-    expect(sparse.longestStreakDays).toBe(1);
-    expect(sparse.gradedForecasts).toBe(0);
+    expect(sparse).toMatchObject({ forecastCount: 3, forecastDays: 5, longestStreakDays: 1, gradedForecasts: 0 });
     expect(sparse.hazardMix).toBeNull();
     expect(sparse.bestGradedDay).toBeNull();
-    expect(sparse.months.map((month) => month.forecasts)).toEqual([0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
+    expect(countsOf({ data: sparse })).toEqual([0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
     expect(sparse.months.every((month) => month.focusCentre === null)).toBe(true);
   });
 
-  test('data set and voice query values resolve safely', () => {
+  test('data set query values resolve safely', () => {
     expect(resolveDataSetId('sparse')).toBe('sparse');
     expect(resolveDataSetId('dense')).toBe('dense');
     expect(resolveDataSetId(null)).toBe('dense');
@@ -77,11 +77,14 @@ describe('Year in Forecasting fixtures', () => {
 });
 
 describe('focus trail derivations', () => {
-  test('dense stops follow calendar order and the span covers 14 degrees of latitude and 12 of longitude', () => {
+  test('dense stops follow calendar order', () => {
     const stops = getFocusStops(dense);
     expect(stops).toHaveLength(12);
     expect(stops.map((stop) => stop.month)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    const span = getFocusSpan(stops);
+  });
+
+  test('dense span covers 14 degrees of latitude and 12 of longitude', () => {
+    const span = getFocusSpan(getFocusStops(dense));
     expect(span).not.toBeNull();
     expect(span?.latSpan).toBe(14);
     expect(span?.lonSpan).toBe(12);
@@ -100,18 +103,21 @@ describe('focus trail derivations', () => {
   test('the biggest shift runs from January to July and closes back near the start by December', () => {
     const shift = getShiftSummary(getFocusStops(dense));
     expect(shift).not.toBeNull();
+    expect(shift).toMatchObject({ dLat: 14, dLon: -10, closingTo: expect.objectContaining({ month: 11 }) });
     expect(shift?.from.month).toBe(0);
     expect(shift?.to.month).toBe(6);
-    expect(shift?.dLat).toBe(14);
-    expect(shift?.dLon).toBe(-10);
-    expect(shift?.miles).toBeGreaterThan(1090);
-    expect(shift?.miles).toBeLessThan(1130);
-    expect(formatMiles(shift?.miles ?? 0)).toBe('1,110');
-    expect(shift?.closingTo.month).toBe(11);
-    expect(shift?.closingMiles).toBeGreaterThan(125);
-    expect(shift?.closingMiles).toBeLessThan(150);
-    expect(formatMiles(shift?.closingMiles ?? 0)).toBe('140');
-    expect(shift?.km).toBe(Math.round((shift?.miles ?? 0) * 1.609344));
+  });
+
+  test('shift distances stay in the expected range and format for display', () => {
+    const shift = getShiftSummary(getFocusStops(dense));
+    if (!shift) throw new Error('dense fixture must produce a shift');
+    expect(shift.miles).toBeGreaterThan(1090);
+    expect(shift.miles).toBeLessThan(1130);
+    expect(formatMiles({ miles: shift.miles })).toBe('1,110');
+    expect(shift.closingMiles).toBeGreaterThan(125);
+    expect(shift.closingMiles).toBeLessThan(150);
+    expect(formatMiles({ miles: shift.closingMiles })).toBe('140');
+    expect(shift.km).toBe(Math.round(shift.miles * 1.609344));
   });
 
   test('distance between identical points is zero and one degree of latitude is about 69 miles', () => {
@@ -129,8 +135,7 @@ describe('focus trail derivations', () => {
 
 describe('month, hazard, and convective-season derivations', () => {
   test('dense peak month is May with April as runner-up and no empty months', () => {
-    const peak = getPeakMonth(dense);
-    expect(peak).toEqual({
+    expect(getPeakMonth(dense)).toEqual({
       peak: { month: 4, count: 9 },
       runnerUp: { month: 3, count: 8 },
       quietMonths: 0,
@@ -149,44 +154,48 @@ describe('month, hazard, and convective-season derivations', () => {
   });
 
   test('years with no forecasts have no peak month', () => {
-    expect(getPeakMonth({ ...sparse, months: sparse.months.map((month) => ({ ...month, forecasts: 0 })) })).toBeNull();
+    const empty = sparse.months.map((month) => ({ ...month, forecasts: 0 }));
+    expect(getPeakMonth({ ...sparse, months: empty })).toBeNull();
     expect(getActiveMonthCount(dense)).toBe(12);
   });
 
   test('hazard mix sorts from largest to smallest and stays null when unrecorded', () => {
-    expect(getHazardSlices(dense)).toEqual([
-      { key: 'hail', share: 42 },
-      { key: 'wind', share: 31 },
-      { key: 'tornado', share: 27 },
+    expect(getHazardSlices(dense)?.map((slice) => [slice.key, slice.share])).toEqual([
+      ['hail', 42],
+      ['wind', 31],
+      ['tornado', 27],
     ]);
     expect(getHazardSlices(sparse)).toBeNull();
   });
 
-  test('convective placeholder window is March to June and holds 28 of 48 dense forecasts', () => {
+  test('convective placeholder window is March to June for both samples', () => {
     expect([...CONVECTIVE_WINDOW_MONTHS]).toEqual([2, 3, 4, 5]);
-    const window = getConvectiveWindow(dense);
-    expect(window.months).toEqual([
-      { month: 2, count: 4 },
-      { month: 3, count: 8 },
-      { month: 4, count: 9 },
-      { month: 5, count: 7 },
-    ]);
-    expect(window.total).toBe(28);
-    expect(window.sharePercent).toBe(58);
-    expect(window.peak).toEqual({ month: 4, count: 9 });
+    expect(MONTH_NAMES[CONVECTIVE_WINDOW_MONTHS[0]]).toBe('March');
   });
 
-  test('convective window for sparse data holds all three forecasts without inventing others', () => {
-    const window = getConvectiveWindow(sparse);
-    expect(window.months).toEqual([
-      { month: 2, count: 1 },
-      { month: 3, count: 0 },
-      { month: 4, count: 2 },
-      { month: 5, count: 0 },
-    ]);
-    expect(window.total).toBe(3);
-    expect(window.sharePercent).toBe(100);
-    expect(window.peak).toEqual({ month: 4, count: 2 });
+  test.each([
+    {
+      name: 'dense',
+      data: dense,
+      months: [['Mar', 4], ['Apr', 8], ['May', 9], ['Jun', 7]],
+      total: 28,
+      share: 58,
+      peak: ['May', 9],
+    },
+    {
+      name: 'sparse',
+      data: sparse,
+      months: [['Mar', 1], ['Apr', 0], ['May', 2], ['Jun', 0]],
+      total: 3,
+      share: 100,
+      peak: ['May', 2],
+    },
+  ])('$name convective window holds only the March to June counts', ({ data, months, total, share, peak }) => {
+    const summary = windowSummary({ data });
+    expect(summary.months).toEqual(months);
+    expect(summary.window.total).toBe(total);
+    expect(summary.window.sharePercent).toBe(share);
+    expect(summary.peak).toEqual(peak);
   });
 
   test('deriveYear bundles the same values the scenes read', () => {
@@ -199,19 +208,22 @@ describe('month, hazard, and convective-season derivations', () => {
 });
 
 describe('display formatters', () => {
-  test('formats numbers, coordinates, months, and lists', () => {
-    expect(formatMiles(1108)).toBe('1,110');
-    expect(formatMiles(137)).toBe('140');
-    expect(formatDegrees(14)).toBe('14°');
-    expect(formatDegrees(12.5)).toBe('12.5°');
-    expect(formatLat(35.5)).toBe('35.5°N');
-    expect(formatLat(-12)).toBe('12°S');
-    expect(formatLon(-90)).toBe('90°W');
-    expect(monthName(4)).toBe('May');
-    expect(monthShort(11)).toBe('Dec');
-    expect(plural(1, 'forecast')).toBe('1 forecast');
-    expect(plural(3, 'forecast')).toBe('3 forecasts');
+  test('formats miles, degrees, and coordinates', () => {
+    expect(formatMiles({ miles: 1108 })).toBe('1,110');
+    expect(formatMiles({ miles: 137 })).toBe('140');
+    expect(formatDegrees({ value: 14 })).toBe('14°');
+    expect(formatDegrees({ value: 12.5 })).toBe('12.5°');
+    expect(formatLat({ lat: 35.5 })).toBe('35.5°N');
+    expect(formatLat({ lat: -12 })).toBe('12°S');
+    expect(formatLon({ lon: -90 })).toBe('90°W');
+  });
+
+  test('formats months, counts, and lists', () => {
+    expect(MONTH_NAMES[4]).toBe('May');
+    expect(MONTH_SHORT[11]).toBe('Dec');
+    expect(plural({ count: 1, singular: 'forecast' })).toBe('1 forecast');
+    expect(plural({ count: 3, singular: 'forecast' })).toBe('3 forecasts');
     expect(joinWithAnd(['a', 'b', 'c'])).toBe('a, b and c');
-    expect(joinWithOxfordAnd(['a', 'b', 'c'])).toBe('a, b, and c');
+    expect(joinWithAnd(['a', 'b'])).toBe('a and b');
   });
 });

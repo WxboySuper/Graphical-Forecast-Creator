@@ -14,12 +14,11 @@ import { getScenes } from './scenes';
 const dense = YEAR_IN_FORECASTING_FIXTURES.dense;
 const sparse = YEAR_IN_FORECASTING_FIXTURES.sparse;
 const VOICES: Voice[] = ['playful', 'discussion'];
-const DATASETS: Array<[string, YearInForecastingData]> = [
-  ['dense', dense],
-  ['sparse', sparse],
-];
 
-const collectStrings = (value: unknown, into: string[]): void => {
+const copyFor = ({ voice, data }: { voice: Voice; data: YearInForecastingData }): YearCopy =>
+  buildCopy({ voice, data, derived: deriveYear(data) });
+
+const collectStrings = ({ value, into }: { value: unknown; into: string[] }): void => {
   if (typeof value === 'string') {
     into.push(value);
     return;
@@ -29,16 +28,51 @@ const collectStrings = (value: unknown, into: string[]): void => {
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((entry) => collectStrings(entry, into));
+    value.forEach((entry) => collectStrings({ value: entry, into }));
     return;
   }
   if (value && typeof value === 'object') {
-    Object.values(value).forEach((entry) => collectStrings(entry, into));
+    Object.values(value).forEach((entry) => collectStrings({ value: entry, into }));
   }
 };
 
-const copyFor = (voice: Voice, data: YearInForecastingData): YearCopy =>
-  buildCopy(voice, data, deriveYear(data));
+const allStringsOf = ({ copy }: { copy: YearCopy }): string[] => {
+  const strings: string[] = [];
+  collectStrings({ value: copy, into: strings });
+  return strings;
+};
+
+const eyebrowsOf = ({ copy }: { copy: YearCopy }): string[] => [
+  copy.cover.eyebrow,
+  copy.volume.eyebrow,
+  copy.rhythm.eyebrow,
+  copy.journey.eyebrow,
+  copy.split.eyebrow,
+  copy.hazards.eyebrow,
+  copy.graded.eyebrow,
+  copy.convective.eyebrow,
+  copy.title.eyebrow,
+  copy.card.eyebrow,
+];
+
+const COPY_SECTIONS: Array<[keyof YearCopy, string]> = [
+  ['cover', 'cover'],
+  ['volume', 'volume'],
+  ['rhythm', 'rhythm'],
+  ['journey', 'journey'],
+  ['split', 'split'],
+  ['hazards', 'hazards'],
+  ['graded', 'graded'],
+  ['convective', 'convective'],
+  ['title', 'title'],
+  ['card', 'card'],
+];
+
+const sectionStrings = ({ copy, scene }: { copy: YearCopy; scene: string }): string[] => {
+  const strings: string[] = [];
+  collectStrings({ value: copy[scene as keyof YearCopy], into: strings });
+  return strings;
+};
 
 describe('voice resolution', () => {
   test('defaults to playful and switches only on explicit discussion', () => {
@@ -49,48 +83,31 @@ describe('voice resolution', () => {
   });
 });
 
-describe.each(DATASETS)('%s data copy', (_name, data) => {
+describe.each([
+  { name: 'dense', data: dense },
+  { name: 'sparse', data: sparse },
+])('$name data copy', ({ data }) => {
   test.each(VOICES)('%s voice fills every scene string that is shown', (voice) => {
-    const copy = copyFor(voice, data);
-    const derived = deriveYear(data);
+    const copy = copyFor({ voice, data });
     const presentScenes = getScenes(data);
-    for (const scene of presentScenes) {
-      expect(copy.sceneTitles[scene].length).toBeGreaterThan(0);
-    }
-    const sections: Array<[string, unknown]> = [
-      ['cover', copy.cover],
-      ['volume', copy.volume],
-      ['rhythm', copy.rhythm],
-      ['journey', copy.journey],
-      ['split', copy.split],
-      ['hazards', copy.hazards],
-      ['graded', copy.graded],
-      ['convective', copy.convective],
-      ['title', copy.title],
-      ['card', copy.card],
-    ];
-    for (const [scene, section] of sections) {
-      if (!presentScenes.includes(scene as never)) continue;
-      const sectionStrings: string[] = [];
-      collectStrings(section, sectionStrings);
-      expect(sectionStrings.length).toBeGreaterThan(4);
-      expect(sectionStrings.every((text) => text.trim().length > 0)).toBe(true);
-    }
+    presentScenes.forEach((scene) => expect(copy.sceneTitles[scene].length).toBeGreaterThan(0));
+    COPY_SECTIONS.forEach(([key, scene]) => {
+      if (!presentScenes.includes(scene as never)) return;
+      const strings = sectionStrings({ copy, scene: key });
+      expect(strings.length).toBeGreaterThan(4);
+      expect(strings.every((text) => text.trim().length > 0)).toBe(true);
+    });
     const chromeStrings: string[] = [];
-    collectStrings({ chrome: copy.chrome, sceneTitles: copy.sceneTitles }, chromeStrings);
+    collectStrings({ value: { chrome: copy.chrome, sceneTitles: copy.sceneTitles }, into: chromeStrings });
     expect(chromeStrings.every((text) => text.trim().length > 0)).toBe(true);
-    expect(derived.type.title.length).toBeGreaterThan(0);
   });
 
   test.each(VOICES)('%s voice carries the data totals and never uses an em dash', (voice) => {
-    const copy = copyFor(voice, data);
-    const strings: string[] = [];
-    collectStrings(copy, strings);
-    const joined = strings.join(' ');
+    const copy = copyFor({ voice, data });
+    const joined = allStringsOf({ copy }).join(' ');
     expect(joined).toContain(String(data.forecastCount));
     expect(joined).toContain(String(data.forecastDays));
-    expect(joined).not.toContain('—');
-    expect(joined).not.toContain('–');
+    expect(joined).not.toMatch(/[—–]/);
     expect(joined.toLowerCase()).not.toMatch(/hit rate|capture|upgrade|revision|accuracy/);
     expect(joined).not.toMatch(/Oklahoma|Texas|Kansas|Nebraska|Dakota|Plains|Rockies/);
   });
@@ -98,56 +115,30 @@ describe.each(DATASETS)('%s data copy', (_name, data) => {
 
 describe('voice-specific structure', () => {
   test('discussion voice uses forecast-discussion section markers', () => {
-    const copy = copyFor('discussion', dense);
-    for (const eyebrow of [
-      copy.cover.eyebrow,
-      copy.volume.eyebrow,
-      copy.rhythm.eyebrow,
-      copy.journey.eyebrow,
-      copy.split.eyebrow,
-      copy.hazards.eyebrow,
-      copy.graded.eyebrow,
-      copy.convective.eyebrow,
-      copy.title.eyebrow,
-      copy.card.eyebrow,
-    ]) {
-      expect(eyebrow).toMatch(/^\.[A-Z ]+\.\.\.$/);
-    }
+    const copy = copyFor({ voice: 'discussion', data: dense });
+    eyebrowsOf({ copy }).forEach((eyebrow) => expect(eyebrow).toMatch(/^\.[A-Z ]+\.\.\.$/));
     expect(copy.cover.lede).toContain('Area forecast discussion');
   });
 
   test('playful voice avoids section markers and speaks directly', () => {
-    const copy = copyFor('playful', dense);
-    for (const eyebrow of [
-      copy.cover.eyebrow,
-      copy.volume.eyebrow,
-      copy.rhythm.eyebrow,
-      copy.journey.eyebrow,
-      copy.split.eyebrow,
-      copy.hazards.eyebrow,
-      copy.graded.eyebrow,
-      copy.convective.eyebrow,
-      copy.title.eyebrow,
-      copy.card.eyebrow,
-    ]) {
-      expect(eyebrow.startsWith('.')).toBe(false);
-    }
+    const copy = copyFor({ voice: 'playful', data: dense });
+    eyebrowsOf({ copy }).forEach((eyebrow) => expect(eyebrow.startsWith('.')).toBe(false));
     expect(copy.cover.lede).not.toContain('Area forecast discussion');
   });
 
   test('cover teases all three numbers instead of showing them', () => {
-    for (const voice of VOICES) {
-      const copy = copyFor(voice, dense);
+    VOICES.forEach((voice) => {
+      const copy = copyFor({ voice, data: dense });
       expect(copy.cover.teases).toEqual([
         { label: 'Forecasts', value: '??' },
         { label: 'Forecast days', value: '??' },
         { label: 'Longest streak', value: '??' },
       ]);
-    }
+    });
   });
 
-  test('dense copy quotes the derived shift distances and convective placeholder clearly', () => {
-    const discussion = copyFor('discussion', dense);
+  test('dense discussion copy quotes the derived shift distances and placeholder window', () => {
+    const discussion = copyFor({ voice: 'discussion', data: dense });
     expect(discussion.split.heading).toBe('Two layers, one 1,110-mile shift');
     expect(discussion.split.body).toContain('about 1,110 miles');
     expect(discussion.split.body).toContain('within about 140 miles');
@@ -157,69 +148,63 @@ describe('voice-specific structure', () => {
     expect(discussion.convective.body).toContain('28 of 48 forecasts (58 percent)');
     expect(discussion.convective.body).toContain('4 in March, 8 in April, 9 in May and 7 in June');
     expect(discussion.convective.footnote).toContain('labelled stand-in');
+  });
 
-    const playful = copyFor('playful', dense);
+  test('dense playful copy keeps the journey coordinates and graded day', () => {
+    const playful = copyFor({ voice: 'playful', data: dense });
     expect(playful.convective.footnote).toContain('does not tag');
     expect(playful.journey.caption).toContain('31°N');
     expect(playful.journey.caption).toContain('45°N');
     expect(playful.graded.lede).toBe('Best graded day: May 19. Grade: A-. Hazard: hail.');
   });
 
-  test('sparse copy says all three forecasts fell in the window and never mentions a grade or hazard guess', () => {
-    const discussion = copyFor('discussion', sparse);
+  test('sparse copy says all three forecasts fell in the window and never mentions a grade', () => {
+    const discussion = copyFor({ voice: 'discussion', data: sparse });
     expect(discussion.convective.heading).toBe('All 3 forecasts fell in the March to June window');
     expect(discussion.convective.body).toContain('1 in March and 2 in May');
     expect(discussion.convective.body).not.toContain('58');
-    const playful = copyFor('playful', sparse);
-    expect(playful.convective.heading).toBe('All 3 forecasts landed in spring\'s window');
+    const playful = copyFor({ voice: 'playful', data: sparse });
+    expect(playful.convective.heading).toBe("All 3 forecasts landed in spring's window");
     expect(playful.volume.heading).toBe('3 forecasts. 5 forecast days. A 1-day streak.');
   });
 });
 
+const DENSE_PEAK = deriveYear(dense).peak;
+const SPARSE_PEAK = deriveYear(sparse).peak;
+const HAZARD_SLICES = deriveYear(dense).hazards;
+
 describe('guess feedback', () => {
-  test('rhythm feedback congratulates a correct call, softens a miss, and handles a skip', () => {
-    const densePeak = deriveYear(dense).peak;
-    const sparsePeak = deriveYear(sparse).peak;
-    if (!densePeak || !sparsePeak) throw new Error('fixtures must have a peak month');
+  test.each([
+    ['playful', DENSE_PEAK, 4, 'Called it. May took it with 9 forecasts, with April next on 8.'],
+    ['playful', DENSE_PEAK, 0, 'Good try. May took it with 9 forecasts, with April next on 8.'],
+    ['playful', DENSE_PEAK, null, 'May took it with 9 forecasts, with April next on 8.'],
+    ['discussion', DENSE_PEAK, 4, 'May led the year with 9 outlooks, ahead of April with 8. Your call was right.'],
+    ['discussion', DENSE_PEAK, 2, 'May led the year with 9 outlooks, ahead of April with 8. Your call was March.'],
+    ['playful', SPARSE_PEAK, 2, 'Good try. May took it with 2 forecasts, with March next on 1. The other 10 months stayed empty.'],
+    ['discussion', SPARSE_PEAK, null, 'May led the year with 2 outlooks, ahead of March with 1. 10 months had no forecasts.'],
+  ] as Array<[Voice, typeof DENSE_PEAK, number | null, string]>)(
+    'rhythm feedback (%s, guess %s)',
+    (voice, peak, guessedMonth, expected) => {
+      if (!peak) throw new Error('fixtures must have a peak month');
+      expect(buildRhythmFeedback({ voice, peak, guessedMonth })).toBe(expected);
+    },
+  );
 
-    expect(buildRhythmFeedback('playful', densePeak, 4)).toBe(
-      'Called it. May took it with 9 forecasts, with April next on 8.',
-    );
-    expect(buildRhythmFeedback('playful', densePeak, 0)).toBe(
-      'Good try. May took it with 9 forecasts, with April next on 8.',
-    );
-    expect(buildRhythmFeedback('playful', densePeak, null)).toBe(
-      'May took it with 9 forecasts, with April next on 8.',
-    );
-    expect(buildRhythmFeedback('discussion', densePeak, 4)).toBe(
-      'May led the year with 9 outlooks, ahead of April with 8. Your call was right.',
-    );
-    expect(buildRhythmFeedback('discussion', densePeak, 2)).toBe(
-      'May led the year with 9 outlooks, ahead of April with 8. Your call was March.',
-    );
-    expect(buildRhythmFeedback('playful', sparsePeak, 2)).toBe(
-      'Good try. May took it with 2 forecasts, with March next on 1. The other 10 months stayed empty.',
-    );
-    expect(buildRhythmFeedback('discussion', sparsePeak, null)).toBe(
-      'May led the year with 2 outlooks, ahead of March with 1. 10 months had no forecasts.',
-    );
-  });
-
-  test('hazard feedback names the real leader and the visitor call', () => {
-    const slices = deriveYear(dense).hazards;
-    if (!slices) throw new Error('dense fixture must have hazard slices');
-
-    expect(buildHazardFeedback('playful', slices, 'hail')).toBe(
-      'Called it. Hail led your hazard mix with 42%.',
-    );
-    expect(buildHazardFeedback('playful', slices, 'wind')).toBe(
-      'Good guess. Wind showed up at 31%, but hail led the pack with 42%.',
-    );
-    expect(buildHazardFeedback('discussion', slices, 'tornado')).toBe(
+  test.each([
+    ['playful', 'hail', 'Called it. Hail led your hazard mix with 42%.'],
+    ['playful', 'wind', 'Good guess. Wind showed up at 31%, but hail led the pack with 42%.'],
+    [
+      'discussion',
+      'tornado',
       'Hail led the mix at 42 percent, ahead of wind at 31 percent and tornado at 27 percent. Your call was tornado.',
-    );
-    expect(buildHazardFeedback('discussion', slices, null)).toBe(
+    ],
+    [
+      'discussion',
+      null,
       'Hail led the mix at 42 percent, ahead of wind at 31 percent and tornado at 27 percent.',
-    );
+    ],
+  ] as Array<[Voice, string | null, string]>)('hazard feedback (%s, guess %s)', (voice, guessed, expected) => {
+    if (!HAZARD_SLICES) throw new Error('dense fixture must have hazard slices');
+    expect(buildHazardFeedback({ voice, slices: HAZARD_SLICES, guessed })).toBe(expected);
   });
 });

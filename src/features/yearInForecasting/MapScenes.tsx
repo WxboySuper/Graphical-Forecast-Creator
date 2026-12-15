@@ -7,7 +7,7 @@
  * gap that opens between them is the shift, measured with a dashed connector.
  */
 import { RotateCcw } from 'lucide-react';
-import { monthShort } from './format';
+import { MONTH_SHORT } from './format';
 import MapTile from './MapTile';
 import type { BaseMapPaths } from './mapProjection';
 import { useSceneReveal } from './sceneHooks';
@@ -67,7 +67,7 @@ export const JourneyScene: React.FC<JourneySceneProps> = ({
                 aria-current={isActive ? 'step' : undefined}
               >
                 <span className="yif-timeline__dot" aria-hidden="true" />
-                <span className="yif-timeline__month">{monthShort(stop.month)}</span>
+                <span className="yif-timeline__month">{MONTH_SHORT[stop.month]}</span>
                 <span className="yif-timeline__count">{stop.count}</span>
               </li>
             );
@@ -76,7 +76,7 @@ export const JourneyScene: React.FC<JourneySceneProps> = ({
         <p className="yif-journey__status" role="status">
           {allDone
             ? copy.journey.done
-            : `${monthShort(derived.stops[activeIndex]?.month ?? 0)} · ${copy.journey.legend}`}
+            : `${MONTH_SHORT[derived.stops[activeIndex]?.month ?? 0]} · ${copy.journey.legend}`}
         </p>
       </div>
     </div>
@@ -88,7 +88,7 @@ export interface SplitSceneProps extends SceneProps {
 }
 
 export const SplitScene: React.FC<SplitSceneProps> = ({ derived, copy, reducedMotion, active, map }) => {
-  const separated = useSceneReveal(active, reducedMotion, 750);
+  const separated = useSceneReveal({ active, reducedMotion, delayMs: 750 });
   const shift = derived.shift;
   if (!shift || derived.stops.length < 2) return null;
 

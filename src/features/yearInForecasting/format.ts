@@ -1,4 +1,4 @@
-/** Small display formatters shared by scene copy, chips, and the share card. */
+/** Display formatters shared by scene copy, chips, and the share card. Each takes a value object. */
 
 export const MONTH_NAMES = [
   'January',
@@ -30,47 +30,42 @@ export const MONTH_SHORT = [
   'Dec',
 ] as const;
 
-export const monthName = (month: number): string => MONTH_NAMES[((month % 12) + 12) % 12];
-export const monthShort = (month: number): string => MONTH_SHORT[((month % 12) + 12) % 12];
+export interface PluralOptions {
+  count: number;
+  singular: string;
+  pluralForm?: string;
+}
 
 /** `1 forecast`, `3 forecasts`. */
-export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
-  `${count} ${count === 1 ? singular : pluralForm}`;
-
-/** `1 day`, `6 days`. */
-export const daysLabel = (count: number): string => plural(count, 'day');
+export const plural = ({ count, singular, pluralForm }: PluralOptions): string =>
+  `${count} ${count === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
 
 /** Rounds to the nearest ten and adds thousands separators: 1108 -> `1,110`. */
-export const formatMiles = (miles: number): string =>
+export const formatMiles = ({ miles }: { miles: number }): string =>
   Math.max(10, Math.round(miles / 10) * 10).toLocaleString('en-US');
 
-/** `31°N`, `97.5°N`. Keeps a single decimal only when the fixture has one. */
-export const formatLat = (lat: number): string => `${trimNumber(Math.abs(lat))}°${lat >= 0 ? 'N' : 'S'}`;
-
-/** `90°W`, `97.5°W`. */
-export const formatLon = (lon: number): string => `${trimNumber(Math.abs(lon))}°${lon >= 0 ? 'E' : 'W'}`;
-
 /** Trims trailing `.0` so 45 stays `45` and 35.5 stays `35.5`. */
-export const trimNumber = (value: number, digits = 1): string => {
-  const rounded = Number(value.toFixed(digits));
-  return String(rounded);
-};
+export const trimNumber = ({ value, digits = 1 }: { value: number; digits?: number }): string =>
+  String(Number(value.toFixed(digits)));
 
 /** `14°`, `12.5°`. */
-export const formatDegrees = (value: number): string => `${trimNumber(value)}°`;
+export const formatDegrees = ({ value }: { value: number }): string =>
+  `${trimNumber({ value })}°`;
 
-export const capitalize = (value: string): string =>
+/** `31°N`, `35.5°N`. Keeps a single decimal only when the value has one. */
+export const formatLat = ({ lat }: { lat: number }): string =>
+  `${trimNumber({ value: Math.abs(lat) })}°${lat >= 0 ? 'N' : 'S'}`;
+
+/** `90°W`, `97.5°W`. */
+export const formatLon = ({ lon }: { lon: number }): string =>
+  `${trimNumber({ value: Math.abs(lon) })}°${lon >= 0 ? 'E' : 'W'}`;
+
+export const capitalize = ({ value }: { value: string }): string =>
   value.length === 0 ? value : `${value[0].toUpperCase()}${value.slice(1)}`;
 
 /** `a, b and c`; `a and b`; `a`. */
 export const joinWithAnd = (parts: ReadonlyArray<string>): string => {
   if (parts.length <= 1) return parts[0] ?? '';
-  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-};
-
-/** `a, b, c and d` with an Oxford comma, for the longer discussion sentences. */
-export const joinWithOxfordAnd = (parts: ReadonlyArray<string>): string => {
-  if (parts.length <= 2) return joinWithAnd(parts);
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
+  const head = parts.slice(0, -1).join(', ');
+  return parts.length === 2 ? `${parts[0]} and ${parts[1]}` : `${head} and ${parts[parts.length - 1]}`;
 };

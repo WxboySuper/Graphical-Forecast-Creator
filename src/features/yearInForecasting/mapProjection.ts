@@ -100,15 +100,16 @@ const forEachPolygon = (geometry: GeoGeometry | null, visit: (rings: Ring[]) => 
   }
 };
 
-const ringIntersects = (ring: Ring, bounds: [number, number, number, number]): boolean => {
-  const [minLon, minLat, maxLon, maxLat] = bounds;
-  for (const point of ring) {
-    if (point[0] >= minLon && point[0] <= maxLon && point[1] >= minLat && point[1] <= maxLat) {
-      return true;
-    }
-  }
-  return false;
+type Bounds = [number, number, number, number];
+
+const pointWithinBounds = ({ point, bounds }: { point: number[]; bounds: Bounds }): boolean => {
+  const lonInRange = point[0] >= bounds[0] && point[0] <= bounds[2];
+  const latInRange = point[1] >= bounds[1] && point[1] <= bounds[3];
+  return lonInRange && latInRange;
 };
+
+const ringIntersects = ({ ring, bounds }: { ring: Ring; bounds: Bounds }): boolean =>
+  ring.some((point) => pointWithinBounds({ point, bounds }));
 
 const ringToPath = (ring: Ring): string => {
   let path = '';
@@ -126,7 +127,7 @@ const geometryToPath = (
   let path = '';
   forEachPolygon(geometry, (rings) => {
     const outer = rings[0];
-    if (!outer || !ringIntersects(outer, bounds)) return;
+    if (!outer || !ringIntersects({ ring: outer, bounds })) return;
     for (const ring of rings) {
       path += ringToPath(ring);
     }
