@@ -50,6 +50,19 @@ describe('parseStoredDiscussionDrafts', () => {
     })).toEqual({ 'day-1': validDraft });
   });
 
+  test('drops prototype-polluting scope keys', () => {
+    const stored = JSON.parse(`{
+      "__proto__": ${JSON.stringify(validDraft)},
+      "constructor": ${JSON.stringify(validDraft)},
+      "safe": ${JSON.stringify(validDraft)}
+    }`) as Record<string, unknown>;
+    const parsed = parseStoredDiscussionDrafts(stored);
+
+    expect(parsed).toEqual({ safe: validDraft });
+    expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).diyContent).toBeUndefined();
+  });
+
   test('falls back to no drafts for a malformed container', () => {
     expect(parseStoredDiscussionDrafts('nope')).toEqual({});
     expect(parseStoredDiscussionDrafts(null)).toEqual({});

@@ -1,6 +1,7 @@
 import type { DiscussionData, DiscussionMode, GuidedDiscussionData } from '../types/outlooks';
 
 const DISCUSSION_MODES: readonly unknown[] = ['diy', 'guided'];
+const UNSAFE_SCOPE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const BASE_TEXT_FIELDS = ['validStart', 'validEnd', 'forecasterName', 'lastModified'] as const;
 const GUIDED_FIELDS = [
   'synopsis',
@@ -78,7 +79,7 @@ export const parseStoredDiscussionDrafts = (value: unknown): Record<string, Disc
   if (!isRecord(value)) return {};
   const drafts: Record<string, DiscussionData> = {};
   Object.entries(value).forEach(([scopeId, candidate]) => {
-    if (!scopeId) return;
+    if (!scopeId || UNSAFE_SCOPE_KEYS.has(scopeId)) return;
     const draft = parseDiscussionDraft(candidate);
     if (draft) drafts[scopeId] = draft;
   });
