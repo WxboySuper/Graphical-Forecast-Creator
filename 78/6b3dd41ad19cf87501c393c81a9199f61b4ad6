@@ -1,0 +1,22 @@
+src/pages/useDiscussionFormState.ts
+  s_1c897edf9bd591::t_39552db2a817bc 63-82,97-119,185-194,200-201
+  s_1c897edf9bd591::t_bcdb07f59d72fd 212
+src/pages/useDiscussionFormState.test.tsx
+  s_1c897edf9bd591::t_3d6e4d5a6e2be6 95-96,107-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "786b3dd41ad19cf87501c393c81a9199f61b4ad6",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
