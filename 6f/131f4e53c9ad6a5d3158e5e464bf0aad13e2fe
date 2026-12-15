@@ -1,0 +1,29 @@
+scripts/deploy-production-workers.mjs
+  s_c14f99ca5c6f31::t_df3c110ad01d40 4
+scripts/lib/production-deployment-plan.mjs
+  s_c14f99ca5c6f31::t_d45c5a525ab316 9,42
+scripts/lib/production-deployment-plan.test.mjs
+  s_c14f99ca5c6f31::t_df3c110ad01d40 4-5
+scripts/lib/production-deployment-plan-verifier.mjs
+  s_c14f99ca5c6f31::t_708d87e12f7564 1-88
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_df3c110ad01d40 71,81
+scripts/verify-production-deployment-plan.mjs
+  s_c14f99ca5c6f31::t_df3c110ad01d40 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6f131f4e53c9ad6a5d3158e5e464bf0aad13e2fe",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
