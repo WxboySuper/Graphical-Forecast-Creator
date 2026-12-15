@@ -99,6 +99,11 @@ test('health cache variants keep different probes on one path separate', async (
     },
   };
   let checks = 0;
+  /**
+   * Counts probe executions and answers healthy.
+   *
+   * @returns {Response} A healthy JSON response.
+   */
   const check = () => { checks += 1; return Response.json({ ok: true }); };
   try {
     await edgeCachedHealth(new Request('https://service.example/health'), check, 'probe-a');

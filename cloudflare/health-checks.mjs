@@ -254,7 +254,12 @@ const bundleUrlFor = (match, rootUrl, assetPrefix) => {
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  const visibleHtml = html.replace(/<!--[\s\S]*?-->/g, '');
+  let visibleHtml = html;
+  while (visibleHtml.includes('<!--')) {
+    const stripped = visibleHtml.replace(/<!--[\s\S]*?-->/g, '');
+    if (stripped === visibleHtml) break;
+    visibleHtml = stripped;
+  }
   for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
     const scriptUrl = bundleUrlFor(match, rootUrl, assetPrefix);
     if (!scriptUrl) continue;
@@ -290,6 +295,20 @@ const bundleIsAvailable = async (assets, scriptUrl) => {
  */
 const rootUrlFor = (request) => {
   try { return new URL('/', request?.url); } catch { return null; }
+};
+
+/**
+ * Checks every referenced bundle loads, fetching sequentially so asset markup cannot fan out unbounded.
+ *
+ * @param {object} assets The Workers static assets binding.
+ * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
+ * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
+ */
+const bundlesAreAvailable = async (assets, bundles) => {
+  for (const scriptUrl of bundles) {
+    if (!await bundleIsAvailable(assets, scriptUrl)) return false;
+  }
+  return true;
 };
 
 /**
@@ -331,11 +350,6 @@ export async function inspectAppAssets(request, env, options) {
   const failing = appHtmlFailures(html, { marker, requireRoot, rootId });
   const bundles = findAppBundles(html, rootUrl, assetPrefix);
   if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  let bundleFailed = false;
-  for (const scriptUrl of bundles) {
-    if (await bundleIsAvailable(assets, scriptUrl)) continue;
-    bundleFailed = true;
-  }
-  if (bundleFailed) failing.push('app.bundle_unavailable');
+  if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
   return failing;
 }

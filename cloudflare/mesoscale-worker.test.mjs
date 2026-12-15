@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import worker from './mesoscale-worker.mjs';
+import { mesoscaleHealthResponse } from './mesoscale-health.mjs';
 import { clearTileCatalogCacheForTests } from './mesoscale-worker.mjs';
 import { clearPmtilesCacheForTests } from './pmtiles-reader.mjs';
 import { createPmtilesFixture, rangeBucket } from './pmtiles-fixture.test-helper.mjs';
@@ -157,7 +158,12 @@ serialTest('CORS allows configured origins and omits permission for other origin
   assert.equal((await noOrigin.json()).status, 'degraded');
   const preflight = await worker.fetch(request('/status', { method: 'OPTIONS', headers: { Origin: ORIGIN } }), env);
   assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, POST, OPTIONS');
+  assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'GET, HEAD, OPTIONS');
+  assert.equal(preflight.headers.get('Access-Control-Allow-Headers'), 'If-None-Match');
+  const heartbeatPreflight = await worker.fetch(request('/internal/heartbeat/scheduler', { method: 'OPTIONS', headers: { Origin: ORIGIN } }), env);
+  assert.equal(heartbeatPreflight.status, 204);
+  assert.equal(heartbeatPreflight.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+  assert.equal(heartbeatPreflight.headers.get('Access-Control-Allow-Headers'), 'Authorization');
   const deniedPreflight = await worker.fetch(request('/status', { method: 'OPTIONS', headers: { Origin: 'https://attacker.example' } }), env);
   assert.equal(deniedPreflight.status, 403);
   assert.match(deniedPreflight.headers.get('Vary') ?? '', /Origin/);
@@ -666,6 +672,15 @@ serialTest('Mesoscale health returns 503 with model labels for stale or incomple
       'mesoscale.rrfs.quality', 'mesoscale.rrfs.stale',
     ] });
   });
+});
+
+test('mesoscale health tolerates malformed model entries', async () => {
+  const statusResponse = () => Promise.resolve(Response.json({
+    models: [null, { modelId: 'hrrr', health: 'complete', stale: false, ageMinutes: 1 }],
+  }));
+  const response = await mesoscaleHealthResponse(new Request('https://mesoscale.example.test/health'), {}, Date.now(), statusResponse);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { ok: false, failing: ['mesoscale.status_unavailable'] });
 });
 
 serialTest('ops health aggregates independent scheduler and ingestion heartbeats', async () => {

@@ -50,9 +50,9 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
 /**
  * Returns a deep health response for the two site Worker checks, or null for regular requests.
  *
- * These two paths intentionally shadow any origin endpoints at the same paths. They are the
- * documented public probe endpoints, and the origin `/api/health` exists only behind the
- * production API probe.
+ * These two paths intentionally take precedence over any origin endpoints at the same paths.
+ * They are the documented public probe endpoints, and the origin `/api/health` exists only
+ * behind the production API probe.
  */
 const routeHealthCheck = (request, requestUrl, env) => {
   if (request.method !== 'GET') return null;

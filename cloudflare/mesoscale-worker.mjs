@@ -751,12 +751,20 @@ const cachedFetch = async (context) => {
 /**
  * Builds the successful CORS preflight response for an allowed or absent origin.
  *
+ * Only heartbeat paths advertise POST and Authorization; data routes stay GET and HEAD.
+ *
  * @param {string|null} origin The request Origin header.
  * @param {Set<string>} allowed The configured allowed origins.
+ * @param {boolean} heartbeat Whether the preflight targets an authenticated heartbeat path.
  * @returns {Response} The 204 preflight response with CORS headers.
  */
-const optionsResponse = (origin, allowed) => {
-  const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match, Authorization', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
+const optionsResponse = (origin, allowed, heartbeat) => {
+  const preflight = new Response(null, { status: 204, headers: {
+    'Access-Control-Allow-Methods': heartbeat ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': heartbeat ? 'Authorization' : 'If-None-Match',
+    'Access-Control-Max-Age': '86400',
+    'Cache-Control': 'no-store',
+  } });
   return responseCors(preflight, origin, allowed);
 };
 
@@ -770,8 +778,9 @@ const optionsResponse = (origin, allowed) => {
  */
 const preflightResponse = (request, origin, allowed) => {
   if (request.method !== 'OPTIONS') return null;
-  if (!origin) return optionsResponse(origin, allowed);
-  if (allowed.has(origin)) return optionsResponse(origin, allowed);
+  const heartbeat = new URL(request.url).pathname.startsWith('/internal/heartbeat/');
+  if (!origin) return optionsResponse(origin, allowed, heartbeat);
+  if (allowed.has(origin)) return optionsResponse(origin, allowed, heartbeat);
   return responseCors(new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } }), origin, allowed);
 };
 

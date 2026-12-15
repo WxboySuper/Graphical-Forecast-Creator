@@ -56,14 +56,27 @@ const readStatus = async (request, env, now, statusResponse) => {
 };
 
 /**
+ * Names one status model for failure labels, falling back when the entry carries no usable id.
+ *
+ * @param {object} model One model entry from the public status payload.
+ * @returns {string} The model id, or `unknown` for malformed entries.
+ */
+const modelIdOf = (model) => {
+  if (typeof model?.modelId !== 'string') return 'unknown';
+  if (!model.modelId) return 'unknown';
+  return model.modelId;
+};
+
+/**
  * Names the quality failure for one model whose latest record is not complete.
  *
  * @param {object} model One model entry from the public status payload.
  * @returns {string|null} The named failure, or null when the model is complete.
  */
 const qualityFailure = (model) => {
+  if (!model || typeof model !== 'object') return 'mesoscale.status_unavailable';
   if (model.health === 'complete') return null;
-  return `mesoscale.${model.modelId}.quality`;
+  return `mesoscale.${modelIdOf(model)}.quality`;
 };
 
 /**
@@ -73,8 +86,9 @@ const qualityFailure = (model) => {
  * @returns {string|null} The named failure, or null when the model is fresh.
  */
 const staleFailure = (model) => {
-  if (model.stale) return `mesoscale.${model.modelId}.stale`;
-  if (model.ageMinutes === null) return `mesoscale.${model.modelId}.stale`;
+  if (!model || typeof model !== 'object') return null;
+  if (model.stale) return `mesoscale.${modelIdOf(model)}.stale`;
+  if (model.ageMinutes === null) return `mesoscale.${modelIdOf(model)}.stale`;
   return null;
 };
 
