@@ -96,7 +96,7 @@ class FakeD1 {
     } },
     { matches: (sql) => sql.startsWith('UPDATE feedback SET discord_status'), run: (db, args) => {
       const row = db.rows.find((item) => item.id === args[2]);
-      if (row) { row.discord_status = args[0]; row.discord_thread_id = args[1]; }
+      if (row) { row.discord_status = args[0]; row.discord_thread_id = row.discord_thread_id ?? args[1]; }
       return { meta: { changes: row ? 1 : 0 } };
     } },
     { matches: (sql) => sql.startsWith('UPDATE feedback SET discord_thread_id'), run: (db, args) => {
@@ -914,6 +914,25 @@ test('a deleted forum thread is replaced by a new thread for the update', async 
   assert.equal(calls[1].url.searchParams.has('thread_id'), false);
   assert.equal(calls[1].body.thread_name, 'Update: idea fb-7');
   assert.equal(db.rows[0].discord_thread_id, '888888888888888888', 'later updates use the replacement thread');
+});
+
+test('a status update while delivery is pending does not start a competing thread', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const parsed = new URL(url);
+    const body = JSON.parse(init.body);
+    calls.push({ url: parsed, body });
+    if ('thread_name' in body) return Response.json({ id: '9', channel_id: '999999999999999999' });
+    return Response.json({ message: 'thread_name is only valid for forum channels', code: 220001 }, { status: 400 });
+  };
+  const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-11', created_at: 1, uid_hash: 'h', email: null, category: 'bug', message: 'pending delivery item', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-11', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(waits);
+  assert.equal(calls.length, 2, 'threadless post, then one plain retry');
+  assert.equal(calls.every((call) => !('thread_name' in call.body)), true, 'no competing thread created');
+  assert.equal(db.rows[0].discord_thread_id, null, 'the pending delivery keeps ownership of thread creation');
 });
 
 test('a failed pre-read never blocks the stored status change', async () => {
