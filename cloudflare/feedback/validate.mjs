@@ -1,4 +1,4 @@
-import { FEEDBACK_CATEGORIES, isFeedbackCategory } from './categories.mjs';
+import { isFeedbackCategory } from './categories.mjs';
 const TARGETS = new Set(['beta', 'production']);
 const PLANS = new Set(['free', 'premium']);
 const CONTROL_CHARS = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`, 'g');
@@ -57,5 +57,5 @@ export function validateCursor(value) {
   return Number.isSafeInteger(time) ? { time, id: value.slice(value.indexOf(':') + 1) } : null;
 }
 
-export const isCategory = (value) => FEEDBACK_CATEGORIES.has(value);
+export const isCategory = isFeedbackCategory;
 export const isTarget = (value) => TARGETS.has(value);
