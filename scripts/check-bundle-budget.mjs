@@ -40,6 +40,7 @@ export const BACKGROUND_WORKER_BROTLI_BUDGET_BYTES = 21.5 * KIB;
 /** Maximum accepted raw size for all emitted JS, including workers. */
 export const TOTAL_JS_BUDGET_BYTES = 4000 * KIB;
 
+/** Stable unhashed chunk stems map to explicit budget policy keys. */
 const ROUTE_CHUNK_PATTERNS = Object.freeze([
   ['tropical', /(?:^|\/)TropicalWorkspacePage-[^/]+\.js$/],
   ['collaborate', /(?:^|\/)CollaborationRoomPage-[^/]+\.js$/],

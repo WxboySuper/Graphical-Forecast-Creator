@@ -23,13 +23,6 @@ const dynamicImportSource = (node) => {
 };
 
 /** Returns literal dynamic import targets, excluding imports with runtime expressions. */
-export const getDynamicModuleImports = (source) => {
-  const ast = parse(source, { sourceType: 'module' });
-  const imports = [];
-  collectDynamicImports(ast, imports);
-  return [...new Set(imports)];
-};
-
 /** Processes one AST object and appends its children for iterative traversal. */
 const visitAstNode = (node, pending, imports, metadataKeys) => {
   if (!node || typeof node !== 'object') return;
@@ -47,4 +40,11 @@ const collectDynamicImports = (ast, imports) => {
   const pending = [ast];
   const metadataKeys = new Set(['loc', 'start', 'end', 'tokens', 'comments', 'extra']);
   while (pending.length > 0) visitAstNode(pending.pop(), pending, imports, metadataKeys);
+};
+
+/** Returns literal dynamic import targets, excluding imports with runtime expressions. */
+export const getDynamicModuleImports = (source) => {
+  const imports = [];
+  collectDynamicImports(parse(source, { sourceType: 'module' }), imports);
+  return [...new Set(imports)];
 };
