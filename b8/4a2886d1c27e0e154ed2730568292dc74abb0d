@@ -1,0 +1,59 @@
+.github/workflows/bootstrap-stable-release.yml
+  s_66613010a702e0::t_f986515bee42cf 29,94,107,135-136
+.github/workflows/deploy-main-to-vps.yml
+  s_289845756628be::t_e47f9a1e4957bf 3,54-69,77,351,356,360
+.github/workflows/deploy-workers.yml
+  s_289845756628be::t_6f6083eed48e55 3,101-116,122,395,470,563-564,568
+.github/workflows/prepare-stable-promotion.yml
+  s_66613010a702e0::t_9a468ae78c666f 29,84,95-96
+docs/agents/release-ops.md
+  s_66613010a702e0::t_82b3cf61eb12b8 47-57
+scripts/deploy-production-rollback.test.mjs
+  s_1c4beeb2453511::t_4ff6313da4e7ed 40,46-48
+scripts/lib/production-gates.test.mjs
+  s_1c4beeb2453511::t_04c476210344ac 8,10-11,14-19,31-32,48,58-59,74-94
+scripts/validate-production-workflow-ref.mjs
+  s_229ce66633ec3d::t_2c7c806ae63967 1-21
+scripts/validate-production-workflow-ref.test.mjs
+  s_1c4beeb2453511::t_d08dc763ab3d9a 1-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b84a2886d1c27e0e154ed2730568292dc74abb0d",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_229ce66633ec3d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8448ae49ffexkWDhcriC1t9oC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_289845756628be": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84991f6effebf3CeV7kJpEWpE",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
