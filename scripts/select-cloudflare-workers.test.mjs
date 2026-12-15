@@ -27,3 +27,8 @@ test('per Worker baselines select a redeployed Worker even when the other is cur
   const selected = selectWorkersSince('production', { 'gfc-feedback': 'HEAD', 'gfc-telemetry': '' }, 'HEAD');
   assert.deepEqual(selected.map(({ name }) => name), ['gfc-telemetry']);
 });
+
+test('a missing deployed baseline safely selects that Worker for redeployment', () => {
+  const selected = selectWorkersSince('production', { 'gfc-feedback': 'missing-pruned-commit', 'gfc-telemetry': 'HEAD' }, 'HEAD');
+  assert.deepEqual(selected.map(({ name }) => name), ['gfc-feedback']);
+});

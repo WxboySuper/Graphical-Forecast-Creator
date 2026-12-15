@@ -397,8 +397,27 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ inputs.source_sha || steps.validate.outputs.ref }}
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify requested source commit belongs to the selected ref
+        if: inputs.source_sha != ''
+        env:
+          SOURCE_REF: ${{ steps.validate.outputs.ref }}
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_REF" == v* ]]; then
+            git fetch --no-tags origin "refs/tags/${SOURCE_REF}:refs/tags/${SOURCE_REF}"
+            REF_COMMIT="refs/tags/${SOURCE_REF}"
+          else
+            git fetch --no-tags origin "refs/heads/${SOURCE_REF}:refs/remotes/origin/${SOURCE_REF}"
+            REF_COMMIT="refs/remotes/origin/${SOURCE_REF}"
+          fi
+          if ! git merge-base --is-ancestor "$EXPECTED_SHA" "${REF_COMMIT}^{commit}"; then
+            echo '::error::The requested source SHA is not reachable from the validated production ref.'
+            exit 1
+          fi
 
       - name: Record immutable source commit
         id: output
@@ -448,8 +467,8 @@ jobs:
           STATE_FILE="$RUNNER_TEMP/worker-state/state.json"
           PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
           WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
-          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do gh api "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.workflow_runs[].id'; done | jq -s .)
-          ARTIFACT_RUN=$(gh api "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$DEPLOY_RUN_IDS" '[.artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do gh api --paginate --slurp "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.[].workflow_runs[].id'; done | jq -s .)
+          ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$DEPLOY_RUN_IDS" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
           if [ -n "$ARTIFACT_RUN" ]; then
             gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir "$RUNNER_TEMP/worker-state"
           else

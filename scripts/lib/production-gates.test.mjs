@@ -19,6 +19,26 @@ test('the production deploy gates the release-triggered path too, not only manua
   assert.match(deploy, /\n {2}deploy:\n[\s\S]*?needs: \[preflight, deploy_workers\]/);
 });
 
+test('live and staged production mutations share one approval gate', () => {
+  const deploy = workflow('deploy-main-to-vps.yml');
+  const workers = deploy.split('\n  deploy_workers:\n')[1].split('\n  deploy:\n')[0];
+  const vps = deploy.split('\n  deploy:\n')[1];
+  assert.match(workers, /needs\.preflight\.outputs\.deploy_action != 'none'/);
+  assert.match(workers, /deploy_workers: \$\{\{ needs\.preflight\.outputs\.deploy_action == 'live'/);
+  assert.match(workers, /uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
+  assert.match(workflow('deploy-workers.yml'), /environment: production-promote/);
+  assert.match(vps, /needs\.deploy_workers\.result == 'success'/);
+  assert.doesNotMatch(vps, /environment: production-promote/);
+});
+
+test('production source SHA is tied to its stable ref and saved worker history is fully paginated', () => {
+  const shared = workflow('deploy-workers.yml');
+  assert.match(shared, /Verify requested source commit belongs to the selected ref/);
+  assert.match(shared, /git merge-base --is-ancestor "\$EXPECTED_SHA"/);
+  assert.match(shared, /gh api --paginate --slurp[\s\S]*workflow_id/);
+  assert.match(shared, /--paginate --slurp "repos\/\$\{REPOSITORY\}\/actions\/artifacts\?name=production-worker-deployment-state/);
+});
+
 test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
   const preflight = deploy.split('\n  deploy_workers:\n')[0];

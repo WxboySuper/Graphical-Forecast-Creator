@@ -259,7 +259,7 @@ jobs:
     name: Gate and deploy changed production Workers
     if: >-
       (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/')) &&
-      needs.preflight.outputs.deploy_action == 'live'
+      needs.preflight.outputs.deploy_action != 'none'
     needs: [preflight]
     permissions:
       contents: read
@@ -269,16 +269,16 @@ jobs:
       target: production
       ref: ${{ needs.preflight.outputs.source_ref }}
       source_sha: ${{ needs.preflight.outputs.source_sha }}
-      deploy_workers: ${{ github.event_name == 'release' || inputs.deploy_worker }}
+      deploy_workers: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) }}
       worker: ${{ github.event_name == 'release' && 'changed' || (inputs.deploy_worker && 'all' || 'changed') }}
     secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_API_TOKEN || '' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
 
   deploy:
     if: >-
-      always() && needs.preflight.result == 'success' &&
-      (needs.deploy_workers.result == 'success' || needs.deploy_workers.result == 'skipped') &&
+      always() && needs.preflight.result == 'success' && needs.deploy_workers.result == 'success' &&
+      needs.preflight.outputs.deploy_action != 'none' &&
       (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
