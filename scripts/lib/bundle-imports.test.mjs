@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getEagerModuleImports } from './bundle-imports.mjs';
+import { getDynamicModuleImports, getEagerModuleImports } from './bundle-imports.mjs';
 
 test('finds static imports and re-exports, including side-effect imports', () => {
   const source = `
@@ -23,4 +23,13 @@ test('ignores lazy imports, strings, and preload tables', () => {
     // import './turf-comment.js';
   `;
   assert.deepEqual(getEagerModuleImports(source), []);
+});
+
+test('finds literal dynamic imports in string and template form', () => {
+  const source = `
+    const loadForecast = () => import('./ForecastPage.js');
+    const loadMonitor = () => import(\`./MonitorPage.js\`);
+    const loadRuntimeRoute = (name) => import(name);
+  `;
+  assert.deepEqual(getDynamicModuleImports(source), ['./ForecastPage.js', './MonitorPage.js']);
 });

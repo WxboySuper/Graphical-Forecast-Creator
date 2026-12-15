@@ -3,7 +3,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { entryChunkFromHtml, listJsChunks } from './check-bundle-budget.mjs';
+import {
+  analyzeBundle,
+  eagerChunkClosure,
+  entryChunkFromHtml,
+  findBudgetFailures,
+  LAZY_ROUTE_BROTLI_BUDGETS,
+  listJsChunks,
+  measureBytes,
+} from './check-bundle-budget.mjs';
 
 describe('bundle budget entry resolution', () => {
   it('prefers the module script over an earlier classic script', () => {
@@ -51,6 +59,79 @@ describe('bundle budget chunk discovery', () => {
         'chunks/nested/deep.js',
         'index.js',
       ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('follows transitive static imports and keeps lazy routes separate', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gfc-bundle-graph-'));
+    try {
+      mkdirSync(join(dir, 'assets'));
+      writeFileSync(join(dir, 'assets', 'index.js'), `import './shared.js'; import('./ForecastPage-abc.js');`);
+      writeFileSync(join(dir, 'assets', 'shared.js'), `export const shell = true;`);
+      writeFileSync(join(dir, 'assets', 'ForecastPage-abc.js'), `import './shared.js'; import './feature.js';`);
+      writeFileSync(join(dir, 'assets', 'feature.js'), `export const page = true;`);
+
+      const analysis = analyzeBundle({
+        html: '<script type="module" src="/assets/index.js"></script>',
+        buildDir: dir,
+      });
+
+      assert.deepEqual(analysis.rootChunks.sort(), ['index.js', 'shared.js']);
+      assert.equal(analysis.routes.length, 1);
+      assert.equal(analysis.routes[0].id, 'forecast');
+      assert.deepEqual(analysis.routes[0].incrementalChunks.sort(), ['ForecastPage-abc.js', 'feature.js']);
+      assert.deepEqual(analysis.routes[0].chunks.sort(), ['ForecastPage-abc.js', 'feature.js', 'index.js', 'shared.js']);
+      assert.deepEqual(eagerChunkClosure('ForecastPage-abc.js', join(dir, 'assets')).sort(), [
+        'ForecastPage-abc.js', 'feature.js', 'shared.js',
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reports raw, gzip, and brotli byte counts for each file', () => {
+    const source = Buffer.from('GFC bundle budget '.repeat(32));
+    const sizes = measureBytes(source);
+    assert.equal(sizes.raw, source.byteLength);
+    assert.ok(sizes.gzip < sizes.raw);
+    assert.ok(sizes.brotli < sizes.raw);
+  });
+
+  it('names the failed route, overage, and largest contributing chunks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gfc-bundle-failure-'));
+    try {
+      const routeChunk = 'ForecastPage-grown.js';
+      writeFileSync(join(dir, routeChunk), 'forecast route chunk');
+      const routes = Object.keys(LAZY_ROUTE_BROTLI_BUDGETS).map((id) => ({
+        id,
+        chunkPath: `${id}.js`,
+        chunks: [],
+        incrementalChunks: [],
+        size: { raw: 0, gzip: 0, brotli: 0 },
+      }));
+      const forecast = routes.find((route) => route.id === 'forecast');
+      forecast.size.brotli = LAZY_ROUTE_BROTLI_BUDGETS.forecast + 3 * 1024;
+      forecast.incrementalChunks = [routeChunk];
+      const failures = findBudgetFailures(
+        {
+          entryPath: 'assets/index.js',
+          entrySize: { raw: 100 },
+          rootChunks: [],
+          rootSize: { gzip: 0, brotli: 0 },
+          backgroundWorkerChunks: [],
+          backgroundWorkerSize: { gzip: 0, brotli: 0 },
+          routes,
+          allChunks: [],
+          totalSize: { raw: 0 },
+        },
+        dir
+      );
+
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /Lazy route forecast budget exceeded by 3\.0 KiB/);
+      assert.match(failures[0], /ForecastPage-grown\.js/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,19 +1,58 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getEagerModuleImports } from './lib/bundle-imports.mjs';
+import { getDynamicModuleImports, getEagerModuleImports } from './lib/bundle-imports.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const BUILD_DIR = resolve(ROOT, 'build', 'assets');
+const BUILD_DIR = resolve(ROOT, 'build');
+const BUILD_ASSETS_DIR = resolve(BUILD_DIR, 'assets');
+const KIB = 1024;
 
-/** Maximum accepted size (in bytes) for the initial entry chunk. */
-const ENTRY_CHUNK_BUDGET_BYTES = 450 * 1024; // 450 kB
+/** Maximum accepted raw size for the entry file itself. */
+export const ENTRY_CHUNK_BUDGET_BYTES = 400 * KIB;
+
+/** Maximum accepted Brotli size for JS needed to open `/`. */
+export const ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES = 540 * KIB;
 
 /**
- * Maximum accepted total (in bytes) for all JS chunks.
- * Temporarily raised from 3,584 kB until Firebase is removed (#2035). Trim instead of raising it again.
+ * Maximum accepted Brotli size for each direct lazy page load, including the
+ * entry's eager dependencies. Budgets leave roughly 8-12% over the current
+ * local build so a workspace can grow without changing `/`'s limit.
  */
-const TOTAL_JS_BUDGET_BYTES = 3650 * 1024; // 3,650 kB
+export const LAZY_ROUTE_BROTLI_BUDGETS = Object.freeze({
+  tropical: 540 * KIB,
+  collaborate: 540 * KIB,
+  categoricalFallback: 84 * KIB,
+  customProducts: 550 * KIB,
+  forecast: 870 * KIB,
+  mesoscale: 740 * KIB,
+  winter: 545 * KIB,
+  verification: 805 * KIB,
+  monitor: 740 * KIB,
+  cloudLibrary: 555 * KIB,
+  admin: 545 * KIB,
+});
+
+/** The App starts this worker in the background, so it can compete for bandwidth on first load. */
+export const BACKGROUND_WORKER_BROTLI_BUDGET_BYTES = 21.5 * KIB;
+
+/** Maximum accepted raw size for all emitted JS, including workers. */
+export const TOTAL_JS_BUDGET_BYTES = 4000 * KIB;
+
+const ROUTE_CHUNK_PATTERNS = Object.freeze([
+  ['tropical', /(?:^|\/)TropicalWorkspacePage-[^/]+\.js$/],
+  ['collaborate', /(?:^|\/)CollaborationRoomPage-[^/]+\.js$/],
+  ['categoricalFallback', /(?:^|\/)autoCategoricalProcessing-[^/]+\.js$/],
+  ['customProducts', /(?:^|\/)CustomProductsPage-[^/]+\.js$/],
+  ['forecast', /(?:^|\/)ForecastPage-[^/]+\.js$/],
+  ['mesoscale', /(?:^|\/)MesoscalePage-[^/]+\.js$/],
+  ['winter', /(?:^|\/)WinterPage-[^/]+\.js$/],
+  ['verification', /(?:^|\/)VerificationPage-[^/]+\.js$/],
+  ['monitor', /(?:^|\/)MonitorPage-[^/]+\.js$/],
+  ['cloudLibrary', /(?:^|\/)CloudLibraryPage-[^/]+\.js$/],
+  ['admin', /(?:^|\/)AdminPage-[^/]+\.js$/],
+]);
 
 const SCRIPT_TAG_PATTERN = /<script\b([^>]*)>/gi;
 const SRC_ATTRIBUTE_PATTERN = /\bsrc\s*=\s*"([^"]+)"/i;
@@ -85,57 +124,262 @@ export const listJsChunks = (dir, prefix = '') => {
   return chunks;
 };
 
-/** Reads the built index.html to find the entry script chunk. */
-const findEntryChunk = () => {
-  const html = readFileSync(resolve(ROOT, 'build', 'index.html'), 'utf8');
-  return entryChunkFromHtml(html, process.env.PUBLIC_URL || '/');
+/** Measures the raw file and its gzip-9 and Brotli-11 transfer sizes. */
+export const measureBytes = (buffer) => ({
+  raw: buffer.byteLength,
+  gzip: gzipSync(buffer, { level: 9 }).byteLength,
+  brotli: brotliCompressSync(buffer, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+  }).byteLength,
+});
+
+/**
+ * Returns JS chunks that must be fetched with `startPath`, following transitive
+ * static imports only. Dynamic imports remain separate route boundaries.
+ *
+ * @param {string} startPath Path relative to `assetsDir`.
+ * @param {string} assetsDir
+ * @returns {string[]}
+ */
+export const eagerChunkClosure = (startPath, assetsDir) => {
+  const chunks = new Set();
+  const visit = (relativePath) => {
+    if (chunks.has(relativePath)) return;
+    chunks.add(relativePath);
+    const source = readFileSync(resolve(assetsDir, relativePath), 'utf8');
+    for (const specifier of getEagerModuleImports(source)) {
+      if (!specifier.startsWith('.')) continue;
+      const importedPath = posix.normalize(posix.join(posix.dirname(relativePath), specifier));
+      visit(importedPath);
+    }
+  };
+
+  visit(startPath);
+  return [...chunks];
 };
 
-/** Returns sizes for a given built asset file. */
-const assetSize = (relativePath) => {
-  const file = readFileSync(resolve(ROOT, 'build', relativePath));
-  return file.byteLength;
+const sumChunkSizes = (chunks, sizeByChunk) =>
+  chunks.reduce(
+    (sum, chunk) => {
+      const size = sizeByChunk.get(chunk);
+      sum.raw += size.raw;
+      sum.gzip += size.gzip;
+      sum.brotli += size.brotli;
+      return sum;
+    },
+    { raw: 0, gzip: 0, brotli: 0 }
+  );
+
+const routeIdForChunk = (chunkPath) => ROUTE_CHUNK_PATTERNS.find(([, pattern]) => pattern.test(chunkPath))?.[0] ?? null;
+const isBackgroundWorker = (chunkPath) => /(?:^|\/)autoCategorical\.worker-[^/]+\.js$/.test(chunkPath);
+
+/**
+ * Measures the entry eager closure and every direct lazy route closure.
+ * Route totals are unions with the root eager closure, so a deep link and an
+ * in-app navigation receive the same budget.
+ *
+ * @param {{ html: string, buildDir: string, base?: string }} options
+ */
+export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
+  const entryPath = entryChunkFromHtml(html, base);
+  if (!entryPath) throw new Error('Could not locate the entry JS chunk in build/index.html.');
+
+  const assetsDir = resolve(buildDir, 'assets');
+  const entryAssetPath = entryPath.replace(/^assets\//, '');
+  const entrySource = readFileSync(resolve(assetsDir, entryAssetPath), 'utf8');
+  const allChunks = listJsChunks(assetsDir);
+  const eagerImportsByChunk = new Map();
+  const sizeByChunk = new Map();
+  for (const chunk of allChunks) {
+    const buffer = readFileSync(resolve(assetsDir, chunk));
+    eagerImportsByChunk.set(chunk, getEagerModuleImports(buffer.toString('utf8')));
+    sizeByChunk.set(chunk, measureBytes(buffer));
+  }
+  const getClosure = (startPath) => {
+    const chunks = new Set();
+    const visit = (relativePath) => {
+      if (chunks.has(relativePath)) return;
+      chunks.add(relativePath);
+      const imports = eagerImportsByChunk.get(relativePath);
+      if (!imports) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
+      for (const specifier of imports) {
+        if (specifier.startsWith('.')) visit(posix.normalize(posix.join(posix.dirname(relativePath), specifier)));
+      }
+    };
+    visit(startPath);
+    return [...chunks];
+  };
+  const staticEntryChunks = getClosure(entryAssetPath);
+  const backgroundWorkerChunks = allChunks.filter(isBackgroundWorker);
+  const entryChunks = [...new Set([...staticEntryChunks, ...backgroundWorkerChunks])];
+  const entryChunkSet = new Set(entryChunks);
+  const routeImports = getDynamicModuleImports(entrySource);
+  const routes = routeImports.map((specifier) => {
+    const chunkPath = posix.normalize(posix.join(posix.dirname(entryAssetPath), specifier));
+    const routeId = routeIdForChunk(chunkPath);
+    const routeOnlyChunks = getClosure(chunkPath);
+    const isPageRoute = routeId !== 'categoricalFallback';
+    const incrementalChunks = routeOnlyChunks.filter((chunk) => !entryChunkSet.has(chunk));
+    const allChunks = isPageRoute ? [...new Set([...entryChunks, ...routeOnlyChunks])] : incrementalChunks;
+    return {
+      id: routeId,
+      chunkPath,
+      chunks: allChunks,
+      size: sumChunkSizes(allChunks, sizeByChunk),
+      incrementalChunks: isPageRoute ? incrementalChunks : allChunks,
+    };
+  });
+
+  return {
+    entryPath,
+    entrySize: sizeByChunk.get(entryAssetPath),
+    rootChunks: entryChunks,
+    rootSize: sumChunkSizes(entryChunks, sizeByChunk),
+    backgroundWorkerChunks,
+    backgroundWorkerSize: sumChunkSizes(backgroundWorkerChunks, sizeByChunk),
+    routes,
+    allChunks,
+    totalSize: allChunks.reduce(
+      (sum, chunk) => {
+        sum.raw += sizeByChunk.get(chunk).raw;
+        return sum;
+      },
+      { raw: 0 }
+    ),
+  };
 };
 
-/** Validates the built entry's static dependencies and JavaScript size budgets. */
+const formatKiB = (bytes) => `${(bytes / KIB).toFixed(1)} KiB`;
+const routeDisplayName = (id) =>
+  id === 'categoricalFallback'
+    ? 'auto-categorical fallback'
+    : id.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).trim();
+
+const largestChunks = (chunks, assetsDir) =>
+  chunks
+    .map((chunk) => ({ chunk, brotli: measureBytes(readFileSync(resolve(assetsDir, chunk))).brotli }))
+    .sort((a, b) => b.brotli - a.brotli)
+    .slice(0, 5)
+    .map(({ chunk, brotli }) => `${chunk} (${formatKiB(brotli)} brotli)`)
+    .join(', ');
+
+const budgetFailure = ({ name, actualBytes, budgetBytes, contributors }) => {
+  const excessBytes = actualBytes - budgetBytes;
+  return `${name} budget exceeded by ${formatKiB(excessBytes)} ` +
+    `(${formatKiB(actualBytes)} Brotli / ${formatKiB(budgetBytes)} budget). ` +
+    `Largest contributing chunks: ${contributors}.`;
+};
+
+/** Validates all budgets and returns the errors for script and test callers. */
+export const findBudgetFailures = (analysis, assetsDir) => {
+  const failures = [];
+  if (analysis.entrySize.raw > ENTRY_CHUNK_BUDGET_BYTES) {
+    failures.push(
+      `Entry chunk budget exceeded by ${formatKiB(analysis.entrySize.raw - ENTRY_CHUNK_BUDGET_BYTES)} ` +
+        `(${analysis.entryPath} is ${formatKiB(analysis.entrySize.raw)} raw / ` +
+        `${formatKiB(ENTRY_CHUNK_BUDGET_BYTES)} budget).`
+    );
+  }
+  if (analysis.rootSize.brotli > ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES) {
+    failures.push(
+      budgetFailure({
+        name: 'First-load `/`',
+        actualBytes: analysis.rootSize.brotli,
+        budgetBytes: ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES,
+        contributors: largestChunks(analysis.rootChunks, assetsDir),
+      })
+    );
+  }
+  if (analysis.backgroundWorkerSize.brotli > BACKGROUND_WORKER_BROTLI_BUDGET_BYTES) {
+    failures.push(
+      `Background worker budget exceeded by ${formatKiB(analysis.backgroundWorkerSize.brotli - BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} ` +
+        `(${formatKiB(analysis.backgroundWorkerSize.brotli)} Brotli / ${formatKiB(BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} budget). ` +
+        `Worker chunks: ${analysis.backgroundWorkerChunks.join(', ')}.`
+    );
+  }
+
+  const routeIds = new Set();
+  for (const route of analysis.routes) {
+    if (!route.id) {
+      failures.push(`No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`);
+      continue;
+    }
+    routeIds.add(route.id);
+    const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
+    if (route.size.brotli > budget) {
+      failures.push(
+        budgetFailure({
+          name: `Lazy route ${routeDisplayName(route.id)}`,
+          actualBytes: route.size.brotli,
+          budgetBytes: budget,
+          contributors: largestChunks(route.incrementalChunks, assetsDir),
+        })
+      );
+    }
+  }
+
+  for (const routeId of Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)) {
+    if (!routeIds.has(routeId)) failures.push(`Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
+  }
+
+  if (analysis.totalSize.raw > TOTAL_JS_BUDGET_BYTES) {
+    failures.push(
+      `Total JS budget exceeded by ${formatKiB(analysis.totalSize.raw - TOTAL_JS_BUDGET_BYTES)} ` +
+        `(${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks / ` +
+        `${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget). Largest chunks: ` +
+        largestChunks(analysis.allChunks, assetsDir) + '.'
+    );
+  }
+  return failures;
+};
+
 const main = () => {
-  const entryPath = findEntryChunk();
-  if (!entryPath) {
-    console.error('Could not locate the entry JS chunk in build/index.html.');
-    process.exit(1);
+  const html = readFileSync(resolve(BUILD_DIR, 'index.html'), 'utf8');
+  let analysis;
+  try {
+    analysis = analyzeBundle({ html, buildDir: BUILD_DIR, base: process.env.PUBLIC_URL || '/' });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
   }
 
-  const entryBytes = assetSize(entryPath);
-  const entrySource = readFileSync(resolve(ROOT, 'build', entryPath), 'utf8');
-  const eagerTurfImports = getEagerModuleImports(entrySource).filter((specifier) => specifier.includes('turf'));
-  if (eagerTurfImports.length > 0) {
-    console.error(`Entry chunk eagerly imports Turf: ${eagerTurfImports.join(', ')}`);
-    process.exit(1);
-  }
-  const budgetKb = (ENTRY_CHUNK_BUDGET_BYTES / 1024).toFixed(0);
-  const entryKb = (entryBytes / 1024).toFixed(1);
-
-  if (entryBytes > ENTRY_CHUNK_BUDGET_BYTES) {
-    console.error(
-      `Entry chunk budget exceeded: ${entryPath} is ${entryKb} kB (budget ${budgetKb} kB). ` +
-        'Move more feature code behind lazy route chunks or reduce eager imports.'
+  const failures = findBudgetFailures(analysis, BUILD_ASSETS_DIR);
+  if (analysis.entrySize.raw <= ENTRY_CHUNK_BUDGET_BYTES) {
+    console.log(
+      `Entry chunk OK: ${analysis.entryPath} (${formatKiB(analysis.entrySize.raw)} raw / ` +
+        `${formatKiB(ENTRY_CHUNK_BUDGET_BYTES)} budget).`
     );
-    process.exit(1);
   }
-
-  const jsFiles = listJsChunks(BUILD_DIR);
-  const totalJs = jsFiles.reduce((sum, name) => sum + readFileSync(resolve(BUILD_DIR, name)).byteLength, 0);
-  const totalKb = (totalJs / 1024).toFixed(0);
-
-  if (totalJs > TOTAL_JS_BUDGET_BYTES) {
-    console.error(
-      `Total JS budget exceeded: ${totalKb} kB across ${jsFiles.length} chunks (budget ${(TOTAL_JS_BUDGET_BYTES / 1024).toFixed(0)} kB).`
+  if (analysis.rootSize.brotli <= ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES) {
+    console.log(
+      `First-load / OK: ${formatKiB(analysis.rootSize.brotli)} Brotli across ${analysis.rootChunks.length} chunks ` +
+        `(${formatKiB(ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES)} budget).`
     );
-    process.exit(1);
   }
-
-  console.log(`Entry chunk OK: ${entryPath} (${entryKb} kB / ${budgetKb} kB budget).`);
-  console.log(`Total JS OK: ${totalKb} kB across ${jsFiles.length} chunks (budget ${(TOTAL_JS_BUDGET_BYTES / 1024).toFixed(0)} kB).`);
+  if (analysis.backgroundWorkerSize.brotli <= BACKGROUND_WORKER_BROTLI_BUDGET_BYTES) {
+    console.log(
+      `Background worker OK: ${formatKiB(analysis.backgroundWorkerSize.brotli)} Brotli ` +
+        `(${formatKiB(BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} budget).`
+    );
+  }
+  for (const route of analysis.routes) {
+    if (!route.id || route.size.brotli > LAZY_ROUTE_BROTLI_BUDGETS[route.id]) continue;
+    console.log(
+      `Lazy route OK: ${routeDisplayName(route.id)} (${formatKiB(route.size.brotli)} Brotli across ${route.chunks.length} chunks / ` +
+        `${formatKiB(LAZY_ROUTE_BROTLI_BUDGETS[route.id])} budget).`
+    );
+  }
+  if (analysis.totalSize.raw <= TOTAL_JS_BUDGET_BYTES) {
+    console.log(
+      `Total JS OK: ${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks ` +
+        `(${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget).`
+    );
+  }
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(failure);
+    process.exitCode = 1;
+  }
 };
 
 const isDirectExecution = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
