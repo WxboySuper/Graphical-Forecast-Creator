@@ -1,0 +1,101 @@
+.github/workflows/ci.yml
+  s_c14f99ca5c6f31::t_d02715070dc6b4 312
+.github/workflows/mesoscale-ingest.yml
+  s_c14f99ca5c6f31::t_3738e3033cb6b8 58-70
+.github/workflows/release-beta.yml
+  s_c14f99ca5c6f31::t_ad26e87e8a1034 413,432
+.github/workflows/tstm-ingest.yml
+  s_c14f99ca5c6f31::t_c3337638eb6c45 55-66
+CHANGELOG.md
+  s_c14f99ca5c6f31::t_d297394ecfecb1 48-49
+cloudflare/beta-clerk-d1-worker.mjs
+  s_c14f99ca5c6f31::t_97ad906a33bd95 7,1234-1237,1251-1252,1260
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_c14f99ca5c6f31::t_adc80631afb883 49-51,116-161,223-225
+cloudflare/beta-worker-observability.mjs
+  s_c14f99ca5c6f31::t_56fa91d915153c 3,7-42
+cloudflare/beta-worker-test-mock.mjs
+  s_c14f99ca5c6f31::t_f34708fd10c57e 299-302
+cloudflare/feedback-worker.test.mjs
+  s_c14f99ca5c6f31::t_dfc0098b6c03b4 49,68,202-209
+cloudflare/feedback/http.mjs
+  s_c14f99ca5c6f31::t_90f9ece57e9883 6,83-91,94
+cloudflare/health-checks.mjs
+  s_c14f99ca5c6f31::t_202b87f44c3102 1-369
+cloudflare/health-checks.test.mjs
+  s_c14f99ca5c6f31::t_b1740312fb5936 1-131
+cloudflare/marketing-worker.mjs
+  s_c14f99ca5c6f31::t_52def6775fd196 7,48-56
+cloudflare/marketing-worker.test.mjs
+  s_c14f99ca5c6f31::t_1d0a8c7a7e3813 37-64,66
+cloudflare/mesoscale-health.mjs
+  s_c14f99ca5c6f31::t_7b7d2cd9fb95d4 1-201
+cloudflare/mesoscale-scheduler.mjs
+  s_c14f99ca5c6f31::t_827a3039966bde 97-163,207-212
+cloudflare/mesoscale-scheduler.test.mjs
+  s_c14f99ca5c6f31::t_74f53e5ddb0c3f 4,58-81,83
+cloudflare/mesoscale-worker.mjs
+  s_c14f99ca5c6f31::t_7807126989015a 2,157-197,201-202,631-645,717-724,726-727,747,751-804,810-811,814-816
+cloudflare/mesoscale-worker.test.mjs
+  s_c14f99ca5c6f31::t_341715e73d5f8b 4,13,17,19,162-166,648-709,711,716
+cloudflare/site-worker.mjs
+  s_c14f99ca5c6f31::t_7aa7e07af954f0 4,14-94,97,101-102,104
+cloudflare/site-worker.test.mjs
+  s_c14f99ca5c6f31::t_e88a9856f3ea67 27-71
+cloudflare/telemetry-worker.mjs
+  s_c14f99ca5c6f31::t_15c4f6072dad29 6,21-45,50
+cloudflare/telemetry-worker.test.mjs
+  s_c14f99ca5c6f31::t_04a3e8405f77e2 46-48,98-108
+cloudflare/tstm-worker.mjs
+  s_c14f99ca5c6f31::t_0cee077ee05e47 22-24,40-46,49,52-55,137-216,220-223,226,241-243,277,300
+cloudflare/tstm-worker.test.mjs
+  s_c14f99ca5c6f31::t_706c52cbb9aaee 118-140,158-184
+docs/agents/ci-and-gotchas.md
+  s_c14f99ca5c6f31::t_99e0598fc0578e 37-67
+docs/agents/feature-exposure.md
+  s_c14f99ca5c6f31::t_402adb69f73b14 42-43
+docs/agents/reference.md
+  s_c14f99ca5c6f31::t_d238918ab089c7 48
+docs/agents/release-ops.md
+  s_c14f99ca5c6f31::t_91d022cb9f9131 12-34
+package.json
+  s_c14f99ca5c6f31::t_f660a581e38c97 3
+scripts/check-bundle-budget.mjs
+  s_c14f99ca5c6f31::t_f79fd3cd28293d 1-3,5,8-10,12-16,19-21,23-56,61-66,134-158,161-175,178-217,219-289,291-295,297-305,307-331,335,337-341,344-401,403
+scripts/check-bundle-budget.test.mjs
+  s_c14f99ca5c6f31::t_2ea12a255b9bd3 6-14,66-180
+scripts/lib/bundle-imports.mjs
+  s_c14f99ca5c6f31::t_f5d3ceb800fbe0 3-7,10,15-67
+scripts/lib/bundle-imports.test.mjs
+  s_c14f99ca5c6f31::t_05990ba76d3ce0 3,27-49
+server/analytics-app.js
+  s_c14f99ca5c6f31::t_d5fe84585207e5 50-51
+server/server-stack.test.js
+  s_c14f99ca5c6f31::t_7f5ed8aeab49fc 80-87
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_c14f99ca5c6f31::t_a66dfff6d5377a 7,34,47,275-331
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_c14f99ca5c6f31::t_9f571f759b2ffa 14-19,24-34,37,39,41
+src/components/PremiumUpgradeSurvey/usePremiumSurveyPreviewOverride.ts
+  s_c14f99ca5c6f31::t_99e988fbc051a0 1-18
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_c14f99ca5c6f31::t_50098e3501d579 5,12,36-45,64,87,90,131
+src/lib/premiumUpgradeSurveyState.ts
+  s_c14f99ca5c6f31::t_7030c0b6e657b6 12-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9997a3c15b2894266c45e38f38546429f6614e3f",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
