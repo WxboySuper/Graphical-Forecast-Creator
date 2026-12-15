@@ -1,0 +1,21 @@
+cloudflare/telemetry-worker.mjs
+  s_289845756628be::t_11fa0b595fdba5 40-44
+cloudflare/telemetry-worker.test.mjs
+  s_289845756628be::t_fb0d35b0e6d951 46-48,107-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ffa36949b2008433d36cabb96d8471e738501d00",
+  "prompts": {},
+  "sessions": {
+    "s_289845756628be": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84991f6effebf3CeV7kJpEWpE",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
