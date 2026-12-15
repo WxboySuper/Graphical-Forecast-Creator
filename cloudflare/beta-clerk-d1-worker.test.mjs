@@ -1430,6 +1430,101 @@ test('Stripe invoice.paid for a deleted account stays retryable when no payment 
   assert.equal(db.stripeEvents.has('evt_invoice_nopi'), false);
 });
 
+test('Stripe Checkout refunds a paid session after Clerk confirms the account was deleted', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refundRequests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    if (url === 'https://api.clerk.com/v1/users/user_checkout_gone') return Promise.resolve(new Response(null, { status: 404 }));
+    if (url.includes('/subscriptions/')) return Promise.resolve(Response.json({
+      id: 'sub_checkout_gone', customer: 'cus_checkout_gone', status: 'active', metadata: { clerkId: 'user_checkout_gone' },
+      latest_invoice: { payments: { data: [{ payment: { payment_intent: { id: 'pi_checkout_gone' } } }] } },
+    }));
+    if (url.endsWith('/refunds')) {
+      refundRequests.push({ url, init });
+      return Promise.resolve(Response.json({ id: 're_checkout_gone' }));
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_checkout_gone', type: 'checkout.session.completed', created: 1500,
+      data: { object: {
+        id: 'cs_checkout_gone', customer: 'cus_checkout_gone', subscription: 'sub_checkout_gone',
+        payment_status: 'paid',
+      } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal(refundRequests.length, 1);
+  assert.equal(new URLSearchParams(String(refundRequests[0].init.body)).get('payment_intent'), 'pi_checkout_gone');
+  assert.equal(refundRequests[0].init.headers['Idempotency-Key'], 'account-deletion-checkout-refund:cs_checkout_gone');
+  assert.equal(db.billingCleanupQueue.has('cus_checkout_gone'), true);
+  assert.equal(db.deletedBilling.get('cus_checkout_gone')?.clerk_id, 'user_checkout_gone');
+  assert.equal(db.stripeEvents.get('evt_checkout_gone').status, 'completed');
+});
+
+test('Stripe Checkout stays retryable when the deleted-account refund fails', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_checkout_retry', {
+    stripe_customer_id: 'cus_checkout_retry', clerk_id: 'user_checkout_retry', legacy_uid: null, deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refundRequests = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_checkout_retry', type: 'checkout.session.completed', created: 1600,
+    data: { object: {
+      id: 'cs_checkout_retry', customer: 'cus_checkout_retry', subscription: 'sub_checkout_retry',
+      payment_intent: 'pi_checkout_retry', payment_status: 'paid',
+    } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) return Response.json({
+      id: 'sub_checkout_retry', customer: 'cus_checkout_retry', metadata: { clerkId: 'user_checkout_retry' },
+    });
+    refundRequests.push({ url, init });
+    return Response.json({ error: { code: 'rate_limit', message: 'Try again' } }, { status: 429 });
+  });
+  assert.equal(response.status, 500);
+  assert.equal(refundRequests.length, 1);
+  assert.equal(refundRequests[0].init.headers['Idempotency-Key'], 'account-deletion-checkout-refund:cs_checkout_retry');
+  assert.equal(db.stripeEvents.has('evt_checkout_retry'), false);
+  assert.equal(db.billingCleanupQueue.has('cus_checkout_retry'), false);
+});
+
+test('Stripe Checkout for an account Clerk still recognizes does not refund or queue its customer', async () => {
+  const db = new D1Mock();
+  db.users.set('user_checkout_live', { clerk_id: 'user_checkout_live', beta_access: 1 });
+  db.entitlements.set('user_checkout_live', JSON.stringify({ stripeCustomerId: 'cus_checkout_live', premiumActive: false }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    if (url === 'https://api.clerk.com/v1/users/user_checkout_live') return Promise.resolve(Response.json({ id: 'user_checkout_live' }));
+    if (url.includes('/subscriptions/')) return Promise.resolve(Response.json({
+      id: 'sub_checkout_live', customer: 'cus_checkout_live', metadata: { clerkId: 'user_checkout_live' },
+    }));
+    if (url.endsWith('/refunds')) refunds.push(url);
+    return originalFetch(input, init);
+  };
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_checkout_live', type: 'checkout.session.completed', created: 1700,
+      data: { object: {
+        id: 'cs_checkout_live', customer: 'cus_checkout_live', subscription: 'sub_checkout_live',
+        payment_intent: 'pi_checkout_live', payment_status: 'paid', metadata: { clerkId: 'user_checkout_live' },
+      } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+  } finally { globalThis.fetch = originalFetch; }
+  assert.deepEqual(refunds, []);
+  assert.equal(db.billingCleanupQueue.has('cus_checkout_live'), false);
+  assert.equal(db.deletedBilling.has('cus_checkout_live'), false);
+  assert.equal(JSON.parse(db.entitlements.get('user_checkout_live')).billingStatus, 'active');
+});
+
 test('Stripe invoice events resolve owners from top-level invoice metadata', async () => {
   const db = new D1Mock();
   setupInvoiceAccount(db);

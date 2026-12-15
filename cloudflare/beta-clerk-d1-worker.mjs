@@ -1106,7 +1106,43 @@ async function processStripeSubscriptionEvent(event, object, env) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
     return null;
   }
+  if (isCheckout && await cleanupDeletedCheckoutSession(object, subscription, identity, env)) return null;
   return handleStripeOwnerNotFound(identity, env);
+}
+
+/** Refunds and queues a completed Checkout only when internal or Clerk evidence proves deletion. */
+async function cleanupDeletedCheckoutSession(session, subscription, identity, env) {
+  const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(session.customer);
+  const clerkId = identity.clerkId || firstMetadataString([session.metadata], 'clerkId');
+  const legacyUid = identity.legacyUid || firstMetadataString([session.metadata], 'legacyUid') || firstMetadataString([session.metadata], 'uid');
+  const account = { customerId, clerkId, legacyUid };
+  const deleted = await findDeletedBillingEvidence(env.DB, account)
+    || await isClerkUserDeleted(clerkId, env);
+  if (!deleted) return false;
+
+  if (session.payment_status === 'paid') {
+    const paymentIntentId = await resolveCheckoutPaymentIntentId(env, session, subscription);
+    if (!paymentIntentId) throw new Error('Deleted-account Checkout payment intent is not available yet.');
+    await stripeRequest(env, 'refunds', { payment_intent: paymentIntentId },
+      { idempotencyKey: `account-deletion-checkout-refund:${stripeObjectId(session.id)}` });
+  }
+  if (customerId) {
+    await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
+      .bind(customerId, new Date().toISOString()).run();
+    await recordDeletedBillingTombstone(env.DB, customerId, account);
+  }
+  return true;
+}
+
+/** Resolves the Checkout payment from its session or the subscription's latest invoice. */
+async function resolveCheckoutPaymentIntentId(env, session, subscription) {
+  const sessionPaymentIntent = stripeObjectId(session.payment_intent);
+  if (sessionPaymentIntent) return sessionPaymentIntent;
+  const latestInvoiceRef = subscription?.latest_invoice;
+  const latestInvoiceId = stripeObjectId(latestInvoiceRef);
+  const invoice = isObject(latestInvoiceRef) ? latestInvoiceRef
+    : latestInvoiceId ? await stripeRequest(env, `invoices/${encodeURIComponent(latestInvoiceId)}`, null, { method: 'GET' }) : null;
+  return invoice ? await resolveInvoicePaymentIntentId(env, invoice) : null;
 }
 
 const readStripeSubscription = (event, object, env, isCheckout) => {
