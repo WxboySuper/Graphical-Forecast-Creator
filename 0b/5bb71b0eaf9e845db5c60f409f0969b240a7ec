@@ -1,0 +1,19 @@
+scripts/resolve-stable-worker-tag.mjs
+  s_c14f99ca5c6f31::t_495506a5500dce 7-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b5bb71b0eaf9e845db5c60f409f0969b240a7ec",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
