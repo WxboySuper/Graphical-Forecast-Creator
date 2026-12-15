@@ -1,5 +1,6 @@
 {
   "wranglerVersion": "4.160.1",
+  "productionD1BackupBucket": "gfc-beta-firestore-migration-snapshot",
   "workers": [
     {
       "name": "gfc-beta",

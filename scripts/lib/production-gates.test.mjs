@@ -36,6 +36,8 @@ test('production source SHA is tied to its stable ref and saved worker history i
   const productionJob = shared.split('\n  deploy_production:\n')[1];
   const pnpmSetup = productionJob.indexOf('- name: Setup pnpm');
   assert.ok(pnpmSetup >= 0 && pnpmSetup < productionJob.indexOf('- name: Setup Node.js'));
+  assert.match(shared, /verify-sentry-sourcemaps\.mjs/);
+  assert.match(shared, /if \[ -f scripts\/verify-sentry-sourcemaps\.mjs \]; then/);
   assert.match(shared, /Verify requested source commit belongs to the selected ref/);
   assert.match(shared, /git merge-base --is-ancestor "\$EXPECTED_SHA"/);
   assert.match(shared, /gh api --paginate --slurp[\s\S]*workflow_id/);
@@ -44,6 +46,12 @@ test('production source SHA is tied to its stable ref and saved worker history i
   assert.match(shared, /DEPLOY_WORKERS: \$\{\{ inputs\.deploy_workers \}\}/);
   assert.match(shared, /No completed Worker runs are available/);
   assert.match(workflow('deploy-main-to-vps.yml'), /case "\$ACTION" in\s+live\|stage\|none/);
+  assert.match(shared, /production_backup_bucket/);
+  assert.match(shared, /r2', 'object', 'put'/);
+  assert.match(shared, /r2', 'object', 'get'/);
+  assert.match(shared, /readFileSync\(backup\)\.equals\(readFileSync\(verified\)\)/);
+  const workers = JSON.parse(readFileSync(new URL('../../cloudflare/workers.json', import.meta.url), 'utf8'));
+  assert.ok(workers.productionD1BackupBucket, 'production D1 backups use a configured existing R2 bucket');
 });
 
 test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {

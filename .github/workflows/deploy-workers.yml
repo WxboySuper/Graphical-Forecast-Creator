@@ -199,7 +199,12 @@ jobs:
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
 
       - name: Verify Sentry sourcemap publication
-        run: node scripts/verify-sentry-sourcemaps.mjs
+        run: |
+          if [ -f scripts/verify-sentry-sourcemaps.mjs ]; then
+            node scripts/verify-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry verify: script not present on this ref"
+          fi
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
@@ -374,6 +379,13 @@ jobs:
     outputs:
       source_sha: ${{ steps.output.outputs.sha }}
     steps:
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+
       - name: Validate selected stable source
         id: validate
         env:
@@ -392,8 +404,7 @@ jobs:
             exit 1
           fi
           if printf '%s' "$SELECTED_REF" | grep -Eq '^v[0-9]+(\.[0-9]+)?$'; then
-            TAG_PREFIX=${SELECTED_REF//./\\.}
-            SELECTED_REF=$(gh api --paginate "repos/${REPOSITORY}/tags?per_page=100" --jq '.[].name' | grep -E "^${TAG_PREFIX}\\.[0-9]+\\.[0-9]+$" | sort -V | tail -n1)
+            SELECTED_REF=$(gh api --paginate "repos/${REPOSITORY}/tags?per_page=100" --jq '.[].name' | node .worker-tools/scripts/resolve-stable-worker-tag.mjs "$SELECTED_REF")
             test -n "$SELECTED_REF" || { echo '::error::No stable release tag matches the requested version prefix.'; exit 1; }
           fi
           if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -408,6 +419,7 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || steps.validate.outputs.ref }}
           fetch-depth: 0
+          clean: false
           persist-credentials: false
 
       - name: Verify requested source commit belongs to the selected ref
@@ -518,19 +530,38 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_VERSION: ${{ steps.selection.outputs.wrangler_version }}
+          R2_BACKUP_BUCKET: ${{ steps.selection.outputs.production_backup_bucket }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/worker-d1-backups"
-          node -e 'for(const w of JSON.parse(process.env.WORKERS_JSON)){if(w.migrateBeforeDeploy){const backup=`${process.env.RUNNER_TEMP}/worker-d1-backups/${w.name}.sql`;require("child_process").execFileSync("pnpm",["dlx",`wrangler@${process.env.WRANGLER_VERSION}`,"d1","export",w.d1Database,"--remote","--skip-confirmation","--output",backup,"--config",w.config],{stdio:"inherit"});if(require("fs").statSync(backup).size===0)throw new Error(`Empty D1 backup for ${w.name}`);require("child_process").execFileSync("pnpm",["dlx",`wrangler@${process.env.WRANGLER_VERSION}`,"d1","migrations","apply",w.d1Database,"--remote","--config",w.config],{stdio:"inherit"})}require("child_process").execFileSync("pnpm",["dlx",`wrangler@${process.env.WRANGLER_VERSION}`,"deploy","--config",w.config],{stdio:"inherit"})}'
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync, statSync } from 'node:fs';
 
-      - name: Retain D1 backups when a deployment fails
+          const runWrangler = (args) => execFileSync('pnpm', ['dlx', `wrangler@${process.env.WRANGLER_VERSION}`, ...args], { stdio: 'inherit' });
+          const workers = JSON.parse(process.env.WORKERS_JSON);
+          for (const worker of workers) {
+            if (worker.migrateBeforeDeploy) {
+              const backup = `${process.env.RUNNER_TEMP}/worker-d1-backups/${worker.name}.sql`;
+              const verified = `${backup}.verified`;
+              const object = `${process.env.R2_BACKUP_BUCKET}/production-worker-d1-backups/${worker.name}/${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}.sql`;
+              runWrangler(['d1', 'export', worker.d1Database, '--remote', '--skip-confirmation', '--output', backup, '--config', worker.config]);
+              if (statSync(backup).size === 0) throw new Error(`Empty D1 backup for ${worker.name}`);
+              runWrangler(['r2', 'object', 'put', '--remote', object, '--file', backup, '--config', worker.config]);
+              runWrangler(['r2', 'object', 'get', '--remote', object, '--file', verified, '--config', worker.config]);
+              if (statSync(verified).size === 0 || !readFileSync(backup).equals(readFileSync(verified))) {
+                throw new Error(`Production D1 backup verification failed for ${worker.name}`);
+              }
+              console.log(`Verified production D1 backup at R2 object ${object}.`);
+              runWrangler(['d1', 'migrations', 'apply', worker.d1Database, '--remote', '--config', worker.config]);
+            }
+            runWrangler(['deploy', '--config', worker.config]);
+          }
+          NODE
+
+      - name: Report retained production D1 backup location on failure
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: production-worker-d1-backups-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/worker-d1-backups/*.sql
-          if-no-files-found: ignore
-          retention-days: 1
+        run: echo '::warning::Any production D1 export that completed its verified upload remains in the existing private R2 backup prefix.'
 
       - name: Save successful Worker deployment state
         if: success() && steps.selection.outputs.workers != '' && steps.selection.outputs.workers != '[]'

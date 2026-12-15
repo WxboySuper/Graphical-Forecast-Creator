@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const manifest = JSON.parse(readFileSync(new URL('../cloudflare/workers.json', import.meta.url), 'utf8'));
+assert.ok(typeof manifest.productionD1BackupBucket === 'string' && manifest.productionD1BackupBucket, 'Production D1 backup bucket must be configured in the Worker manifest.');
 /** Converts a manifest glob into a regular expression for matching changed paths. */
 const globRegex = (pattern) => new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('**', '\u0000').replaceAll('*', '[^/]*').replaceAll('\u0000', '.*')}$`);
 
@@ -43,4 +44,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     : selectWorkers(target, execFileSync('git', ['diff', '--name-only', `${baseline}...${source}`], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean), selection);
   process.stdout.write(`workers=${JSON.stringify(selected)}\n`);
   process.stdout.write(`wrangler_version=${manifest.wranglerVersion}\n`);
+  process.stdout.write(`production_backup_bucket=${manifest.productionD1BackupBucket}\n`);
 }
