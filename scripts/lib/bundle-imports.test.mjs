@@ -25,6 +25,12 @@ test('ignores lazy imports, strings, and preload tables', () => {
   assert.deepEqual(getEagerModuleImports(source), []);
 });
 
+test('parses import.meta and top-level await in emitted module syntax', () => {
+  const source = 'const assetBase = import.meta.url; await Promise.resolve(assetBase);';
+  assert.deepEqual(getEagerModuleImports(source), []);
+  assert.deepEqual(getDynamicModuleImports(source), []);
+});
+
 test('finds literal dynamic imports in string and template form', () => {
   const source = `
     const loadForecast = () => import('./ForecastPage.js');

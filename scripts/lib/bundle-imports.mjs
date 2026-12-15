@@ -1,8 +1,13 @@
 import { parse } from '@babel/parser';
 
+const PARSER_PLUGINS = ['importMeta', 'topLevelAwait', 'dynamicImport'];
+
+/** Parses bundled ECMAScript syntax supported in Vite output. */
+const parseModule = (source) => parse(source, { sourceType: 'module', plugins: PARSER_PLUGINS });
+
 /** Returns static module dependencies, excluding dynamic imports and preload metadata. */
 export const getEagerModuleImports = (source) => {
-  const ast = parse(source, { sourceType: 'module' });
+  const ast = parseModule(source);
   return ast.program.body
     .filter((node) => ['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type))
     .flatMap((node) => node.source ? [node.source.value] : []);
@@ -57,6 +62,6 @@ const collectDynamicImports = (ast, imports) => {
 /** Returns literal dynamic import targets, excluding imports with runtime expressions. */
 export const getDynamicModuleImports = (source) => {
   const imports = [];
-  collectDynamicImports(parse(source, { sourceType: 'module' }), imports);
+  collectDynamicImports(parseModule(source), imports);
   return [...new Set(imports)];
 };

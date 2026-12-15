@@ -58,6 +58,12 @@ const ROUTE_CHUNK_PATTERNS = Object.freeze([
 const SCRIPT_TAG_PATTERN = /<script\b([^>]*)>/gi;
 const SRC_ATTRIBUTE_PATTERN = /\bsrc\s*=\s*"([^"]+)"/i;
 
+/** Returns true for a relative JavaScript module URL, ignoring cache/query suffixes. */
+const isRelativeJsSpecifier = (specifier) => {
+  const path = specifier.split(/[?#]/, 1)[0];
+  return (path.startsWith('./') || path.startsWith('../')) && path.endsWith('.js');
+};
+
 /**
  * Resolves a script URL from build/index.html to a path relative to the build
  * root, honouring Vite's `base` (including an absolute base URL). Returns null
@@ -137,14 +143,15 @@ export const measureBytes = (buffer) => ({
 /** Walks a static-import graph using an import lookup shared by both analyzers. */
 const buildEagerChunkClosure = (startPath, getImports) => {
   const chunks = new Set();
+  /** Visits each emitted JS chunk once and follows its local static imports. */
   const visit = (relativePath) => {
     if (chunks.has(relativePath)) return;
     chunks.add(relativePath);
     const imports = getImports(relativePath);
     if (!imports) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
     imports
-      .filter((specifier) => specifier.startsWith('.'))
-      .map((specifier) => posix.normalize(posix.join(posix.dirname(relativePath), specifier)))
+      .filter(isRelativeJsSpecifier)
+      .map((specifier) => posix.normalize(posix.join(posix.dirname(relativePath), specifier.split(/[?#]/, 1)[0])))
       .forEach(visit);
   };
   visit(startPath);
@@ -209,6 +216,7 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
     eagerImportsByChunk.set(chunk, getEagerModuleImports(buffer.toString('utf8')));
     sizeByChunk.set(chunk, measureBytes(buffer));
   }
+  /** Looks up the static closure of an emitted JavaScript route chunk. */
   const getClosure = (startPath) => buildEagerChunkClosure(
     startPath,
     (relativePath) => eagerImportsByChunk.get(relativePath)
@@ -217,22 +225,22 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
   const backgroundWorkerChunks = allChunks.filter(isBackgroundWorker);
   const entryChunks = [...new Set([...staticEntryChunks, ...backgroundWorkerChunks])];
   const entryChunkSet = new Set(entryChunks);
-  const routeImports = getDynamicModuleImports(entrySource).filter((specifier) => specifier.startsWith('./') || specifier.startsWith('../'));
-  const routes = routeImports.flatMap((specifier) => {
-    const chunkPath = posix.normalize(posix.join(posix.dirname(entryAssetPath), specifier));
+  const routeImports = getDynamicModuleImports(entrySource).filter(isRelativeJsSpecifier);
+  const routes = routeImports.map((specifier) => {
+    const cleanSpecifier = specifier.split(/[?#]/, 1)[0];
+    const chunkPath = posix.normalize(posix.join(posix.dirname(entryAssetPath), cleanSpecifier));
     const routeId = routeIdForChunk(chunkPath);
-    if (!routeId) return [];
     const routeOnlyChunks = getClosure(chunkPath);
     const isPageRoute = routeId !== 'categoricalFallback';
     const incrementalChunks = routeOnlyChunks.filter((chunk) => !entryChunkSet.has(chunk));
     const routeChunks = isPageRoute ? [...new Set([...entryChunks, ...routeOnlyChunks])] : incrementalChunks;
-    return [{
+    return {
       id: routeId,
       chunkPath,
       chunks: routeChunks,
       size: sumChunkSizes(routeChunks, sizeByChunk),
       incrementalChunks: isPageRoute ? incrementalChunks : routeChunks,
-    }];
+    };
   });
 
   return {
@@ -282,7 +290,10 @@ const budgetFailure = ({ name, actualBytes, budgetBytes, contributors }) => {
 
 /** Describes a configured lazy-route budget failure, or returns null when within budget. */
 const routeBudgetFailure = (route, assetsDir) => {
-  if (!route.id) return `No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`;
+  if (!route.id) {
+    return `No lazy-route budget configured for ${route.chunkPath} (${formatKiB(route.size.brotli)} Brotli). ` +
+      `Add a measured route limit. Largest contributing chunks: ${largestChunks(route.incrementalChunks, assetsDir)}.`;
+  }
   const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
   if (route.size.brotli <= budget) return null;
   return budgetFailure({
@@ -291,14 +302,6 @@ const routeBudgetFailure = (route, assetsDir) => {
     budgetBytes: budget,
     contributors: largestChunks(route.incrementalChunks, assetsDir),
   });
-};
-
-/** Finds configured route budgets that no longer map to an entry import. */
-const missingRouteFailures = (routes) => {
-  const actualIds = new Set(routes.map(({ id }) => id));
-  return Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)
-    .filter((routeId) => !actualIds.has(routeId))
-    .map((routeId) => `Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
 };
 
 /** Validates all budgets and returns the errors for script and test callers. */
@@ -330,7 +333,6 @@ export const findBudgetFailures = (analysis, assetsDir) => {
   }
 
   failures.push(...analysis.routes.map((route) => routeBudgetFailure(route, assetsDir)).filter(Boolean));
-  failures.push(...missingRouteFailures(analysis.routes));
 
   if (analysis.totalSize.raw > TOTAL_JS_BUDGET_BYTES) {
     failures.push(

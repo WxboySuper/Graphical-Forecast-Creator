@@ -68,8 +68,9 @@ describe('bundle budget chunk discovery', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gfc-bundle-graph-'));
     try {
       mkdirSync(join(dir, 'assets'));
-      writeFileSync(join(dir, 'assets', 'index.js'), "import './shared.js'; import('./ForecastPage-abc.js');");
+      writeFileSync(join(dir, 'assets', 'index.js'), "import './shared.js'; import './styles.css'; import('./ForecastPage-abc.js');");
       writeFileSync(join(dir, 'assets', 'shared.js'), 'export const shell = true;');
+      writeFileSync(join(dir, 'assets', 'styles.css'), 'body { color: red; }');
       writeFileSync(join(dir, 'assets', 'ForecastPage-abc.js'), "import './shared.js'; import './feature.js';");
       writeFileSync(join(dir, 'assets', 'feature.js'), 'export const page = true;');
 
@@ -79,6 +80,7 @@ describe('bundle budget chunk discovery', () => {
       });
 
       assert.deepEqual(analysis.rootChunks.sort(), ['index.js', 'shared.js']);
+      assert.equal(analysis.rootChunks.includes('styles.css'), false);
       assert.equal(analysis.routes.length, 1);
       assert.equal(analysis.routes[0].id, 'forecast');
       assert.deepEqual(analysis.routes[0].incrementalChunks.sort(), ['ForecastPage-abc.js', 'feature.js']);
@@ -122,7 +124,10 @@ describe('bundle budget chunk discovery', () => {
       assert.deepEqual(analysis.backgroundWorkerChunks, ['autoCategorical.worker-build.js']);
       assert.equal(fallback.size.brotli, expectedFallbackBrotli);
       assert.equal(fallback.incrementalChunks.includes('shared.js'), false);
-      assert.equal(analysis.routes.some(({ chunkPath }) => chunkPath.endsWith('unrelated.js')), false);
+      const unknownRoute = analysis.routes.find(({ chunkPath }) => chunkPath.endsWith('unrelated.js'));
+      assert.equal(unknownRoute.id, null);
+      const failures = findBudgetFailures(analysis, assetsDir);
+      assert.match(failures.find((failure) => failure.includes('No lazy-route budget configured')), /unrelated\.js/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
