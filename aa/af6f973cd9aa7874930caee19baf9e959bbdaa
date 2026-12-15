@@ -1,0 +1,52 @@
+scripts/tstm/publish.py
+  s_39a754a3b4c3cd::t_bcdf4d1baab8e9 412-417,423
+  s_39a754a3b4c3cd::t_172eb16c3a08f5 105-147
+  s_39a754a3b4c3cd::t_9e3ccfb7fafc9b 16-19
+  s_39a754a3b4c3cd::t_1041ae9b24dc15 86,88
+  s_39a754a3b4c3cd::t_b62114b5f3584b 403-406
+  s_39a754a3b4c3cd::t_c9de9288fb123a 311
+  s_39a754a3b4c3cd::t_8fb4424077e9d9 351
+  s_39a754a3b4c3cd::t_e6dbe9c999465f 300-310,312-321,331,337-340,350,352,354-360,363
+server/tstm-ingestion.test.js
+  s_39a754a3b4c3cd::t_ad80cda0467ed5 13
+  s_39a754a3b4c3cd::t_733a6f951185d2 233-283
+server/weather/generate_tstm.py
+  s_39a754a3b4c3cd::t_a5a40fd6ccd905 9-15
+server/tstm-ingestion.js
+  s_39a754a3b4c3cd::t_3282350ab21c45 112-125
+  s_39a754a3b4c3cd::t_96d46d5d3b34e1 257
+  s_39a754a3b4c3cd::t_d41f9e3b62559e 319
+server/weather/test_generate_tstm.py
+  s_39a754a3b4c3cd::t_33b96452fde7d2 57-82
+CHANGELOG.md
+  s_39a754a3b4c3cd::t_10cc5d8d31409d 12
+docs/operations/auto-tstm-operations.md
+  s_39a754a3b4c3cd::t_9f2beabe6fb0e6 34
+  s_39a754a3b4c3cd::t_73c7f6739d24e4 12-13
+scripts/tstm/test_publish.py
+  s_39a754a3b4c3cd::t_2b6dfc9cba7cf6 448-453
+  s_39a754a3b4c3cd::t_12bc730ddf87af 211,215-262
+  s_39a754a3b4c3cd::t_5527e9cc0cc725 352
+  s_39a754a3b4c3cd::t_81de6b422a56e3 467-468
+  s_39a754a3b4c3cd::t_78219304578e4f 363
+  s_39a754a3b4c3cd::t_e2ee6e5b01f912 174,177
+  s_39a754a3b4c3cd::t_55ad38866283c8 112-165
+  s_39a754a3b4c3cd::t_00338ce78ddf00 20,25,263-264
+  s_39a754a3b4c3cd::t_6ff3e66c5d2044 51-56,60,62,64,67-76,85-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aaaf6f973cd9aa7874930caee19baf9e959bbdaa",
+  "prompts": {},
+  "sessions": {
+    "s_39a754a3b4c3cd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d88262e7dffe7RqX7NXjXNfG2r",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
