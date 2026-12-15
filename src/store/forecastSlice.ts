@@ -722,6 +722,12 @@ export const forecastSlice = createSlice({
       state.isSaved = false;
     },
 
+    /** Replaces the deterministic placeholder date on an untouched first-visit cycle. */
+    initializeForecastCycleDate: (state, action: UnknownAction) => {
+      if (state.forecastCycle.cycleDate !== INITIAL_CYCLE_DATE) return;
+      state.forecastCycle.cycleDate = getActionLocalCalendarDate(action);
+    },
+
     // Cycle History Management
     setForecastWorkspace: (state, action: PayloadAction<ForecastWorkspaceId>) => {
       const nextWorkspace = getForecastWorkspace(action.payload);
@@ -1038,6 +1044,7 @@ export const {
   setForecastDay,
   setCycleDate,
   setEmergencyMode,
+  initializeForecastCycleDate,
   setForecastWorkspace,
   updateDiscussionDraft,
   migrateDiscussionDrafts,

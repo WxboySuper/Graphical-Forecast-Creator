@@ -2,7 +2,7 @@
  * Restores and persists selected forecast and theme settings across browser sessions.
  * This module owns storage-boundary effects and store integration; slice definitions and UI preferences remain in their respective modules.
  */
-import { setWorkflowActive, WORKFLOW_ACTIVE_STORAGE_KEY } from './forecastSlice';
+import { initializeForecastCycleDate, setWorkflowActive, WORKFLOW_ACTIVE_STORAGE_KEY } from './forecastSlice';
 import { setDarkMode } from './themeSlice';
 import { store } from './index';
 
@@ -69,6 +69,10 @@ export const initializeStorePersistence = (targetStore: AppStore = store): Clean
     writeStoredDarkMode(darkMode);
     applyDarkModeClass(darkMode);
   });
+
+  // The slice starts on a deterministic placeholder date; the explicit browser
+  // bootstrap adopts the local day for a first-visit forecast before render.
+  targetStore.dispatch(initializeForecastCycleDate());
 
   const storedWorkflowActive = readStoredBoolean(WORKFLOW_ACTIVE_STORAGE_KEY);
   targetStore.dispatch(setWorkflowActive(storedWorkflowActive));
