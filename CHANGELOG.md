@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Beta billing after account deletion:** Paid Checkouts completed after account deletion are now refunded automatically, while subscriptions created during a deletion race are canceled immediately and failed refunds remain retryable.
 - **Auto-TSTM thunder-free days:** When SPC forecasts no thunderstorms for Day 1 or Day 2, Auto-TSTM now publishes an empty outlook for that day instead of keeping the previous day's thunderstorm polygons. Runs with missing source data still leave the last good guidance in place.
 - **Auto-TSTM Day 1 timing:** Before noon UTC, Day 1 guidance now covers the rest of the current convective day ending at 12Z instead of mostly duplicating Day 2, so early-morning guidance no longer drops the hours before noon.
 - **Severe workspace layout at 1440x900:** Matched the navigation bar height to the 64px header offset to remove the 1px page vertical scrollbar, and tightened the Severe bottom toolbar Draw and Layers spacing so controls fit without horizontal scrolling at 1440x900.
@@ -51,6 +52,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
 - **Send feedback:** Send feedback is now available in the production app as well as the beta site.
+- **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 
 #### Added
 
@@ -71,6 +73,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Discussion drafts across view changes:** Unpublished discussion text kept as a draft after switching scopes or leaving the Discussion view now survives closing or reloading the app.
 - **Cycle History confirmations:** The Confirm and Cancel buttons in Cycle History delete and load prompts are now clickable with a mouse or touch instead of sitting under the dimming overlay.
 - **First forecast date:** A first visit to the Severe workspace now uses today's date for the cycle instead of Jan 1, so forecasts saved that day appear under the right date.
 - **Signed-in cycle history:** Saving or deleting forecasts while signed in is no longer overwritten on reload by history imported from before signing in, and deleted forecasts stay deleted.
