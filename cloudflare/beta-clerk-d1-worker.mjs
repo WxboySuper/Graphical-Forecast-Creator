@@ -1116,19 +1116,22 @@ async function processStripeSubscriptionEvent(event, object, env) {
   if (!isStripeSubscriptionEvent(event, isCheckout)) return null;
   const { subscription, lookupError } = await readStripeSubscriptionForEvent(event, object, env, isCheckout);
   const identity = await resolveStripeOwner(env.DB, subscription?.metadata || object.metadata || {}, object, subscription);
-  if (isCheckout) {
-    const deletedAccount = await findDeletedCheckoutAccount(object, subscription, identity, env);
-    if (deletedAccount) {
-      await cleanupDeletedCheckoutSession(object, subscription, deletedAccount, env);
-      return null;
-    }
-  }
+  if (await cleanupDeletedCheckoutIfNeeded(isCheckout, object, subscription, identity, env)) return null;
   if (lookupError) throw lookupError;
   if (identity.owner) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
     return null;
   }
   return handleStripeOwnerNotFound(identity, env);
+}
+
+/** Cleans up a Checkout only when account deletion has been established. */
+async function cleanupDeletedCheckoutIfNeeded(isCheckout, session, subscription, identity, env) {
+  if (!isCheckout) return false;
+  const deletedAccount = await findDeletedCheckoutAccount(session, subscription, identity, env);
+  if (!deletedAccount) return false;
+  await cleanupDeletedCheckoutSession(session, subscription, deletedAccount, env);
+  return true;
 }
 
 /** Keeps missing-subscription Checkouts retryable unless deletion evidence makes cleanup possible. */
@@ -1167,7 +1170,16 @@ async function cleanupDeletedCheckoutSession(session, subscription, account, env
 /** Immediately ends the subscription while customer deletion waits for the scheduled cleanup. */
 async function cancelDeletedCheckoutSubscription(env, session, subscription) {
   const subscriptionId = stripeObjectId(session.subscription) || stripeObjectId(subscription?.id);
-  if (!subscriptionId || ['canceled', 'incomplete_expired'].includes(subscription?.status)) return;
+  if (!subscriptionId || isTerminalStripeSubscription(subscription)) return;
+  await cancelStripeSubscriptionIgnoringMissing(env, subscriptionId);
+}
+
+/** Identifies subscription statuses that already prevent future billing. */
+const isTerminalStripeSubscription = (subscription) =>
+  ['canceled', 'incomplete_expired'].includes(subscription?.status);
+
+/** Cancels a Stripe subscription, accepting that it may already have been removed. */
+async function cancelStripeSubscriptionIgnoringMissing(env, subscriptionId) {
   try {
     await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, { method: 'DELETE' });
   } catch (error) {

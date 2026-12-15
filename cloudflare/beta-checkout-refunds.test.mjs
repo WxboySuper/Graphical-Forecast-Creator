@@ -3,6 +3,56 @@ import assert from 'node:assert/strict';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { createWebhookEnv, sendSignedStripeEvent, withMockFetch } from './beta-worker-test-helpers.mjs';
 
+const createOwnerCheckoutRoute = (stripeCalls, refunds) => (url, init) => {
+  const method = init.method;
+  if (url === 'https://api.clerk.com/v1/users/user_checkout_owner') return new Response(null, { status: 404 });
+  if (url.endsWith('/subscriptions/sub_checkout_owner') && method === 'GET') {
+    stripeCalls.push('read-subscription');
+    return Response.json({
+      id: 'sub_checkout_owner', customer: 'cus_checkout_owner', metadata: { clerkId: 'user_checkout_owner' },
+      latest_invoice: 'in_renewal',
+    });
+  }
+  if (url.endsWith('/invoices/in_checkout_owner')) {
+    stripeCalls.push('read-checkout-invoice');
+    return Response.json({ id: 'in_checkout_owner', payments: {
+      data: [{ payment: { payment_intent: { id: 'pi_checkout_purchase' } } }],
+    } });
+  }
+  if (url.endsWith('/refunds')) {
+    stripeCalls.push('refund');
+    refunds.push({ url, init });
+    return Response.json({ id: 're_checkout_purchase' });
+  }
+  if (url.endsWith('/subscriptions/sub_checkout_owner') && method === 'DELETE') {
+    stripeCalls.push('cancel-subscription');
+    return Response.json({ id: 'sub_checkout_owner', status: 'canceled' });
+  }
+  throw new Error(`Unexpected outbound request: ${url}`);
+};
+
+const createAlreadyRefundedRoute = (refunds) => {
+  let subscriptionReads = 0;
+  return (url, init) => {
+    if (url.endsWith('/subscriptions/sub_checkout_refunded') && init.method === 'GET') {
+      subscriptionReads++;
+      return Response.json({
+        id: 'sub_checkout_refunded', customer: 'cus_checkout_refunded',
+        status: subscriptionReads === 1 ? 'active' : 'canceled', metadata: { clerkId: 'user_checkout_refunded' },
+      });
+    }
+    if (url.endsWith('/subscriptions/sub_checkout_refunded') && init.method === 'DELETE') {
+      return Response.json({ id: 'sub_checkout_refunded', status: 'canceled' });
+    }
+    if (url.endsWith('/refunds')) {
+      refunds.push({ url, init });
+      if (refunds.length === 1) return Response.json({ id: 're_checkout_refunded' });
+      return Response.json({ error: { code: 'charge_already_refunded', message: 'Charge has already been refunded.' } }, { status: 400 });
+    }
+    throw new Error(`Unexpected outbound request: ${url}`);
+  };
+};
+
 test('Checkout refunds its purchase invoice for a Clerk-deleted D1 owner', async () => {
   const db = new D1Mock();
   db.users.set('user_checkout_owner', { clerk_id: 'user_checkout_owner', beta_access: 1 });
@@ -16,33 +66,7 @@ test('Checkout refunds its purchase invoice for a Clerk-deleted D1 owner', async
       id: 'cs_checkout_owner', customer: 'cus_checkout_owner', subscription: 'sub_checkout_owner',
       invoice: 'in_checkout_owner', payment_status: 'paid',
     } },
-  }), (url, init) => {
-    const method = init.method;
-    if (url === 'https://api.clerk.com/v1/users/user_checkout_owner') return new Response(null, { status: 404 });
-    if (url.endsWith('/subscriptions/sub_checkout_owner') && method === 'GET') {
-      stripeCalls.push('read-subscription');
-      return Response.json({
-        id: 'sub_checkout_owner', customer: 'cus_checkout_owner', metadata: { clerkId: 'user_checkout_owner' },
-        latest_invoice: 'in_renewal',
-      });
-    }
-    if (url.endsWith('/invoices/in_checkout_owner')) {
-      stripeCalls.push('read-checkout-invoice');
-      return Response.json({ id: 'in_checkout_owner', payments: {
-        data: [{ payment: { payment_intent: { id: 'pi_checkout_purchase' } } }],
-      } });
-    }
-    if (url.endsWith('/refunds')) {
-      stripeCalls.push('refund');
-      refunds.push({ url, init });
-      return Response.json({ id: 're_checkout_purchase' });
-    }
-    if (url.endsWith('/subscriptions/sub_checkout_owner') && method === 'DELETE') {
-      stripeCalls.push('cancel-subscription');
-      return Response.json({ id: 'sub_checkout_owner', status: 'canceled' });
-    }
-    throw new Error(`Unexpected outbound request: ${url}`);
-  });
+  }), createOwnerCheckoutRoute(stripeCalls, refunds));
 
   assert.equal(response.status, 200, await response.clone().text());
   assert.deepEqual(stripeCalls, ['read-subscription', 'read-checkout-invoice', 'refund', 'cancel-subscription']);
@@ -62,7 +86,6 @@ test('invoice webhook accepts already-refunded after Checkout refund succeeds', 
   });
   const env = createWebhookEnv(db);
   const refunds = [];
-  let subscriptionReads = 0;
   const response = await withMockFetch(async () => {
     const checkout = await sendSignedStripeEvent(env, {
       id: 'evt_checkout_refunded', type: 'checkout.session.completed', created: 1900,
@@ -79,24 +102,7 @@ test('invoice webhook accepts already-refunded after Checkout refund succeeds', 
       } },
     });
     return { checkout, invoice };
-  }, (url, init) => {
-    if (url.endsWith('/subscriptions/sub_checkout_refunded') && init.method === 'GET') {
-      subscriptionReads++;
-      return Response.json({
-        id: 'sub_checkout_refunded', customer: 'cus_checkout_refunded', status: subscriptionReads === 1 ? 'active' : 'canceled',
-        metadata: { clerkId: 'user_checkout_refunded' },
-      });
-    }
-    if (url.endsWith('/subscriptions/sub_checkout_refunded') && init.method === 'DELETE') {
-      return Response.json({ id: 'sub_checkout_refunded', status: 'canceled' });
-    }
-    if (url.endsWith('/refunds')) {
-      refunds.push({ url, init });
-      if (refunds.length === 1) return Response.json({ id: 're_checkout_refunded' });
-      return Response.json({ error: { code: 'charge_already_refunded', message: 'Charge has already been refunded.' } }, { status: 400 });
-    }
-    throw new Error(`Unexpected outbound request: ${url}`);
-  });
+  }, createAlreadyRefundedRoute(refunds));
 
   assert.equal(response.checkout.status, 200, await response.checkout.clone().text());
   assert.equal(response.invoice.status, 200, await response.invoice.clone().text());
