@@ -41,9 +41,9 @@ class FakeD1 {
     const statement = {
       args: [],
       bind(...values) { statement.args = values; return statement; },
-      run: () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
-      first: () => ({ ok: 1 }),
-      all: () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
+      run: async () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
+      first: async () => ({ ok: 1 }),
+      all: async () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
     };
     return statement;
   }
@@ -102,6 +102,11 @@ test('health checks telemetry D1 and returns a short cacheable status', async ()
   const unavailable = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), { ...baseEnv(), TELEMETRY_DB: undefined });
   assert.equal(unavailable.status, 503);
   assert.deepEqual(await unavailable.json(), { ok: false, failing: ['telemetry.d1'] });
+  const trailing = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), baseEnv());
+  assert.equal(trailing.status, 200);
+  const rejected = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/', { method: 'POST' }), baseEnv());
+  assert.equal(rejected.status, 405);
+  assert.equal(rejected.headers.get('allow'), 'GET');
 });
 
 test('dedupe increments a daily count once and purge removes prior-day hashes', async () => {
