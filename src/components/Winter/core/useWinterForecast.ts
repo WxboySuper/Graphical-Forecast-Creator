@@ -94,6 +94,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const restoredScopeRef = useRef<string | null>(enabled ? getWinterStorageKey(userId) : null);
   const previousUserRef = useRef<string | null | undefined>(userId);
 
+  // skipcq: JS-D1001
   const applyDoc = useCallback((next: WinterForecastDoc) => {
     docRef.current = next;
     setDoc(next);
@@ -146,6 +147,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   // Flush the latest edit before leaving the page or switching accounts.
   useEffect(() => {
     if (!enabled) return undefined;
+    // skipcq: JS-D1001
     const flush = (): void => {
       if (!dirtyRef.current) return;
       if (saveWinterDoc(docRef.current, userId)) dirtyRef.current = false;

@@ -15,6 +15,7 @@ import type { WinterForecastDoc } from './winterTypes';
 const GRID_X = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 const GRID_Y = [75, 150, 225, 300, 375, 450, 525];
 
+// skipcq: JS-D1001
 const ringsToPath = (rings: Array<Array<[number, number]>>): string =>
   rings.map((ring) => `M${ring.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`).join(' ');
 

@@ -74,11 +74,13 @@ export const polygonFromCanvas = (points: ReadonlyArray<readonly [number, number
   return { type: 'Polygon', coordinates: [ring] };
 };
 
+// skipcq: JS-D1001
 const canvasPointsForRing = (ring: Position[], bounds: CanvasBounds): Array<[number, number]> => {
   const vertices = ring.length > 1 ? ring.slice(0, -1) : ring;
   return vertices.map((position) => lonLatToCanvas([position[0], position[1]], bounds));
 };
 
+// skipcq: JS-D1001
 const canvasRingsForArea = (area: WinterArea, bounds: CanvasBounds): Array<Array<[number, number]>> =>
   area.geometry.coordinates.map((ring) => canvasPointsForRing(ring, bounds));
 

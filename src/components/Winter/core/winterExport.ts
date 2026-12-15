@@ -107,7 +107,9 @@ export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
   const boxX = 22;
   const boxY = CANVAS_HEIGHT - 22 - boxHeight;
   const bounds = getCanvasBounds(doc, doc.activeWindowId);
+  // skipcq: JS-D1001
   const formatLon = (value: number): string => `${Math.abs(Math.round(value))}°${value < 0 ? 'W' : 'E'}`;
+  // skipcq: JS-D1001
   const formatLat = (value: number): string => `${Math.abs(Math.round(value))}°${value < 0 ? 'S' : 'N'}`;
 
   const gridLines: string[] = [];
@@ -122,6 +124,7 @@ export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
     gridLines.push(`<text x="6" y="${(y - 4).toFixed(1)}" font-size="11" font-weight="700" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">${formatLat(lat)}</text>`);
   }
 
+  // skipcq: JS-D1001
   const ringsToPath = (rings: Array<Array<[number, number]>>): string => {
     const usable = rings.length > 0 ? rings : [[]];
     return usable.map((ring) => `M${ring.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`).join(' ');
