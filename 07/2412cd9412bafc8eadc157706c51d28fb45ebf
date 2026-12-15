@@ -1,0 +1,21 @@
+scripts/lib/bundle-imports.mjs
+  s_8daa7dfa5d916d::t_92f0da3d9f4993 13-14
+scripts/lib/bundle-imports.test.mjs
+  s_8daa7dfa5d916d::t_dc23e67c68fc7d 40,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "072412cd9412bafc8eadc157706c51d28fb45ebf",
+  "prompts": {},
+  "sessions": {
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
