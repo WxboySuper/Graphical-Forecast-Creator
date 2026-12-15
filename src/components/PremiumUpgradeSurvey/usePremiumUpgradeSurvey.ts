@@ -123,7 +123,8 @@ export function usePremiumUpgradeSurvey({
       setOpen(true);
     },
     submit: () => {
-      if (!canSubmit || !user || !userId) return;
+      if (!canSubmit) return;
+      if (!user || !userId) return;
       setSending(true);
       setError(null);
       submitFeedback(user, {
