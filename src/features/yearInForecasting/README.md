@@ -71,6 +71,61 @@ Researched before the redesign; borrowed ideas only, never layouts, branding or 
   `#7a55d6` (tornado). No navy/cyan field and no yellow/orange/red official-risk colours; land
   areas on the map never use warning hues.
 
+## Round 3: calm controls, eased colour, and motion
+
+The SHIFT personality stays: cream paper, the stacked offset SHIFT lettering, the two-map SHIFT
+scene, the share card poster, and the distinct scene compositions. What changed in round 3:
+
+- **Quiet controls.** No hot-pink filled buttons. Top-bar controls are hairline outline pills
+  (`Playful`/`Discussion` segmented pill, `Review` pill) with an ink active state; `Skip to my
+  card` is a quiet text link with an arrow instead of a filled button; the footer uses 36 px round
+  previous/next arrows with a hairline pill of scene dots; scene/review/format/download buttons
+  are outline or flat ink with no hard offset shadows and no uppercase display weight.
+- **Supporting UI adapted from prototype B.** Added the thin top progress rail with a padded
+  `05 / 10` counter and the keyboard/swipe hint beside it; scene dots use named labels (`Go to
+  scene 3: Forecasts by month`) plus tooltips; previous/next are round outline arrows; header
+  toggles and cards use hairline borders and low-key paper fills. Only the presentation was
+  adapted — D keeps its own state-driven scene index, keyboard, wheel, swipe, and skip navigation
+  (B's scroll/observer navigation was not copied).
+- **Less pink and lime.** Pink no longer fills buttons, tags, feedback blocks, badges, progress
+  bars, or card panels. It remains as a small accent on the SHIFT wordmark ghost plate, the cover
+  year shadow, the peak month bar, the grade stamp offset, hazard wind, map trail/focus marks, and
+  the split scene's tiny stat dot. Lime appears as tiny eyebrow squares, the brand mark tint, map
+  trail ghost, and thin accent rules. Supporting panels (teaser strip, stats rules, feedback,
+  journey copy/rail, split tags, hazard plates, grade card, inputs, rules panel, card preview)
+  use hairline `rgba(35, 20, 38, 0.2)` borders, flat paper lifts, and soft shadows instead of
+  stacked colour shadows.
+- **Kept deliberately.** The share card canvas is unchanged so the poster look stays identical.
+  The custom SHIFT lettering and the two-map split scene keep their offset-print treatment; the
+  type-reveal misregistration was eased slightly (4 px / 3 px) but not removed. Navigation logic is
+  D's own and works for every scene.
+
+### Motion report
+
+All motion is one-time or user-triggered, and reduced motion (`prefers-reduced-motion: reduce` or
+`?motion=reduce`) shows the same information with no motion.
+
+| What moves | Trigger | Duration / timing | Reduced motion |
+|---|---|---|---|
+| Scene enter (opacity + 6 px rise) | Scene change | 0.35 s ease-out | No animation |
+| Top progress fill | Scene change | 0.35 s width ease | Transition removed |
+| Footer dot active pill | Scene change | 0.25 s width/colour | Transition removed |
+| Totals count-up (0 to value) | Entering numbers scene | 0.7 s per number, staggered 0.12 s / 0.26 s / 0.40 s | Real values shown immediately; no rAF |
+| Rhythm bars grow after guess | Picking/skipping a month | 0.55 s ease-out, per-month delay up to 0.31 s; feedback rise 0.3 s | Final bar heights and feedback immediately |
+| Hazard mix fills after guess | Picking a hazard | 0.04 s delay, 0.65 s ease-out, stagger 0.08 s / 0.16 s; feedback rise 0.3 s | Final fills and feedback immediately |
+| Journey camera + trail draw | Entering journey / Replay path | 0.65 s intro, then 11 segments of 0.92 s move + 0.18 s pause (about 12.75 s total; camera ease tau 0.42 s) | Camera snaps to final framing, full trail/stops shown, Replay hidden |
+| Map camera easing between scene frames | Scene change | Exponential ease, tau 0.85 s | Camera snaps |
+| Split plates slip apart + gauge fade | Entering SHIFT scene | 0.55 s delay, 1.05 s slide (18% slip); connector/label fade 0.35 s at 0.85 s / 0.95 s delays | Plates start separated, gauge visible, no transitions |
+| Graded card reveal (opacity + 6 px rise) | Entering graded scene | 0.2 s delay, 0.35 s / 0.4 s | Card shown immediately |
+| Convective bars grow | Entering convective scene | 0.16 s delay, 0.6 s ease-out, stagger 0.07 s (max 0.21 s) | Final bar heights immediately |
+| Forecaster type reveal (opacity + 8 px rise) | Entering type scene | 0.16 s delay, 0.4 s / 0.45 s | Name shown immediately |
+| Rules panel rise, review drawer slide/fade | User opens panel/drawer | 0.25 s rise; 0.2 s / 0.25 s drawer | No animation |
+| Hover/focus feedback | Pointer/focus | 0.15 s colour/border only; no movement | Colour only |
+
+Removed the looping 2.4 s active-stop halo pulse from round 2. No infinite CSS animations remain;
+the journey rAF loop ends and the map loop only paints state changes/camera easing with no
+visible loop when settled.
+
 ## Data rules
 
 - `fixtures.ts` holds the two sample sets from the brief unchanged. Nothing reads real history storage.
@@ -116,9 +171,9 @@ Fresh on the Map (3 forecasts across 2 months).
 - No new dependencies. Map boundaries come from the vendored files in `public/geodata` through
   `GEO_BOUNDARY_SOURCES`; fonts are the two packages already in devDependencies (Bricolage
   Grotesque and IBM Plex Mono, loaded only on this route).
-- Lazy feature output on a local build: about 92.6 kB JS (29.1 kB gzip) and 50.9 kB CSS
-  (9.5 kB gzip), plus the two font families. The repo's total JS budget check still reports the
-  local build at 3,712 kB against 3,650 kB; see the draft PR for that note.
+- Lazy feature output on a local build: about 94 kB JS (29 kB gzip) and 49 kB CSS
+  (9.2 kB gzip), plus the two font families. The repo's total JS budget check still reports the
+  local build at 3,713 kB against 3,650 kB; see the draft PR for that note.
 - The SVG map and the share card share the same projection and boundary paths, the SHIFT
   letterform geometry (`shiftLettering.ts` feeds both `ShiftWordmark.tsx` and
   `shareCardShift.ts`), and the lucide Cloud path.

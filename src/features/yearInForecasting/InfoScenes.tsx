@@ -91,7 +91,7 @@ export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion 
           value={stat.value}
           label={stat.label}
           note={stat.note}
-          delay={260 + index * 240}
+          delay={120 + index * 140}
           active={active}
           reducedMotion={reducedMotion}
           index={index}
@@ -135,7 +135,7 @@ const GradeFacts: React.FC<{ day: BestGradedDay; labels: YearCopy['graded'] }> =
 
 /** Best graded day scene with its tilted stamp reveal. */
 export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
-  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 420 });
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 200 });
   const day = data.bestGradedDay;
   if (!day) return null;
   return (
@@ -177,7 +177,7 @@ interface SeasonColumnProps {
 const SeasonColumn: React.FC<SeasonColumnProps> = ({ entry, index, max, revealed }) => {
   const style = {
     '--yif-bar-fraction': entry.count / max,
-    '--yif-bar-delay': `${index * 90}ms`,
+    '--yif-bar-delay': `${index * 70}ms`,
   } as CSSProperties;
   return (
     <div className="yif-season__col" aria-hidden="true">
@@ -192,7 +192,7 @@ const SeasonColumn: React.FC<SeasonColumnProps> = ({ entry, index, max, revealed
 
 /** March to June placeholder window breakdown. */
 export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
-  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 260 });
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 160 });
   const { convective } = derived;
   const max = Math.max(1, ...convective.months.map((entry) => entry.count));
   const caption = `${copy.convective.monthsLabel}: ${convective.months
@@ -223,7 +223,7 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
 
 /** Forecaster type reveal with basis, inputs, and rule list. */
 export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, active, reducedMotion }) => {
-  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 220 });
+  const revealed = useSceneReveal({ active, reducedMotion, delayMs: 160 });
   const [rulesOpen, setRulesOpen] = useState(false);
   const { type } = derived;
   const busiest = derived.peak

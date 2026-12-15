@@ -98,7 +98,7 @@ export const useCountUp = ({
   active,
   reducedMotion,
   delayMs = 0,
-  durationMs = 850,
+  durationMs = 700,
 }: CountUpOptions): number => {
   const [value, setValue] = useState<number>(reducedMotion ? target : 0);
 

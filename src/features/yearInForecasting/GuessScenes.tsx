@@ -58,7 +58,7 @@ const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
   const { month, revealed, peakMonth, guessedMonth, onPick, max } = props;
   const isPeak = revealed && peakMonth === month.month;
   const height = `${columnHeight({ month, revealed, max })}%`;
-  const delay = revealed ? `${month.month * 42}ms` : '0ms';
+  const delay = revealed ? `${month.month * 28}ms` : '0ms';
   return (
     <button
       type="button"
@@ -239,7 +239,7 @@ const HazardBarRow: React.FC<HazardBarRowProps> = ({ slice, grown, isTop, picked
       <span className="yif-hazard-row__track" aria-hidden="true">
         <span
           className="yif-hazard-row__fill"
-          style={{ width: `${grown ? slice.share : 0}%`, transitionDelay: `${index * 110}ms` }}
+          style={{ width: `${grown ? slice.share : 0}%`, transitionDelay: `${index * 80}ms` }}
         />
       </span>
       <span className="yif-hazard-row__value">{slice.share}%</span>
@@ -256,7 +256,7 @@ const useHazardGrow = ({ guess, reducedMotion }: { guess: HazardKey | null; redu
       setGrown(true);
       return undefined;
     }
-    const timer = window.setTimeout(() => setGrown(true), 60);
+    const timer = window.setTimeout(() => setGrown(true), 40);
     return () => window.clearTimeout(timer);
   }, [guess, reducedMotion]);
   return grown;

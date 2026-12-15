@@ -1,4 +1,4 @@
-/** Bottom navigation: scene dots, arrow buttons, counter, and the progress line. */
+/** Top progress rail, labelled scene dots, and quiet round scene arrows. */
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type { YearCopy } from './copy';
 import { nextButtonLabel } from './sceneView';
@@ -21,12 +21,13 @@ interface SceneDotProps {
   onGoTo: (index: number) => void;
 }
 
-/** One scene progress dot button. */
+/** One scene progress dot button with a named label. */
 const SceneDot: React.FC<SceneDotProps> = ({ index, active, label, onGoTo }) => (
   <button
     type="button"
     className={`yif-dot${active ? ' is-active' : ''}`}
     aria-label={label}
+    title={label}
     aria-current={active ? 'step' : undefined}
     onClick={() => onGoTo(index)}
   >
@@ -34,7 +35,16 @@ const SceneDot: React.FC<SceneDotProps> = ({ index, active, label, onGoTo }) => 
   </button>
 );
 
-/** Bottom navigation with scene dots, counter, arrows, and progress line. */
+/** Zero-pads a scene step number for the compact counter. */
+const twoDigit = (value: number): string => String(value).padStart(2, '0');
+
+/** Accessible label for the round next button. */
+const nextStepLabel = ({ copy, sceneIndex, total }: { copy: YearCopy; sceneIndex: number; total: number }): string => {
+  const label = nextButtonLabel({ copy, index: sceneIndex, total });
+  return label === copy.chrome.next ? 'Next scene' : label;
+};
+
+/** Top progress rail with hint and counter, plus a centred dot rail and round arrows. */
 export const SceneFooter: React.FC<SceneFooterProps> = ({
   copy,
   scenes,
@@ -49,36 +59,48 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
   const progress = `${((sceneIndex + 1) / total) * 100}%`;
   return (
     <div className="yif__footer-shell">
+      <div className="yif__progress-row">
+        <div className="yif__progress" aria-hidden="true">
+          <span style={{ width: progress }} />
+        </div>
+        <p className="yif__hint">{copy.chrome.navHint}</p>
+        <span className="yif__count" aria-live="polite">
+          {twoDigit(sceneIndex + 1)} / {twoDigit(total)}
+        </span>
+      </div>
       <footer className="yif__footer">
+        <button
+          type="button"
+          className="yif-navbtn yif-navbtn--ghost"
+          onClick={onPrev}
+          disabled={atStart}
+          aria-label="Previous scene"
+          title={copy.chrome.prev}
+        >
+          <ArrowLeft size={17} aria-hidden="true" />
+        </button>
         <div className="yif__dots" role="group" aria-label="Scenes">
           {scenes.map((id, index) => (
             <SceneDot
               key={id}
               index={index}
               active={index === sceneIndex}
-              label={`Scene ${index + 1}: ${copy.sceneTitles[id]}`}
+              label={`Go to scene ${index + 1}: ${copy.sceneTitles[id]}`}
               onGoTo={onGoTo}
             />
           ))}
         </div>
-        <p className="yif__hint">{copy.chrome.navHint}</p>
-        <div className="yif__nav">
-          <button type="button" className="yif-navbtn yif-navbtn--ghost" onClick={onPrev} disabled={atStart}>
-            <ArrowLeft size={17} aria-hidden="true" />
-            {copy.chrome.prev}
-          </button>
-          <span className="yif__count" aria-live="polite">
-            {sceneIndex + 1} / {total}
-          </span>
-          <button type="button" className="yif-navbtn yif-navbtn--primary" onClick={onNext} disabled={atEnd}>
-            {nextButtonLabel({ copy, index: sceneIndex, total })}
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="yif-navbtn yif-navbtn--primary"
+          onClick={onNext}
+          disabled={atEnd}
+          aria-label={nextStepLabel({ copy, sceneIndex, total })}
+          title={nextButtonLabel({ copy, index: sceneIndex, total })}
+        >
+          <ArrowRight size={17} aria-hidden="true" />
+        </button>
       </footer>
-      <div className="yif__progress" aria-hidden="true">
-        <span style={{ width: progress }} />
-      </div>
     </div>
   );
 };

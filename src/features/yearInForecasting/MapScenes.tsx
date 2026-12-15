@@ -131,7 +131,7 @@ const FaultGauge: React.FC<{ label: string }> = ({ label }) => (
 
 /** SHIFT payoff: sliced wordmark, copy, and two map plates that slip apart. */
 export const SplitScene: React.FC<SplitSceneProps> = ({ derived, copy, reducedMotion, active, map }) => {
-  const separated = useSceneReveal({ active, reducedMotion, delayMs: 750 });
+  const separated = useSceneReveal({ active, reducedMotion, delayMs: 550 });
   const shift = derived.shift;
   if (!shift || derived.stops.length < 2) return null;
 
