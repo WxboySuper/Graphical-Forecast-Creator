@@ -400,6 +400,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     const dismiss = screen.getByRole('button', { name: "Don't ask again" });
+    // eslint-disable-next-line testing-library/no-node-access -- layout regression guard for narrow dialog widths
     expect(dismiss.parentElement?.className).toContain('flex-wrap');
     // eslint-disable-next-line testing-library/no-node-access -- layout regression guard for narrow dialog widths
     const scrollArea = screen.getByLabelText(/your answer/i).closest('div.overflow-y-auto');
