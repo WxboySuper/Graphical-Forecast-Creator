@@ -1,0 +1,60 @@
+cloudflare/feedback/migrations/0005_premium_upgrade_survey_category.sql
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-37
+cloudflare/feedback/viewer-page.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 6-19,49,154
+cloudflare/feedback-worker.test.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 654
+src/components/Layout/AppLayout.tsx
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 24-25,132-137,245
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-272
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-25
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-138
+src/lib/telemetry/consent.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 4-5,7,11,15,18,25,35,45,49,56,62,66,75,81-85,87-91
+src/components/Layout/AppLayout.test.tsx
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 99-103
+src/lib/telemetry/index.test.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 67-72
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyForm.tsx
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-82
+cloudflare/feedback-migration-0005.test.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-65
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt.tsx
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-51
+src/components/PremiumUpgradeSurvey/usePremiumSurveyBlocked.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-42
+src/lib/premiumUpgradeSurveyState.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-87
+src/config/feedback.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 18-23,36-38
+src/lib/telemetry/consentBroadcast.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-8
+cloudflare/feedback/validate.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1,5,8,10,14,16-32,34-41,45,60,69,77,85-87
+cloudflare/feedback/viewer.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 5,9,14,19,33,36,40,55,62,69,83,90,104-107,114-116,128,134-135
+  s_58ed3d0fcf6d06::t_1ea77d877c5205 1,100,111,119,123,141
+cloudflare/feedback/categories.mjs
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-14
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyGrace.ts
+  s_58ed3d0fcf6d06::t_ad4d6c0baf8ad0 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "adbb8658944f46ee1b5ba1ebf9f41f6c6ae39511",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
