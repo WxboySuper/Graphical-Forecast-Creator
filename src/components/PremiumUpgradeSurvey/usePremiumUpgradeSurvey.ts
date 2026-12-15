@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
+  FEEDBACK_MAX_LENGTH,
   FEEDBACK_MIN_LENGTH,
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
@@ -30,6 +31,16 @@ export interface PremiumUpgradeSurveyController {
   error: string | null;
   handleOpenChange: (next: boolean) => void;
   submit: () => void;
+}
+
+/** Suffix added to preview answers from non-paying accounts so survey results can exclude them. */
+const PREVIEW_SUBMISSION_TAG = ' [Premium survey preview]';
+
+/** Returns the message to send, tagging preview answers submitted without paid Premium. */
+function toSurveySubmissionMessage(message: string, previewOverride: boolean, paidPremium: boolean): string {
+  if (!previewOverride || paidPremium) return message;
+  const answer = message.trim().slice(0, FEEDBACK_MAX_LENGTH - PREVIEW_SUBMISSION_TAG.length).trimEnd();
+  return `${answer}${PREVIEW_SUBMISSION_TAG}`;
 }
 
 /** State and actions for the Premium upgrade survey dialog. */
@@ -117,7 +128,7 @@ export function usePremiumUpgradeSurvey({
       setError(null);
       submitFeedback(user, {
         category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
-        message,
+        message: toSurveySubmissionMessage(message, previewOverride, paidPremium),
         contactOk: false,
         page: location.pathname,
       })

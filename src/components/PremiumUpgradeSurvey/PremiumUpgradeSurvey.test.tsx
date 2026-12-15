@@ -305,6 +305,21 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('tags preview submissions from a free user so they can be excluded from results', async () => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    const [, submission] = mockSubmit.mock.calls[0];
+    expect(submission.category).toBe(PREMIUM_UPGRADE_SURVEY_CATEGORY);
+    expect(submission.message).toBe('I wanted cloud saves for my forecasts. [Premium survey preview]');
+  });
+
   test('preview URL parameter stores the override and is stripped from the URL', async () => {
     window.history.replaceState({}, '', '/?premiumSurveyPreview=1&keep=me');
     mockUseEntitlement.mockReturnValue(freeEntitlement);
