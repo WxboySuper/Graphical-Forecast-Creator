@@ -1,0 +1,22 @@
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_451b6c409bb29f 37-38
+  s_c14f99ca5c6f31::t_813c57de3664df 36
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_da9854748d49c5 461-463
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6551a2fc83745251d1f100cf551af5b09aa3c07e",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
