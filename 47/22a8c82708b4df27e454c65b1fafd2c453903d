@@ -1,0 +1,21 @@
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyForm.tsx
+  s_58ed3d0fcf6d06::t_e2e287bc95bf2d 45
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_58ed3d0fcf6d06::t_bbba5df4580a4d 387
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4722a8c82708b4df27e454c65b1fafd2c453903d",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
