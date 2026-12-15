@@ -27,14 +27,18 @@ function serviceError(request, url, env) {
  */
 const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
 
+async function routeTelemetry(request, env, url, now) {
+  if (url.pathname === '/health' && request.method === 'GET') return healthResponse(request, env);
+  if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
+  if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
+  return handlePublic(request, url, env, now);
+}
+
 export async function fetchTelemetry(request, env) {
   const url = new URL(request.url);
   const now = env.NOW?.() ?? Date.now();
   try {
-    if (url.pathname === '/health' && request.method === 'GET') return await healthResponse(request, env);
-    if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
-    if (url.pathname.startsWith('/admin/')) return await adminResponse(request, url, env, now);
-    return await handlePublic(request, url, env, now);
+    return await routeTelemetry(request, env, url, now);
   } catch (error) {
     // Only the error type is logged: request data and error messages could carry user-supplied values.
     console.error('Telemetry request failed', error?.name ?? 'Error');

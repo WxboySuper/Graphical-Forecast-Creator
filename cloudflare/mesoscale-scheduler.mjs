@@ -118,12 +118,15 @@ const parseHeartbeatOrigin = (origin) => {
  * @returns {void}
  */
 const assertOriginOnlyHttps = (parsedUrl) => {
-  if (parsedUrl.protocol !== 'https:') throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.username) throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.password) throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.pathname !== '/') throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.search) throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.hash) throw new Error('Invalid Mesoscale health URL');
+  const invalid = [
+    parsedUrl.protocol !== 'https:',
+    Boolean(parsedUrl.username),
+    Boolean(parsedUrl.password),
+    parsedUrl.pathname !== '/',
+    Boolean(parsedUrl.search),
+    Boolean(parsedUrl.hash),
+  ];
+  if (invalid.includes(true)) throw new Error('Invalid Mesoscale health URL');
 };
 
 /**

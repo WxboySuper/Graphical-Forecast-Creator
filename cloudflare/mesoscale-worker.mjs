@@ -749,6 +749,18 @@ const cachedFetch = async (context) => {
 };
 
 /**
+ * Builds the successful CORS preflight response for an allowed or absent origin.
+ *
+ * @param {string|null} origin The request Origin header.
+ * @param {Set<string>} allowed The configured allowed origins.
+ * @returns {Response} The 204 preflight response with CORS headers.
+ */
+const optionsResponse = (origin, allowed) => {
+  const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match, Authorization', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
+  return responseCors(preflight, origin, allowed);
+};
+
+/**
  * Answers a CORS preflight request, or returns null for non-OPTIONS requests.
  *
  * @param {Request} request The incoming request.
@@ -764,28 +776,17 @@ const preflightResponse = (request, origin, allowed) => {
 };
 
 /**
- * Builds the successful CORS preflight response for an allowed or absent origin.
- *
- * @param {string|null} origin The request Origin header.
- * @param {Set<string>} allowed The configured allowed origins.
- * @returns {Response} The 204 preflight response with CORS headers.
- */
-const optionsResponse = (origin, allowed) => {
-  const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match, Authorization', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
-  return responseCors(preflight, origin, allowed);
-};
-
-/**
  * Handles an authenticated heartbeat route, or returns null for data routes.
  *
- * @param {Request} request The incoming request.
- * @param {object} route The parsed request route.
- * @param {object} env The Worker environment.
- * @param {string|null} origin The request Origin header.
- * @param {Set<string>} allowed The configured allowed origins.
+ * @param {object} context The routing context for this request.
+ * @param {Request} context.request The incoming request.
+ * @param {object} context.route The parsed request route.
+ * @param {object} context.env The Worker environment.
+ * @param {string|null} context.origin The request Origin header.
+ * @param {Set<string>} context.allowed The configured allowed origins.
  * @returns {Promise<Response|null>} The heartbeat response, or null to continue routing.
  */
-const heartbeatRouteResponse = async (request, route, env, origin, allowed) => {
+const heartbeatRouteResponse = async ({ request, route, env, origin, allowed }) => {
   if (route.kind !== 'heartbeat') return null;
   if (request.method !== 'POST') return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
   const response = await heartbeatResponse(request, env, route.job, Date.now());
@@ -801,7 +802,7 @@ export default {
     if (preflight) return preflight;
     const route = parseRoute(url.pathname);
     if (!route) return responseCors(json({ error: 'Not found.' }, 404, { 'Cache-Control': 'no-store' }), origin, allowed);
-    const heartbeat = await heartbeatRouteResponse(request, route, env, origin, allowed);
+    const heartbeat = await heartbeatRouteResponse({ request, route, env, origin, allowed });
     if (heartbeat) return heartbeat;
     if (!['GET', 'HEAD'].includes(request.method)) return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
     try {
