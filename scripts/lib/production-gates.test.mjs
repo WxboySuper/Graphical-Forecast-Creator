@@ -14,7 +14,8 @@ test('the production caller guards its workflow ref and gates deploy secrets aft
   assert.match(deploy, /^run-name: "Production deployment \| target=production"$/m);
   assert.doesNotMatch(deploy.split('\npermissions:')[0], /\$\{\{[^}]*inputs\.ref/);
   assert.match(guard, /^ {2}validate_workflow_ref:/m);
-  assert.match(guard, /validate-production-workflow-ref\.mjs/);
+  assert.match(guard, /ref: refs\/heads\/main[\s\S]*?path: \.trusted-validator[\s\S]*?validate-production-workflow-ref\.mjs/);
+  assert.match(guard, /run: node \.trusted-validator\/scripts\/validate-production-workflow-ref\.mjs/);
   assert.doesNotMatch(guard, /secrets\./);
   assert.match(preflight, /needs: \[validate_workflow_ref\]/);
   assert.match(preflight, /pnpm run test:all/);
@@ -25,11 +26,12 @@ test('the production caller guards its workflow ref and gates deploy secrets aft
   assert.match(preflight, /release_tag: \$\{\{ steps\.plan\.outputs\.release_tag \}\}/);
   assert.match(readFileSync(new URL('../build-production-deployment-plan.mjs', import.meta.url), 'utf8'), /GITHUB_STEP_SUMMARY/);
   assert.match(preflight, /production-plan\//);
-  assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
+  assert.match(preflight, /actions: write[\s\S]*?actions\/upload-artifact@[0-9a-f]{40}/);
   assert.doesNotMatch(preflight, /CLOUDFLARE_API_TOKEN|PROD_SSH_KEY|PRODUCTION_WORKER_SHARED_SECRET|SENTRY_AUTH_TOKEN: \$\{\{\s*secrets/);
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
   assert.match(stageC, /needs: \[validate_workflow_ref, preflight\]/);
   assert.match(stageC, /environment: production-promote/);
+  assert.match(stageC, /permissions:[\s\S]*?actions: write/);
   assert.match(stageC, /Verify the approved Stage A plan/);
   assert.match(stageC, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
   assert.match(stageC, /RESOLVED_ACTION=\$\(DEPLOY_ACTION="\$REQUESTED_DEPLOY_ACTION" node \.worker-tools\/scripts\/resolve-production-deploy-action\.mjs\)/);
@@ -52,14 +54,14 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.match(planner, /PLAN_SCOPE: workers-only/);
   assert.match(planner, /app_version: \$\{\{ steps\.version\.outputs\.raw \}\}/);
   assert.match(planner, /\.worker-tools\/scripts\/read-package-version\.mjs package\.json/);
-  assert.match(planner, /actions: read/);
+  assert.match(planner, /actions: write/);
   assert.match(planner, /build-production-deployment-plan\.mjs/);
   assert.match(planner, /actions\/upload-artifact@[0-9a-f]{40}/);
   assert.match(deploy, /needs: \[validate_workflow_ref, validate_production_source, plan_production\]/);
   assert.match(deploy, /environment: production-promote/);
   assert.match(deploy, /Download Stage A plan/);
   assert.match(deploy, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
-  assert.match(deploy, /permissions:[\s\S]*?actions: read/);
+  assert.match(deploy, /permissions:[\s\S]*?actions: write/);
   assert.match(deploy, /verify-production-deployment-plan\.mjs/);
   assert.match(deploy, /BASELINE_STATE_FILE: production-plan\/current-state\/worker-state\.json/);
   assert.match(deploy, /RELEASE_TAG: \$\{\{ needs\.plan_production\.outputs\.release_tag \}\}/);
@@ -80,11 +82,14 @@ test('production workflow refs are guarded, beta stays ungated, and stable maint
 
   assert.match(shared, /^run-name: "Cloudflare Worker deployment"$/m);
   assert.doesNotMatch(shared.split('\npermissions:')[0], /\$\{\{[^}]*inputs\.ref/);
-  assert.match(shared, /validate_workflow_ref:[\s\S]*?validate-production-workflow-ref\.mjs/);
+  const guard = shared.split('\n  deploy_beta:\n')[0];
+  assert.match(guard, /ref: refs\/heads\/main[\s\S]*?path: \.trusted-validator[\s\S]*?validate-production-workflow-ref\.mjs/);
+  assert.match(guard, /run: node \.trusted-validator\/scripts\/validate-production-workflow-ref\.mjs/);
   assert.match(beta, /needs: \[validate_workflow_ref\]/);
+  assert.match(beta, /permissions:[\s\S]*?actions: read/);
   assert.doesNotMatch(beta, /environment: production-promote/);
   assert.doesNotMatch(shared.split('\n  deploy_production:\n')[1], /approve_production/);
-  assert.match(betaCaller, /actions: read/);
+  assert.match(betaCaller, /actions: write/);
   assert.match(betaCaller, /target: beta/);
   assert.match(refGuard, /stableBranchPattern/);
   assert.match(refGuard, /stableTagPattern/);
