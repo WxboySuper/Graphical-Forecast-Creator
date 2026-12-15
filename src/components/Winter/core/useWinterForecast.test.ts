@@ -159,6 +159,45 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.areas.some((item) => item.layerId === 'l2')).toBe(true);
   });
 
+  it('restores a deleted layer at its original position when undoing an area', () => {
+    const { result } = renderSampleHook();
+    const initialLayerIds = result.current.doc.layers.map((layer) => layer.id);
+    act(() => {
+      result.current.commitAreas((areas) => areas.filter((item) => item.layerId !== 'l2'));
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l2'),
+      }));
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.layers.map((layer) => layer.id)).toEqual(initialLayerIds);
+  });
+
+  it('keeps layer edits made between undo and redo', () => {
+    const { result } = renderSampleHook();
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('p-redo')]);
+    });
+    act(() => {
+      result.current.undo();
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => (layer.id === 'l1' ? { ...layer, name: 'Renamed layer' } : layer)),
+      }));
+    });
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.areas.some((item) => item.id === 'p-redo')).toBe(true);
+    expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.name).toBe('Renamed layer');
+  });
+
   it('restores a saved forecast and resets history when replacing the document', () => {
     const saved = createExampleDoc();
     window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(saved));

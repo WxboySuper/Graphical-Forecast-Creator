@@ -40,9 +40,10 @@ const restoreMissingLayers = (
   snapshotLayers: WinterLayer[],
   areas: WinterArea[],
 ): WinterLayer[] => {
-  const restored: WinterLayer[] = [...currentLayers];
-  for (const snapshotLayer of snapshotLayers) {
-    if (!restored.some((layer) => layer.id === snapshotLayer.id)) restored.push(snapshotLayer);
+  const currentById = new Map(currentLayers.map((layer) => [layer.id, layer]));
+  const restored: WinterLayer[] = snapshotLayers.map((snapshotLayer) => currentById.get(snapshotLayer.id) ?? snapshotLayer);
+  for (const layer of currentLayers) {
+    if (!restored.some((item) => item.id === layer.id)) restored.push(layer);
   }
   const required = new Map<string, Set<string>>();
   for (const area of areas) {
@@ -61,9 +62,17 @@ const restoreMissingLayers = (
       const category = snapshot?.categories.find((item) => item.id === categoryId);
       return category ? [category] : [];
     });
-    return restoredCategories.length > 0
-      ? { ...layer, categories: [...layer.categories, ...restoredCategories] }
-      : layer;
+    if (restoredCategories.length === 0) return layer;
+    const order = new Map((snapshot?.categories ?? []).map((category, index) => [category.id, index]));
+    const categories = [...layer.categories, ...restoredCategories]
+      .map((category, index) => ({ category, index }))
+      .sort((a, b) => {
+        const orderA = order.get(a.category.id) ?? Number.MAX_SAFE_INTEGER;
+        const orderB = order.get(b.category.id) ?? Number.MAX_SAFE_INTEGER;
+        return orderA === orderB ? a.index - b.index : orderA - orderB;
+      })
+      .map(({ category }) => category);
+    return { ...layer, categories };
   });
 };
 
@@ -131,7 +140,8 @@ export const useWinterHistory = (): WinterAreaHistoryController => {
     historyRef.current = nextStacks;
     setHistory(nextStacks);
     lastEditRef.current = null;
-    return { ...current, layers: nextEntry.layers, areas: nextEntry.areas };
+    const layers = restoreMissingLayers(current.layers, nextEntry.layers, nextEntry.areas);
+    return { ...current, layers, areas: nextEntry.areas };
   }, []);
 
   return {
