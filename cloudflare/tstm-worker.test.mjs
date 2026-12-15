@@ -102,6 +102,29 @@ test('unparseable, mismatched, or oversize objects are corrupt, never served', a
   assert.equal((await oversize.json()).reason, 'cache_corrupt');
 });
 
+test('an incomplete or malformed feature payload is corrupt', async () => {
+  const invalid = stored({ complete: false, features: [{ type: 'Feature', properties: null }] });
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/tstm/latest?day=1`), {
+    ...env,
+    TSTM_BUCKET: bucketWith({ 'tstm/v1/day1/full.json': invalid }),
+  });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).reason, 'cache_corrupt');
+});
+
+test('a complete thunder-free payload with no features is valid', async () => {
+  const now = Date.now();
+  const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored({
+    run: new Date(now).toISOString(),
+    effectiveEnd: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+    ingestedAt: new Date(now).toISOString(),
+    features: [],
+  }) });
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/tstm/latest?day=1`), { ...env, TSTM_BUCKET: bucket });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).features, []);
+});
+
 test('an object past its window plus the grace period is stale', async () => {
   const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored({ effectiveEnd: '2026-06-15T08:00:00Z' }) });
   const response = await withFrozenClock(() => serve('/api/tstm/latest?day=1', bucket));
@@ -117,6 +140,27 @@ test('status reports each day with full as the only available period', async () 
   assert.equal(body.cache.day1.full.run, '2026-06-15T12:00:00Z');
   assert.deepEqual(body.cache.day1['4hr'], { available: false, reason: 'cache_miss' });
   assert.equal(body.cache.day2.full.reason, 'cache_miss');
+});
+
+test('health is 200 only when day 1 and day 2 are fresh and recently ingested', async () => {
+  const objects = {
+    'tstm/v1/day1/full.json': stored(),
+    'tstm/v1/day2/full.json': stored({ day: 2 }),
+  };
+  const healthy = await withFrozenClock(() => serve('/api/tstm/health', bucketWith(objects)));
+  assert.equal(healthy.status, 200);
+  assert.deepEqual(await healthy.json(), { ok: true });
+  assert.equal(healthy.headers.get('Cache-Control'), 'public, max-age=60');
+
+  const stale = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({
+    ...objects,
+    'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-15T12:59:59Z' }),
+  })));
+  assert.equal(stale.status, 503);
+  assert.deepEqual(await stale.json(), { ok: false, failing: ['tstm.day2.ingestion_stale'] });
+
+  const missingDay = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({ 'tstm/v1/day1/full.json': stored() })));
+  assert.equal(missingDay.status, 503);
 });
 
 test('without the storage binding the Worker answers 503 and never caches it', async () => {

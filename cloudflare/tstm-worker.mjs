@@ -19,6 +19,8 @@ const EXPIRATION_HOURS = 6;
 // Keep in step with MAX_OBJECT_BYTES in scripts/tstm/publish.py. A larger object is treated as corrupt.
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
+const HEALTH_TTL_SECONDS = 60;
+const MAX_INGEST_AGE_MS = 2 * 60 * 60 * 1000;
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -37,10 +39,17 @@ const isPlainObject = (value) => value !== null && typeof value === 'object' && 
 /** A stored object must carry the fields the app reads. Anything else is treated as corrupt. */
 const isStoredObject = (data, day) => isPlainObject(data)
   && typeof data.run === 'string'
+  && Number.isFinite(Date.parse(data.run))
   && data.day === day
   && data.period === STORED_PERIOD
+  && data.complete === true
   && Array.isArray(data.features)
-  && typeof data.effectiveEnd === 'string';
+  && data.features.every((feature) => isPlainObject(feature) && feature.type === 'Feature'
+    && isPlainObject(feature.properties) && Object.hasOwn(feature, 'geometry'))
+  && typeof data.effectiveEnd === 'string'
+  && Number.isFinite(Date.parse(data.effectiveEnd))
+  && typeof data.ingestedAt === 'string'
+  && Number.isFinite(Date.parse(data.ingestedAt));
 
 /** Mirrors isCacheExpired in server/tstm-ingestion.js: the window closes plus a grace period. */
 const isExpired = (data, now) => {
@@ -122,12 +131,30 @@ const handleStatus = async (bucket, now) => {
   return json({ cache }, 200, { 'Cache-Control': `public, max-age=${EDGE_TTL_SECONDS}` });
 };
 
+const handleHealth = async (bucket, now) => {
+  const cache = {};
+  for (const day of SUPPORTED_DAYS) cache[`day${day}`] = (await periodHealth(bucket, day, now));
+  const failing = [];
+  for (const day of SUPPORTED_DAYS) {
+    const entry = cache[`day${day}`];
+    const ingestedAt = Date.parse(entry.ingestedAt);
+    if (!entry.available || entry.stale !== false) failing.push(`tstm.day${day}.${entry.reason || 'unavailable'}`);
+    else if (!Number.isFinite(ingestedAt) || ingestedAt > now + 5 * 60_000 || now - ingestedAt > MAX_INGEST_AGE_MS) failing.push(`tstm.day${day}.ingestion_stale`);
+  }
+  const ok = failing.length === 0;
+  return json(ok ? { ok: true } : { ok: false, failing }, ok ? 200 : 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
+};
+
 /** Routes one GET to its handler. Storage problems answer 503 and are never cached. */
 const route = (url, env, now) => {
   const bucket = env?.TSTM_BUCKET;
-  if (!bucket || typeof bucket.get !== 'function') return apiError(503, 'TSTM storage is not configured.', undefined, NO_STORE);
+  if (!bucket || typeof bucket.get !== 'function') {
+    if (url.pathname === '/api/tstm/health') return json({ ok: false, failing: ['tstm.storage'] }, 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
+    return apiError(503, 'TSTM storage is not configured.', undefined, NO_STORE);
+  }
   if (url.pathname === '/api/tstm/latest') return handleLatest(url, bucket, now);
   if (url.pathname === '/api/tstm/status') return handleStatus(bucket, now);
+  if (url.pathname === '/api/tstm/health') return handleHealth(bucket, now);
   return apiError(404, 'Not found.', undefined, NO_STORE);
 };
 
@@ -142,8 +169,9 @@ const withCors = (response, origin, allowed) => {
   return new Response(response.body, { status: response.status, headers });
 };
 
-/** Only 200 and 404 answers that carry a max-age are cacheable. Errors and 503s are never cached. */
-const isCacheable = (response) => [200, 404].includes(response.status)
+/** Cache successful and missing data answers plus short-lived health failures. */
+const isCacheable = (response, request) => ([200, 404].includes(response.status)
+  || (response.status === 503 && new URL(request.url).pathname === '/api/tstm/health'))
   && response.headers.get('Cache-Control')?.includes('max-age=') === true;
 
 /** A cache read that treats a failing cache as a miss, so the route still answers. */
@@ -177,7 +205,7 @@ const cachedRoute = async (request, env, ctx, now) => {
   const hit = await lookupCache(cache, key);
   if (hit) return hit;
   const response = await route(new URL(request.url), env, now);
-  if (isCacheable(response)) {
+  if (isCacheable(response, request)) {
     // A failed cache write only costs a later R2 read, so it is ignored rather than failing the response.
     await settleWrite(ctx, cache.put(key, response.clone()).catch(() => undefined));
   }
@@ -200,7 +228,7 @@ export default {
     if (!['GET', 'HEAD'].includes(request.method)) {
       return withCors(apiError(405, 'Method not allowed.', undefined, { Allow: 'GET, HEAD, OPTIONS', ...NO_STORE }), origin, allowed);
     }
-    if (url.pathname !== '/api/tstm/latest' && url.pathname !== '/api/tstm/status') {
+    if (!['/api/tstm/latest', '/api/tstm/status', '/api/tstm/health'].includes(url.pathname)) {
       return withCors(apiError(404, 'Not found.', undefined, NO_STORE), origin, allowed);
     }
 

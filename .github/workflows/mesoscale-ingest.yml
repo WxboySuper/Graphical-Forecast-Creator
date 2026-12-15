@@ -55,3 +55,15 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python scripts/mesoscale/ingest.py --model "$MODEL"
+
+  heartbeat:
+    needs: ingest
+    if: ${{ always() && needs.ingest.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      HEARTBEAT_URL: ${{ secrets.MESOSCALE_INGEST_HEARTBEAT_URL }}
+      OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}
+    steps:
+      - name: Report successful Mesoscale ingest
+        if: ${{ env.HEARTBEAT_URL != '' && env.OPS_HEARTBEAT_SECRET != '' }}
+        run: curl --fail --silent --show-error --max-time 10 --request POST --header "Authorization: Bearer $OPS_HEARTBEAT_SECRET" "$HEARTBEAT_URL"

@@ -94,6 +94,30 @@ const requestInit = (token, body) => ({
   body: JSON.stringify(body),
 });
 
+const heartbeatEndpoint = (env) => {
+  const origin = isString(env?.MESOSCALE_HEALTH_URL) ? env.MESOSCALE_HEALTH_URL.trim() : '';
+  const token = isString(env?.OPS_HEARTBEAT_SECRET) ? env.OPS_HEARTBEAT_SECRET.trim() : '';
+  if (!origin || !token) return null;
+  let url;
+  try { url = new URL(origin); } catch { throw new Error('Invalid Mesoscale health URL'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Invalid Mesoscale health URL');
+  }
+  return { url: `${url.origin}/internal/heartbeat/scheduler`, token };
+};
+
+export const reportSchedulerHeartbeat = async (env, fetcher = fetch) => {
+  const target = heartbeatEndpoint(env);
+  if (!target) return { skipped: true };
+  const response = await fetcher(target.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${target.token}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (response.status !== 204) throw new Error(`Scheduler heartbeat failed with HTTP ${response.status}`);
+  return { skipped: false };
+};
+
 /** Builds the workflow dispatch request for one job, or throws when the configuration is unusable. */
 export const buildDispatchRequest = (env, job) => {
   assertJob(job);
@@ -137,6 +161,7 @@ export default {
   async scheduled(event, env) {
     // Awaited so a missing token or a rejected dispatch fails the cron invocation visibly in Cloudflare.
     for (const job of jobsForCron(event?.cron)) await dispatchJob(env, job);
+    await reportSchedulerHeartbeat(env);
   },
   async fetch() {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });

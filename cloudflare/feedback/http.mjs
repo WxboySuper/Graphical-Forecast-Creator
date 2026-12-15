@@ -3,6 +3,7 @@ import { handleAdmin } from './admin.mjs';
 import { notifyDiscord } from './discord.mjs';
 import { applyUserRateLimit, createRecord, readLimitedBody } from './store.mjs';
 import { json } from './response.mjs';
+import { edgeCachedHealth, healthJson } from '../health-checks.mjs';
 import { validate } from './validate.mjs';
 import { handleViewer } from './viewer.mjs';
 
@@ -79,9 +80,20 @@ async function submit(request, env, ctx, headers) {
 /** True for the viewer page and everything beneath it; never for look-alikes such as /administrator. */
 const isAdminPath = (url) => url.pathname === '/admin' || url.pathname.startsWith('/admin/');
 
+const handleHealth = (request, env) => edgeCachedHealth(request, async () => {
+  try {
+    if (!env.FEEDBACK_DB) throw new Error('unavailable');
+    await env.FEEDBACK_DB.prepare('SELECT 1').first();
+    await env.FEEDBACK_DB.prepare('DELETE FROM feedback WHERE 0').run();
+    return healthJson(true);
+  } catch {
+    return healthJson(false, ['feedback.d1']);
+  }
+});
+
 const routeTable = [
   { match: (url) => isAdminPath(url), run: (request, env, url, ctx) => handleViewer(request, env, url, ctx) },
-  { match: (url, method) => url.pathname === '/health' && method === 'GET', run: () => json({ ok: true }) },
+  { match: (url, method) => url.pathname === '/health' && method === 'GET', run: handleHealth },
   { match: (url, method) => url.pathname === '/v1/feedback' && method === 'OPTIONS', run: (request, env) => {
     const headers = corsHeaders(request, env);
     return new Response(null, { status: headers['access-control-allow-origin'] ? 204 : 403, headers });

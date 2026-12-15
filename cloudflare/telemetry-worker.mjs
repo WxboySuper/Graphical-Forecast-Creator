@@ -3,6 +3,7 @@ import { handleAdmin } from './telemetry/admin.mjs';
 import { handlePublic, publicServiceError } from './telemetry/public.mjs';
 import { purgeOldDedupe, utcDay } from './telemetry/daily-counts.mjs';
 import { DIGEST_CRON, DigestError, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+import { edgeCachedHealth, healthJson } from './health-checks.mjs';
 
 export { ALLOWED_EVENTS, validateEvent } from './telemetry/events.mjs';
 export { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
@@ -17,10 +18,24 @@ function serviceError(request, url, env) {
   return json({ error: 'Telemetry service error' }, 500, { 'cache-control': 'no-store' });
 }
 
+function healthResponse(request, env) {
+  return edgeCachedHealth(request, async () => {
+    try {
+      if (!env.TELEMETRY_DB) throw new Error('unavailable');
+      await env.TELEMETRY_DB.prepare('SELECT 1').first();
+      await env.TELEMETRY_DB.prepare('DELETE FROM telemetry_dedupe WHERE 0').run();
+      return healthJson(true);
+    } catch {
+      return healthJson(false, ['telemetry.d1']);
+    }
+  });
+}
+
 export async function fetchTelemetry(request, env) {
   const url = new URL(request.url);
   const now = env.NOW?.() ?? Date.now();
   try {
+    if (url.pathname === '/health' && request.method === 'GET') return await healthResponse(request, env);
     if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
     if (url.pathname.startsWith('/admin/')) return await adminResponse(request, url, env, now);
     return await handlePublic(request, url, env, now);

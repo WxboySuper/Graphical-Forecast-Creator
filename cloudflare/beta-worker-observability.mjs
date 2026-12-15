@@ -1,20 +1,31 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
+import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
-export async function handleHealthCheck(env) {
-  if (!env.DB) return json({ status: 'error', service: 'gfc-beta-worker', database: false }, 503);
-  try {
-    await env.DB.prepare(`SELECT (SELECT 1 FROM users LIMIT 1) AS users,
-      (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
-      (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
-      (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
-      (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events`).first();
-    return json({ status: 'ok', service: 'gfc-beta-worker', database: true });
-  } catch {
-    return json({ status: 'error', service: 'gfc-beta-worker', database: false }, 503);
-  }
+export async function handleHealthCheck(env, request) {
+  return edgeCachedHealth(request, async () => {
+    try {
+      if (!env.DB) throw new Error('unavailable');
+      await env.DB.prepare(`SELECT (SELECT 1 FROM users LIMIT 1) AS users,
+        (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
+        (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
+        (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
+        (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events`).first();
+      await env.DB.prepare('DELETE FROM stripe_events WHERE 0').run();
+      return healthJson(true);
+    } catch {
+      return healthJson(false, ['beta.d1']);
+    }
+  });
+}
+
+export async function handleAppHealthCheck(request, env) {
+  return edgeCachedHealth(request, async () => {
+    const failing = await inspectAppAssets(request, env);
+    return healthJson(failing.length === 0, failing);
+  });
 }
 
 export async function handleSentryTunnel(request, env) {

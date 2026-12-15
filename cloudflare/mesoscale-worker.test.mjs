@@ -15,6 +15,7 @@ const envFor = (objects = {}, overrides = {}) => ({
       const serialized = JSON.stringify(value);
       return { size: new TextEncoder().encode(serialized).byteLength, json: async () => structuredClone(value), body: new Blob([serialized]).stream(), httpEtag: '"obj-1"', httpMetadata: { contentType: key.endsWith('.png') ? 'image/png' : 'application/json' } };
     },
+    put: async (key, value) => { objects[key] = JSON.parse(value); },
   },
   CORS_ALLOWED_ORIGINS: `${ORIGIN},https://gfcweather.com,https://gfc.weatherboysuper.com,https://staging-gfc.weatherboysuper.com,https://beta.gfcweather.com,http://localhost:3000,http://localhost:3002`,
   PUBLIC_BASE_URL: 'https://mesoscale.example.test',
@@ -635,6 +636,49 @@ serialTest('status aggregates latest pointers and current or previous daily heal
     const notModified = await worker.fetch(request('/status', { headers: { 'If-None-Match': response.headers.get('ETag') } }), env);
     assert.equal(notModified.status, 304);
     assert.equal(notModified.headers.get('ETag'), response.headers.get('ETag'));
+  });
+});
+
+serialTest('Mesoscale health returns 503 with model labels for stale or incomplete catalogs', async () => {
+  const healthyObjects = {};
+  for (const modelId of ['hrrr', 'rap', 'rrfs']) {
+    healthyObjects[`mesoscale/v1/latest/${modelId}.json`] = pointer(modelId);
+    healthyObjects['mesoscale/v1/health/2026-11-08/' + `${modelId}.json`] = { schemaVersion: 1, modelId, status: 'complete', generatedAt: '2026-11-08T12:10:00Z' };
+  }
+  await withNow('2026-11-08T12:10:00Z', async () => {
+    const healthy = await worker.fetch(request('/health'), envFor(healthyObjects));
+    assert.equal(healthy.status, 200);
+    assert.deepEqual(await healthy.json(), { ok: true });
+    assert.equal(healthy.headers.get('Cache-Control'), 'public, max-age=60');
+    const degraded = await worker.fetch(request('/health'), envFor({}));
+    const body = await degraded.json();
+    assert.equal(degraded.status, 503);
+    assert.deepEqual(body, { ok: false, failing: [
+      'mesoscale.hrrr.quality', 'mesoscale.hrrr.stale',
+      'mesoscale.rap.quality', 'mesoscale.rap.stale',
+      'mesoscale.rrfs.quality', 'mesoscale.rrfs.stale',
+    ] });
+  });
+});
+
+serialTest('ops health aggregates independent scheduler and ingestion heartbeats', async () => {
+  const secret = 'long-random-heartbeat-secret';
+  const env = envFor({}, { OPS_HEARTBEAT_SECRET: secret });
+  await withNow('2026-11-08T12:10:00Z', async () => {
+    for (const job of ['scheduler', 'mesoscale-ingest', 'tstm-ingest']) {
+      const denied = await worker.fetch(request(`/internal/heartbeat/${job}`, { method: 'POST', headers: { Authorization: 'Bearer wrong' } }), env);
+      assert.equal(denied.status, 403);
+      const saved = await worker.fetch(request(`/internal/heartbeat/${job}`, { method: 'POST', headers: { Authorization: `Bearer ${secret}` } }), env);
+      assert.equal(saved.status, 204);
+    }
+    const healthy = await worker.fetch(request('/ops/health'), env);
+    assert.equal(healthy.status, 200);
+    assert.deepEqual(await healthy.json(), { ok: true });
+  });
+  await withNow('2026-11-08T13:41:00Z', async () => {
+    const stale = await worker.fetch(request('/ops/health'), env);
+    assert.equal(stale.status, 503);
+    assert.deepEqual((await stale.json()).failing, ['ops.scheduler.stale', 'ops.mesoscale-ingest.stale', 'ops.tstm-ingest.stale']);
   });
 });
 

@@ -296,6 +296,7 @@ class D1Mock {
     return listAll(this, sql, params);
   }
   async run(sql, params) {
+    if (sql === 'DELETE FROM stripe_events WHERE 0') return { meta: { changes: 0 } };
     const result = runMutation(this, sql, params);
     if (result === UNHANDLED_QUERY) throw new Error(`Unhandled D1 mock SQL: ${sql}`);
     return result;

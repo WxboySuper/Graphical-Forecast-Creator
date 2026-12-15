@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import worker, { JOBS, buildDispatchRequest, dispatchJob, jobsForCron } from './mesoscale-scheduler.mjs';
+import worker, { JOBS, buildDispatchRequest, dispatchJob, jobsForCron, reportSchedulerHeartbeat } from './mesoscale-scheduler.mjs';
 
 const env = { GITHUB_DISPATCH_TOKEN: 'github_pat_example' };
 const ingest = { workflow: 'mesoscale-ingest.yml' };
@@ -53,6 +53,22 @@ test('treats HTTP 204 as success and any other status as an error without leakin
     dispatchJob(env, ingest, async () => new Response('{"message":"Bad credentials"}', { status: 401 })),
     (error) => /HTTP 401: Bad credentials/.test(error.message) && !error.message.includes('github_pat_example'),
   );
+});
+
+test('scheduler heartbeat skips without setup and pings the existing Mesoscale Worker when configured', async () => {
+  assert.deepEqual(await reportSchedulerHeartbeat({}), { skipped: true });
+  let received;
+  const result = await reportSchedulerHeartbeat({
+    MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test',
+    OPS_HEARTBEAT_SECRET: 'test-secret',
+  }, async (url, init) => {
+    received = { url, init };
+    return new Response(null, { status: 204 });
+  });
+  assert.deepEqual(result, { skipped: false });
+  assert.equal(received.url, 'https://mesoscale.example.test/internal/heartbeat/scheduler');
+  assert.equal(received.init.method, 'POST');
+  assert.equal(received.init.headers.Authorization, 'Bearer test-secret');
 });
 
 test('rejects a malformed job before building a request', () => {

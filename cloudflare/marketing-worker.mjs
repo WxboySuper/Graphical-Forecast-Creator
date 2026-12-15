@@ -4,6 +4,7 @@ import { parseAppOrigin } from './marketing-worker-origin.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { isHostname } from './site-worker-hosts.mjs';
+import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 const hasMarketingAssets = (env) => typeof env?.ASSETS?.fetch === 'function';
 const isMarketingHost = (value) => isHostname(value ?? '');
@@ -47,6 +48,13 @@ export default {
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
     const url = new URL(request.url);
+    if (url.pathname === '/health' && request.method === 'GET') {
+      const response = await edgeCachedHealth(request, async () => {
+        const failing = await inspectAppAssets(request, env, { requireRoot: false });
+        return healthJson(failing.length === 0, failing);
+      });
+      return secureMarketingResponse(response, url);
+    }
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
     if (appRedirect) return appRedirect;
     const hostRedirect = canonicalRedirect(url, env);

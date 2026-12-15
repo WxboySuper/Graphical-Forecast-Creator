@@ -24,6 +24,20 @@ test('serves application paths from the SPA asset binding on the canonical host'
   assert.equal(assetRequest, request);
 });
 
+test('production app health checks the app shell and its deployed JavaScript bundle', async () => {
+  const assets = { fetch: async (request) => new URL(request.url).pathname === '/'
+    ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/index-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+    : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
+  const healthy = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: assets });
+  assert.equal(healthy.status, 200);
+  assert.deepEqual(await healthy.json(), { ok: true });
+  assert.equal(healthy.headers.get('cache-control'), 'public, max-age=60');
+
+  const broken = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: { fetch: async () => new Response('offline', { status: 503 }) } });
+  assert.equal(broken.status, 503);
+  assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+});
+
 test('the static asset binding response keeps configured security headers', async () => {
   const headers = new Headers({
     'Strict-Transport-Security': 'max-age=31536000',

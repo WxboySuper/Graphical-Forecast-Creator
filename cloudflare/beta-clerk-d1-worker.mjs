@@ -4,7 +4,7 @@ import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parse
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
@@ -1202,7 +1202,7 @@ const isUnconfiguredCheckoutSubscription = (event, object, env) =>
   event.type === 'checkout.session.completed' && Boolean(object.subscription) && !env.STRIPE_SECRET_KEY;
 
 const TSTM_CAPABILITY_KEY = 'TSTM_GENERATION_ENABLED';
-const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status']);
+const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status', '/api/tstm/health']);
 
 /** Fail-closed Auto-TSTM status for beta: needs the deployment switch, the R2 binding, and no emergency override. */
 function getBetaTstmCapability(env) {
@@ -1231,7 +1231,8 @@ function handleTstmRequest(request, env, ctx) {
 }
 
 const PUBLIC_API_ROUTES = {
-  'GET /api/health': ({ env }) => handleHealthCheck(env),
+  'GET /api/health': ({ env, request }) => handleHealthCheck(env, request),
+  'GET /api/app-health': ({ env, request }) => handleAppHealthCheck(request, env),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
