@@ -1,0 +1,33 @@
+cloudflare/health-checks.mjs
+  s_289845756628be::t_b02a5bb192c0e8 156-159,185,187-189,191-194,198,204-210,303-304,319
+cloudflare/health-checks.test.mjs
+  s_cbc8fa1770876d::t_fd275b6d230285 82-85,183-184
+cloudflare/marketing-worker.mjs
+  s_cbc8fa1770876d::t_425fcdca2d6fd8 51-55
+cloudflare/marketing-worker.test.mjs
+  s_289845756628be::t_7c1e57d642b315 48-52,65-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c8b96c36abd2f838999d970a757add0fc337a5f",
+  "prompts": {},
+  "sessions": {
+    "s_289845756628be": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84991f6effebf3CeV7kJpEWpE",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
