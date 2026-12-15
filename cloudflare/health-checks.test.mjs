@@ -110,6 +110,10 @@ test('the D1 probe refuses mutating statements without executing them', async ()
     const allowed = await d1ProbeHealth(new Request('https://service.example/health'), database, 'example', 'DELETE FROM example WHERE 0');
     assert.equal(allowed.status, 200);
     assert.deepEqual(prepared, ['SELECT 1', 'DELETE FROM example WHERE 0']);
+    const emptyRead = { prepare: () => ({ first: () => Promise.resolve(null), run: () => Promise.resolve({ meta: { changes: 0 } }) }) };
+    const unhealthy = await d1ProbeHealth(new Request('https://service.example/health'), emptyRead, 'example', 'DELETE FROM example WHERE 0');
+    assert.equal(unhealthy.status, 503);
+    assert.deepEqual(await unhealthy.json(), { ok: false, failing: ['example.d1'] });
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
