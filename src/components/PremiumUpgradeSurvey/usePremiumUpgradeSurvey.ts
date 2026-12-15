@@ -96,7 +96,8 @@ export function usePremiumUpgradeSurvey({
   const canSubmit = Boolean(user && userId) && signedIn && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
 
   const runSubmit = async (): Promise<void> => {
-    if (!canSubmit || !user || !userId) return;
+    if (!canSubmit) return;
+    if (!user || !userId) return;
     setSending(true);
     setError(null);
     try {

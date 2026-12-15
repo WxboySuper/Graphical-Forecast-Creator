@@ -14,18 +14,18 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   premiumActive: boolean;
 }
 
+const hasPremiumSurveyAudience = (
+  signedIn: boolean,
+  userId: string | undefined,
+  premiumActive: boolean,
+): userId is string => Boolean(signedIn && userId && premiumActive);
+
 /** Returns whether the one-time Premium upgrade survey should be offered. */
-export const isPremiumUpgradeSurveyEligible = ({
-  resolved,
-  blocked,
-  entitlementLoading,
-  signedIn,
-  userId,
-  premiumActive,
-}: PremiumUpgradeSurveyEligibilityInput): boolean => {
-  if (resolved || blocked || entitlementLoading) return false;
-  if (!isFeedbackEnabled() || !signedIn || !userId || !premiumActive) return false;
+export const isPremiumUpgradeSurveyEligible = (input: PremiumUpgradeSurveyEligibilityInput): boolean => {
+  if (input.resolved || input.blocked || input.entitlementLoading) return false;
+  if (!isFeedbackEnabled()) return false;
+  if (!hasPremiumSurveyAudience(input.signedIn, input.userId, input.premiumActive)) return false;
   if (getTelemetryConsent() === 'unset') return false;
-  if (isPremiumUpgradeSurveyGraceActive(userId)) return false;
-  return getPremiumUpgradeSurveyStatus(userId) === 'pending';
+  if (isPremiumUpgradeSurveyGraceActive(input.userId)) return false;
+  return getPremiumUpgradeSurveyStatus(input.userId) === 'pending';
 };
