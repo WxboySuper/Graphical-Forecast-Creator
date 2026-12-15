@@ -77,6 +77,7 @@ const SENTRY_CLIENT_VERSION = '1.0.0';
 const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
 const REDACTED = '[redacted]';
 const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
+const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
 
 /** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from error text. */
 function scrubSentryText(value) {
@@ -107,7 +108,8 @@ function sentryErrorCode(error) {
   const code = error?.code;
   if (typeof code !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(code)) return null;
   if (/^[0-9]+$/.test(code)) return null;
-  if (UNSAFE_CODE_PREFIXES.some((prefix) => code.toLowerCase().startsWith(prefix))) return null;
+  const lower = code.toLowerCase();
+  if ([...UNSAFE_CODE_PREFIXES, ...SECRET_CODE_PREFIXES].some((prefix) => lower.startsWith(prefix))) return null;
   return code;
 }
 
@@ -143,7 +145,7 @@ function buildSentryEvent(env, error, source, eventId) {
   };
 }
 
-/** Picks the first parseable hosted DSN with a public key from SENTRY_DSN, then the beta tunnel secret. */
+/** Picks the first parseable hosted DSN with a public key from SENTRY_DSN, then SENTRY_BROWSER_DSN. */
 function getSentryServerTarget(env) {
   const candidates = [env?.SENTRY_DSN, env?.SENTRY_BROWSER_DSN].filter((value) => typeof value === 'string' && value.trim());
   for (const value of candidates) {
@@ -172,10 +174,10 @@ export async function captureBetaWorkerError(env, error, source) {
       sdk: { name: SENTRY_CLIENT_NAME, version: SENTRY_CLIENT_VERSION },
     });
     const itemHeader = JSON.stringify({ type: 'event', length: new TextEncoder().encode(payload).length });
-    const headers = { 'Content-Type': 'application/x-sentry-envelope' };
-    if (target.publicKey) {
-      headers['X-Sentry-Auth'] = `Sentry sentry_version=7, sentry_client=${SENTRY_CLIENT_NAME}/${SENTRY_CLIENT_VERSION}, sentry_key=${target.publicKey}`;
-    }
+    const headers = {
+      'Content-Type': 'application/x-sentry-envelope',
+      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=${SENTRY_CLIENT_NAME}/${SENTRY_CLIENT_VERSION}, sentry_key=${target.publicKey}`,
+    };
     const response = await fetch(`https://${target.host}/api/${target.projectId}/envelope/`, {
       method: 'POST', headers, body: `${header}\n${itemHeader}\n${payload}`,
       signal: AbortSignal.timeout(SENTRY_REPORTER_TIMEOUT_MS),

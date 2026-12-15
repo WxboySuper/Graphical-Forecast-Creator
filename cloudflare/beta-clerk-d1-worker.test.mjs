@@ -1637,12 +1637,15 @@ test('the beta Worker Sentry reporter falls back to the browser DSN, drops ident
     numericCodeError.code = '123456';
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, numericCodeError, 'request-failed'), true);
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, new Error('source scrub failure'), 'failed user_foo_bar test@example.com'), true);
+    const secretCodeError = new Error('secret code failure');
+    secretCodeError.code = 'sk_live_123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, secretCodeError, 'request-failed'), true);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://pub lic@o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({}, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: 'https://public-key@evil.example/456' }, new Error('boom'), 'request-failed'), false);
   } finally { recorder.restore(); }
-  assert.equal(recorder.calls.length, 4);
+  assert.equal(recorder.calls.length, 5);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
   assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'migration-failed' });
   const namedPayload = parseSentryEnvelope(recorder.calls[1].init.body).payload;
@@ -1652,6 +1655,8 @@ test('the beta Worker Sentry reporter falls back to the browser DSN, drops ident
   const sourcePayload = parseSentryEnvelope(recorder.calls[3].init.body).payload;
   assert.ok(!sourcePayload.tags.source.includes('user_foo_bar'));
   assert.ok(!sourcePayload.tags.source.includes('test@example.com'));
+  const secretCodePayload = parseSentryEnvelope(recorder.calls[4].init.body).payload;
+  assert.deepStrictEqual(secretCodePayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('network down'); };
