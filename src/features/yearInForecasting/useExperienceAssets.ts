@@ -9,6 +9,7 @@ export interface ExperienceAssets {
   mapFailed: boolean;
 }
 
+/** Loads fonts and vendored boundaries once and reports their state. */
 export const useExperienceAssets = (): ExperienceAssets => {
   const [fontsReady, setFontsReady] = useState(false);
   const [mapPaths, setMapPaths] = useState<BaseMapPaths | null>(null);

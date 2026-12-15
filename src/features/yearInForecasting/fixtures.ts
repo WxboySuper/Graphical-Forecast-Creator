@@ -62,6 +62,7 @@ const MONTHLY_FOCUS_DENSE: ReadonlyArray<LonLat> = [
   { lat: 32, lon: -88 },
 ];
 
+/** Builds monthly focus entries from counts and optional centres. */
 const buildMonths = (
   counts: ReadonlyArray<number>,
   centres: ReadonlyArray<LonLat | null> | null,

@@ -66,10 +66,12 @@ export const HAZARD_ORDER: readonly HazardKey[] = ['hail', 'wind', 'tornado'];
 const EARTH_RADIUS_MILES = 3958.7613;
 const KM_PER_MILE = 1.609344;
 
+/** Rounds to one decimal place. */
 const round1 = (value: number): number => Number(value.toFixed(1));
 
 /** Great-circle distance in statute miles between two coarse centres. */
 export const distanceMiles = (a: LonLat, b: LonLat): number => {
+  /** Converts degrees to radians. */
   const toRad = (degrees: number) => (degrees * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
   const dLon = toRad(b.lon - a.lon);

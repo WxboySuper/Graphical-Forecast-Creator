@@ -11,11 +11,13 @@ import {
 } from './format';
 import type { CopyContext, StatCopy, Voice, YearCopy } from './copyTypes';
 
+/** Discussion-voice cover lede for a year with or without a focus trail. */
 const coverDiscussionLede = ({ hasTrail }: { hasTrail: boolean }): string =>
   hasTrail
     ? 'Area forecast discussion for 2026. Outlooks drawn, forecast days covered, and a focus that would not sit still. Three numbers stay off the board until the next panel.'
     : 'Area forecast discussion for 2026. Outlooks drawn, forecast days covered, and the start of a record. Three numbers stay off the board until the next panel.';
 
+/** Playful cover lede for a year with or without a focus trail. */
 const coverPlayfulLede = ({ hasTrail }: { hasTrail: boolean }): string =>
   hasTrail
     ? "One map, twelve months, and a year's worth of outlooks. Three numbers are hiding behind this map until you turn the page."
@@ -27,6 +29,7 @@ const COVER_TEASES = [
   { label: 'Longest streak', value: '??' },
 ];
 
+/** Cover copy for the selected voice. */
 export const buildCoverCopy = ({ voice, data, derived }: CopyContext): YearCopy['cover'] => {
   const discussion = voice === 'discussion';
   const hasTrail = derived.stops.length >= 2 && derived.span !== null;
@@ -42,12 +45,14 @@ export const buildCoverCopy = ({ voice, data, derived }: CopyContext): YearCopy[
   };
 };
 
+/** Stat cards for the discussion-voice totals scene. */
 const discussionStats = ({ data }: { data: YearInForecastingData }): StatCopy[] => [
   { value: data.forecastCount, label: 'Forecasts made', note: 'Outlook cycles issued' },
   { value: data.forecastDays, label: 'Forecast days', note: 'Days covered across those cycles' },
   { value: data.longestStreakDays, label: 'Longest streak', note: 'Consecutive forecast days in the longest run' },
 ];
 
+/** Discussion-voice copy for the year in numbers. */
 const discussionVolumeCopy = ({ data }: { data: YearInForecastingData }): YearCopy['volume'] => {
   const streakUnit = data.longestStreakDays === 1 ? 'day' : 'days';
   return {
@@ -60,17 +65,21 @@ const discussionVolumeCopy = ({ data }: { data: YearInForecastingData }): YearCo
   };
 };
 
+/** Short streak phrase for the playful totals headline. */
 const playfulStreakHeadline = ({ days }: { days: number }): string =>
   days === 1 ? 'A 1-day streak.' : `A ${days}-day streak.`;
 
+/** Streak note under the playful totals stat card. */
 const playfulStreakNote = ({ days }: { days: number }): string =>
   days === 1 ? 'Back-to-back days: 1. Everyone starts somewhere.' : `Days in a row: ${days}. The chain held.`;
 
+/** Closing sentence of the playful totals lede. */
 const playfulStreakLedeTail = ({ days }: { days: number }): string =>
   days === 1
     ? 'Every streak starts with day one.'
     : `The longest run without a break: ${plural({ count: days, singular: 'day' })}.`;
 
+/** Playful copy for the year in numbers. */
 const playfulVolumeCopy = ({ data }: { data: YearInForecastingData }): YearCopy['volume'] => ({
   eyebrow: 'The year in three numbers',
   heading: `${data.forecastCount} forecasts. ${data.forecastDays} forecast days. ${playfulStreakHeadline({ days: data.longestStreakDays })}`,
@@ -84,6 +93,7 @@ const playfulVolumeCopy = ({ data }: { data: YearInForecastingData }): YearCopy[
   revealLabel: 'Your year in numbers',
 });
 
+/** Totals copy for the selected voice. */
 export const buildVolumeCopy = ({ voice, data }: { voice: Voice; data: YearInForecastingData }): YearCopy['volume'] =>
   voice === 'discussion' ? discussionVolumeCopy({ data }) : playfulVolumeCopy({ data });
 
@@ -93,6 +103,7 @@ const RHYTHM_SHARED = {
   countsCaption: 'Forecasts per month',
 };
 
+/** Discussion-voice copy for the busiest-month scene. */
 const discussionRhythmCopy = (): YearCopy['rhythm'] => ({
   ...RHYTHM_SHARED,
   eyebrow: '.RHYTHM...',
@@ -103,6 +114,7 @@ const discussionRhythmCopy = (): YearCopy['rhythm'] => ({
   yourCall: 'Your call',
 });
 
+/** Playful copy for the busiest-month scene. */
 const playfulRhythmCopy = (): YearCopy['rhythm'] => ({
   ...RHYTHM_SHARED,
   eyebrow: 'Forecasts by month',
@@ -113,6 +125,7 @@ const playfulRhythmCopy = (): YearCopy['rhythm'] => ({
   yourCall: 'Your guess',
 });
 
+/** Busiest-month copy for the selected voice. */
 export const buildRhythmCopy = ({ voice }: { voice: Voice }): YearCopy['rhythm'] =>
   voice === 'discussion' ? discussionRhythmCopy() : playfulRhythmCopy();
 
@@ -125,6 +138,7 @@ interface JourneyCaptionInput extends JourneyStops {
   latSpan: number;
 }
 
+/** Discussion-voice caption describing the focus trail. */
 const journeyDiscussionCaption = ({ stops, north, latSpan }: JourneyCaptionInput): string => {
   const start = stops[0];
   const end = stops[stops.length - 1];
@@ -135,6 +149,7 @@ const journeyDiscussionCaption = ({ stops, north, latSpan }: JourneyCaptionInput
   return `${MONTH_NAMES[start.month]} opened near ${formatLat(start)}, ${formatLon(start)}. ${northLine} It finished near ${formatLat(end)}, ${formatLon(end)} in ${MONTH_NAMES[end.month]}, a ${formatDegrees({ value: latSpan })} latitude range.`;
 };
 
+/** Playful caption describing the focus trail. */
 const journeyPlayfulCaption = ({ stops, north }: JourneyStops): string => {
   const start = stops[0];
   const end = stops[stops.length - 1];
@@ -145,6 +160,7 @@ const journeyPlayfulCaption = ({ stops, north }: JourneyStops): string => {
   return `${climb}, and ${MONTH_NAMES[end.month]} brought it back to ${formatLat(end)}. Not lost. Just covering ground.`;
 };
 
+/** Picks the journey caption, or empty text when there are too few centres. */
 const journeyCaptionFor = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): string => {
   const { stops, span } = derived;
   if (stops.length < 2 || span === null) return '';
@@ -160,6 +176,7 @@ const JOURNEY_SHARED = {
   legend: 'Coarse monthly centre',
 };
 
+/** Discussion-voice copy for the focus journey. */
 const discussionJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey'] => ({
   ...JOURNEY_SHARED,
   eyebrow: '.FOCUS...',
@@ -170,6 +187,7 @@ const discussionJourneyCopy = ({ caption }: { caption: string }): YearCopy['jour
   done: 'Twelve centres, one loop.',
 });
 
+/** Playful copy for the focus journey. */
 const playfulJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey'] => ({
   ...JOURNEY_SHARED,
   eyebrow: 'Where your focus moved',
@@ -180,11 +198,13 @@ const playfulJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey
   done: 'That is the whole loop.',
 });
 
+/** Focus journey copy for the selected voice. */
 export const buildJourneyCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['journey'] => {
   const caption = journeyCaptionFor({ voice, derived });
   return voice === 'discussion' ? discussionJourneyCopy({ caption }) : playfulJourneyCopy({ caption });
 };
 
+/** Blank split copy used when there is no shift to show. */
 const emptySplitCopy = (): YearCopy['split'] => ({
   eyebrow: '',
   heading: '',
@@ -200,12 +220,15 @@ const emptySplitCopy = (): YearCopy['split'] => ({
   stat: '',
 });
 
+/** Discussion-voice body explaining the two layers and gap. */
 const splitDiscussionBody = ({ shift }: { shift: ShiftSummary }): string =>
   `The top layer holds the ${MONTH_NAMES[shift.to.month]} centre near ${formatLat(shift.to)}; the bottom holds ${MONTH_NAMES[shift.from.month]} near ${formatLat(shift.from)}. Slide them apart: the gap is about ${formatMiles({ miles: shift.miles })} miles, and by ${MONTH_NAMES[shift.closingTo.month]} the centre was back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}.`;
 
+/** Playful body explaining the two layers and gap. */
 const splitPlayfulBody = ({ shift }: { shift: ShiftSummary }): string =>
   `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they look like one world. Pull the layers apart: ${MONTH_NAMES[shift.to.month]} was looking about ${formatMiles({ miles: shift.miles })} miles from where ${MONTH_NAMES[shift.from.month]} started. By ${MONTH_NAMES[shift.closingTo.month]} you were back within roughly ${formatMiles({ miles: shift.closingMiles })} miles.`;
 
+/** Layer names, coordinates, connector, and stat derived from the shift. */
 const shiftLayerLabels = ({ shift }: { shift: ShiftSummary }) => ({
   layerTop: `${MONTH_NAMES[shift.to.month]} centre`,
   layerTopCoord: formatLat(shift.to),
@@ -217,6 +240,7 @@ const shiftLayerLabels = ({ shift }: { shift: ShiftSummary }) => ({
   stat: `By ${MONTH_NAMES[shift.closingTo.month]}: back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}`,
 });
 
+/** Discussion-voice copy for the SHIFT split scene. */
 const discussionSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split'] => ({
   ...shiftLayerLabels({ shift }),
   eyebrow: '.SHIFT...',
@@ -225,6 +249,7 @@ const discussionSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['spli
   footnote: 'Distance is measured between the coarse monthly centres. It describes where focus moved, not where weather happened.',
 });
 
+/** Playful copy for the SHIFT split scene. */
 const playfulSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split'] => ({
   ...shiftLayerLabels({ shift }),
   eyebrow: 'The shift',
@@ -233,6 +258,7 @@ const playfulSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split']
   footnote: 'Measured between the coarse monthly centres, so it is a rough distance. A very rough distance with a very nice arc.',
 });
 
+/** SHIFT split copy for the selected voice. */
 export const buildSplitCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['split'] => {
   const { shift } = derived;
   if (!shift) return emptySplitCopy();

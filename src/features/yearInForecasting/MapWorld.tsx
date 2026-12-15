@@ -53,12 +53,14 @@ interface PaintCameraOptions {
   stopRefs: ReadonlyArray<SVGGElement | null>;
 }
 
+/** SVG path for one straight trail segment between two stops. */
 const segmentPath = ({ from, to }: { from: FocusStop; to: FocusStop }): string => {
   const start = worldFromLonLat(from.lon, from.lat);
   const end = worldFromLonLat(to.lon, to.lat);
   return `M${start.x.toFixed(1)} ${start.y.toFixed(1)}L${end.x.toFixed(1)} ${end.y.toFixed(1)}`;
 };
 
+/** Fresh journey clock state before a playback starts. */
 const emptyClock = (): JourneyClock => ({
   startTime: null,
   progress: 0,
@@ -67,6 +69,7 @@ const emptyClock = (): JourneyClock => ({
   totalMs: 0,
 });
 
+/** Writes the camera transform and screen-space stop positions to the DOM. */
 const paintCamera = ({ camera, view, journeyPlaying, cameraGroup, stops, stopRefs }: PaintCameraOptions): void => {
   const scale = view.fitScale * camera.zoom;
   const focusX = view.focusX;
@@ -87,6 +90,7 @@ const paintCamera = ({ camera, view, journeyPlaying, cameraGroup, stops, stopRef
   });
 };
 
+/** Tracks the map container's CSS size so the camera works in real pixels. */
 const useContainerSize = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -94,6 +98,7 @@ const useContainerSize = () => {
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return undefined;
+    /** Measures the container and stores its rounded size when it changes. */
     const apply = () => {
       const rect = node.getBoundingClientRect();
       const width = Math.max(0, Math.round(rect.width));
@@ -115,6 +120,7 @@ const useContainerSize = () => {
   return { containerRef, viewport };
 };
 
+/** Continuous SVG map with the easing camera, trail, and month stops. */
 export const MapWorld: React.FC<MapWorldProps> = ({
   mode,
   stops,
@@ -158,6 +164,7 @@ export const MapWorld: React.FC<MapWorldProps> = ({
     let frameId = 0;
     let previousTime = performance.now();
 
+    /** One animation frame: resolve the camera, paint it, and update the trail DOM. */
     const tick = (now: number) => {
       const scene = sceneRef.current;
       const clock = clockRef.current;

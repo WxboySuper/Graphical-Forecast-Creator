@@ -65,15 +65,19 @@ export const JOURNEY_INTRO_MS = 650;
 const JOURNEY_SEGMENT_MS = 920;
 const JOURNEY_PAUSE_MS = 180;
 
+/** Clamps a number into the inclusive range. */
 export const clampValue = ({ value, min, max }: { value: number; min: number; max: number }): number =>
   Math.min(max, Math.max(min, value));
 
+/** Smooth cubic ease used between journey stops. */
 const easeInOut = ({ t }: { t: number }): number =>
   t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
+/** Pixels per world unit when the continental frame fits the viewport. */
 const fitScaleFor = ({ width, height }: { width: number; height: number }): number =>
   Math.min(width / WORLD_WIDTH, height / (WORLD_WIDTH * WORLD_ASPECT));
 
+/** Camera focus points and fit scale for the current map size. */
 export const buildViewport = ({ width, height }: { width: number; height: number }): MapViewport => {
   const narrow = width < 760;
   return {
@@ -87,9 +91,11 @@ export const buildViewport = ({ width, height }: { width: number; height: number
   };
 };
 
+/** Projects every focus stop into world coordinates. */
 export const pointsOf = ({ stops }: { stops: ReadonlyArray<FocusStop> }): MapPoint[] =>
   stops.map((stop) => worldFromLonLat(stop.lon, stop.lat));
 
+/** Camera framing that fits the whole trail in the free map region. */
 export const trailFrameTarget = ({
   stops,
   viewport,
@@ -121,6 +127,7 @@ export const trailFrameTarget = ({
   };
 };
 
+/** Camera framing from an explicit lon/lat/zoom target, lifted on narrow screens. */
 export const coverFrameTarget = ({
   viewport,
   frame,
@@ -134,14 +141,17 @@ export const coverFrameTarget = ({
   return { x: point.x, y: point.y, zoom: (base.zoom ?? 1.06) * mobileLift };
 };
 
+/** Slow ambient drift applied to the cover camera. */
 const coverDriftTarget = ({ target, now }: { target: MapCamera; now: number }): MapCamera => ({
   x: target.x + Math.sin(now / 7200) * 4.5,
   y: target.y + Math.cos(now / 9600) * 2.6,
   zoom: target.zoom * (1 + Math.sin(now / 8600) * 0.012),
 });
 
+/** Zoom level used while the camera follows the trail. */
 const followZoomFor = ({ narrow }: { narrow: boolean }): number => (narrow ? 2.75 : 2.15);
 
+/** Segment index and linear progress within the current journey segment. */
 const segmentPosition = ({
   elapsed,
   segmentCount,
@@ -156,12 +166,14 @@ const segmentPosition = ({
   return { segment, fraction };
 };
 
+/** Camera at the first focus stop. */
 const startOfTrail = ({ points, zoom }: { points: ReadonlyArray<MapPoint>; zoom: number }): MapCamera => ({
   x: points[0].x,
   y: points[0].y,
   zoom,
 });
 
+/** Interpolates the camera between two focus stops. */
 const movingTarget = ({
   points,
   segment,
@@ -186,6 +198,7 @@ interface JourneyOptions {
   now: number;
 }
 
+/** Final framed state once the whole journey is visible. */
 const finishJourney = ({ scene, view, clock }: { scene: MapSceneInput; view: MapViewport; clock: JourneyClock }): ResolvedFrame => {
   const segmentCount = scene.stops.length - 1;
   clock.totalMs = JOURNEY_INTRO_MS + segmentCount * (JOURNEY_SEGMENT_MS + JOURNEY_PAUSE_MS);
@@ -199,6 +212,7 @@ const finishJourney = ({ scene, view, clock }: { scene: MapSceneInput; view: Map
   };
 };
 
+/** Camera target and progress for the journey playback. */
 const resolveJourneyFrame = ({ clock, scene, view, points, now }: JourneyOptions): ResolvedFrame => {
   const finished = finishJourney({ scene, view, clock });
   if (scene.reducedMotion) return finished;
@@ -222,12 +236,14 @@ const resolveJourneyFrame = ({ clock, scene, view, points, now }: JourneyOptions
   };
 };
 
+/** True when the journey camera should follow the trail. */
 const isJourneyScene = ({ scene }: { scene: MapSceneInput }): boolean => {
   if (scene.mode !== 'journey') return false;
   if (!scene.active) return false;
   return scene.stops.length >= 2;
 };
 
+/** Camera target for cover, ambient, and highlight scenes. */
 const ambientTargetFor = ({ scene, view, now }: { scene: MapSceneInput; view: MapViewport; now: number }): MapCamera => {
   const base = coverFrameTarget({ viewport: view, frame: scene.frame });
   if (scene.mode !== 'cover') return base;

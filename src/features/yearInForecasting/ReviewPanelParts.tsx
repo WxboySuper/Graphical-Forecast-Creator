@@ -9,6 +9,7 @@ interface ReviewHeaderProps {
   onClose: () => void;
 }
 
+/** Drawer header with the title and close button. */
 export const ReviewHeader: React.FC<ReviewHeaderProps> = ({ closeRef, onClose }) => (
   <header className="yif-review__head">
     <div>
@@ -61,6 +62,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
   );
 }
 
+/** Titled section wrapper inside the review drawer. */
 export const ReviewSection: React.FC<{ title: string; children: ReactNode }> = ({ title, children }) => (
   <section className="yif-review__section">
     <h3>{title}</h3>
@@ -74,6 +76,7 @@ interface SceneJumpListProps {
   onJump: (scene: SceneId) => void;
 }
 
+/** Clickable list of the scenes that are present for the current data. */
 export const SceneJumpList: React.FC<SceneJumpListProps> = ({ scenes, currentScene, onJump }) => (
   <ol className="yif-review__scenes">
     {scenes.map((scene, index) => (
@@ -92,6 +95,7 @@ interface RuleListProps {
   basis: string;
 }
 
+/** Ordered title rules with the matching rule highlighted. */
 export const ReviewRuleList: React.FC<RuleListProps> = ({ matchedIndex, basis }) => (
   <>
     <p className="yif-review__note">First matching rule wins. Rules are ordered top to bottom.</p>
@@ -116,11 +120,13 @@ interface MotionToggleProps {
   onChangeMotionForced: (forced: boolean) => void;
 }
 
+/** Human status line for the reduced-motion checkbox. */
 const motionStatus = ({ reducedMotion, motionForced }: { reducedMotion: boolean; motionForced: boolean }): string => {
   if (!reducedMotion) return 'Off. Scenes and the camera play.';
   return motionForced ? 'On from ?motion=reduce.' : 'On from the system setting.';
 };
 
+/** Checkbox for forcing reduced motion during review. */
 export const MotionToggle: React.FC<MotionToggleProps> = ({ reducedMotion, motionForced, onChangeMotionForced }) => (
   <label className="yif-review__check">
     <input
@@ -136,6 +142,7 @@ export const MotionToggle: React.FC<MotionToggleProps> = ({ reducedMotion, motio
   </label>
 );
 
+/** Bulleted data and implementation notes for reviewers. */
 export const ReviewNotes: React.FC<{ notes: ReadonlyArray<string> }> = ({ notes }) => (
   <ul className="yif-review__notes">
     {notes.map((note) => (

@@ -9,6 +9,7 @@ import { MONTH_NAMES, MONTH_SHORT } from './format';
 import { useCountUp, useSceneReveal } from './sceneHooks';
 import type { SceneProps } from './sceneTypes';
 
+/** Opening cover with the year, lede, and three teased numbers. */
 export const CoverScene: React.FC<SceneProps> = ({ copy }) => (
   <div className="yif-copy yif-cover">
     <p className="yif-eyebrow">{copy.cover.eyebrow}</p>
@@ -44,6 +45,7 @@ interface StatCardProps {
   index: number;
 }
 
+/** One count-up stat card for the year in numbers. */
 const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, reducedMotion, index }) => {
   const shown = useCountUp({ target: value, active, reducedMotion, delayMs: delay });
   return (
@@ -58,6 +60,7 @@ const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, 
   );
 };
 
+/** Totals scene: forecasts, forecast days, and longest streak. */
 export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion }) => (
   <div className="yif-copy yif-volume">
     <p className="yif-eyebrow">{copy.volume.eyebrow}</p>
@@ -83,6 +86,7 @@ export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion 
   </div>
 );
 
+/** Best graded day scene with its fade-in grade stamp. */
 export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 420 });
   const day = data.bestGradedDay;
@@ -124,6 +128,7 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
   );
 };
 
+/** March to June placeholder window breakdown. */
 export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 260 });
   const { convective } = derived;
@@ -165,6 +170,7 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
   );
 };
 
+/** Forecaster type reveal with basis, inputs, and rule list. */
 export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 220 });
   const [rulesOpen, setRulesOpen] = useState(false);

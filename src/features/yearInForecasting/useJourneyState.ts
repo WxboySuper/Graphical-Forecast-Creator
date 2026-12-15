@@ -13,6 +13,7 @@ export interface JourneyState {
   handleJourneyDone: () => void;
 }
 
+/** Owns journey playback state and the rhythm scene map spotlight. */
 export const useJourneyState = ({ sceneId, dataSet }: { sceneId: SceneId; dataSet: string }): JourneyState => {
   const [journeyKey, setJourneyKey] = useState(0);
   const [journeyStep, setJourneyStep] = useState(0);

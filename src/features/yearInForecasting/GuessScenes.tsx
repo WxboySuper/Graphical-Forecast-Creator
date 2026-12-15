@@ -27,12 +27,14 @@ interface RhythmColumnProps {
   max: number;
 }
 
+/** Bar height percentage for a month column, before and after reveal. */
 const columnHeight = ({ month, revealed, max }: { month: MonthlyFocus; revealed: boolean; max: number }): number => {
   if (!revealed) return 9;
   if (month.forecasts === 0) return 3;
   return Math.max(8, (month.forecasts / max) * 100);
 };
 
+/** Builds the class list for one month column. */
 const columnClass = ({ month, revealed, peakMonth, guessedMonth }: RhythmColumnProps): string =>
   [
     'yif-chart__col',
@@ -44,12 +46,14 @@ const columnClass = ({ month, revealed, peakMonth, guessedMonth }: RhythmColumnP
     .filter(Boolean)
     .join(' ');
 
+/** Accessible label for a month column, hiding counts until reveal. */
 const columnLabel = ({ month, revealed, isPeak }: { month: MonthlyFocus; revealed: boolean; isPeak: boolean }): string => {
   if (!revealed) return `${MONTH_NAMES[month.month]}: lock in this guess`;
   const suffix = isPeak ? ', busiest month' : '';
   return `${MONTH_NAMES[month.month]}: ${plural({ count: month.forecasts, singular: 'forecast' })}${suffix}`;
 };
 
+/** One clickable month column in the busiest-month chart. */
 const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
   const { month, revealed, peakMonth, guessedMonth, onPick, max } = props;
   const isPeak = revealed && peakMonth === month.month;
@@ -77,6 +81,7 @@ const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
   );
 };
 
+/** Feedback line shown after the month guess is locked in. */
 const rhythmFeedbackFor = ({
   revealed,
   peak,
@@ -92,8 +97,10 @@ const rhythmFeedbackFor = ({
   return buildRhythmFeedback({ voice, peak, guessedMonth: guess });
 };
 
+/** Month name shown above the guess feedback, or an empty tag. */
 const callTagFor = ({ guess }: { guess: number | null }): string => (guess === null ? '' : MONTH_NAMES[guess]);
 
+/** Correct or wrong styling suffix for the guess feedback box. */
 const rhythmClassFor = ({ guess, peak }: { guess: number | null; peak: PeakMonthSummary | null }): string => {
   if (guess === null) return '';
   return guess === peak?.peak.month ? ' is-correct' : ' is-wrong';
@@ -108,6 +115,7 @@ interface RhythmResultProps {
   onSkip: () => void;
 }
 
+/** Shows the skip control before reveal, then the guess feedback. */
 const RhythmResult: React.FC<RhythmResultProps> = ({ revealed, copy, feedback, feedbackClass, callTag, onSkip }) => {
   if (!revealed) {
     return (
@@ -130,12 +138,14 @@ const RhythmResult: React.FC<RhythmResultProps> = ({ revealed, copy, feedback, f
   );
 };
 
+/** Busiest-month guess and chart reveal. */
 export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, voice, onHighlight }) => {
   const [guess, setGuess] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const { peak } = derived;
   const max = Math.max(1, ...data.months.map((month) => month.forecasts));
 
+  /** Locks a month guess (or skips) and reveals the chart. */
   const lockGuess = (month: number | null) => {
     if (revealed || !peak) return;
     setGuess(month);
@@ -189,6 +199,7 @@ const HAZARD_LABELS: Record<HazardKey, string> = {
   tornado: 'Tornado',
 };
 
+/** One hazard choice button with its icon and accent colour. */
 const HazardOptionButton: React.FC<{ hazard: HazardKey; onPick: (hazard: HazardKey) => void }> = ({ hazard, onPick }) => {
   const Icon = HAZARD_ICONS[hazard];
   return (
@@ -209,6 +220,7 @@ interface HazardBarRowProps {
   index: number;
 }
 
+/** One hazard mix row with label, animated fill, and share. */
 const HazardBarRow: React.FC<HazardBarRowProps> = ({ slice, grown, isTop, picked, index }) => {
   const Icon = HAZARD_ICONS[slice.key];
   const classes = ['yif-hazard-row', `yif-hazard-row--${slice.key}`, isTop ? 'is-top' : '', picked ? 'is-picked' : '']
@@ -231,6 +243,7 @@ const HazardBarRow: React.FC<HazardBarRowProps> = ({ slice, grown, isTop, picked
   );
 };
 
+/** Flips to true shortly after a hazard guess so bars can grow. */
 const useHazardGrow = ({ guess, reducedMotion }: { guess: HazardKey | null; reducedMotion: boolean }): boolean => {
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -245,6 +258,7 @@ const useHazardGrow = ({ guess, reducedMotion }: { guess: HazardKey | null; redu
   return grown;
 };
 
+/** Feedback line shown after the hazard guess is locked in. */
 const hazardFeedbackFor = ({
   guess,
   hazards,
@@ -258,6 +272,7 @@ const hazardFeedbackFor = ({
   return buildHazardFeedback({ voice, slices: hazards, guessed: guess });
 };
 
+/** Row of hazard option buttons shown before a guess. */
 const HazardChoices: React.FC<{ copy: YearCopy; onPick: (hazard: HazardKey) => void }> = ({ copy, onPick }) => (
   <div className="yif-options" role="group" aria-label={copy.hazards.heading}>
     {copy.hazards.options.map((option) => (
@@ -274,6 +289,7 @@ interface HazardResultsProps {
   feedback: string;
 }
 
+/** Hazard mix bars and verdict shown after a guess. */
 const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, grown, feedback }) => {
   const top = hazards[0];
   const verdict = guess === top.key ? ' is-correct' : ' is-wrong';
@@ -299,6 +315,7 @@ const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, gro
   );
 };
 
+/** Top-hazard guess and mix reveal. */
 export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reducedMotion }) => {
   const [guess, setGuess] = useState<HazardKey | null>(null);
   const grown = useHazardGrow({ guess, reducedMotion });

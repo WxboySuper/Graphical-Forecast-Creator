@@ -23,6 +23,7 @@ interface SceneStateOptions {
   rhythmHighlight: number[] | null;
 }
 
+/** Selects the map-world mode for the active scene. */
 export const mapModeForScene = ({ sceneId, rhythmHighlight }: SceneStateOptions): MapMode => {
   if (sceneId === 'journey') return 'journey';
   if (sceneId === 'cover') return 'cover';
@@ -31,14 +32,17 @@ export const mapModeForScene = ({ sceneId, rhythmHighlight }: SceneStateOptions)
   return 'ambient';
 };
 
+/** Selects which months to emphasise in highlight mode. */
 export const highlightMonthsForScene = ({ sceneId, rhythmHighlight }: SceneStateOptions): readonly number[] | null => {
   if (sceneId === 'convective') return CONVECTIVE_WINDOW_MONTHS;
   if (sceneId === 'rhythm') return rhythmHighlight;
   return null;
 };
 
+/** Camera framing for scenes that do not drive the camera themselves. */
 export const frameForScene = ({ sceneId }: { sceneId: SceneId }): MapFrame => SCENE_FRAMES[sceneId] ?? SCENE_FRAMES.cover;
 
+/** Label for the footer next button on the cover, middle, and last scenes. */
 export const nextButtonLabel = ({
   copy,
   index,

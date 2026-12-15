@@ -20,6 +20,7 @@ import { useSceneKeyboard } from './useSceneKeyboard';
 import { YearExperienceView } from './YearExperienceView';
 import './yearInForecasting.css';
 
+/** Page controller: owns state and URL sync, and renders the stage view. */
 const YearInForecastingPage: React.FC = () => {
   const [initial] = useState(readInitialParams);
   const [voice, setVoice] = useState<Voice>(initial.voice);
@@ -53,14 +54,17 @@ const YearInForecastingPage: React.FC = () => {
   const openReview = useCallback(() => setReviewOpen(true), []);
   const closeReview = useCallback(() => setReviewOpen(false), []);
 
+  /** Switches the copy voice and mirrors it in the query string. */
   const changeVoice = (next: Voice) => {
     setVoice(next);
     syncUrl({ voice: next, dataSet, motion: motionForced });
   };
+  /** Toggles forced reduced motion and mirrors it in the query string. */
   const changeMotionForced = (forced: boolean) => {
     setMotionForced(forced);
     syncUrl({ voice, dataSet, motion: forced });
   };
+  /** Switches the fixture set, keeps a matching scene when present, and syncs the URL. */
   const changeDataSet = (next: DataSetId) => {
     const nextScenes = getScenes(YEAR_IN_FORECASTING_FIXTURES[next]);
     const nextIndex = nextScenes.indexOf(sceneId);
@@ -68,6 +72,7 @@ const YearInForecastingPage: React.FC = () => {
     setSceneIndex(nextIndex >= 0 ? nextIndex : 0);
     syncUrl({ voice, dataSet: next, motion: motionForced });
   };
+  /** Jumps to a scene picked in the review drawer and closes the drawer. */
   const jumpToScene = (scene: SceneId) => {
     const index = scenes.indexOf(scene);
     goToScene(index >= 0 ? index : 0);

@@ -40,6 +40,7 @@ interface SparseNoteOptions {
   compact: boolean;
 }
 
+/** Draws the sparse-data disclaimer line under the months panel. */
 const drawSparseNote = ({ ctx, model, width, top, compact }: SparseNoteOptions): void => {
   if (!model.deficitLine) return;
   const margin = cardMargin({ compact });
@@ -56,6 +57,7 @@ const drawSparseNote = ({ ctx, model, width, top, compact }: SparseNoteOptions):
   });
 };
 
+/** Draws the dense recap panels, or the sparse months panel plus note. */
 const drawRecapPanel = ({
   ctx,
   model,
@@ -77,6 +79,7 @@ const drawRecapPanel = ({
   drawSparseNote({ ctx, model, width, top: end + (compact ? 34 : 44), compact });
 };
 
+/** Lays out the 1080x1350 post card. */
 const drawPostCard = ({ ctx, model, width, map }: CardContext): void => {
   drawHeader({ ctx, model, width, top: 44, compact: true });
   let y = drawTitleBlock({ ctx, model, width, top: 124, compact: true });
@@ -85,6 +88,7 @@ const drawPostCard = ({ ctx, model, width, map }: CardContext): void => {
   drawRecapPanel({ ctx, model, width, top: y + 10, compact: true });
 };
 
+/** Lays out the 1080x1920 story card. */
 const drawStoryCard = ({ ctx, model, width, map }: CardContext): void => {
   drawHeader({ ctx, model, width, top: 80, compact: false });
   let y = drawTitleBlock({ ctx, model, width, top: 228, compact: false });

@@ -21,6 +21,7 @@ export interface MapTileProps {
   layer: 'top' | 'bottom';
 }
 
+/** Fixed-camera map tile used by the SHIFT layers. */
 export const MapTile: React.FC<MapTileProps> = ({ map, stops, centre, focusMonth, layer }) => {
   const camera = worldFromLonLat(centre.lon, centre.lat);
   const scale = (TILE_WIDTH / 1000) * TILE_ZOOM;

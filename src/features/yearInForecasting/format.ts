@@ -60,6 +60,7 @@ export const formatLat = ({ lat }: { lat: number }): string =>
 export const formatLon = ({ lon }: { lon: number }): string =>
   `${trimNumber({ value: Math.abs(lon) })}°${lon >= 0 ? 'E' : 'W'}`;
 
+/** Upper-cases the first character of a non-empty string. */
 export const capitalize = ({ value }: { value: string }): string =>
   value.length === 0 ? value : `${value[0].toUpperCase()}${value.slice(1)}`;
 

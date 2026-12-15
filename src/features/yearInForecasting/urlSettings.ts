@@ -14,6 +14,7 @@ export interface UrlSettings {
   motion: boolean;
 }
 
+/** Reads voice, data set, and forced motion from the query string. */
 export const readInitialParams = (): InitialParams => {
   if (typeof window === 'undefined') {
     return { voice: 'playful', dataSet: 'dense', motionForced: false };
@@ -26,16 +27,19 @@ export const readInitialParams = (): InitialParams => {
   };
 };
 
+/** Writes or removes the voice query parameter. */
 const applyVoiceParam = ({ params, voice }: { params: URLSearchParams; voice: Voice }): void => {
   if (voice === 'playful') params.delete('voice');
   else params.set('voice', voice);
 };
 
+/** Writes or removes the data query parameter. */
 const applyDataParam = ({ params, dataSet }: { params: URLSearchParams; dataSet: DataSetId }): void => {
   if (dataSet === 'sparse') params.set('data', 'sparse');
   else params.delete('data');
 };
 
+/** Writes or removes the motion query parameter. */
 const applyMotionParam = ({ params, motion }: { params: URLSearchParams; motion: boolean }): void => {
   if (motion) params.set('motion', 'reduce');
   else params.delete('motion');

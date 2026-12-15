@@ -42,6 +42,7 @@ interface StopVisualOptions {
 
 const HIDDEN_STOP: StopVisual = { opacity: 0, active: false, visited: false, highlight: false, dim: false };
 
+/** Dash offset for a segment given scene mode and journey progress. */
 const segmentOffset = ({
   rootMode,
   journeyMode,
@@ -58,6 +59,7 @@ const segmentOffset = ({
   return 0;
 };
 
+/** True or false when a highlight set is active, otherwise null. */
 const segmentIsLit = ({
   stops,
   highlighted,
@@ -71,6 +73,7 @@ const segmentIsLit = ({
   return highlighted.has(stops[index].month) && highlighted.has(stops[index + 1].month);
 };
 
+/** Applies dash offset, screen-space width, and highlight classes to one segment. */
 const updateSegment = ({
   segment,
   index,
@@ -89,6 +92,7 @@ const updateSegment = ({
   segment.style.strokeWidth = String(widthPx / Math.max(scale, 0.0001));
 };
 
+/** Opacity and classes for one stop during the journey playback. */
 const journeyStopVisual = ({
   index,
   progress,
@@ -109,6 +113,7 @@ const journeyStopVisual = ({
   };
 };
 
+/** Opacity and classes for one stop in ambient and highlight scenes. */
 const highlightedStopVisual = ({
   stop,
   highlighted,
@@ -120,6 +125,7 @@ const highlightedStopVisual = ({
   return { opacity: 1, active: false, visited: false, highlight: lit, dim: highlighted !== null && !lit };
 };
 
+/** Picks the stop appearance for the current map mode. */
 const stopVisual = (options: StopVisualOptions): StopVisual => {
   if (options.rootMode === 'cover') return HIDDEN_STOP;
   if (options.journeyMode) {
@@ -128,6 +134,7 @@ const stopVisual = (options: StopVisualOptions): StopVisual => {
   return highlightedStopVisual({ stop: options.stop, highlighted: options.highlighted });
 };
 
+/** Writes opacity and state classes to one stop element. */
 const applyStopVisual = ({ element, visual }: { element: SVGGElement; visual: StopVisual }): void => {
   element.style.opacity = String(visual.opacity);
   element.classList.toggle('is-active', visual.active);

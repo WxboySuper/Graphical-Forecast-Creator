@@ -44,6 +44,7 @@ const DATA_OPTIONS: ReadonlyArray<SegmentOption<DataSetId>> = [
   { value: 'sparse', label: 'Sparse · 3' },
 ];
 
+/** Review drawer with voice, data, motion, scene jump, rules, and notes. */
 export const ReviewPanel: React.FC<ReviewPanelProps> = (props) => {
   const { voice, onChangeVoice, dataSet, onChangeDataSet, scenes, currentScene, derived, onJump, onClose } = props;
   const closeRef = useRef<HTMLButtonElement>(null);

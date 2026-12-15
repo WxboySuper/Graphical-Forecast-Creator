@@ -33,6 +33,7 @@ interface Point {
 
 /* ------------------------------- Header ------------------------------- */
 
+/** Rounded tile with the cloud mark beside the brand name. */
 const paintBrandTile = ({ ctx, left, top, size }: { ctx: Ctx; left: number; top: number; size: number }): void => {
   fillRoundRect(ctx, {
     x: left,
@@ -47,6 +48,7 @@ const paintBrandTile = ({ ctx, left, top, size }: { ctx: Ctx; left: number; top:
   drawCloudMark(ctx, { left: left + size * 0.19, top: top + size * 0.2, width: size * 0.62, color: YIF_COLORS.ink });
 };
 
+/** Brand row with product name and event label. */
 export const drawHeader = ({ ctx, model, width, top, compact }: BlockOptions): void => {
   const margin = cardMargin({ compact });
   const tile = compact ? 64 : 84;
@@ -84,6 +86,7 @@ export const drawHeader = ({ ctx, model, width, top, compact }: BlockOptions): v
 
 /* ------------------------------ Title block ------------------------------ */
 
+/** Small mono kicker above the type title. */
 const paintTitleKicker = ({ ctx, x, y, compact }: { ctx: Ctx; x: number; y: number; compact: boolean }): void => {
   drawText(ctx, {
     text: 'YOUR FORECASTER TYPE',
@@ -97,6 +100,7 @@ const paintTitleKicker = ({ ctx, x, y, compact }: { ctx: Ctx; x: number; y: numb
   });
 };
 
+/** Draws the fitted gradient title lines and returns the next y. */
 const paintTitleLines = ({
   ctx,
   fitted,
@@ -123,6 +127,7 @@ const paintTitleLines = ({
   return firstBaseline + lineHeight * fitted.lines.length;
 };
 
+/** Kicker, fitted title, and basis paragraph; returns the next y. */
 export const drawTitleBlock = ({ ctx, model, width, top, compact }: BlockOptions): number => {
   const margin = cardMargin({ compact });
   const maxWidth = width - margin * 2;
@@ -152,6 +157,7 @@ export const drawTitleBlock = ({ ctx, model, width, top, compact }: BlockOptions
 
 /* ------------------------------ Shift visual ------------------------------ */
 
+/** Sparse-mode map panel and summary line instead of the shift tiles. */
 const drawSparseMapPanel = ({ ctx, model, width, top, compact, map }: BlockOptions & { map: BaseMapPaths | null }): number => {
   const margin = cardMargin({ compact });
   const panelH = compact ? 250 : 350;
@@ -192,6 +198,7 @@ interface ShiftTileLayout {
   topY: number;
 }
 
+/** Tile sizes and positions for the two overlapping shift tiles. */
 const shiftTileLayout = ({ width, top, compact }: { width: number; top: number; compact: boolean }): ShiftTileLayout => {
   const tileW = compact ? 396 : 500;
   return {
@@ -204,6 +211,7 @@ const shiftTileLayout = ({ width, top, compact }: { width: number; top: number; 
   };
 };
 
+/** Formats a latitude as degrees north or south for tile labels. */
 const formatCentreLat = ({ lat }: { lat: number }): string => `${Number(lat.toFixed(1))}°${lat >= 0 ? 'N' : 'S'}`;
 
 interface ShiftTilePaint {
@@ -215,6 +223,7 @@ interface ShiftTilePaint {
   layer: 'from' | 'to';
 }
 
+/** Draws one of the two shift tiles with its focus stop. */
 const paintShiftTile = ({ ctx, model, map, shift, layout, layer }: ShiftTilePaint): void => {
   const stop = layer === 'from' ? shift.from : shift.to;
   drawMapTile({
@@ -236,11 +245,13 @@ const paintShiftTile = ({ ctx, model, map, shift, layout, layer }: ShiftTilePain
   });
 };
 
+/** Centres of the two shift tiles for the measuring line. */
 const connectorPoints = ({ layout }: { layout: ShiftTileLayout }): { from: Point; to: Point } => ({
   from: { x: layout.bottomX + layout.tileW / 2, y: layout.bottomY + layout.tileH / 2 },
   to: { x: layout.topX + layout.tileW / 2, y: layout.topY + layout.tileH / 2 },
 });
 
+/** Dashed measuring line between the two focus centres. */
 const paintConnectorLine = ({ ctx, points }: { ctx: Ctx; points: { from: Point; to: Point } }): void => {
   ctx.save();
   ctx.beginPath();
@@ -254,6 +265,7 @@ const paintConnectorLine = ({ ctx, points }: { ctx: Ctx; points: { from: Point; 
   ctx.restore();
 };
 
+/** Ink dots at both ends of the measuring line. */
 const paintConnectorDots = ({ ctx, dots }: { ctx: Ctx; dots: Point[] }): void => {
   dots.forEach((dot) => {
     ctx.beginPath();
@@ -276,6 +288,7 @@ interface PillSpec {
   compact: boolean;
 }
 
+/** Rounded label showing the distance between the centres. */
 const paintConnectorPill = ({ ctx, label, midX, midY, compact }: PillSpec): void => {
   const style = { size: compact ? 21 : 27, weight: 600, family: 'mono', tracking: 0.3, color: YIF_COLORS.ink } as const;
   const pillW = measureText(ctx, { text: label, x: 0, y: 0, ...style }) + (compact ? 36 : 44);
@@ -295,6 +308,7 @@ const paintConnectorPill = ({ ctx, label, midX, midY, compact }: PillSpec): void
   drawText(ctx, { text: label, x: pillX + pillW / 2, y: pillY + pillH / 2 + 1, ...style, align: 'center', baseline: 'middle' });
 };
 
+/** Draws the sparse map panel or the two-tile shift visual. */
 export const drawShiftVisual = ({ ctx, model, width, top, compact, map }: BlockOptions & { map: BaseMapPaths | null }): number => {
   const { shift } = model;
   if (!shift) return drawSparseMapPanel({ ctx, model, width, top, compact, map });
@@ -326,6 +340,7 @@ interface StatColumnOptions {
   index: number;
 }
 
+/** Thin vertical divider between stat columns. */
 const paintStatDivider = ({ ctx, x, top, bandHeight }: { ctx: Ctx; x: number; top: number; bandHeight: number }): void => {
   ctx.beginPath();
   ctx.moveTo(x - 14, top + 8);
@@ -335,6 +350,7 @@ const paintStatDivider = ({ ctx, x, top, bandHeight }: { ctx: Ctx; x: number; to
   ctx.stroke();
 };
 
+/** One stat value and mono label with an optional divider. */
 const paintStatColumn = ({ ctx, stat, x, top, compact, bandHeight, index }: StatColumnOptions): void => {
   const numberSize = compact ? 62 : 88;
   if (index > 0) paintStatDivider({ ctx, x, top, bandHeight });
@@ -360,6 +376,7 @@ const paintStatColumn = ({ ctx, stat, x, top, compact, bandHeight, index }: Stat
   });
 };
 
+/** Three-column stats band; returns the y below it. */
 export const drawStatsBand = ({ ctx, model, width, top, compact }: BlockOptions): number => {
   const margin = cardMargin({ compact });
   const columnWidth = (width - margin * 2) / model.stats.length;
@@ -372,6 +389,7 @@ export const drawStatsBand = ({ ctx, model, width, top, compact }: BlockOptions)
 
 /* ------------------------------ Recap panels ------------------------------ */
 
+/** Glass panel background with border used by recap panels. */
 const paintPanelBox = ({
   ctx,
   x,
@@ -399,6 +417,7 @@ const paintPanelBox = ({
   });
 };
 
+/** Small mono heading inside a recap panel. */
 const paintPanelTitle = ({
   ctx,
   text,
@@ -432,6 +451,7 @@ interface HazardRowGeometry {
   compact: boolean;
 }
 
+/** One hazard dot, label, bar, and percentage row. */
 const paintHazardRow = ({
   ctx,
   slice,
@@ -491,6 +511,7 @@ interface PanelRect {
   compact: boolean;
 }
 
+/** Hazard mix panel with its three rows. */
 const drawHazardPanel = ({ ctx, model, x, y, width, height, compact }: PanelRect): void => {
   paintPanelBox({ ctx, x, y, width, height, radius: compact ? 22 : 26 });
   paintPanelTitle({ ctx, text: 'HAZARD MIX', x: x + 26, y: y + (compact ? 31 : 37), compact });
@@ -507,6 +528,7 @@ interface GradeValueOptions {
   compact: boolean;
 }
 
+/** Large grade letter in the best graded day panel. */
 const paintGradeLetter = ({ ctx, graded, x, y, height, compact }: GradeValueOptions): void => {
   drawText(ctx, {
     text: graded.grade,
@@ -519,6 +541,7 @@ const paintGradeLetter = ({ ctx, graded, x, y, height, compact }: GradeValueOpti
   });
 };
 
+/** Date and graded-count lines in the best graded day panel. */
 const paintGradeFacts = ({ ctx, graded, x, y, height, compact }: GradeValueOptions): void => {
   const textX = x + (compact ? 132 : 148);
   drawText(ctx, {
@@ -540,11 +563,13 @@ const paintGradeFacts = ({ ctx, graded, x, y, height, compact }: GradeValueOptio
   });
 };
 
+/** Grade letter plus facts for the best graded day panel. */
 const paintGradeValue = (options: GradeValueOptions): void => {
   paintGradeLetter(options);
   paintGradeFacts(options);
 };
 
+/** Best graded day panel, or an empty state when nothing was graded. */
 const drawGradePanel = ({ ctx, model, x, y, width, height, compact }: PanelRect): void => {
   paintPanelBox({ ctx, x, y, width, height, radius: compact ? 22 : 26 });
   paintPanelTitle({ ctx, text: model.graded ? 'BEST GRADED DAY' : 'GRADED FORECASTS', x: x + 26, y: y + (compact ? 31 : 37), compact });
@@ -555,6 +580,7 @@ const drawGradePanel = ({ ctx, model, x, y, width, height, compact }: PanelRect)
   drawText(ctx, { text: 'None graded yet', x: x + 26, y: y + height - 46, size: 32, weight: 700, color: YIF_COLORS.ink });
 };
 
+/** Hazard mix and graded day panels side by side. */
 export const drawDensePanel = ({ ctx, model, width, top, compact }: BlockOptions): number => {
   const margin = cardMargin({ compact });
   const totalW = width - margin * 2;
@@ -607,6 +633,7 @@ const STORY_MONTH_THEME = {
   tallBar: 82,
 };
 
+/** Size and spacing tokens for the months panel by format and height. */
 const monthPanelTheme = ({ compact, tall }: { compact: boolean; tall: boolean }) => {
   const base = compact ? COMPACT_MONTH_THEME : STORY_MONTH_THEME;
   return {
@@ -622,14 +649,17 @@ const monthPanelTheme = ({ compact, tall }: { compact: boolean; tall: boolean })
   };
 };
 
+/** Bar height for a month count, keeping empty months visible. */
 const monthBarHeight = ({ count, max, maxBar }: { count: number; max: number; maxBar: number }): number =>
   count === 0 ? 4 : Math.max(8, (count / max) * maxBar);
 
+/** Fill colour for a month bar, highlighting the peak month. */
 const monthBarFill = ({ isPeak, count }: { isPeak: boolean; count: number }): string => {
   if (isPeak) return YIF_COLORS.cyan;
   return count === 0 ? 'rgba(255, 255, 255, 0.14)' : 'rgba(96, 165, 250, 0.72)';
 };
 
+/** Text colour for month labels and counts. */
 const monthTextColor = ({ isPeak }: { isPeak: boolean }): string => (isPeak ? YIF_COLORS.ink : YIF_COLORS.cardMuted);
 
 interface MonthBarOptions {
@@ -645,6 +675,7 @@ interface MonthCountOptions extends MonthBarOptions {
   isPeak: boolean;
 }
 
+/** Count label above a non-empty month bar. */
 const paintMonthCount = ({ ctx, month, x, barH, geometry, isPeak }: MonthCountOptions): void => {
   if (month.count === 0) return;
   drawText(ctx, {
@@ -659,6 +690,7 @@ const paintMonthCount = ({ ctx, month, x, barH, geometry, isPeak }: MonthCountOp
   });
 };
 
+/** Bar and month label for one month column. */
 const paintMonthBar = ({ ctx, month, index, geometry }: MonthBarOptions): void => {
   const x = geometry.chartX + geometry.columnW * index;
   const barH = monthBarHeight({ count: month.count, max: geometry.max, maxBar: geometry.maxBar });
@@ -685,6 +717,7 @@ const paintMonthBar = ({ ctx, month, index, geometry }: MonthBarOptions): void =
   });
 };
 
+/** Twelve-month bar panel; returns the y below it. */
 export const drawMonthsPanel = ({ ctx, model, width, top, compact, tall = false }: BlockOptions & { tall?: boolean }): number => {
   const margin = cardMargin({ compact });
   const panelW = width - margin * 2;
@@ -709,6 +742,7 @@ export const drawMonthsPanel = ({ ctx, model, width, top, compact, tall = false 
 
 /* -------------------------------- Footer -------------------------------- */
 
+/** Divider, brand mark, and gfcweather.com line at the card foot. */
 export const drawFooter = ({
   ctx,
   width,

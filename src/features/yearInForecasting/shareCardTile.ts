@@ -31,20 +31,24 @@ interface ScreenPoint {
   y: number;
 }
 
+/** Camera centre, scale, and spec for one tile. */
 const tileFrameFor = ({ spec }: { spec: TileSpec }): TileFrame => ({
   spec,
   camera: worldFromLonLat(spec.centre.lon, spec.centre.lat),
   scale: (spec.width / 1000) * spec.zoom,
 });
 
+/** Projects a world point into tile-local pixels. */
 const tilePoint = ({ frame, point }: { frame: TileFrame; point: MapPoint }): ScreenPoint => ({
   x: frame.spec.x + frame.spec.width / 2 + (point.x - frame.camera.x) * frame.scale,
   y: frame.spec.y + frame.spec.height / 2 + (point.y - frame.camera.y) * frame.scale,
 });
 
+/** Projects one focus stop into tile-local pixels. */
 const stopPoint = ({ frame, stop }: { frame: TileFrame; stop: FocusStop }): ScreenPoint =>
   tilePoint({ frame, point: worldFromLonLat(stop.lon, stop.lat) });
 
+/** Soft drop shading under a map tile. */
 const paintTileShadow = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
   ctx.save();
   ctx.shadowColor = 'rgba(2, 8, 16, 0.65)';
@@ -54,6 +58,7 @@ const paintTileShadow = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
   ctx.restore();
 };
 
+/** Base gradient and centre glow of a map tile. */
 const paintTileSurface = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
   const base = ctx.createLinearGradient(spec.x, spec.y, spec.x + spec.width, spec.y + spec.height);
   base.addColorStop(0, '#12304c');
@@ -70,6 +75,7 @@ const paintTileSurface = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => 
   ctx.fillRect(spec.x, spec.y, spec.width, spec.height);
 };
 
+/** Real country, lake, and state boundaries inside a tile. */
 const paintTileMap = ({ ctx, spec, frame }: { ctx: Ctx; spec: TileSpec; frame: TileFrame }): void => {
   const { map } = spec;
   if (!map) return;
@@ -95,6 +101,7 @@ const paintTileMap = ({ ctx, spec, frame }: { ctx: Ctx; spec: TileSpec; frame: T
   ctx.restore();
 };
 
+/** Year trail line inside a tile. */
 const paintTileTrail = ({ ctx, frame, stops }: { ctx: Ctx; frame: TileFrame; stops: FocusStop[] }): void => {
   if (stops.length < 2) return;
   const points = stops.map((stop) => stopPoint({ frame, stop }));
@@ -108,6 +115,7 @@ const paintTileTrail = ({ ctx, frame, stops }: { ctx: Ctx; frame: TileFrame; sto
   ctx.stroke();
 };
 
+/** Haloed marker for the tile's own month. */
 const paintFocusMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): void => {
   ctx.beginPath();
   ctx.arc(point.x, point.y, 19, 0, Math.PI * 2);
@@ -124,6 +132,7 @@ const paintFocusMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): voi
   ctx.stroke();
 };
 
+/** Small marker for the other months. */
 const paintPlainMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): void => {
   ctx.beginPath();
   ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
@@ -131,6 +140,7 @@ const paintPlainMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): voi
   ctx.fill();
 };
 
+/** Focus marker for the tile's month and plain markers for the rest. */
 const paintTileStops = ({
   ctx,
   frame,
@@ -149,6 +159,7 @@ const paintTileStops = ({
   });
 };
 
+/** Corner pill with the month and centre latitude. */
 const paintTileLabel = ({
   ctx,
   position,
@@ -175,6 +186,7 @@ const paintTileLabel = ({
   drawText(ctx, { text, x: position.x + 18, y: position.y + 31, ...style, color: YIF_COLORS.ink });
 };
 
+/** Subtle inner border around a map tile. */
 const paintTileBorder = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
   ctx.beginPath();
   ctx.roundRect(spec.x + 1, spec.y + 1, spec.width - 2, spec.height - 2, spec.radius - 1);

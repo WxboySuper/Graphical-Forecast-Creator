@@ -48,6 +48,7 @@ export interface YearExperienceViewProps {
   onJump: (scene: SceneId) => void;
 }
 
+/** Presentational stage composing map world, chrome, scene, footer, and drawer. */
 export const YearExperienceView: React.FC<YearExperienceViewProps> = (props) => {
   const { rootRef, voice, dataSet, sceneId, data, derived, copy, scenes, sceneIndex, total, reducedMotion, assets, journey, reviewOpen, gestures } = props;
   const sceneState = { sceneId, rhythmHighlight: journey.rhythmHighlight };

@@ -32,6 +32,7 @@ export const useMediaQuery = ({ query }: { query: string }): boolean => {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const list = window.matchMedia(query);
+    /** Stores the current media query match. */
     const update = () => setMatches(list.matches);
     update();
     if (typeof list.addEventListener === 'function') {
@@ -65,11 +66,14 @@ export const useSceneReveal = ({ active, reducedMotion, delayMs = 0 }: SceneReve
   return reducedMotion || revealed;
 };
 
+/** Cubic ease-out for count-up progress. */
 const easeOutCubic = ({ progress }: { progress: number }): number => 1 - (1 - progress) ** 3;
 
+/** Starts the rAF count-up loop and returns a cancel function. */
 const startCountUp = ({ target, delayMs, durationMs, onValue }: CountUpFrameOptions): (() => void) => {
   let frameId = 0;
   let startTime: number | null = null;
+  /** Advances the count-up and schedules the next frame until done. */
   const tick = (now: number) => {
     startTime ??= now;
     const elapsed = now - startTime - delayMs;
@@ -81,6 +85,7 @@ const startCountUp = ({ target, delayMs, durationMs, onValue }: CountUpFrameOpti
   return () => cancelAnimationFrame(frameId);
 };
 
+/** True when the visitor allows motion and rAF is available. */
 const canAnimateCount = ({ active, reducedMotion }: { active: boolean; reducedMotion: boolean }): boolean =>
   active && !reducedMotion && typeof requestAnimationFrame === 'function';
 

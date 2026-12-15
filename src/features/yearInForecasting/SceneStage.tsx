@@ -36,6 +36,7 @@ export interface SceneStageProps {
   onHighlight: (months: number[] | null) => void;
 }
 
+/** Returns the view element for the active scene. */
 const pickScene = ({
   sceneId,
   sceneProps,
@@ -63,6 +64,7 @@ const pickScene = ({
   return <CardScene {...sceneProps} map={props.map} fontsReady={props.fontsReady} onReplay={props.onReplayAll} />;
 };
 
+/** Keyed scene section wrapper around the picked scene view. */
 export const SceneStage: React.FC<SceneStageProps> = (props) => {
   const { sceneId, dataSet, data, derived, copy, voice, reducedMotion } = props;
   const sceneProps: SceneProps = { data, derived, copy, voice, reducedMotion, active: true };

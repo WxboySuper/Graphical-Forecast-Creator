@@ -14,6 +14,7 @@ export interface SceneFooterProps {
   onGoTo: (index: number) => void;
 }
 
+/** Bottom navigation with scene dots, counter, arrows, and progress line. */
 export const SceneFooter: React.FC<SceneFooterProps> = ({
   copy,
   scenes,

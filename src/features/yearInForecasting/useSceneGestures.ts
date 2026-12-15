@@ -11,6 +11,7 @@ export interface SceneGestureOptions {
 
 const NON_SWIPE_SELECTOR = 'button, a, input, [data-no-swipe], .yif-review';
 
+/** True when a wheel event should scroll or be ignored instead of changing scenes. */
 const wheelIsBlocked = ({ target, reviewOpen }: { target: HTMLElement | null; reviewOpen: boolean }): boolean => {
   if (reviewOpen) return true;
   if (target?.closest('.yif-review')) return true;
@@ -18,11 +19,13 @@ const wheelIsBlocked = ({ target, reviewOpen }: { target: HTMLElement | null; re
   return Boolean(scene && scene.scrollHeight > scene.clientHeight + 4);
 };
 
+/** Moves to the next or previous scene for a gesture direction. */
 const moveByDirection = ({ direction, goNext, goPrev }: { direction: GestureDirection; goNext: () => void; goPrev: () => void }): void => {
   if (direction > 0) goNext();
   else if (direction < 0) goPrev();
 };
 
+/** Records a swipe start unless the gesture began on a control or drawer. */
 const beginSwipe = ({
   event,
   reviewOpen,
@@ -37,6 +40,7 @@ const beginSwipe = ({
   return { x: event.clientX, y: event.clientY, time: performance.now() };
 };
 
+/** Resolves a completed swipe into a scene direction. */
 const finishSwipe = ({
   start,
   event,
@@ -51,6 +55,7 @@ const finishSwipe = ({
   return swipeDirection({ start, end: { x: event.clientX, y: event.clientY, time: performance.now() } });
 };
 
+/** Attaches the wheel listener and returns its cleanup. */
 const attachWheelNavigation = ({
   node,
   wheelRef,
@@ -64,6 +69,7 @@ const attachWheelNavigation = ({
   goNext: () => void;
   goPrev: () => void;
 }): (() => void) => {
+  /** Handles one wheel event, locking after each scene step. */
   const handleWheel = (event: WheelEvent) => {
     const target = event.target as HTMLElement | null;
     if (wheelIsBlocked({ target, reviewOpen })) return;
@@ -74,6 +80,7 @@ const attachWheelNavigation = ({
   return () => node.removeEventListener('wheel', handleWheel);
 };
 
+/** Returns pointer handlers and wires wheel navigation on the stage root. */
 export const useSceneGestures = ({ rootRef, reviewOpen, goNext, goPrev }: SceneGestureOptions) => {
   const wheelRef = useRef<WheelState>({ accum: 0, lastTime: 0, lockUntil: 0 });
   const swipeRef = useRef<SwipeStart | null>(null);
@@ -84,10 +91,12 @@ export const useSceneGestures = ({ rootRef, reviewOpen, goNext, goPrev }: SceneG
     return attachWheelNavigation({ node, wheelRef, reviewOpen, goNext, goPrev });
   }, [goNext, goPrev, reviewOpen, rootRef]);
 
+  /** Starts tracking a swipe gesture from the pointer position. */
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     swipeRef.current = beginSwipe({ event, reviewOpen });
   };
 
+  /** Finishes a swipe gesture and moves a scene when it qualifies. */
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const direction = finishSwipe({ start: swipeRef.current, event, reviewOpen });
     swipeRef.current = null;

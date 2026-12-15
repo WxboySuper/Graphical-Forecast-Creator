@@ -12,6 +12,7 @@ export const MONO_FONT = '"IBM Plex Mono", ui-monospace, Consolas, monospace';
 
 let fontPromise: Promise<void> | null = null;
 
+/** Creates, loads, and registers one font face. */
 const registerFace = async (
   family: string,
   source: string,

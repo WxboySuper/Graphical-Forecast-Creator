@@ -7,6 +7,7 @@ export type Voice = 'playful' | 'discussion';
 
 export const DEFAULT_VOICE: Voice = 'playful';
 
+/** Reads the ?voice switch; anything other than "discussion" is playful. */
 export const resolveVoice = (value: string | null | undefined): Voice =>
   value === 'discussion' ? 'discussion' : 'playful';
 

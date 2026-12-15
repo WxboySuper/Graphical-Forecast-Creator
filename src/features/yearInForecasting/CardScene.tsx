@@ -25,6 +25,7 @@ export interface CardSceneProps extends SceneProps {
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
 
+/** Share-card scene with live preview, size switch, and PNG download. */
 export const CardScene: React.FC<CardSceneProps> = ({
   data,
   derived,
@@ -45,6 +46,7 @@ export const CardScene: React.FC<CardSceneProps> = ({
     renderShareCardToCanvas(canvas, model, format, map);
   }, [model, format, map, fontsReady]);
 
+  /** Renders the chosen card size to a PNG blob and triggers a browser download. */
   const handleDownload = async (target: CardFormat) => {
     setExportState('working');
     try {
@@ -112,7 +114,9 @@ export const CardScene: React.FC<CardSceneProps> = ({
           <button
             type="button"
             className="yif-btn yif-btn--primary"
-            onClick={() => void handleDownload(format)}
+            onClick={() => {
+              handleDownload(format);
+            }}
             disabled={exportState === 'working'}
           >
             <Download size={18} aria-hidden="true" />

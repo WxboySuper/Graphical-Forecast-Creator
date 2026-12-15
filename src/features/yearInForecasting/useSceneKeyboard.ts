@@ -14,8 +14,10 @@ export interface SceneKeyboardOptions {
   actions: SceneIntentActions;
 }
 
+/** Registers the window keydown listener for scene navigation and review close. */
 export const useSceneKeyboard = ({ reviewOpen, onCloseReview, actions }: SceneKeyboardOptions): void => {
   useEffect(() => {
+    /** Handles one keydown event for review close or scene navigation. */
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isModifiedKeyEvent({ event })) return;
       if (reviewOpen) {

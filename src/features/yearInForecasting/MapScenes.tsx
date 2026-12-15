@@ -21,6 +21,7 @@ export interface JourneySceneProps extends SceneProps {
   onReplay: () => void;
 }
 
+/** Caption, month timeline, and replay control over the travelling camera. */
 export const JourneyScene: React.FC<JourneySceneProps> = ({
   derived,
   copy,
@@ -87,6 +88,7 @@ export interface SplitSceneProps extends SceneProps {
   map: BaseMapPaths | null;
 }
 
+/** SHIFT payoff: two stacked map layers that slide apart. */
 export const SplitScene: React.FC<SplitSceneProps> = ({ derived, copy, reducedMotion, active, map }) => {
   const separated = useSceneReveal({ active, reducedMotion, delayMs: 750 });
   const shift = derived.shift;

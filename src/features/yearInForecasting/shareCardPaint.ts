@@ -57,8 +57,10 @@ export interface BackgroundSpec {
   height: number;
 }
 
+/** Side margin for the card at story or post size. */
 export const cardMargin = ({ compact }: { compact: boolean }): number => (compact ? 60 : 72);
 
+/** Sets font, fill, alignment, baseline, and tracking on the context. */
 export const applyText = (ctx: Ctx, options: TextOptions): void => {
   const family = options.family === 'mono' ? MONO : DISPLAY;
   ctx.font = `${options.weight ?? 500} ${options.size}px ${family}`;
@@ -68,16 +70,19 @@ export const applyText = (ctx: Ctx, options: TextOptions): void => {
   ctx.letterSpacing = `${options.tracking ?? 0}px`;
 };
 
+/** Applies a text style and draws one line. */
 export const drawText = (ctx: Ctx, spec: TextSpec): void => {
   applyText(ctx, spec);
   ctx.fillText(spec.text, spec.x, spec.y);
 };
 
+/** Measures a styled string without drawing it. */
 export const measureText = (ctx: Ctx, spec: TextSpec): number => {
   applyText(ctx, spec);
   return ctx.measureText(spec.text).width;
 };
 
+/** Wraps text into lines that fit the given width. */
 export const wrapLines = (ctx: Ctx, spec: TextOptions & { text: string; maxWidth: number }): string[] => {
   applyText(ctx, spec);
   const words = spec.text.split(/\s+/).filter(Boolean);
@@ -96,6 +101,7 @@ export const wrapLines = (ctx: Ctx, spec: TextOptions & { text: string; maxWidth
   return lines;
 };
 
+/** True when the title lines fit the width within the line cap. */
 const titleFits = ({ ctx, lines, maxWidth, size }: { ctx: Ctx; lines: string[]; maxWidth: number; size: number }): boolean => {
   applyText(ctx, { size, weight: 800, tracking: -size * 0.028 });
   return lines.length <= 2 && lines.every((line) => ctx.measureText(line).width <= maxWidth);
@@ -135,6 +141,7 @@ export const drawParagraph = (ctx: Ctx, spec: ParagraphSpec): number => {
   return spec.y + lines.length * spec.lineHeight;
 };
 
+/** Strokes the GFC cloud outline at the given box. */
 export const drawCloudMark = (
   ctx: Ctx,
   spec: { left: number; top: number; width: number; color: string },
@@ -151,6 +158,7 @@ export const drawCloudMark = (
   ctx.restore();
 };
 
+/** Fills and optionally strokes a rounded rectangle. */
 export const fillRoundRect = (ctx: Ctx, spec: RoundRectSpec): void => {
   ctx.beginPath();
   ctx.roundRect(spec.x, spec.y, spec.width, spec.height, spec.radius);
@@ -163,6 +171,7 @@ export const fillRoundRect = (ctx: Ctx, spec: RoundRectSpec): void => {
   }
 };
 
+/** Blue and cyan radial glows plus the dark floor gradient. */
 const paintCornerGlows = (ctx: Ctx, spec: BackgroundSpec): void => {
   const { width, height } = spec;
   const blueGlow = ctx.createRadialGradient(width * 0.88, height * 0.06, 0, width * 0.88, height * 0.06, width * 0.95);
@@ -186,6 +195,7 @@ const paintCornerGlows = (ctx: Ctx, spec: BackgroundSpec): void => {
   ctx.fillRect(0, 0, width, height);
 };
 
+/** Faint 90px grid lines across the card. */
 const paintGrid = (ctx: Ctx, spec: BackgroundSpec): void => {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
   ctx.lineWidth = 1;
@@ -203,6 +213,7 @@ const paintGrid = (ctx: Ctx, spec: BackgroundSpec): void => {
   }
 };
 
+/** Low-opacity cloud outline watermark in the corner. */
 const paintWatermark = (ctx: Ctx, spec: BackgroundSpec): void => {
   ctx.save();
   ctx.globalAlpha = 0.06;

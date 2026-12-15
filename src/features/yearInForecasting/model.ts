@@ -28,6 +28,7 @@ export interface DerivedYear {
   type: ForecasterTypeResult;
 }
 
+/** Bundles every derived value the scenes and card need. */
 export const deriveYear = (data: YearInForecastingData): DerivedYear => {
   const stops = getFocusStops(data);
   return {

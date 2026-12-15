@@ -5,6 +5,7 @@ import type { Voice, YearCopy } from './copy';
 
 const VOICE_OPTIONS = ['playful', 'discussion'] as const;
 
+/** Inline GFC cloud mark used in the stage header. */
 const CloudMark: React.FC<{ className?: string }> = ({ className }) => (
   <svg
     className={className}
@@ -32,6 +33,7 @@ export interface ChromeBarProps {
   onSkipToCard: () => void;
 }
 
+/** Top chrome inside the stage: brand, voice switch, review, and skip to card. */
 export const ChromeBar: React.FC<ChromeBarProps> = ({
   copy,
   voice,

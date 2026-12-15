@@ -14,6 +14,7 @@ const HAZARDS_SHARED = {
   mixLabel: 'Share of hazard mix',
 };
 
+/** Discussion-voice copy for the hazard mix scene. */
 const discussionHazardsCopy = (): YearCopy['hazards'] => ({
   ...HAZARDS_SHARED,
   eyebrow: '.HAZARDS...',
@@ -23,6 +24,7 @@ const discussionHazardsCopy = (): YearCopy['hazards'] => ({
   footnote: "Hazard mix is each hazard's share of your forecast hazard work this year.",
 });
 
+/** Playful copy for the hazard mix scene. */
 const playfulHazardsCopy = (): YearCopy['hazards'] => ({
   ...HAZARDS_SHARED,
   eyebrow: 'Hazard mix',
@@ -32,17 +34,21 @@ const playfulHazardsCopy = (): YearCopy['hazards'] => ({
   footnote: 'Hazard mix = how your hazard work split across the three types.',
 });
 
+/** Hazard mix copy for the selected voice. */
 export const buildHazardsCopy = ({ voice }: { voice: Voice }): YearCopy['hazards'] =>
   voice === 'discussion' ? discussionHazardsCopy() : playfulHazardsCopy();
 
+/** Month and day of the best graded day, or empty text when none exists. */
 const gradedDateText = ({ day }: { day: BestGradedDay | null }): string =>
   day ? `${MONTH_NAMES[day.month]} ${day.day}` : '';
 
+/** Discussion-voice sentence for the best graded day. */
 const discussionGradedLede = ({ day }: { day: BestGradedDay | null }): string =>
   day
     ? `The best graded day on record: ${gradedDateText({ day })}, grade ${day.grade}, ${day.hazard}.`
     : '';
 
+/** Playful sentence for the best graded day. */
 const playfulGradedLede = ({ day }: { day: BestGradedDay | null }): string =>
   day ? `Best graded day: ${gradedDateText({ day })}. Grade: ${day.grade}. Hazard: ${day.hazard}.` : '';
 
@@ -53,6 +59,7 @@ const GRADED_LABELS = {
   bestBadge: 'Best graded day',
 };
 
+/** Discussion-voice copy for the graded day scene. */
 const discussionGradedCopy = ({ data }: { data: YearInForecastingData }): YearCopy['graded'] => ({
   ...GRADED_LABELS,
   eyebrow: '.GRADED...',
@@ -61,6 +68,7 @@ const discussionGradedCopy = ({ data }: { data: YearInForecastingData }): YearCo
   note: 'Only graded forecasts are included. An ungraded forecast is not a zero, and no average is calculated.',
 });
 
+/** Playful copy for the graded day scene. */
 const playfulGradedCopy = ({ data }: { data: YearInForecastingData }): YearCopy['graded'] => ({
   ...GRADED_LABELS,
   eyebrow: 'Graded forecasts',
@@ -69,6 +77,7 @@ const playfulGradedCopy = ({ data }: { data: YearInForecastingData }): YearCopy[
   note: 'No average here. A missing grade is not a zero, so ungraded forecasts stay out of the math.',
 });
 
+/** Graded day copy for the selected voice. */
 export const buildGradedCopy = ({ voice, data }: { voice: Voice; data: YearInForecastingData }): YearCopy['graded'] =>
   voice === 'discussion' ? discussionGradedCopy({ data }) : playfulGradedCopy({ data });
 
@@ -77,6 +86,7 @@ interface ConvectiveInput {
   derived: DerivedYear;
 }
 
+/** Month and count list for non-empty placeholder window months. */
 const windowMonthList = ({ derived }: { derived: DerivedYear }): string =>
   joinWithAnd(
     derived.convective.months
@@ -84,11 +94,13 @@ const windowMonthList = ({ derived }: { derived: DerivedYear }): string =>
       .map((entry) => `${entry.count} in ${MONTH_NAMES[entry.month]}`),
   );
 
+/** Month range label for the placeholder window. */
 const windowRange = ({ derived }: { derived: DerivedYear }): string => {
   const months = derived.convective.months;
   return `${MONTH_NAMES[months[0].month]} to ${MONTH_NAMES[months[months.length - 1].month]}`;
 };
 
+/** Headline for the placeholder window totals. */
 const convectiveHeading = ({ voice, data, derived }: CopyContext): string => {
   const { total } = derived.convective;
   const count = plural({ count: total, singular: 'forecast' });
@@ -102,6 +114,7 @@ const convectiveHeading = ({ voice, data, derived }: CopyContext): string => {
     : `${total} of ${data.forecastCount} forecasts landed in spring's window`;
 };
 
+/** Discussion-voice body for the placeholder window. */
 const discussionWindowBody = ({ data, derived }: ConvectiveInput): string => {
   const { total, sharePercent } = derived.convective;
   const count =
@@ -111,6 +124,7 @@ const discussionWindowBody = ({ data, derived }: ConvectiveInput): string => {
   return `Using March through June as a placeholder window, ${count} fell inside it: ${windowMonthList({ derived })}.`;
 };
 
+/** Playful body for the placeholder window. */
 const playfulWindowBody = ({ data, derived }: ConvectiveInput): string => {
   const { total } = derived.convective;
   const intro =
@@ -120,6 +134,7 @@ const playfulWindowBody = ({ data, derived }: ConvectiveInput): string => {
   return `March through June is standing in for convective season. ${intro}: ${windowMonthList({ derived })}.`;
 };
 
+/** Convective placeholder copy for the selected voice. */
 export const buildConvectiveCopy = (context: CopyContext): YearCopy['convective'] => {
   const { voice, data, derived } = context;
   const discussion = voice === 'discussion';
@@ -142,6 +157,7 @@ const TITLE_INPUT_LABELS = {
   busiest: 'Busiest month',
 };
 
+/** Discussion-voice labels for the forecaster type scene. */
 const discussionTitleCopy = (): YearCopy['title'] => ({
   eyebrow: '.FORECASTER TYPE...',
   kicker: 'Issued for 2026',
@@ -153,6 +169,7 @@ const discussionTitleCopy = (): YearCopy['title'] => ({
   inputLabels: TITLE_INPUT_LABELS,
 });
 
+/** Playful labels for the forecaster type scene. */
 const playfulTitleCopy = (): YearCopy['title'] => ({
   eyebrow: 'Your forecaster type',
   kicker: 'Drumroll, please',
@@ -164,9 +181,11 @@ const playfulTitleCopy = (): YearCopy['title'] => ({
   inputLabels: TITLE_INPUT_LABELS,
 });
 
+/** Forecaster type labels for the selected voice. */
 export const buildTitleCopy = ({ voice }: { voice: Voice }): YearCopy['title'] =>
   voice === 'discussion' ? discussionTitleCopy() : playfulTitleCopy();
 
+/** Button label for downloading one card size. */
 const downloadLabel = ({ format }: { format: CardFormat }): string => `Download ${format} PNG`;
 
 const CARD_FORMATS = {
@@ -174,6 +193,7 @@ const CARD_FORMATS = {
   post: { label: 'Post', dims: '1080 × 1350' },
 };
 
+/** Discussion-voice copy for the share card scene. */
 const discussionCardCopy = ({ data, derived }: { data: YearInForecastingData; derived: DerivedYear }): YearCopy['card'] => ({
   eyebrow: '.PRODUCTS...',
   heading: `Your ${data.year} card is ready`,
@@ -185,6 +205,7 @@ const discussionCardCopy = ({ data, derived }: { data: YearInForecastingData; de
   previewAlt: `Year in Forecasting ${data.year} share card for ${derived.type.title}`,
 });
 
+/** Playful copy for the share card scene. */
 const playfulCardCopy = ({ data, derived }: { data: YearInForecastingData; derived: DerivedYear }): YearCopy['card'] => ({
   eyebrow: 'Your share card',
   heading: 'Your year, ready to post',
@@ -196,9 +217,11 @@ const playfulCardCopy = ({ data, derived }: { data: YearInForecastingData; deriv
   previewAlt: `Year in Forecasting ${data.year} share card for ${derived.type.title}`,
 });
 
+/** Share card scene copy for the selected voice. */
 export const buildCardCopy = ({ voice, data, derived }: { voice: Voice; data: YearInForecastingData; derived: DerivedYear }): YearCopy['card'] =>
   voice === 'discussion' ? discussionCardCopy({ data, derived }) : playfulCardCopy({ data, derived });
 
+/** Static labels for the stage chrome and navigation. */
 export const buildChromeCopy = ({ data }: { data: YearInForecastingData }): YearCopy['chrome'] => ({
   brand: 'Year in Forecasting',
   year: String(data.year),
@@ -213,6 +236,7 @@ export const buildChromeCopy = ({ data }: { data: YearInForecastingData }): Year
   navHint: 'Scroll, swipe, or use the arrow keys',
 });
 
+/** Human scene names for progress dots and the review list. */
 export const buildSceneTitles = ({ derived }: { derived: DerivedYear }): Record<SceneId, string> => ({
   cover: 'Cover',
   volume: 'The year in numbers',

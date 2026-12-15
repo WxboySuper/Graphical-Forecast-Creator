@@ -72,6 +72,7 @@ export const worldFromLonLat = (lon: number, lat: number): MapPoint => {
   };
 };
 
+/** Projects a lat/lon focus object into world coordinates. */
 export const worldFromFocus = (focus: LonLat): MapPoint => worldFromLonLat(focus.lon, focus.lat);
 
 type Ring = number[][];
@@ -89,6 +90,7 @@ interface GeoCollection {
   features: GeoFeature[];
 }
 
+/** Visits each polygon ring list of a geometry. */
 const forEachPolygon = (geometry: GeoGeometry | null, visit: (rings: Ring[]) => void): void => {
   if (!geometry) return;
   if (geometry.type === 'Polygon') {
@@ -102,15 +104,18 @@ const forEachPolygon = (geometry: GeoGeometry | null, visit: (rings: Ring[]) => 
 
 type Bounds = [number, number, number, number];
 
+/** True when a lon/lat point lies inside the bounding box. */
 const pointWithinBounds = ({ point, bounds }: { point: number[]; bounds: Bounds }): boolean => {
   const lonInRange = point[0] >= bounds[0] && point[0] <= bounds[2];
   const latInRange = point[1] >= bounds[1] && point[1] <= bounds[3];
   return lonInRange && latInRange;
 };
 
+/** True when any vertex of a ring lies inside the bounding box. */
 const ringIntersects = ({ ring, bounds }: { ring: Ring; bounds: Bounds }): boolean =>
   ring.some((point) => pointWithinBounds({ point, bounds }));
 
+/** Converts one GeoJSON ring into a closed SVG path string. */
 const ringToPath = (ring: Ring): string => {
   let path = '';
   for (let index = 0; index < ring.length; index += 1) {
@@ -120,6 +125,7 @@ const ringToPath = (ring: Ring): string => {
   return `${path}Z`;
 };
 
+/** Converts the polygons of a geometry that touch the bounds into an SVG path. */
 const geometryToPath = (
   geometry: GeoGeometry | null,
   bounds: [number, number, number, number],
@@ -156,6 +162,7 @@ export const buildBaseMapPaths = (
   };
 };
 
+/** Fetches and parses one JSON asset, throwing on HTTP errors. */
 const fetchJson = async <T,>(url: string): Promise<T> => {
   const response = await fetch(url);
   if (!response.ok) {

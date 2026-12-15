@@ -138,5 +138,6 @@ export const pickForecasterType = (facts: ForecasterTypeFacts): ForecasterTypeRe
   };
 };
 
+/** Derives the facts and picks the forecaster type for one data set. */
 export const getForecasterType = (data: YearInForecastingData): ForecasterTypeResult =>
   pickForecasterType(getForecasterTypeFacts(data));

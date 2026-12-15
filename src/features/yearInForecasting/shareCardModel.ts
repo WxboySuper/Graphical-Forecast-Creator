@@ -26,14 +26,17 @@ export interface ShareCardModel {
   deficitLine: string | null;
 }
 
+/** Summary line for a year with a focus shift. */
 const shiftBlurb = ({ shift }: { shift: ShiftSummary }): string =>
   `Focus moved about ${formatMiles({ miles: shift.miles })} miles between the ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} centres, then came back within ${formatMiles({ miles: shift.closingMiles })} miles.`;
 
+/** Summary line for any year, shifting or not. */
 const cardBlurb = ({ data, derived }: { data: YearInForecastingData; derived: DerivedYear }): string => {
   if (derived.shift) return shiftBlurb({ shift: derived.shift });
   return `${plural({ count: data.forecastCount, singular: 'forecast' })} across ${plural({ count: derived.activeMonths, singular: 'month' })}. A record just getting started.`;
 };
 
+/** Best graded day summary for the card, if one exists. */
 const cardGraded = ({ data }: { data: YearInForecastingData }): ShareCardModel['graded'] => {
   const day = data.bestGradedDay;
   if (!day) return null;
@@ -45,9 +48,11 @@ const cardGraded = ({ data }: { data: YearInForecastingData }): ShareCardModel['
   };
 };
 
+/** Note shown when hazard mix and graded days are missing. */
 const cardDeficitLine = ({ hazards }: { hazards: HazardSlice[] | null }): string | null =>
   hazards ? null : 'No hazard mix or graded days are recorded for this year yet. A missing grade is not zero.';
 
+/** Builds the share card model from the fixture and derivations. */
 export const buildShareCardModel = (data: YearInForecastingData, derived: DerivedYear): ShareCardModel => ({
   year: data.year,
   title: derived.type.title,
