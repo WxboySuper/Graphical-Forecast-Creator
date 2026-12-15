@@ -33,7 +33,7 @@ export const consumePremiumUpgradeSurveyPreviewParam = (): boolean => {
     const url = new URL(window.location.href);
     if (url.searchParams.get(PREMIUM_UPGRADE_SURVEY_PREVIEW_PARAM) !== '1') return false;
     url.searchParams.delete(PREMIUM_UPGRADE_SURVEY_PREVIEW_PARAM);
-    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
     try {
       localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
     } catch {
