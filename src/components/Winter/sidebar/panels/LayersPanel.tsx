@@ -46,6 +46,7 @@ const emptyLayerForm = {
   threshold: '',
 };
 
+// @codescene(disable:"Overall Code Complexity")
 export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSelectLayer, notify }) => {
   const activeLayer = doc.layers.find((layer) => layer.id === doc.activeLayerId) ?? null;
 
