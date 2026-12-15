@@ -53,6 +53,43 @@ const fitToWinterDomain = (map: OLMap): void => {
   });
 };
 
+// skipcq: JS-D1001
+const hasPositiveSize = (map: OLMap): boolean => {
+  const size = map.getSize();
+  if (!size) return false;
+  return !(size[0] <= 0 || size[1] <= 0);
+};
+
+// skipcq: JS-D1001
+const mountWinterMap = (target: HTMLDivElement, onReady: (map: OLMap | null) => void): (() => void) => {
+  const map = new OLMap({
+    target,
+    layers: [],
+    view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
+    controls: [],
+  });
+  onReady(map);
+  let cancelled = false;
+  let fitted = false;
+  // skipcq: JS-D1001
+  const fitWhenSized = (): void => {
+    map.updateSize();
+    if (fitted || !hasPositiveSize(map)) return;
+    fitted = true;
+    fitToWinterDomain(map);
+  };
+  addBasemap(map, () => cancelled).catch((error) => console.warn('Winter basemap unavailable', error));
+  fitWhenSized();
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitWhenSized);
+  observer?.observe(target);
+  return () => {
+    cancelled = true;
+    observer?.disconnect();
+    map.setTarget();
+    onReady(null);
+  };
+};
+
 export interface WinterMapProps {
   doc: WinterForecastDoc;
   activeWindowId: string | null;
@@ -78,37 +115,11 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
-    const map = new OLMap({
-      target: targetRef.current,
-      layers: [],
-      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
-      controls: [],
+    return mountWinterMap(targetRef.current, (map) => {
+      mapRef.current = map;
+      setReadyMap(map);
+      onMapReadyRef.current?.(map);
     });
-    mapRef.current = map;
-    setReadyMap(map);
-    onMapReadyRef.current?.(map);
-    let cancelled = false;
-    let fitted = false;
-    // skipcq: JS-D1001
-    const fitWhenSized = (): void => {
-      map.updateSize();
-      const size = map.getSize();
-      if (fitted || !size || size[0] <= 0 || size[1] <= 0) return;
-      fitted = true;
-      fitToWinterDomain(map);
-    };
-    addBasemap(map, () => cancelled).catch((error) => console.warn('Winter basemap unavailable', error));
-    fitWhenSized();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitWhenSized);
-    observer?.observe(targetRef.current);
-    return () => {
-      cancelled = true;
-      observer?.disconnect();
-      map.setTarget();
-      mapRef.current = null;
-      setReadyMap(null);
-      onMapReadyRef.current?.(null);
-    };
   }, []);
 
   return (

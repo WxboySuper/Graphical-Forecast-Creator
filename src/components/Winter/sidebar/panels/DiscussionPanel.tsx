@@ -15,6 +15,29 @@ export interface DiscussionPanelProps {
   onChange: (html: string) => void;
 }
 
+const syncEditor = (editor: HTMLDivElement, onChange: (html: string) => void): void => {
+  if ((editor.textContent ?? '').trim() === '' && editor.innerHTML !== '') {
+    editor.innerHTML = '';
+  }
+  const sanitized = sanitizeDiscussionHtml(editor.innerHTML);
+  if (sanitized !== editor.innerHTML) editor.innerHTML = sanitized;
+  onChange(sanitized);
+};
+
+const runEditorCommand = (editor: HTMLDivElement | null, command: string, value?: string): void => {
+  if (!editor) return;
+  editor.focus();
+  try {
+    if (command === 'formatBlock') {
+      document.execCommand('formatBlock', false, value ?? 'p');
+    } else {
+      document.execCommand(command, false);
+    }
+  } catch {
+    // Formatting commands are best-effort in older browsers.
+  }
+};
+
 export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, resetKey, onChange }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const latestOnChange = useRef(onChange);
@@ -31,25 +54,11 @@ export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, re
 
   const sync = (): void => {
     const editor = editorRef.current;
-    if (!editor) return;
-    if ((editor.textContent ?? '').trim() === '' && editor.innerHTML !== '') {
-      editor.innerHTML = '';
-    }
-    const sanitized = sanitizeDiscussionHtml(editor.innerHTML);
-    if (sanitized !== editor.innerHTML) editor.innerHTML = sanitized;
-    latestOnChange.current(sanitized);
+    if (editor) syncEditor(editor, latestOnChange.current);
   };
 
   const runCommand = (command: string, value?: string): void => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    editor.focus();
-    try {
-      if (command === 'formatBlock') document.execCommand('formatBlock', false, value ?? 'p');
-      else document.execCommand(command, false);
-    } catch {
-      // Formatting commands are best-effort in older browsers.
-    }
+    runEditorCommand(editorRef.current, command, value);
     sync();
   };
 
