@@ -4,6 +4,7 @@ import PremiumUpgradeSurveyPrompt from './PremiumUpgradeSurveyPrompt';
 import { setTelemetryConsent } from '../../lib/telemetry';
 import { PREMIUM_UPGRADE_SURVEY_CATEGORY } from '../../config/feedback';
 import {
+  PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY,
   getPremiumUpgradeSurveyStatus,
   setPremiumUpgradeSurveyStatus,
   startPremiumUpgradeSurveyGrace,
@@ -30,6 +31,7 @@ const globals = globalThis as typeof globalThis & { __GFC_FEEDBACK_API_URL__?: s
 
 const premiumUser = { uid: 'user-premium', getIdToken: async () => 'token' };
 const signedInPremium = { status: 'signed_in', user: premiumUser };
+const freeEntitlement = { premiumActive: false, entitlementStatus: 'free', effectiveSource: 'none' };
 
 const renderPrompt = (blocked = false) =>
   render(
@@ -42,6 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
+  window.history.replaceState({}, '', '/');
   setTelemetryConsent('denied');
   globals.__GFC_FEEDBACK_API_URL__ = 'https://feedback.example';
   mockUseAuth.mockReturnValue(signedInPremium);
@@ -268,5 +271,62 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     );
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(getPremiumUpgradeSurveyStatus('user-premium-b')).toBe('pending');
+  });
+
+  test('shows for a signed-in free user when the preview override is set', async () => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/why'd you upgrade/i)).toBeInTheDocument();
+  });
+
+  test('shows again after dismissal when the preview override is set', async () => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
+    setPremiumUpgradeSurveyStatus('user-premium', 'dismissed');
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['a signed-out user with the preview key set to 1', { previewValue: '1', signedOut: true, blocked: false }],
+    ['the preview key set to 0', { previewValue: '0', signedOut: false, blocked: false }],
+    ['a blocking modal open with the preview key set to 1', { previewValue: '1', signedOut: false, blocked: true }],
+  ])('does not show for %s', async (_label, setup) => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, setup.previewValue);
+    if (setup.signedOut) {
+      mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
+    }
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt(setup.blocked);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('tags preview submissions from a free user so they can be excluded from results', async () => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    const [, submission] = mockSubmit.mock.calls[0];
+    expect(submission.category).toBe(PREMIUM_UPGRADE_SURVEY_CATEGORY);
+    expect(submission.message).toBe('I wanted cloud saves for my forecasts. [Premium survey preview]');
+  });
+
+  test('preview URL parameter stores the override and is stripped from the URL', async () => {
+    window.history.replaceState({}, '', '/?premiumSurveyPreview=1&keep=me');
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(localStorage.getItem('gfc.premiumSurvey.preview')).toBe('1');
+    expect(new URLSearchParams(window.location.search).has('premiumSurveyPreview')).toBe(false);
+    expect(new URLSearchParams(window.location.search).get('keep')).toBe('me');
   });
 });
