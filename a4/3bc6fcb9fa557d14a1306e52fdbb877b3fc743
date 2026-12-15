@@ -1,0 +1,21 @@
+cloudflare/beta-worker-observability.mjs
+  s_d8eef4801ad6a5::t_3b1aa109f77604 114-118
+  s_d8eef4801ad6a5::t_1067191e18780c 140
+  s_d8eef4801ad6a5::t_e2aeac40a55835 119-124,130-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a43bc6fcb9fa557d14a1306e52fdbb877b3fc743",
+  "prompts": {},
+  "sessions": {
+    "s_d8eef4801ad6a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d23838ffem006OntaZDpgTE",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
