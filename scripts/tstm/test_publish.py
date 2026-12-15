@@ -48,12 +48,11 @@ def runner_returning(result: dict | None = None, *, returncode: int = 0, stdout:
 class FakeStore:
     """Records every R2 call. It deliberately has no delete method: publishing must never delete.
 
-    `stored` maps a key to (run, period), (run, period, effective_end), or
-    (run, period, effective_end, cycle_date). A bare run string, or a tuple with no
-    effective end, means a correct full-period object whose window end is the expected
-    convective end for that run. Pass an explicit wrong effective_end to model the
-    pre-fix stored Day 1 object, or (run, period, None, None) for a legacy object with
-    no recorded window metadata.
+    `stored` maps a key to (run, period) or (run, period, effective_end). A bare run
+    string, or a tuple with no effective end, means a correct full-period object whose
+    window end is the expected convective end for that run. Pass an explicit wrong
+    effective_end to model the pre-fix stored Day 1 object, or (run, period, None) for
+    a legacy object with no recorded window end.
     """
 
     def __init__(self, stored: dict | None = None, prefix_keys: list[str] | None = None):
@@ -71,8 +70,7 @@ class FakeStore:
         run, period = value[0], value[1] if len(value) > 1 else "full"
         day = 1 if "day1" in key else 2
         effective_end = value[2] if len(value) > 2 else publish.expected_effective_end(day, run)
-        cycle_date = value[3] if len(value) > 3 else publish.cycle_date_for_run(run)
-        return run, period, effective_end, cycle_date
+        return run, period, effective_end
 
     def stored_state(self, key):
         return self.stored.get(key)
@@ -82,9 +80,9 @@ class FakeStore:
         keys = self.prefix_keys if self.prefix_keys is not None else list(self.stored)
         return keys[:limit]
 
-    def put_json(self, key, body, run, period, effective_end=None, cycle_date=None):
-        self.puts.append((key, body, run, period, effective_end, cycle_date))
-        self.stored[key] = (run, period, effective_end, cycle_date)
+    def put_json(self, key, body, metadata):
+        self.puts.append((key, body, metadata))
+        self.stored[key] = (metadata["run"], metadata["period"], metadata.get("effectiveend"))
 
 
 class CandidateRunTests(unittest.TestCase):
@@ -171,10 +169,10 @@ class PublishTests(unittest.TestCase):
 
         self.assertEqual(outcome, "written")
         self.assertEqual(len(store.puts), 1)
-        key, body, run, period, effective_end, cycle_date = store.puts[0]
+        key, body, metadata = store.puts[0]
+        run = "2026-06-15T12:00:00Z"
         self.assertEqual(key, KEY1)
-        self.assertEqual((run, period), ("2026-06-15T12:00:00Z", "full"))
-        self.assertEqual((effective_end, cycle_date), ("2026-06-16T12:00:00Z", "2026-06-15"))
+        self.assertEqual(metadata, {"run": run, "period": "full", "effectiveend": "2026-06-16T12:00:00Z"})
         obj = json.loads(body)
         self.assertEqual(obj["run"], run)
         self.assertEqual(obj["day"], 1)
@@ -214,38 +212,52 @@ class PublishTests(unittest.TestCase):
 
     def test_same_run_with_a_wrong_stored_window_is_rewritten(self):
         # The pre-fix stored Day 1 object: run 00Z with a window ending a day too late.
-        store = FakeStore({KEY1: ("2026-06-15T00:00:00Z", "full", "2026-06-16T12:00:00Z", None)})
+        store = FakeStore({KEY1: ("2026-06-15T00:00:00Z", "full", "2026-06-16T12:00:00Z")})
         outcome = publish.publish_day(
             publish.Candidate(1, "2026-06-15T00:00:00Z"), now=NOW, store=store,
             runner=runner_returning(complete_result("2026-06-15T00:00:00Z", effective_end="2026-06-15T12:00:00Z")),
         )
         self.assertEqual(outcome, "written")
-        self.assertEqual(store.puts[0][4:], ("2026-06-15T12:00:00Z", "2026-06-14"))
+        self.assertEqual(store.puts[0][2], {"run": "2026-06-15T00:00:00Z", "period": "full", "effectiveend": "2026-06-15T12:00:00Z"})
+
+    def test_same_run_with_a_newer_window_replaces_the_stored_one_at_noon(self):
+        # Stored at the 09Z publish from the 06Z source run, valid to Jun 15 12Z. At the
+        # 14Z publish the 12Z run has not posted, so the generator reuses the same 06Z
+        # source run for the next Day 1 window ending Jun 16 12Z. The source run is
+        # unchanged, but the window has rolled over past noon and must replace the
+        # stored object instead of leaving guidance that has already ended.
+        store = FakeStore({KEY1: ("2026-06-15T06:00:00Z", "full", "2026-06-15T12:00:00Z")})
+        outcome = publish.publish_day(
+            publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+            runner=runner_returning(complete_result("2026-06-15T06:00:00Z", effective_end="2026-06-16T12:00:00Z")),
+        )
+        self.assertEqual(outcome, "written")
+        self.assertEqual(store.puts[0][2], {"run": "2026-06-15T06:00:00Z", "period": "full", "effectiveend": "2026-06-16T12:00:00Z"})
 
     def test_same_run_with_a_correct_stored_window_is_not_rewritten(self):
-        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "full", "2026-06-16T12:00:00Z", "2026-06-15")})
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "full", "2026-06-16T12:00:00Z")})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "unchanged")
         self.assertEqual(store.puts, [])
 
     def test_a_legacy_object_without_recorded_window_is_rewritten_for_the_same_run(self):
-        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "full", None, None)})
+        store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "full", None)})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "written")
-        self.assertEqual(store.puts[0][4:], ("2026-06-16T12:00:00Z", "2026-06-15"))
+        self.assertEqual(store.puts[0][2]["effectiveend"], "2026-06-16T12:00:00Z")
 
     def test_an_older_candidate_replaces_a_provably_wrong_newer_stored_window(self):
         # Stored 06Z object carries the pre-fix window (ends Jun 16 instead of Jun 15 12Z).
-        store = FakeStore({KEY1: ("2026-06-15T06:00:00Z", "full", "2026-06-16T12:00:00Z", None)})
+        store = FakeStore({KEY1: ("2026-06-15T06:00:00Z", "full", "2026-06-16T12:00:00Z")})
         outcome = publish.publish_day(
             publish.Candidate(1, "2026-06-15T00:00:00Z"), now=NOW, store=store,
             runner=runner_returning(complete_result("2026-06-15T00:00:00Z", effective_end="2026-06-15T12:00:00Z")),
         )
         self.assertEqual(outcome, "written")
-        self.assertEqual(store.puts[0][2], "2026-06-15T00:00:00Z")
+        self.assertEqual(store.puts[0][2]["run"], "2026-06-15T00:00:00Z")
 
     def test_an_older_candidate_never_replaces_a_correct_newer_stored_window(self):
-        store = FakeStore({KEY1: ("2026-06-15T06:00:00Z", "full", "2026-06-15T12:00:00Z", "2026-06-14")})
+        store = FakeStore({KEY1: ("2026-06-15T06:00:00Z", "full", "2026-06-15T12:00:00Z")})
         outcome = publish.publish_day(
             publish.Candidate(1, "2026-06-15T00:00:00Z"), now=NOW, store=store,
             runner=runner_returning(complete_result("2026-06-15T00:00:00Z", effective_end="2026-06-15T12:00:00Z")),
@@ -273,7 +285,7 @@ class PublishTests(unittest.TestCase):
         store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", "4hr")})
         outcome = publish.publish_day(publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store, runner=runner_returning(complete_result()))
         self.assertEqual(outcome, "written")
-        self.assertEqual(store.puts[0][3], "full")
+        self.assertEqual(store.puts[0][2]["period"], "full")
 
     def test_a_legacy_object_without_a_period_is_upgraded_to_full_for_the_same_run(self):
         store = FakeStore({KEY1: ("2026-06-15T12:00:00Z", None)})
@@ -445,12 +457,12 @@ class R2StoreTests(unittest.TestCase):
 
     def test_stored_state_reports_the_run_and_period(self):
         store = publish.R2Store(self.FakeClient(), "bucket")
-        self.assertEqual(store.stored_state(KEY1), ("2026-06-15T12:00:00Z", "full", None, None))
+        self.assertEqual(store.stored_state(KEY1), ("2026-06-15T12:00:00Z", "full", None))
 
-    def test_stored_state_reports_the_recorded_window_end_and_anchor(self):
-        client = self.FakeClient(metadata={"run": "2026-06-15T00:00:00Z", "period": "full", "effectiveend": "2026-06-15T12:00:00Z", "cycle": "2026-06-14"})
+    def test_stored_state_reports_the_recorded_window_end(self):
+        client = self.FakeClient(metadata={"run": "2026-06-15T00:00:00Z", "period": "full", "effectiveend": "2026-06-15T12:00:00Z"})
         store = publish.R2Store(client, "bucket")
-        self.assertEqual(store.stored_state(KEY1), ("2026-06-15T00:00:00Z", "full", "2026-06-15T12:00:00Z", "2026-06-14"))
+        self.assertEqual(store.stored_state(KEY1), ("2026-06-15T00:00:00Z", "full", "2026-06-15T12:00:00Z"))
 
     def test_an_object_without_a_run_is_treated_as_no_state(self):
         store = publish.R2Store(self.FakeClient(metadata={}), "bucket")
@@ -464,8 +476,8 @@ class R2StoreTests(unittest.TestCase):
     def test_put_sends_the_run_and_period_as_metadata_and_never_deletes(self):
         client = self.FakeClient()
         store = publish.R2Store(client, "bucket")
-        store.put_json(KEY1, b"{}", "2026-06-15T12:00:00Z", "4hr", "2026-06-16T12:00:00Z", "2026-06-15")
-        self.assertEqual(client.puts[0]["Metadata"], {"run": "2026-06-15T12:00:00Z", "period": "4hr", "effectiveend": "2026-06-16T12:00:00Z", "cycle": "2026-06-15"})
+        store.put_json(KEY1, b"{}", {"run": "2026-06-15T12:00:00Z", "period": "4hr", "effectiveend": "2026-06-16T12:00:00Z"})
+        self.assertEqual(client.puts[0]["Metadata"], {"run": "2026-06-15T12:00:00Z", "period": "4hr", "effectiveend": "2026-06-16T12:00:00Z"})
         self.assertEqual(client.puts[0]["ContentType"], "application/json")
         self.assertFalse(hasattr(store, "delete_object"))
 

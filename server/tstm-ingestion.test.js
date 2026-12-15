@@ -241,44 +241,26 @@ describe('tstm-ingestion', () => {
       assert.equal(cycleDateForRun('2026-06-15T11:59:59Z'), '2026-06-14');
     });
 
-    it('sends the previous date as cycleDate for a 00Z Day 1 run', async () => {
+    it('sends the previous date as cycleDate for 00Z and 06Z Day 1 runs', async () => {
       const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
-      const payloads = [];
-      const runGenerator = async (payload) => {
-        payloads.push(payload);
-        return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
-      };
+      const cases = [
+        ['2026-06-15T05:00:00Z', '2026-06-15T00:00:00Z'],
+        ['2026-06-15T09:00:00Z', '2026-06-15T06:00:00Z'],
+      ];
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T05:00:00Z').getTime(),
-      });
+      for (const [now, day1Run] of cases) {
+        const payloads = [];
+        const runGenerator = async (payload) => {
+          payloads.push(payload);
+          return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
+        };
 
-      const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
-      assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: '2026-06-15T00:00:00Z' });
-      assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
-    });
+        await runIngestionCycle({ env, target: 'beta', runGenerator, now: new Date(now).getTime() });
 
-    it('sends the previous date as cycleDate for a 06Z Day 1 run', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
-      const payloads = [];
-      const runGenerator = async (payload) => {
-        payloads.push(payload);
-        return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
-      };
-
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T09:00:00Z').getTime(),
-      });
-
-      const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
-      assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: '2026-06-15T06:00:00Z' });
-      assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
+        const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
+        assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: day1Run });
+        assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
+      }
     });
 
     it('passes full run timestamp as cycleRun to generator', async () => {
