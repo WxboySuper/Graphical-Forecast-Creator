@@ -3,13 +3,14 @@ import { fileURLToPath } from 'node:url';
 
 /** Resolves a flat stable tag prefix to the highest matching padded SemVer tag. */
 export function resolveStableWorkerTag(prefix, tags) {
-  let pattern;
   const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (/^v[0-9]+$/.test(prefix)) {
-    pattern = new RegExp(`^${escapedPrefix}\\.[0-9]+\\.[0-9]+$`);
-  } else if (/^v[0-9]+\.[0-9]+$/.test(prefix)) {
-    pattern = new RegExp(`^${escapedPrefix}\\.[0-9]+$`);
-  } else {
+  const pattern = /^v[0-9]+$/.test(prefix)
+    ? new RegExp(`^${escapedPrefix}\\.[0-9]+\\.[0-9]+$`)
+    : /^v[0-9]+\.[0-9]+$/.test(prefix)
+      ? new RegExp(`^${escapedPrefix}\\.[0-9]+$`)
+      : null;
+
+  if (!pattern) {
     throw new Error(`Unsupported stable tag prefix: ${prefix}`);
   }
 
