@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -30,6 +30,10 @@ export interface PremiumUpgradeSurveyController {
   sending: boolean;
   error: string | null;
   handleOpenChange: (next: boolean) => void;
+  /** Records a permanent dismissal ("Don't ask again") and closes the survey. */
+  handleDismiss: () => void;
+  /** Closes the survey for now without recording a dismissal, so it can be offered again later. */
+  handleDefer: () => void;
   submit: () => void;
 }
 
@@ -67,8 +71,11 @@ export function usePremiumUpgradeSurvey({
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
+  const sendingUserRef = useRef<string | null>(null);
 
   useEffect(() => {
+    sendingUserRef.current = null;
     setResolved(false);
     setOpen(false);
     setMessage('');
@@ -114,16 +121,21 @@ export function usePremiumUpgradeSurvey({
     sending,
     error,
     handleOpenChange: (next: boolean) => {
-      if (!next) {
-        if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
-        setResolved(true);
-        setOpen(false);
-        return;
-      }
-      setOpen(true);
+      // Uncontrolled closes (X button, Escape, overlay click) defer like Not now; only Don't ask again dismisses.
+      setOpen(next);
+    },
+    handleDismiss: () => {
+      if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
+      setResolved(true);
+      setOpen(false);
+    },
+    handleDefer: () => {
+      setOpen(false);
     },
     submit: () => {
       if (!canSubmit || !user || !userId) return;
+      if (sendingUserRef.current) return;
+      sendingUserRef.current = userId;
       setSending(true);
       setError(null);
       submitFeedback(user, {
@@ -145,6 +157,7 @@ export function usePremiumUpgradeSurvey({
           );
         })
         .finally(() => {
+          if (sendingUserRef.current === userId) sendingUserRef.current = null;
           setSending(false);
         });
     },
