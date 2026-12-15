@@ -22,10 +22,10 @@ export function usePremiumUpgradeSurveyGrace(
   const tracked = useRef<{ userId?: string; premium?: boolean }>({});
   const checkoutGraceApplied = useRef<string | null>(null);
 
-  // skipcq: JS-D1001
-  const bumpGraceRevision = () => {
+  /** Bumps grace revision so survey eligibility re-reads session grace. */
+  function bumpGraceRevision() {
     setGraceEpoch((value) => value + 1);
-  };
+  }
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;
