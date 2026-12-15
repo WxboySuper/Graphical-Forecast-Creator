@@ -19,11 +19,11 @@ export const usePremiumSurveyBlocked = ({
   const [telemetryConsent, setTelemetryConsent] = useState(() => getTelemetryConsent());
 
   useEffect(() => {
-    /** Re-read storage after cross-tab or same-tab consent updates. */
+    // skipcq: JS-D1001
     const sync = () => setTelemetryConsent(getTelemetryConsent());
     window.addEventListener('storage', sync);
     window.addEventListener(TELEMETRY_CONSENT_EVENT, sync);
-  // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener(TELEMETRY_CONSENT_EVENT, sync);

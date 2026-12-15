@@ -13,15 +13,32 @@ const hasLength = (value, min, max) => value.length >= min && value.length <= ma
 const SAFE_PAGE = /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/]*$/;
 // skipcq: JS-D1001
 const cleanPage = (value) => clean(value.split(/[?#]/, 1)[0]);
+// skipcq: JS-D1001
+const validateCategoryField = (value) => isFeedbackCategory(value);
+// skipcq: JS-D1001
+const validateMessageField = (value) => isText(value) && hasLength(clean(value), 10, 4000);
+// skipcq: JS-D1001
+const validatePageField = (value) => isText(value) && hasLength(cleanPage(value), 1, 200) && SAFE_PAGE.test(cleanPage(value));
+// skipcq: JS-D1001
+const validateAppVersionField = (value) => isText(value) && hasLength(clean(value), 1, 40);
+// skipcq: JS-D1001
+const validateBuildTargetField = (value) => typeof value === 'string' && TARGETS.has(value);
+// skipcq: JS-D1001
+const validateContactOkField = (value) => typeof value === 'boolean';
+// skipcq: JS-D1001
+const validateViewportField = (value) => value === undefined || value === null || (isText(value) && clean(value).length <= 20);
+// skipcq: JS-D1001
+const validatePlanField = (value) => value === undefined || value === null || (typeof value === 'string' && PLANS.has(value));
+
 const fields = {
-  category: (value) => isFeedbackCategory(value),
-  message: (value) => isText(value) && hasLength(clean(value), 10, 4000),
-  page: (value) => isText(value) && hasLength(cleanPage(value), 1, 200) && SAFE_PAGE.test(cleanPage(value)),
-  appVersion: (value) => isText(value) && hasLength(clean(value), 1, 40),
-  buildTarget: (value) => typeof value === 'string' && TARGETS.has(value),
-  contactOk: (value) => typeof value === 'boolean',
-  viewport: (value) => value === undefined || value === null || (isText(value) && clean(value).length <= 20),
-  plan: (value) => value === undefined || value === null || (typeof value === 'string' && PLANS.has(value)),
+  category: validateCategoryField,
+  message: validateMessageField,
+  page: validatePageField,
+  appVersion: validateAppVersionField,
+  buildTarget: validateBuildTargetField,
+  contactOk: validateContactOkField,
+  viewport: validateViewportField,
+  plan: validatePlanField,
 };
 const allowedFields = new Set(Object.keys(fields));
 

@@ -8,8 +8,7 @@ export const FEEDBACK_CATEGORY_ORDER = [
   'premium-upgrade-survey',
 ];
 
-/** Allowed feedback categories stored in D1 and listed in the admin inbox. */
-export const FEEDBACK_CATEGORIES = new Set(FEEDBACK_CATEGORY_ORDER);
+const FEEDBACK_CATEGORIES = new Set(FEEDBACK_CATEGORY_ORDER);
 
 /** Returns true when the value is a supported feedback category string. */
 export const isFeedbackCategory = (value) => typeof value === 'string' && FEEDBACK_CATEGORIES.has(value);

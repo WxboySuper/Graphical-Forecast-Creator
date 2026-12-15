@@ -90,10 +90,10 @@ export function usePremiumUpgradeSurvey({
   const hasAuth = Boolean(user && userId && signedIn);
   const canSubmit = hasAuth && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
 
-  if (!eligible && !open) return null;
+  if (!eligible) return null;
 
   return {
-    open,
+    open: eligible && open,
     message,
     setMessage,
     canSubmit,

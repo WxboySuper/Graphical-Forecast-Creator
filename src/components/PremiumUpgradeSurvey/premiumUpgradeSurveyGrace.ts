@@ -20,6 +20,11 @@ export function usePremiumUpgradeSurveyGrace(
   const location = useLocation();
   const [graceEpoch, setGraceEpoch] = useState(0);
   const tracked = useRef<{ userId?: string; premium?: boolean }>({});
+  const checkoutGraceApplied = useRef<string | undefined>(undefined);
+
+  const bumpGraceRevision = () => {
+    setGraceEpoch((value) => value + 1);
+  };
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;
@@ -31,7 +36,7 @@ export function usePremiumUpgradeSurveyGrace(
     tracked.current.premium = premiumActive;
     if (wasPremium === false && premiumActive) {
       startPremiumUpgradeSurveyGrace(userId, Date.now() + PREMIUM_UPGRADE_SURVEY_GRACE_MS);
-      setGraceEpoch((value) => value + 1);
+      bumpGraceRevision();
     }
   }, [entitlementLoading, premiumActive, userId]);
 
@@ -39,9 +44,15 @@ export function usePremiumUpgradeSurveyGrace(
     if (!userId || !paidPremium) return;
     const checkout = new URLSearchParams(location.search).get('checkout');
     if (checkout !== 'success') return;
+    if (checkoutGraceApplied.current === userId) return;
+    checkoutGraceApplied.current = userId;
     startPremiumUpgradeSurveyGrace(userId, Date.now() + PREMIUM_UPGRADE_SURVEY_GRACE_MS);
-    setGraceEpoch((value) => value + 1);
+    bumpGraceRevision();
   }, [location.search, paidPremium, userId]);
+
+  useEffect(() => {
+    checkoutGraceApplied.current = undefined;
+  }, [userId]);
 
   useEffect(() => {
     const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
@@ -51,7 +62,10 @@ export function usePremiumUpgradeSurveyGrace(
       clearPremiumUpgradeSurveyGrace(userId);
       return undefined;
     }
-    const timer = window.setTimeout(() => setGraceEpoch((value) => value + 1), delay);
+    const timer = window.setTimeout(() => {
+      clearPremiumUpgradeSurveyGrace(userId);
+      bumpGraceRevision();
+    }, delay);
     // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => window.clearTimeout(timer);
   }, [userId, graceEpoch]);

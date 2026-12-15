@@ -42,6 +42,7 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!canSubmit || sending) return;
           onSubmit();
         }}
       >

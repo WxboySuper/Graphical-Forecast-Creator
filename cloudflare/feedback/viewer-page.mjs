@@ -46,7 +46,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,420px) 
 .row .time{margin-left:auto;white-space:nowrap}
 .row .preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .badge{display:inline-block;padding:0 7px;border-radius:999px;border:1px solid currentColor;font-size:11px;font-weight:600;line-height:18px;text-transform:capitalize}
-.badge.bug{color:var(--bug)}.badge.idea{color:var(--idea)}.badge.praise{color:var(--praise)}.badge.question{color:var(--question)}.badge.other{color:var(--other)}
+.badge.bug{color:var(--bug)}.badge.idea{color:var(--idea)}.badge.praise{color:var(--praise)}.badge.question{color:var(--question)}.badge.other{color:var(--other)}.badge.premium-upgrade-survey{color:var(--accent)}
 .badge.beta{color:var(--question)}.badge.production{color:var(--accent)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}.dot.new{background:var(--accent)}.dot.read{background:var(--question)}.dot.handled{background:var(--praise)}
 #detail{overflow:auto;padding:20px 28px}

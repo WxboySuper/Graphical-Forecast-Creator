@@ -151,6 +151,82 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('starts grace and suppresses survey when premium activates mid-session', async () => {
+    jest.useFakeTimers();
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: false,
+      entitlementStatus: 'free',
+      effectiveSource: 'none',
+    });
+    const view = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: true,
+      entitlementStatus: 'premium',
+      effectiveSource: 'stripe',
+    });
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    jest.useRealTimers();
+  });
+
+  test('unmounts the dialog immediately when survey becomes ineligible', async () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not submit on Enter when the answer is too short', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const answer = screen.getByLabelText(/your answer/i);
+    fireEvent.change(answer, { target: { value: 'short' } });
+    const form = answer.form;
+    expect(form).toBeTruthy();
+    fireEvent.submit(form as HTMLFormElement);
+    expect(mockSubmit).not.toHaveBeenCalled();
+  });
+
+  test('does not show when localStorage cannot persist survey status', async () => {
+    const setItem = Storage.prototype.setItem;
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function mockSetItem(this: Storage, key: string, value: string) {
+      if (key.startsWith('gfc-premium-upgrade-survey:')) {
+        throw new Error('storage blocked');
+      }
+      return setItem.call(this, key, value);
+    });
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    jest.restoreAllMocks();
+  });
+
   test('respects an existing dismissed status in storage', async () => {
     setPremiumUpgradeSurveyStatus('user-premium', 'dismissed');
     renderPrompt();

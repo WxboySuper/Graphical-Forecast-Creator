@@ -8,6 +8,7 @@ const migrationUrl = (name) => new URL(`./feedback/migrations/${name}`, import.m
 const applyMigrationsThrough = async (sqlite, lastFile) => {
   const files = [
     '0001_feedback.sql',
+    '0002_admin_feedback_indexes.sql',
     '0003_feedback_inbox_status.sql',
     '0004_feedback_discord_thread.sql',
     '0005_premium_upgrade_survey_category.sql',

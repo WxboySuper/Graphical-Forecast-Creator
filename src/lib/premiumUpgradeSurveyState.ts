@@ -11,14 +11,26 @@ const GRACE_PREFIX = 'gfc-premium-upgrade-survey-grace:';
 
 export const PREMIUM_UPGRADE_SURVEY_GRACE_MS = 5 * 60 * 1000;
 
+/** True when dismiss/submit state can be stored for this browser session. */
+export const canPersistPremiumUpgradeSurveyStatus = (): boolean => {
+  try {
+    const probe = `${STATUS_PREFIX}__probe__`;
+    localStorage.setItem(probe, '1');
+    localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Returns whether this account has already dismissed or submitted the survey. */
 export const getPremiumUpgradeSurveyStatus = (userId: string | undefined): PremiumUpgradeSurveyStatus | null => {
-  if (!userId) return null;
+  if (!userId || !canPersistPremiumUpgradeSurveyStatus()) return null;
   try {
     const stored = localStorage.getItem(`${STATUS_PREFIX}${userId}`);
     if (stored === 'dismissed' || stored === 'submitted') return stored;
   } catch {
-    /* storage unavailable */
+    return null;
   }
   return 'pending';
 };
