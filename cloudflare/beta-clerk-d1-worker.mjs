@@ -1043,11 +1043,15 @@ async function refundDeletedAccountInvoice(env, invoice, customerId, accountIds)
   if (!paymentIntentId) throw new Error('Deleted-account invoice payment intent is not available yet.');
   await createDeletedAccountRefund(env, paymentIntentId,
     `account-deletion-invoice-refund:${stripeObjectId(invoice.id) || paymentIntentId}`);
-  if (customerId) {
-    await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
-      .bind(customerId, new Date().toISOString()).run();
-    await recordDeletedBillingTombstone(env.DB, customerId, accountIds);
-  }
+  await queueDeletedBillingCustomer(env.DB, customerId, accountIds);
+}
+
+/** Queues a deleted Stripe customer and preserves the account tombstone used by late billing events. */
+async function queueDeletedBillingCustomer(db, customerId, accountIds) {
+  if (!customerId) return;
+  await db.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
+    .bind(customerId, new Date().toISOString()).run();
+  await recordDeletedBillingTombstone(db, customerId, accountIds);
 }
 
 /** Treat Stripe's fully-refunded response as success when the same payment arrives on another event path. */
@@ -1110,8 +1114,8 @@ const isStripeSubscriptionEvent = (event, isCheckout) =>
 async function processStripeSubscriptionEvent(event, object, env) {
   const isCheckout = isCheckoutSubscriptionEvent(event, object);
   if (!isStripeSubscriptionEvent(event, isCheckout)) return null;
-  const subscription = await readStripeSubscription(event, object, env, isCheckout);
-  const identity = await resolveStripeOwner(env.DB, subscription.metadata || object.metadata || {}, object, subscription);
+  const { subscription, lookupError } = await readStripeSubscriptionForEvent(event, object, env, isCheckout);
+  const identity = await resolveStripeOwner(env.DB, subscription?.metadata || object.metadata || {}, object, subscription);
   if (isCheckout) {
     const deletedAccount = await findDeletedCheckoutAccount(object, subscription, identity, env);
     if (deletedAccount) {
@@ -1119,11 +1123,22 @@ async function processStripeSubscriptionEvent(event, object, env) {
       return null;
     }
   }
+  if (lookupError) throw lookupError;
   if (identity.owner) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
     return null;
   }
   return handleStripeOwnerNotFound(identity, env);
+}
+
+/** Keeps missing-subscription Checkouts retryable unless deletion evidence makes cleanup possible. */
+async function readStripeSubscriptionForEvent(event, object, env, isCheckout) {
+  try {
+    return { subscription: await readStripeSubscription(event, object, env, isCheckout), lookupError: null };
+  } catch (error) {
+    if (isCheckout && error?.code === 'resource_missing') return { subscription: null, lookupError: error };
+    throw error;
+  }
 }
 
 /** Returns deletion evidence for a Checkout's exact customer and account identifiers, or null. */
@@ -1143,12 +1158,20 @@ async function cleanupDeletedCheckoutSession(session, subscription, account, env
     const paymentIntentId = await resolveCheckoutPaymentIntentId(env, session, subscription);
     if (!paymentIntentId) throw new Error('Deleted-account Checkout payment intent is not available yet.');
     await createDeletedAccountRefund(env, paymentIntentId,
-      `account-deletion-checkout-refund:${stripeObjectId(session.id)}`);
+      `account-deletion-checkout-refund:${stripeObjectId(session.id) || paymentIntentId}`);
   }
-  if (account.customerId) {
-    await env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
-      .bind(account.customerId, new Date().toISOString()).run();
-    await recordDeletedBillingTombstone(env.DB, account.customerId, account);
+  await cancelDeletedCheckoutSubscription(env, session, subscription);
+  await queueDeletedBillingCustomer(env.DB, account.customerId, account);
+}
+
+/** Immediately ends the subscription while customer deletion waits for the scheduled cleanup. */
+async function cancelDeletedCheckoutSubscription(env, session, subscription) {
+  const subscriptionId = stripeObjectId(session.subscription) || stripeObjectId(subscription?.id);
+  if (!subscriptionId || ['canceled', 'incomplete_expired'].includes(subscription?.status)) return;
+  try {
+    await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, { method: 'DELETE' });
+  } catch (error) {
+    if (error?.code !== 'resource_missing') throw error;
   }
 }
 
