@@ -651,7 +651,7 @@ test('Access viewer summary, list, get, patch, delete, 404s, and CSRF checks', a
     total: 2,
     byStatus: { new: 1, read: 1, handled: 0 },
     byTarget: { beta: 1, production: 1 },
-    byCategory: { bug: 1, idea: 1, praise: 0, question: 0, other: 0 },
+    byCategory: { bug: 1, idea: 1, praise: 0, question: 0, other: 0, 'premium-upgrade-survey': 0 },
   });
   const listResponse = await viewerRequest(env, ctx, '/admin/api/feedback?limit=1', { auth });
   const list = await listResponse.json();

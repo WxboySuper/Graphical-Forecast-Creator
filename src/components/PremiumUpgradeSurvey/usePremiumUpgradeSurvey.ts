@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
+import type { AuthBackendUser } from '../../auth/AuthBackend';
+import {
+  FEEDBACK_MIN_LENGTH,
+  PREMIUM_UPGRADE_SURVEY_CATEGORY,
+} from '../../config/feedback';
+import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
+import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
+import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
+import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
+
+interface UsePremiumUpgradeSurveyArgs {
+  blocked: boolean;
+  signedIn: boolean;
+  user: AuthBackendUser | null | undefined;
+  userId: string | undefined;
+  paidPremium: boolean;
+  premiumActive: boolean;
+  entitlementLoading: boolean;
+}
+
+export interface PremiumUpgradeSurveyController {
+  open: boolean;
+  message: string;
+  setMessage: (value: string) => void;
+  canSubmit: boolean;
+  sending: boolean;
+  error: string | null;
+  handleOpenChange: (next: boolean) => void;
+  submit: () => void;
+}
+
+/** State and actions for the Premium upgrade survey dialog. */
+export function usePremiumUpgradeSurvey({
+  blocked,
+  signedIn,
+  user,
+  userId,
+  paidPremium,
+  premiumActive,
+  entitlementLoading,
+}: UsePremiumUpgradeSurveyArgs): PremiumUpgradeSurveyController | null {
+  const graceEpoch = usePremiumUpgradeSurveyGrace(
+    userId,
+    premiumActive,
+    paidPremium,
+    entitlementLoading,
+  );
+
+  const location = useLocation();
+  const [resolved, setResolved] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setResolved(false);
+    setOpen(false);
+    setMessage('');
+    setSending(false);
+    setError(null);
+  }, [userId]);
+
+  const eligible = useMemo(
+    () => isPremiumUpgradeSurveyEligible({
+      resolved,
+      blocked,
+      entitlementLoading,
+      signedIn,
+      userId,
+      paidPremium,
+      graceEpoch,
+    }),
+    [blocked, entitlementLoading, graceEpoch, paidPremium, resolved, signedIn, userId],
+  );
+
+  useEffect(() => {
+    if (!eligible) {
+      setOpen(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setOpen(true), 400);
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
+    return () => window.clearTimeout(timer);
+  }, [eligible]);
+
+  const trimmedLength = message.trim().length;
+  const hasAuth = Boolean(user && userId && signedIn);
+  const canSubmit = hasAuth && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
+
+  if (!eligible) return null;
+
+  return {
+    open: eligible && open,
+    message,
+    setMessage,
+    canSubmit,
+    sending,
+    error,
+    handleOpenChange: (next: boolean) => {
+      if (!next) {
+        if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
+        setResolved(true);
+        setOpen(false);
+        return;
+      }
+      setOpen(true);
+    },
+    submit: () => {
+      if (!canSubmit || !user || !userId) return;
+      setSending(true);
+      setError(null);
+      submitFeedback(user, {
+        category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
+        message,
+        contactOk: false,
+        page: location.pathname,
+      })
+        .then(() => {
+          setPremiumUpgradeSurveyStatus(userId, 'submitted');
+          setResolved(true);
+          setOpen(false);
+        })
+        .catch((err: unknown) => {
+          setError(
+            err instanceof FeedbackSubmitError
+              ? err.message
+              : 'Feedback could not be sent right now. Please try again.',
+          );
+        })
+        .finally(() => {
+          setSending(false);
+        });
+    },
+  };
+}
