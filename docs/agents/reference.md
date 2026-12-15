@@ -27,6 +27,7 @@ Facts verified against the code on 2026-11-08 (v2 beta 6). Re-verify with grep b
 | Route | Auth | Source |
 |-------|------|--------|
 | `GET /` | none | health |
+| `GET /api/health` | none | public API health `{ ok: true }` (cacheable 60s) |
 | `GET /api/capabilities/status` | none | capability status (exact shape locked by tests) |
 | `GET /api/billing/config` | none | public billing config |
 | `POST /api/billing/checkout`, `/portal` | Firebase ID token | `billingRoutes.js` |

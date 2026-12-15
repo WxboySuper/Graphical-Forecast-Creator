@@ -1,10 +1,61 @@
 import { redirectAlias } from './site-worker-hosts.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { proxySiteApi } from './site-worker-api.mjs';
+import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 const API_PREFIX = '/api';
 
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
+
+/**
+ * Checks the production app shell and every referenced first-party bundle.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @returns {Promise<Response>} 200 from the shared health contract, or a named 503.
+ */
+const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
+  const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
+  return healthJson(failing.length === 0, failing);
+}, 'app-assets');
+
+/**
+ * Checks the production API through the existing origin proxy.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {URL} requestUrl The parsed health request URL.
+ * @param {object} env The Worker environment holding the API origin configuration.
+ * @returns {Promise<Response>} 200 when the origin answers `{ ok: true }`, otherwise a named 503.
+ */
+const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(request, async () => {
+  try {
+    // Probe with a synthetic credential-free request and no query string, matching the stripped cache key.
+    const probeUrl = new URL(requestUrl);
+    probeUrl.search = '';
+    probeUrl.hash = '';
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
+    const response = await proxySiteApi(probeRequest, probeUrl, env);
+    if (!response.ok) return healthJson(false, ['production.api']);
+    const payload = await response.json().catch(() => null);
+    return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);
+  } catch {
+    return healthJson(false, ['production.api']);
+  }
+}, 'production-api');
+
+/**
+ * Returns a deep health response for the two site Worker checks, or null for regular requests.
+ *
+ * These two paths intentionally take precedence over any origin endpoints at the same paths.
+ * They are the documented public probe endpoints, and the origin `/api/health` exists only
+ * behind the production API probe.
+ */
+const routeHealthCheck = (request, requestUrl, env) => {
+  if (request.method !== 'GET') return null;
+  if (requestUrl.pathname === '/api/app-health') return appAssetsHealth(request, env);
+  if (requestUrl.pathname === '/api/health') return productionApiHealth(request, requestUrl, env);
+  return null;
+};
 
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
@@ -12,6 +63,8 @@ export default {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;
+    const healthResponse = routeHealthCheck(request, requestUrl, env);
+    if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');

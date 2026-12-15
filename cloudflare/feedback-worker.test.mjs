@@ -45,6 +45,7 @@ class FakeD1 {
   rows = [];
   adminAttempts = new Map();
   firstHandlers = [
+    { matches: (sql) => sql === 'SELECT 1', run: () => ({ ok: 1 }) },
     { matches: (sql) => sql === 'SELECT COUNT(*) AS total FROM feedback', run: (db) => ({ total: db.rows.length }) },
     { matches: (sql) => sql.startsWith('SELECT SUM'), run: (db, args) => {
       const [recentSince, dailySince, recentAtSince, dailyAtSince, uid] = args;
@@ -63,6 +64,7 @@ class FakeD1 {
     } },
   ];
   runHandlers = [
+    { matches: (sql) => sql === 'DELETE FROM feedback WHERE 0', run: () => ({ meta: { changes: 0 } }) },
     { matches: (sql) => sql === 'DELETE FROM feedback WHERE id = ?', run: (db, args) => {
       const index = db.rows.findIndex((row) => row.id === args[0]);
       if (index < 0) return { meta: { changes: 0 } };
@@ -191,7 +193,14 @@ before(async () => {
 
 test('health and origin policy', async () => {
   const { env, ctx } = harness();
-  assert.deepStrictEqual(await (await worker.fetch(new Request('https://feedback.gfcweather.com/health'), env, ctx)).json(), { ok: true });
+  const health = await worker.fetch(new Request('https://feedback.gfcweather.com/health'), env, ctx);
+  assert.equal(health.status, 200);
+  assert.deepStrictEqual(await health.json(), { ok: true });
+  const brokenDatabase = await worker.fetch(new Request('https://feedback.gfcweather.com/health'), {
+    ...env, FEEDBACK_DB: { prepare: () => ({ first: () => { throw new Error('database unavailable'); } }) },
+  }, ctx);
+  assert.equal(brokenDatabase.status, 503);
+  assert.deepStrictEqual(await brokenDatabase.json(), { ok: false, failing: ['feedback.d1'] });
   const preflight = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback', { method: 'OPTIONS', headers: { origin: 'https://beta.gfcweather.com' } }), env, ctx);
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://beta.gfcweather.com');

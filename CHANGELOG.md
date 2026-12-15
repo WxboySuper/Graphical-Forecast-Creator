@@ -22,7 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-<!-- Add stable-line changes here. -->
+- **Service health checks:** Public health endpoints now report when the marketing site, app shell, API, feedback service, or telemetry service is unavailable, and name the failing part.
 
 ## v2.3.0
 

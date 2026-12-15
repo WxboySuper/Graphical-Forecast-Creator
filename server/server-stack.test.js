@@ -76,6 +76,14 @@ describe('analytics server stack (express 5)', () => {
     }
   });
 
+  it('serves a small unauthenticated API health response', async () => {
+    const server = await serverReady;
+    const response = await fetch(`http://127.0.0.1:${getServerPort(server)}/api/health`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+  });
+
   it('does not expose the retired POST /collect telemetry endpoint', async () => {
     const server = await serverReady;
     const port = getServerPort(server);
