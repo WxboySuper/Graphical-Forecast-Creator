@@ -2,12 +2,16 @@ import { isFeedbackCategory } from './categories.mjs';
 const TARGETS = new Set(['beta', 'production']);
 const PLANS = new Set(['free', 'premium']);
 const CONTROL_CHARS = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`, 'g');
+// skipcq: JS-D1001 -- shared text normalizer for feedback fields.
 export const clean = (value) => value.replace(CONTROL_CHARS, ' ').replace(/\s+/g, ' ').trim();
 
+// skipcq: JS-D1001
 const isText = (value) => typeof value === 'string';
+// skipcq: JS-D1001
 const hasLength = (value, min, max) => value.length >= min && value.length <= max;
 // Stored pages are router paths only: a leading slash and URL-path characters, so they are never usable as links or markup.
 const SAFE_PAGE = /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/]*$/;
+// skipcq: JS-D1001
 const cleanPage = (value) => clean(value.split(/[?#]/, 1)[0]);
 const fields = {
   category: (value) => isFeedbackCategory(value),
@@ -21,6 +25,7 @@ const fields = {
 };
 const allowedFields = new Set(Object.keys(fields));
 
+/** Validates and normalizes a feedback POST JSON body. */
 export function validate(body) {
   if (!body) return null;
   if (typeof body !== 'object' || Array.isArray(body)) return null;
@@ -35,6 +40,7 @@ export function validate(body) {
   };
 }
 
+/** Parses admin list `limit` with defaults and caps. */
 export function validatePageLimit(value) {
   if (value === null) return 50;
   if (!/^\d+$/.test(value)) return null;
@@ -43,6 +49,7 @@ export function validatePageLimit(value) {
   return Math.min(100, number);
 }
 
+/** Parses admin list `since` cursor time. */
 export function validateSince(value) {
   if (value === null) return undefined;
   if (!/^\d+$/.test(value)) return null;
@@ -50,6 +57,7 @@ export function validateSince(value) {
   return Number.isSafeInteger(number) ? number : null;
 }
 
+/** Parses compound admin pagination cursor. */
 export function validateCursor(value) {
   if (value === null) return undefined;
   if (!/^(0|[1-9]\d*):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return null;
@@ -58,4 +66,5 @@ export function validateCursor(value) {
 }
 
 export const isCategory = isFeedbackCategory;
+// skipcq: JS-D1001
 export const isTarget = (value) => TARGETS.has(value);
