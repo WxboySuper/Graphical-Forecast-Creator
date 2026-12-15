@@ -1,0 +1,49 @@
+cloudflare/health-checks.mjs
+  s_289845756628be::t_38b71c24ee3666 1-369
+cloudflare/marketing-worker.test.mjs
+  s_289845756628be::t_d6807468e4f430 37-64,66
+server/server-stack.test.js
+  s_289845756628be::t_40b50b8504aaa4 79-80,82-86
+  s_289845756628be::t_cf0436aa85b53a 81
+cloudflare/telemetry-worker.test.mjs
+  s_289845756628be::t_19c2d533ebfeaa 44-46,96-106
+docs/agents/release-ops.md
+  s_289845756628be::t_d5f0354a7f723c 11-26
+cloudflare/feedback/http.mjs
+  s_289845756628be::t_a6f4ccb23e7d6a 83-91,94
+  s_289845756628be::t_367ae97627ccd0 6
+cloudflare/health-checks.test.mjs
+  s_289845756628be::t_38b71c24ee3666 1-131
+cloudflare/site-worker.test.mjs
+  s_289845756628be::t_c39b7cbb2c9c21 22-66
+cloudflare/site-worker.mjs
+  s_289845756628be::t_5caf3f9c5bd397 4,10-59,66-67
+cloudflare/marketing-worker.mjs
+  s_289845756628be::t_061aeb3950bf9b 7,48-56
+cloudflare/telemetry-worker.mjs
+  s_289845756628be::t_0e977ad2a7183c 5,20-44,49
+server/analytics-app.js
+  s_289845756628be::t_e39048b714351e 49-50
+cloudflare/feedback-worker.test.mjs
+  s_289845756628be::t_36ff3f24a1e0ce 48,67,196-203
+docs/agents/reference.md
+  s_289845756628be::t_a69c10de371f5f 30
+CHANGELOG.md
+  s_289845756628be::t_262c2244a5e33d 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2152b373673be06dc0a8e138d63bc2018242c2ee",
+  "prompts": {},
+  "sessions": {
+    "s_289845756628be": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84991f6effebf3CeV7kJpEWpE",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
