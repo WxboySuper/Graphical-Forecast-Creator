@@ -46,7 +46,10 @@ export const SPARSE_FIXTURE: YearFixture = {
   gradedForecasts: 0,
 };
 
-/** Assigns a descriptive activity label without implying forecast skill. */
+/** Assigns a descriptive activity label without implying forecast skill.
+ * @param fixture The activity and hazard statistics for the year.
+ * @returns A title and a short explanation based only on observed activity.
+ */
 export const getForecasterTitle = (fixture: YearFixture): { title: string; reason: string } => {
   if (fixture.forecasts < 12) {
     return { title: 'The early observer', reason: `Based on ${fixture.forecasts} forecasts. This title reflects activity only, not forecasting skill.` };

@@ -35,7 +35,11 @@ export type SceneProps = {
   downloadCard: (format: 'story' | 'post') => void;
 };
 
-/** Projects a longitude and latitude into the recap map viewBox. */
+/** Projects a longitude and latitude into the recap map viewBox.
+ * @param lon Longitude in degrees.
+ * @param lat Latitude in degrees.
+ * @returns Coordinates in the 1000 by 560 SVG viewBox.
+ */
 const project = (lon: number, lat: number) => ({ x: ((lon + 126) / 61) * 1000, y: ((51 - lat) / 29) * 560 });
 
 /** Uses the Cloud icon and square treatment from GFC's navbar brand. */
@@ -258,11 +262,16 @@ export const SceneContent = (props: SceneProps & { scene: Scene }) => {
   const heading = props.scene.id === 'hazard' && !props.guess ? props.scene.title : props.copy.title;
   const description = props.scene.id === 'hazard' && !props.guess ? props.scene.description : props.copy.body;
   return <div className="yif-scene-inner">
-    <div className="yif-scene-copy"><p className="yif-eyebrow">{props.scene.eyebrow}</p><h2 id={`yif-${props.scene.id}-title`}>{heading}</h2><p>{description}</p></div>
+    <SceneHeading scene={props.scene} title={heading} description={description} />
     <Content {...props} />
     {props.review && <ReviewNote {...props} />}
   </div>;
 };
+
+/** Renders a scene label, headline, and short narration paragraph. */
+const SceneHeading = ({ scene, title, description }: { scene: Scene; title: string; description: string }) => (
+  <div className="yif-scene-copy"><p className="yif-eyebrow">{scene.eyebrow}</p><h2 id={`yif-${scene.id}-title`}>{title}</h2><p>{description}</p></div>
+);
 
 /** Renders the fixed-size, offscreen card used by the PNG exporter. */
 export const ExportCard = forwardRef<HTMLDivElement, Pick<SceneProps, 'fixture' | 'title' | 'cardFormat' | 'states'>>(({ fixture, title, cardFormat, states }, ref) => (

@@ -16,10 +16,14 @@ const averageCenter = (fixture: YearFixture, indexes: number[]) => {
   return points.reduce((center, point) => ({ lat: center.lat + point.lat / points.length, lon: center.lon + point.lon / points.length }), { lat: 0, lon: 0 });
 };
 
-/** Selects the local sample requested by the URL. */
+/** Selects the local sample requested by the URL.
+ * @returns The matching dense or sparse recap fixture.
+ */
 const getFixture = () => new URLSearchParams(window.location.search).get('data') === 'sparse' ? SPARSE_FIXTURE : DENSE_FIXTURE;
 
-/** Reads the narration choice from the current URL. */
+/** Reads the narration choice from the current URL.
+ * @returns The selected voice, defaulting to playful narration.
+ */
 const getInitialVoice = (): Voice => new URLSearchParams(window.location.search).get('voice') === 'discussion' ? 'discussion' : 'playful';
 
 /** Loads the longer narration table as a static asset so it does not inflate the app bundle. */
@@ -29,7 +33,10 @@ const loadCopyTable = async (signal: AbortSignal): Promise<CopyTable> => {
   return response.json() as Promise<CopyTable>;
 };
 
-/** Builds the scenes supported by the selected fixture. */
+/** Builds the scenes supported by the selected fixture.
+ * @param fixture The forecast recap sample available for this page.
+ * @returns The ordered scenes supported by that sample.
+ */
 const buildScenes = (fixture: YearFixture): Scene[] => {
   const scenes: Scene[] = [
     { id: 'opening', eyebrow: 'GFC · YEAR IN FORECASTING', title: 'SHIFT', description: 'The year did not stand still. Neither did your attention.' },
@@ -201,7 +208,9 @@ const useCardExport = (cardFormat: 'story' | 'post', setCardFormat: (format: 'st
   const [exportState, setExportState] = useState<'idle' | 'story' | 'post' | 'error'>('idle');
   const [exportError, setExportError] = useState('');
   const cardRef = useRef<HTMLDivElement>(null);
-  /** Rasterizes the card at its fixed share dimensions and starts a download. */
+  /** Rasterizes the card at its fixed share dimensions and starts a download.
+   * @param format The story or post layout to export.
+   */
   const downloadCard = async (format: 'story' | 'post') => {
     setCardFormat(format);
     setExportState(format);
