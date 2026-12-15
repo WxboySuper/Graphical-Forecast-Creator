@@ -19,7 +19,7 @@ Beta tags keep their semver prerelease form. The counter belongs to its base ver
 
 ### Worker deploys
 
-`deploy-workers.yml` handles beta Workers and the feedback, telemetry, mesoscale, and scheduler Workers. Beta releases use it automatically; beta can also be redeployed by hand. Production releases compare feedback and telemetry watch paths with the last successful production deploy, then wait for one approval in `production-promote` before any Worker or VPS mutation. Add a Worker by adding its config, D1 migration behavior, targets, and watch paths to `cloudflare/workers.json`. The standalone `gfc-tstm` config stays undeployed.
+`deploy-workers.yml` handles beta Workers and the feedback, telemetry, mesoscale, and scheduler Workers. Beta releases use it automatically; beta can also be redeployed by hand. Production feedback and telemetry deploy only when their watch paths changed since that Worker’s last successful deploy, after one approval in `production-promote`; `stage` and `none` runs do not change Workers. Manual runs default to the latest beta source or stable branch. Add a Worker by adding one config, D1 migration setting, target, and watch-path entry to `cloudflare/workers.json`. The standalone `gfc-tstm` config stays undeployed.
 
 | Workflow | Purpose | Key inputs |
 |----------|---------|-----------|

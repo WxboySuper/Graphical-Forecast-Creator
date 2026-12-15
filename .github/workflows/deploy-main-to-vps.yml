@@ -64,6 +64,7 @@ jobs:
       source_sha: ${{ steps.source.outputs.sha }}
       app_version: ${{ steps.version.outputs.raw }}
       marketing_available: ${{ steps.marketing.outputs.available }}
+      deploy_action: ${{ steps.worker_action.outputs.action }}
     steps:
       - name: Resolve production source
         id: source
@@ -96,6 +97,17 @@ jobs:
         with:
           ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+      - name: Resolve Worker deployment action before approval
+        id: worker_action
+        env:
+          DEPLOY_ACTION: ${{ inputs.deploy_action || '' }}
+        run: echo "action=$(node .worker-tools/scripts/resolve-production-deploy-action.mjs)" >> "$GITHUB_OUTPUT"
       - name: Verify source and stable version
         id: version
         env:
@@ -246,8 +258,8 @@ jobs:
   deploy_workers:
     name: Gate and deploy changed production Workers
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.event.release.target_commitish, 'stable/')
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/')) &&
+      needs.preflight.outputs.deploy_action == 'live'
     needs: [preflight]
     permissions:
       contents: read
@@ -265,8 +277,9 @@ jobs:
 
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.event.release.target_commitish, 'stable/')
+      always() && needs.preflight.result == 'success' &&
+      (needs.deploy_workers.result == 'success' || needs.deploy_workers.result == 'skipped') &&
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -291,6 +304,14 @@ jobs:
 
       - name: Verify downloaded artifacts
         run: sha256sum --check production-artifacts.sha256
+
+      - name: Checkout Worker deployment tooling
+        if: (github.event_name == 'release' || inputs.deploy_worker)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
 
       - name: Verify pinned source checkout
         env:
@@ -617,7 +638,7 @@ jobs:
       - name: Deploy production Worker frontend
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
         run: |
-          WRANGLER_VERSION=$(node -p "require('./cloudflare/workers.json').wranglerVersion")
+          WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -n "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
             printf '%s' "$PRODUCTION_WORKER_SHARED_SECRET" | pnpm dlx wrangler@$WRANGLER_VERSION secret put PRODUCTION_WORKER_SHARED_SECRET --config cloudflare/wrangler.production.jsonc
           fi
@@ -642,7 +663,7 @@ jobs:
       - name: Deploy marketing Worker
         if: steps.marketing.outputs.available == 'true'
         run: |
-          WRANGLER_VERSION=$(node -p "require('./cloudflare/workers.json').wranglerVersion")
+          WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -z "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
             echo "::error::PRODUCTION_WORKER_SHARED_SECRET is required for trusted client IP forwarding."
             exit 1
