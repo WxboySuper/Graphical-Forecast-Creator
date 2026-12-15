@@ -48,7 +48,11 @@ export default {
     const url = new URL(request.url);
     // Health runs before environment validation so a missing binding reports the structured contract.
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
-    if (url.pathname === '/health' && request.method === 'GET') {
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+    if (pathname === '/health') {
+      if (request.method !== 'GET') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+      }
       return edgeCachedHealth(request, async () => {
         const failing = await inspectAppAssets(request, env, { requireRoot: false });
         return healthJson(failing.length === 0, failing);

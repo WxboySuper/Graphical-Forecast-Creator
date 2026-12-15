@@ -79,6 +79,10 @@ test('a broken module-preload bundle fails health even when the entry script loa
     + '<script type="module" src="/assets/index.js"></script>'
     + '<link rel="modulepreload" crossorigin href="/assets/vendor.js">';
   await assertBundleHealth(html, '/assets/vendor.js');
+  const preloadHtml = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script type="module" src="/assets/index.js"></script>'
+    + '<link rel="preload" as="script" href="/assets/vendor.js">';
+  await assertBundleHealth(preloadHtml, '/assets/vendor.js');
 });
 
 test('health response cache lifetimes fall back safely for invalid values', () => {
@@ -176,6 +180,8 @@ test('mismatched quote marks and data-src attributes do not satisfy the shell ch
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
   const prose = '<title>Graphical Forecast Creator</title><div></div><p>id=root</p><script src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(prose, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  const upper = '<title>Graphical Forecast Creator</title><div id="ROOT"></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(upper, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
   const dataSrc = '<title>Graphical Forecast Creator</title><div id="root"></div><script data-src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(dataSrc, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.bundle_missing']);
 });
