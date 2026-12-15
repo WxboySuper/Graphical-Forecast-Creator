@@ -10,6 +10,7 @@ import {
 describe('winter persistence', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   it('starts from an empty forecast on a first visit instead of auto-loading the sample storm', () => {
@@ -37,6 +38,18 @@ describe('winter persistence', () => {
 
     expect(parseStoredDoc(null)).toBeNull();
     expect(parseStoredDoc('{"windows":[],"layers":[]}')).not.toBeNull();
+  });
+
+  it('keeps a per-tab recovery copy when local storage write fails', () => {
+    const sample = { ...createExampleDoc(), title: 'Recovered draft' };
+    const originalSetItem = Storage.prototype.setItem;
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (this === window.localStorage) throw new Error('quota');
+      originalSetItem.call(this, key, value);
+    });
+    expect(saveWinterDoc(sample)).toBe(false);
+    expect(loadWinterDoc().title).toBe('Recovered draft');
+    setItem.mockRestore();
   });
 
   it('keeps each signed-in account draft separate from anonymous and other accounts', () => {

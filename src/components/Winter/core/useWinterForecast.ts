@@ -110,7 +110,13 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     // skipcq: JS-D1001
     const flush = (): void => {
       if (!dirtyRef.current) return;
-      if (saveWinterDoc(docRef.current, userId)) dirtyRef.current = false;
+      if (saveWinterDoc(docRef.current, userId)) {
+        dirtyRef.current = false;
+        setSaveStatus('saved');
+        setLastSaved(new Date());
+      } else {
+        setSaveStatus('error');
+      }
     };
     window.addEventListener('pagehide', flush);
     return () => {

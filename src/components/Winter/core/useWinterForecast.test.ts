@@ -20,6 +20,7 @@ const area = (id: string): WinterArea => ({
 describe('useWinterForecast', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     jest.useFakeTimers();
   });
 
@@ -49,6 +50,23 @@ describe('useWinterForecast', () => {
     });
     unmount();
     expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Flush on exit');
+  });
+
+  it('shows a save error if the pagehide flush fails', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Exit save fails' }));
+    });
+    const originalSetItem = Storage.prototype.setItem;
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (this === window.localStorage) throw new Error('quota');
+      originalSetItem.call(this, key, value);
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(result.current.saveStatus).toBe('error');
+    setItem.mockRestore();
   });
 
   it('reports a failed local save instead of claiming success', () => {

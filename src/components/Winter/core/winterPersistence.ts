@@ -11,6 +11,11 @@ import type { WinterForecastDoc } from './winterTypes';
 
 export const WINTER_STORAGE_BASE_KEY = 'gfc-winter-workspace-draft-v1';
 export const WINTER_STORAGE_KEY = getScopedStorageKey(WINTER_STORAGE_BASE_KEY, 'anonymous');
+const SESSION_FALLBACK_PREFIX = 'gfc-winter-recovery:';
+
+/** Returns the per-tab recovery key used when a local storage write fails. */
+// skipcq: JS-D1001
+const getFallbackKey = (key: string): string => `${SESSION_FALLBACK_PREFIX}${key}`;
 
 /** Returns the account-scoped storage key for a Winter local draft. */
 export const getWinterStorageKey = (userId?: string | null): string =>
@@ -29,20 +34,42 @@ export const parseStoredDoc = (raw: string | null): WinterForecastDoc | null => 
 /** Loads a local Winter draft for the account, falling back to an empty forecast on a first visit or bad data. */
 export const loadWinterDoc = (userId?: string | null): WinterForecastDoc => {
   if (typeof window === 'undefined') return createBlankDoc();
+  const key = getWinterStorageKey(userId);
+  let raw: string | null = null;
   try {
-    return parseStoredDoc(window.localStorage.getItem(getWinterStorageKey(userId))) ?? createBlankDoc();
+    raw = window.localStorage.getItem(key);
   } catch {
-    return createBlankDoc();
+    raw = null;
   }
+  if (!raw) {
+    try {
+      raw = window.sessionStorage.getItem(getFallbackKey(key));
+    } catch {
+      raw = null;
+    }
+  }
+  return parseStoredDoc(raw) ?? createBlankDoc();
 };
 
-/** Writes a Winter draft to the account-scoped local key. Returns false when storage is unavailable. */
+/**
+ * Writes a Winter draft to the account-scoped local key. If local storage is
+ * unavailable, keeps a per-tab session recovery copy and returns false so the
+ * UI still warns that the write was not durable.
+ */
 export const saveWinterDoc = (doc: WinterForecastDoc, userId?: string | null): boolean => {
   if (typeof window === 'undefined') return false;
+  const key = getWinterStorageKey(userId);
+  const serialized = JSON.stringify(doc);
   try {
-    window.localStorage.setItem(getWinterStorageKey(userId), JSON.stringify(doc));
+    window.localStorage.setItem(key, serialized);
+    try { window.sessionStorage.removeItem(getFallbackKey(key)); } catch { /* recovery copy is best-effort */ }
     return true;
   } catch {
+    try {
+      window.sessionStorage.setItem(getFallbackKey(key), serialized);
+    } catch {
+      // No recovery storage available; callers surface the save error.
+    }
     return false;
   }
 };

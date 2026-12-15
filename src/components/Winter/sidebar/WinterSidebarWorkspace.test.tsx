@@ -64,6 +64,7 @@ const loadSample = () => fireEvent.click(screen.getByRole('button', { name: 'Loa
 describe('WinterSidebarWorkspace', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     addToast.mockClear();
     jest.mocked(trackEvent).mockClear();
   });
