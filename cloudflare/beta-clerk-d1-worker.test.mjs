@@ -1832,6 +1832,7 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  delete env.STRIPE_SECRET_KEY;
   const recorder = recordSentryPosts();
   try {
     await worker.scheduled({}, env);
