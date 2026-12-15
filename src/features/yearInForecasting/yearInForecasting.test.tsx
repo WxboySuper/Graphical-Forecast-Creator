@@ -22,7 +22,7 @@ describe('yearInForecasting flag exposure', () => {
 
 describe('yearInForecasting fixtures, scenes, and title rules', () => {
   test('dense fixture matches required sample totals and shows all 7 scenes', () => {
-    const monthlySum = DENSE_YEAR_FIXTURE.forecastsByMonth.reduce((sum, n) => sum + n, 0);
+    const monthlySum = DENSE_YEAR_FIXTURE.forecastsByMonth.reduce((sum, count) => sum + count, 0);
     expect(monthlySum).toBe(48);
     expect(DENSE_YEAR_FIXTURE.forecastsMade).toBe(48);
     expect(DENSE_YEAR_FIXTURE.forecastDays).toBe(96);
@@ -44,11 +44,14 @@ describe('yearInForecasting fixtures, scenes, and title rules', () => {
     expect(metrics.convectiveCount).toBe(28);
     expect(metrics.convectiveSharePct).toBe(58);
     expect(metrics.latSpanDeg).toBe(14);
-    expect(deriveForecasterTitle(DENSE_YEAR_FIXTURE).title).toBe('Cross-Latitude Forecaster');
+
+    const title = deriveForecasterTitle(DENSE_YEAR_FIXTURE);
+    expect(title.title).toBe('Cross-Latitude Forecaster');
+    expect(title.basisFact).not.toMatch(/deg N-S/i);
   });
 
   test('sparse fixture drops unbacked scenes and assigns small-sample title', () => {
-    const monthlySum = SPARSE_YEAR_FIXTURE.forecastsByMonth.reduce((sum, n) => sum + n, 0);
+    const monthlySum = SPARSE_YEAR_FIXTURE.forecastsByMonth.reduce((sum, count) => sum + count, 0);
     expect(monthlySum).toBe(3);
     expect(SPARSE_YEAR_FIXTURE.gradedCount).toBe(0);
 
@@ -108,8 +111,11 @@ describe('CONUS Albers projection & Share Card canvas rendering', () => {
     expect(yNorth).toBeLessThan(ySouth);
   });
 
-  test('sets exact story (1080x1920) and post (1080x1350) canvas dimensions', () => {
+  test('sets exact story (1080x1920) and post (1080x1350) dimensions and places Best Day above footer', () => {
     const canvas = document.createElement('canvas');
+    const roundRectCalls: Array<[number, number, number, number]> = [];
+    const fillTextCalls: Array<{ text: string; posY: number }> = [];
+
     const noopCtx = {
       fillRect: jest.fn(),
       beginPath: jest.fn(),
@@ -124,8 +130,13 @@ describe('CONUS Albers projection & Share Card canvas rendering', () => {
       restore: jest.fn(),
       translate: jest.fn(),
       scale: jest.fn(),
-      roundRect: jest.fn(),
-      fillText: jest.fn(),
+      setLineDash: jest.fn(),
+      roundRect: jest.fn((posX: number, posY: number, width: number, height: number) => {
+        roundRectCalls.push([posX, posY, width, height]);
+      }),
+      fillText: jest.fn((text: string, _posX: number, posY: number) => {
+        fillTextCalls.push({ text, posY });
+      }),
       measureText: jest.fn(() => ({ width: 120 })),
       createLinearGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
       createRadialGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
@@ -146,6 +157,16 @@ describe('CONUS Albers projection & Share Card canvas rendering', () => {
     });
     expect(canvas.width).toBe(SHARE_CARD_DIMENSIONS.story.width);
     expect(canvas.height).toBe(SHARE_CARD_DIMENSIONS.story.height);
+
+    const footerTopY = SHARE_CARD_DIMENSIONS.story.height - 88;
+    const bestDayText = fillTextCalls.find((call) => call.text.includes('Best Day: May 19'));
+    expect(bestDayText).toBeDefined();
+    expect(bestDayText?.posY).toBeLessThan(footerTopY - 40);
+
+    const lowerPanels = roundRectCalls.filter(([, posY, width]) => posY > 740 && width > 800);
+    for (const [, posY, , height] of lowerPanels) {
+      expect(posY + height).toBeLessThan(footerTopY);
+    }
 
     renderShareCardToCanvas(canvas, {
       format: 'post',
@@ -172,6 +193,7 @@ describe('YearInForecastingExperience UI', () => {
     );
   });
 
+  /** Renders the experience inside a MemoryRouter and flushes initial effects. */
   async function renderAt(initialEntry: string) {
     render(
       <MemoryRouter initialEntries={[initialEntry]}>
@@ -185,12 +207,16 @@ describe('YearInForecastingExperience UI', () => {
     });
   }
 
-  test('supports Skip to my card, voice switching, and hazard guess reveal', async () => {
+  test('renders real BrandMark, custom SHIFT wordmark, plain focus text, and hazard guess reveal', async () => {
     await renderAt('/year-in-forecasting?voice=discussion');
-    expect(screen.getByTestId('yif-stage')).toHaveAttribute('data-voice', 'discussion');
+    const stage = screen.getByTestId('yif-stage');
+    expect(stage).toHaveAttribute('data-voice', 'discussion');
     expect(screen.getByText(/ANNUAL SYNOPTIC REVIEW/i)).toBeInTheDocument();
+    const brandMarks = screen.getAllByTestId('gfc-brand-mark');
+    expect(brandMarks.length).toBeGreaterThanOrEqual(1);
+    expect(brandMarks[0]).toHaveClass('app-navbar__brandMark');
+    expect(screen.getByRole('img', { name: 'SHIFT 2026' })).toBeInTheDocument();
 
-    // Advance to Scene 4 (hazard-guess) via Next
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
@@ -199,7 +225,10 @@ describe('YearInForecastingExperience UI', () => {
     fireEvent.click(screen.getByTestId('yif-guess-tornado'));
     expect(screen.getByTestId('yif-hazard-revealed')).toHaveTextContent('Hail 42%');
 
-    // Skip to final share card
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    expect(screen.getByTestId('yif-active-coords')).toHaveTextContent('31.0°N, 90.0°W');
+    expect(stage.textContent).not.toMatch(/deg N-S/i);
+
     fireEvent.click(screen.getByTestId('yif-skip-to-card'));
     const card = screen.getByTestId('yif-share-card-preview');
     expect(card).toBeInTheDocument();
