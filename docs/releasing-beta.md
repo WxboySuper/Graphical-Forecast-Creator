@@ -67,7 +67,7 @@ The git tag is created **before** deploy (when the draft release is created), so
 | `BETA_CLERK_PUBLISHABLE_KEY` | Beta frontend build (Clerk sign-in) |
 | `BETA_D1_DATABASE_ID` | Beta D1 database id for the generated Worker config |
 | `VITE_FIREBASE_PROJECT_ID` | Verifies the Firestore migration snapshot's project id during deploy |
-| `VITE_SENTRY_DSN` | Beta frontend build; also set as the `SENTRY_BROWSER_DSN` secret on the `gfc-beta` Worker so its `/api/sentry-tunnel` accepts envelopes |
+| `VITE_SENTRY_DSN` | Beta frontend build; also set as the `SENTRY_BROWSER_DSN` secret on the `gfc-beta` Worker so its `/api/sentry-tunnel` accepts envelopes and its server-side error reporter can post Worker failures (it reads `SENTRY_DSN` first, then `SENTRY_BROWSER_DSN`) |
 | `VITE_TELEMETRY_BASE_URL` | Optional telemetry Worker URL override |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Deploy build source maps (not dry-run pre-build) |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Wrangler deploy and D1/R2 access |

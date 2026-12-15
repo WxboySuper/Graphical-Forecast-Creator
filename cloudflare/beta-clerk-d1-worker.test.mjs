@@ -5,6 +5,7 @@ import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
+import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
@@ -1521,6 +1522,129 @@ test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts
   } finally { globalThis.fetch = originalFetch; }
 });
 
+const BETA_SENTRY_DSN = 'https://public-key@o123.ingest.eu.sentry.io/456';
+
+/** Returns the hostname of a fetch input, or an empty string when it does not parse as a URL. */
+const fetchHostname = (input) => {
+  try { return new URL(String(input)).hostname; } catch { return ''; }
+};
+
+/** Replaces global fetch, recording Sentry ingest posts and delegating other calls to the fallback. */
+const recordSentryPosts = (fallbackFetch) => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (fetchHostname(input).endsWith('.sentry.io')) {
+      calls.push({ url: String(input), init });
+      return new Response(null, { status: 200 });
+    }
+    return fallbackFetch ? fallbackFetch(input, init) : originalFetch(input, init);
+  };
+  return { calls, restore: () => { globalThis.fetch = originalFetch; } };
+};
+
+/** Splits a captured Sentry envelope body into its header, item header, and event payload. */
+const parseSentryEnvelope = (body) => {
+  const [header, item, payloadText] = String(body).split('\n');
+  return { header: JSON.parse(header), item: JSON.parse(item), payloadText, payload: JSON.parse(payloadText) };
+};
+
+/** Asserts one captured envelope carries the source tag and none of the given strings. Returns the payload. */
+const assertSentryReport = (calls, source, secrets = []) => {
+  assert.equal(calls.length, 1);
+  const { payload } = parseSentryEnvelope(calls[0].init.body);
+  assert.equal(payload.tags.source, source);
+  const bodyText = String(calls[0].init.body);
+  for (const secret of secrets) assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  return payload;
+};
+
+/** Answers Clerk profile lookups used by the Sentry integration tests below. */
+const clerkProfileFallbackFetch = (input) => {
+  if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
+    return Promise.resolve(Response.json({
+      id: 'user_beta_test', first_name: 'Beta', last_name: 'Tester', primary_email_address_id: 'email_test',
+      email_addresses: [{ id: 'email_test', email_address: 'Test@Example.com', verification: { status: 'verified' } }],
+    }));
+  }
+  return Promise.resolve(new Response(null, { status: 404 }));
+};
+
+test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no request or user data', async () => {
+  const recorder = recordSentryPosts();
+  const error = new Error('failed for user_beta_test test@example.com cus_123456 cus_abc-def user_foo_bar CUS_999999 User_Foo https://example.com/x?token=hidden Bearer abc123 user_id=user_beta_test');
+  error.code = 'resource_missing';
+  try {
+    const sent = await captureBetaWorkerError({
+      SENTRY_DSN: 'https://public-key:topsecret@o123.ingest.eu.sentry.io/456',
+      SENTRY_BROWSER_DSN: 'https://public-key@o123.ingest.eu.sentry.io/999',
+    }, error, 'request-failed');
+    assert.equal(sent, true);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 1);
+  assert.equal(recorder.calls[0].url, 'https://o123.ingest.eu.sentry.io/api/456/envelope/');
+  assert.match(recorder.calls[0].init.headers['X-Sentry-Auth'], /sentry_key=public-key/);
+  const { header, item, payloadText, payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.equal(header.sdk.name, 'gfc-beta-worker');
+  assert.equal(header.dsn, BETA_SENTRY_DSN);
+  assert.equal(header.event_id, payload.event_id);
+  assert.equal(item.type, 'event');
+  assert.equal(item.length, new TextEncoder().encode(payloadText).length);
+  assert.equal(payload.level, 'error');
+  assert.equal(payload.environment, 'beta');
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'request-failed', code: 'resource_missing' });
+  assert.equal(payload.exception.values[0].type, 'Error');
+  assert.match(payload.exception.values[0].value, /failed for \[redacted\]/);
+  assert.ok(!payload.exception.values[0].value.includes('example.com/x'), 'URL path must not reach Sentry');
+  const bodyText = String(recorder.calls[0].init.body);
+  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'CUS_999999', 'User_Foo', 'token=hidden', 'abc123', 'topsecret']) {
+    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  }
+  assert.equal('user' in payload, false);
+  assert.equal('request' in payload, false);
+});
+
+test('the beta Worker Sentry reporter falls back to the browser DSN, drops identifier codes, and fails safely', async () => {
+  const reporterError = new Error('browser dsn path failed');
+  reporterError.code = 'cus_123456';
+  const recorder = recordSentryPosts();
+  try {
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, reporterError, 'migration-failed'), true);
+    const namedError = new Error('named failure');
+    namedError.name = 'user_foo_bar';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, namedError, 'migration-failed'), true);
+    const numericCodeError = new Error('numeric code failure');
+    numericCodeError.code = '123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, numericCodeError, 'request-failed'), true);
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, new Error('source scrub failure'), 'failed user_foo_bar test@example.com'), true);
+    const secretCodeError = new Error('secret code failure');
+    secretCodeError.code = 'sk_live_123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, secretCodeError, 'request-failed'), true);
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://pub lic@o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({}, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: 'https://public-key@evil.example/456' }, new Error('boom'), 'request-failed'), false);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 5);
+  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'migration-failed' });
+  const namedPayload = parseSentryEnvelope(recorder.calls[1].init.body).payload;
+  assert.equal(namedPayload.exception.values[0].type, 'Error');
+  const numericPayload = parseSentryEnvelope(recorder.calls[2].init.body).payload;
+  assert.deepStrictEqual(numericPayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
+  const sourcePayload = parseSentryEnvelope(recorder.calls[3].init.body).payload;
+  assert.ok(!sourcePayload.tags.source.includes('user_foo_bar'));
+  assert.ok(!sourcePayload.tags.source.includes('test@example.com'));
+  const secretCodePayload = parseSentryEnvelope(recorder.calls[4].init.body).payload;
+  assert.deepStrictEqual(secretCodePayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('network down'); };
+  try {
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: BETA_SENTRY_DSN }, new Error('boom'), 'request-failed'), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('custom product creation and edits require premium while reads and deletes stay available', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
@@ -1586,4 +1710,132 @@ test('the Stripe entitlement write ignores events older than the last applied on
     write('evt_after_refresh', 'customer.subscription.updated', refreshCreated + 10, true);
     assert.equal(read().premiumActive, true);
   } finally { sqlite.close(); }
+});
+
+/** Builds an env whose settings read throws the given message, for the Sentry reporting tests. */
+const settingsFailureEnv = (message) => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
+    beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error(message);
+    return originalPrepare(sql);
+  };
+  return { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+};
+
+test('beta Worker request failures reach Sentry scrubbed and still return the generic 500', async () => {
+  const env = settingsFailureEnv('settings read failed for user_beta_test test@example.com cus_123456');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  let response;
+  try {
+    response = await call('/api/me/bootstrap', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
+  assertSentryReport(recorder.calls, 'request-failed', ['user_beta_test', 'test@example.com', 'cus_123456']);
+});
+
+test('beta Worker request failures are reported via waitUntil when a context is available', async () => {
+  const env = settingsFailureEnv('settings read failed');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => { pendingDeliveries.push(promise); } };
+  let response;
+  try {
+    response = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken()}` },
+    }), env, ctx);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.equal(pendingDeliveries.length, 1);
+  await Promise.all(pendingDeliveries);
+  assertSentryReport(recorder.calls, 'request-failed');
+});
+
+test('beta Worker request failures still report and respond when waitUntil throws', async () => {
+  const env = settingsFailureEnv('settings read failed');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const ctx = { waitUntil: () => { throw new Error('context closed'); } };
+  let response;
+  try {
+    response = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken()}` },
+    }), env, ctx);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
+  assertSentryReport(recorder.calls, 'request-failed');
+});
+
+test('unmapped beta Worker migration failures reach Sentry scrubbed and return the generic retry response', async () => {
+  const db = { prepare: () => { throw new Error('migration exploded for user_999 test@example.com'); } };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  let response;
+  try {
+    response = await call('/api/me/bootstrap', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 503);
+  assert.deepStrictEqual(await response.json(), { error: 'Account data could not be migrated. Please retry later.' });
+  assertSentryReport(recorder.calls, 'migration-failed', ['user_999', 'test@example.com']);
+});
+
+test('Stripe cleanup queue failures reach Sentry without the customer id and still schedule a retry', async () => {
+  const db = new D1Mock();
+  db.billingCleanupQueue.set('cus_123456', { customer_id: 'cus_123456', attempts: 0 });
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test_beta', SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts((input) => {
+    if (fetchHostname(input) === 'api.stripe.com') {
+      return Promise.resolve(Response.json(
+        { error: { code: 'api_error', message: 'customer cus_123456 failed for test@example.com' } },
+        { status: 500 },
+      ));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  try {
+    await worker.scheduled({}, env);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 1);
+  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'stripe-cleanup-failed', code: 'api_error' });
+  const bodyText = String(recorder.calls[0].init.body);
+  for (const secret of ['cus_123456', 'test@example.com']) {
+    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  }
+  assert.equal(db.billingCleanupQueue.get('cus_123456').attempts, 1);
+});
+
+test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', async () => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
+    beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_123456' }));
+  db.batch = async () => { throw new Error('deletion cleanup exploded for cus_123456 test@example.com'); };
+  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  let response;
+  try {
+    response = await __test.handleClerkUserDeleted('user_beta_test', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'Clerk account cleanup failed.' });
+  assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
+});
+
+test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
+  const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({}, env);
+  } finally { recorder.restore(); }
+  assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });

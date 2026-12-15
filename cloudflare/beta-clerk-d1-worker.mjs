@@ -4,7 +4,7 @@ import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parse
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
@@ -1358,20 +1358,21 @@ async function handleApi(request, env, ctx) {
   const identity = await authenticate(request, env);
   if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
 
-  const user = await ensureUserForRequest(identity, env);
+  const user = await ensureUserForRequest(identity, env, ctx);
   if (user instanceof Response) return user;
   return handleAuthenticatedApi({ request, env, url, path, user });
 }
 
-async function ensureUserForRequest(identity, env) {
+async function ensureUserForRequest(identity, env, ctx) {
   try { return await ensureUser(identity, env); }
-  catch (error) { return migrationErrorResponse(error); }
+  catch (error) { return migrationErrorResponse(error, env, ctx); }
 }
 
-function migrationErrorResponse(error) {
+async function migrationErrorResponse(error, env, ctx) {
   const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
+  await reportWorkerError(ctx, env, error, 'migration-failed');
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
 }
 
@@ -1413,7 +1414,7 @@ async function readJsonRecord(db, table, userId) {
   return row ? parseJson(row.data_json) : null;
 }
 
-async function flushStripeCleanupQueue(env) {
+async function flushStripeCleanupQueue(env, ctx) {
   if (!env.DB || !env.STRIPE_SECRET_KEY) return;
   const rows = await env.DB.prepare(`SELECT stripe_customer_id, attempts FROM billing_cleanup_queue
     WHERE next_attempt_at <= ? ORDER BY created_at LIMIT 50`).bind(new Date().toISOString()).all();
@@ -1427,6 +1428,7 @@ async function flushStripeCleanupQueue(env) {
         return;
       }
       console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
+      await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
       const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
       const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
       await env.DB.prepare('UPDATE billing_cleanup_queue SET attempts = attempts + 1, last_error = ?, next_attempt_at = ? WHERE stripe_customer_id = ?')
@@ -1468,7 +1470,7 @@ async function deleteBetaUserData(userId, env) {
   await env.DB.batch(statements);
 }
 
-async function handleClerkWebhook(request, env) {
+async function handleClerkWebhook(request, env, ctx) {
   if (!env.CLERK_WEBHOOK_SIGNING_SECRET) return json({ error: 'Clerk webhook is not configured.' }, 503);
   let event;
   try { event = await verifyWebhook(request, { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET }); }
@@ -1476,25 +1478,47 @@ async function handleClerkWebhook(request, env) {
     console.warn('[beta-worker] Clerk webhook signature rejected', error instanceof Error ? error.message : 'verification failed');
     return json({ error: 'Invalid Clerk webhook signature.' }, 400);
   }
-  if (event.type === 'user.deleted') return handleClerkUserDeleted(event.data?.id, env);
+  if (event.type === 'user.deleted') return handleClerkUserDeleted(event.data?.id, env, ctx);
   if (event.type === 'user.updated' && typeof event.data?.id === 'string') clearAuthProfileCache(event.data.id);
   return json({ received: true });
 }
 
-async function handleClerkUserDeleted(userId, env) {
+async function handleClerkUserDeleted(userId, env, ctx) {
   if (typeof userId !== 'string') return json({ received: true });
   clearAuthProfileCache(userId);
   if (!env.DB) return json({ error: 'Beta database is unavailable.' }, 503);
   try { await deleteBetaUserData(userId, env); }
   catch (error) {
     console.error('[beta-worker] Clerk deletion cleanup failed', error instanceof Error ? error.message : 'cleanup failed');
+    await reportWorkerError(ctx, env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
   return json({ received: true });
 }
 
-function workerErrorResponse(error) {
+/** Sends a failure to Sentry via waitUntil when a Worker context is available and fire-and-forget otherwise, so the response never waits on Sentry. Never throws. */
+function reportWorkerError(ctx, env, error, source) {
+  try {
+    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source)).catch(() => false);
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      try {
+        ctx.waitUntil(delivery);
+        return Promise.resolve();
+      } catch {
+        delivery.catch(() => {});
+        return Promise.resolve(false);
+      }
+    }
+    delivery.catch(() => {});
+    return Promise.resolve(false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+async function workerErrorResponse(error, env, ctx) {
   console.error('[beta-worker] request failed', error);
+  await reportWorkerError(ctx, env, error, 'request-failed');
   return authenticationError(error) || snapshotQuotaError(error) || requestTimeoutError(error) || json({ error: 'The beta API request failed.' }, 500);
 }
 
@@ -1510,9 +1534,9 @@ function requestTimeoutError(error) {
 
 /** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url, ctx) {
-  if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
+  if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
   try { return await handleApi(request, env, ctx); }
-  catch (error) { return workerErrorResponse(error); }
+  catch (error) { return workerErrorResponse(error, env, ctx); }
 }
 
 export default {
@@ -1521,15 +1545,21 @@ export default {
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
     return handleBetaApiRequest(request, env, url, ctx);
   },
-  async scheduled(_controller, env) {
-    try { await flushStripeCleanupQueue(env); }
-    catch (error) { console.error('[beta-worker] Stripe cleanup queue failed', error); }
+  async scheduled(_controller, env, ctx) {
+    try { await flushStripeCleanupQueue(env, ctx); }
+    catch (error) {
+      console.error('[beta-worker] Stripe cleanup queue failed', error);
+      await reportWorkerError(ctx, env, error, 'scheduled-stripe-cleanup-failed');
+    }
     if (!env.DB) return;
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
-    } catch (error) { console.error('[beta-worker] retention cleanup failed', error); }
+    } catch (error) {
+      console.error('[beta-worker] retention cleanup failed', error);
+      await reportWorkerError(ctx, env, error, 'scheduled-retention-cleanup-failed');
+    }
   },
 };
 
-export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, clearAuthCache: () => clearAuthProfileCache() };
+export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };
