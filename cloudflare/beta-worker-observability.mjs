@@ -106,6 +106,7 @@ function sentryExceptionType(error) {
 function sentryErrorCode(error) {
   const code = error?.code;
   if (typeof code !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(code)) return null;
+  if (/^[0-9]+$/.test(code)) return null;
   if (UNSAFE_CODE_PREFIXES.some((prefix) => code.toLowerCase().startsWith(prefix))) return null;
   return code;
 }
@@ -127,7 +128,7 @@ function buildSentryEvent(env, error, source, eventId) {
     environment,
     ...(release ? { release } : {}),
     logger: SENTRY_CLIENT_NAME,
-    tags: { service: SENTRY_CLIENT_NAME, source: String(source || 'unknown-error').slice(0, 64), ...(code ? { code } : {}) },
+    tags: { service: SENTRY_CLIENT_NAME, source: scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error', ...(code ? { code } : {}) },
     contexts: { runtime: { name: 'cloudflare-workers' } },
     exception: { values: [{ type, value: message }] },
   };

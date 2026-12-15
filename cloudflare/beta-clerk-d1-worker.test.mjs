@@ -1633,16 +1633,25 @@ test('the beta Worker Sentry reporter falls back to the browser DSN, drops ident
     const namedError = new Error('named failure');
     namedError.name = 'user_foo_bar';
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, namedError, 'migration-failed'), true);
+    const numericCodeError = new Error('numeric code failure');
+    numericCodeError.code = '123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, numericCodeError, 'request-failed'), true);
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, new Error('source scrub failure'), 'failed user_foo_bar test@example.com'), true);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://pub lic@o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({}, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: 'https://public-key@evil.example/456' }, new Error('boom'), 'request-failed'), false);
   } finally { recorder.restore(); }
-  assert.equal(recorder.calls.length, 2);
+  assert.equal(recorder.calls.length, 4);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
   assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'migration-failed' });
   const namedPayload = parseSentryEnvelope(recorder.calls[1].init.body).payload;
   assert.equal(namedPayload.exception.values[0].type, 'Error');
+  const numericPayload = parseSentryEnvelope(recorder.calls[2].init.body).payload;
+  assert.deepStrictEqual(numericPayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
+  const sourcePayload = parseSentryEnvelope(recorder.calls[3].init.body).payload;
+  assert.ok(!sourcePayload.tags.source.includes('user_foo_bar'));
+  assert.ok(!sourcePayload.tags.source.includes('test@example.com'));
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('network down'); };
