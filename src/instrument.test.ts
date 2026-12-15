@@ -500,6 +500,101 @@ describe('instrument', () => {
     });
   });
 
+  const cspUnsafeEvalMessage =
+    "Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'self' https://apis.google.com\".\n";
+
+  const createCspUnsafeEvalEvent = (options: {
+    type?: string;
+    value?: string;
+    frames?: Array<{ filename?: string; function?: string; lineno?: number; colno?: number; inApp?: boolean }>;
+  } = {}) => ({
+    exception: {
+      values: [
+        {
+          type: options.type ?? 'EvalError',
+          value: options.value ?? cspUnsafeEvalMessage,
+          mechanism: {
+            type: 'auto.browser.global_handlers.onerror',
+            handled: false,
+          },
+          stacktrace: {
+            frames: options.frames ?? [
+              { filename: '<anonymous>', lineno: 1, colno: 23, inApp: true },
+              { filename: '<anonymous>', lineno: 1, colno: 5, inApp: true },
+              { filename: '<anonymous>', function: 'new Function', lineno: 1, inApp: true },
+            ],
+          },
+        },
+      ],
+    },
+  });
+
+  it('drops the third-party Google sign-in CSP unsafe-eval noise (GFC-WEB-1N)', () => {
+    expectBeforeSendToDrop(() => createCspUnsafeEvalEvent());
+  });
+
+  it('drops the Chromium wording of third-party CSP unsafe-eval noise', () => {
+    expectBeforeSendToDrop(() =>
+      createCspUnsafeEvalEvent({
+        value:
+          'Refused to evaluate a string as JavaScript because \'unsafe-eval\' is not an allowed source of script in the following Content Security Policy directive: "script-src \'self\' https://apis.google.com".',
+      })
+    );
+  });
+
+  it('drops CSP unsafe-eval noise whose stack names the apis.google.com script', () => {
+    expectBeforeSendToDrop(() =>
+      createCspUnsafeEvalEvent({
+        frames: [
+          { filename: 'https://apis.google.com/_/scs/abc-static/_/js/k=gapi.lb.en/test/m=gapi_iframes', lineno: 1, colno: 23 },
+          { filename: 'https://apis.google.com/js/api.js', function: 'new Function', lineno: 1, colno: 1 },
+        ],
+      })
+    );
+  });
+
+  it('keeps CSP unsafe-eval errors with an application stack frame', () => {
+    expectBeforeSendToKeep(() =>
+      createCspUnsafeEvalEvent({
+        frames: [
+          { filename: '<anonymous>', lineno: 1, colno: 23, inApp: true },
+          { filename: 'assets/index-DsJvaxho.js', function: 'evaluateRule', lineno: 42, colno: 8 },
+        ],
+      })
+    );
+  });
+
+  it('keeps CSP unsafe-eval errors when the app frame is a full app URL', () => {
+    expectBeforeSendToKeep(() =>
+      createCspUnsafeEvalEvent({
+        frames: [
+          { filename: 'https://app.gfcweather.com/assets/index-DsJvaxho.js', function: 'evaluateRule', lineno: 42, colno: 8 },
+        ],
+      })
+    );
+  });
+
+  it('keeps a matching CSP message when the exception type is not EvalError', () => {
+    expectBeforeSendToKeep(() => createCspUnsafeEvalEvent({ type: 'Error' }));
+  });
+
+  it('keeps other EvalErrors', () => {
+    expectBeforeSendToKeep(() =>
+      createCspUnsafeEvalEvent({
+        value: 'EvalError: evaluation failed in forecast rule',
+      })
+    );
+  });
+
+  it('keeps CSP errors that are not about unsafe-eval', () => {
+    expectBeforeSendToKeep(() =>
+      createCspUnsafeEvalEvent({
+        value:
+          "Refused to evaluate a string as JavaScript because 'unsafe-inline' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".",
+      })
+    );
+  });
+
   it('keeps matching request lifecycle messages without exception values', () => {
     expectBeforeSendToKeep(() => ({ message: 'A network error occurred.' }));
   });
