@@ -1,0 +1,23 @@
+src/components/Winter/core/WinterDialogs.tsx
+  s_cbc8fa1770876d::t_c1e9754c48f03f 293-299,306-321
+src/components/Winter/core/useWinterForecast.test.ts
+  s_cbc8fa1770876d::t_305c076cb5950e 79-94
+src/components/Winter/core/useWinterForecast.ts
+  s_cbc8fa1770876d::t_e798ce961a6404 115,117,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "071429798a3c4430a9d4466b89d302c0f634b99d",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
