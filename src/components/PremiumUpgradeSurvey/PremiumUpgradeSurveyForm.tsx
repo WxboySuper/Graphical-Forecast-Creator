@@ -76,7 +76,7 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <DialogFooter className="gap-2 sm:gap-2">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button type="button" variant="ghost" onClick={onDefer}>
               Not now
             </Button>

@@ -441,4 +441,14 @@ describe('PremiumUpgradeSurveyPrompt', () => {
       resolveSubmit('entry-id');
     });
   });
+
+  test('footer actions wrap and dialog body can shrink at narrow widths', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const dismiss = screen.getByRole('button', { name: "Don't ask again" });
+    expect(dismiss.parentElement?.className).toContain('flex-wrap');
+    // eslint-disable-next-line testing-library/no-node-access -- layout regression guard for narrow dialog widths
+    const scrollArea = screen.getByLabelText(/your answer/i).closest('div.overflow-y-auto');
+    expect(scrollArea?.className).toContain('min-w-0');
+  });
 });
