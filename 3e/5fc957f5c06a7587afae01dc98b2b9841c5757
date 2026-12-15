@@ -1,0 +1,29 @@
+cloudflare/tstm-worker.mjs
+  s_eae9406c502ecc::t_eb1520588d35c0 137-169,171-174,177-208,211
+cloudflare/mesoscale-worker.mjs
+  s_eae9406c502ecc::t_aff8386a6cb95b 751-794,800-801,804-805
+  s_eae9406c502ecc::t_e38d29e6cf1f36 631-639
+  s_eae9406c502ecc::t_b8002096e060f4 157-197
+cloudflare/mesoscale-health.mjs
+  s_eae9406c502ecc::t_fc7b070d11ddb9 8-13,16-22,24-25,37-45,54-91,93-96,99-107,116-122,130-136,142-148,159-167
+cloudflare/mesoscale-scheduler.mjs
+  s_eae9406c502ecc::t_7abe48991eaef9 104-120,122-123,125-126,129-138,141-147
+cloudflare/site-worker.mjs
+  s_eae9406c502ecc::t_29668e272b8e67 14-20,26-33,49-79,89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e5fc957f5c06a7587afae01dc98b2b9841c5757",
+  "prompts": {},
+  "sessions": {
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
