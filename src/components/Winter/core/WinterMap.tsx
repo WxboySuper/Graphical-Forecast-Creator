@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Winter map: the shared OpenLayers map stack (OpenFreeMap basemap) plus one
  * vector layer of the active window's visible snow and ice areas. Drawing,

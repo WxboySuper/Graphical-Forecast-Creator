@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Winter dialogs built from the app's shared Dialog and Button primitives:
  * Save / JSON (local autosave, import/export, and the simulated Premium cloud

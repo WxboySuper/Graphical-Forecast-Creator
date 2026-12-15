@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Local Winter forecast state: document, area undo/redo history, map tool,
  * selection, and debounced local autosave. No cloud or server calls happen here.

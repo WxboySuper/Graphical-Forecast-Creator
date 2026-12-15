@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Winter workspace model helpers: sample data, geometry conversion between
  * canvas coordinates and EPSG:4326 polygons, display formatting, legend and

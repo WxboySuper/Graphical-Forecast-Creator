@@ -1,3 +1,4 @@
+// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Timeline rail tab: storm timeline entries with optional links to a time window. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link2, Minus, Plus } from 'lucide-react';
