@@ -11,11 +11,26 @@ const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWit
 /** Matches the API mount itself and all paths beneath it. */
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
 
+/**
+ * Checks the production app shell and every referenced first-party bundle.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @returns {Promise<Response>} 200 from the shared health contract, or a named 503.
+ */
 const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
   const failing = await inspectAppAssets(request, env);
   return healthJson(failing.length === 0, failing);
 });
 
+/**
+ * Checks the production API through the existing origin proxy.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {URL} requestUrl The parsed health request URL.
+ * @param {object} env The Worker environment holding the API origin configuration.
+ * @returns {Promise<Response>} 200 when the origin answers `{ ok: true }`, otherwise a named 503.
+ */
 const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(request, async () => {
   const response = await proxySiteApi(request, requestUrl, env);
   if (!response.ok) return healthJson(false, ['production.api']);
@@ -31,6 +46,37 @@ const routeHealthCheck = (request, requestUrl, env) => {
   return null;
 };
 
+/**
+ * Fetches one static asset response, reporting a failed binding read as null.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @returns {Promise<Response|null>} The asset response, or null when the binding read fails.
+ */
+const fetchAssetResponse = async (request, env) => {
+  try { return await env.ASSETS.fetch(request); } catch { return null; }
+};
+
+/**
+ * Serves a static asset, hiding SPA HTML fallbacks under the assets mount behind a 404.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @param {URL} requestUrl The parsed request URL.
+ * @returns {Promise<Response>} The asset response or a no-store 503/404.
+ */
+const serveStaticAsset = async (request, env, requestUrl) => {
+  if (typeof env?.ASSETS?.fetch !== 'function') {
+    return serviceUnavailable('The static assets binding is missing.');
+  }
+  const assetResponse = await fetchAssetResponse(request, env);
+  if (!assetResponse) return serviceUnavailable('The static assets are unavailable.');
+  const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (!isAssetPath(requestUrl.pathname)) return assetResponse;
+  if (contentType !== 'text/html') return assetResponse;
+  return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+};
+
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
   async fetch(request, env) {
@@ -40,19 +86,6 @@ export default {
     const healthResponse = routeHealthCheck(request, requestUrl, env);
     if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
-    if (typeof env?.ASSETS?.fetch !== 'function') {
-      return serviceUnavailable('The static assets binding is missing.');
-    }
-    let assetResponse;
-    try {
-      assetResponse = await env.ASSETS.fetch(request);
-    } catch {
-      return serviceUnavailable('The static assets are unavailable.');
-    }
-    const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-    if (isAssetPath(requestUrl.pathname) && contentType === 'text/html') {
-      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
-    }
-    return assetResponse;
+    return serveStaticAsset(request, env, requestUrl);
   },
 };

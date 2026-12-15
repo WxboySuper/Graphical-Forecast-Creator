@@ -101,22 +101,50 @@ const heartbeatConfiguration = (env) => {
   return origin && token ? { origin, token } : null;
 };
 
-/** Parses and validates an origin-only HTTPS URL before building its heartbeat endpoint. */
-const heartbeatEndpoint = (origin) => {
-  const parsedUrl = parseHeartbeatOrigin(origin);
-  if (parsedUrl.protocol !== 'https:') throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.username || parsedUrl.password) throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.pathname !== '/') throw new Error('Invalid Mesoscale health URL');
-  if (parsedUrl.search || parsedUrl.hash) throw new Error('Invalid Mesoscale health URL');
-  return `${parsedUrl.origin}/internal/heartbeat/scheduler`;
-};
-
-/** Converts malformed configured origins into the scheduler's sanitized configuration error. */
+/**
+ * Converts malformed configured origins into the scheduler's sanitized configuration error.
+ *
+ * @param {string} origin The configured Mesoscale health origin.
+ * @returns {URL} The parsed origin URL.
+ */
 const parseHeartbeatOrigin = (origin) => {
   try { return new URL(origin); } catch { throw new Error('Invalid Mesoscale health URL'); }
 };
 
-/** Reports one completed scheduler cycle to the existing Mesoscale Worker; absent setup is a no-op. */
+/**
+ * Rejects parsed origins that are not bare HTTPS origins with no userinfo, path, query, or fragment.
+ *
+ * @param {URL} parsedUrl The parsed configured origin.
+ * @returns {void}
+ */
+const assertOriginOnlyHttps = (parsedUrl) => {
+  if (parsedUrl.protocol !== 'https:') throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.username) throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.password) throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.pathname !== '/') throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.search) throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.hash) throw new Error('Invalid Mesoscale health URL');
+};
+
+/**
+ * Parses and validates an origin-only HTTPS URL before building its heartbeat endpoint.
+ *
+ * @param {string} origin The configured Mesoscale health origin.
+ * @returns {string} The scheduler heartbeat endpoint URL.
+ */
+const heartbeatEndpoint = (origin) => {
+  const parsedUrl = parseHeartbeatOrigin(origin);
+  assertOriginOnlyHttps(parsedUrl);
+  return `${parsedUrl.origin}/internal/heartbeat/scheduler`;
+};
+
+/**
+ * Reports one completed scheduler cycle to the existing Mesoscale Worker; absent setup is a no-op.
+ *
+ * @param {object} env The Worker environment holding the optional heartbeat configuration.
+ * @param {typeof fetch} fetcher Fetch implementation used for the heartbeat request.
+ * @returns {Promise<{skipped: boolean}>} Whether the heartbeat was skipped for missing setup.
+ */
 export const reportSchedulerHeartbeat = async (env, fetcher = fetch) => {
   const configuration = heartbeatConfiguration(env);
   if (!configuration) return { skipped: true };

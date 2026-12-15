@@ -134,18 +134,81 @@ const handleStatus = async (bucket, now) => {
   return json({ cache }, 200, { 'Cache-Control': `public, max-age=${EDGE_TTL_SECONDS}` });
 };
 
-/** Returns a named failure when a TSTM day is unavailable or outside its freshness limit. */
-const healthEntryFailure = (day, entry, now) => {
-  if (!entry.available || entry.stale !== false) return `tstm.day${day}.${entry.reason || 'unavailable'}`;
-  const ingestedAt = Date.parse(entry.ingestedAt);
-  if (!Number.isFinite(ingestedAt) || ingestedAt > now + 5 * 60_000) return `tstm.day${day}.ingestion_stale`;
-  return now - ingestedAt > MAX_INGEST_AGE_MS[day] ? `tstm.day${day}.ingestion_stale` : null;
+/**
+ * Names the failure reason for one unavailable or stale day entry.
+ *
+ * @param {object} entry One day's stored-period health entry.
+ * @returns {string} The entry reason, or `unavailable` when it carries none.
+ */
+const entryReason = (entry) => {
+  if (entry.reason) return entry.reason;
+  return 'unavailable';
 };
 
-/** Returns 503 unless both stored days are complete, valid, unexpired, and current for their source cadence. */
+/**
+ * Names the availability failure for one day, or null when the day is available and fresh.
+ *
+ * @param {number} day The guidance day (1 or 2).
+ * @param {object} entry One day's stored-period health entry.
+ * @returns {string|null} The named failure, or null when the entry is available.
+ */
+const availabilityFailure = (day, entry) => {
+  if (!entry.available) return `tstm.day${day}.${entryReason(entry)}`;
+  if (entry.stale !== false) return `tstm.day${day}.${entryReason(entry)}`;
+  return null;
+};
+
+/**
+ * Names the ingestion freshness failure for one available day, or null when it is current.
+ *
+ * @param {number} day The guidance day (1 or 2).
+ * @param {object} entry One day's stored-period health entry.
+ * @param {number} now Current time in milliseconds.
+ * @returns {string|null} The named failure, or null when ingestion is within the source cadence.
+ */
+const freshnessFailure = (day, entry, now) => {
+  const ingestedAt = Date.parse(entry.ingestedAt);
+  if (!Number.isFinite(ingestedAt)) return `tstm.day${day}.ingestion_stale`;
+  if (ingestedAt > now + 5 * 60_000) return `tstm.day${day}.ingestion_stale`;
+  if (now - ingestedAt > MAX_INGEST_AGE_MS[day]) return `tstm.day${day}.ingestion_stale`;
+  return null;
+};
+
+/**
+ * Returns a named failure when a TSTM day is unavailable or outside its freshness limit.
+ *
+ * @param {number} day The guidance day (1 or 2).
+ * @param {object} entry One day's stored-period health entry.
+ * @param {number} now Current time in milliseconds.
+ * @returns {string|null} The named failure, or null when the day is healthy.
+ */
+const healthEntryFailure = (day, entry, now) => {
+  const failure = availabilityFailure(day, entry);
+  if (failure) return failure;
+  return freshnessFailure(day, entry, now);
+};
+
+/**
+ * Collects the named health failures across both stored days.
+ *
+ * @param {Array<[number, object]>} entries Day and health-entry pairs.
+ * @param {number} now Current time in milliseconds.
+ * @returns {string[]} The named failures, empty when both days are healthy.
+ */
+const healthFailures = (entries, now) => entries
+  .map(([day, entry]) => healthEntryFailure(day, entry, now))
+  .filter(Boolean);
+
+/**
+ * Returns 503 unless both stored days are complete, valid, unexpired, and current for their source cadence.
+ *
+ * @param {object} bucket The TSTM R2 bucket.
+ * @param {number} now Current time in milliseconds.
+ * @returns {Promise<Response>} 200 when both days are healthy, otherwise a named 503.
+ */
 const handleHealth = async (bucket, now) => {
   const entries = await Promise.all([...SUPPORTED_DAYS].map(async (day) => [day, await periodHealth(bucket, day, now)]));
-  const failing = entries.map(([day, entry]) => healthEntryFailure(day, entry, now)).filter(Boolean);
+  const failing = healthFailures(entries, now);
   const isHealthy = failing.length === 0;
   return json(isHealthy ? { ok: true } : { ok: false, failing }, isHealthy ? 200 : 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
 };
