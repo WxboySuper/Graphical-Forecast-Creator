@@ -33,6 +33,9 @@ test('live and staged production mutations share one approval gate', () => {
 
 test('production source SHA is tied to its stable ref and saved worker history is fully paginated', () => {
   const shared = workflow('deploy-workers.yml');
+  const productionJob = shared.split('\n  deploy_production:\n')[1];
+  const pnpmSetup = productionJob.indexOf('- name: Setup pnpm');
+  assert.ok(pnpmSetup >= 0 && pnpmSetup < productionJob.indexOf('- name: Setup Node.js'));
   assert.match(shared, /Verify requested source commit belongs to the selected ref/);
   assert.match(shared, /git merge-base --is-ancestor "\$EXPECTED_SHA"/);
   assert.match(shared, /gh api --paginate --slurp[\s\S]*workflow_id/);
