@@ -3,6 +3,20 @@
  * document behind Cloudflare Access. It loads data from the /admin/api routes on
  * the same origin and inserts feedback text with textContent only, never as HTML.
  */
+import { FEEDBACK_CATEGORY_ORDER } from './categories.mjs';
+
+const CATEGORY_LABELS = {
+  bug: 'Bug',
+  idea: 'Idea',
+  praise: 'Praise',
+  question: 'Question',
+  other: 'Other',
+  'premium-upgrade-survey': 'Premium survey',
+};
+
+const CATEGORY_FILTER_OPTIONS = FEEDBACK_CATEGORY_ORDER
+  .map((value) => `<option value="${value}">${CATEGORY_LABELS[value] ?? value}</option>`)
+  .join('');
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e1e5ea;--text:#1a1f26;--muted:#667085;--accent:#1769e0;--accent-ink:#fff;--bug:#c62828;--idea:#6a3fc4;--praise:#1b7f3b;--question:#b26a00;--other:#5b6573;--ring:rgba(23,105,224,.35)}
@@ -32,7 +46,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,420px) 
 .row .time{margin-left:auto;white-space:nowrap}
 .row .preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .badge{display:inline-block;padding:0 7px;border-radius:999px;border:1px solid currentColor;font-size:11px;font-weight:600;line-height:18px;text-transform:capitalize}
-.badge.bug{color:var(--bug)}.badge.idea{color:var(--idea)}.badge.praise{color:var(--praise)}.badge.question{color:var(--question)}.badge.other{color:var(--other)}
+.badge.bug{color:var(--bug)}.badge.idea{color:var(--idea)}.badge.praise{color:var(--praise)}.badge.question{color:var(--question)}.badge.other{color:var(--other)}.badge.premium-upgrade-survey{color:var(--accent)}
 .badge.beta{color:var(--question)}.badge.production{color:var(--accent)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}.dot.new{background:var(--accent)}.dot.read{background:var(--question)}.dot.handled{background:var(--praise)}
 #detail{overflow:auto;padding:20px 28px}
@@ -137,7 +151,7 @@ export function renderViewerPage(nonce) {
 <div class="bar" role="search">
   <select id="f-status" aria-label="Status"><option value="">All statuses</option><option value="new">New</option><option value="read">Read</option><option value="handled">Handled</option></select>
   <select id="f-target" aria-label="Build"><option value="">Beta + production</option><option value="beta">Beta</option><option value="production">Production</option></select>
-  <select id="f-category" aria-label="Type"><option value="">All types</option><option value="bug">Bug</option><option value="idea">Idea</option><option value="praise">Praise</option><option value="question">Question</option><option value="other">Other</option></select>
+  <select id="f-category" aria-label="Type"><option value="">All types</option>${CATEGORY_FILTER_OPTIONS}</select>
   <input id="f-q" type="search" placeholder="Search loaded feedback" aria-label="Search loaded feedback" autocomplete="off">
   <button class="btn" id="refresh" type="button">Refresh</button>
   <span class="hint">j / k to move</span>

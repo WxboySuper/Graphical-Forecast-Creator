@@ -23,6 +23,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Added
 
 - **Service health checks:** Public health endpoints now report when the marketing site, app shell, API, feedback service, or telemetry service is unavailable, and name the failing part.
+- **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them. The prompt introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again. Its footer actions wrap on very narrow screens instead of overflowing the dialog edge.
 
 ## v2.3.0
 
