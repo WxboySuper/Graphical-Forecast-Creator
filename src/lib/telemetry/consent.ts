@@ -46,6 +46,7 @@ export const getTelemetryConsent = (): TelemetryConsent => {
 const isWritableConsent = (value: unknown): value is TelemetryConsent =>
   value === 'granted' || value === 'denied' || value === 'unset';
 
+/** Persists telemetry consent to localStorage and notifies listeners in this tab. */
 export const setTelemetryConsent = (value: TelemetryConsent): void => {
   if (!isWritableConsent(value)) return;
   try {
@@ -58,9 +59,11 @@ export const setTelemetryConsent = (value: TelemetryConsent): void => {
   }
 };
 
+// skipcq: JS-D1001
 const isConsentStorageEvent = (key: string | null): boolean =>
   key === TELEMETRY_CONSENT_KEY || key === LEGACY_CONSENT_KEY || key === null;
 
+/** Tracks telemetry consent and syncs across tabs plus same-tab custom events. */
 export const useTelemetryConsent = (): [TelemetryConsent, (value: TelemetryConsent) => void] => {
   const [state, setState] = useState<TelemetryConsent>(() => getTelemetryConsent());
   const updateState = useCallback((value: TelemetryConsent) => {
@@ -69,11 +72,13 @@ export const useTelemetryConsent = (): [TelemetryConsent, (value: TelemetryConse
   }, []);
 
   useEffect(() => {
+    // skipcq: JS-D1001
     const syncFromStorage = (event: StorageEvent) => {
       if (!isConsentStorageEvent(event.key)) return;
       failedStorageConsent = null;
       setState(getTelemetryConsent());
     };
+    // skipcq: JS-D1001
     const syncLocal = () => {
       failedStorageConsent = null;
       setState(getTelemetryConsent());
