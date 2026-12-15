@@ -41,6 +41,7 @@ test('standalone production Worker deployments plan before the approval and cons
 
   assert.match(planner, /Build and publish the Stage A deployment plan/);
   assert.match(planner, /PLAN_SCOPE: workers-only/);
+  assert.match(planner, /\.worker-tools\/scripts\/read-package-version\.mjs package\.json/);
   assert.match(planner, /actions: read/);
   assert.match(planner, /build-production-deployment-plan\.mjs/);
   assert.match(planner, /actions\/upload-artifact@[0-9a-f]{40}/);
@@ -49,6 +50,7 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.doesNotMatch(approval, /CLOUDFLARE_API_TOKEN/);
   assert.match(deploy, /needs: \[validate_production_source, plan_production, approve_production\]/);
   assert.match(deploy, /Download Stage A plan/);
+  assert.match(deploy, /permissions:[\s\S]*?actions: read/);
   assert.match(deploy, /verify-production-deployment-plan\.mjs/);
   assert.match(deploy, /deploy-production-workers\.mjs/);
   assert.doesNotMatch(deploy, /Find changed production Workers|select-cloudflare-workers\.mjs/);

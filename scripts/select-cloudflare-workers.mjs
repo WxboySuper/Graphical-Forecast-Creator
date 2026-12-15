@@ -13,7 +13,11 @@ export function selectWorkers(target, changedPaths, selection = 'changed') {
   assert.ok(['beta', 'production'].includes(target), `Unsupported target: ${target}`);
   const eligible = manifest.workers.filter((worker) => worker.targets.includes(target) && worker.deployPath === 'deploy-workers');
   if (selection === 'all') return eligible;
-  if (selection !== 'changed') return eligible.filter((worker) => worker.name === `gfc-${selection}` || worker.name === selection);
+  if (selection !== 'changed') {
+    const selected = eligible.find((worker) => worker.name === `gfc-${selection}` || worker.name === selection);
+    assert.ok(selected, `Unknown Worker selection: ${selection}`);
+    return [selected];
+  }
   return eligible.filter((worker) => changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path))));
 }
 
@@ -25,7 +29,8 @@ export function planWorkerDeployments(target, baselines, sourceSha, selection = 
   if (selection === 'all') return eligible.map((worker) => ({ worker, reason: 'operator selected all eligible Workers', changedPaths: [] }));
   if (selection !== 'changed') {
     const worker = eligible.find(({ name }) => name === `gfc-${selection}` || name === selection);
-    return worker ? [{ worker, reason: `operator selected ${worker.name}`, changedPaths: [] }] : [];
+    assert.ok(worker, `Unknown Worker selection: ${selection}`);
+    return [{ worker, reason: `operator selected ${worker.name}`, changedPaths: [] }];
   }
 
   return eligible.flatMap((worker) => {

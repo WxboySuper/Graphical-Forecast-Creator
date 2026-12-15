@@ -480,7 +480,7 @@ jobs:
           node-version: '24.x'
       - name: Read the source app version
         id: version
-        run: echo "raw=$(node scripts/read-package-version.mjs)" >> "$GITHUB_OUTPUT"
+        run: echo "raw=$(node .worker-tools/scripts/read-package-version.mjs package.json)" >> "$GITHUB_OUTPUT"
       - name: Load last successful Worker deployment state
         env:
           GH_TOKEN: ${{ github.token }}
@@ -560,6 +560,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Checkout production source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
