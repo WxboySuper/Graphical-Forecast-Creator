@@ -45,7 +45,7 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 ## Limits seen in code
 
-`MAX_CLOUD_CYCLES = 100` per user, `MAX_PAYLOAD_BYTES = 750000` per cloud cycle, `MAX_DAILY_DEVICES_PER_ACCOUNT = 5`, custom products 20 slots, 1-12 categories per custom layer. JS budget in CI: entry chunk 450 kB, all chunks 3,650 kB, temporarily raised from 3,584 kB until Firebase is removed (#2035; trim instead of raising again) (`scripts/check-bundle-budget.mjs`).
+`MAX_CLOUD_CYCLES = 100` per user, `MAX_PAYLOAD_BYTES = 750000` per cloud cycle, `MAX_DAILY_DEVICES_PER_ACCOUNT = 5`, custom products 20 slots, 1-12 categories per custom layer. CI's JS bundle budgets track eager route loads and the total raw bundle size; see [CI and gotchas](ci-and-gotchas.md#javascript-bundle-budgets).
 
 ## Browser storage keys
 
