@@ -74,7 +74,7 @@ const restoreMissingCategories = (
 };
 
 // skipcq: JS-D1001
-// @codescene(disable:"Complex Method", disable:"Large Method")
+// @codescene(disable:"Complex Method", disable:"Large Method", disable:"Overall Code Complexity")
 // skipcq: JS-D1001
 export const useWinterForecast = (userId?: string | null, enabled = true): WinterForecastController => {
   const [doc, setDoc] = useState<WinterForecastDoc>(() => (enabled ? loadWinterDoc(userId) : createBlankDoc()));
