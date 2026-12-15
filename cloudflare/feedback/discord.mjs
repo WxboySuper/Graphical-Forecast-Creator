@@ -98,10 +98,11 @@ export function statusUpdatePayload(item, status) {
   };
 }
 
-// A separate updates webhook takes every update. Otherwise the update goes into the item's forum thread when
-// one is known, or straight to the main webhook's channel (a text channel, or an item without a stored thread).
+// A separate updates webhook takes every update. Either way the update goes into the item's forum thread when
+// one is known, so a forum keeps one thread per item; an item without a stored thread posts to the channel
+// (a text channel, or a forum that then starts a thread of its own).
 function updateTarget(env, item) {
-  if (env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL, threadId: null };
+  if (env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL, threadId: item.discord_thread_id ?? null };
   if (env.FEEDBACK_DISCORD_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_WEBHOOK_URL, threadId: item.discord_thread_id ?? null };
   return null;
 }

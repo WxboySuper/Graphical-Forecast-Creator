@@ -862,6 +862,20 @@ test('an invalid DISCORD_PING_USER_ID is ignored rather than injected', async ()
   assert.deepStrictEqual(discord.calls[0].body.allowed_mentions, { parse: [] });
 });
 
+test('an updates webhook posts into the existing forum thread of the item instead of starting a new one', async () => {
+  const discord = discordRecorder();
+  const h = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: discord.fetcher } });
+  h.db.rows = [{ id: 'fb-9', created_at: 1, uid_hash: 'h', email: null, category: 'other', message: 'webhook thread test', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'sent', discord_thread_id: '123456789012345678' }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-9', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'read' }) }), h.env, h.ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(h.waits);
+  assert.equal(discord.calls.length, 1, 'one post, no replacement thread');
+  assert.equal(discord.calls[0].url.pathname, '/updates');
+  assert.equal(discord.calls[0].url.searchParams.get('thread_id'), '123456789012345678');
+  assert.equal('thread_name' in discord.calls[0].body, false);
+  assert.equal(h.db.rows[0].discord_thread_id, '123456789012345678', 'the original thread stays recorded');
+});
+
 test('a deleted forum thread is replaced by a new thread for the update', async () => {
   const calls = [];
   const fetcher = async (url, init) => {
