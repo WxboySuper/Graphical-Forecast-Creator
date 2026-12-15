@@ -1,0 +1,31 @@
+e2e/first-visit-cycle-date.spec.ts
+  s_1c897edf9bd591::t_87af1c0d8179f5 1-17
+docs/architecture/deterministic-redux-transitions.md
+  s_1c897edf9bd591::t_87af1c0d8179f5 30-32
+src/store/persistence.ts
+  s_1c897edf9bd591::t_87af1c0d8179f5 5,73-76
+src/store/forecastSlice.test.ts
+  s_1c897edf9bd591::t_87af1c0d8179f5 12,14,1118-1138
+CHANGELOG.md
+  s_1c897edf9bd591::t_87af1c0d8179f5 75
+src/store/persistence.test.ts
+  s_1c897edf9bd591::t_87af1c0d8179f5 4,51-63
+src/store/forecastSlice.ts
+  s_1c897edf9bd591::t_87af1c0d8179f5 725-730,1047
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ff50bd59c2aa83c79bddba1c64c99b9ad5da25a1",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
