@@ -1,0 +1,22 @@
+src/components/Layout/NavbarSections.tsx
+  s_6dda277e629d31::t_2abd16113fd622 133-134
+  s_6dda277e629d31::t_c108b41f694a4e 131-132,135-137,141
+src/routing/pageTitle.ts
+  s_6dda277e629d31::t_0607338c9afb4e 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e80c60767522e7401d4cf6b78044a61bd92a83a0",
+  "prompts": {},
+  "sessions": {
+    "s_6dda277e629d31": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e4f720d6-4e51-4354-8b3a-f1d5cd8d0973",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
