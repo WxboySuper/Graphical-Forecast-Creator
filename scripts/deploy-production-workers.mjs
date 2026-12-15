@@ -7,20 +7,26 @@ const manifest = JSON.parse(readFileSync(new URL('../cloudflare/workers.json', i
 const planPath = process.env.PRODUCTION_PLAN_PATH || 'production-plan/plan.json';
 const workerStatePath = process.env.PRODUCTION_WORKER_STATE_PATH || 'production-plan/worker-state.json';
 const plan = JSON.parse(readFileSync(planPath, 'utf8'));
+const state = JSON.parse(readFileSync(workerStatePath, 'utf8'));
 const sourceSha = process.env.SOURCE_SHA;
 assert.ok(sourceSha, 'SOURCE_SHA is required');
 const workers = verifyProductionDeploymentPlan({
   plan,
   manifest,
+  sourceRef: process.env.SOURCE_REF,
   sourceSha,
+  appVersion: process.env.APP_VERSION,
+  releaseTag: process.env.RELEASE_TAG,
   deployAction: process.env.DEPLOY_ACTION || plan.deployAction,
+  baselineState: state,
+  workerFrontendsEnabled: process.env.WORKER_FRONTENDS_ENABLED === 'true',
+  marketingAvailable: process.env.MARKETING_AVAILABLE === 'true',
   scope: process.env.PLAN_SCOPE || plan.scope,
 });
 assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceSha, 'Checked out source does not match approved plan');
 
 const wranglerVersion = manifest.wranglerVersion;
 const runWrangler = (args) => execFileSync('pnpm', ['dlx', `wrangler@${wranglerVersion}`, ...args], { stdio: 'inherit' });
-const state = JSON.parse(readFileSync(workerStatePath, 'utf8'));
 for (const planned of plan.workerDeployments) {
   if (planned.migrateBeforeDeploy) {
     const backup = `${process.env.RUNNER_TEMP}/worker-d1-backups/${planned.name}.sql`;

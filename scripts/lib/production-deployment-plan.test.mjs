@@ -6,6 +6,20 @@ import { buildProductionDeploymentPlan, formatProductionDeploymentPlan, verifyPr
 const manifest = JSON.parse(readFileSync(new URL('../../cloudflare/workers.json', import.meta.url), 'utf8'));
 const feedback = manifest.workers.find(({ name }) => name === 'gfc-feedback');
 const sourceSha = '0123456789abcdef0123456789abcdef01234567';
+const verificationFor = (plan, overrides = {}) => ({
+  plan,
+  manifest,
+  sourceRef: plan.source.ref,
+  sourceSha: plan.source.sha,
+  appVersion: plan.source.version,
+  releaseTag: plan.source.releaseTag,
+  deployAction: plan.deployAction,
+  baselineState: plan.workerBaselines,
+  workerFrontendsEnabled: false,
+  marketingAvailable: false,
+  scope: plan.scope,
+  ...overrides,
+});
 
 test('production plan records the source, selected Worker reason, D1 migrations, and VPS action', () => {
   const plan = buildProductionDeploymentPlan({
@@ -33,6 +47,7 @@ test('production plan records the source, selected Worker reason, D1 migrations,
     '0005_premium_upgrade_survey_category.sql',
   ]);
   assert.equal(plan.vps.action, 'live');
+  assert.deepEqual(verifyProductionDeploymentPlan(verificationFor(plan, { workerFrontendsEnabled: true, marketingAvailable: true })), ['gfc-feedback']);
   assert.match(formatProductionDeploymentPlan(plan), /watchPaths matched: cloudflare\/feedback\/store\.mjs/);
   assert.match(formatProductionDeploymentPlan(plan), /0005_premium_upgrade_survey_category\.sql/);
 });
@@ -52,12 +67,17 @@ test('deployment validation rejects a changed approved worker set or D1 migratio
     baselineState: {},
   });
 
-  assert.deepEqual(verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'live' }), ['gfc-feedback']);
-  assert.throws(() => verifyProductionDeploymentPlan({ plan: { ...plan, workerNames: [] }, manifest, sourceSha, deployAction: 'live' }), /workerNames do not match/);
+  assert.deepEqual(verifyProductionDeploymentPlan(verificationFor(plan)), ['gfc-feedback']);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { workerFrontendsEnabled: true, marketingAvailable: true })), /Frontend Worker set differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor({ ...plan, workerNames: [] })), /workerNames do not match/);
   const changedMigrationPlan = structuredClone(plan);
   changedMigrationPlan.workerDeployments[0].migrationFiles[0].sha256 = '0'.repeat(64);
-  assert.throws(() => verifyProductionDeploymentPlan({ plan: changedMigrationPlan, manifest, sourceSha, deployAction: 'live' }), /migration files differ/);
-  assert.throws(() => verifyProductionDeploymentPlan({ plan, manifest, sourceSha: 'abcdef0123456789abcdef0123456789abcdef01', deployAction: 'live' }), /source SHA differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(changedMigrationPlan)), /migration files differ/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { sourceSha: 'abcdef0123456789abcdef0123456789abcdef01' })), /source SHA differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { sourceRef: 'stable/3.x' })), /source ref differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { appVersion: '2.2.0' })), /version differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { releaseTag: 'v2.2' })), /release tag differs/);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { baselineState: { 'gfc-feedback': 'newer-sha' } })), /Worker baselines differ/);
 });
 
 test('non-live production actions cannot include production Worker deploys', () => {
@@ -77,7 +97,7 @@ test('non-live production actions cannot include production Worker deploys', () 
 
   assert.deepEqual(plan.workerNames, []);
   assert.equal(plan.vps.action, 'stage');
-  assert.deepEqual(verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'stage' }), []);
+  assert.deepEqual(verifyProductionDeploymentPlan(verificationFor(plan, { workerFrontendsEnabled: true, marketingAvailable: true })), []);
 });
 
 test('workers-only plans show only Worker and D1 changes', () => {
@@ -100,6 +120,6 @@ test('workers-only plans show only Worker and D1 changes', () => {
   assert.deepEqual(plan.workerNames, ['gfc-feedback']);
   assert.deepEqual(plan.vps, { deploy: false, action: 'none', deployFrontend: false });
   assert.deepEqual(plan.sentrySourceMaps, { production: false, stagingPreview: false });
-  assert.deepEqual(verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'live', scope: 'workers-only' }), ['gfc-feedback']);
-  assert.throws(() => verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'live', scope: 'full' }), /scope differs/);
+  assert.deepEqual(verifyProductionDeploymentPlan(verificationFor(plan)), ['gfc-feedback']);
+  assert.throws(() => verifyProductionDeploymentPlan(verificationFor(plan, { scope: 'full' })), /scope differs/);
 });

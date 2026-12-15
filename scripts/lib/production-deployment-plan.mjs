@@ -103,15 +103,35 @@ export function buildProductionDeploymentPlan({
 }
 
 /** Rejects drift between the approved plan and the source or manifest used for deployment. */
-export function verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction, scope = 'full' }) {
+export function verifyProductionDeploymentPlan({
+  plan,
+  manifest,
+  sourceRef,
+  sourceSha,
+  appVersion,
+  releaseTag,
+  deployAction,
+  baselineState,
+  workerFrontendsEnabled = false,
+  marketingAvailable = false,
+  scope = 'full',
+}) {
   assert.equal(plan.schemaVersion, 1, 'Unsupported production plan version');
   assert.equal(plan.target, 'production', 'Plan target must be production');
   assert.equal(plan.scope, scope, 'Plan scope differs from the expected deployment scope');
+  assert.equal(plan.source.ref, sourceRef, 'Plan source ref differs from the validated source');
   assert.equal(plan.source.sha, sourceSha, 'Plan source SHA differs from the checked out source');
+  assert.equal(plan.source.version, appVersion, 'Plan version differs from the validated source version');
+  assert.equal(plan.source.releaseTag, releaseTag, 'Plan release tag differs from the validated release tag');
   assert.equal(plan.deployAction, deployAction, 'Plan action differs from the validated deploy action');
+  assert.deepEqual(plan.workerBaselines, baselineState, 'Plan Worker baselines differ from the Stage A artifact');
   const plannedNames = plan.workerDeployments.map(({ name }) => name);
   assert.deepEqual(plan.workerNames, [...plan.workerDeployments, ...plan.frontendWorkers].map(({ name }) => name), 'Plan workerNames do not match the listed deployment set');
   assert.equal(new Set(plan.workerNames).size, plan.workerNames.length, 'Plan contains duplicate Workers');
+  const expectedFrontends = scope === 'full'
+    ? plannedFrontendWorkers({ manifest, deployAction, workerFrontendsEnabled, marketingAvailable })
+    : [];
+  assert.deepEqual(plan.frontendWorkers, expectedFrontends, 'Frontend Worker set differs from the Stage A selection');
 
   for (const planned of plan.workerDeployments) {
     const current = manifest.workers.find(({ name }) => name === planned.name);

@@ -72,6 +72,7 @@ jobs:
       deploy_action: ${{ steps.worker_action.outputs.action }}
       worker_count: ${{ steps.plan.outputs.worker_count }}
       frontend_worker_names: ${{ steps.plan.outputs.frontend_worker_names }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
       plan_artifact_name: production-artifacts-${{ steps.source.outputs.sha }}
     steps:
       - name: Resolve production source
@@ -396,8 +397,14 @@ jobs:
       - name: Verify the approved Stage A plan
         id: plan_verify
         env:
+          SOURCE_REF: ${{ needs.preflight.outputs.source_ref }}
           SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+          APP_VERSION: ${{ needs.preflight.outputs.app_version }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
+          BASELINE_STATE_FILE: production-plan/worker-state.json
+          WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
+          MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
           DEPLOY_VPS_FRONTEND: ${{ needs.preflight.outputs.deploy_action == 'live' && inputs.deploy_vps_frontend && 'true' || 'false' }}
         run: node .worker-tools/scripts/verify-production-deployment-plan.mjs
 
@@ -408,7 +415,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$(node scripts/read-package-version.mjs)" = "$APP_VERSION"
+          test "$(node .worker-tools/scripts/read-package-version.mjs package.json)" = "$APP_VERSION"
 
       - name: Verify scheduled banner phase before production writes
         run: |
@@ -525,8 +532,15 @@ jobs:
         id: deploy_selected_workers
         if: needs.preflight.outputs.worker_count != '0'
         env:
+          SOURCE_REF: ${{ needs.preflight.outputs.source_ref }}
           SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+          APP_VERSION: ${{ needs.preflight.outputs.app_version }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
+          BASELINE_STATE_FILE: production-plan/worker-state.json
+          WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
+          MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
+          PLAN_SCOPE: full
           PRODUCTION_PLAN_PATH: production-plan/plan.json
           PRODUCTION_WORKER_STATE_PATH: production-plan/worker-state.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

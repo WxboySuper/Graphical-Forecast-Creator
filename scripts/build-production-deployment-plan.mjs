@@ -42,4 +42,5 @@ if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMM
 if (process.env.GITHUB_OUTPUT) {
   appendFileSync(process.env.GITHUB_OUTPUT, `worker_count=${plan.workerDeployments.length}\n`);
   appendFileSync(process.env.GITHUB_OUTPUT, `frontend_worker_names=${JSON.stringify(plan.frontendWorkers.map(({ name }) => name))}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `release_tag=${plan.source.releaseTag}\n`);
 }

@@ -17,6 +17,7 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.match(preflight, /pnpm run typecheck/);
   assert.match(preflight, /Build and publish the Stage A deployment plan/);
   assert.match(preflight, /build-production-deployment-plan\.mjs/);
+  assert.match(preflight, /release_tag: \$\{\{ steps\.plan\.outputs\.release_tag \}\}/);
   assert.match(readFileSync(new URL('../build-production-deployment-plan.mjs', import.meta.url), 'utf8'), /GITHUB_STEP_SUMMARY/);
   assert.match(preflight, /production-plan\//);
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
@@ -26,6 +27,8 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
   assert.match(stageC, /needs: \[preflight, production_approval\]/);
   assert.match(stageC, /Verify the approved Stage A plan/);
+  assert.match(stageC, /APP_VERSION: \$\{\{ needs\.preflight\.outputs\.app_version \}\}/);
+  assert.match(stageC, /BASELINE_STATE_FILE: production-plan\/worker-state\.json/);
   assert.match(stageC, /deploy-production-workers\.mjs/);
   assert.match(stageC, /Install production deployment dependencies[\s\S]*?pnpm install --frozen-lockfile/);
   assert.doesNotMatch(stageC, /select-cloudflare-workers\.mjs/);
@@ -41,6 +44,7 @@ test('standalone production Worker deployments plan before the approval and cons
 
   assert.match(planner, /Build and publish the Stage A deployment plan/);
   assert.match(planner, /PLAN_SCOPE: workers-only/);
+  assert.match(planner, /app_version: \$\{\{ steps\.version\.outputs\.raw \}\}/);
   assert.match(planner, /\.worker-tools\/scripts\/read-package-version\.mjs package\.json/);
   assert.match(planner, /actions: read/);
   assert.match(planner, /build-production-deployment-plan\.mjs/);
@@ -52,6 +56,7 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.match(deploy, /Download Stage A plan/);
   assert.match(deploy, /permissions:[\s\S]*?actions: read/);
   assert.match(deploy, /verify-production-deployment-plan\.mjs/);
+  assert.match(deploy, /RELEASE_TAG: \$\{\{ needs\.plan_production\.outputs\.release_tag \}\}/);
   assert.match(deploy, /deploy-production-workers\.mjs/);
   assert.doesNotMatch(deploy, /Find changed production Workers|select-cloudflare-workers\.mjs/);
   assert.match(deploy, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);

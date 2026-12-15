@@ -4,11 +4,18 @@ import { verifyProductionDeploymentPlan } from './lib/production-deployment-plan
 
 const manifest = JSON.parse(readFileSync(new URL('../cloudflare/workers.json', import.meta.url), 'utf8'));
 const plan = JSON.parse(readFileSync(process.env.PRODUCTION_PLAN_PATH || 'production-plan/plan.json', 'utf8'));
+const baselineState = JSON.parse(readFileSync(process.env.BASELINE_STATE_FILE || 'production-plan/worker-state.json', 'utf8'));
 const workerNames = verifyProductionDeploymentPlan({
   plan,
   manifest,
+  sourceRef: process.env.SOURCE_REF,
   sourceSha: process.env.SOURCE_SHA,
+  appVersion: process.env.APP_VERSION,
+  releaseTag: process.env.RELEASE_TAG,
   deployAction: process.env.DEPLOY_ACTION,
+  baselineState,
+  workerFrontendsEnabled: process.env.WORKER_FRONTENDS_ENABLED === 'true',
+  marketingAvailable: process.env.MARKETING_AVAILABLE === 'true',
   scope: process.env.PLAN_SCOPE || 'full',
 });
 if (process.env.DEPLOY_VPS_FRONTEND !== undefined) {
