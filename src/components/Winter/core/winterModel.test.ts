@@ -104,6 +104,17 @@ describe('winterModel', () => {
     expect(sanitized).not.toMatch(/style|onclick|script|iframe|javascript/i);
   });
 
+  it('falls back to stripped text when DOMParser is unavailable', () => {
+    const original = globalThis.DOMParser;
+    // @ts-expect-error simulating a non-DOM host
+    delete globalThis.DOMParser;
+    try {
+      expect(sanitizeDiscussionHtml('<p onclick="bad()">Hello <strong>there</strong></p><script>alert(1)</script>')).toBe('Hello there');
+    } finally {
+      globalThis.DOMParser = original;
+    }
+  });
+
   it('expands the export bounds to include forecast areas outside the opening domain', () => {
     const doc = createExampleDoc();
     const baseBounds = getCanvasBounds(doc, doc.windows[0].id);

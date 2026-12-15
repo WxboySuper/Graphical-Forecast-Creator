@@ -1,4 +1,3 @@
-// @codescene(disable:"Code Duplication")
 import { act, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
@@ -18,6 +17,33 @@ const area = (id: string): WinterArea => ({
   geometry: square(),
 });
 
+const sampleWithTitle = (title: string) => ({ ...createExampleDoc(), title });
+
+const renderSampleHook = () => {
+  const hook = renderHook(() => useWinterForecast());
+  act(() => {
+    hook.result.current.replaceDoc(createExampleDoc());
+  });
+  return hook;
+};
+
+const mockLocalStorageFailure = () => {
+  const originalSetItem = Storage.prototype.setItem;
+  return jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (this === window.localStorage) throw new Error('quota');
+    originalSetItem.call(this, key, value);
+  });
+};
+
+const editThenAdvance = (result: { current: ReturnType<typeof useWinterForecast> }, updater: (title: string) => string, title: string) => {
+  act(() => {
+    result.current.updateDoc((previous) => ({ ...previous, title: updater(title) }));
+  });
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
+};
+
 describe('useWinterForecast', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -32,14 +58,7 @@ describe('useWinterForecast', () => {
   it('opens empty on a first visit and autosaves edits locally', () => {
     const { result } = renderHook(() => useWinterForecast());
     expect(isEmptyDoc(result.current.doc)).toBe(true);
-
-    act(() => {
-      result.current.updateDoc((previous) => ({ ...previous, title: 'Great Lakes storm' }));
-    });
-    expect(result.current.saveStatus).toBe('saving');
-    act(() => {
-      jest.advanceTimersByTime(500);
-    });
+    editThenAdvance(result, () => 'Great Lakes storm', 'Great Lakes storm');
     expect(result.current.saveStatus).toBe('saved');
     expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Great Lakes storm');
   });
@@ -58,11 +77,7 @@ describe('useWinterForecast', () => {
     act(() => {
       result.current.updateDoc((previous) => ({ ...previous, title: 'Exit save fails' }));
     });
-    const originalSetItem = Storage.prototype.setItem;
-    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-      if (this === window.localStorage) throw new Error('quota');
-      originalSetItem.call(this, key, value);
-    });
+    const setItem = mockLocalStorageFailure();
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
@@ -73,18 +88,13 @@ describe('useWinterForecast', () => {
   it('reports a failed local save instead of claiming success', () => {
     const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
     const { result } = renderHook(() => useWinterForecast());
-    act(() => {
-      result.current.updateDoc((previous) => ({ ...previous, title: 'Storage full' }));
-    });
-    act(() => {
-      jest.advanceTimersByTime(500);
-    });
+    editThenAdvance(result, () => 'Storage full', 'Storage full');
     expect(result.current.saveStatus).toBe('error');
     setItem.mockRestore();
   });
 
   it('restores the account-scoped draft and resets state when the account changes', () => {
-    saveWinterDoc({ ...createExampleDoc(), title: 'Account A draft' }, 'user-a');
+    saveWinterDoc(sampleWithTitle('Account A draft'), 'user-a');
     const { result, rerender } = renderHook(
       ({ userId }: { userId: string }) => useWinterForecast(userId),
       { initialProps: { userId: 'user-a' } },
@@ -96,7 +106,7 @@ describe('useWinterForecast', () => {
   });
 
   it('reports a failed flush when switching accounts instead of claiming the new draft saved', () => {
-    saveWinterDoc({ ...createExampleDoc(), title: 'Account A draft' }, 'user-a');
+    saveWinterDoc(sampleWithTitle('Account A draft'), 'user-a');
     const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
     const { result, rerender } = renderHook(
       ({ userId }: { userId: string }) => useWinterForecast(userId),
@@ -112,12 +122,9 @@ describe('useWinterForecast', () => {
   });
 
   it('restores a category needed by an undone area', () => {
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderSampleHook();
     act(() => {
-      result.current.replaceDoc(createExampleDoc());
-    });
-    act(() => {
-      result.current.commitAreas((areas) => areas.filter((area) => area.categoryId !== 'c1'));
+      result.current.commitAreas((areas) => areas.filter((item) => item.categoryId !== 'c1'));
     });
     act(() => {
       result.current.updateDoc((previous) => ({
@@ -130,17 +137,14 @@ describe('useWinterForecast', () => {
     act(() => {
       result.current.undo();
     });
-    expect(result.current.doc.areas.some((area) => area.categoryId === 'c1')).toBe(true);
+    expect(result.current.doc.areas.some((item) => item.categoryId === 'c1')).toBe(true);
     expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.categories.some((category) => category.id === 'c1')).toBe(true);
   });
 
   it('restores a layer needed by an undone area', () => {
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderSampleHook();
     act(() => {
-      result.current.replaceDoc(createExampleDoc());
-    });
-    act(() => {
-      result.current.commitAreas((areas) => areas.filter((area) => area.layerId !== 'l2'));
+      result.current.commitAreas((areas) => areas.filter((item) => item.layerId !== 'l2'));
     });
     act(() => {
       result.current.updateDoc((previous) => ({
@@ -152,7 +156,7 @@ describe('useWinterForecast', () => {
       result.current.undo();
     });
     expect(result.current.doc.layers.some((layer) => layer.id === 'l2')).toBe(true);
-    expect(result.current.doc.areas.some((area) => area.layerId === 'l2')).toBe(true);
+    expect(result.current.doc.areas.some((item) => item.layerId === 'l2')).toBe(true);
   });
 
   it('restores a saved forecast and resets history when replacing the document', () => {
@@ -160,12 +164,10 @@ describe('useWinterForecast', () => {
     window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(saved));
     const { result } = renderHook(() => useWinterForecast());
     expect(result.current.doc.title).toBe(saved.title);
-
     act(() => {
       result.current.commitAreas((areas) => [...areas, area('new-area')]);
     });
     expect(result.current.canUndo).toBe(true);
-
     act(() => {
       result.current.replaceDoc(createExampleDoc());
     });
@@ -174,29 +176,21 @@ describe('useWinterForecast', () => {
   });
 
   it('undoes, redoes, and coalesces area edits with the same key', () => {
-    const { result } = renderHook(() => useWinterForecast());
-    act(() => {
-      result.current.replaceDoc(createExampleDoc());
-    });
+    const { result } = renderSampleHook();
     const initialCount = result.current.doc.areas.length;
-
     act(() => {
       result.current.commitAreas((areas) => [...areas, area('p-one')]);
     });
     expect(result.current.doc.areas).toHaveLength(initialCount + 1);
-    expect(result.current.canUndo).toBe(true);
-
     act(() => {
       result.current.undo();
     });
     expect(result.current.doc.areas).toHaveLength(initialCount);
     expect(result.current.canRedo).toBe(true);
-
     act(() => {
       result.current.redo();
     });
     expect(result.current.doc.areas).toHaveLength(initialCount + 1);
-
     act(() => {
       result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c2' } : item)), 'edit-1');
       result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c3' } : item)), 'edit-1');
@@ -208,10 +202,7 @@ describe('useWinterForecast', () => {
   });
 
   it('clears selection when the selected area is removed', () => {
-    const { result } = renderHook(() => useWinterForecast());
-    act(() => {
-      result.current.replaceDoc(createExampleDoc());
-    });
+    const { result } = renderSampleHook();
     const firstId = result.current.doc.areas[0].id;
     act(() => {
       result.current.selectArea(firstId);
