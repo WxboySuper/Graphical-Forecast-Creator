@@ -23,6 +23,7 @@ exclude_patterns = [
   "server/**/*.test.js",
   "src/**/*.test.ts",
   "src/**/*.test.tsx",
+  "cloudflare/**/*.test.mjs",
 ]
 
 [[analyzers]]

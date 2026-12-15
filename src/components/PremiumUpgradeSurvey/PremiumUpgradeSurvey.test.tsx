@@ -1,0 +1,272 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import PremiumUpgradeSurveyPrompt from './PremiumUpgradeSurveyPrompt';
+import { setTelemetryConsent } from '../../lib/telemetry';
+import { PREMIUM_UPGRADE_SURVEY_CATEGORY } from '../../config/feedback';
+import {
+  getPremiumUpgradeSurveyStatus,
+  setPremiumUpgradeSurveyStatus,
+  startPremiumUpgradeSurveyGrace,
+} from '../../lib/premiumUpgradeSurveyState';
+
+const mockUseAuth = jest.fn();
+jest.mock('../../auth/AuthProvider', () => ({ useAuth: () => mockUseAuth() }));
+
+const mockUseEntitlement = jest.fn();
+jest.mock('../../billing/EntitlementProvider', () => ({ useEntitlement: () => mockUseEntitlement() }));
+
+const mockSubmit = jest.fn();
+jest.mock('../../lib/feedbackClient', () => ({
+  ...jest.requireActual('../../lib/feedbackClient'),
+  submitFeedback: (...args: unknown[]) => mockSubmit(...args),
+}));
+
+jest.mock('../../config/feedback', () => ({
+  ...jest.requireActual('../../config/feedback'),
+  isFeedbackEnabled: () => true,
+}));
+
+const globals = globalThis as typeof globalThis & { __GFC_FEEDBACK_API_URL__?: string };
+
+const premiumUser = { uid: 'user-premium', getIdToken: async () => 'token' };
+const signedInPremium = { status: 'signed_in', user: premiumUser };
+
+const renderPrompt = (blocked = false) =>
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <PremiumUpgradeSurveyPrompt blocked={blocked} />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+  setTelemetryConsent('denied');
+  globals.__GFC_FEEDBACK_API_URL__ = 'https://feedback.example';
+  mockUseAuth.mockReturnValue(signedInPremium);
+  mockUseEntitlement.mockReturnValue({
+    premiumActive: true,
+    entitlementStatus: 'premium',
+    effectiveSource: 'stripe',
+  });
+  mockSubmit.mockResolvedValue('entry-id');
+});
+
+describe('PremiumUpgradeSurveyPrompt', () => {
+  test('shows for a Premium user who has not seen the survey', async () => {
+    renderPrompt();
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/why'd you upgrade/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/your answer/i)).toBeInTheDocument();
+  });
+
+  test.each([
+    [
+      'signed-out users',
+      () => {
+        mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
+      },
+    ],
+    [
+      'free users',
+      () => {
+        mockUseEntitlement.mockReturnValue({
+          premiumActive: false,
+          entitlementStatus: 'free',
+          effectiveSource: 'none',
+        });
+      },
+    ],
+  ])('does not show for %s', async (_label, configure) => {
+    configure();
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not show again after dismiss', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('dismissed');
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not show again after submit', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('submitted');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('submit calls the feedback client with survey category and message only in the submission fields', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const answer = 'Cloud sync and custom products are worth it.';
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: answer } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    const [, submission] = mockSubmit.mock.calls[0];
+    expect(submission).toEqual({
+      category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
+      message: answer,
+      contactOk: false,
+      page: '/',
+    });
+  });
+
+  test('stays hidden while another blocking modal is open', async () => {
+    renderPrompt(true);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('stays hidden during post-upgrade grace', async () => {
+    startPremiumUpgradeSurveyGrace('user-premium', Date.now() + 60_000);
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('starts grace and suppresses survey when premium activates mid-session', async () => {
+    jest.useFakeTimers();
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: false,
+      entitlementStatus: 'free',
+      effectiveSource: 'none',
+    });
+    const view = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: true,
+      entitlementStatus: 'premium',
+      effectiveSource: 'stripe',
+    });
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    jest.useRealTimers();
+  });
+
+  test('unmounts the dialog immediately when survey becomes ineligible', async () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not submit on Enter when the answer is too short', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const answer = screen.getByLabelText(/your answer/i) as HTMLTextAreaElement;
+    fireEvent.change(answer, { target: { value: 'short' } });
+    const form = answer.form;
+    expect(form).toBeTruthy();
+    fireEvent.submit(form as HTMLFormElement);
+    expect(mockSubmit).not.toHaveBeenCalled();
+  });
+
+  test('does not show when localStorage cannot persist survey status', async () => {
+    const setItem = Storage.prototype.setItem;
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function mockSetItem(this: Storage, key: string, value: string) {
+      if (key.startsWith('gfc-premium-upgrade-survey:')) {
+        throw new Error('storage blocked');
+      }
+      return setItem.call(this, key, value);
+    });
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    jest.restoreAllMocks();
+  });
+
+  test('respects an existing dismissed status in storage', async () => {
+    setPremiumUpgradeSurveyStatus('user-premium', 'dismissed');
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not show for beta override Premium without a paid subscription', async () => {
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: true,
+      entitlementStatus: 'premium',
+      effectiveSource: 'beta_override',
+    });
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('shows for a second Premium account after the first dismisses without remounting layout', async () => {
+    const secondUser = { uid: 'user-premium-b', getIdToken: async () => 'token-b' };
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('dismissed');
+
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });
+    rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(getPremiumUpgradeSurveyStatus('user-premium-b')).toBe('pending');
+  });
+});
