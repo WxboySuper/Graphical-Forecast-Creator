@@ -1,0 +1,22 @@
+src/utils/cycleHistoryPersistence.extra.test.ts
+  s_1c897edf9bd591::t_f6c458a06cb194 348-397
+src/utils/cycleHistoryPersistence.ts
+  s_1c897edf9bd591::t_669c34837f74a1 226-240
+  s_1c897edf9bd591::t_f1063d14b70de0 261,309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bca86e9de60beafc11145856101b36ec78e608a1",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
