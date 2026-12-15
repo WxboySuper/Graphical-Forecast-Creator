@@ -6,6 +6,7 @@ const SECTION_TITLES: Record<string, string> = {
   cloud: 'Cloud Library',
   monitor: 'Monitor',
   verification: 'Verification',
+  'year-in-forecasting': 'Year in Forecasting 2026',
 };
 
 const capitalize = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
