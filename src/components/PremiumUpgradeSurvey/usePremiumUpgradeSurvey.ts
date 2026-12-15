@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -6,38 +6,22 @@ import {
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
-import {
-  PREMIUM_UPGRADE_SURVEY_GRACE_MS,
-  setPremiumUpgradeSurveyStatus,
-  startPremiumUpgradeSurveyGrace,
-} from '../../lib/premiumUpgradeSurveyState';
+import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
+import {
+  useCheckoutSuccessGrace,
+  useGraceExpiryTick,
+  useUpgradeGraceWatcher,
+} from './premiumUpgradeSurveyGrace';
 
 interface UsePremiumUpgradeSurveyArgs {
   blocked: boolean;
   signedIn: boolean;
   user: AuthBackendUser | null | undefined;
   userId: string | undefined;
+  paidPremium: boolean;
   premiumActive: boolean;
   entitlementLoading: boolean;
-}
-
-/** Tracks in-session upgrades and opens a short grace window. */
-function useUpgradeGraceWatcher(
-  userId: string | undefined,
-  premiumActive: boolean,
-  entitlementLoading: boolean,
-): void {
-  const previousPremium = useRef<boolean | undefined>(undefined);
-
-  useEffect(() => {
-    if (!userId || entitlementLoading) return;
-    const wasPremium = previousPremium.current;
-    previousPremium.current = premiumActive;
-    if (wasPremium === false && premiumActive) {
-      startPremiumUpgradeSurveyGrace(userId, Date.now() + PREMIUM_UPGRADE_SURVEY_GRACE_MS);
-    }
-  }, [entitlementLoading, premiumActive, userId]);
 }
 
 export interface PremiumUpgradeSurveyController {
@@ -57,25 +41,37 @@ export function usePremiumUpgradeSurvey({
   signedIn,
   user,
   userId,
+  paidPremium,
   premiumActive,
   entitlementLoading,
 }: UsePremiumUpgradeSurveyArgs): PremiumUpgradeSurveyController | null {
   useUpgradeGraceWatcher(userId, premiumActive, entitlementLoading);
+  useCheckoutSuccessGrace(userId, paidPremium);
+  useGraceExpiryTick(userId);
+
   const location = useLocation();
   const [resolved, setResolved] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setResolved(false);
+    setOpen(false);
+    setMessage('');
+    setSending(false);
+    setError(null);
+  }, [userId]);
+
   const eligible = isPremiumUpgradeSurveyEligible({
     resolved,
     blocked,
     entitlementLoading,
     signedIn,
     userId,
-    premiumActive,
+    paidPremium,
   });
-
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (eligible) {
@@ -93,11 +89,11 @@ export function usePremiumUpgradeSurvey({
   };
 
   const trimmedLength = message.trim().length;
-  const canSubmit = Boolean(user && userId) && signedIn && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
+  const hasAuth = Boolean(user && userId && signedIn);
+  const canSubmit = hasAuth && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
 
   const runSubmit = async (): Promise<void> => {
-    if (!canSubmit) return;
-    if (!user || !userId) return;
+    if (!canSubmit || !user || !userId) return;
     setSending(true);
     setError(null);
     try {

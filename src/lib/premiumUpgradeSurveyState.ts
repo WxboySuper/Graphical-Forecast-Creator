@@ -44,14 +44,22 @@ export const startPremiumUpgradeSurveyGrace = (userId: string, untilMs: number):
   }
 };
 
-/** True while the user recently became Premium in this browser session. */
-export const isPremiumUpgradeSurveyGraceActive = (userId: string | undefined): boolean => {
-  if (!userId) return false;
+/** Returns the grace window end time in ms, or null when none is stored. */
+export const readPremiumUpgradeSurveyGraceUntilMs = (userId: string | undefined): number | null => {
+  if (!userId) return null;
   try {
     const until = sessionStorage.getItem(`${GRACE_PREFIX}${userId}`);
-    if (!until) return false;
-    return Date.now() < Number(until);
+    if (!until) return null;
+    const untilMs = Number(until);
+    return Number.isFinite(untilMs) ? untilMs : null;
   } catch {
-    return false;
+    return null;
   }
+};
+
+/** True while the user recently became Premium in this browser session. */
+export const isPremiumUpgradeSurveyGraceActive = (userId: string | undefined): boolean => {
+  const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
+  if (untilMs === null) return false;
+  return Date.now() < untilMs;
 };

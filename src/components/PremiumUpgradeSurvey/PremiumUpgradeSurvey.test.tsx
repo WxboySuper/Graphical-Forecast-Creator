@@ -48,6 +48,7 @@ beforeEach(() => {
   mockUseEntitlement.mockReturnValue({
     premiumActive: true,
     entitlementStatus: 'premium',
+    effectiveSource: 'stripe',
   });
   mockSubmit.mockResolvedValue('entry-id');
 });
@@ -75,6 +76,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
         mockUseEntitlement.mockReturnValue({
           premiumActive: false,
           entitlementStatus: 'free',
+          effectiveSource: 'none',
         });
       },
     ],
@@ -156,5 +158,39 @@ describe('PremiumUpgradeSurveyPrompt', () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('does not show for beta override Premium without a paid subscription', async () => {
+    mockUseEntitlement.mockReturnValue({
+      premiumActive: true,
+      entitlementStatus: 'premium',
+      effectiveSource: 'beta_override',
+    });
+    renderPrompt();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('shows for a second Premium account after the first dismisses without remounting layout', async () => {
+    const secondUser = { uid: 'user-premium-b', getIdToken: async () => 'token-b' };
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('dismissed');
+
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });
+    rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(getPremiumUpgradeSurveyStatus('user-premium-b')).toBe('pending');
   });
 });

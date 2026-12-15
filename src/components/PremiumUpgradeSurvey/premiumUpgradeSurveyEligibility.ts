@@ -1,5 +1,4 @@
 import { isFeedbackEnabled } from '../../config/feedback';
-import { getTelemetryConsent } from '../../lib/telemetry';
 import {
   getPremiumUpgradeSurveyStatus,
   isPremiumUpgradeSurveyGraceActive,
@@ -11,21 +10,22 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   entitlementLoading: boolean;
   signedIn: boolean;
   userId?: string;
-  premiumActive: boolean;
+  paidPremium: boolean;
 }
 
-const hasPremiumSurveyAudience = (
-  signedIn: boolean,
-  userId: string | undefined,
-  premiumActive: boolean,
-): userId is string => Boolean(signedIn && userId && premiumActive);
+const isSurveyUiBlocked = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
+  input.resolved || input.blocked || input.entitlementLoading;
+
+const isSurveyAudience = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
+  Boolean(input.signedIn && input.userId && input.paidPremium);
+
+const isSurveyPendingForUser = (userId: string | undefined): boolean =>
+  getPremiumUpgradeSurveyStatus(userId) === 'pending';
 
 /** Returns whether the one-time Premium upgrade survey should be offered. */
-export const isPremiumUpgradeSurveyEligible = (input: PremiumUpgradeSurveyEligibilityInput): boolean => {
-  if (input.resolved || input.blocked || input.entitlementLoading) return false;
-  if (!isFeedbackEnabled()) return false;
-  if (!hasPremiumSurveyAudience(input.signedIn, input.userId, input.premiumActive)) return false;
-  if (getTelemetryConsent() === 'unset') return false;
-  if (isPremiumUpgradeSurveyGraceActive(input.userId)) return false;
-  return getPremiumUpgradeSurveyStatus(input.userId) === 'pending';
-};
+export const isPremiumUpgradeSurveyEligible = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
+  !isSurveyUiBlocked(input)
+  && isFeedbackEnabled()
+  && isSurveyAudience(input)
+  && !isPremiumUpgradeSurveyGraceActive(input.userId)
+  && isSurveyPendingForUser(input.userId);

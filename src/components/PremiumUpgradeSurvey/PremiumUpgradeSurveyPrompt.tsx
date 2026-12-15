@@ -17,12 +17,14 @@ export interface PremiumUpgradeSurveyPromptProps {
 /** Premium-only, once-per-account survey prompt. */
 export const PremiumUpgradeSurveyPrompt: React.FC<PremiumUpgradeSurveyPromptProps> = ({ blocked }) => {
   const { status, user } = useAuth();
-  const { premiumActive, entitlementStatus } = useEntitlement();
+  const { premiumActive, entitlementStatus, effectiveSource } = useEntitlement();
+  const paidPremium = premiumActive && effectiveSource === 'stripe';
   const survey = usePremiumUpgradeSurvey({
     blocked,
     signedIn: status === 'signed_in' && Boolean(user),
     user,
     userId: user?.uid,
+    paidPremium,
     premiumActive,
     entitlementLoading: entitlementStatus === 'loading',
   });
