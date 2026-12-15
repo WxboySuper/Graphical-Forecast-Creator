@@ -1202,7 +1202,7 @@ const isUnconfiguredCheckoutSubscription = (event, object, env) =>
   event.type === 'checkout.session.completed' && Boolean(object.subscription) && !env.STRIPE_SECRET_KEY;
 
 const TSTM_CAPABILITY_KEY = 'TSTM_GENERATION_ENABLED';
-const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status', '/api/tstm/health']);
+const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status']);
 
 /** Fail-closed Auto-TSTM status for beta: needs the deployment switch, the R2 binding, and no emergency override. */
 function getBetaTstmCapability(env) {
@@ -1233,6 +1233,8 @@ function handleTstmRequest(request, env, ctx) {
 const PUBLIC_API_ROUTES = {
   'GET /api/health': ({ env, request }) => handleHealthCheck(request, env),
   'GET /api/app-health': ({ env, request }) => handleAppHealthCheck(request, env),
+  // Health bypasses the capability gate so monitors always receive the structured contract.
+  'GET /api/tstm/health': ({ request, env }) => tstmWorker.fetch(request, env),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
