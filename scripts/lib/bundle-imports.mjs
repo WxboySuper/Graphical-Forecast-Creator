@@ -8,6 +8,20 @@ export const getEagerModuleImports = (source) => {
     .flatMap((node) => node.source ? [node.source.value] : []);
 };
 
+/** Returns the string value for a static import argument, or null when dynamic. */
+export const literalImportValue = (node) => {
+  if (node?.type === 'StringLiteral' || node?.type === 'Literal') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
+  return null;
+};
+
+/** Returns the source node for either standard dynamic-import AST form. */
+const dynamicImportSource = (node) => {
+  if (node.type === 'ImportExpression') return node.source;
+  if (node.type === 'CallExpression' && node.callee.type === 'Import') return node.arguments[0];
+  return null;
+};
+
 /** Returns literal dynamic import targets, excluding imports with runtime expressions. */
 export const getDynamicModuleImports = (source) => {
   const ast = parse(source, { sourceType: 'module' });
@@ -16,31 +30,21 @@ export const getDynamicModuleImports = (source) => {
   return [...new Set(imports)];
 };
 
+/** Processes one AST object and appends its children for iterative traversal. */
+const visitAstNode = (node, pending, imports, metadataKeys) => {
+  if (!node || typeof node !== 'object') return;
+  const specifier = literalImportValue(dynamicImportSource(node));
+  if (specifier !== null) imports.push(specifier);
+  const children = Object.entries(node).reverse()
+    .filter(([key]) => !metadataKeys.has(key))
+    .flatMap(([, value]) => Array.isArray(value) ? value.toReversed() : [value])
+    .filter((value) => value && typeof value === 'object');
+  pending.push(...children);
+};
+
 /** Collects literal dynamic imports from an AST in source order. */
 const collectDynamicImports = (ast, imports) => {
   const pending = [ast];
   const metadataKeys = new Set(['loc', 'start', 'end', 'tokens', 'comments', 'extra']);
-  while (pending.length > 0) {
-    const node = pending.pop();
-    if (!node || typeof node !== 'object') continue;
-    const sourceNode = node.type === 'ImportExpression'
-      ? node.source
-      : node.type === 'CallExpression' && node.callee.type === 'Import'
-        ? node.arguments[0]
-        : null;
-    const specifier = literalImportValue(sourceNode);
-    if (specifier !== null) imports.push(specifier);
-    for (const [key, value] of Object.entries(node).reverse()) {
-      if (metadataKeys.has(key)) continue;
-      if (Array.isArray(value)) pending.push(...value.toReversed());
-      else if (value && typeof value === 'object') pending.push(value);
-    }
-  }
-};
-
-/** Returns the string value for a static import argument, or null when dynamic. */
-export const literalImportValue = (node) => {
-  if (node?.type === 'StringLiteral' || node?.type === 'Literal') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
-  return null;
+  while (pending.length > 0) visitAstNode(pending.pop(), pending, imports, metadataKeys);
 };
