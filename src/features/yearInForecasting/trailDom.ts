@@ -144,7 +144,9 @@ export const highlightSetFor = ({
   mode: MapMode;
   highlightMonths?: readonly number[] | null;
 }): ReadonlySet<number> | null => {
-  if (mode !== 'highlight' || !highlightMonths || highlightMonths.length === 0) return null;
+  if (mode !== 'highlight') return null;
+  if (!highlightMonths) return null;
+  if (highlightMonths.length === 0) return null;
   return new Set(highlightMonths);
 };
 

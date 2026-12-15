@@ -222,13 +222,25 @@ const resolveJourneyFrame = ({ clock, scene, view, points, now }: JourneyOptions
   };
 };
 
+const isJourneyScene = ({ scene }: { scene: MapSceneInput }): boolean => {
+  if (scene.mode !== 'journey') return false;
+  if (!scene.active) return false;
+  return scene.stops.length >= 2;
+};
+
+const ambientTargetFor = ({ scene, view, now }: { scene: MapSceneInput; view: MapViewport; now: number }): MapCamera => {
+  const base = coverFrameTarget({ viewport: view, frame: scene.frame });
+  if (scene.mode !== 'cover') return base;
+  if (scene.reducedMotion) return base;
+  return coverDriftTarget({ target: base, now });
+};
+
 /** Resolves the camera target and journey state for the current animation frame. */
 export const resolveMapFrame = ({ scene, view, clock, points, now }: ResolveFrameOptions): ResolvedFrame => {
-  if (scene.mode === 'journey' && scene.active && scene.stops.length >= 2) {
+  if (isJourneyScene({ scene })) {
     return resolveJourneyFrame({ clock, scene, view, points, now });
   }
-  const base = coverFrameTarget({ viewport: view, frame: scene.frame });
-  const target = scene.mode === 'cover' && !scene.reducedMotion ? coverDriftTarget({ target: base, now }) : base;
+  const target = ambientTargetFor({ scene, view, now });
   return { target, progress: scene.stops.length, journeyPlaying: false, tau: 0.85, activeMonth: null, done: false };
 };
 
