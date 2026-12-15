@@ -8,12 +8,24 @@ export const getEagerModuleImports = (source) => {
     .flatMap((node) => node.source ? [node.source.value] : []);
 };
 
-/** Returns the string value for a static import argument, or null when dynamic. */
-export const literalImportValue = (node) => {
-  if ((node?.type === 'StringLiteral' || node?.type === 'Literal') && typeof node.value === 'string') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0]?.value?.cooked ?? null;
-  return null;
+/** Returns a string literal value, or null for non-string ESTree nodes. */
+const readStringLiteral = (node) => typeof node.value === 'string' ? node.value : null;
+
+/** Returns a template value only when it contains no runtime expressions. */
+const readStaticTemplate = (node) => {
+  if (node.expressions?.length !== 0) return null;
+  const value = node.quasis?.[0]?.value?.cooked;
+  return typeof value === 'string' ? value : null;
 };
+
+const STATIC_IMPORT_READERS = Object.freeze({
+  StringLiteral: readStringLiteral,
+  Literal: readStringLiteral,
+  TemplateLiteral: readStaticTemplate,
+});
+
+/** Returns the string value for a static import argument, or null when dynamic. */
+export const literalImportValue = (node) => STATIC_IMPORT_READERS[node?.type]?.(node) ?? null;
 
 /** Returns the source node for either standard dynamic-import AST form. */
 const dynamicImportSource = (node) => {
