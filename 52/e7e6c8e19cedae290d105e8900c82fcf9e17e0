@@ -1,0 +1,34 @@
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_cbc8fa1770876d::t_a9116e6139bd6c 116-120,134,136-142,148-150,215
+src/components/Winter/core/useWinterHistory.ts
+  s_cbc8fa1770876d::t_2ba7acd179cbc3 134
+src/components/Winter/core/winterPersistence.ts
+  s_cbc8fa1770876d::t_44ef6e3880df7b 44-49
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_cbc8fa1770876d::t_54c228ba0f22a3 131
+src/components/Winter/core/WinterMap.tsx
+  s_cbc8fa1770876d::t_cb3d7e61fa195f 76-78,91-99,101-102
+  s_cbc8fa1770876d::t_d71cb5f4bdfae3 75
+src/components/Winter/core/winterModel.test.ts
+  s_cbc8fa1770876d::t_3fa6e274088dc7 107,112
+src/components/Winter/sidebar/panels/DiscussionPanel.tsx
+  s_cbc8fa1770876d::t_9933a460089b61 3,38-40
+src/components/Winter/core/winterModel.ts
+  s_cbc8fa1770876d::t_aea38087e81520 452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "52e7e6c8e19cedae290d105e8900c82fcf9e17e0",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
