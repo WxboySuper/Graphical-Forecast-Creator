@@ -12,7 +12,7 @@ export function useUpgradeGraceWatcher(
   premiumActive: boolean,
   entitlementLoading: boolean,
 ): void {
-  const previousPremium = useRef<boolean | undefined>(undefined);
+  const previousPremium = useRef<boolean | undefined>();
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;

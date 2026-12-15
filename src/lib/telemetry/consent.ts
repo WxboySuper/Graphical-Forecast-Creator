@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type TelemetryConsent = 'granted' | 'denied' | 'unset';
+import { broadcastTelemetryConsentChange, TELEMETRY_CONSENT_EVENT } from './consentBroadcast';
+
 export const TELEMETRY_CONSENT_KEY = 'gfc-telemetry-consent';
-export const TELEMETRY_CONSENT_EVENT = 'gfc-telemetry-consent';
+export { TELEMETRY_CONSENT_EVENT };
 const LEGACY_CONSENT_KEY = 'gfc-analytics-enabled';
 let failedStorageConsent: TelemetryConsent | null = null;
 
@@ -44,9 +46,7 @@ export const setTelemetryConsent = (value: TelemetryConsent): void => {
     localStorage.setItem(TELEMETRY_CONSENT_KEY, value);
     localStorage.removeItem(LEGACY_CONSENT_KEY);
     failedStorageConsent = null;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(TELEMETRY_CONSENT_EVENT));
-    }
+    broadcastTelemetryConsentChange();
   } catch {
     failedStorageConsent = value === 'granted' ? 'unset' : value;
   }
@@ -74,7 +74,6 @@ export const useTelemetryConsent = (): [TelemetryConsent, (value: TelemetryConse
     };
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener(TELEMETRY_CONSENT_EVENT, syncLocal);
-    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => {
       window.removeEventListener('storage', syncFromStorage);
       window.removeEventListener(TELEMETRY_CONSENT_EVENT, syncLocal);
