@@ -2,7 +2,7 @@
 
 Operational notes for the cached Auto-TSTM server API introduced in TSTM-03 (#474) and hardened in TSTM-04 (#475).
 
-> **Currently off everywhere.** `TSTM_GENERATION_ENABLED` and `TSTM_INGESTION_ENABLED` are `"false"` in `deploy/common-deployment-config.json` and `deploy/staging-deployment-config.json`, and the client kill switch (`src/config/autoTstmDisable.ts`) is on. The generator now reads the SPC REFS calibrated thunder product (`refsct/`, the HREFCT replacement) instead of the retired HREF source; #1852 tracks the migration and #1912 tracks hosting. To re-enable: flip the client kill switch to `false`, set both server switches to `"true"` in the target deployment config, provision a JPEG2000-capable ecCodes on the host (below), and confirm the hosting path from #1912.
+> **On for beta, off for production.** Beta serves cached guidance from R2 (below): the client kill switch (`src/config/autoTstmDisable.ts`) is off, and the beta Worker gate needs `TSTM_GENERATION_ENABLED=true` plus the `gfc-tstm` R2 binding in `cloudflare/wrangler.beta.clerk-d1.jsonc`, with no emergency override. Production still runs the VPS API, where `TSTM_GENERATION_ENABLED` and `TSTM_INGESTION_ENABLED` are `"false"` in `deploy/common-deployment-config.json` (extended by `deploy/production-deployment-config.json`), so a production build from this code still hides Auto-TSTM behind the capability gate. The generator reads the SPC REFS calibrated thunder product (`refsct/`, the HREFCT replacement) instead of the retired HREF source.
 
 ## Source product (SPC REFS ``refsct``)
 
@@ -18,14 +18,15 @@ GRIB decoding needs ecCodes with JPEG2000 support (these files use JPEG2000, WMO
 
 ## Off-VPS hosting (R2)
 
-The hosted path runs without the VPS. Nothing here turns Auto-TSTM on: the switches above stay `false`.
+The hosted path runs without the VPS, and beta uses it. The standalone `gfc-tstm` Worker is not deployed for beta. Instead, the `gfc-beta` Worker imports `cloudflare/tstm-worker.mjs` and delegates `/api/tstm/latest` and `/api/tstm/status` to it, after its own fail-closed gate. That keeps one copy of the R2 serving code and ships through the normal beta release (`deploy-beta-workers.yml`), with no new hostname or zone route.
 
 ```
 cron (gfc-mesoscale-scheduler, :07 and :37)
   -> workflow_dispatch tstm-ingest.yml   (backup schedule :17 and :47)
   -> scripts/tstm/publish.py             (runs generate_tstm.py --ingestion-mode per day)
-  -> R2: tstm/v1/day1/full.json, tstm/v1/day2/full.json   (stable keys, overwritten)
-  -> cloudflare/tstm-worker.mjs          (serves /api/tstm/latest and /api/tstm/status)
+  -> R2 gfc-tstm: tstm/v1/day1/full.json, tstm/v1/day2/full.json   (stable keys, overwritten)
+  -> gfc-beta Worker delegates to cloudflare/tstm-worker.mjs
+     (serves /api/tstm/latest and /api/tstm/status on beta.gfcweather.com)
 ```
 
 - **Stable keys, no growth.** Each run overwrites one object per day. Publishing never deletes. Storage is at most two objects.
@@ -34,21 +35,31 @@ cron (gfc-mesoscale-scheduler, :07 and :37)
 - **Gate.** The workflow job runs only when the repository variable `TSTM_INGEST_ENABLED` is `true`. Until then, the scheduler's dispatches are skipped, not failed.
 - **Response contract.** The Worker answers the VPS routes with the same JSON and `reason` codes, so the app can point at it without a client change. Only the `full` period is stored, so `4hr` and `1hr` are misses. The Worker sends `Cache-Control: max-age=300` on guidance, 60 on misses, and reads R2 only on an edge-cache miss.
 
-### Maintainer setup (nothing below was done by the PR)
+### Maintainer setup (done for beta)
 
-1. **Create the R2 bucket** for guidance in the same Cloudflare account, for example `gfc-tstm`.
+1. **Create the R2 bucket** for guidance in the same Cloudflare account. Beta uses `gfc-tstm`.
 2. **Repository secrets** (Settings, Secrets and variables, Actions):
-   - `TSTM_R2_BUCKET`: the bucket name from step 1 (new).
+   - `TSTM_R2_BUCKET`: the bucket name from step 1.
    - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: already used by mesoscale. Their R2 API token must also have object read and write on the TSTM bucket. Check its scope, and widen it or create a second token limited to both buckets.
-3. **Worker config**: replace the placeholder bucket names and the account id in `cloudflare/wrangler.tstm.jsonc`, then deploy with `pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.tstm.jsonc`. The Worker has no `workers_dev` URL; it needs a route. Choose one of:
-   - attach `/api/tstm/*` on the app hostname (a route change on the app Worker); or
-   - point the app's `/api/tstm/*` proxy at it.
-   Either is a deploy change, and the maintainer makes it.
+3. **Worker config (beta)**: no standalone deploy and no zone route. `cloudflare/wrangler.beta.clerk-d1.jsonc` binds `TSTM_BUCKET` to `gfc-tstm` and sets `TSTM_GENERATION_ENABLED=true`, so the normal beta release deploys the delegation. `cloudflare/wrangler.tstm.jsonc` stays a standalone template for a future production hostname. Do not add an `/api/tstm/*` route on `app.gfcweather.com` as part of beta work.
 4. **Scheduler**: the `7,37 * * * *` cron ships with the next release of `gfc-mesoscale-scheduler`, through the existing `release-beta.yml` deploy. The existing `GITHUB_DISPATCH_TOKEN` covers the new dispatch.
-5. **Enable ingestion** (only when ready): set repository variable `TSTM_INGEST_ENABLED=true`, then run `tstm-ingest.yml` manually once and read its log. Expect `day N run ...: written` (or `not_ready` before SPC posts).
-6. **Verify** with `curl https://<tstm-route>/api/tstm/status`, then leave `TSTM_GENERATION_ENABLED` and the client kill switch unchanged until the maintainer decides to re-enable Auto-TSTM.
+5. **Enable ingestion**: set repository variable `TSTM_INGEST_ENABLED=true`, then run `tstm-ingest.yml` manually once and read its log. Expect `day N run ...: written` (or `not_ready` before SPC posts).
+6. **Verify after the beta deploy** (see the check list below), with `curl https://beta.gfcweather.com/api/capabilities/status` reporting `available: true` and `curl https://beta.gfcweather.com/api/tstm/status` showing the stored days.
 
 Known gaps: the Worker has no per-client rate limit (the table above describes the VPS). Add a Cloudflare rate-limiting rule if traffic needs one. There is no TSTM-specific health alert yet; a failed `tstm-ingest.yml` run emails the owner through GitHub, and the Worker's `/status` shows staleness.
+
+**Beta gate and emergency disable.** The beta Worker reports `TSTM_GENERATION_ENABLED` as available only when `TSTM_GENERATION_ENABLED=true`, the `TSTM_BUCKET` binding is present, and `EMERGENCY_DISABLED_CAPABILITIES` does not list it. When the gate is off, `/api/tstm/latest` and `/api/tstm/status` answer `404` with the standard disabled message before any R2 read, and capabilities report `deployment_disabled` (or `emergency_disabled` when the override lists it). To disable beta fast, set `EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED` on the `gfc-beta` Worker (see [emergency-feature-disable.md](./emergency-feature-disable.md)). A later beta deploy from git rewrites Worker settings from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so land the matching git change if the disable must stick. Rolling `gfc-beta` back to the previous version also restores the hard-disabled behavior.
+
+**Post-deploy check.** After a beta release that includes this change, run:
+
+```sh
+curl -s https://beta.gfcweather.com/api/capabilities/status
+curl -s https://beta.gfcweather.com/api/tstm/status
+curl -s 'https://beta.gfcweather.com/api/tstm/latest?day=1&period=full'
+curl -s 'https://beta.gfcweather.com/api/tstm/latest?day=2&period=full'
+```
+
+Expect `available: true` with reason `available`, a status body whose `cache.day1.full` and `cache.day2.full` report the stored runs, and guidance JSON (not `cache_miss`) on the latest routes when SPC has posted. A `404 cache_miss` on latest means ingestion has not written that day yet, not that the route is unwired.
 
 ### Cost check (Cloudflare pricing page, checked 2026-12-14)
 
@@ -60,6 +71,8 @@ Allowances: R2 10 GB-month storage, 1 million Class A and 10 million Class B ope
 | R2 Class A | about 128,160 | about 300 (150 writes × LIST and PUT) | about 128,460 | 1,000,000, about 13% |
 | R2 Class B | about 15,120 | 2,880 (2 HEAD per run, 1,440 runs) | about 18,000 | 10,000,000 |
 | Workers requests | 2,280 scheduler crons | 1,440 TSTM cron, plus one per app read | depends on app reads | 10,000,000 |
+
+Serving beta by delegating inside `gfc-beta` does not change these numbers. Each app read is still one Worker invocation, edge caching still caps R2 reads per colo to the same TTLs, and storage and ingest writes are unchanged.
 
 Worst cases, with edge caching in place:
 
@@ -119,7 +132,7 @@ Use this endpoint (or server logs prefixed with `[tstm-ingest]`) to confirm inge
 
 | Variable | Purpose |
 | --- | --- |
-| `TSTM_GENERATION_ENABLED` | Deployment capability switch (`true` to allow gated routes) |
+| `TSTM_GENERATION_ENABLED` | Deployment capability switch (`true` to allow gated routes). On the beta Worker this is a wrangler var next to the `TSTM_BUCKET` binding |
 | `TSTM_INGESTION_ENABLED` | Start the scheduled ingestion loop |
 | `TSTM_INGESTION_INTERVAL_MS` | Poll interval (default 30 minutes) |
 | `TSTM_CACHE_DIR` | Cache root (default `server/cache/tstm`) |
@@ -137,7 +150,7 @@ Use this endpoint (or server logs prefixed with `[tstm-ingest]`) to confirm inge
 
 ### Preview / apply flow (TSTM-05)
 
-On release builds with `autoTstm` exposure enabled and `TSTM_GENERATION_ENABLED=true` supplied by the target deployment config:
+On release builds with `autoTstm` exposure enabled and `TSTM_GENERATION_ENABLED=true` supplied by the target deployment config (on beta, supplied by the beta Worker var in `cloudflare/wrangler.beta.clerk-d1.jsonc` together with the `TSTM_BUCKET` binding):
 
 1. Forecast editor **Tools** tab exposes **Auto-TSTM** behind `ServerBackedFeatureBoundary`.
 2. Opening the panel fetches `GET /api/tstm/latest` for the active Day 1/2 context.

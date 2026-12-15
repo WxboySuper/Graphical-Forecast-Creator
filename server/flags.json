@@ -8,7 +8,7 @@
     "hailOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "categoricalOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "significantThreats": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
-    "autoTstm": { "kind": "switch", "owner": "WxboySuper", "issue": 427, "default": true, "capability": "TSTM_GENERATION_ENABLED", "label": "Auto-TSTM", "runbook": "Set EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED in the host .env and restart pm2 (docs/operations/emergency-feature-disable.md)." },
+    "autoTstm": { "kind": "switch", "owner": "WxboySuper", "issue": 427, "default": true, "capability": "TSTM_GENERATION_ENABLED", "label": "Auto-TSTM", "runbook": "VPS: set EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED in the host .env and restart pm2. Beta Worker: set the same var on gfc-beta (docs/operations/emergency-feature-disable.md)." },
     "forecastWorkflowV2": { "kind": "switch", "owner": "WxboySuper", "issue": 429, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "verificationRelaunch": { "kind": "switch", "owner": "WxboySuper", "issue": 430, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "customProducts": { "kind": "switch", "owner": "WxboySuper", "issue": 431, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
