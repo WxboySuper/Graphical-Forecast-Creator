@@ -411,6 +411,18 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
+  test('closing with the dialog close button defers without recording dismissal', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('pending');
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   test('a rapid second submit while sending does not create a duplicate entry', async () => {
     let resolveSubmit: (id: string) => void = () => undefined;
     mockSubmit.mockImplementationOnce(
