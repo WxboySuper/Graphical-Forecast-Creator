@@ -9,7 +9,7 @@ const effectiveTtl = (ok, ttl) => {
   const fallback = ok ? 60 : 5;
   if (!Number.isFinite(ttl)) return fallback;
   if (ttl <= 0) return fallback;
-  return Math.floor(ttl);
+  return Math.max(1, Math.floor(ttl));
 };
 
 /**
@@ -383,8 +383,9 @@ export async function inspectAppAssets(request, env, options) {
   const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
   const html = await fetchHtml(assets, rootUrl);
   if (html === null) return ['app.html_unavailable'];
-  const failing = appHtmlFailures(html, { marker, requireRoot, rootId });
-  const bundles = findAppBundles(html, rootUrl, assetPrefix);
+  const visibleHtml = stripHtmlComments(html);
+  const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
+  const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
   if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
   if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
   return failing;

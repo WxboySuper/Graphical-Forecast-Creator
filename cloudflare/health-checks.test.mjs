@@ -86,6 +86,7 @@ test('health response cache lifetimes fall back safely for invalid values', () =
   assert.equal(healthJson(false, ['example']).headers.get('Cache-Control'), 'public, max-age=5');
   assert.equal(healthJson(true, [], Number.NaN).headers.get('Cache-Control'), 'public, max-age=60');
   assert.equal(healthJson(true, [], -10).headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(healthJson(true, [], 0.5).headers.get('Cache-Control'), 'public, max-age=1');
   assert.equal(healthJson(false, ['example'], 30).headers.get('Cache-Control'), 'public, max-age=30');
 });
 
@@ -152,4 +153,15 @@ test('a data attribute does not satisfy the root mount check', async () => {
   };
   const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { marker: 'graphical forecast creator', rootId: 'root' });
   assert.deepEqual(failing, ['app.root_mount']);
+});
+
+test('commented-out markers and mount elements do not satisfy the shell check', async () => {
+  const html = '<!-- <title>Graphical Forecast Creator</title><div id="root"></div> -->'
+    + '<title>Other</title><div id="app"></div><script src="/assets/app.js"></script>';
+  const failing = await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  );
+  assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
 });
