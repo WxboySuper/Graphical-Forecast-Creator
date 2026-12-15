@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // Normalised so the checks hold for CRLF checkouts as well as LF.
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
-for (const name of ['deploy-main-to-vps.yml', 'deploy-feedback-worker.yml', 'deploy-telemetry-worker.yml', 'bootstrap-stable-release.yml', 'prepare-stable-promotion.yml']) {
+for (const name of ['deploy-workers.yml', 'bootstrap-stable-release.yml', 'prepare-stable-promotion.yml']) {
   test(`${name} is gated on production-promote`, () => {
     assert.match(workflow(name), /^\s+environment: production-promote\s*$/m);
   });
@@ -15,12 +15,13 @@ for (const name of ['deploy-main-to-vps.yml', 'deploy-feedback-worker.yml', 'dep
 test('the production deploy gates the release-triggered path too, not only manual runs', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
   assert.match(deploy, /release:\n\s+types:/);
-  assert.match(deploy, /\n {2}deploy:\n[\s\S]*?\n {4}environment: production-promote\n/);
+  assert.match(deploy, /deploy_workers:[\s\S]*?uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
+  assert.match(deploy, /\n {2}deploy:\n[\s\S]*?needs: \[preflight, deploy_workers\]/);
 });
 
 test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
-  const preflight = deploy.split('\n  deploy:\n')[0];
+  const preflight = deploy.split('\n  deploy_workers:\n')[0];
   const gated = deploy.slice(preflight.length);
   assert.match(preflight, /github\.event_name == 'workflow_dispatch'[\s\S]*?startsWith\(github\.event\.release\.target_commitish, 'stable\/'\)/);
   assert.match(preflight, /permissions:\s+contents: read\s+actions: write/);
@@ -58,9 +59,9 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.equal((preflight.match(/SENTRY_PROJECT: 'preflight-no-upload'/g) ?? []).length, 2);
   assert.doesNotMatch(preflight, /\$\{\{\s*secrets\.(?:SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)/);
   assert.doesNotMatch(preflight, /PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
-  assert.match(gated, /environment: production-promote/);
+  assert.match(workflow('deploy-workers.yml'), /environment: production-promote/);
   assert.match(gated, /permissions:\s+contents: read\s+actions: read/);
-  assert.match(gated, /needs: \[preflight\]/);
+  assert.match(gated, /needs: \[preflight, deploy_workers\]/);
   assert.match(gated, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}/);
   assert.match(gated, /actions\/download-artifact@[0-9a-f]{40}/);
   assert.match(gated, /sha256sum --check production-artifacts\.sha256/);

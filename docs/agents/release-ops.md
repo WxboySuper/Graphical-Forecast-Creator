@@ -1,13 +1,13 @@
 # Release and deploy operations
 
-Beta releases and beta deploys may be started without asking. Ask the owner before running a production release or deploy workflow. The production deploy that follows the release waits for the owner's approval in GitHub; never approve or bypass it. There is no staging environment in use: do not run Deploy Staging or wait for a staging rehearsal. Procedures here are condensed; authoritative detail is in the linked docs.
+Beta releases and beta deploys may be started without asking. Ask the owner before running a production release or deploy workflow. The production deploy that follows the release waits for the owner's approval in GitHub; never approve or bypass it. There is no staging environment. Procedures here are condensed; authoritative detail is in the linked docs.
 
 ## Model
 
 - `main` = fast trunk and beta source. `stable/2.x` = v2 production. Beta = prerelease cut from `main` (not a branch). Merging deploys nothing.
 - Targets: `local`, `beta` (`beta.gfcweather.com`, Cloudflare Worker `gfc-beta` with Clerk+D1), `production` (`app.gfcweather.com`, Cloudflare Worker `gfc-production` + VPS API at `/opt/gfc-analytics`). The apex and `www` hostnames serve the separate `gfc-marketing` Worker.
 - Old docs/comments may say `beta-gfc.weatherboysuper.com`; the Cloudflare config uses `beta.gfcweather.com`.
-- Every beta deploy uses the Clerk+D1 backend (`cloudflare/wrangler.beta.clerk-d1.jsonc` and `cloudflare/beta-clerk-d1-worker.mjs`). There is no switch back to the Firebase/VPS beta. `deploy-beta-workers.yml` is the one deploy path: `release-beta.yml` calls it for a normal cut, and a manual run redeploys `main` or a `vX.Y.Z-beta.N` tag. Production stays on Firebase and `gfc-production`.
+- Every beta deploy uses the Clerk+D1 backend (`cloudflare/wrangler.beta.clerk-d1.jsonc` and `cloudflare/beta-clerk-d1-worker.mjs`). There is no switch back to the Firebase/VPS beta. `release-beta.yml` calls `deploy-workers.yml` for beta releases. Production stays on Firebase and `gfc-production`.
 
 ## Versioning
 
@@ -17,22 +17,17 @@ Beta tags keep their semver prerelease form. The counter belongs to its base ver
 
 ## Workflows
 
-### Feedback Worker
+### Worker deploys
 
-The standalone `gfc-feedback` Worker is deployed manually with `.github/workflows/deploy-feedback-worker.yml` (Actions → Deploy feedback Worker → Run workflow). The workflow installs dependencies, applies pending D1 migrations to the remote `gfc-feedback` database, then deploys `cloudflare/wrangler.feedback.jsonc`. It does not create the D1 database, configure Cloudflare Access, or set Worker secrets.
-
-Before the first run, the owner must verify the `gfc-feedback` D1 `database_id` and `FIREBASE_PROJECT_ID` in `cloudflare/wrangler.feedback.jsonc`, set `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` to the values from the Cloudflare Access application, and add GitHub Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The Cloudflare API token needs Workers Scripts edit and D1 edit for that account. Set Worker secrets `FEEDBACK_HASH_SALT` and `FEEDBACK_ADMIN_TOKEN` in the Cloudflare dashboard. `FEEDBACK_ADMIN_ORIGIN` is the dashboard CORS allowlist and defaults to `https://admin.gfcweather.com`; change it only if the dashboard origin changes. Never put secret values in this repository.
-
-Run the deploy workflow after the bindings and GitHub secrets are set. It runs `pnpm dlx wrangler@4 d1 migrations apply gfc-feedback --remote --config cloudflare/wrangler.feedback.jsonc` before `pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.feedback.jsonc`. For a local preview of unapplied migration SQL, use `pnpm dlx wrangler@4 d1 migrations list gfc-feedback --remote --config cloudflare/wrangler.feedback.jsonc`; do not manually apply migrations out of order. Configure a Cloudflare Access self-hosted application for `feedback.gfcweather.com/admin*` and allow only the owner. The `/admin/api/*` inbox checks the Access JWT itself. The admin dashboard origin must be permitted by `FEEDBACK_ADMIN_ORIGIN`.
+`deploy-workers.yml` handles beta Workers and the feedback, telemetry, mesoscale, and scheduler Workers. Beta releases use it automatically; beta can also be redeployed by hand. Production releases compare feedback and telemetry watch paths with the last successful production deploy, then wait for one approval in `production-promote` before any Worker or VPS mutation. Add a Worker by adding its config, D1 migration behavior, targets, and watch paths to `cloudflare/workers.json`. The standalone `gfc-tstm` config stays undeployed.
 
 | Workflow | Purpose | Key inputs |
 |----------|---------|-----------|
 | `release-beta.yml` | Full beta cut from `main`; scheduled every six hours and manually started with a click. It skips when main has no new commits since the latest beta. | `dry_run`, `only_if_changed`, optional version (`X.Y.Z-beta.N`), `previous_tag` |
-| `deploy-beta-workers.yml` | The one beta Worker deploy path, called by `release-beta.yml` and run by hand to redeploy an existing ref | `ref=main` (manual) or `ref=vX.Y.Z-beta.N` |
+| `deploy-workers.yml` | Shared beta and selected production Worker deploy workflow | `target=beta|production`; manual redeploy supports a selected Worker |
 | `prepare-stable-promotion.yml` | Promotion PR into `main` | `source_ref=main`, `version=auto` |
 | `bootstrap-stable-release.yml` | Create `stable/X.x` at the approved main commit | |
 | `release-stable.yml` | Manually create a stable/hotfix release after a clean final audit; publishing triggers production deploy | `line=auto` or `N.x`, `dry_run`, optional `previous_tag`, `baseline_ref` |
-| `deploy-staging.yml` | Not in use: there is no staging environment. | `ref=auto` |
 | `deploy-main-to-vps.yml` | Preflight tests/builds, then gated production Worker frontend and VPS API deploy; optional VPS frontend for rollback | `ref=auto` selects the highest stable branch; approval remains before mutation |
 | `backport.yml` | `backport-2.x` label -> PR against `stable/2.x`; conflicts create a draft PR | PR number and optional line for manual runs |
 | `opencode-changelog-audit.yml` | Changelog vs code audit (weekly + release preflight; stateless, baseline = last release tag or `baseline_ref`) | `baseline_ref` bounds range |
@@ -45,20 +40,20 @@ Manual beta runs are a click in Actions, or `gh workflow run release-beta.yml --
 
 ### Beta sequence
 
-lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> call `deploy-beta-workers.yml` (build with hidden Sentry maps, `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, D1 backup and snapshot verification, D1 migrations, Sentry Worker secret, deploy Worker) -> smoke `/`, `/version.json`, `/api/health`, unauthenticated `/api/me/bootstrap` returns 401 -> publish.
+lint+test -> resolve version, validate next-major lane has real content -> pre-build -> commit only `package.json`, push `main`, tag `vX.Y.Z-beta.N`, **draft** prerelease -> call `deploy-workers.yml` (build with hidden Sentry maps, `node scripts/publish-sentry-sourcemaps.mjs`, `node scripts/verify-sentry-sourcemaps.mjs`, D1 backup and snapshot verification, D1 migrations, Sentry Worker secret, deploy Worker) -> smoke `/`, `/version.json`, `/api/health`, unauthenticated `/api/me/bootstrap` returns 401 -> publish.
 
 ### Beta failure recovery
 
 | Situation | Action |
 |-----------|--------|
-| Worker deploy failed, tag exists | `deploy-beta-workers.yml ref=vX.Y.Z-beta.N` from `main`, or `wrangler rollback --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc` |
+| Worker deploy failed, tag exists | `deploy-workers.yml ref=vX.Y.Z-beta.N` from `main`, or `wrangler rollback --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc` |
 | Smoke failed | Fix, redeploy by tag, then publish the draft |
 | Draft left open | Redeploy by tag, confirm smoke, publish draft in GitHub or delete it |
 | Tag exists, release abandoned | Delete tag + draft before reusing the version |
 
 ### Stable and hotfix
 
-Production gate: production mutations wait for an approval click on the `production-promote` environment (reviewer: the maintainer): promotion, bootstrap, `deploy-main-to-vps.yml` (manual and release-triggered runs), and the feedback and telemetry Worker deploys. `release-stable.yml` remains manually dispatched but does not require a separate approval to publish; stable-line resolution, the final changelog audit, and release checks must pass first. Publishing triggers Deploy | Production, whose tests and builds run before its own protected deployment approval. Agents run `gh` as the maintainer, so every production mutation must remain behind the environment. Beta stays ungated. The separate `production` environment (15-minute wait timer, no reviewer) is not used.
+Production mutations wait for approval in `production-promote`. `deploy-main-to-vps.yml` calls `deploy-workers.yml`, then continues to its existing VPS and app/marketing Worker deployment. `release-stable.yml` remains manually dispatched and does not require a separate approval to publish; stable-line resolution, the final changelog audit, and release checks must pass first. Beta stays ungated. The separate `production` environment (15-minute wait timer, no reviewer) is not used.
 
 Stable promotion: click Prepare Main Stable Promotion, review and merge its PR, then click Bootstrap Stable Release Line. Bootstrap creates `stable/N.x` at the approved commit and opens a reviewed PR that starts `main` at `(N+1).0.0-beta.1`. Then run Actions -> Release | Stable -> Run workflow with `auto` (or a line such as `2.x`); the final audit and release checks then run without an approval gate. The version is inferred: a beta package version becomes its stable version, an untagged stable version releases as is, and an already-tagged one advances to the next minor; the stable changelog lane moves into the new version section and resets. Use `dry_run` to see the decision first. Publication triggers Deploy | Production, where the stable source is pinned to a full commit SHA and tests/builds run before the remaining production approval gate. Hotfix: branch from stable -> PR into stable with a hotfix changelog entry -> merge -> Create Stable Release. Backports use the label-driven backport workflow. A production-only fix stays on stable and is not carried to `main`. For a fix that applies to both, merge to `main` first and use `backport-2.x` to open its stable PR. See [workflow rules](workflow.md#backports).
 
@@ -66,36 +61,7 @@ GitHub Release notes: beta = native PR list + changelog link; stable = curated c
 
 ## Production Worker and rollback
 
-### Telemetry Worker
-
-`gfc-telemetry` runs at `https://telemetry.gfcweather.com`. Deploy it manually with the **Deploy telemetry Worker** GitHub Actions workflow after the owner creates the Worker, D1 database, Analytics Engine dataset, and Cloudflare Access application. The Worker has `workers_dev` disabled, a custom-domain route, observability enabled, a daily UTC cron that removes dedupe hashes from earlier days, and a 13:00 UTC cron for the optional Discord usage digest. Its Cloudflare rate-limiting binding allows 60 requests per IP per minute per Cloudflare location. Cloudflare documents this limiter as approximate and eventually consistent. It does not write its keys to the telemetry datasets.
-
-D1 stores daily visit and active counts plus their temporary daily dedupe hashes. D1 is used for these counters because exact daily uniqueness needs an atomic dedupe key and count update. The key contains only a daily salted hash, is namespaced by counter type, and the cron deletes every key before the current UTC day. Hash salts are derived daily from `TELEMETRY_HASH_SECRET`; previous daily salts are not persisted. D1 counts contain no identity data and are retained for the admin overview. Feature events go to the `gfc_telemetry_events` Workers Analytics Engine dataset. Its raw retention window is 90 days, per Cloudflare's [Analytics Engine limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/).
-
-For first-time setup, create the D1 database with `pnpm dlx wrangler@4 d1 create gfc-telemetry`, put the returned ID in `cloudflare/wrangler.telemetry.jsonc`, configure the Worker vars and secrets below, and create a Cloudflare Access application for the `/admin/*` paths at `telemetry.gfcweather.com`. The Analytics Engine dataset is created on the first event write. Apply the schema with:
-
-```sh
-pnpm dlx wrangler@4 d1 migrations apply gfc-telemetry --remote --config cloudflare/wrangler.telemetry.jsonc
-```
-
-The usage dashboard is served by the same Worker at `https://telemetry.gfcweather.com/admin/` (`/admin` redirects there). It sits behind the same Cloudflare Access application as the `/admin/*` JSON routes and shows daily visitors and active accounts, feature usage by event, page, location, and app version, and a link to the feedback inbox at `https://feedback.gfcweather.com/admin`. The usage panels that read Analytics Engine show a "not configured" note until `CF_ACCOUNT_ID` and `CF_ANALYTICS_API_TOKEN` are set; the visitor and account panels need only D1. "Total accounts" stays blank until a Firebase account count is wired in.
-
-The manual deploy workflow applies this migration before deploying. The rate-limit namespace ID `61717` must remain unique within the Cloudflare account. Set the secret values interactively with `pnpm dlx wrangler@4 secret put <NAME> --config cloudflare/wrangler.telemetry.jsonc`, once per name. Never put secret values in the repository or logs:
-
-- `TELEMETRY_HASH_SECRET`, used to derive the daily visit and active salts.
-- `CF_ANALYTICS_API_TOKEN`, restricted to Account Analytics Read for the account.
-- `CF_ACCOUNT_ID`, used by the Admin API to query Analytics Engine.
-- `TELEMETRY_DISCORD_WEBHOOK_URL` (optional), a Discord webhook for a forum or text channel. Each digest is sent with `thread_name: Daily usage YYYY-MM-DD`, so a forum gets one thread per day. If a text channel rejects that with a 4xx, the Worker retries once without it. When set, the `0 13 * * *` cron (7 AM Central standard time, 8 AM daylight time) posts the daily usage digest. Without it the cron does nothing.
-
-The daily digest covers the previous UTC day. It shows visitors and active users from D1 against the prior 7-day average, the last 7 days' totals (summed daily counts, so one person can count on several days), and the top features and pages from Analytics Engine. The feature and page section is skipped when `CF_ANALYTICS_API_TOKEN` is unset or the query fails. When a day's visitors or active users beat every earlier day in D1 (one `MAX` aggregate, while the trend rows read only the last 14 days), the digest opens with a new record line. Mondays add a week-over-week comparison and the biggest feature movers. When the `DISCORD_PING_USER_ID` var in `cloudflare/wrangler.telemetry.jsonc` is set, each digest, including any record line, mentions only that user, and `allowed_mentions` never allows `@everyone` or roles. The `0 0 * * *` cron still purges old dedupe hashes, and any other cron is logged and skipped. Webhook URLs are never logged; a failed post logs only Discord's HTTP status.
-
-The feedback Worker's Discord secrets are listed in [beta feedback operations](../operations/beta-feedback.md).
-
-Set the `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` vars to the Cloudflare Access team domain and admin application audience. Keep `TELEMETRY_ALLOWED_ORIGINS` aligned with the app origins. `FIREBASE_PROJECT_ID` validates active-user ID tokens. The Wrangler file's `account_id` is the same deployment account used by the other Workers. The admin overview reports total accounts as `null` because this Worker has no account-count source. Rough MAU is the sum of daily unique visitor counts across the latest `min(days, 30)` UTC days in the requested overview range. One visitor can appear on several days, so it overcounts distinct visitors across that window; the response includes `roughMauWindowDays` and an overlap caveat.
-
-The public visit endpoint never accepts cookies. It combines the request IP and user agent with the day's salt, then stores only a daily count and a temporary dedupe hash. Active-user hashes use a separate namespace. Neither hash is written to feature-event rows or country aggregates. Feature event rows contain only event, detail, app version, Cloudflare country (or `XX`), and the numeric count.
-
-`release-stable.yml` publishes a stable release. `deploy-main-to-vps.yml` then builds the app, deploys the VPS API, deploys `gfc-production` to `app.gfcweather.com`, builds and deploys `gfc-marketing` to the apex and `www`, then smoke-tests both Workers. It skips marketing steps for older refs without marketing files. `action=stage` still prepares the VPS staging preview and timed VPS rollout. The VPS cron cannot activate a Worker, so Workers change only when the production workflow runs with `action=live`.
+`release-stable.yml` publishes a stable release. `deploy-main-to-vps.yml` calls `deploy-workers.yml` for the approval and changed feedback/telemetry Workers, then builds the app, deploys the VPS API, deploys `gfc-production` to `app.gfcweather.com`, builds and deploys `gfc-marketing` to the apex and `www`, then smoke-tests both Workers. It skips marketing steps for older refs without marketing files. `action=stage` still prepares the VPS staging preview and timed VPS rollout. The VPS cron cannot activate a Worker, so Workers change only when the production workflow runs with `action=live`.
 
 The app Worker serves `/assets/*` with immutable caching, serves SPA routes from its asset binding, and proxies `/api/*` and `/api/sentry-tunnel` through `https://gfc.weatherboysuper.com` to the existing VPS API. The marketing Worker serves static pages, redirects legacy app paths to `app.gfcweather.com`, and forwards `/api/*` through its service binding to `gfc-production`. It sends other `www` requests to the apex. Both workers apply security headers. Install [`server/nginx-legacy-redirect.conf`](../../server/nginx-legacy-redirect.conf) after cutover so the VPS sends page requests to the app hostname and leaves API paths on the VPS.
 
