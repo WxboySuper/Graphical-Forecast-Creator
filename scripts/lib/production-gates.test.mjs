@@ -37,6 +37,10 @@ test('production source SHA is tied to its stable ref and saved worker history i
   assert.match(shared, /git merge-base --is-ancestor "\$EXPECTED_SHA"/);
   assert.match(shared, /gh api --paginate --slurp[\s\S]*workflow_id/);
   assert.match(shared, /--paginate --slurp "repos\/\$\{REPOSITORY\}\/actions\/artifacts\?name=production-worker-deployment-state/);
+  assert.match(shared, /SELECTED_REF=\$\(gh api --paginate "repos\/\$\{REPOSITORY\}\/tags\?per_page=100"/);
+  assert.match(shared, /DEPLOY_WORKERS: \$\{\{ inputs\.deploy_workers \}\}/);
+  assert.match(shared, /No completed Worker runs are available/);
+  assert.match(workflow('deploy-main-to-vps.yml'), /case "\$ACTION" in\s+live\|stage\|none/);
 });
 
 test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {

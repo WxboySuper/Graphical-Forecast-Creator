@@ -107,7 +107,19 @@ jobs:
         id: worker_action
         env:
           DEPLOY_ACTION: ${{ inputs.deploy_action || '' }}
-        run: echo "action=$(node .worker-tools/scripts/resolve-production-deploy-action.mjs)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          SCRIPT=.worker-tools/scripts/resolve-production-deploy-action.mjs
+          if [ ! -f "$SCRIPT" ]; then
+            echo '::error::Worker deployment action resolver is missing.'
+            exit 1
+          fi
+          ACTION=$(node "$SCRIPT")
+          case "$ACTION" in
+            live|stage|none) ;;
+            *) echo '::error::Worker deployment action must resolve to live, stage, or none.'; exit 1 ;;
+          esac
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
       - name: Verify source and stable version
         id: version
         env:

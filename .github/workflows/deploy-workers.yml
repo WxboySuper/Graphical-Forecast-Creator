@@ -30,6 +30,11 @@ on:
           - feedback
           - telemetry
           - all
+      deploy_workers:
+        description: 'Deploy selected production Workers (production only)'
+        required: false
+        default: true
+        type: boolean
   workflow_call:
     inputs:
       target:
@@ -386,6 +391,11 @@ jobs:
             echo '::error::Production Worker deploys must use a stable branch or release tag.'
             exit 1
           fi
+          if printf '%s' "$SELECTED_REF" | grep -Eq '^v[0-9]+(\.[0-9]+)?$'; then
+            TAG_PREFIX=${SELECTED_REF//./\\.}
+            SELECTED_REF=$(gh api --paginate "repos/${REPOSITORY}/tags?per_page=100" --jq '.[].name' | grep -E "^${TAG_PREFIX}\\.[0-9]+\\.[0-9]+$" | sort -V | tail -n1)
+            test -n "$SELECTED_REF" || { echo '::error::No stable release tag matches the requested version prefix.'; exit 1; }
+          fi
           if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
             echo '::error::The production source SHA must be a full commit SHA.'
             exit 1
@@ -460,26 +470,33 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           SOURCE_SHA: ${{ needs.validate_production_source.outputs.source_sha }}
           WORKER_SELECTION: ${{ inputs.worker || 'changed' }}
-          DEPLOY_WORKERS: ${{ github.event_name == 'workflow_dispatch' || inputs.deploy_workers }}
+          DEPLOY_WORKERS: ${{ inputs.deploy_workers }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/worker-state"
           STATE_FILE="$RUNNER_TEMP/worker-state/state.json"
-          PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
-          WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
-          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do gh api --paginate --slurp "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.[].workflow_runs[].id'; done | jq -s .)
-          ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$DEPLOY_RUN_IDS" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -n "$ARTIFACT_RUN" ]; then
-            gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir "$RUNNER_TEMP/worker-state"
-          else
-            printf '{}\n' > "$STATE_FILE"
-          fi
           if [ "$DEPLOY_WORKERS" != true ]; then
             WORKER_SELECTION=disabled
           fi
           if [ "$WORKER_SELECTION" = changed ]; then
+            PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
+            WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
+            DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do gh api --paginate --slurp "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.[].workflow_runs[].id'; done | jq -s .)
+            if [ "$DEPLOY_RUN_IDS" = '[]' ]; then
+              echo '::warning::No completed Worker runs are available; all eligible Workers will deploy to establish a baseline.'
+              printf '{}\n' > "$STATE_FILE"
+            else
+              ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$DEPLOY_RUN_IDS" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
+              if [ -n "$ARTIFACT_RUN" ]; then
+                gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir "$RUNNER_TEMP/worker-state"
+              else
+                echo '::warning::No saved Worker deployment state was found; all eligible Workers will deploy to re-establish their baselines.'
+                printf '{}\n' > "$STATE_FILE"
+              fi
+            fi
             BASELINE_SHA="@${STATE_FILE}"
           else
+            printf '{}\n' > "$STATE_FILE"
             BASELINE_SHA="$SOURCE_SHA"
           fi
           node .worker-tools/scripts/select-cloudflare-workers.mjs production "$BASELINE_SHA" "$SOURCE_SHA" "$WORKER_SELECTION" >> "$GITHUB_OUTPUT"
