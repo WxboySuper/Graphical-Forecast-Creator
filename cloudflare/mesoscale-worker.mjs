@@ -1,4 +1,5 @@
 import { readTile } from './pmtiles-reader.mjs';
+import { heartbeatResponse, mesoscaleHealthResponse, opsHealthResponse } from './mesoscale-health.mjs';
 
 const MODELS = new Set(['hrrr', 'rap', 'rrfs']);
 const V1_PREFIX = 'mesoscale/v1';
@@ -153,9 +154,52 @@ const parseTileRoute = (parts) => {
   return { kind: 'tile', model: parts[1], cycle: parts[2], hour: Number(parts[3].slice(1)), parameter: parts[4], zoom, x, y };
 };
 
+/** Public root-path health routes on this Worker, keyed by their joined path segments. */
+const OPERATIONAL_ROUTES = new Map([
+  ['health', { kind: 'health' }],
+  ['ops/health', { kind: 'ops-health' }],
+]);
+
+/** The scheduled jobs allowed to report an authenticated heartbeat. */
+const HEARTBEAT_JOBS = new Set(['scheduler', 'mesoscale-ingest', 'tstm-ingest']);
+
+/**
+ * Parses one authenticated heartbeat path for an allowlisted scheduled job.
+ *
+ * @param {string[]} parts The request pathname split into segments.
+ * @returns {{kind: string, job: string}|null} The heartbeat route, or null for other paths.
+ */
+const parseHeartbeatRoute = (parts) => {
+  if (parts.length !== 3) return null;
+  if (parts[0] !== 'internal') return null;
+  if (parts[1] !== 'heartbeat') return null;
+  if (!HEARTBEAT_JOBS.has(parts[2])) return null;
+  return { kind: 'heartbeat', job: parts[2] };
+};
+
+/**
+ * Parses public health paths and the allowlisted scheduled-job heartbeat paths.
+ *
+ * @param {string[]} parts The request pathname split into segments.
+ * @returns {object|null} The operational route, or null for data routes.
+ */
+const parseOperationalRoute = (parts) => {
+  const route = OPERATIONAL_ROUTES.get(parts.join('/'));
+  if (route) return { ...route };
+  return parseHeartbeatRoute(parts);
+};
+
+/**
+ * Parses a request pathname into a data, status, health, or heartbeat route.
+ *
+ * @param {string} pathname The request pathname.
+ * @returns {object|null} The matched route, or null when no route matches.
+ */
 const parseRoute = (pathname) => {
   const parts = pathSegments(pathname);
   if (!parts) return null;
+  const operationalRoute = parseOperationalRoute(parts);
+  if (operationalRoute) return operationalRoute;
   if (parts.length === 1 && parts[0] === 'status') return { kind: 'status' };
   return parseCatalogRoute(parts) || parseLatestRoute(parts) || parseTileRoute(parts);
 };
@@ -584,9 +628,21 @@ const statusResponse = async (request, env, now) => {
   return jsonWithEtag({ status: healthy ? 'healthy' : 'degraded', models }, request, `public, max-age=${STATUS_TTL}`);
 };
 
-const fetchUncached = (request, route, env, now) => route.kind === 'status'
-  ? statusResponse(request, env, now)
-  : getObjectResponse({ request, route, env, now });
+/**
+ * Dispatches uncached status, health, ops-health, or object requests.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} route The parsed request route.
+ * @param {object} env The Worker environment.
+ * @param {number} now Current time in milliseconds.
+ * @returns {Promise<Response>} The route response before edge caching.
+ */
+const fetchUncached = (request, route, env, now) => {
+  if (route.kind === 'status') return statusResponse(request, env, now);
+  if (route.kind === 'health') return mesoscaleHealthResponse(request, env, now, statusResponse);
+  if (route.kind === 'ops-health') return opsHealthResponse(env, now);
+  return getObjectResponse({ request, route, env, now });
+};
 
 const cacheKeyFor = (request, env, route) => {
   const url = new URL(request.url);
@@ -658,8 +714,17 @@ const cacheHitResponse = async (context, response) => {
 
 const applyHeadMethod = (request, response) => request.method === 'HEAD' && response.body ? noBodyForHead(response) : response;
 
+/** Restricts cached failures to the two public deep health endpoints. */
+const isHealthFailureCacheable = (response, route) => response.status === 503
+  && ['health', 'ops-health'].includes(route?.kind);
+
+/** Approves successful data responses and short-lived failures from the public health endpoints. */
+const canCacheResponse = (response, route) => [200, 404].includes(response.status)
+  || isHealthFailureCacheable(response, route);
+
 const cacheStoreResponse = async (cache, key, response, context) => {
-  if (![200, 404].includes(response.status) || !response.headers.get('Cache-Control')?.includes('max-age=')) return;
+  if (!canCacheResponse(response, context?.route)) return;
+  if (!response.headers.get('Cache-Control')?.includes('max-age=')) return;
   const put = cache.put(key, response.clone()).catch(() => {});
   if (context?.waitUntil) context.waitUntil(put);
   else await put;
@@ -679,8 +744,62 @@ const cachedFetch = async (context) => {
   const response = await fetchUncached(context.request, context.route, context.env, context.now);
   const cacheableRead = context.request.method === 'GET'
     || (context.request.method === 'HEAD' && ['catalog', 'latest'].includes(context.route.kind));
-  if (cacheableRead) await cacheStoreResponse(cache, key, response, context.executionContext);
+  if (cacheableRead) await cacheStoreResponse(cache, key, response, { ...context.executionContext, route: context.route });
   return applyHeadMethod(context.request, response);
+};
+
+/**
+ * Builds the successful CORS preflight response for an allowed or absent origin.
+ *
+ * Only heartbeat paths advertise POST and Authorization; data routes stay GET and HEAD.
+ *
+ * @param {string|null} origin The request Origin header.
+ * @param {Set<string>} allowed The configured allowed origins.
+ * @param {boolean} heartbeat Whether the preflight targets an authenticated heartbeat path.
+ * @returns {Response} The 204 preflight response with CORS headers.
+ */
+const optionsResponse = (origin, allowed, heartbeat) => {
+  const preflight = new Response(null, { status: 204, headers: {
+    'Access-Control-Allow-Methods': heartbeat ? 'POST, OPTIONS' : 'GET, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': heartbeat ? 'Authorization' : 'If-None-Match',
+    'Access-Control-Max-Age': '86400',
+    'Cache-Control': 'no-store',
+  } });
+  return responseCors(preflight, origin, allowed);
+};
+
+/**
+ * Answers a CORS preflight request, or returns null for non-OPTIONS requests.
+ *
+ * @param {Request} request The incoming request.
+ * @param {string|null} origin The request Origin header.
+ * @param {Set<string>} allowed The configured allowed origins.
+ * @returns {Response|null} The preflight response, or null to continue routing.
+ */
+const preflightResponse = (request, origin, allowed) => {
+  if (request.method !== 'OPTIONS') return null;
+  const heartbeat = new URL(request.url).pathname.startsWith('/internal/heartbeat/');
+  if (!origin) return optionsResponse(origin, allowed, heartbeat);
+  if (allowed.has(origin)) return optionsResponse(origin, allowed, heartbeat);
+  return responseCors(new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } }), origin, allowed);
+};
+
+/**
+ * Handles an authenticated heartbeat route, or returns null for data routes.
+ *
+ * @param {object} context The routing context for this request.
+ * @param {Request} context.request The incoming request.
+ * @param {object} context.route The parsed request route.
+ * @param {object} context.env The Worker environment.
+ * @param {string|null} context.origin The request Origin header.
+ * @param {Set<string>} context.allowed The configured allowed origins.
+ * @returns {Promise<Response|null>} The heartbeat response, or null to continue routing.
+ */
+const heartbeatRouteResponse = async ({ request, route, env, origin, allowed }) => {
+  if (route.kind !== 'heartbeat') return null;
+  if (request.method !== 'POST') return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
+  const response = await heartbeatResponse(request, env, route.job, Date.now());
+  return responseCors(response, origin, allowed);
 };
 
 export default {
@@ -688,14 +807,13 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');
     const allowed = allowedOrigins(env);
-    if (request.method === 'OPTIONS') {
-      if (origin && !allowed.has(origin)) return responseCors(new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } }), origin, allowed);
-      const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
-      return responseCors(preflight, origin, allowed);
-    }
-    if (!['GET', 'HEAD'].includes(request.method)) return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
+    const preflight = preflightResponse(request, origin, allowed);
+    if (preflight) return preflight;
     const route = parseRoute(url.pathname);
     if (!route) return responseCors(json({ error: 'Not found.' }, 404, { 'Cache-Control': 'no-store' }), origin, allowed);
+    const heartbeat = await heartbeatRouteResponse({ request, route, env, origin, allowed });
+    if (heartbeat) return heartbeat;
+    if (!['GET', 'HEAD'].includes(request.method)) return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
     try {
       const now = Date.now();
       let response = await cachedFetch({ request, route, env, now, executionContext: context });

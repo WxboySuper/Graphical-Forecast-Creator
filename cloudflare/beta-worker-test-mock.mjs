@@ -296,9 +296,10 @@ class D1Mock {
     return listAll(this, sql, params);
   }
   async run(sql, params) {
-    const result = runMutation(this, sql, params);
-    if (result === UNHANDLED_QUERY) throw new Error(`Unhandled D1 mock SQL: ${sql}`);
-    return result;
+    if (sql.trim().replace(/;$/, '').replace(/\s+/g, ' ').toUpperCase() === 'DELETE FROM STRIPE_EVENTS WHERE 0') return { meta: { changes: 0 } };
+    const mutationResult = runMutation(this, sql, params);
+    if (mutationResult === UNHANDLED_QUERY) throw new Error(`Unhandled D1 mock SQL: ${sql}`);
+    return mutationResult;
   }
 }
 
