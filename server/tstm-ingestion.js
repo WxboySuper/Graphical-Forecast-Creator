@@ -85,8 +85,8 @@ const isCacheExpired = (data, now = Date.now(), expirationHours = DEFAULT_EXPIRA
   }
 };
 
-/** Returns the completeness object, or null when it is absent or not a plain object. */
-const asCompleteness = (value) => {
+/** Returns the value when it is a plain object, or null when it is absent or not one. */
+const asPlainObject = (value) => {
   if (!value) return null;
   if (typeof value !== 'object') return null;
   if (Array.isArray(value)) return null;
@@ -101,9 +101,24 @@ const completenessBlocksRun = (completeness) => {
   return completeness.missingHours.length > 0;
 };
 
-/** Returns true when completeness proves a thunder-free run covered every checked hour. */
-const emptyRunIsComplete = (completeness) => {
+/** Returns the SPC period recorded in the generator sources, or null when absent. */
+const sourcePeriod = (result) => {
+  const sources = asPlainObject(result.sources);
+  if (!sources) return null;
+  const calibrated = asPlainObject(sources.calibratedThunder);
+  if (!calibrated) return null;
+  if (typeof calibrated.period !== 'string') return null;
+  return calibrated.period;
+};
+
+/**
+ * Returns true when completeness proves a thunder-free run covered every checked hour.
+ * Only a full-period run covers the whole valid window, so a clear 4hr or 1hr fallback
+ * (which checked only the final hours) cannot prove a thunder-free day.
+ */
+const emptyRunIsComplete = (completeness, period) => {
   if (!completeness) return false;
+  if (period !== 'full') return false;
   if (completeness.complete !== true) return false;
   if (!Array.isArray(completeness.missingHours)) return false;
   if (completeness.missingHours.length > 0) return false;
@@ -122,9 +137,9 @@ const isRunComplete = (result) => {
   if (!result) return false;
   if (typeof result !== 'object') return false;
   if (!Array.isArray(result.features)) return false;
-  const completeness = asCompleteness(result.completeness);
+  const completeness = asPlainObject(result.completeness);
   if (result.features.length > 0) return !completenessBlocksRun(completeness);
-  return emptyRunIsComplete(completeness);
+  return emptyRunIsComplete(completeness, sourcePeriod(result));
 };
 
 /** Floors a date to the most recent REFS cycle hour (00/06/12/18Z). */

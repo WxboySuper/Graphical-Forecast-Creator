@@ -175,9 +175,16 @@ def _completeness_blocks_run(completeness: Any) -> bool:
     return bool(missing)
 
 
-def _empty_run_is_complete(completeness: Any) -> bool:
-    """True when completeness proves a thunder-free run covered every checked hour."""
+def _empty_run_is_complete(completeness: Any, period: str) -> bool:
+    """True when completeness proves a thunder-free run covered every checked hour.
+
+    ``period`` is the SPC period the generator used. Only a full-period run
+    covers the whole valid window, so a clear 4hr or 1hr fallback (which
+    checked only the final hours) cannot prove a thunder-free day.
+    """
     if not isinstance(completeness, dict):
+        return False
+    if period != PERIOD:
         return False
     if completeness.get("complete") is not True:
         return False
@@ -206,7 +213,7 @@ def is_run_complete(result: Any) -> bool:
     completeness = result.get("completeness")
     if features:
         return not _completeness_blocks_run(completeness)
-    return _empty_run_is_complete(completeness)
+    return _empty_run_is_complete(completeness, source_period(result))
 
 
 def source_period(result: dict[str, Any]) -> str:

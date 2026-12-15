@@ -258,6 +258,21 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(store.puts, [])
                 self.assertEqual(store.lists, 0)
 
+    def test_an_empty_fallback_result_writes_nothing(self):
+        # A clear 4hr or 1hr fallback checked only the final hours. It cannot
+        # prove the whole valid window is thunder-free, so the stored outlook
+        # stays until a full frame arrives.
+        for period in ("4hr", "1hr"):
+            with self.subTest(period=period):
+                store = FakeStore({KEY1: "2026-06-15T06:00:00Z"})
+                result = {**complete_result(features=0, period=period), "completeness": EMPTY_COMPLETE}
+                outcome = publish.publish_day(
+                    publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+                    runner=runner_returning(result),
+                )
+                self.assertEqual(outcome, "not_ready")
+                self.assertEqual(store.puts, [])
+
     def test_a_complete_empty_result_with_the_wrong_window_end_is_not_written(self):
         store = FakeStore()
         result = {**complete_result(features=0, effective_end="2026-06-17T12:00:00Z"), "completeness": EMPTY_COMPLETE}

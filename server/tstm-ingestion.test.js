@@ -59,9 +59,11 @@ describe('tstm-ingestion', () => {
       assert.equal(isRunComplete({ features: [] }), false);
     });
 
-    it('returns false for empty features with missing hours', () => {
+    it('returns false for empty features without full coverage', () => {
+      const fullSource = { sources: { calibratedThunder: { period: 'full' } } };
       assert.equal(
         isRunComplete({
+          ...fullSource,
           features: [],
           completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1], missingHours: [24] },
         }),
@@ -69,8 +71,17 @@ describe('tstm-ingestion', () => {
       );
       assert.equal(
         isRunComplete({
+          ...fullSource,
           features: [],
           completeness: { complete: true, checkedHours: [], matchedHours: [], missingHours: [] },
+        }),
+        false
+      );
+      assert.equal(
+        isRunComplete({
+          sources: { calibratedThunder: { period: '4hr' } },
+          features: [],
+          completeness: { complete: true, checkedHours: [21, 24], matchedHours: [21, 24], missingHours: [] },
         }),
         false
       );
@@ -97,6 +108,7 @@ describe('tstm-ingestion', () => {
       );
       assert.equal(
         isRunComplete({
+          sources: { calibratedThunder: { period: 'full' } },
           features: [],
           completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
         }),
@@ -250,7 +262,8 @@ describe('tstm-ingestion', () => {
       ];
 
       for (const { features, expectedCount } of cases) {
-        const runGenerator = async () => ({ ...SAMPLE_CACHE_DATA, features, completeness });
+        const sources = { calibratedThunder: { period: 'full' } };
+        const runGenerator = async () => ({ ...SAMPLE_CACHE_DATA, sources, features, completeness });
 
         await runIngestionCycle({
           env,
