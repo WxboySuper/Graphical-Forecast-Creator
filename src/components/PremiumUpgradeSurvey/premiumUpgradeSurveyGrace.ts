@@ -12,7 +12,8 @@ export function useUpgradeGraceWatcher(
   premiumActive: boolean,
   entitlementLoading: boolean,
 ): void {
-  const previousPremium = useRef<boolean | undefined>();
+  // skipcq: JS-W1042 -- explicit undefined means we have not observed premium status yet this session.
+  const previousPremium = useRef<boolean | undefined>(undefined);
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;

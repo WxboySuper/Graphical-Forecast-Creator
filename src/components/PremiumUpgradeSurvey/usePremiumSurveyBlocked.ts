@@ -19,6 +19,7 @@ export const usePremiumSurveyBlocked = ({
   const [telemetryConsent, setTelemetryConsent] = useState(() => getTelemetryConsent());
 
   useEffect(() => {
+    /** Re-read storage after cross-tab or same-tab consent updates. */
     const sync = () => setTelemetryConsent(getTelemetryConsent());
     window.addEventListener('storage', sync);
     window.addEventListener(TELEMETRY_CONSENT_EVENT, sync);
