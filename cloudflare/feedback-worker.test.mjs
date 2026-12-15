@@ -777,7 +777,7 @@ test('a threadless update on a forum webhook retries once as a new thread', asyn
   const fetcher = async (url, init) => {
     const body = JSON.parse(init.body);
     calls.push({ url: new URL(url), body });
-    return 'thread_name' in body ? Response.json({ id: '1', channel_id: '777' }) : new Response('forum needs thread_name', { status: 400 });
+    return 'thread_name' in body ? Response.json({ id: '1', channel_id: '777777777777777777' }) : new Response('forum needs thread_name', { status: 400 });
   };
   const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
   db.rows = [{ id: 'fb-9', created_at: 1, uid_hash: 'h', email: null, category: 'bug', message: 'old item', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'disabled', discord_thread_id: null }];
