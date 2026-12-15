@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { User } from 'firebase/auth';
 import {
@@ -7,7 +7,10 @@ import {
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
-import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
+import {
+  getPremiumUpgradeSurveyStatusKey,
+  setPremiumUpgradeSurveyStatus,
+} from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
 import { usePremiumSurveyPreviewOverride } from './usePremiumSurveyPreviewOverride';
 import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
@@ -67,13 +70,29 @@ export function usePremiumUpgradeSurvey({
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusEpoch, setStatusEpoch] = useState(0);
+  const submitGenerationRef = useRef(0);
 
   useEffect(() => {
+    // Invalidate submit callbacks from a previous account so they cannot close or mark errors on this form.
+    submitGenerationRef.current += 1;
     setResolved(false);
     setOpen(false);
     setMessage('');
     setSending(false);
     setError(null);
+  }, [userId]);
+
+  // Another tab answering the survey writes this account's status key; refresh eligibility here.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const statusKey = getPremiumUpgradeSurveyStatusKey(userId);
+    const syncStatus = (event: StorageEvent) => {
+      if (event.key === statusKey) setStatusEpoch((value) => value + 1);
+    };
+    window.addEventListener('storage', syncStatus);
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
+    return () => window.removeEventListener('storage', syncStatus);
   }, [userId]);
 
   const eligible = useMemo(
@@ -87,7 +106,9 @@ export function usePremiumUpgradeSurvey({
       previewOverride,
       graceEpoch,
     }),
-    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, userId],
+    // statusEpoch only invalidates the memo so eligibility re-reads localStorage after another tab writes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, statusEpoch, userId],
   );
 
   useEffect(() => {
@@ -98,7 +119,7 @@ export function usePremiumUpgradeSurvey({
     const timer = window.setTimeout(() => setOpen(true), 400);
     // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => window.clearTimeout(timer);
-  }, [eligible]);
+  }, [eligible, userId]);
 
   const trimmedLength = message.trim().length;
   const hasAuth = Boolean(user && userId && signedIn);
@@ -125,6 +146,7 @@ export function usePremiumUpgradeSurvey({
     submit: () => {
       if (!canSubmit) return;
       if (!user || !userId) return;
+      const generation = submitGenerationRef.current;
       setSending(true);
       setError(null);
       submitFeedback(user, {
@@ -135,10 +157,12 @@ export function usePremiumUpgradeSurvey({
       })
         .then(() => {
           setPremiumUpgradeSurveyStatus(userId, 'submitted');
+          if (submitGenerationRef.current !== generation) return;
           setResolved(true);
           setOpen(false);
         })
         .catch((err: unknown) => {
+          if (submitGenerationRef.current !== generation) return;
           setError(
             err instanceof FeedbackSubmitError
               ? err.message
@@ -146,7 +170,7 @@ export function usePremiumUpgradeSurvey({
           );
         })
         .finally(() => {
-          setSending(false);
+          if (submitGenerationRef.current === generation) setSending(false);
         });
     },
   };

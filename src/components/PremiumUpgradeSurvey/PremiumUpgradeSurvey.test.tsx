@@ -6,6 +6,7 @@ import { PREMIUM_UPGRADE_SURVEY_CATEGORY } from '../../config/feedback';
 import {
   PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY,
   getPremiumUpgradeSurveyStatus,
+  getPremiumUpgradeSurveyStatusKey,
   setPremiumUpgradeSurveyStatus,
   startPremiumUpgradeSurveyGrace,
 } from '../../lib/premiumUpgradeSurveyState';
@@ -328,5 +329,50 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(localStorage.getItem('gfc.premiumSurvey.preview')).toBe('1');
     expect(new URLSearchParams(window.location.search).has('premiumSurveyPreview')).toBe(false);
     expect(new URLSearchParams(window.location.search).get('keep')).toBe('me');
+  });
+
+  test('closes when another tab records dismissal for this account', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await act(async () => {
+      setPremiumUpgradeSurveyStatus('user-premium', 'dismissed');
+      window.dispatchEvent(new StorageEvent('storage', { key: getPremiumUpgradeSurveyStatusKey('user-premium') }));
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  test('a late submit completion for a previous account does not close the new account survey', async () => {
+    let resolveSubmit: (id: string) => void = () => undefined;
+    mockSubmit.mockImplementationOnce(
+      () => new Promise<string>((resolve) => { resolveSubmit = resolve; }),
+    );
+    const secondUser = { uid: 'user-premium-b', getIdToken: async () => 'token-b' };
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });
+    rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <PremiumUpgradeSurveyPrompt blocked={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveSubmit('entry-id');
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('submitted');
+    expect(getPremiumUpgradeSurveyStatus('user-premium-b')).toBe('pending');
   });
 });
