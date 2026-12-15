@@ -11,7 +11,7 @@ The brand anchor uses the same Lucide `Cloud` component as `BrandSection` in the
 ## Recap research
 
 - [Spotify Wrapped 2025 experience](https://newsroom.spotify.com/2025-12-03/2025-wrapped-user-experience/): borrowed the chapter-like build from one personal data story to another, the option to revisit moments, and individual share formats. Left its color language, music-specific categories, and artist branding.
-- [Strava Year in Sport](https://press.strava.com/zi/articles/strava-mid-year-data-shows-athletes-are-tracking-toward-2025-goals): borrowed the emphasis on a person’s activity pattern and milestones over a year. Left social leaderboards, competition, and training metrics GFC does not collect.
+- [Strava Year in Sport](https://support.strava.com/en-us/articles/15401959-how-do-i-view-my-year-in-sport): borrowed its card-by-card year recap, monthly activity patterns, and year-over-year comparisons. Left social leaderboards, competition, and training metrics GFC does not collect.
 - [Duolingo Year in Review](https://blog.duolingo.com/2026-year-in-review/): borrowed the framing of a yearly personal learning journey and a small identity payoff after the record. Left the mascot-led voice and lesson progression visuals.
 
 These are pacing and storytelling references, not layout, branding, or asset sources.
