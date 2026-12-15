@@ -39,6 +39,15 @@ function describeShift(cur: MonthlyFocusPoint, jan: MonthlyFocusPoint): string {
 
 const toCls = (cls: readonly string[]): string => cls.map((c) => (c.startsWith('is-') ? c : `yif-${c}`)).join(' ');
 
+const isPropsRecord = (val: unknown): val is Record<string, unknown> =>
+  Boolean(val) && typeof val === 'object' && !Array.isArray(val) && !('$$typeof' in (val as object));
+
+function buildClassProps(cls: readonly string[], props: Record<string, unknown>): Record<string, unknown> {
+  if (!cls.length) return props;
+  const next = toCls(cls);
+  return { ...props, className: props.className ? `${String(props.className)} ${next}` : next };
+}
+
 /** Creates a DOM element from `'tag.cls1.cls2'` or `'.cls'` shorthand, auto-prefixing YIF classes. */
 export function e(
   spec: string | React.ElementType,
@@ -47,10 +56,22 @@ export function e(
 ): React.ReactElement {
   if (typeof spec !== 'string') return React.createElement(spec, (pOrC as Record<string, unknown> | null) ?? null, ...ch);
   const [rawTag, ...cls] = spec.split('.');
-  const isProps = !!pOrC && typeof pOrC === 'object' && !Array.isArray(pOrC) && !('$$typeof' in pOrC);
-  const props = isProps ? { ...(pOrC as Record<string, unknown>) } : {};
-  if (cls.length) props.className = props.className ? `${props.className} ${toCls(cls)}` : toCls(cls);
-  return React.createElement(rawTag || 'div', props, ...(isProps ? ch : [pOrC as React.ReactNode, ...ch]));
+  const hasProps = isPropsRecord(pOrC);
+  const props = buildClassProps(cls, hasProps ? pOrC : {});
+  return React.createElement(rawTag || 'div', props, ...(hasProps ? ch : [pOrC as React.ReactNode, ...ch]));
+}
+
+function drawFocusAtlas(
+  el: HTMLCanvasElement | null,
+  boundaries: ProjectedBoundaries | null,
+  pts: readonly MonthlyFocusPoint[],
+  activeIdx: number,
+): void {
+  const ctx = el?.getContext('2d');
+  if (!el || !ctx) return;
+  el.width = MAP_VIEWBOX_WIDTH;
+  el.height = MAP_VIEWBOX_HEIGHT;
+  drawTrajectoryMap(ctx, { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, pts, activeIdx);
 }
 
 /** Renders a styled non-submitting button from `'cls1.cls2'` shorthand. */
@@ -174,12 +195,7 @@ export function renderActiveScene(
         '.fg',
         e('.af', e('canvas.ac', {
           'aria-label': 'CONUS focus map',
-          ref: (el: HTMLCanvasElement | null) => {
-            const ctx = el?.getContext('2d');
-            if (!el || !ctx || !pts.length) return;
-            el.width = MAP_VIEWBOX_WIDTH; el.height = MAP_VIEWBOX_HEIGHT;
-            drawTrajectoryMap(ctx, { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, pts, activeIdx);
-          },
+          ref: (el: HTMLCanvasElement | null) => drawFocusAtlas(el, boundaries, pts, activeIdx),
         }), boundaryError ? e('.ae', boundaryError) : null),
         e(
           '.frl',
