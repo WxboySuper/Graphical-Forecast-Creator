@@ -1116,7 +1116,7 @@ async function processStripeSubscriptionEvent(event, object, env) {
   if (!isStripeSubscriptionEvent(event, isCheckout)) return null;
   const { subscription, lookupError } = await readStripeSubscriptionForEvent(event, object, env, isCheckout);
   const identity = await resolveStripeOwner(env.DB, subscription?.metadata || object.metadata || {}, object, subscription);
-  if (await cleanupDeletedCheckoutIfNeeded(isCheckout, object, subscription, identity, env)) return null;
+  if (await cleanupDeletedCheckoutIfNeeded({ isCheckout, session: object, subscription, identity, env })) return null;
   if (lookupError) throw lookupError;
   if (identity.owner) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
@@ -1126,7 +1126,7 @@ async function processStripeSubscriptionEvent(event, object, env) {
 }
 
 /** Cleans up a Checkout only when account deletion has been established. */
-async function cleanupDeletedCheckoutIfNeeded(isCheckout, session, subscription, identity, env) {
+async function cleanupDeletedCheckoutIfNeeded({ isCheckout, session, subscription, identity, env }) {
   if (!isCheckout) return false;
   const deletedAccount = await findDeletedCheckoutAccount(session, subscription, identity, env);
   if (!deletedAccount) return false;

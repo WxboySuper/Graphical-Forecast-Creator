@@ -31,6 +31,12 @@ export const withMockFetch = async (action, route) => {
   try { return await action(); } finally { globalThis.fetch = originalFetch; }
 };
 
+/** Routes mocked requests by method and pathname, returning undefined for an unmocked request. */
+export const createStrictRequestRouter = (routes) => {
+  const routeMap = new Map(routes);
+  return (url, init) => routeMap.get(`${init?.method || 'GET'} ${new URL(url).pathname}`)?.(url, init);
+};
+
 /** Runs an action with Stripe API calls answered by a stub and all non-Stripe calls unchanged. */
 export const withStripeFetch = async (action, stripeFetch) => {
   const originalFetch = globalThis.fetch;
