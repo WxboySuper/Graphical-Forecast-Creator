@@ -138,7 +138,7 @@ function getSentryServerTarget(env) {
   const candidates = [env?.SENTRY_DSN, env?.SENTRY_BROWSER_DSN].filter((value) => typeof value === 'string' && value.trim());
   for (const value of candidates) {
     const parsed = parseSentryDsn(value);
-    if (parsed?.publicKey) return { target: parsed, dsn: value.trim() };
+    if (parsed?.publicKey) return { target: parsed };
   }
   return null;
 }
@@ -153,11 +153,12 @@ export async function captureBetaWorkerError(env, error, source) {
   try {
     const configured = getSentryServerTarget(env);
     if (!configured) return false;
-    const { target, dsn } = configured;
+    const { target } = configured;
     const eventId = crypto.randomUUID().replace(/-/g, '');
     const payload = JSON.stringify(buildSentryEvent(env, error, source, eventId));
+    const sanitizedDsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
     const header = JSON.stringify({
-      event_id: eventId, dsn, sent_at: new Date().toISOString(),
+      event_id: eventId, dsn: sanitizedDsn, sent_at: new Date().toISOString(),
       sdk: { name: SENTRY_CLIENT_NAME, version: SENTRY_CLIENT_VERSION },
     });
     const itemHeader = JSON.stringify({ type: 'event', length: new TextEncoder().encode(payload).length });

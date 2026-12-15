@@ -1596,7 +1596,7 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   error.code = 'resource_missing';
   try {
     const sent = await captureBetaWorkerError({
-      SENTRY_DSN: BETA_SENTRY_DSN,
+      SENTRY_DSN: 'https://public-key:topsecret@o123.ingest.eu.sentry.io/456',
       SENTRY_BROWSER_DSN: 'https://public-key@o123.ingest.eu.sentry.io/999',
     }, error, 'request-failed');
     assert.equal(sent, true);
@@ -1606,6 +1606,7 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.match(recorder.calls[0].init.headers['X-Sentry-Auth'], /sentry_key=public-key/);
   const { header, item, payloadText, payload } = parseSentryEnvelope(recorder.calls[0].init.body);
   assert.equal(header.sdk.name, 'gfc-beta-worker');
+  assert.equal(header.dsn, BETA_SENTRY_DSN);
   assert.equal(header.event_id, payload.event_id);
   assert.equal(item.type, 'event');
   assert.equal(item.length, new TextEncoder().encode(payloadText).length);
@@ -1616,7 +1617,7 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.match(payload.exception.values[0].value, /failed for \[redacted\]/);
   assert.ok(!payload.exception.values[0].value.includes('example.com/x'), 'URL path must not reach Sentry');
   const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'token=hidden', 'abc123']) {
+  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'token=hidden', 'abc123', 'topsecret']) {
     assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
   }
   assert.equal('user' in payload, false);
