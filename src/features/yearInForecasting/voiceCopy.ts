@@ -2,54 +2,99 @@
  * Dual-voice narrative copy for Year in Forecasting 2026 ("SHIFT").
  */
 import { MONTHS } from './fixtures';
+import { formatDegreesPlain } from './titleRules';
 import type { HazardKind, RecapDerivedMetrics, YearInForecastingData, YearRecapVoice } from './types';
 
 export interface RecapVoiceCopy {
-  op: [string, string, string];
-  cad: [string, string, string, string, string];
-  sea: [string, string, string, string];
-  haz: [string, string, string, string];
-  hazRes: (c: HazardKind, t: HazardKind, p: number) => string;
-  foc: [string, string, string, string, string];
-  ver: [string, string, string, string, string, string];
-  crd: [string, string, string];
+  opening: [string, string, string];
+  cadence: [string, string, string, string, string];
+  season: [string, string, string, string];
+  hazard: [string, string, string, string];
+  hazardResult: (chosen: HazardKind, top: HazardKind, topPct: number) => string;
+  focus: [string, string, string, string, string];
+  verification: [string, string, string, string, string, string];
+  card: [string, string, string];
 }
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Capitalizes the first letter of a hazard label. */
+const capitalizeWord = (word: string): string => (word ? word[0].toUpperCase() + word.slice(1) : '');
 
-/** Builds voice-specific copy arrays from allowed recap fields and metrics. */
-export function buildVoiceCopy(voice: YearRecapVoice, d: YearInForecastingData, m: RecapDerivedMetrics): RecapVoiceCopy {
-  const disc = voice === 'discussion', v = (a: string, b: string) => (disc ? a : b);
-  const pk = MONTHS[m.peakMonthIndex] ?? 'May', mo = (i: number | null, fb: string) => (i !== null ? MONTHS[i] : fb).slice(0, 3);
-  const { forecastsMade: fm, forecastDays: fd, longestStreakDays: st, gradedCount: gc } = d;
+/** Formats a 3-letter month abbreviation safely. */
+const shortMonth = (monthIndex: number | null, fallback: string): string =>
+  (monthIndex !== null ? MONTHS[monthIndex] ?? fallback : fallback).slice(0, 3);
+
+/** Builds plain-spoken voice copy from allowed recap fields and metrics. */
+export function buildVoiceCopy(
+  voice: YearRecapVoice,
+  data: YearInForecastingData,
+  metrics: RecapDerivedMetrics,
+): RecapVoiceCopy {
+  const isDiscussion = voice === 'discussion';
+  /** Selects between discussion and playful strings. */
+  const pickVoice = (discussionText: string, playfulText: string): string =>
+    (isDiscussion ? discussionText : playfulText);
+
+  const peakMonth = MONTHS[metrics.peakMonthIndex] ?? 'May';
+  const southMonth = shortMonth(metrics.southLatMonthIndex, 'Jan');
+  const northMonth = shortMonth(metrics.peakLatMonthIndex, 'Jul');
+  const { forecastsMade, forecastDays, longestStreakDays, gradedCount } = data;
+  const latSpan = metrics.latSpanDeg !== null ? formatDegreesPlain(metrics.latSpanDeg) : '0°';
+  const lonSpan = metrics.lonSpanDeg !== null ? formatDegreesPlain(metrics.lonSpanDeg) : '0°';
 
   return {
-    op: [
-      v('ANNUAL SYNOPTIC REVIEW // 2026', '2026 RECAP // SHIFT'),
-      m.isSmallSample
-        ? v(`Short archive: ${fm} forecasts, ${fd} days.`, `Short year: ${fm} forecasts, ${fd} days. Backed scenes only.`)
-        : v(`${fm} forecasts across ${fd} forecast days.`, `Two plates, one sky: ${fm} forecasts and ${fd} days.`),
-      v('Step through discussion', 'Slide into 2026'),
+    opening: [
+      pickVoice('ANNUAL SYNOPTIC REVIEW // 2026', '2026 RECAP // OFFSET PLATES'),
+      metrics.isSmallSample
+        ? pickVoice(`Short archive: ${forecastsMade} forecasts, ${forecastDays} days.`, `Short year: ${forecastsMade} forecasts, ${forecastDays} days.`)
+        : pickVoice(`${forecastsMade} forecasts, ${forecastDays} forecast days.`, `Two plates, one sky: ${forecastsMade} forecasts, ${forecastDays} days.`),
+      pickVoice('Open review', 'Step into 2026'),
     ],
-    cad: [
-      v('02 // CADENCE', '02 // MAP TIME'), `${fd} forecast days logged.`, v(`${fm} forecasts issued`, `${fm} forecasts drawn`),
-      m.daysPerForecast !== null ? `${m.daysPerForecast}d/cycle · ${st}d streak.` : `${fm} forecasts. Averages withheld below 5.`,
-      v('Peak run', 'Longest streak'),
+    cadence: [
+      pickVoice('02 // CADENCE', '02 // DESK TIME'),
+      `${forecastDays} forecast days logged.`,
+      pickVoice('Forecasts issued', 'Forecasts drawn'),
+      metrics.daysPerForecast !== null
+        ? `${metrics.daysPerForecast}d/cycle · ${longestStreakDays}-day streak.`
+        : `${forecastsMade} logged. Averages withheld below 5.`,
+      pickVoice('Peak run', 'Longest streak'),
     ],
-    sea: [
-      v('03 // CONVECTIVE WINDOW', '03 // SPRING SURGE'), v('Volume split at spring.', 'Winter calm vs spring rush.'),
-      v(`${m.convectiveCount} of ${fm} in Mar-Jun`, `${m.convectiveCount} in Mar-Jun`),
-      m.isSmallSample ? `All ${m.convectiveCount} in Mar-Jun (${pk}: ${m.peakMonthCount}).` : `${m.convectiveSharePct}% in Mar-Jun (${pk}: ${m.peakMonthCount}).`,
+    season: [
+      pickVoice('03 // CONVECTIVE WINDOW', '03 // SPRING SURGE'),
+      pickVoice('Activity split at spring.', 'Winter calm vs. spring rush.'),
+      pickVoice(`${metrics.convectiveCount} of ${forecastsMade} in Mar-Jun`, `${metrics.convectiveCount} in Mar-Jun`),
+      metrics.isSmallSample
+        ? `All ${metrics.convectiveCount} in Mar-Jun (${peakMonth}: ${metrics.peakMonthCount}).`
+        : `${metrics.convectiveSharePct}% in Mar-Jun (${peakMonth}: ${metrics.peakMonthCount}).`,
     ],
-    haz: [v('04 // HAZARD SHARE', '04 // TOP HAZARD'), v('Identify top annual hazard.', 'Which hazard led 2026?'), v('Pick one to test.', 'Tap to shear guess vs mix.'), v('Reveal mix', 'Skip guess')],
-    hazRes: (c, t, p) => c === t ? v(`Verified: ${cap(c)} (${p}%).`, `Nailed it: ${cap(c)} (${p}%).`) : v(`Offset: ${cap(c)}; ${cap(t)} led (${p}%).`, `Plot twist: ${cap(c)} vs ${cap(t)} (${p}%).`),
-    foc: [
-      v('05 // FOCUS SHIFT', '05 // CHASING FOCUS'), v('Centres migrated through 2026.', 'Crosshair kept moving.'),
-      `${m.latSpanDeg?.toFixed(1) ?? '0.0'} deg N-S shift`,
-      `${m.latMin?.toFixed(1)}N (${mo(m.southLatMonthIndex, 'Jan')}) to ${m.latMax?.toFixed(1)}N (${mo(m.peakLatMonthIndex, 'Jul')}), ${m.lonSpanDeg?.toFixed(1) ?? '0.0'} deg lon.`,
-      v('Scrub month', 'Drag month'),
+    hazard: [
+      pickVoice('04 // HAZARD SHARE', '04 // TOP HAZARD'),
+      pickVoice('Identify top hazard.', 'Which hazard led 2026?'),
+      pickVoice('Pick one to test.', 'Lock your guess before plates slide.'),
+      pickVoice('Show mix', 'Skip guess'),
     ],
-    ver: [v('06 // VERIFICATION', '06 // REPORT CARD'), `${fm} forecasts. Graded logs below.`, v(`${gc} graded`, `${gc} verified`), v('Graded cycles', 'Graded'), 'Ungraded', v('Top day', 'Best day')],
-    crd: [v('07 // CLASSIFICATION', '07 // FORECASTER TYPE'), v('Criteria', 'How we picked this'), v('Export PNG card', 'Save PNG card')],
+    hazardResult: (chosen, top, topPct) =>
+      chosen === top
+        ? pickVoice(`Verified: ${capitalizeWord(chosen)} (${topPct}%).`, `Nailed it: ${capitalizeWord(chosen)} (${topPct}%).`)
+        : pickVoice(`Offset: ${capitalizeWord(chosen)}; ${capitalizeWord(top)} led (${topPct}%).`, `Plot twist: ${capitalizeWord(chosen)} vs. ${capitalizeWord(top)} (${topPct}%).`),
+    focus: [
+      pickVoice('05 // FOCUS SHIFT', '05 // MOVING TARGET'),
+      pickVoice('Focus migrated north.', 'Your focus kept moving north.'),
+      `Moved ${latSpan} north by summer`,
+      `Near ${metrics.latMin?.toFixed(1) ?? '31.0'}°N in ${southMonth}, up to ${metrics.latMax?.toFixed(1) ?? '45.0'}°N in ${northMonth} (${lonSpan} E-W).`,
+      pickVoice('Inspect month', 'Slide months'),
+    ],
+    verification: [
+      pickVoice('06 // VERIFICATION', '06 // REPORT CARD'),
+      `${forecastsMade} forecasts logged.`,
+      pickVoice(`${gradedCount} graded cycles`, `${gradedCount} graded`),
+      pickVoice('Graded cycles', 'Graded'),
+      'Ungraded',
+      pickVoice('Top graded day', 'Best day'),
+    ],
+    card: [
+      pickVoice('07 // CLASSIFICATION', '07 // FORECASTER TYPE'),
+      pickVoice('Selection criteria', 'How this was picked'),
+      pickVoice('Export PNG card', 'Save PNG card'),
+    ],
   };
 }

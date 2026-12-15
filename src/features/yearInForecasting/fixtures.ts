@@ -5,8 +5,8 @@ import type { YearInForecastingData, YearRecapDatasetKey } from './types';
 
 export const MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
 
-const LON = [-90, -92, -91, -95, -97.5, -99, -100, -93, -90, -95, -89, -88];
-const LAT = [31, 31.5, 32, 34, 35.5, 40, 45, 44, 41, 36, 33, 32];
+const SAMPLE_LONGITUDES = [-90, -92, -91, -95, -97.5, -99, -100, -93, -90, -95, -89, -88];
+const SAMPLE_LATITUDES = [31, 31.5, 32, 34, 35.5, 40, 45, 44, 41, 36, 33, 32];
 
 export const DENSE_YEAR_FIXTURE: YearInForecastingData = {
   datasetKey: 'dense',
@@ -18,7 +18,11 @@ export const DENSE_YEAR_FIXTURE: YearInForecastingData = {
   gradedCount: 18,
   bestGradedDay: { monthLabel: 'May', day: 19, letterGrade: 'A-', hazard: 'hail' },
   forecastsByMonth: [1, 2, 4, 8, 9, 7, 3, 2, 3, 4, 3, 2],
-  monthlyCentres: LAT.map((lat, i) => ({ monthIndex: i, lat, lon: LON[i] })),
+  monthlyCentres: SAMPLE_LATITUDES.map((lat, monthIndex) => ({
+    monthIndex,
+    lat,
+    lon: SAMPLE_LONGITUDES[monthIndex],
+  })),
 };
 
 export const SPARSE_YEAR_FIXTURE: YearInForecastingData = {
@@ -34,5 +38,6 @@ export const SPARSE_YEAR_FIXTURE: YearInForecastingData = {
   bestGradedDay: null,
 };
 
+/** Returns the dense or sparse 2026 recap fixture dataset. */
 export const getYearInForecastingFixture = (key: YearRecapDatasetKey): YearInForecastingData =>
   key === 'sparse' ? SPARSE_YEAR_FIXTURE : DENSE_YEAR_FIXTURE;
