@@ -33,6 +33,8 @@ export interface PremiumUpgradeSurveyController {
   sending: boolean;
   error: string | null;
   handleOpenChange: (next: boolean) => void;
+  /** Closes the survey for now without recording a dismissal, so it can be offered again later. */
+  handleDefer: () => void;
   submit: () => void;
 }
 
@@ -184,6 +186,9 @@ export function usePremiumUpgradeSurvey({
         return;
       }
       setOpen(true);
+    },
+    handleDefer: () => {
+      setOpen(false);
     },
     submit: () => {
       if (!canSubmit) return;
