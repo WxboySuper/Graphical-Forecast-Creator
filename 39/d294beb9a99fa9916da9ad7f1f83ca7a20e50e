@@ -1,0 +1,39 @@
+server/tstm-ingestion.test.js
+  s_66613010a702e0::t_21d48a50bf38e9 62-63,66,74,80-87
+  s_66613010a702e0::t_e3be6385e58f7e 111
+  s_66613010a702e0::t_4eb3042d51dadd 265-266
+server/weather/generate_tstm.py
+  s_66613010a702e0::t_97ea25d1d40a16 619-620,628-635,637
+  s_66613010a702e0::t_1c1e867e9e21c9 700-704
+  s_66613010a702e0::t_8134f8bb94d1ec 380-388,391
+server/tstm-ingestion.js
+  s_66613010a702e0::t_69af61e46ea1a0 140,142
+  s_66613010a702e0::t_34be952b4da111 88-89
+  s_66613010a702e0::t_a834b17774ec40 104-119,121
+scripts/tstm/test_publish.py
+  s_66613010a702e0::t_384a1cb93c0fba 261-275
+scripts/tstm/publish.py
+  s_66613010a702e0::t_f98bc840abe60a 178-184,187-188
+  s_66613010a702e0::t_fa279dfe61f6f2 216
+server/weather/test_generate_tstm.py
+  s_66613010a702e0::t_e1ce7554736627 396
+  s_66613010a702e0::t_80235ad88166df 434
+  s_66613010a702e0::t_a7973dd84311d6 11-25
+  s_66613010a702e0::t_421a2b734039dd 354-357,360,362-370,372,378,385-395,397-410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39d294beb9a99fa9916da9ad7f1f83ca7a20e50e",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
