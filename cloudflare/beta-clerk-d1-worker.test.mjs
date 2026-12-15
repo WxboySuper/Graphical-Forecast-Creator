@@ -1706,7 +1706,8 @@ test('the Stripe entitlement write ignores events older than the last applied on
   } finally { sqlite.close(); }
 });
 
-test('beta Worker request failures reach Sentry scrubbed and still return the generic 500', async () => {
+/** Builds an env whose settings read throws the given message, for the Sentry reporting tests. */
+const settingsFailureEnv = (message) => {
   const db = new D1Mock();
   db.users.set('user_beta_test', {
     clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
@@ -1714,12 +1715,14 @@ test('beta Worker request failures reach Sentry scrubbed and still return the ge
   });
   const originalPrepare = db.prepare.bind(db);
   db.prepare = (sql) => {
-    if (sql.includes('SELECT data_json FROM user_settings')) {
-      throw new Error('settings read failed for user_beta_test test@example.com cus_123456');
-    }
+    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error(message);
     return originalPrepare(sql);
   };
-  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  return { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+};
+
+test('beta Worker request failures reach Sentry scrubbed and still return the generic 500', async () => {
+  const env = settingsFailureEnv('settings read failed for user_beta_test test@example.com cus_123456');
   const recorder = recordSentryPosts(clerkProfileFallbackFetch);
   let response;
   try {
@@ -1737,17 +1740,7 @@ test('beta Worker request failures reach Sentry scrubbed and still return the ge
 });
 
 test('beta Worker request failures are reported via waitUntil when a context is available', async () => {
-  const db = new D1Mock();
-  db.users.set('user_beta_test', {
-    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
-    beta_access: 1, migration_status: 'complete', email_verified: 1,
-  });
-  const originalPrepare = db.prepare.bind(db);
-  db.prepare = (sql) => {
-    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error('settings read failed');
-    return originalPrepare(sql);
-  };
-  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  const env = settingsFailureEnv('settings read failed');
   const recorder = recordSentryPosts(clerkProfileFallbackFetch);
   const pendingDeliveries = [];
   const ctx = { waitUntil: (promise) => { pendingDeliveries.push(promise); } };
@@ -1766,17 +1759,7 @@ test('beta Worker request failures are reported via waitUntil when a context is 
 });
 
 test('beta Worker request failures still report and respond when waitUntil throws', async () => {
-  const db = new D1Mock();
-  db.users.set('user_beta_test', {
-    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
-    beta_access: 1, migration_status: 'complete', email_verified: 1,
-  });
-  const originalPrepare = db.prepare.bind(db);
-  db.prepare = (sql) => {
-    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error('settings read failed');
-    return originalPrepare(sql);
-  };
-  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  const env = settingsFailureEnv('settings read failed');
   const recorder = recordSentryPosts(clerkProfileFallbackFetch);
   const ctx = { waitUntil: () => { throw new Error('context closed'); } };
   let response;
