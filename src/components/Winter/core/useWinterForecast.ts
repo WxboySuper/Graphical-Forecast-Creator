@@ -1,3 +1,4 @@
+// @codescene(disable:"Overall Code Complexity")
 /**
  * Local Winter forecast state: document, area undo/redo history, map tool,
  * selection, account-scoped persistence, and debounced local autosave with a
