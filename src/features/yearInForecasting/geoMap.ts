@@ -95,9 +95,23 @@ export function loadRealBoundaries(): Promise<ProjectedBoundaries> {
 /** Clears cached boundaries for isolated unit tests. */
 export const resetBoundariesCacheForTest = (): void => { cache = null; };
 
-function tracePoints(ctx: CanvasRenderingContext2D, pts: readonly Point2D[], sc = 1, dx = 0, dy = 0): void {
+interface Transform2D {
+  sc: number;
+  dx: number;
+  dy: number;
+}
+
+interface LayerStyle {
+  edge: string;
+  fill: string | null;
+  lw: number;
+}
+
+const IDENTITY_TRANSFORM: Transform2D = { sc: 1, dx: 0, dy: 0 };
+
+function tracePoints(ctx: CanvasRenderingContext2D, pts: readonly Point2D[], xf: Transform2D = IDENTITY_TRANSFORM): void {
   ctx.beginPath();
-  pts.forEach(([px, py], i) => (i ? ctx.lineTo(dx + px * sc, dy + py * sc) : ctx.moveTo(dx + px * sc, dy + py * sc)));
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(xf.dx + px * xf.sc, xf.dy + py * xf.sc) : ctx.moveTo(xf.dx + px * xf.sc, xf.dy + py * xf.sc)));
 }
 
 function strokePath(ctx: CanvasRenderingContext2D, color: string, width: number, dash?: number[]): void {
@@ -108,51 +122,37 @@ function strokePath(ctx: CanvasRenderingContext2D, color: string, width: number,
   if (dash) ctx.setLineDash([]);
 }
 
-function drawDot(ctx: CanvasRenderingContext2D, [px, py]: Point2D, rad: number, fill: string, edge?: string): void {
+function drawDot(ctx: CanvasRenderingContext2D, pt: Point2D, style: { r: number; fill: string; edge?: string }): void {
   ctx.beginPath();
-  ctx.arc(px, py, rad, 0, 6.283);
-  ctx.fillStyle = fill;
+  ctx.arc(pt[0], pt[1], style.r, 0, 6.283);
+  ctx.fillStyle = style.fill;
   ctx.fill();
-  if (edge) strokePath(ctx, edge, 2.2);
+  if (style.edge) strokePath(ctx, style.edge, 2.2);
 }
 
-function drawBoundaryLayers(
-  ctx: CanvasRenderingContext2D,
-  bounds: MapRect,
-  boundaries: ProjectedBoundaries,
-  sc: number,
-  ox: number,
-  oy: number,
-): void {
-  const { x: bx, y: by, width: bw, height: bh } = bounds;
+function drawLayerRings(ctx: CanvasRenderingContext2D, rings: Point2D[][], style: LayerStyle, xf: Transform2D): void {
+  if (style.fill) ctx.fillStyle = style.fill;
+  for (const ring of rings) {
+    if (!ring.length) continue;
+    tracePoints(ctx, ring, xf);
+    ctx.closePath();
+    if (style.fill) ctx.fill();
+    strokePath(ctx, style.edge, style.lw);
+  }
+}
+
+function drawBoundaryLayers(ctx: CanvasRenderingContext2D, bounds: MapRect, boundaries: ProjectedBoundaries, xf: Transform2D): void {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(bx, by, bw, bh);
+  ctx.rect(bounds.x, bounds.y, bounds.width, bounds.height);
   ctx.clip();
-  const layers: ReadonlyArray<[Point2D[][], string, string | null, number]> = [
-    [boundaries.countryRings, '#334155', '#F4F1EA', 1.5],
-    [boundaries.stateRings, '#64748B', null, 1.1],
-    [boundaries.lakeRings, '#475569', '#CBE0DF', 0.9],
-  ];
-  for (const [rings, edge, fill, lw] of layers) {
-    if (fill) ctx.fillStyle = fill;
-    for (const ring of rings) {
-      if (!ring.length) continue;
-      tracePoints(ctx, ring, sc, ox, oy);
-      ctx.closePath();
-      if (fill) ctx.fill();
-      strokePath(ctx, edge, lw);
-    }
-  }
+  drawLayerRings(ctx, boundaries.countryRings, { edge: '#334155', fill: '#F4F1EA', lw: 1.5 }, xf);
+  drawLayerRings(ctx, boundaries.stateRings, { edge: '#64748B', fill: null, lw: 1.1 }, xf);
+  drawLayerRings(ctx, boundaries.lakeRings, { edge: '#475569', fill: '#CBE0DF', lw: 0.9 }, xf);
   ctx.restore();
 }
 
-function drawTrajectoryLines(
-  ctx: CanvasRenderingContext2D,
-  bounds: MapRect,
-  pts: readonly Point2D[],
-  activeIdx?: number,
-): void {
+function drawTrajectoryLines(ctx: CanvasRenderingContext2D, bounds: MapRect, pts: readonly Point2D[], activeIdx?: number): void {
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
   if (activeIdx !== undefined) {
@@ -176,12 +176,12 @@ function drawTrajectoryDots(ctx: CanvasRenderingContext2D, pts: readonly Point2D
   const hl = activeIdx ?? Math.min(6, pts.length - 1);
   pts.forEach((coord, i) => {
     if (i === hl) {
-      drawDot(ctx, coord, 17, 'rgba(109,40,217,.22)');
-      drawDot(ctx, coord, 9, '#6D28D9', '#FFF');
+      drawDot(ctx, coord, { r: 17, fill: 'rgba(109,40,217,.22)' });
+      drawDot(ctx, coord, { r: 9, fill: '#6D28D9', edge: '#FFF' });
       return;
     }
     const isPast = activeIdx === undefined || i < hl;
-    drawDot(ctx, coord, 5.5, isPast ? '#0F766E' : 'rgba(71,85,105,.45)', '#F4F1EA');
+    drawDot(ctx, coord, { r: 5.5, fill: isPast ? '#0F766E' : 'rgba(71,85,105,.45)', edge: '#F4F1EA' });
   });
 }
 
@@ -193,18 +193,20 @@ export function drawTrajectoryMap(
   centres: readonly MonthlyFocusPoint[],
   activeIdx?: number,
 ): void {
-  const { x: bx, y: by, width: bw, height: bh } = bounds;
-  const sc = Math.min(bw / MAP_VIEWBOX_WIDTH, bh / MAP_VIEWBOX_HEIGHT);
-  const ox = bx + (bw - MAP_VIEWBOX_WIDTH * sc) / 2;
-  const oy = by + (bh - MAP_VIEWBOX_HEIGHT * sc) / 2;
+  const sc = Math.min(bounds.width / MAP_VIEWBOX_WIDTH, bounds.height / MAP_VIEWBOX_HEIGHT);
+  const xf: Transform2D = {
+    sc,
+    dx: bounds.x + (bounds.width - MAP_VIEWBOX_WIDTH * sc) / 2,
+    dy: bounds.y + (bounds.height - MAP_VIEWBOX_HEIGHT * sc) / 2,
+  };
 
   ctx.fillStyle = '#D5E3E0';
-  ctx.fillRect(bx, by, bw, bh);
-  if (boundaries) drawBoundaryLayers(ctx, bounds, boundaries, sc, ox, oy);
+  ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+  if (boundaries) drawBoundaryLayers(ctx, bounds, boundaries, xf);
 
   const pts = centres.map((it): Point2D => {
     const [px, py] = projectConusAlbers(it.lon, it.lat);
-    return [ox + px * sc, oy + py * sc];
+    return [xf.dx + px * xf.sc, xf.dy + py * xf.sc];
   });
   if (!pts.length) return;
 

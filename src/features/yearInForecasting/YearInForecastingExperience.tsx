@@ -51,29 +51,44 @@ function tabClass(si: number, idx: number, auto: boolean): string {
   return auto ? 'ps.is-a.is-p' : 'ps.is-a';
 }
 
-function subscribeEnvironment(
-  last: number,
-  setBounds: React.Dispatch<React.SetStateAction<[ProjectedBoundaries | null, string | null]>>,
-  setReduced: React.Dispatch<React.SetStateAction<boolean>>,
-  moveBy: (delta: number) => void,
-): () => void {
+interface EnvSubscriptionOpts {
+  setBounds: React.Dispatch<React.SetStateAction<[ProjectedBoundaries | null, string | null]>>;
+  setReduced: React.Dispatch<React.SetStateAction<boolean>>;
+  moveBy: (delta: number) => void;
+}
+
+function subscribeBoundaries(setBounds: EnvSubscriptionOpts['setBounds']): () => void {
   let dead = false;
   loadRealBoundaries()
     .then((b) => { if (!dead) setBounds([b, null]); })
     .catch((err: unknown) => { if (!dead) setBounds([null, err instanceof Error ? err.message : 'Map error.']); });
+  return () => { dead = true; };
+}
+
+function subscribeReducedMotion(setReduced: EnvSubscriptionOpts['setReduced']): () => void {
   const mq = getMq();
-  const onMq = () => { if (mq) setReduced(mq.matches); };
+  if (!mq) return () => undefined;
+  const onMq = () => setReduced(mq.matches);
+  mq.addEventListener?.('change', onMq);
+  return () => mq.removeEventListener?.('change', onMq);
+}
+
+function subscribeKeyNav(moveBy: (delta: number) => void): () => void {
   const onKey = (ev: KeyboardEvent) => {
     const d = readKeyDirection(ev);
-    if (d) { ev.preventDefault(); moveBy(d); }
+    if (!d) return;
+    ev.preventDefault();
+    moveBy(d);
   };
-  mq?.addEventListener?.('change', onMq);
   window.addEventListener('keydown', onKey);
-  return () => {
-    dead = true;
-    mq?.removeEventListener?.('change', onMq);
-    window.removeEventListener('keydown', onKey);
-  };
+  return () => window.removeEventListener('keydown', onKey);
+}
+
+function subscribeEnvironment({ setBounds, setReduced, moveBy }: EnvSubscriptionOpts): () => void {
+  const stopBounds = subscribeBoundaries(setBounds);
+  const stopMotion = subscribeReducedMotion(setReduced);
+  const stopKeys = subscribeKeyNav(moveBy);
+  return () => { stopBounds(); stopMotion(); stopKeys(); };
 }
 
 async function runShareExport(
@@ -92,18 +107,54 @@ async function runShareExport(
   }
 }
 
-function useFocusCentreLoop(
-  isFocus: boolean,
-  reduced: boolean,
-  cnt: number,
-  lockRef: React.RefObject<boolean>,
-  setCentre: React.Dispatch<React.SetStateAction<number>>,
-): void {
+interface FocusLoopOpts {
+  isFocus: boolean;
+  reduced: boolean;
+  cnt: number;
+  lockRef: React.RefObject<boolean>;
+  setCentre: React.Dispatch<React.SetStateAction<number>>;
+}
+
+function canAdvanceFocus({ isFocus, reduced, cnt, lockRef }: FocusLoopOpts): boolean {
+  if (!isFocus || reduced) return false;
+  return !lockRef.current && cnt >= 2;
+}
+
+function useRecapTimers(opts: {
+  idx: number;
+  datasetKey: YearRecapDatasetKey;
+  reduced: boolean;
+  auto: boolean;
+  last: number;
+  setRev: React.Dispatch<React.SetStateAction<boolean>>;
+  setStep: React.Dispatch<React.SetStateAction<number>>;
+}): void {
+  const { idx, datasetKey, reduced, auto, last, setRev, setStep } = opts;
   useEffect(() => {
-    if (!isFocus || reduced || lockRef.current || cnt < 2) return undefined;
+    setRev(reduced);
+    const t1 = reduced ? undefined : setTimeout(() => setRev(true), 900);
+    const t2 = auto ? setTimeout(() => setStep((p) => Math.min(last, p + 1)), 7500) : undefined;
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [idx, datasetKey, reduced, auto, last, setRev, setStep]);
+}
+
+function useFocusCentreLoop(opts: FocusLoopOpts): void {
+  const active = canAdvanceFocus(opts);
+  const { cnt, lockRef, setCentre } = opts;
+  useEffect(() => {
+    if (!active) return undefined;
     const id = setInterval(() => { if (!lockRef.current) setCentre((p) => (p + 1) % cnt); }, 900);
     return () => clearInterval(id);
-  }, [isFocus, reduced, cnt, lockRef, setCentre]);
+  }, [active, cnt, lockRef, setCentre]);
+}
+
+function readParam<T extends string>(params: URLSearchParams, key: string, target: T, fallback: T): T {
+  return params.get(key) === target ? target : fallback;
+}
+
+function shouldAutoAdvance(play: boolean, reduced: boolean, cur: SceneId, guess: HazardKind | 'skip' | null): boolean {
+  if (!play || reduced || cur === 'card') return false;
+  return cur !== 'hazard-guess' || guess !== null;
 }
 
 const StageHeader: React.FC<{
@@ -145,8 +196,8 @@ const StageHeader: React.FC<{
 export const YearInForecastingExperience: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const outlet = useOutletContext<ToastContext | null>();
-  const voice: YearRecapVoice = params.get('voice') === 'discussion' ? 'discussion' : 'playful';
-  const datasetKey: YearRecapDatasetKey = params.get('data') === 'sparse' ? 'sparse' : 'dense';
+  const voice = readParam(params, 'voice', 'discussion', 'playful');
+  const datasetKey = readParam(params, 'data', 'sparse', 'dense');
   const initReduced = Boolean(getMq()?.matches);
 
   const [reduced, setReduced] = useState(initReduced);
@@ -172,20 +223,18 @@ export const YearInForecastingExperience: React.FC = () => {
   const idx = Math.min(step, scenes.length - 1);
   const cur = scenes[idx];
   const last = scenes.length - 1;
-  const auto = play && !reduced && cur !== 'card' && !(cur === 'hazard-guess' && guess === null);
+  const auto = shouldAutoAdvance(play, reduced, cur, guess);
 
   const move = (d: number) => setStep((p) => Math.max(0, Math.min(last, p + d)));
   const skip = () => { const c = scenes.indexOf('card'); if (c >= 0) { setPlay(false); setStep(c); } };
 
-  useEffect(() => subscribeEnvironment(last, setBoundsState, setReduced, (d) => setStep((p) => Math.max(0, Math.min(last, p + d)))), [last]);
+  useEffect(
+    () => subscribeEnvironment({ setBounds: setBoundsState, setReduced, moveBy: (d) => setStep((p) => Math.max(0, Math.min(last, p + d))) }),
+    [last],
+  );
   useEffect(() => { lockRef.current = false; setStep(0); setGuess(null); setCentre(0); }, [datasetKey]);
-  useEffect(() => {
-    setRev(reduced);
-    const t1 = reduced ? undefined : setTimeout(() => setRev(true), 900);
-    const t2 = auto ? setTimeout(() => setStep((p) => Math.min(last, p + 1)), 7500) : undefined;
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [idx, datasetKey, reduced, auto, last]);
-  useFocusCentreLoop(cur === 'focus-shift', reduced, data.monthlyCentres?.length ?? 0, lockRef, setCentre);
+  useRecapTimers({ idx, datasetKey, reduced, auto, last, setRev, setStep });
+  useFocusCentreLoop({ isFocus: cur === 'focus-shift', reduced, cnt: data.monthlyCentres?.length ?? 0, lockRef, setCentre });
 
   const setParam = (key: string, val: string) => { const n = new URLSearchParams(params); n.set(key, val); setParams(n, { replace: true }); };
 

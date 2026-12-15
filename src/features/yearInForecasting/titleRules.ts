@@ -49,6 +49,11 @@ function computeGeoBounds(pts: YearInForecastingData['monthlyCentres']): GeoBoun
   return { latMin: la0, latMax: la1, latSpanDeg: r1(la1 - la0), lonSpanDeg: r1(lo1 - lo0), peakLatMonthIndex: pL, southLatMonthIndex: sL };
 }
 
+function computeGradedShare(tot: number, grd: number, small: boolean): number | null {
+  if (small || !tot || grd <= 0) return null;
+  return Math.round((grd / tot) * 100);
+}
+
 /** Computes summary recap metrics from allowed year fields. */
 export function buildRecapMetrics(data: YearInForecastingData): RecapDerivedMetrics {
   const { forecastsMade: tot, forecastDays: days, forecastsByMonth: mon, hazardMix: mix, monthlyCentres: pts, gradedCount: grd } = data;
@@ -56,7 +61,6 @@ export function buildRecapMetrics(data: YearInForecastingData): RecapDerivedMetr
   const small = tot < 5;
   const peakIdx = findPeakMonth(mon);
   const topHaz = findTopHazard(mix, small);
-  const geo = computeGeoBounds(pts);
 
   return {
     convectiveCount: conv,
@@ -68,8 +72,8 @@ export function buildRecapMetrics(data: YearInForecastingData): RecapDerivedMetr
     isSmallSample: small,
     topHazard: topHaz,
     topHazardPct: topHaz && mix ? mix[topHaz] : null,
-    ...geo,
-    gradedSharePct: !small && tot && grd > 0 ? Math.round((grd / tot) * 100) : null,
+    ...computeGeoBounds(pts),
+    gradedSharePct: computeGradedShare(tot, grd, small),
     ungradedCount: Math.max(0, tot - grd),
   };
 }
@@ -85,39 +89,43 @@ export function selectVisibleScenes(data: YearInForecastingData): SceneId[] {
   return list;
 }
 
-const mkResult = (title: string, ruleId: string, basisFact: string, rationaleDiscussion: string, rationalePlayful: string): ForecasterTitleResult =>
-  ({ title, ruleId, basisFact, rationaleDiscussion, rationalePlayful });
-
 function hazardSpread(mix: Record<HazardKind, number> | null): number {
   if (!mix) return 99;
   return Math.max(mix.hail, mix.wind, mix.tornado) - Math.min(mix.hail, mix.wind, mix.tornado);
 }
 
+type RuleMatcher = (data: YearInForecastingData, m: RecapDerivedMetrics) => ForecasterTitleResult | null;
+
+const F = 'Forecaster';
+
+const TITLE_MATCHERS: readonly RuleMatcher[] = [
+  (d, m) => (m.isSmallSample ? { title: 'Early-Season Observer', ruleId: 'small-sample', basisFact: `${d.forecastsMade} forecasts, ${d.forecastDays}d`, rationaleDiscussion: 'Under 5 runs.', rationalePlayful: `${d.forecastsMade} logged.` } : null),
+  (d) => (d.longestStreakDays >= 10 ? { title: 'Multi-Day Tracker', ruleId: 'multi-day-tracker', basisFact: `${d.longestStreakDays}d streak, ${d.forecastsMade} runs`, rationaleDiscussion: '10+ day streak.', rationalePlayful: `${d.longestStreakDays}d straight.` } : null),
+  (d, m) => {
+    if (d.forecastsMade < 20 || (m.latSpanDeg ?? 0) < 10) return null;
+    const span = formatDegreesPlain(m.latSpanDeg ?? 0);
+    return { title: `Cross-Latitude ${F}`, ruleId: 'cross-latitude', basisFact: `${d.forecastsMade} runs, ${span} (${m.latMin?.toFixed(1)}-${m.latMax?.toFixed(1)}°N)`, rationaleDiscussion: `Moved ${span} north.`, rationalePlayful: `Marched ${span} north.` };
+  },
+  (d, m) => (d.forecastsMade >= 15 && m.convectiveSharePct >= 55 ? { title: `Spring-Peak ${F}`, ruleId: 'spring-peak', basisFact: `${m.convectiveCount}/${d.forecastsMade} (${m.convectiveSharePct}%) Mar-Jun`, rationaleDiscussion: '55%+ in spring.', rationalePlayful: `${m.convectiveSharePct}% in spring.` } : null),
+  (d, m) => {
+    if (d.forecastsMade < 15 || !m.topHazard || (m.topHazardPct ?? 0) < 50) return null;
+    const thC = capWord(m.topHazard);
+    return { title: `${thC}-Focused ${F}`, ruleId: 'single-hazard', basisFact: `${m.topHazardPct}% ${m.topHazard}`, rationaleDiscussion: `${m.topHazard} >= 50%.`, rationalePlayful: `${thC} led at ${m.topHazardPct}%.` };
+  },
+  (d) => {
+    const mix = d.hazardMix;
+    const diff = hazardSpread(mix);
+    if (d.forecastsMade < 15 || !mix || diff > 20) return null;
+    return { title: 'Three-Hazard Generalist', ruleId: 'three-hazard', basisFact: `Hail ${mix.hail}% · Wind ${mix.wind}% · Tornado ${mix.tornado}%`, rationaleDiscussion: `Spread <= ${diff} pts.`, rationalePlayful: `Within ${diff} pts.` };
+  },
+];
+
 /** Evaluates ordered descriptive title rules against allowed metrics (never claims skill). */
 export function deriveForecasterTitle(data: YearInForecastingData, pre?: RecapDerivedMetrics): ForecasterTitleResult {
   const m = pre ?? buildRecapMetrics(data);
-  const { forecastsMade: cnt, forecastDays: days, longestStreakDays: stk, hazardMix: mix } = data;
-  const F = 'Forecaster';
-  const fallback = () => mkResult(`Steady-Cycle ${F}`, 'steady-cycle', `${cnt} forecasts, ${days}d`, 'Steady mix.', `${cnt} logged.`);
-
-  if (m.isSmallSample) return mkResult('Early-Season Observer', 'small-sample', `${cnt} forecasts, ${days}d`, 'Under 5 runs.', `${cnt} logged.`);
-  if (stk >= 10) return mkResult('Multi-Day Tracker', 'multi-day-tracker', `${stk}d streak, ${cnt} runs`, '10+ day streak.', `${stk}d straight.`);
-  if (cnt < 15) return fallback();
-
-  const span = m.latSpanDeg !== null ? formatDegreesPlain(m.latSpanDeg) : '';
-  if (cnt >= 20 && (m.latSpanDeg ?? 0) >= 10) {
-    return mkResult(`Cross-Latitude ${F}`, 'cross-latitude', `${cnt} runs, ${span} (${m.latMin?.toFixed(1)}-${m.latMax?.toFixed(1)}°N)`, `Moved ${span} north.`, `Marched ${span} north.`);
+  for (const matcher of TITLE_MATCHERS) {
+    const match = matcher(data, m);
+    if (match) return match;
   }
-  if (m.convectiveSharePct >= 55) {
-    return mkResult(`Spring-Peak ${F}`, 'spring-peak', `${m.convectiveCount}/${cnt} (${m.convectiveSharePct}%) Mar-Jun`, '55%+ in spring.', `${m.convectiveSharePct}% in spring.`);
-  }
-  if (m.topHazard && (m.topHazardPct ?? 0) >= 50) {
-    const thC = capWord(m.topHazard);
-    return mkResult(`${thC}-Focused ${F}`, 'single-hazard', `${m.topHazardPct}% ${m.topHazard}`, `${m.topHazard} >= 50%.`, `${thC} led at ${m.topHazardPct}%.`);
-  }
-  const diff = hazardSpread(mix);
-  if (mix && diff <= 20) {
-    return mkResult('Three-Hazard Generalist', 'three-hazard', `Hail ${mix.hail}% · Wind ${mix.wind}% · Tornado ${mix.tornado}%`, `Spread <= ${diff} pts.`, `Within ${diff} pts.`);
-  }
-  return fallback();
+  return { title: `Steady-Cycle ${F}`, ruleId: 'steady-cycle', basisFact: `${data.forecastsMade} forecasts, ${data.forecastDays}d`, rationaleDiscussion: 'Steady mix.', rationalePlayful: `${data.forecastsMade} logged.` };
 }
