@@ -66,6 +66,33 @@ test('production API health probes the origin without client credentials or a qu
   }
 });
 
+test('production API health caches by normalized path across query strings', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let probes = 0;
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  globalThis.fetch = () => { probes += 1; return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    const first = await worker.fetch(new Request('https://app.gfcweather.com/api/health?noise=1'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'public, max-age=60');
+    const second = await worker.fetch(new Request('https://app.gfcweather.com/api/health?other=2'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { ok: true });
+    assert.equal(probes, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('health paths reject non-GET requests without proxying or reading assets', async () => {
   const originalFetch = globalThis.fetch;
   let proxied = false;

@@ -186,7 +186,7 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 const rootMountPattern = (rootId) => {
   const escapedId = escapeRegExp(rootId ?? 'root');
-  return new RegExp(`(?:^|[^\\w-])id\\s*=\\s*(?:["']${escapedId}["']|${escapedId}(?![\\w-]))`, 'i');
+  return new RegExp(`(?:^|[^\\w-])id\\s*=\\s*(?:(["'])${escapedId}\\1|${escapedId}(?![\\w-]))`, 'i');
 };
 
 /**
@@ -237,7 +237,7 @@ const scriptSourceOf = (match) => {
  * @returns {string} The attribute value, or an empty string when the attribute is absent.
  */
 const attributeValue = (tag, name) => {
-  const pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
+  const pattern = new RegExp(`(?:^|\\s)${escapeRegExp(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
   const match = pattern.exec(tag);
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 };
@@ -297,7 +297,7 @@ const findAppBundles = (html, rootUrl, assetPrefix) => {
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
-  for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
+  for (const match of visibleHtml.matchAll(/<script\b[^>]*\s+src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
     addBundle(scriptSourceOf(match));
   }
   for (const match of visibleHtml.matchAll(/<link\b[^>]*>/gi)) {

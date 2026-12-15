@@ -11,7 +11,7 @@ test('health cache ignores query parameters', async () => {
     default: {
       match(key) {
         cacheKeys.push(new URL(key.url).search);
-        return Promise.resolve(cachedResponse?.clone());
+        return Promise.resolve(cachedResponse ? cachedResponse.clone() : null);
       },
       put(_key, response) { cachedResponse = response; return Promise.resolve(); },
     },
@@ -164,6 +164,14 @@ test('an unquoted root mount id satisfies the shell check', async () => {
     assetsEnv(html, null),
     { marker: 'graphical forecast creator', rootId: 'root' },
   ), []);
+});
+
+test('mismatched quote marks and data-src attributes do not satisfy the shell check', async () => {
+  const request = new Request('https://service.example/api/app-health');
+  const mismatched = '<title>Graphical Forecast Creator</title><div id="root\'></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  const dataSrc = '<title>Graphical Forecast Creator</title><div id="root"></div><script data-src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(dataSrc, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.bundle_missing']);
 });
 
 test('an asset inspection exception reports a named app failure', async () => {
