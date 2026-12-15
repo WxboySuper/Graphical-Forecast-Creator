@@ -290,26 +290,35 @@ export const WinterExportDialog: React.FC<WinterExportDialogProps> = ({ open, on
 
   // skipcq: JS-D1001
   const downloadSvg = (): void => {
-    downloadSvgExport(doc);
-    onExported?.('svg');
-    notify('Downloaded winter-forecast-map.svg (unofficial forecast notice included)', 'success');
+    try {
+      downloadSvgExport(doc);
+      onExported?.('svg');
+      notify('Downloaded winter-forecast-map.svg (unofficial forecast notice included)', 'success');
+    } catch {
+      notify('SVG export failed. Try again or export JSON to keep your work.', 'error');
+    }
   };
 
   // skipcq: JS-D1001
   const downloadPng = (): void => {
     if (exporting) return;
     setExporting(true);
-    const markup = buildWinterExportSvg(doc);
-    renderWinterExportPng(markup)
-      .then((blob) => {
-        downloadBlob('winter-forecast-map.png', blob);
-        onExported?.('png');
-        notify('Downloaded winter-forecast-map.png (unofficial forecast notice included)', 'success');
-      })
-      .catch(() => {
-        notify('PNG export failed. Try downloading SVG instead.', 'error');
-      })
-      .finally(() => setExporting(false));
+    try {
+      const markup = buildWinterExportSvg(doc);
+      renderWinterExportPng(markup)
+        .then((blob) => {
+          downloadBlob('winter-forecast-map.png', blob);
+          onExported?.('png');
+          notify('Downloaded winter-forecast-map.png (unofficial forecast notice included)', 'success');
+        })
+        .catch(() => {
+          notify('PNG export failed. Try downloading SVG instead.', 'error');
+        })
+        .finally(() => setExporting(false));
+    } catch {
+      setExporting(false);
+      notify('PNG export failed. Try downloading SVG instead.', 'error');
+    }
   };
 
   return (

@@ -76,6 +76,22 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.windows).toHaveLength(0);
   });
 
+  it('reports a failed flush when switching accounts instead of claiming the new draft saved', () => {
+    saveWinterDoc({ ...createExampleDoc(), title: 'Account A draft' }, 'user-a');
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const { result, rerender } = renderHook(
+      ({ userId }: { userId: string }) => useWinterForecast(userId),
+      { initialProps: { userId: 'user-a' } },
+    );
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Unsaved edit' }));
+    });
+    rerender({ userId: 'user-b' });
+    expect(result.current.saveStatus).toBe('error');
+    expect(result.current.doc.windows).toHaveLength(0);
+    setItem.mockRestore();
+  });
+
   it('restores a category needed by an undone area', () => {
     const { result } = renderHook(() => useWinterForecast());
     act(() => {

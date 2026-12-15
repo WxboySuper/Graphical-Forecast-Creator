@@ -112,8 +112,9 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     if (!enabled) return;
     const scopeKey = getWinterStorageKey(userId);
     if (restoredScopeRef.current === scopeKey) return;
+    let previousSaveFailed = false;
     if (restoredScopeRef.current !== null && dirtyRef.current) {
-      saveWinterDoc(docRef.current, previousUserRef.current);
+      previousSaveFailed = !saveWinterDoc(docRef.current, previousUserRef.current);
     }
     const nextDoc = loadWinterDoc(userId);
     dirtyRef.current = false;
@@ -122,7 +123,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
-    setSaveStatus('saved');
+    setSaveStatus(previousSaveFailed ? 'error' : 'saved');
     restoredScopeRef.current = scopeKey;
     previousUserRef.current = userId;
   }, [applyDoc, enabled, resetHistory, userId]);
