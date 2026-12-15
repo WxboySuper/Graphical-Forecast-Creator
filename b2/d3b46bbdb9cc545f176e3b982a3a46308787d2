@@ -1,0 +1,29 @@
+src/features/yearInForecasting/ShareCard.tsx
+  s_1c19134476c58f::t_aea557a6e696ab 339,343,346
+  s_1c19134476c58f::t_4ca8f044e0d799 75-76
+  s_1c19134476c58f::t_58d832bc29890c 372,374,376-377
+  s_1c19134476c58f::t_cbc32155a64ae4 88-92,96
+  s_1c19134476c58f::t_6a6fce6acf6569 316
+  s_1c19134476c58f::t_de2def7259248b 208,212,223,226-227,231,235,237
+  s_1c19134476c58f::t_966a8312e29f5a 350,361,365
+  s_1c19134476c58f::t_5f3ff07a67239f 177,180
+  s_1c19134476c58f::t_48614bcc985892 240-243,321,326
+  s_1c19134476c58f::t_b91ead11e997bd 77-78,135,290
+  s_1c19134476c58f::t_cd8a512b3bf2e7 405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b2d3b46bbdb9cc545f176e3b982a3a46308787d2",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
