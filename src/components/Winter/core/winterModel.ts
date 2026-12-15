@@ -66,10 +66,10 @@ export const lonLatToCanvas = ([lon, lat]: readonly [number, number], bounds: Ca
 
 /** Converts a drawn ring into a valid geographic polygon, or null when it has fewer than three distinct points. */
 // skipcq: JS-D1001
-export const polygonFromCanvas = (points: ReadonlyArray<readonly [number, number]>): Polygon | null => {
+export const polygonFromCanvas = (points: ReadonlyArray<readonly [number, number]>, bounds: CanvasBounds = WINTER_DOMAIN): Polygon | null => {
   const distinct = new Set(points.map((point) => `${point[0]},${point[1]}`));
   if (points.length < 3 || distinct.size < 3) return null;
-  const ring = points.map((point) => canvasToLonLat(point));
+  const ring = points.map((point) => canvasToLonLat(point, bounds));
   ring.push(ring[0]);
   return { type: 'Polygon', coordinates: [ring] };
 };
@@ -449,7 +449,7 @@ const sanitizeDiscussionNode = (node: Node): void => {
 export const sanitizeDiscussionHtml = (html: unknown): string => {
   const raw = String(html ?? '');
   if (!raw) return '';
-  if (typeof DOMParser === 'undefined') return '';
+  if (typeof DOMParser === 'undefined') return raw;
   try {
     const doc = new DOMParser().parseFromString(`<div id="winter-discussion-root">${raw}</div>`, 'text/html');
     const root = doc.body.firstElementChild;

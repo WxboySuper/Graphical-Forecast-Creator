@@ -4,7 +4,7 @@
  */
 import type OLMap from 'ol/Map';
 import type { Polygon } from 'geojson';
-import { WINTER_DOMAIN } from './winterModel';
+import { WINTER_DOMAIN, isValidPolygon } from './winterModel';
 
 const MERCATOR_RADIUS = 6378137;
 
@@ -33,6 +33,8 @@ export const centerBoxPolygon = (map: OLMap): Polygon | null => {
   const dx = (east - west) / 4;
   const dy = (north - south) / 4;
   const [w, s, e, n] = [west + dx, south + dy, east - dx, north - dy];
+  if (e <= w || n <= s) return null;
   const ring: [number, number][] = [[w, s], [e, s], [e, n], [w, n], [w, s]];
-  return { type: 'Polygon', coordinates: [ring] };
+  const polygon: Polygon = { type: 'Polygon', coordinates: [ring] };
+  return isValidPolygon(polygon) ? polygon : null;
 };

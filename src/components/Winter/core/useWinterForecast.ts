@@ -8,23 +8,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBlankDoc } from './winterModel';
 import { getWinterStorageKey, loadWinterDoc, saveWinterDoc } from './winterPersistence';
-import type { WinterArea, WinterForecastDoc, WinterLayer, WinterTool } from './winterTypes';
+import { useWinterHistory } from './useWinterHistory';
+import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
-const MAX_HISTORY = 50;
-const COALESCE_WINDOW_MS = 1500;
 const AUTOSAVE_DELAY_MS = 450;
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
-
-interface HistoryEntry {
-  areas: WinterArea[];
-  layers: WinterLayer[];
-}
-
-interface HistoryStacks {
-  past: HistoryEntry[];
-  future: HistoryEntry[];
-}
 
 export interface WinterForecastController {
   doc: WinterForecastDoc;
@@ -46,34 +35,6 @@ export interface WinterForecastController {
   discussionResetKey: number;
 }
 
-/** Restores any missing categories referenced by undone areas from the history snapshot. */
-const restoreMissingCategories = (
-  currentLayers: WinterLayer[],
-  snapshotLayers: WinterLayer[],
-  areas: WinterArea[],
-): WinterLayer[] => {
-  const required = new Map<string, Set<string>>();
-  for (const area of areas) {
-    if (!area.categoryId) continue;
-    const set = required.get(area.layerId) ?? new Set<string>();
-    set.add(area.categoryId);
-    required.set(area.layerId, set);
-  }
-  return currentLayers.map((layer) => {
-    const needed = required.get(layer.id);
-    if (!needed) return layer;
-    const missing = [...needed].filter((categoryId) => !layer.categories.some((category) => category.id === categoryId));
-    if (missing.length === 0) return layer;
-    const snapshot = snapshotLayers.find((item) => item.id === layer.id);
-    const restored = missing.flatMap((categoryId) => {
-      const category = snapshot?.categories.find((item) => item.id === categoryId);
-      return category ? [category] : [];
-    });
-    return restored.length > 0 ? { ...layer, categories: [...layer.categories, ...restored] } : layer;
-  });
-};
-
-// skipcq: JS-D1001
 // @codescene(disable:"Complex Method", disable:"Large Method", disable:"Overall Code Complexity")
 // skipcq: JS-D1001
 export const useWinterForecast = (userId?: string | null, enabled = true): WinterForecastController => {
@@ -83,12 +44,16 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const [tool, setToolState] = useState<WinterTool>('select');
   const [pickedAreaId, setPickedAreaId] = useState<string | null>(null);
   const selectedAreaId = pickedAreaId && doc.areas.some((area) => area.id === pickedAreaId) ? pickedAreaId : null;
+  const {
+    commitAreas: commitHistoryAreas,
+    undo: undoHistory,
+    redo: redoHistory,
+    reset: resetHistory,
+    canUndo,
+    canRedo,
+  } = useWinterHistory();
 
-  const [history, setHistory] = useState<HistoryStacks>({ past: [], future: [] });
-  const historyRef = useRef<HistoryStacks>({ past: [], future: [] });
-  const lastEditRef = useRef<{ key: string; at: number } | null>(null);
   const [discussionResetKey, setDiscussionResetKey] = useState(0);
-
   const [saveStatus, setSaveStatus] = useState<WinterSaveStatus>('saved');
   const [lastSaved, setLastSaved] = useState<Date>(() => new Date());
   const dirtyRef = useRef(false);
@@ -99,13 +64,6 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const applyDoc = useCallback((next: WinterForecastDoc) => {
     docRef.current = next;
     setDoc(next);
-  }, []);
-
-  const resetHistory = useCallback(() => {
-    const empty: HistoryStacks = { past: [], future: [] };
-    historyRef.current = empty;
-    lastEditRef.current = null;
-    setHistory(empty);
   }, []);
 
   // Restore the account's draft when auth becomes ready or the signed-in account changes.
@@ -161,6 +119,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     };
   }, [enabled, userId]);
 
+  // skipcq: JS-D1001
   const updateDoc = useCallback((updater: (previous: WinterForecastDoc) => WinterForecastDoc): WinterForecastDoc => {
     const previous = docRef.current;
     const next = updater(previous);
@@ -172,26 +131,16 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     return next;
   }, []);
 
+  // skipcq: JS-D1001
   const commitAreas = useCallback((updater: (areas: WinterArea[]) => WinterArea[], coalesceKey?: string): boolean => {
-    const previous = docRef.current;
-    const nextAreas = updater(previous.areas);
-    if (nextAreas === previous.areas) return false;
-    const now = Date.now();
-    const last = lastEditRef.current;
-    const merges = Boolean(coalesceKey) && last !== null && last.key === coalesceKey && now - last.at < COALESCE_WINDOW_MS;
-    const stacks = historyRef.current;
-    const entry: HistoryEntry = { areas: previous.areas, layers: previous.layers };
-    const past = merges ? stacks.past : [...stacks.past, entry].slice(-MAX_HISTORY);
-    const nextStacks: HistoryStacks = { past, future: [] };
-    historyRef.current = nextStacks;
-    setHistory(nextStacks);
-    lastEditRef.current = coalesceKey ? { key: coalesceKey, at: now } : null;
-    const next = { ...previous, areas: nextAreas };
+    const next = commitHistoryAreas(docRef.current, updater, coalesceKey);
+    if (!next) return false;
     dirtyRef.current = true;
     applyDoc(next);
     return true;
-  }, [applyDoc]);
+  }, [applyDoc, commitHistoryAreas]);
 
+  // skipcq: JS-D1001
   const replaceDoc = useCallback((next: WinterForecastDoc) => {
     dirtyRef.current = true;
     applyDoc(next);
@@ -199,53 +148,41 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
-    setSaveStatus('saving');
-  }, [applyDoc, resetHistory]);
+    setSaveStatus(enabled ? 'saving' : 'saved');
+  }, [applyDoc, enabled, resetHistory]);
 
+  // skipcq: JS-D1001
   const undo = useCallback(() => {
-    const previous = historyRef.current.past[historyRef.current.past.length - 1];
-    if (!previous) return;
-    const current: HistoryEntry = { areas: docRef.current.areas, layers: docRef.current.layers };
-    const nextStacks: HistoryStacks = {
-      past: historyRef.current.past.slice(0, -1),
-      future: [...historyRef.current.future, current],
-    };
-    historyRef.current = nextStacks;
-    setHistory(nextStacks);
-    lastEditRef.current = null;
-    const layers = restoreMissingCategories(docRef.current.layers, previous.layers, previous.areas);
+    const next = undoHistory(docRef.current);
+    if (!next) return;
     dirtyRef.current = true;
-    applyDoc({ ...docRef.current, layers, areas: previous.areas });
-  }, [applyDoc]);
+    applyDoc(next);
+  }, [applyDoc, undoHistory]);
 
+  // skipcq: JS-D1001
   const redo = useCallback(() => {
-    const nextEntry = historyRef.current.future[historyRef.current.future.length - 1];
-    if (!nextEntry) return;
-    const current: HistoryEntry = { areas: docRef.current.areas, layers: docRef.current.layers };
-    const nextStacks: HistoryStacks = {
-      past: [...historyRef.current.past, current].slice(-MAX_HISTORY),
-      future: historyRef.current.future.slice(0, -1),
-    };
-    historyRef.current = nextStacks;
-    setHistory(nextStacks);
-    lastEditRef.current = null;
-    const layers = restoreMissingCategories(docRef.current.layers, nextEntry.layers, nextEntry.areas);
+    const next = redoHistory(docRef.current);
+    if (!next) return;
     dirtyRef.current = true;
-    applyDoc({ ...docRef.current, layers, areas: nextEntry.areas });
-  }, [applyDoc]);
+    applyDoc(next);
+  }, [applyDoc, redoHistory]);
 
+  // skipcq: JS-D1001
   const setTool = useCallback((nextTool: WinterTool) => setToolState(nextTool), []);
 
+  // skipcq: JS-D1001
   const selectArea = useCallback((id: string | null) => {
     setPickedAreaId(id);
   }, []);
 
+  // skipcq: JS-D1001
   const setActiveWindowId = useCallback((id: string | null) => {
     updateDoc((previous) => (previous.activeWindowId === id ? previous : { ...previous, activeWindowId: id }));
     setPickedAreaId(null);
     setToolState('select');
   }, [updateDoc]);
 
+  // skipcq: JS-D1001
   const setActiveLayerId = useCallback((id: string | null) => {
     updateDoc((previous) => (previous.activeLayerId === id ? previous : { ...previous, activeLayerId: id }));
   }, [updateDoc]);
@@ -257,8 +194,8 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     replaceDoc,
     undo,
     redo,
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
+    canUndo,
+    canRedo,
     tool,
     setTool,
     selectedAreaId,

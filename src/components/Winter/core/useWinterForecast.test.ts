@@ -115,6 +115,27 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.categories.some((category) => category.id === 'c1')).toBe(true);
   });
 
+  it('restores a layer needed by an undone area', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.replaceDoc(createExampleDoc());
+    });
+    act(() => {
+      result.current.commitAreas((areas) => areas.filter((area) => area.layerId !== 'l2'));
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l2'),
+      }));
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.layers.some((layer) => layer.id === 'l2')).toBe(true);
+    expect(result.current.doc.areas.some((area) => area.layerId === 'l2')).toBe(true);
+  });
+
   it('restores a saved forecast and resets history when replacing the document', () => {
     const saved = createExampleDoc();
     window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(saved));
