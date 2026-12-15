@@ -30,6 +30,8 @@ export interface PremiumUpgradeSurveyController {
   sending: boolean;
   error: string | null;
   handleOpenChange: (next: boolean) => void;
+  /** Records a permanent dismissal ("Don't ask again") and closes the survey. */
+  handleDismiss: () => void;
   /** Closes the survey for now without recording a dismissal, so it can be offered again later. */
   handleDefer: () => void;
   submit: () => void;
@@ -119,13 +121,13 @@ export function usePremiumUpgradeSurvey({
     sending,
     error,
     handleOpenChange: (next: boolean) => {
-      if (!next) {
-        if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
-        setResolved(true);
-        setOpen(false);
-        return;
-      }
-      setOpen(true);
+      // Uncontrolled closes (X button, Escape, overlay click) defer like Not now; only Don't ask again dismisses.
+      setOpen(next);
+    },
+    handleDismiss: () => {
+      if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
+      setResolved(true);
+      setOpen(false);
     },
     handleDefer: () => {
       setOpen(false);

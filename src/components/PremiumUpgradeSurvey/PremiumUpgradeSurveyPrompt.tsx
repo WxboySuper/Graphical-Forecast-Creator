@@ -37,7 +37,7 @@ export const PremiumUpgradeSurveyPrompt: React.FC<PremiumUpgradeSurveyPromptProp
         <PremiumUpgradeSurveyForm
           message={survey.message}
           onMessageChange={survey.setMessage}
-          onDismiss={() => survey.handleOpenChange(false)}
+          onDismiss={survey.handleDismiss}
           onDefer={survey.handleDefer}
           onSubmit={survey.submit}
           canSubmit={survey.canSubmit}
