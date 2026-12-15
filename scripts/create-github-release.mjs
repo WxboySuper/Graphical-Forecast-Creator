@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { extractReleaseNotes } from './lib/changelog.mjs';
 import { hasBetaPrerelease } from './lib/package-version.mjs';
+import { stableReleaseTagForVersion } from './lib/stable-release-tag.mjs';
 import {
   composeReleaseNotes,
   generateGitHubReleaseNotes,
@@ -150,7 +151,7 @@ export const runFinalizeGitHubRelease = () => {
     console.error('Usage: node scripts/create-github-release.mjs finalize <semver-version>');
     process.exit(1);
   }
-  const tag = `v${version}`;
+  const tag = stableReleaseTagForVersion(version);
   if (process.env.DRY_RUN === 'true') {
     console.log(`Dry run: would publish draft GitHub release ${tag}.`);
     return;
@@ -190,7 +191,7 @@ const run = () => {
     ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'],
     { encoding: 'utf8' },
   ).trim();
-  const tag = `v${version}`;
+  const tag = stableReleaseTagForVersion(version);
   const previousTag = resolvePreviousTag({
     mode,
     explicitPreviousTag: process.env.PREVIOUS_TAG,
