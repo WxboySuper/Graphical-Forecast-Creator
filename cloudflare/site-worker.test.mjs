@@ -39,6 +39,7 @@ test('production app health checks the app shell and its deployed JavaScript bun
     const broken = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: { fetch: () => new Response('offline', { status: 503 }) } });
     assert.equal(broken.status, 503);
     assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+    assert.equal(broken.headers.get('cache-control'), 'public, max-age=5');
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;

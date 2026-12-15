@@ -25,7 +25,7 @@ export function handleHealthCheck(request, env) {
     } catch {
       return healthJson(false, ['beta.d1'], 5);
     }
-  });
+  }, 'beta-d1');
 }
 
 /**
@@ -39,7 +39,7 @@ export function handleAppHealthCheck(request, env) {
   return edgeCachedHealth(request, async () => {
     const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
     return healthJson(failing.length === 0, failing);
-  });
+  }, 'app-assets');
 }
 
 export async function handleSentryTunnel(request, env) {

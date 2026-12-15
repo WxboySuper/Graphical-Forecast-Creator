@@ -44,10 +44,12 @@ test('marketing health checks the deployed page marker and its first-party scrip
     const response = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
 
     const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
     assert.equal(broken.status, 503);
     assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+    assert.equal(broken.headers.get('cache-control'), 'public, max-age=5');
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;

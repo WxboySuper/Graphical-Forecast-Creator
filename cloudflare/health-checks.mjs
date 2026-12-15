@@ -20,10 +20,13 @@ const effectiveTtl = (ok, ttl) => {
  * @param {number} ttl Public cache lifetime in seconds for the health response.
  * @returns {Response} A 200 `{ ok: true }` body, or a 503 body naming each failing component.
  */
-export const healthJson = (ok, failing, ttl) => Response.json(
-  ok ? { ok: true } : { ok: false, failing: failing ?? [] },
-  { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}` } },
-);
+export const healthJson = (ok, failing, ttl) => {
+  const failures = Array.isArray(failing) ? failing : [];
+  return Response.json(
+    ok ? { ok: true } : { ok: false, failing: failures },
+    { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}` } },
+  );
+};
 
 /**
  * Converts unexpected probe exceptions into a sanitized 503 response.
@@ -61,33 +64,39 @@ const cacheStore = async (cache, key, response) => {
 };
 
 /**
- * Caches equivalent GET health requests briefly so polling does not repeat D1 or R2 work.
- *
- * Query parameters are dropped from the key because every health check ignores them, and the
- * production API probe strips them before proxying. Non-GET requests always run uncached.
- *
- * @param {Request} request The incoming health request; calls without one run uncached.
- * @param {() => Promise<Response>} check The health probe to run on a cache miss.
- * @returns {Promise<Response>} The cached or freshly computed health response.
- */
-/**
  * Builds the normalized GET cache key for one health request.
  *
+ * Query parameters are dropped because every health check ignores them, and the production API
+ * probe strips them before proxying. The optional variant keeps different probes that share a
+ * path from colliding in the cache.
+ *
  * @param {Request} request The incoming health request.
+ * @param {string} variant Probe identity included in the key, empty for the sole probe on a path.
  * @returns {Request|null} The cache key request, or null when the request URL cannot be parsed.
  */
-const buildCacheKey = (request) => {
+const buildCacheKey = (request, variant) => {
   try {
     const cacheUrl = new URL(request.url);
     cacheUrl.search = '';
+    if (variant) cacheUrl.searchParams.set('__probe', variant);
     return new Request(cacheUrl.toString(), { method: 'GET' });
   } catch { return null; }
 };
 
-export async function edgeCachedHealth(request, check) {
+/**
+ * Caches equivalent GET health requests briefly so polling does not repeat D1 or R2 work.
+ *
+ * Non-GET requests always run uncached.
+ *
+ * @param {Request} request The incoming health request; calls without one run uncached.
+ * @param {() => Promise<Response>} check The health probe to run on a cache miss.
+ * @param {string} [variant] Probe identity separating cache entries that share a path.
+ * @returns {Promise<Response>} The cached or freshly computed health response.
+ */
+export async function edgeCachedHealth(request, check, variant) {
   if (!request?.url) return runHealthCheck(check);
   if (request.method !== 'GET') return runHealthCheck(check);
-  const key = buildCacheKey(request);
+  const key = buildCacheKey(request, typeof variant === 'string' ? variant : '');
   if (!key) return runHealthCheck(check);
   const cache = globalThis.caches?.default;
   if (cache) {
@@ -132,7 +141,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   } catch {
     return healthJson(false, [`${component}.d1`]);
   }
-});
+}, `${component}:${writeSql}`);
 
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
@@ -175,7 +184,7 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @param {string} rootId The required mount element id.
  * @returns {RegExp} A case-insensitive pattern for `id="<rootId>"`.
  */
-const rootMountPattern = (rootId) => new RegExp(`\\bid\\s*=\\s*["']${escapeRegExp(rootId ?? 'root')}["']`, 'i');
+const rootMountPattern = (rootId) => new RegExp(`(?<![\\w-])id\\s*=\\s*["']${escapeRegExp(rootId ?? 'root')}["']`, 'i');
 
 /**
  * Checks fetched HTML for the root mount element.
@@ -245,7 +254,8 @@ const bundleUrlFor = (match, rootUrl, assetPrefix) => {
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  for (const match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
+  const visibleHtml = html.replace(/<!--[\s\S]*?-->/g, '');
+  for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
     const scriptUrl = bundleUrlFor(match, rootUrl, assetPrefix);
     if (!scriptUrl) continue;
     if (seen.has(scriptUrl.href)) continue;
@@ -267,7 +277,7 @@ const bundleIsAvailable = async (assets, scriptUrl) => {
     const response = await assets.fetch(new Request(scriptUrl));
     if (!response.ok) return false;
     const contentType = response.headers.get('content-type')?.toLowerCase();
-    if (!contentType) return true;
+    if (!contentType) return false;
     return contentType.includes('javascript');
   } catch { return false; }
 };
@@ -283,6 +293,22 @@ const rootUrlFor = (request) => {
 };
 
 /**
+ * Normalizes caller-provided shell expectations, falling back safely for missing or mistyped values.
+ *
+ * @param {object} options Caller-provided shell expectations.
+ * @returns {object} Validated expectations with string marker, root id, and asset prefix.
+ */
+const normalizeShellOptions = (options) => {
+  const opts = options && typeof options === 'object' ? options : {};
+  return {
+    requireRoot: opts.requireRoot !== false,
+    marker: typeof opts.marker === 'string' ? opts.marker : 'graphical forecast creator',
+    rootId: typeof opts.rootId === 'string' && opts.rootId ? opts.rootId : 'root',
+    assetPrefix: typeof opts.assetPrefix === 'string' && opts.assetPrefix ? opts.assetPrefix : '/assets/',
+  };
+};
+
+/**
  * Checks app or marketing HTML markers and confirms that every referenced first-party script loads.
  *
  * @param {Request} request The incoming health request.
@@ -294,18 +320,22 @@ const rootUrlFor = (request) => {
  * @param {string} [options.assetPrefix='/assets/'] Only bundle URLs under this prefix are probed.
  * @returns {Promise<string[]>} The named failures, empty when the shell and bundles are healthy.
  */
-export async function inspectAppAssets(request, env, options = {}) {
+export async function inspectAppAssets(request, env, options) {
   const assets = env?.ASSETS;
   if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
   const rootUrl = rootUrlFor(request);
   if (!rootUrl) return ['app.invalid_request'];
-  const { requireRoot = true, marker = 'graphical forecast creator', rootId = 'root', assetPrefix = '/assets/' } = options;
+  const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
   const html = await fetchHtml(assets, rootUrl);
   if (html === null) return ['app.html_unavailable'];
   const failing = appHtmlFailures(html, { marker, requireRoot, rootId });
   const bundles = findAppBundles(html, rootUrl, assetPrefix);
   if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  const available = await Promise.all(bundles.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl)));
-  if (available.includes(false)) failing.push('app.bundle_unavailable');
+  let bundleFailed = false;
+  for (const scriptUrl of bundles) {
+    if (await bundleIsAvailable(assets, scriptUrl)) continue;
+    bundleFailed = true;
+  }
+  if (bundleFailed) failing.push('app.bundle_unavailable');
   return failing;
 }

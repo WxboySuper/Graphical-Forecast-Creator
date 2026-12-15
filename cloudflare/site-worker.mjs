@@ -21,7 +21,7 @@ const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`
 const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
   const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
   return healthJson(failing.length === 0, failing);
-});
+}, 'app-assets');
 
 /**
  * Checks the production API through the existing origin proxy.
@@ -32,18 +32,28 @@ const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => 
  * @returns {Promise<Response>} 200 when the origin answers `{ ok: true }`, otherwise a named 503.
  */
 const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(request, async () => {
-  // Probe with a synthetic credential-free request and no query string, matching the stripped cache key.
-  const probeUrl = new URL(requestUrl);
-  probeUrl.search = '';
-  probeUrl.hash = '';
-  const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
-  const response = await proxySiteApi(probeRequest, probeUrl, env);
-  if (!response.ok) return healthJson(false, ['production.api']);
-  const payload = await response.json().catch(() => null);
-  return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);
-});
+  try {
+    // Probe with a synthetic credential-free request and no query string, matching the stripped cache key.
+    const probeUrl = new URL(requestUrl);
+    probeUrl.search = '';
+    probeUrl.hash = '';
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
+    const response = await proxySiteApi(probeRequest, probeUrl, env);
+    if (!response.ok) return healthJson(false, ['production.api']);
+    const payload = await response.json().catch(() => null);
+    return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);
+  } catch {
+    return healthJson(false, ['production.api']);
+  }
+}, 'production-api');
 
-/** Returns a deep health response for the two site Worker checks, or null for regular requests. */
+/**
+ * Returns a deep health response for the two site Worker checks, or null for regular requests.
+ *
+ * These two paths intentionally shadow any origin endpoints at the same paths. They are the
+ * documented public probe endpoints, and the origin `/api/health` exists only behind the
+ * production API probe.
+ */
 const routeHealthCheck = (request, requestUrl, env) => {
   if (request.method !== 'GET') return null;
   if (requestUrl.pathname === '/api/app-health') return appAssetsHealth(request, env);
