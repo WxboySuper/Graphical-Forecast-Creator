@@ -384,7 +384,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(leadIn).toBeInTheDocument();
     expect(leadIn.textContent).toMatch(/one optional question/i);
     expect(leadIn.textContent).toMatch(/under a minute/i);
-    expect(leadIn.textContent).toMatch(/either is fine/i);
+    expect(leadIn.textContent).not.toMatch(/either is fine/i);
     expect(leadIn.className).not.toContain('sr-only');
     expect(screen.getByText(/goes to the GFC team and isn't shown with your name or email/i)).toBeInTheDocument();
     expect(screen.getByText(/only use it to decide what to improve in Premium/i)).toBeInTheDocument();

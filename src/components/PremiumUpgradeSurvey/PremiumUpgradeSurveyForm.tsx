@@ -42,7 +42,7 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
           Why&apos;d you upgrade? What would make Premium worth more?
         </DialogTitle>
         <DialogDescription>
-          Thanks for upgrading to Premium. We have just one optional question, and it should take under a minute. Answer if you&apos;d like, or skip it. Either is fine.
+          Thanks for upgrading to Premium. We have just one optional question, and it should take under a minute.
         </DialogDescription>
       </DialogHeader>
       <form
