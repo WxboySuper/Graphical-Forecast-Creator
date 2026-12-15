@@ -1,0 +1,20 @@
+scripts/check-bundle-budget.mjs
+  s_8daa7dfa5d916d::t_00ca3cd8e0a142 140-141,145,147-150
+  s_8daa7dfa5d916d::t_5010da3e26f0cf 137-139,142-144,146,151-153,163,167-168,212-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "687aec22f3b4b01f0852bb0bbb7d5ea4c9d999fe",
+  "prompts": {},
+  "sessions": {
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
