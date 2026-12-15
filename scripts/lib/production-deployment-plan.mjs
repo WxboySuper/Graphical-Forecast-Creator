@@ -16,6 +16,45 @@ function migrationFilesFor(worker) {
     .map((name) => ({ name, sha256: sha256(join(directory, name)) }));
 }
 
+/** Builds and validates the D1 Worker deployments selected during Stage A. */
+function plannedWorkerDeployments(selectedDeployments) {
+  return selectedDeployments.map(({ worker, reason, changedPaths }) => {
+    const planned = {
+      name: worker.name,
+      config: worker.config,
+      d1Database: worker.d1Database,
+      migrateBeforeDeploy: worker.migrateBeforeDeploy,
+      migrationsDir: worker.migrationsDir ?? null,
+      watchPaths: worker.watchPaths,
+      reason,
+      changedPaths,
+      migrationFiles: migrationFilesFor(worker),
+    };
+    assert.ok(existsSync(planned.config), `${worker.name} config is missing from the selected source`);
+    for (const migration of planned.migrationFiles) {
+      assert.ok(existsSync(join(planned.migrationsDir, migration.name)), `${worker.name} migration ${migration.name} is missing from the selected source`);
+    }
+    return planned;
+  });
+}
+
+/** Selects frontend Workers included in a live production plan. */
+function plannedFrontendWorkers({ manifest, deployAction, workerFrontendsEnabled, marketingAvailable }) {
+  if (deployAction !== 'live' || !workerFrontendsEnabled) return [];
+  return manifest.workers
+    .filter((worker) => worker.targets.includes('production') && worker.deployPath === 'deploy-main-to-vps')
+    .filter((worker) => worker.name !== 'gfc-marketing' || marketingAvailable)
+    .filter((worker) => existsSync(worker.config))
+    .map((worker) => ({
+      name: worker.name,
+      config: worker.config,
+      watchPaths: worker.watchPaths,
+      reason: worker.name === 'gfc-production'
+        ? 'live release rebuilds and deploys the application frontend'
+        : 'live release builds the marketing asset bundle',
+    }));
+}
+
 /** Builds the immutable, reviewable production plan from the Stage A selection. */
 export function buildProductionDeploymentPlan({
   manifest,
@@ -32,38 +71,8 @@ export function buildProductionDeploymentPlan({
 }) {
   assert.ok(['live', 'stage', 'none'].includes(deployAction), `Unsupported production action: ${deployAction}`);
   assert.match(sourceSha, /^[0-9a-f]{40}$/, 'sourceSha must be a full commit SHA');
-  const selected = deployAction === 'live' ? selectedDeployments : [];
-  const workers = selected.map(({ worker, reason, changedPaths }) => ({
-    name: worker.name,
-    config: worker.config,
-    d1Database: worker.d1Database,
-    migrateBeforeDeploy: worker.migrateBeforeDeploy,
-    migrationsDir: worker.migrationsDir ?? null,
-    watchPaths: worker.watchPaths,
-    reason,
-    changedPaths,
-    migrationFiles: migrationFilesFor(worker),
-  }));
-  for (const worker of workers) {
-    assert.ok(existsSync(worker.config), `${worker.name} config is missing from the selected source`);
-    for (const migration of worker.migrationFiles) {
-      assert.ok(existsSync(join(worker.migrationsDir, migration.name)), `${worker.name} migration ${migration.name} is missing from the selected source`);
-    }
-  }
-  const frontendWorkers = deployAction === 'live' && workerFrontendsEnabled
-    ? manifest.workers
-      .filter((worker) => worker.targets.includes('production') && worker.deployPath === 'deploy-main-to-vps')
-      .filter((worker) => worker.name !== 'gfc-marketing' || marketingAvailable)
-      .filter((worker) => existsSync(worker.config))
-      .map((worker) => ({
-        name: worker.name,
-        config: worker.config,
-        watchPaths: worker.watchPaths,
-        reason: worker.name === 'gfc-production'
-          ? 'live release rebuilds and deploys the application frontend'
-          : 'live release builds the marketing asset bundle',
-      }))
-    : [];
+  const workers = plannedWorkerDeployments(deployAction === 'live' ? selectedDeployments : []);
+  const frontendWorkers = plannedFrontendWorkers({ manifest, deployAction, workerFrontendsEnabled, marketingAvailable });
   const plan = {
     schemaVersion: 1,
     target: 'production',
