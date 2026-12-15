@@ -59,28 +59,11 @@ describe('tstm-ingestion', () => {
       assert.equal(isRunComplete({ features: [] }), false);
     });
 
-    it('returns true for empty features when every checked hour loaded', () => {
-      assert.equal(
-        isRunComplete({
-          features: [],
-          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
-        }),
-        true
-      );
-    });
-
     it('returns false for empty features with missing hours', () => {
       assert.equal(
         isRunComplete({
           features: [],
           completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1], missingHours: [24] },
-        }),
-        false
-      );
-      assert.equal(
-        isRunComplete({
-          features: [],
-          completeness: { complete: false, checkedHours: [1, 24], matchedHours: [], missingHours: [1, 24] },
         }),
         false
       );
@@ -98,11 +81,25 @@ describe('tstm-ingestion', () => {
         isRunComplete({ features: [{}], completeness: { complete: false } }),
         false
       );
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: false, checkedHours: [1, 24], matchedHours: [], missingHours: [1, 24] },
+        }),
+        false
+      );
     });
 
     it('returns true when completeness.complete is true', () => {
       assert.equal(
         isRunComplete({ features: [{}], completeness: { complete: true } }),
+        true
+      );
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
+        }),
         true
       );
     });
@@ -244,46 +241,29 @@ describe('tstm-ingestion', () => {
     beforeEach(() => { dir = tmpDir(); });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    it('writes cache when generator returns complete data', async () => {
+    it('writes cache when generator returns complete data, including a thunder-free run', async () => {
       const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
-      const runGenerator = async () => ({
-        ...SAMPLE_CACHE_DATA,
-        completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
-      });
+      const completeness = { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] };
+      const cases = [
+        { features: SAMPLE_CACHE_DATA.features, expectedCount: 1 },
+        { features: [], expectedCount: 0 },
+      ];
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
+      for (const { features, expectedCount } of cases) {
+        const runGenerator = async () => ({ ...SAMPLE_CACHE_DATA, features, completeness });
 
-      const cached = readCache('beta', 1, 'full', env);
-      assert.ok(cached);
-      assert.equal(cached.complete, true);
-      assert.equal(cached.features.length, 1);
-    });
+        await runIngestionCycle({
+          env,
+          target: 'beta',
+          runGenerator,
+          now: new Date('2026-06-15T15:00:00Z').getTime(),
+        });
 
-    it('writes an empty cache entry for a complete thunder-free run', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
-      const runGenerator = async () => ({
-        ...SAMPLE_CACHE_DATA,
-        features: [],
-        completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
-      });
-
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
-
-      const cached = readCache('beta', 1, 'full', env);
-      assert.ok(cached);
-      assert.equal(cached.complete, true);
-      assert.deepEqual(cached.features, []);
+        const cached = readCache('beta', 1, 'full', env);
+        assert.ok(cached);
+        assert.equal(cached.complete, true);
+        assert.equal(cached.features.length, expectedCount);
+      }
     });
 
     it('anchors cycleDate on the convective day containing the run', () => {

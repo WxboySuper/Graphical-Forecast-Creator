@@ -85,6 +85,32 @@ const isCacheExpired = (data, now = Date.now(), expirationHours = DEFAULT_EXPIRA
   }
 };
 
+/** Returns the completeness object, or null when it is absent or not a plain object. */
+const asCompleteness = (value) => {
+  if (!value) return null;
+  if (typeof value !== 'object') return null;
+  if (Array.isArray(value)) return null;
+  return value;
+};
+
+/** Returns true when completeness positively reports an incomplete run. */
+const completenessBlocksRun = (completeness) => {
+  if (!completeness) return false;
+  if (completeness.complete === false) return true;
+  if (!Array.isArray(completeness.missingHours)) return false;
+  return completeness.missingHours.length > 0;
+};
+
+/** Returns true when completeness proves a thunder-free run covered every checked hour. */
+const emptyRunIsComplete = (completeness) => {
+  if (!completeness) return false;
+  if (completeness.complete !== true) return false;
+  if (!Array.isArray(completeness.missingHours)) return false;
+  if (completeness.missingHours.length > 0) return false;
+  if (!Array.isArray(completeness.checkedHours)) return false;
+  return completeness.checkedHours.length > 0;
+};
+
 /**
  * Returns true when a generator response indicates the run data is complete and usable.
  * Mirrors ``is_run_complete`` in scripts/tstm/publish.py. An empty feature list counts
@@ -93,23 +119,12 @@ const isCacheExpired = (data, now = Date.now(), expirationHours = DEFAULT_EXPIRA
  * from a failed or partial run.
  */
 const isRunComplete = (result) => {
-  if (!result || typeof result !== 'object') return false;
+  if (!result) return false;
+  if (typeof result !== 'object') return false;
   if (!Array.isArray(result.features)) return false;
-  const completeness = result.completeness;
-  if (completeness && typeof completeness === 'object' && !Array.isArray(completeness)) {
-    if (completeness.complete === false) return false;
-    if (Array.isArray(completeness.missingHours) && completeness.missingHours.length > 0) return false;
-    if (result.features.length === 0) {
-      return completeness.complete === true
-        && Array.isArray(completeness.missingHours)
-        && completeness.missingHours.length === 0
-        && Array.isArray(completeness.checkedHours)
-        && completeness.checkedHours.length > 0;
-    }
-  } else if (result.features.length === 0) {
-    return false;
-  }
-  return true;
+  const completeness = asCompleteness(result.completeness);
+  if (result.features.length > 0) return !completenessBlocksRun(completeness);
+  return emptyRunIsComplete(completeness);
 };
 
 /** Floors a date to the most recent REFS cycle hour (00/06/12/18Z). */
