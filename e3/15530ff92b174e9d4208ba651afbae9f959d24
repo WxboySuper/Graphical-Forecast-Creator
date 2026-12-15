@@ -1,0 +1,29 @@
+.github/workflows/mesoscale-ingest.yml
+  s_1c897edf9bd591::t_8b181d86c27a34 70-71
+CHANGELOG.md
+  s_1c897edf9bd591::t_8b181d86c27a34 75
+src/utils/cycleHistoryPersistence.ts
+  s_1c897edf9bd591::t_8b181d86c27a34 226-240,261,309
+src/utils/cycleHistoryPersistence.extra.test.ts
+  s_1c897edf9bd591::t_8b181d86c27a34 348-397
+.github/workflows/tstm-ingest.yml
+  s_1c897edf9bd591::t_8b181d86c27a34 66-67
+docs/agents/reference.md
+  s_1c897edf9bd591::t_8b181d86c27a34 54-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e315530ff92b174e9d4208ba651afbae9f959d24",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
