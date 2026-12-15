@@ -62,20 +62,24 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(screen.getByLabelText(/your answer/i)).toBeInTheDocument();
   });
 
-  test('does not show for signed-out users', async () => {
-    mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
-    renderPrompt();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('does not show for free users', async () => {
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-    });
+  test.each([
+    [
+      'signed-out users',
+      () => {
+        mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
+      },
+    ],
+    [
+      'free users',
+      () => {
+        mockUseEntitlement.mockReturnValue({
+          premiumActive: false,
+          entitlementStatus: 'free',
+        });
+      },
+    ],
+  ])('does not show for %s', async (_label, configure) => {
+    configure();
     renderPrompt();
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
