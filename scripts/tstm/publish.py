@@ -306,6 +306,27 @@ def _stored_window_wrong(day: int, stored_run: str, stored_end: str | None) -> b
     return stored_end != expected_effective_end(day, stored_run)
 
 
+def _same_run_outcome(
+    state: tuple[str, str | None, str | None],
+    incoming: tuple[str, str, str],
+) -> str | None:
+    """Skip label when the incoming run is the stored run, or None to write.
+
+    A differing valid window always replaces the stored object: the stored window
+    can be an earlier rollover of the same source run (the noon transition) or a
+    wrong window entirely. An identical window is skipped unless the incoming
+    result upgrades a fallback period to full.
+    """
+    _, stored_period, stored_end = state
+    _, period, effective_end = incoming
+    if stored_end != effective_end:
+        return None
+    if period == PERIOD:
+        if stored_period != PERIOD:
+            return None
+    return "unchanged"
+
+
 def _stored_outcome(
     day: int,
     state: tuple[str, str | None, str | None],
@@ -313,24 +334,17 @@ def _stored_outcome(
 ) -> str | None:
     """Skip label for a stored object, or None when the incoming result should be written.
 
-    Both tuples are (run, period, effective_end). A same-run result with a different
-    valid window always replaces the stored object: the stored window can be an
-    earlier rollover of the same source run (the noon transition) or a wrong window
-    entirely. An older run replaces a newer stored run only when the stored window
-    is wrong for its own run.
+    Both tuples are (run, period, effective_end). An older run replaces a newer
+    stored run only when the stored window is wrong for its own run.
     """
-    stored_run, stored_period, stored_end = state
-    run, period, effective_end = incoming
+    stored_run, _, stored_end = state
+    run = incoming[0]
     if run < stored_run:
         if _stored_window_wrong(day, stored_run, stored_end):
             return None
         return "older"
     if run == stored_run:
-        if stored_end == effective_end:
-            if period == PERIOD:
-                if stored_period != PERIOD:
-                    return None
-            return "unchanged"
+        return _same_run_outcome(state, incoming)
     return None
 
 
