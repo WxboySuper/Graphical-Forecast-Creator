@@ -1,0 +1,20 @@
+scripts/tstm/publish.py
+  s_39a754a3b4c3cd::t_1cd33747024e6c 302-308,312,316-320,323,325,328-333
+  s_39a754a3b4c3cd::t_1bbfff890f036c 365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d641bccbd2132a94b9502fcd92c7c52ed19d7458",
+  "prompts": {},
+  "sessions": {
+    "s_39a754a3b4c3cd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d88262e7dffe7RqX7NXjXNfG2r",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
