@@ -11,23 +11,16 @@ const GRACE_PREFIX = 'gfc-premium-upgrade-survey-grace:';
 
 export const PREMIUM_UPGRADE_SURVEY_GRACE_MS = 5 * 60 * 1000;
 
-const statusKey = (userId: string): string => `${STATUS_PREFIX}${userId}`;
-const graceKey = (userId: string): string => `${GRACE_PREFIX}${userId}`;
-
-const readStoredStatus = (userId: string): PremiumUpgradeSurveyStatus => {
+/** Returns whether this account has already dismissed or submitted the survey. */
+export const getPremiumUpgradeSurveyStatus = (userId: string | undefined): PremiumUpgradeSurveyStatus | null => {
+  if (!userId) return null;
   try {
-    const stored = localStorage.getItem(statusKey(userId));
+    const stored = localStorage.getItem(`${STATUS_PREFIX}${userId}`);
     if (stored === 'dismissed' || stored === 'submitted') return stored;
   } catch {
     /* storage unavailable */
   }
   return 'pending';
-};
-
-/** Returns whether this account has already dismissed or submitted the survey. */
-export const getPremiumUpgradeSurveyStatus = (userId: string | undefined): PremiumUpgradeSurveyStatus | null => {
-  if (!userId) return null;
-  return readStoredStatus(userId);
 };
 
 /** Persists dismissal or submission for this account on this browser. */
@@ -36,7 +29,7 @@ export const setPremiumUpgradeSurveyStatus = (
   status: Exclude<PremiumUpgradeSurveyStatus, 'pending'>,
 ): void => {
   try {
-    localStorage.setItem(statusKey(userId), status);
+    localStorage.setItem(`${STATUS_PREFIX}${userId}`, status);
   } catch {
     /* storage unavailable */
   }
@@ -45,7 +38,7 @@ export const setPremiumUpgradeSurveyStatus = (
 /** Starts a post-upgrade grace window so checkout is not interrupted in-session. */
 export const startPremiumUpgradeSurveyGrace = (userId: string, untilMs: number): void => {
   try {
-    sessionStorage.setItem(graceKey(userId), String(untilMs));
+    sessionStorage.setItem(`${GRACE_PREFIX}${userId}`, String(untilMs));
   } catch {
     /* storage unavailable */
   }
@@ -55,7 +48,7 @@ export const startPremiumUpgradeSurveyGrace = (userId: string, untilMs: number):
 export const isPremiumUpgradeSurveyGraceActive = (userId: string | undefined): boolean => {
   if (!userId) return false;
   try {
-    const until = sessionStorage.getItem(graceKey(userId));
+    const until = sessionStorage.getItem(`${GRACE_PREFIX}${userId}`);
     if (!until) return false;
     return Date.now() < Number(until);
   } catch {
