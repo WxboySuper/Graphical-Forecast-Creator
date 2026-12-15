@@ -227,19 +227,32 @@ const scriptSourceOf = (match) => {
 };
 
 /**
- * Resolves one script tag to a same-origin bundle URL under the asset prefix.
+ * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
  *
- * @param {RegExpMatchArray} match A script tag match from the fetched HTML.
- * @param {URL} rootUrl The same-origin root URL scripts resolve against.
+ * @param {string} tag The start tag text.
+ * @param {string} name The case-insensitive attribute name.
+ * @returns {string} The attribute value, or an empty string when the attribute is absent.
+ */
+const attributeValue = (tag, name) => {
+  const pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
+  const match = pattern.exec(tag);
+  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+};
+
+/**
+ * Resolves one bundle reference to a same-origin URL under the asset prefix.
+ *
+ * @param {string} source The script or module-preload reference from the fetched HTML.
+ * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL|null} The bundle URL, or null for malformed, external, or out-of-prefix sources.
  */
-const bundleUrlFor = (match, rootUrl, assetPrefix) => {
+const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   try {
-    const scriptUrl = new URL(scriptSourceOf(match), rootUrl);
-    if (scriptUrl.origin !== rootUrl.origin) return null;
-    if (!scriptUrl.pathname.startsWith(assetPrefix)) return null;
-    return scriptUrl;
+    const bundleUrl = new URL(source, rootUrl);
+    if (bundleUrl.origin !== rootUrl.origin) return null;
+    if (!bundleUrl.pathname.startsWith(assetPrefix)) return null;
+    return bundleUrl;
   } catch { return null; }
 };
 
@@ -263,10 +276,10 @@ const stripHtmlComments = (html) => {
 };
 
 /**
- * Selects every same-origin script under the app asset directory.
+ * Selects every same-origin script and module-preload bundle under the app asset directory.
  *
  * @param {string} html The fetched root HTML.
- * @param {URL} rootUrl The same-origin root URL scripts resolve against.
+ * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
@@ -274,12 +287,21 @@ const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const visibleHtml = stripHtmlComments(html);
+  const addBundle = (source) => {
+    const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
+    if (!bundleUrl) return;
+    if (seen.has(bundleUrl.href)) return;
+    seen.add(bundleUrl.href);
+    bundles.push(bundleUrl);
+  };
   for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
-    const scriptUrl = bundleUrlFor(match, rootUrl, assetPrefix);
-    if (!scriptUrl) continue;
-    if (seen.has(scriptUrl.href)) continue;
-    seen.add(scriptUrl.href);
-    bundles.push(scriptUrl);
+    addBundle(scriptSourceOf(match));
+  }
+  for (const match of visibleHtml.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = match[0];
+    const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
+    if (!rel.includes('modulepreload')) continue;
+    addBundle(attributeValue(tag, 'href'));
   }
   return bundles;
 };
@@ -342,7 +364,7 @@ const normalizeShellOptions = (options) => {
 };
 
 /**
- * Checks app or marketing HTML markers and confirms that every referenced first-party script loads.
+ * Checks app or marketing HTML markers and confirms that every referenced first-party script and module-preload bundle loads.
  *
  * @param {Request} request The incoming health request.
  * @param {object} env The Worker environment holding the assets binding.

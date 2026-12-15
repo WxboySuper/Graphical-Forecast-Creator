@@ -57,6 +57,25 @@ test('every referenced first-party bundle must load, not only the first', async 
   assert.deepEqual(await inspectAppAssets(request, envWith(false)), ['app.bundle_unavailable']);
 });
 
+test('a broken module-preload bundle fails health even when the entry script loads', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script type="module" src="/assets/index.js"></script>'
+    + '<link rel="modulepreload" crossorigin href="/assets/vendor.js">';
+  const envWith = (vendorOk) => ({
+    ASSETS: {
+      fetch: (request) => {
+        const { pathname } = new URL(request.url);
+        if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+        if (pathname === '/assets/vendor.js' && !vendorOk) return Promise.resolve(new Response('missing', { status: 404 }));
+        return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+      },
+    },
+  });
+  const request = new Request('https://service.example/api/app-health');
+  assert.deepEqual(await inspectAppAssets(request, envWith(true)), []);
+  assert.deepEqual(await inspectAppAssets(request, envWith(false)), ['app.bundle_unavailable']);
+});
+
 test('health response cache lifetimes fall back safely for invalid values', () => {
   assert.equal(healthJson(true).headers.get('Cache-Control'), 'public, max-age=60');
   assert.equal(healthJson(false, ['example']).headers.get('Cache-Control'), 'public, max-age=5');
