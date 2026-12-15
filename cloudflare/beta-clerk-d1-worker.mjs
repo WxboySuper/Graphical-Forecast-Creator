@@ -1231,7 +1231,7 @@ function handleTstmRequest(request, env, ctx) {
 }
 
 const PUBLIC_API_ROUTES = {
-  'GET /api/health': ({ env, request }) => handleHealthCheck(env, request),
+  'GET /api/health': ({ env, request }) => handleHealthCheck(request, env),
   'GET /api/app-health': ({ env, request }) => handleAppHealthCheck(request, env),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),

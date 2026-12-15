@@ -201,7 +201,12 @@ export default {
   async scheduled(event, env) {
     // Awaited so a missing token or a rejected dispatch fails the cron invocation visibly in Cloudflare.
     for (const job of jobsForCron(event?.cron)) await dispatchJob(env, job);
-    await reportSchedulerHeartbeat(env);
+    // Observability must not fail a cron whose dispatches already succeeded.
+    try {
+      await reportSchedulerHeartbeat(env);
+    } catch (error) {
+      console.error(`Scheduler heartbeat failed: ${error.message}`);
+    }
   },
   async fetch() {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });

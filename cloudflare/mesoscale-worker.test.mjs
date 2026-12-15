@@ -650,6 +650,13 @@ serialTest('Mesoscale health returns 503 with model labels for stale or incomple
     assert.equal(healthy.status, 200);
     assert.deepEqual(await healthy.json(), { ok: true });
     assert.equal(healthy.headers.get('Cache-Control'), 'public, max-age=60');
+    const status = await worker.fetch(request('/status'), envFor(healthyObjects));
+    const revalidating = await worker.fetch(
+      request('/health', { headers: { 'If-None-Match': status.headers.get('ETag') } }),
+      envFor(healthyObjects),
+    );
+    assert.equal(revalidating.status, 200);
+    assert.deepEqual(await revalidating.json(), { ok: true });
     const degraded = await worker.fetch(request('/health'), envFor({}));
     const body = await degraded.json();
     assert.equal(degraded.status, 503);

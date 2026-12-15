@@ -69,6 +69,14 @@ test('scheduler heartbeat skips without setup and pings the existing Mesoscale W
   assert.equal(received.url, 'https://mesoscale.example.test/internal/heartbeat/scheduler');
   assert.equal(received.init.method, 'POST');
   assert.equal(received.init.headers.Authorization, 'Bearer test-secret');
+  await assert.rejects(
+    () => reportSchedulerHeartbeat({ MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test', OPS_HEARTBEAT_SECRET: 'test-secret' }, () => Promise.resolve(new Response(null, { status: 500 }))),
+    /heartbeat failed/,
+  );
+  await assert.rejects(
+    () => reportSchedulerHeartbeat({ MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test/prefix', OPS_HEARTBEAT_SECRET: 'test-secret' }),
+    /Invalid Mesoscale health URL/,
+  );
 });
 
 test('rejects a malformed job before building a request', () => {

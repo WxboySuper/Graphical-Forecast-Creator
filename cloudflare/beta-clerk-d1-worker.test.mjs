@@ -133,18 +133,25 @@ test('the Worker serves health and public billing configuration without a user s
 });
 
 test('the app health route checks its HTML marker and deployed JavaScript bundle', async () => {
-  const assets = { fetch: (assetRequest) => new URL(assetRequest.url).pathname === '/'
-    ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/app-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
-    : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
-  const healthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), { ...createEnv(), ASSETS: assets });
-  assert.equal(healthy.status, 200);
-  assert.deepStrictEqual(await healthy.json(), { ok: true });
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const assets = { fetch: (assetRequest) => new URL(assetRequest.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/app-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
+    const healthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), { ...createEnv(), ASSETS: assets });
+    assert.equal(healthy.status, 200);
+    assert.deepStrictEqual(await healthy.json(), { ok: true });
 
-  const broken = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), {
-    ...createEnv(), ASSETS: { fetch: () => new Response('not a bundle', { status: 404 }) },
-  });
-  assert.equal(broken.status, 503);
-  assert.deepStrictEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+    const broken = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), {
+      ...createEnv(), ASSETS: { fetch: () => new Response('not a bundle', { status: 404 }) },
+    });
+    assert.equal(broken.status, 503);
+    assert.deepStrictEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
 });
 
 test('capabilities report Auto-TSTM only when the deployment switch and R2 binding are both present', async () => {

@@ -4,7 +4,14 @@ import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
-export function handleHealthCheck(env, request) {
+/**
+ * Checks the beta Worker's D1 tables with one read and a zero-row write probe.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the D1 binding.
+ * @returns {Promise<Response>} 200 when D1 answers, otherwise a named 503 with a short cache lifetime.
+ */
+export function handleHealthCheck(request, env) {
   return edgeCachedHealth(request, async () => {
     try {
       if (!env.DB) throw new Error('unavailable');
@@ -21,7 +28,13 @@ export function handleHealthCheck(env, request) {
   });
 }
 
-/** Checks the beta app shell and first-party JavaScript through the existing asset binding. */
+/**
+ * Checks the beta app shell and every referenced first-party bundle through the existing asset binding.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @returns {Promise<Response>} 200 from the shared health contract, or a named 503.
+ */
 export function handleAppHealthCheck(request, env) {
   return edgeCachedHealth(request, async () => {
     const failing = await inspectAppAssets(request, env);

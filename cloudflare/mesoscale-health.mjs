@@ -45,7 +45,12 @@ const timingSafeStringEqual = async (left, right) => {
  */
 const readStatus = async (request, env, now, statusResponse) => {
   try {
-    return await statusResponse(request, env, now);
+    // Strip conditional headers so a revalidating health poll cannot receive a bodyless 304.
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    const probeRequest = new Request(request.url, { method: request.method, headers });
+    return await statusResponse(probeRequest, env, now);
   } catch {
     return null;
   }
@@ -166,9 +171,9 @@ export async function opsHealthResponse(env, now) {
  * @returns {Promise<Response>} 204 on success, 403 on bad credentials, 503 when storage fails.
  */
 export async function heartbeatResponse(request, env, job, now) {
-  const expected = typeof env.OPS_HEARTBEAT_SECRET === 'string' ? env.OPS_HEARTBEAT_SECRET : '';
+  const expected = typeof env.OPS_HEARTBEAT_SECRET === 'string' ? env.OPS_HEARTBEAT_SECRET.trim() : '';
   const authorization = request.headers.get('Authorization') || '';
-  const provided = authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : '';
+  const provided = authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length).trim() : '';
   if (!await timingSafeStringEqual(expected, provided)) return Response.json({ ok: false }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   const bucket = env.MESOSCALE_BUCKET;
   if (typeof bucket?.put !== 'function') return Response.json({ ok: false }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

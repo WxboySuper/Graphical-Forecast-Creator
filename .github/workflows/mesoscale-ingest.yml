@@ -60,6 +60,7 @@ jobs:
     needs: ingest
     if: ${{ always() && needs.ingest.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
       HEARTBEAT_URL: ${{ secrets.MESOSCALE_INGEST_HEARTBEAT_URL }}
       OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}

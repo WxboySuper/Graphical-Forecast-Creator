@@ -45,9 +45,8 @@ const validateEnvironment = (env) => {
 
 export default {
   async fetch(request, env) {
-    const configuration = validateEnvironment(env);
-    if (configuration instanceof Response) return configuration;
     const url = new URL(request.url);
+    // Health runs before environment validation so a missing binding reports the structured contract.
     if (url.pathname === '/health' && request.method === 'GET') {
       const response = await edgeCachedHealth(request, async () => {
         const failing = await inspectAppAssets(request, env, { requireRoot: false });
@@ -55,6 +54,8 @@ export default {
       });
       return secureMarketingResponse(response, url);
     }
+    const configuration = validateEnvironment(env);
+    if (configuration instanceof Response) return configuration;
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
     if (appRedirect) return appRedirect;
     const hostRedirect = canonicalRedirect(url, env);

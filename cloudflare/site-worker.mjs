@@ -32,7 +32,12 @@ const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => 
  * @returns {Promise<Response>} 200 when the origin answers `{ ok: true }`, otherwise a named 503.
  */
 const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(request, async () => {
-  const response = await proxySiteApi(request, requestUrl, env);
+  // Probe with a synthetic credential-free request and no query string, matching the stripped cache key.
+  const probeUrl = new URL(requestUrl);
+  probeUrl.search = '';
+  probeUrl.hash = '';
+  const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
+  const response = await proxySiteApi(probeRequest, probeUrl, env);
   if (!response.ok) return healthJson(false, ['production.api']);
   const payload = await response.json().catch(() => null);
   return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);

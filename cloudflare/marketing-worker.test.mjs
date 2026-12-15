@@ -35,16 +35,29 @@ test('does not redirect marketing pricing or updates paths', async () => {
 });
 
 test('marketing health checks the deployed page marker and its first-party script', async () => {
-  const assets = { fetch: (request) => new URL(request.url).pathname === '/'
-    ? new Response('<title>Graphical Forecast Creator</title><script src="/assets/h/site-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
-    : new Response('window.site = true', { headers: { 'content-type': 'application/javascript' } }) };
-  const response = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true });
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const assets = { fetch: (request) => new URL(request.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><script src="/assets/h/site-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.site = true', { headers: { 'content-type': 'application/javascript' } }) };
+    const response = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
 
-  const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
-  assert.equal(broken.status, 503);
-  assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+    const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
+    assert.equal(broken.status, 503);
+    assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('marketing health returns structured failures when the environment is missing', async () => {
+  const response = await worker.fetch(new Request('https://gfcweather.com/health'), {});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { ok: false, failing: ['app.assets_binding'] });
 });
 
 test('returns a no-store 503 when the assets binding rejects', async () => {
