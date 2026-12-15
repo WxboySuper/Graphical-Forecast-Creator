@@ -66,6 +66,29 @@ test('production API health probes the origin without client credentials or a qu
   }
 });
 
+test('health paths reject non-GET requests without proxying or reading assets', async () => {
+  const originalFetch = globalThis.fetch;
+  let proxied = false;
+  globalThis.fetch = () => { proxied = true; return Promise.resolve(new Response('unexpected')); };
+  const noAssets = { fetch: () => assert.fail('health methods must not fall through to assets') };
+  try {
+    for (const path of ['/api/health', '/api/app-health']) {
+      for (const method of ['POST', 'HEAD', 'PUT']) {
+        const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method }), {
+          API_ORIGIN: 'https://api.example.test',
+          ASSETS: noAssets,
+        });
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.equal(response.headers.get('allow'), 'GET');
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+      }
+    }
+    assert.equal(proxied, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('the static asset binding response keeps configured security headers', async () => {
   const headers = new Headers({
     'Strict-Transport-Security': 'max-age=31536000',

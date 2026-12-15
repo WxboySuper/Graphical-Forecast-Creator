@@ -50,7 +50,7 @@ export default {
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
     if (url.pathname === '/health' && request.method === 'GET') {
       return edgeCachedHealth(request, async () => {
-        const failing = await inspectAppAssets(request, env, { requireRoot: false, marker: 'graphical forecast creator' });
+        const failing = await inspectAppAssets(request, env, { requireRoot: false });
         return healthJson(failing.length === 0, failing);
       }, 'marketing-assets');
     }
