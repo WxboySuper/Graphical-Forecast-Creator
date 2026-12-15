@@ -1,0 +1,102 @@
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_d8eef4801ad6a5::t_1316c0c7735efd 14-19,24-34,37,39,41
+src/components/PremiumUpgradeSurvey/usePremiumSurveyPreviewOverride.ts
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1-18
+.github/workflows/ci.yml
+  s_d8eef4801ad6a5::t_1316c0c7735efd 312
+cloudflare/mesoscale-health.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1-201
+cloudflare/health-checks.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1-131
+cloudflare/tstm-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 118-140,158-184
+cloudflare/marketing-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 7,48-56
+cloudflare/mesoscale-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 2,157-197,201-202,631-645,717-724,726-727,747,751-804,810-811,814-816
+.github/workflows/tstm-ingest.yml
+  s_d8eef4801ad6a5::t_1316c0c7735efd 55-66
+cloudflare/telemetry-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 46-48,98-108
+docs/agents/reference.md
+  s_d8eef4801ad6a5::t_1316c0c7735efd 48
+cloudflare/beta-worker-test-mock.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 299-302
+server/server-stack.test.js
+  s_d8eef4801ad6a5::t_1316c0c7735efd 80-87
+cloudflare/health-checks.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1-369
+src/lib/premiumUpgradeSurveyState.ts
+  s_d8eef4801ad6a5::t_1316c0c7735efd 12-47
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_d8eef4801ad6a5::t_1316c0c7735efd 7,34,47,275-331
+cloudflare/telemetry-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 6,21-45,50
+scripts/check-bundle-budget.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 6-14,66-180
+CHANGELOG.md
+  s_d8eef4801ad6a5::t_1316c0c7735efd 48-49
+docs/agents/release-ops.md
+  s_d8eef4801ad6a5::t_1316c0c7735efd 12-34
+scripts/check-bundle-budget.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1-3,5,8-10,12-16,19-21,23-56,61-66,134-158,161-175,178-217,219-289,291-295,297-305,307-331,335,337-341,344-401,403
+.github/workflows/mesoscale-ingest.yml
+  s_d8eef4801ad6a5::t_1316c0c7735efd 58-70
+.github/workflows/release-beta.yml
+  s_d8eef4801ad6a5::t_1316c0c7735efd 413,432
+cloudflare/mesoscale-scheduler.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 4,58-81,83
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 50-52,117-162,224-226
+cloudflare/feedback-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 49,68,202-209
+cloudflare/feedback/http.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 6,83-91,94
+cloudflare/marketing-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 37-64,66
+docs/agents/ci-and-gotchas.md
+  s_d8eef4801ad6a5::t_1316c0c7735efd 37-67
+cloudflare/mesoscale-scheduler.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 97-163,207-212
+cloudflare/mesoscale-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 4,13,17,19,162-166,648-709,711,716
+cloudflare/site-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 4,14-94,97,101-102,104
+scripts/lib/bundle-imports.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 3-7,10,15-67
+scripts/lib/bundle-imports.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 3,27-49
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_d8eef4801ad6a5::t_1316c0c7735efd 5,12,36-45,64,87,90,131
+cloudflare/beta-worker-observability.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 3,7-42
+docs/agents/feature-exposure.md
+  s_d8eef4801ad6a5::t_1316c0c7735efd 42-43
+server/analytics-app.js
+  s_d8eef4801ad6a5::t_1316c0c7735efd 50-51
+cloudflare/site-worker.test.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 27-71
+cloudflare/tstm-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 22-24,40-46,49,52-55,137-216,220-223,226,241-243,277,300
+package.json
+  s_d8eef4801ad6a5::t_1316c0c7735efd 3
+cloudflare/beta-clerk-d1-worker.mjs
+  s_d8eef4801ad6a5::t_1316c0c7735efd 1234-1237,1251-1252,1260
+  s_d8eef4801ad6a5::t_776b829de22a09 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "81322d30a96033ace3775d5f0b240a6e75832ae8",
+  "prompts": {},
+  "sessions": {
+    "s_d8eef4801ad6a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d23838ffem006OntaZDpgTE",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
