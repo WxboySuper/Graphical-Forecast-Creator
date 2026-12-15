@@ -49,20 +49,24 @@ Fresh on the Map (3 forecasts across 2 months).
 
 | File | Role |
 |------|------|
-| `YearInForecastingPage.tsx` | Route shell: state, URL sync, navigation, chrome, scene switch |
-| `MapWorld.tsx`, `MapTile.tsx`, `mapProjection.ts` | Continuous SVG map, camera loop, Albers projection, vendored geodata loading |
+| `YearInForecastingPage.tsx` | Route shell: state, URL sync, and composition |
+| `ChromeBar.tsx`, `SceneFooter.tsx`, `SceneStage.tsx`, `sceneView.ts` | Chrome, scene navigation, scene picker, and map-mode/frame mapping |
+| `keyboardNavigation.ts`, `gestureMath.ts`, `useSceneGestures.ts` | Arrow key intents and one-gesture-per-scene wheel/swipe handling |
+| `MapWorld.tsx`, `mapCamera.ts`, `trailDom.ts`, `MapTile.tsx`, `mapProjection.ts` | Continuous SVG map, camera math, trail DOM writes, split-scene tiles, Albers projection, vendored geodata loading |
 | `InfoScenes.tsx`, `GuessScenes.tsx`, `MapScenes.tsx`, `CardScene.tsx` | Scene views |
-| `shareCard.ts` | Canvas share card (story 1080x1920, post 1080x1350) and synchronous PNG export |
-| `copy.ts` | Both voices, every number derived from the fixture |
+| `shareCard.ts`, `shareCardModel.ts`, `shareCardPaint.ts`, `shareCardTile.ts`, `shareCardBlocks.ts` | Canvas share card (story 1080x1920, post 1080x1350), layout blocks, and synchronous PNG export |
+| `copy.ts`, `copyTypes.ts`, `copyNarrative.ts`, `copyRecap.ts`, `copyFeedback.ts` | Both voices, every number derived from the fixture |
 | `fixtures.ts`, `derive.ts`, `forecasterType.ts`, `model.ts`, `scenes.ts`, `format.ts` | Pure data layer |
-| `ReviewPanel.tsx`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Review drawer, mark and palette, font loading, motion hooks, styles |
+| `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Review drawer, mark and palette, font loading, motion hooks, styles |
 
 ## Constraints and bundle impact
 
 - No new dependencies. Map boundaries come from the vendored files in `public/geodata` through
   `GEO_BOUNDARY_SOURCES`; fonts are the two packages already in devDependencies.
-- Lazy feature chunk: about 72 kB JS (23 kB gzip) plus about 41 kB CSS. Fonts add about 72 kB of
-  woff2 (Bricolage Grotesque 41 kB, IBM Plex Mono 400/600 15 kB each), loaded only on this route.
+- Lazy feature chunk: about 88 kB JS (28 kB gzip) plus about 41 kB CSS (8.4 kB gzip). Fonts add
+  about 72 kB of woff2 (Bricolage Grotesque 41 kB, IBM Plex Mono 400/600 15 kB each), loaded only
+  on this route. The JS chunk is over the repo's remaining total-JS budget headroom on a local
+  build; see the draft PR for the budget note.
 - The SVG map and the share card share the same projection and boundary paths.
 - Reduced motion (system or `?motion=reduce`) snaps the camera, skips the journey playback, shows
   the split layers already separated, and reveals bars without transitions. Export draws from the
