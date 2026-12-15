@@ -333,9 +333,22 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
 
   const handleOpenWindowFromCompare = useCallback((windowId: string) => {
     setCompareOpen(false);
+    setTool('select');
     setActiveWindowId(windowId);
     selectArea(null);
-  }, [selectArea, setActiveWindowId]);
+  }, [selectArea, setActiveWindowId, setTool]);
+
+  const handleToggleCompare = useCallback(() => {
+    setCompareOpen((open) => {
+      if (!open) setTool('select');
+      return !open;
+    });
+  }, [setTool]);
+
+  const handleExitCompare = useCallback(() => {
+    setCompareOpen(false);
+    setTool('select');
+  }, [setTool]);
 
   const handleUndo = useCallback(() => {
     undo();
@@ -354,7 +367,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           compareOpen={compareOpen}
           windowFormRequestKey={windowFormRequestKey}
           notify={notify}
-          onToggleCompare={() => setCompareOpen((open) => !open)}
+          onToggleCompare={handleToggleCompare}
           onSelectWindow={handleSelectWindow}
           onAddWindow={handleAddWindow}
           onAddTimelineEntry={handleAddTimelineEntry}
@@ -415,7 +428,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           <WinterCompare
             doc={doc}
             onOpenWindow={handleOpenWindowFromCompare}
-            onExit={() => setCompareOpen(false)}
+            onExit={handleExitCompare}
           />
         )}
 

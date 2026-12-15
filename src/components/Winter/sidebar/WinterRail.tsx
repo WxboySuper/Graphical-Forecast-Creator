@@ -137,7 +137,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
           <span>
             {saveStatus === 'saving' && 'Saving locally…'}
             {saveStatus === 'error' && 'Save failed — export your work'}
-            {saveStatus === 'saved' && `Saved locally · ${lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+            {saveStatus === 'saved' && `Saved locally · ${lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now'}`}
           </span>
         </span>
         <div className="winter-rail__footer-actions">

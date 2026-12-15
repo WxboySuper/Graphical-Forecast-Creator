@@ -122,7 +122,9 @@ export const isValidPolygon = (geometry: unknown): geometry is Polygon => {
     && Number.isFinite(position[0])
     && Number.isFinite(position[1])
     && Math.abs(position[0]) <= 180
-    && Math.abs(position[1]) <= 90));
+    && Math.abs(position[1]) <= 90)
+    && ring[0][0] === ring[ring.length - 1][0]
+    && ring[0][1] === ring[ring.length - 1][1]);
 };
 
 // skipcq: JS-D1001

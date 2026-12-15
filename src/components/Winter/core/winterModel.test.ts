@@ -90,6 +90,10 @@ describe('winterModel', () => {
     expect(polygonFromCanvas([[0, 0], [1, 1]])).toBeNull();
     expect(polygonFromCanvas([[0, 0], [0, 0], [0, 0]])).toBeNull();
     expect(polygonFromCanvas([[0, 0], [10, 0], [10, 10]])).not.toBeNull();
+    expect(isValidPolygon({
+      type: 'Polygon',
+      coordinates: [[[-96, 42], [-95, 42], [-95, 43], [-96, 43]]],
+    })).toBe(false);
   });
 
   it('sanitizes discussion HTML to formatting tags without attributes or active content', () => {

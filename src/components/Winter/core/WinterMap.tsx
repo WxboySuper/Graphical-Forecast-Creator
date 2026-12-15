@@ -41,6 +41,7 @@ const WINTER_BOUNDS: [number, number, number, number] = [
   WINTER_DOMAIN.east,
   WINTER_DOMAIN.north,
 ];
+const WINTER_EXTENT_3857 = transformExtent(WINTER_BOUNDS, 'EPSG:4326', 'EPSG:3857');
 const DEFAULT_ZOOM = 5;
 const FIT_PADDING = [24, 24, 24, 24];
 const BASEMAP_Z_INDEX = -10;
@@ -88,7 +89,12 @@ const fitToWinterDomain = (map: OLMap): void => {
 export const centerBoxPolygon = (map: OLMap): Polygon | null => {
   const size = map.getSize();
   if (!size) return null;
-  const [west, south, east, north] = transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326');
+  const [viewWest, viewSouth, viewEast, viewNorth] = transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326');
+  const west = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, viewWest));
+  const east = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, viewEast));
+  const south = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, viewSouth));
+  const north = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, viewNorth));
+  if (east <= west || north <= south) return null;
   const dx = (east - west) / 4;
   const dy = (north - south) / 4;
   const [w, s, e, n] = [west + dx, south + dy, east - dx, north - dy];
@@ -285,7 +291,7 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
     const map = new OLMap({
       target: targetRef.current,
       layers: [],
-      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9 }),
+      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
       controls: [],
     });
     mapRef.current = map;

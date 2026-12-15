@@ -67,7 +67,7 @@ export const WinterSaveDialog: React.FC<WinterSaveDialogProps> = ({
 
   const isLapsed = cloudState.plan === 'lapsed';
   const title = doc.title.trim() || 'Untitled winter forecast';
-  const savedTime = lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const savedTime = lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now';
 
   // skipcq: JS-D1001
   const handleImportFile = (event: React.ChangeEvent<HTMLInputElement>): void => {

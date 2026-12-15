@@ -40,6 +40,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
   const selectedLayer = selected ? getLayerById(doc, selected.layerId) : null;
   const selectedWindow = selected ? getWindowById(doc, selected.windowId) : null;
   const selectedCategory = selected ? findCategory(selectedLayer, selected.categoryId) : null;
+  const hasSelectedCategoryOption = selectedLayer?.categories.some((category) => category.id === selected?.categoryId) ?? false;
   const canDraw = Boolean(activeWindow && activeLayer);
 
   const notice = (() => {
@@ -124,10 +125,10 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
               <label className="winter-field">
                 <span>Category</span>
                 <select
-                  value={selected.categoryId ?? ''}
+                  value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
                   onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
                 >
-                  {selected.categoryId === null ? <option value="">No category</option> : null}
+                  {!hasSelectedCategoryOption ? <option value="">No category</option> : null}
                   {selectedLayer.categories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.label} ({category.color})

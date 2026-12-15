@@ -54,7 +54,6 @@ export interface WinterCompareProps {
 // @codescene(disable:"Complex Method")
 // skipcq: JS-D1001
 export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow, onExit }) => {
-  const visibleLayerCount = doc.layers.filter((layer) => layer.visible).length;
   return (
     <section className="winter-compare" aria-label="Time windows side by side">
       <div className="winter-compare__head">
@@ -73,6 +72,8 @@ export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow,
           {doc.windows.map((window) => {
             const areaCount = doc.areas.filter((area) => area.windowId === window.id).length;
             const used = usedCategoriesForWindow(doc, window.id);
+            const windowLayers = doc.layers.filter((layer) => layer.visible && doc.areas.some((area) => area.windowId === window.id && area.layerId === layer.id));
+            const visibleLayerCount = windowLayers.length;
             const timelineCount = doc.timeline.filter((entry) => entry.windowId === window.id).length;
             const active = window.id === doc.activeWindowId;
             return (
@@ -105,9 +106,9 @@ export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow,
                   ) : (
                     <span className="winter-compare__notes">No visible areas drawn in this window yet.</span>
                   )}
-                  {doc.layers.some((layer) => layer.visible) ? (
+                  {windowLayers.length > 0 ? (
                     <span className="winter-compare__notes">
-                      Layers: {doc.layers.filter((layer) => layer.visible).map((layer) => `${layer.name} (${kindLabel(layer)})`).join(', ')}
+                      Layers: {windowLayers.map((layer) => `${layer.name} (${kindLabel(layer)})`).join(', ')}
                     </span>
                   ) : null}
                   <button
