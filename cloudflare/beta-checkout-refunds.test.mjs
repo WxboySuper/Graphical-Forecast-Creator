@@ -75,7 +75,9 @@ test('Checkout refunds its purchase invoice for a Clerk-deleted D1 owner', async
   assert.equal(refunds[0].init.headers['Idempotency-Key'], 'account-deletion-checkout-refund:cs_checkout_owner');
   assert.equal(db.billingCleanupQueue.has('cus_checkout_owner'), true);
   assert.equal(db.deletedBilling.get('cus_checkout_owner')?.clerk_id, 'user_checkout_owner');
-  assert.equal(JSON.parse(db.entitlements.get('user_checkout_owner')).lastStripeEventId, undefined);
+  const ownerEntitlement = db.entitlements.get('user_checkout_owner');
+  assert.ok(ownerEntitlement, 'expected the owner entitlement to remain available');
+  assert.equal(JSON.parse(ownerEntitlement).lastStripeEventId, undefined);
 });
 
 test('invoice webhook accepts already-refunded after Checkout refund succeeds', async () => {
@@ -209,7 +211,9 @@ test('live Checkout updates entitlement without refunding or canceling the subsc
   assert.deepEqual(refunds, []);
   assert.equal(db.billingCleanupQueue.has('cus_checkout_live'), false);
   assert.equal(db.deletedBilling.has('cus_checkout_live'), false);
-  assert.equal(JSON.parse(db.entitlements.get('user_checkout_live')).billingStatus, 'active');
+  const liveEntitlement = db.entitlements.get('user_checkout_live');
+  assert.ok(liveEntitlement, 'expected the live entitlement to remain available');
+  assert.equal(JSON.parse(liveEntitlement).billingStatus, 'active');
 });
 
 test('deleted Checkout without a session id uses the payment intent id for idempotency', async () => {
