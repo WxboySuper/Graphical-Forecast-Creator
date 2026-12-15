@@ -1,0 +1,25 @@
+src/features/yearInForecasting/RecapScenes.tsx
+  s_6dda277e629d31::t_e77493424ca1b4 74
+src/features/yearInForecasting/ShareCardRenderer.ts
+  s_6dda277e629d31::t_4e51bea7fb07e2 160,196-201,203-210,212-214,216-221
+src/features/yearInForecasting/geoMap.ts
+  s_6dda277e629d31::t_152e5301fa88bf 188-194,198
+src/features/yearInForecasting/titleRules.ts
+  s_6dda277e629d31::t_a5776fa47bfa9c 53-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c805900c0b2e4fffee58ac4f5898945daaa3e737",
+  "prompts": {},
+  "sessions": {
+    "s_6dda277e629d31": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e4f720d6-4e51-4354-8b3a-f1d5cd8d0973",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
