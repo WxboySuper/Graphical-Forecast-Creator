@@ -23,7 +23,7 @@ test.describe('Forecast header navigation', () => {
     });
     await expect(severeWorkspace).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('menuitem', { name: /Tropical forecast workspace/ })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: /Winter forecast workspace/ })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: /Winter forecast workspace/ })).toHaveCount(1);
 
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem').nth(1)).toBeFocused();
