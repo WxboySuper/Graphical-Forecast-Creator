@@ -52,6 +52,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Winter workspace (beta):** Winter forecasting opens on beta with a map-first sidebar layout. Name your own period or event time windows, add snow or ice layers with custom categories and thresholds, draw and edit areas with undo/redo, add linked storm timeline entries, write the inline discussion, and export JSON or PNG/SVG map images with a legend and an unofficial forecast notice. Autosaves on this device. Cloud save remains a local preview in this stage.
 - **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
 
 - **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.

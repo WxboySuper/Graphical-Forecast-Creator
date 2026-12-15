@@ -168,6 +168,11 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('first_shape_drawn'), true);
   assert.equal(ALLOWED_EVENTS.includes('mesoscale_workspace_opened'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_workspace_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_window_created'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_area_drawn'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_exported'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_sample_loaded'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
   for (const event of ['first_shape_drawn', 'mesoscale_workspace_opened']) {
     assert.deepEqual(validateEvent({ event, detail: 'mesoscale', version: '2.1.0' }), { event, detail: 'mesoscale', version: '2.1.0' });

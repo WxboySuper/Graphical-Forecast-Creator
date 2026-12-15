@@ -8,7 +8,7 @@ import {
   updateDiscussionDraft,
 } from './store/forecastSlice';
 import { saveCycleHistoryToStorage } from './utils/cycleHistoryPersistence';
-import { runWithBuildTarget, withFlag } from './testing/flags';
+import { runWithBuildTarget } from './testing/flags';
 
 // The routing test renders the shipped App: real providers, real AppHooks, real
 // route tree. Only the heavy pages and shells are stubbed so the test exercises
@@ -174,9 +174,7 @@ describe('App forecast workspace gating', () => {
     expect(screen.queryByText(/is not available yet/i)).not.toBeInTheDocument();
   });
 
-  test('the Winter route renders the Winter page while winterWorkspace is on for beta', async () => {
-    withFlag('winterWorkspace', true, 'beta');
-
+  test('the Winter route renders the Winter page on beta from the flag registry', async () => {
     runWithBuildTarget('beta', () => renderAppAt('/forecast/winter'));
 
     expect(await screen.findByText('Winter workspace mock')).toBeInTheDocument();
