@@ -51,6 +51,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
 - **Send feedback:** Send feedback is now available in the production app as well as the beta site.
+- **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 
 #### Added
 
