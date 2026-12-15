@@ -46,6 +46,48 @@ function toSurveySubmissionMessage(message: string, previewOverride: boolean, pa
   return `${answer}${PREVIEW_SUBMISSION_TAG}`;
 }
 
+interface SurveySubmitArgs {
+  generationRef: { current: number };
+  generation: number;
+  user: User;
+  userId: string;
+  message: string;
+  page: string;
+  setSending: (value: boolean) => void;
+  setError: (value: string | null) => void;
+  setResolved: (value: boolean) => void;
+  setOpen: (value: boolean) => void;
+}
+
+/** Sends the survey answer, applying completion state only when this account is still current. */
+async function runSurveySubmit(args: SurveySubmitArgs): Promise<void> {
+  const { generationRef, generation, user, userId, message, page, setSending, setError, setResolved, setOpen } = args;
+  const isCurrent = () => generationRef.current === generation;
+  try {
+    await submitFeedback(user, {
+      category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
+      message,
+      contactOk: false,
+      page,
+    });
+    setPremiumUpgradeSurveyStatus(userId, 'submitted');
+    if (isCurrent()) {
+      setResolved(true);
+      setOpen(false);
+    }
+  } catch (err: unknown) {
+    if (isCurrent()) {
+      setError(
+        err instanceof FeedbackSubmitError
+          ? err.message
+          : 'Feedback could not be sent right now. Please try again.',
+      );
+    }
+  } finally {
+    if (isCurrent()) setSending(false);
+  }
+}
+
 /** State and actions for the Premium upgrade survey dialog. */
 export function usePremiumUpgradeSurvey({
   blocked,
@@ -149,29 +191,18 @@ export function usePremiumUpgradeSurvey({
       const generation = submitGenerationRef.current;
       setSending(true);
       setError(null);
-      submitFeedback(user, {
-        category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
+      void runSurveySubmit({
+        generationRef: submitGenerationRef,
+        generation,
+        user,
+        userId,
         message: toSurveySubmissionMessage(message, previewOverride, paidPremium),
-        contactOk: false,
         page: location.pathname,
-      })
-        .then(() => {
-          setPremiumUpgradeSurveyStatus(userId, 'submitted');
-          if (submitGenerationRef.current !== generation) return;
-          setResolved(true);
-          setOpen(false);
-        })
-        .catch((err: unknown) => {
-          if (submitGenerationRef.current !== generation) return;
-          setError(
-            err instanceof FeedbackSubmitError
-              ? err.message
-              : 'Feedback could not be sent right now. Please try again.',
-          );
-        })
-        .finally(() => {
-          if (submitGenerationRef.current === generation) setSending(false);
-        });
+        setSending,
+        setError,
+        setResolved,
+        setOpen,
+      });
     },
   };
 }
