@@ -90,8 +90,6 @@ jobs:
       release_dir: ${{ steps.version.outputs.release_dir }}
       marketing_available: ${{ steps.marketing.outputs.available }}
       deploy_action: ${{ steps.worker_action.outputs.action }}
-      worker_count: ${{ steps.plan.outputs.worker_count }}
-      frontend_worker_names: ${{ steps.plan.outputs.frontend_worker_names }}
       release_tag: ${{ steps.plan.outputs.release_tag }}
       plan_artifact_name: production-artifacts-${{ steps.source.outputs.sha }}
     steps:
@@ -159,7 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          RAW=$(node scripts/read-package-version.mjs)
+          RAW=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
           if [[ "$SOURCE_REF" == v* ]] || [ -n "$RELEASE_TAG" ]; then
             TAG="${RELEASE_TAG:-$SOURCE_REF}"
           if [ -f scripts/lib/stable-release-tag.mjs ]; then
@@ -168,8 +166,8 @@ jobs:
             test "v${RAW}" = "$TAG" || { echo "Release tag does not match package.json version."; exit 1; }
           fi
           fi
-          if printf '%s' "$RAW" | grep -q '-beta'; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
-          STABLE=$(node scripts/derive-stable-version.mjs "$RAW")
+          if ! [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
+          STABLE="$RAW"
           RELEASE_DIR=$(node -e "console.log(process.argv[1].replace(/[^0-9A-Za-z.-]+/g, '_'))" "$STABLE")
           echo "raw=$RAW" >> "$GITHUB_OUTPUT"
           echo "stable=$STABLE" >> "$GITHUB_OUTPUT"
@@ -282,33 +280,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          mkdir -p production-plan
-          STATE_FILE=production-plan/worker-state.json
-          PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
-          WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
-          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do
-            gh api --paginate "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.workflow_runs[].id'
-          done)
-          ARTIFACT_RUN=
-          if [ -n "$DEPLOY_RUN_IDS" ]; then
-            ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$(printf '%s\n' "$DEPLOY_RUN_IDS" | jq -s .)" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          fi
-          if [ -n "$ARTIFACT_RUN" ]; then
-            gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir production-plan/previous-state
-            if [ -f production-plan/previous-state/worker-state.json ]; then
-              cp production-plan/previous-state/worker-state.json "$STATE_FILE"
-            elif [ -f production-plan/previous-state/state.json ]; then
-              cp production-plan/previous-state/state.json "$STATE_FILE"
-            else
-              echo '::error::Worker deployment state artifact has no recognized state file.'
-              exit 1
-            fi
-            rm -rf production-plan/previous-state
-          else
-            printf '{}\n' > "$STATE_FILE"
-          fi
+        run: node .worker-tools/scripts/load-production-worker-state.mjs production-plan/worker-state.json
       - name: Build and publish the Stage A deployment plan
         id: plan
         env:
@@ -419,6 +391,15 @@ jobs:
           MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
           DEPLOY_VPS_FRONTEND: ${{ needs.preflight.outputs.deploy_action == 'live' && inputs.deploy_vps_frontend && 'true' || 'false' }}
         run: node .worker-tools/scripts/verify-production-deployment-plan.mjs
+
+      - name: Validate verified deployment selection outputs
+        env:
+          WORKER_COUNT: ${{ steps.plan_verify.outputs.worker_count }}
+          FRONTEND_WORKER_NAMES: ${{ steps.plan_verify.outputs.frontend_worker_names }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKER_COUNT" =~ ^(0|[1-9][0-9]*)$ ]]
+          node -e "const names=JSON.parse(process.env.FRONTEND_WORKER_NAMES); if(!Array.isArray(names) || names.some(name => typeof name !== 'string')) process.exit(1)"
 
       - name: Verify pinned source checkout
         env:
@@ -548,7 +529,7 @@ jobs:
 
       - name: Deploy approved feedback and telemetry Workers
         id: deploy_selected_workers
-        if: needs.preflight.outputs.worker_count != '0'
+        if: steps.plan_verify.outcome == 'success' && steps.plan_verify.outputs.worker_count != '0'
         env:
           SOURCE_REF: ${{ needs.preflight.outputs.source_ref }}
           SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
@@ -750,7 +731,7 @@ jobs:
           REMOTE
 
       - name: Deploy production Worker frontend
-        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-production')
+        if: steps.manifest.outputs.skip != 'true' && steps.plan_verify.outcome == 'success' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names || '[]'), 'gfc-production')
         run: |
           WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -n "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
@@ -763,7 +744,7 @@ jobs:
           PRODUCTION_WORKER_SHARED_SECRET: ${{ secrets.PRODUCTION_WORKER_SHARED_SECRET }}
 
       - name: Deploy marketing Worker
-        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-marketing')
+        if: steps.manifest.outputs.skip != 'true' && steps.plan_verify.outcome == 'success' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names || '[]'), 'gfc-marketing')
         run: |
           WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -z "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
@@ -778,12 +759,12 @@ jobs:
           PRODUCTION_WORKER_SHARED_SECRET: ${{ secrets.PRODUCTION_WORKER_SHARED_SECRET }}
 
       - name: Smoke test production application Worker and API
-        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-production')
+        if: steps.manifest.outputs.skip != 'true' && steps.plan_verify.outcome == 'success' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names || '[]'), 'gfc-production')
         run: node scripts/smoke-test-beta-site.mjs
         env:
           SITE_ORIGIN: https://app.gfcweather.com
           EXPECTED_VERSION: ${{ needs.preflight.outputs.app_version }}
 
       - name: Smoke test marketing Worker
-        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-marketing')
+        if: steps.manifest.outputs.skip != 'true' && steps.plan_verify.outcome == 'success' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names || '[]'), 'gfc-marketing')
         run: node scripts/smoke-test-marketing-site.mjs

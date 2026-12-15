@@ -316,6 +316,7 @@ jobs:
     name: Deploy mesoscale catalog Workers
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: [validate_workflow_ref]
     permissions:
       contents: read
     steps:

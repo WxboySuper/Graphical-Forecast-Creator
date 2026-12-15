@@ -27,18 +27,27 @@ test('the production caller guards its workflow ref and gates deploy secrets aft
   assert.match(readFileSync(new URL('../build-production-deployment-plan.mjs', import.meta.url), 'utf8'), /GITHUB_STEP_SUMMARY/);
   assert.match(preflight, /production-plan\//);
   assert.match(preflight, /actions: write[\s\S]*?actions\/upload-artifact@[0-9a-f]{40}/);
+  assert.match(preflight, /node \.worker-tools\/scripts\/load-production-worker-state\.mjs production-plan\/worker-state\.json/);
+  assert.doesNotMatch(preflight, /DEPLOY_RUN_IDS|printf '\{\}\\n' > "\$STATE_FILE"/);
   assert.doesNotMatch(preflight, /CLOUDFLARE_API_TOKEN|PROD_SSH_KEY|PRODUCTION_WORKER_SHARED_SECRET|SENTRY_AUTH_TOKEN: \$\{\{\s*secrets/);
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
   assert.match(stageC, /needs: \[validate_workflow_ref, preflight\]/);
   assert.match(stageC, /environment: production-promote/);
   assert.match(stageC, /permissions:[\s\S]*?actions: write/);
   assert.match(stageC, /Verify the approved Stage A plan/);
-  assert.match(stageC, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
+  assert.match(stageC, /Refresh Worker deployment state after approval[\s\S]*?load-production-worker-state\.mjs production-plan\/current-state\/worker-state\.json[\s\S]*?Verify the approved Stage A plan[\s\S]*?BASELINE_STATE_FILE: production-plan\/current-state\/worker-state\.json/);
+  assert.match(readFileSync(new URL('./production-deployment-plan-verifier.mjs', import.meta.url), 'utf8'), /assert\.deepEqual\(plan\.workerBaselines, baselineState/);
   assert.match(stageC, /RESOLVED_ACTION=\$\(DEPLOY_ACTION="\$REQUESTED_DEPLOY_ACTION" node \.worker-tools\/scripts\/resolve-production-deploy-action\.mjs\)/);
   assert.match(stageC, /\[ "\$RESOLVED_ACTION" != "\$DEPLOY_ACTION" \]/);
   assert.match(stageC, /APP_VERSION: \$\{\{ needs\.preflight\.outputs\.app_version \}\}/);
   assert.match(stageC, /BASELINE_STATE_FILE: production-plan\/current-state\/worker-state\.json/);
+  assert.match(stageC, /Validate verified deployment selection outputs[\s\S]*?WORKER_COUNT: \$\{\{ steps\.plan_verify\.outputs\.worker_count \}\}/);
+  assert.match(stageC, /node \.worker-tools\/scripts\/load-production-worker-state\.mjs production-plan\/current-state\/worker-state\.json/);
+  assert.match(stageC, /if: steps\.plan_verify\.outcome == 'success' && steps\.plan_verify\.outputs\.worker_count != '0'/);
+  assert.match(preflight, /STABLE="\$RAW"/);
+  assert.doesNotMatch(deploy, /derive-stable-version\.mjs/);
   assert.match(stageC, /deploy-production-workers\.mjs/);
+  assert.match(stageC, /steps\.plan_verify\.outcome == 'success' && contains\(fromJSON\(steps\.plan_verify\.outputs\.frontend_worker_names \|\| '\[\]'\)/);
   assert.match(stageC, /Install production deployment dependencies[\s\S]*?pnpm install --frozen-lockfile/);
   assert.doesNotMatch(stageC, /select-cloudflare-workers\.mjs/);
   assert.doesNotMatch(stageC, /pnpm run build|pnpm run test:all|pnpm run typecheck/);
@@ -47,6 +56,8 @@ test('the production caller guards its workflow ref and gates deploy secrets aft
 
 test('standalone production Worker deployments plan before the approval and consume that artifact', () => {
   const shared = workflow('deploy-workers.yml');
+  assert.ok(shared.includes('\n  plan_production:\n'), 'plan_production job must exist');
+  assert.ok(shared.includes('\n  deploy_production:\n'), 'deploy_production job must exist');
   const planner = shared.split('\n  plan_production:\n')[1].split('\n  deploy_production:\n')[0];
   const deploy = shared.split('\n  deploy_production:\n')[1];
 
@@ -87,6 +98,7 @@ test('production workflow refs are guarded, beta stays ungated, and stable maint
   assert.match(guard, /run: node \.trusted-validator\/scripts\/validate-production-workflow-ref\.mjs/);
   assert.match(beta, /needs: \[validate_workflow_ref\]/);
   assert.match(beta, /permissions:[\s\S]*?actions: read/);
+  assert.match(shared, /deploy_mesoscale_worker:[\s\S]*?needs: \[validate_workflow_ref\]/);
   assert.doesNotMatch(beta, /environment: production-promote/);
   assert.doesNotMatch(shared.split('\n  deploy_production:\n')[1], /approve_production/);
   assert.match(betaCaller, /actions: write/);

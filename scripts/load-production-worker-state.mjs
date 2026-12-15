@@ -11,10 +11,12 @@ const workflowFiles = ['deploy-main-to-vps.yml', 'deploy-workers.yml'];
 /** Selects the newest persisted deployment state created by either production workflow. */
 export function selectLatestWorkerStateArtifact(artifacts, completedRunIds) {
   const runs = new Set(completedRunIds);
-  return artifacts
-    .filter((artifact) => !artifact.expired && runs.has(artifact.workflow_run?.id))
+  const candidates = artifacts
+    .filter((artifact) => runs.has(artifact.workflow_run?.id))
     .sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at))
-    .at(-1);
+  const latest = candidates.at(-1);
+  assert.ok(!latest?.expired, 'Latest Worker deployment state artifact expired; restore a current state artifact before planning production deployments');
+  return latest;
 }
 
 function gh(args) {
@@ -66,7 +68,10 @@ function main() {
   const completedRunIds = workflowFiles.flatMap((file) => completedWorkflowRunIds(repository, file));
   const runId = latestArtifactRunId(repository, completedRunIds);
   if (runId) downloadWorkerState(repository, runId, outputFile);
-  else writeFileSync(outputFile, '{}\n');
+  else {
+    process.stdout.write('No previous Worker state artifact exists; using an empty initial baseline.\n');
+    writeFileSync(outputFile, '{}\n');
+  }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) main();

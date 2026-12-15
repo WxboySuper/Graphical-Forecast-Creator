@@ -16,9 +16,9 @@ test('manual rollback to a pre-Worker tag skips Worker-only alert generation and
   assert.ok(alertStep, 'production alert step must exist');
   assert.match(alertStep, /if \[ -f scripts\/write-derived-alert-banner\.mjs \]; then/);
   assert.ok(workerStep, 'production Worker deploy step must exist');
-  assert.match(workerStep, /contains\(fromJSON\(steps\.plan_verify\.outputs\.frontend_worker_names\), 'gfc-production'\)/);
+  assert.match(workerStep, /steps\.plan_verify\.outcome == 'success' && contains\(fromJSON\(steps\.plan_verify\.outputs\.frontend_worker_names \|\| '\[\]'\), 'gfc-production'\)/);
   assert.ok(smokeStep, 'production Worker smoke step must exist');
-  assert.match(smokeStep, /contains\(fromJSON\(steps\.plan_verify\.outputs\.frontend_worker_names\), 'gfc-production'\)/);
+  assert.match(smokeStep, /steps\.plan_verify\.outcome == 'success' && contains\(fromJSON\(steps\.plan_verify\.outputs\.frontend_worker_names \|\| '\[\]'\), 'gfc-production'\)/);
 });
 
 test('production deploy updates the app before marketing and skips marketing on older refs', () => {
@@ -29,7 +29,7 @@ test('production deploy updates the app before marketing and skips marketing on 
   assert.ok(appDeploy >= 0, 'app Worker deploy step must exist');
   assert.ok(marketingBuild?.includes("pnpm run marketing:build"));
   assert.ok(marketingBuild?.includes("hashFiles('cloudflare/marketing-worker.mjs'"));
-  assert.ok(marketingDeploy?.includes("contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-marketing')"));
+  assert.ok(marketingDeploy?.includes("steps.plan_verify.outcome == 'success' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names || '[]'), 'gfc-marketing')"));
   assert.ok(appDeploy < workflow.indexOf('- name: Deploy marketing Worker'), 'app Worker must deploy first');
 });
 
