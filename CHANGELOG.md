@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Error reporting:** A harmless browser console error from Google's sign-in helper is no longer reported as an app crash, so error reports stay focused on problems that affect the forecast workspace.
 - **Premium survey dialog on narrow screens:** The survey footer buttons no longer overflow the dialog edge on very narrow windows or at high zoom; they wrap inside the dialog instead.
 - **Beta billing after account deletion:** Paid Checkouts completed after account deletion are now refunded automatically, while subscriptions created during a deletion race are canceled immediately and failed refunds remain retryable.
 - **Auto-TSTM thunder-free days:** When SPC forecasts no thunderstorms for Day 1 or Day 2, Auto-TSTM now publishes an empty outlook for that day instead of keeping the previous day's thunderstorm polygons. Runs with missing source data still leave the last good guidance in place.

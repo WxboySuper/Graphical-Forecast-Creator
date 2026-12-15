@@ -43,6 +43,8 @@ const REQUEST_LIFECYCLE_MESSAGES = [
   /^(AbortError: )?The user aborted a request\.?$/i,
   /^(TypeError: |NetworkError: )?Failed to fetch\.?$/i,
 ];
+const CSP_UNSAFE_EVAL_MESSAGE = /^(?:Evaluating a string as JavaScript violates the following Content Security Policy directive because|Refused to evaluate a string as JavaScript because) 'unsafe-eval' is not an allowed source of script\b/i;
+const NON_APP_CSP_EVAL_FRAME = /^(?:<anonymous>$|native$|(?:https?:)?\/\/apis\.google\.com(?:[/:?#]|$)|[a-z][a-z0-9+.-]*-extension:\/\/)/i;
 
 /** Returns the Sentry DSN baked in at build time, or an empty string when monitoring is off. */
 function getSentryDsn(): string {
@@ -146,12 +148,37 @@ function isNoStackAbortError(value: SentryExceptionValue): boolean {
   );
 }
 
+/** True when every frame in a CSP unsafe-eval error is anonymous or third-party. */
+function hasOnlyNonApplicationCspEvalFrames(value: SentryExceptionValue): boolean {
+  return (value.stacktrace?.frames ?? []).every((frame) => {
+    const filename = (frame.filename ?? '').trim();
+    if (!filename) {
+      return true;
+    }
+    return NON_APP_CSP_EVAL_FRAME.test(filename);
+  });
+}
+
+/**
+ * True for the EvalError Firefox reports when Google's gapi helper calls
+ * new Function under GFC's script-src (GFC-WEB-1N). Firebase Auth loads gapi
+ * for sign-in; real eval errors from GFC code keep their app frame and stay visible.
+ */
+function isCspUnsafeEvalNoise(value: SentryExceptionValue): boolean {
+  return (
+    value.type === 'EvalError' &&
+    CSP_UNSAFE_EVAL_MESSAGE.test(value.value ?? '') &&
+    hasOnlyNonApplicationCspEvalFrames(value)
+  );
+}
+
 /** True when any exception value is SDK/browser noise safe to drop unconditionally. */
 function isUnconditionalSdkNoise(values: SentryExceptionValue[]): boolean {
   return values.some((value) =>
     isOpenLayersCanvasNoise(value) ||
     isNoStackAbortError(value) ||
-    isDeletedDatabaseRejection(value)
+    isDeletedDatabaseRejection(value) ||
+    isCspUnsafeEvalNoise(value)
   );
 }
 
