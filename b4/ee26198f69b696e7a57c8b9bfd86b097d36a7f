@@ -1,0 +1,38 @@
+src/components/Winter/core/mapBox.ts
+  s_cbc8fa1770876d::t_49522aaeeb3620 7,36,38-39
+src/components/Winter/core/index.ts
+  s_cbc8fa1770876d::t_ed319d17957438 11
+src/components/Winter/core/winterModel.ts
+  s_cbc8fa1770876d::t_1aaa3804a5a3ab 69,72
+  s_cbc8fa1770876d::t_811997ae296ba4 452
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_cbc8fa1770876d::t_fedff589c1626f 1-72,74-211
+  s_cbc8fa1770876d::t_dfc3533be0c37f 73
+src/components/Winter/core/useWinterForecast.test.ts
+  s_cbc8fa1770876d::t_a88d23bc79a48a 118-138
+src/components/Winter/core/useWinterHistory.ts
+  s_cbc8fa1770876d::t_c1990c39b5c246 1-69,71-145
+  s_cbc8fa1770876d::t_8a0f740525bb28 70
+src/components/Winter/core/WinterMap.tsx
+  s_cbc8fa1770876d::t_eca0036cceb687 2-4,6,13-14
+src/components/Winter/core/useWinterForecast.ts
+  s_cbc8fa1770876d::t_eb9219879b9dc1 11-12,122,134,137,143,151,154,157,159,162,165,167,170,173,178,185
+  s_cbc8fa1770876d::t_b3b6333057a664 197-198
+  s_cbc8fa1770876d::t_40c0ef6b2ecf4e 47-54,136,141,152,156,160,164,168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b4ee26198f69b696e7a57c8b9bfd86b097d36a7f",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
