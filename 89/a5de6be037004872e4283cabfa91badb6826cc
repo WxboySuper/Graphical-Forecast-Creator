@@ -1,0 +1,32 @@
+e2e/forecast-header-navigation.spec.ts
+  s_cbc8fa1770876d::t_4a801dffe0602e 26
+src/pages/home/useHomePageLogic.test.tsx
+  s_cbc8fa1770876d::t_cdea43b6927e4f 218
+src/pages/cloudLibraryWorkspace.test.ts
+  s_cbc8fa1770876d::t_54fe8ece8ae0df 53,83
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_cbc8fa1770876d::t_f011be6b95058f 150,153
+  s_cbc8fa1770876d::t_7ab24277fc1c42 61,75-76,101,117-118
+src/config/forecastWorkspaces.test.ts
+  s_cbc8fa1770876d::t_81528e4376b85b 52-53,56
+src/pages/CloudLibraryPage.test.tsx
+  s_cbc8fa1770876d::t_946f7afc0ef83b 539-540
+  s_cbc8fa1770876d::t_7f97d676ac3040 442-446,629-632
+  s_cbc8fa1770876d::t_35b409c5e35395 125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89a5de6be037004872e4283cabfa91badb6826cc",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
