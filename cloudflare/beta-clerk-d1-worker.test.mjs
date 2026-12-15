@@ -47,6 +47,9 @@ const storedTstm = (overrides = {}) => ({
   features: [{ type: 'Feature', properties: {}, geometry: null }],
   effectiveStart: new Date().toISOString(),
   effectiveEnd: new Date(Date.now() + 24 * 3600_000).toISOString(),
+  generatedAt: new Date().toISOString(),
+  ingestedAt: new Date().toISOString(),
+  complete: true,
   ...overrides,
 });
 
@@ -111,22 +114,52 @@ const withStripeFetch = async (action, stripeFetch) => {
 };
 
 test('the Worker serves health and public billing configuration without a user session', async () => {
-  const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
-  assert.deepStrictEqual(verified.errors, undefined);
-  assert.equal((verified.data || verified).sub, 'user_beta_test');
-  const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), createEnv());
-  assert.equal(health.status, 200);
-  assert.equal((await health.json()).service, 'gfc-beta-worker');
-  const config = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), createEnv());
-  assert.equal(config.status, 200);
-  assert.equal((await config.json()).checkoutEnabled, false);
-  const unavailable = createEnv({ prepare: () => ({ first: async () => { throw new Error('no migrated schema'); } }) });
-  const unhealthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), unavailable);
-  assert.equal(unhealthy.status, 503);
-  assert.deepStrictEqual(await unhealthy.json(), { status: 'error', service: 'gfc-beta-worker', database: false });
-  const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
-  assert.equal(missingDatabase.status, 503);
-  assert.equal((await missingDatabase.json()).status, 'error');
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
+    assert.ok(verified.errors === undefined);
+    assert.equal((verified.data || verified).sub, 'user_beta_test');
+    const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), createEnv());
+    assert.equal(health.status, 200);
+    assert.deepStrictEqual(await health.json(), { ok: true });
+    const config = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), createEnv());
+    assert.equal(config.status, 200);
+    assert.equal((await config.json()).checkoutEnabled, false);
+    const unavailable = createEnv({ prepare: () => ({ first: () => { throw new Error('no migrated schema'); } }) });
+    const unhealthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), unavailable);
+    assert.equal(unhealthy.status, 503);
+    assert.deepStrictEqual(await unhealthy.json(), { ok: false, failing: ['beta.d1'] });
+    assert.equal(unhealthy.headers.get('cache-control'), 'public, max-age=5');
+    const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
+    assert.equal(missingDatabase.status, 503);
+    assert.deepStrictEqual(await missingDatabase.json(), { ok: false, failing: ['beta.d1'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('the app health route checks its HTML marker and deployed JavaScript bundle', async () => {
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const assets = { fetch: (assetRequest) => new URL(assetRequest.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/app-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
+    const healthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), { ...createEnv(), ASSETS: assets });
+    assert.equal(healthy.status, 200);
+    assert.deepStrictEqual(await healthy.json(), { ok: true });
+
+    const broken = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), {
+      ...createEnv(), ASSETS: { fetch: () => new Response('not a bundle', { status: 404 }) },
+    });
+    assert.equal(broken.status, 503);
+    assert.deepStrictEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
 });
 
 test('capabilities report Auto-TSTM only when the deployment switch and R2 binding are both present', async () => {
@@ -188,6 +221,9 @@ test('a disabled beta deployment gates Auto-TSTM before any R2 read', async () =
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
   }
   assert.deepEqual(bucket.reads, []);
+  const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/health'), env);
+  assert.equal(health.status, 503);
+  assert.deepEqual(await health.json(), { ok: false, failing: ['tstm.day2.cache_miss'] });
 });
 
 test('the beta wrangler config binds the TSTM bucket and enables the deployment switch', async () => {

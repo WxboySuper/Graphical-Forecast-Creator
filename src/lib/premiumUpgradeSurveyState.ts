@@ -9,6 +9,42 @@ export type PremiumUpgradeSurveyStatus = 'pending' | 'dismissed' | 'submitted';
 const STATUS_PREFIX = 'gfc-premium-upgrade-survey:';
 const GRACE_PREFIX = 'gfc-premium-upgrade-survey-grace:';
 
+/** localStorage key that opts this browser in to previewing the survey. */
+export const PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY = 'gfc.premiumSurvey.preview';
+
+/** One-time URL parameter that enables preview mode and is stripped after use. */
+export const PREMIUM_UPGRADE_SURVEY_PREVIEW_PARAM = 'premiumSurveyPreview';
+
+/** True when this browser opted in to previewing the survey with the preview key set to `1`. */
+export const isPremiumUpgradeSurveyPreviewEnabled = (): boolean => {
+  try {
+    return localStorage.getItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Stores the preview opt-in from `?premiumSurveyPreview=1` and removes the parameter.
+ * Returns true when the parameter was present and consumed.
+ */
+export const consumePremiumUpgradeSurveyPreviewParam = (): boolean => {
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(PREMIUM_UPGRADE_SURVEY_PREVIEW_PARAM) !== '1') return false;
+    url.searchParams.delete(PREMIUM_UPGRADE_SURVEY_PREVIEW_PARAM);
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    try {
+      localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
+    } catch {
+      /* storage unavailable */
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const PREMIUM_UPGRADE_SURVEY_GRACE_MS = 5 * 60 * 1000;
 
 /** True when dismiss/submit state can be stored for this browser session. */
