@@ -1,0 +1,21 @@
+cloudflare/feedback/discord.mjs
+  s_58ed3d0fcf6d06::t_a0e381e547c77a 76,125,133-142
+cloudflare/feedback-worker.test.mjs
+  s_58ed3d0fcf6d06::t_a0e381e547c77a 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e557a84de9bee5d3465dbab4a88bb45b0332a101",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
