@@ -154,7 +154,7 @@
   background: repeating-linear-gradient(0deg, rgba(233, 223, 198, 0.05) 0 1px, transparent 1px 26px);
 }
 
-.yif-scene--best::before {
+.yif-scene--best-day::before {
   background: repeating-linear-gradient(0deg, rgba(33, 26, 19, 0.08) 0 1px, transparent 1px 26px);
 }
 
@@ -173,7 +173,7 @@
   background: var(--yif-paper-2);
 }
 
-.yif-scene--best {
+.yif-scene--best-day {
   background: var(--yif-rust);
   color: var(--yif-paper);
 }
@@ -721,7 +721,7 @@
 .yif-map-label {
   position: absolute;
   top: clamp(1rem, 4vh, 2.2rem);
-  left: clamp(1rem, 4vw, 3rem);
+  right: clamp(1rem, 4vw, 3rem);
   max-width: 520px;
   background: var(--yif-ink);
   color: var(--yif-paper);
@@ -864,13 +864,13 @@
 .yif-title-stack--main {
   position: relative;
   z-index: 1;
-  font-size: clamp(2.9rem, 8.5vw, 7rem);
+  font-size: clamp(2.9rem, 7.5vw, 6rem);
 }
 
 .yif-title-stack--ghost {
   position: absolute;
   inset: 0;
-  font-size: clamp(2.9rem, 8.5vw, 7rem);
+  font-size: clamp(2.9rem, 7.5vw, 6rem);
   color: rgba(180, 74, 42, 0.45);
   transform: translate(14px, 12px);
 }
@@ -1093,6 +1093,11 @@
   .yif-best-grade,
   .yif-best-grade-ghost {
     font-size: clamp(7rem, 24vw, 16rem);
+  }
+
+  .yif-title-stack--main,
+  .yif-title-stack--ghost {
+    font-size: clamp(2.4rem, 7vw, 5rem);
   }
 }
 
