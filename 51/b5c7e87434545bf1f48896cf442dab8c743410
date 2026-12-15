@@ -1,0 +1,40 @@
+cloudflare/beta-sentry-utils.mjs
+  s_d8eef4801ad6a5::t_764d9c99f8055d 6-8
+cloudflare/beta-worker-observability.mjs
+  s_d8eef4801ad6a5::t_7376db2a1651f8 109,114
+  s_d8eef4801ad6a5::t_37446103fbb389 61
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_d8eef4801ad6a5::t_6c7f28fa38338b 1698-1726
+  s_d8eef4801ad6a5::t_63f2816a477c06 1549
+  s_d8eef4801ad6a5::t_5ea0cca24755d0 1572
+  s_d8eef4801ad6a5::t_55468c393052cb 1585-1586
+cloudflare/beta-clerk-d1-worker.mjs
+  s_d8eef4801ad6a5::t_3217655f54c10d 1451
+  s_d8eef4801ad6a5::t_333cefec7a859c 1267,1269,1272,1276
+  s_d8eef4801ad6a5::t_ea2bb21cfb6ec9 1400-1410,1412
+  s_d8eef4801ad6a5::t_5009004eda8532 1428,1430
+  s_d8eef4801ad6a5::t_d8f8cfb565e222 1318
+  s_d8eef4801ad6a5::t_c36fcf1167d63f 1262
+  s_d8eef4801ad6a5::t_7bf3457242d0e4 1332
+  s_d8eef4801ad6a5::t_53d20a4f482b86 1382
+  s_d8eef4801ad6a5::t_2934e7ccb35885 1374
+  s_d8eef4801ad6a5::t_8f3315e8c51871 1387
+  s_d8eef4801ad6a5::t_41e69eca3258fe 1394
+  s_d8eef4801ad6a5::t_4043e3d5915755 1439-1440,1443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "51b5c7e87434545bf1f48896cf442dab8c743410",
+  "prompts": {},
+  "sessions": {
+    "s_d8eef4801ad6a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d23838ffem006OntaZDpgTE",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
