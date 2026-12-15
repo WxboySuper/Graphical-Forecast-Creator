@@ -1582,14 +1582,19 @@ test('the beta Worker Sentry reporter falls back to the browser DSN, drops ident
   const recorder = recordSentryPosts();
   try {
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, reporterError, 'migration-failed'), true);
+    const namedError = new Error('named failure');
+    namedError.name = 'user_foo_bar';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, namedError, 'migration-failed'), true);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://pub lic@o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({}, new Error('boom'), 'request-failed'), false);
     assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: 'https://public-key@evil.example/456' }, new Error('boom'), 'request-failed'), false);
   } finally { recorder.restore(); }
-  assert.equal(recorder.calls.length, 1);
+  assert.equal(recorder.calls.length, 2);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
   assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'migration-failed' });
+  const namedPayload = parseSentryEnvelope(recorder.calls[1].init.body).payload;
+  assert.equal(namedPayload.exception.values[0].type, 'Error');
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('network down'); };

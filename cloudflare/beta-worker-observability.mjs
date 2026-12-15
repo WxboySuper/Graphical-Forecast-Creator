@@ -72,7 +72,9 @@ function scrubSentryText(value) {
 /** Returns a safe exception type name, falling back to Error. */
 function sentryExceptionType(error) {
   const name = error?.name;
-  return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name) ? name : 'Error';
+  if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name)) return 'Error';
+  if (UNSAFE_CODE_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) return 'Error';
+  return name;
 }
 
 /** Returns the error code only when it looks like a named code, never an identifier. */
