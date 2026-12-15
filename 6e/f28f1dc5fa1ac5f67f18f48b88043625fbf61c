@@ -1,0 +1,35 @@
+docs/operations/auto-tstm-operations.md
+  s_39a754a3b4c3cd::t_a49a9f44bd39f9 34
+server/tstm-ingestion.test.js
+  s_39a754a3b4c3cd::t_1fc08e29809afd 244,246-263
+scripts/tstm/test_publish.py
+  s_39a754a3b4c3cd::t_9e25e0df4dc8ed 288
+  s_39a754a3b4c3cd::t_6788b3870cf9f6 460,462-463,465
+  s_39a754a3b4c3cd::t_c30d66e95fec27 172-173,175
+  s_39a754a3b4c3cd::t_89a4776d3803d1 215,221,223-235,238,244,247,251,257,260
+  s_39a754a3b4c3cd::t_83d0a036f1e460 51-55,73,83-85,222
+  s_39a754a3b4c3cd::t_2a2e586fc42fd6 479-480
+scripts/tstm/publish.py
+  s_39a754a3b4c3cd::t_a4dca438939cbc 88,90
+  s_39a754a3b4c3cd::t_f4dea9ac908b3f 302-309,311-325
+  s_39a754a3b4c3cd::t_c34409f8ef91d3 408
+  s_39a754a3b4c3cd::t_b5a19cea4d5078 14-21,310
+  s_39a754a3b4c3cd::t_d97c19ba607ddd 356-358,360-361
+  s_39a754a3b4c3cd::t_2a7ad708f67a89 390,401-402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ef28f1dc5fa1ac5f67f18f48b88043625fbf61c",
+  "prompts": {},
+  "sessions": {
+    "s_39a754a3b4c3cd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d88262e7dffe7RqX7NXjXNfG2r",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
