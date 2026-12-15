@@ -1,0 +1,45 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_c14f99ca5c6f31::t_c0c83cb38c44a3 261-262
+  s_c14f99ca5c6f31::t_6d5794c9ac9fee 67,100-110,280-282,308-315,641,666
+cloudflare/workers.json
+  s_c14f99ca5c6f31::t_06427c9ce290b1 65
+docs/agents/release-ops.md
+  s_c14f99ca5c6f31::t_b38bf9e9aeb0dd 22
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_10264316af3022 19,21,103,119,131,289,299,377-378,381-384
+  s_c14f99ca5c6f31::t_4c6f0d98a377e9 449-450
+  s_c14f99ca5c6f31::t_ef9c36edf30c1e 122-126,160,302-306,318,476
+  s_c14f99ca5c6f31::t_f7145f950a081a 287-288,290-295,425-431,444,447-448,453-460,462,466,468-473,495-503
+  s_c14f99ca5c6f31::t_f87a38a664a4f2 373,393,399
+  s_c14f99ca5c6f31::t_c9aaea452adf56 451-452
+  s_c14f99ca5c6f31::t_6fa42dced6fcbb 166
+  s_225960b773fef8::t_a20c48a4bf516e 120-121,300-301
+scripts/select-cloudflare-workers.mjs
+  s_c14f99ca5c6f31::t_1beefcabf6ca13 7,10,19-30,33-37
+scripts/select-cloudflare-workers.test.mjs
+  s_c14f99ca5c6f31::t_488ae752e21306 3,19-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84344b4414465f91386d823e8fce4833889eda91",
+  "prompts": {},
+  "sessions": {
+    "s_225960b773fef8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a276b0-d202-7b80-bcc1-51d701300cf7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
