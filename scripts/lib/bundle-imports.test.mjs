@@ -37,5 +37,7 @@ test('finds literal dynamic imports in string and template form', () => {
 test('reads Babel and ESTree string literals and ignores unresolved templates', () => {
   assert.equal(literalImportValue({ type: 'StringLiteral', value: './babel.js' }), './babel.js');
   assert.equal(literalImportValue({ type: 'Literal', value: './estree.js' }), './estree.js');
+  assert.equal(literalImportValue({ type: 'Literal', value: 4 }), null);
   assert.equal(literalImportValue({ type: 'TemplateLiteral', expressions: [], quasis: [{ value: { cooked: null } }] }), null);
+  assert.equal(literalImportValue({ type: 'TemplateLiteral', expressions: [], quasis: [] }), null);
 });

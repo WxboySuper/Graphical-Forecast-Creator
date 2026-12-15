@@ -10,8 +10,8 @@ export const getEagerModuleImports = (source) => {
 
 /** Returns the string value for a static import argument, or null when dynamic. */
 export const literalImportValue = (node) => {
-  if (node?.type === 'StringLiteral' || node?.type === 'Literal') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
+  if ((node?.type === 'StringLiteral' || node?.type === 'Literal') && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0]?.value?.cooked ?? null;
   return null;
 };
 
