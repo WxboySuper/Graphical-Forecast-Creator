@@ -1,0 +1,25 @@
+server/tstm-ingestion.test.js
+  s_66613010a702e0::t_12bf9c1ff559c7 253-257,260-262
+  s_66613010a702e0::t_bccd7157e5c989 274
+  s_66613010a702e0::t_2f99b550d28e19 337
+  s_66613010a702e0::t_f02e5d780804c2 307
+  s_66613010a702e0::t_87574b0a19855e 352
+  s_66613010a702e0::t_549861d7c48f1f 322
+  s_66613010a702e0::t_92f53a27b1d777 412-421,423-427,441-445,451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "671b283e113bde598bf43f5ea3c495a9a22e6f5d",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
