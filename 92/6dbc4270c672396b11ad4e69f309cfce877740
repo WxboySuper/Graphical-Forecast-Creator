@@ -1,0 +1,26 @@
+src/routing/buildFeatureGatedRoutes.tsx
+  s_d8b3af0c226b9b::t_e2260bc9c0f311 19
+server/flags.json
+  s_d8b3af0c226b9b::t_5d42dcbdb04b72 26-27
+src/routing/pageTitle.ts
+  s_d8b3af0c226b9b::t_b0f1aea9acb9f7 9
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_d8b3af0c226b9b::t_b815d313d4f4ca 55
+  s_d8b3af0c226b9b::t_4c3b5419f74249 24-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "926dbc4270c672396b11ad4e69f309cfce877740",
+  "prompts": {},
+  "sessions": {
+    "s_d8b3af0c226b9b": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "cf902297-c046-43d4-b9f2-51586f5a6183",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
