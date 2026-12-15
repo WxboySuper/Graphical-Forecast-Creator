@@ -22,7 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-<!-- Add stable-line changes here. -->
+- **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
 
 ## v2.3.0
 
