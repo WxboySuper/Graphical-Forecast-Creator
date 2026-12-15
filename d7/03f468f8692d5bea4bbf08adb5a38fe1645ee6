@@ -1,0 +1,32 @@
+docs/operations/emergency-feature-disable.md
+  s_0d594cae18ce29::t_f0b64f4f7802a7 15-22
+docs/agents/feature-exposure.md
+  s_0d594cae18ce29::t_4010a4c9a98acb 47-48
+server/flags.json
+  s_0d594cae18ce29::t_9ccfdc8ef15f3f 11
+docs/operations/auto-tstm-operations.md
+  s_0d594cae18ce29::t_9a1bb9dc26b684 5
+  s_0d594cae18ce29::t_1ec100ee6a4e80 51-63
+  s_0d594cae18ce29::t_52a2265e819aaa 21,27-29
+  s_0d594cae18ce29::t_6df28ec2de9300 135,153
+  s_0d594cae18ce29::t_3bd0863ed8511c 38,40,42,44,46-47
+  s_0d594cae18ce29::t_400204290a6758 75-76
+CHANGELOG.md
+  s_0d594cae18ce29::t_73fe5f0d23c725 58-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d703f468f8692d5bea4bbf08adb5a38fe1645ee6",
+  "prompts": {},
+  "sessions": {
+    "s_0d594cae18ce29": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d88ec15c1ffe4T1vWRnpmGfwys",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
