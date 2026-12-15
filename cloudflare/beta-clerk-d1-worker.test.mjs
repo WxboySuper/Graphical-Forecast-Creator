@@ -58,11 +58,12 @@ const tstmBucketWith = (objects = {}) => {
       reads.push(key);
       if (!(key in objects)) return null;
       const body = typeof objects[key] === 'string' ? objects[key] : JSON.stringify(objects[key]);
-      return { size: Buffer.byteLength(body), text: async () => body };
+      return { size: Buffer.byteLength(body), text: () => body };
     },
   };
 };
 
+/** Beta env with Auto-TSTM enabled against the given fake bucket. */
 const tstmEnv = (bucket) => ({
   ...createEnv(),
   TSTM_GENERATION_ENABLED: 'true',

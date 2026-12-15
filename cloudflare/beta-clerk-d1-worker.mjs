@@ -1214,6 +1214,7 @@ function getBetaTstmCapability(env) {
   return { available, reason: available ? 'available' : 'deployment_disabled' };
 }
 
+/** Builds the public capabilities payload, with Auto-TSTM as the only entry beta reports. */
 const getCapabilityStatus = (env) => json({
   capabilities: { [TSTM_CAPABILITY_KEY]: getBetaTstmCapability(env) },
 });
