@@ -1,0 +1,19 @@
+src/lib/premiumUpgradeSurveyState.ts
+  s_58ed3d0fcf6d06::t_5ef7381094faa2 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6d971cbb3f28feee768e4d62c786a05359dffa1",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
