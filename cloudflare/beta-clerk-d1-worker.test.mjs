@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
+import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -23,11 +24,10 @@ const createToken = (sessionId = 'sess_beta_test') => {
 };
 
 const createEnv = (db = new D1Mock(), snapshot = null) => ({
-  DB: db,
+  ...createWebhookEnv(db),
   PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
-  CLERK_SECRET_KEY: 'sk_test_worker',
   ASSETS: { fetch: () => new Response('assets') },
   FIRESTORE_SNAPSHOT: { get: () => snapshot ? ({ json: () => snapshot }) : null },
 });
@@ -87,26 +87,6 @@ const withClerkFetch = async (action, stripeFetch = null) => {
       });
     }
     if (String(input).startsWith('https://api.stripe.com/v1/') && stripeFetch) return stripeFetch(input, init);
-    return originalFetch(input, init);
-  };
-  try { return await action(); } finally { globalThis.fetch = originalFetch; }
-};
-
-/** Sends one signed Stripe webhook delivery for the given event. */
-const sendSignedStripeEvent = (env, event) => {
-  const raw = JSON.stringify(event);
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
-  return worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
-    method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
-  }), env);
-};
-
-/** Runs an action with Stripe API calls answered by the given stub and all other fetches passed through. */
-const withStripeFetch = async (action, stripeFetch) => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) => {
-    if (String(input).startsWith('https://api.stripe.com/v1/')) return stripeFetch(String(input), init);
     return originalFetch(input, init);
   };
   try { return await action(); } finally { globalThis.fetch = originalFetch; }
