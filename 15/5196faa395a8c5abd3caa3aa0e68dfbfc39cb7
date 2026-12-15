@@ -1,0 +1,36 @@
+docs/agents/release-ops.md
+  s_eae9406c502ecc::t_c58ff4c0ceafbc 14
+cloudflare/beta-worker-observability.mjs
+  s_eae9406c502ecc::t_468bcf1d53a7b1 40
+cloudflare/health-checks.test.mjs
+  s_eae9406c502ecc::t_7af202fccd290d 59-83
+  s_eae9406c502ecc::t_973f701b133c06 3,44
+cloudflare/health-checks.mjs
+  s_eae9406c502ecc::t_5a0bdeac630126 1-14,23,25,38-62,66-68,75,81-82,85,89-102,109,115,139-167,172-175,178,180-183,187-215,221,224,227-232,238,242,247-250,254-263,269,271-273,276,279-281,284-285
+cloudflare/marketing-worker.mjs
+  s_eae9406c502ecc::t_1f118bcf8877bd 52
+cloudflare/tstm-worker.mjs
+  s_eae9406c502ecc::t_72aca90620f254 213-214,221
+cloudflare/site-worker.mjs
+  s_eae9406c502ecc::t_1fcfc309f93965 22,87
+cloudflare/mesoscale-health.mjs
+  s_eae9406c502ecc::t_2cdd95dd4bfcd7 155
+  s_eae9406c502ecc::t_e9c26568c125d9 117
+  s_eae9406c502ecc::t_551a62429936ca 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "155196faa395a8c5abd3caa3aa0e68dfbfc39cb7",
+  "prompts": {},
+  "sessions": {
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
