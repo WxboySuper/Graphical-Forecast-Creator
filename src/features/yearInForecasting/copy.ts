@@ -24,7 +24,7 @@ export const VOICE_COPY: Record<Voice, VoiceCopy> = {
     cover: {
       kicker: 'Year in Forecasting. 2026.',
       heading: 'THE PLATES PART.',
-      body: 'A year of forecasts, issued one day at a time. Two plates carried it: what you forecast, against the year that kept moving underneath. The numbers are in here somewhere. They come out one plate at a time.',
+      body: 'A year of forecasts, issued one day at a time. Two layers carried it: what you forecast, against the year that kept moving underneath. The numbers are in here somewhere. They come out one layer at a time.',
     },
     volume: {
       kicker: 'Volume',
@@ -34,9 +34,9 @@ export const VOICE_COPY: Record<Voice, VoiceCopy> = {
     guess: {
       kicker: 'Forecast the year',
       heading: 'TOP HAZARD. CALL IT.',
-      body: 'Three hazards shared the year. Name the one that led your boards before the plates part.',
+      body: 'Three hazards shared the year. Name the one that led your boards before the fault slips.',
     },
-    guessRight: 'Correct call. {topHazard} led the mix at {topShare}% of forecasts. The plates agree with you.',
+    guessRight: 'Correct call. {topHazard} led the mix at {topShare}% of forecasts. The fault agrees with you.',
     guessWrong: 'Not quite. {topHazard} led the mix at {topShare}% of forecasts. The year kept its own counsel on that one.',
     rhythm: {
       kicker: 'The seasonal pattern',
@@ -68,7 +68,7 @@ export const VOICE_COPY: Record<Voice, VoiceCopy> = {
     cover: {
       kicker: 'Your 2026, in boxes',
       heading: 'Your year shifted.',
-      body: 'Two plates, one year, zero dashboards. Your forecasts are in here. We are going to slide the plates apart and show you, one satisfying reveal at a time.',
+      body: 'Two layers, one year, zero dashboards. Your forecasts are in here. We are going to slip the layers apart and show you, one satisfying reveal at a time.',
     },
     volume: {
       kicker: 'The big numbers',
@@ -80,8 +80,8 @@ export const VOICE_COPY: Record<Voice, VoiceCopy> = {
       heading: 'Which hazard ran your year?',
       body: 'Quick detour before the reveal. Hail, wind, or tornado: pick the one you forecast most. Trust your gut. It has seen your year, even if your memory has not.',
     },
-    guessRight: 'Called it. {topHazard} led your mix at {topShare}%. The plates salute you.',
-    guessWrong: 'Oof. Close, but {topHazard} quietly led the mix at {topShare}%. The plates knew all along.',
+    guessRight: 'Called it. {topHazard} led your mix at {topShare}%. The fault line salutes you.',
+    guessWrong: 'Oof. Close, but {topHazard} quietly led the mix at {topShare}%. The fault knew all along.',
     rhythm: {
       kicker: 'Month by month',
       heading: 'The year, in twelve bars.',

@@ -1,11 +1,17 @@
 /**
- * Year in Forecasting 2026 prototype (issue #1858), builder A concept.
+ * Year in Forecasting 2026 prototype (issue #1858), builder A, round 2.
  *
- * SHIFT as a fault line. Every scene sits on two plates that start joined
- * along a jagged seam, then ease apart. The left plate carries what was
- * issued, the right plate carries what the year did in return, and the
- * payoff for the scene lands in the gap between them. Plates close again
- * when the next scene arrives.
+ * SHIFT as slipped strata. The wordmark is hand-built block letters cut into
+ * horizontal bands that offset against each other along a fault, with a
+ * rust layer misregistered behind. That one gesture, layers moving against
+ * each other, repeats per scene: stats slide in from opposite sides, month
+ * bars rise through a hatched convective band, the focus track climbs the
+ * map, and the title reveal parts the ground it sits on.
+ *
+ * Round 1 problems fixed here: no centred panel hiding the design (each
+ * scene is full-bleed with its own composition), no side tap arrows (they
+ * sat under the scroll container and could not be clicked), and the real
+ * app top-bar cloud mark via BrandSection instead of a redrawn cloud.
  *
  * Data comes from fixture.ts only. Real history storage belongs to another
  * thread, so this page is safe to run signed out and on a local build.
@@ -23,11 +29,13 @@ import {
 import { buildSceneIds, convectiveBreakdown, countActiveMonths, focusDrift, pickForecasterTitle, topHazard, type SceneId } from './derive';
 import { VOICE_COPY, fillCopy, type Voice } from './copy';
 import { CARD_DIMENSIONS, ShareCardCanvas, type CardFormat } from './ShareCard';
+import { ShiftWordmark } from './ShiftWordmark';
+import { BrandSection } from '../../components/Layout/NavbarSections';
 import './YearInForecastingPage.css';
 
 const FocusMap = lazy(() => import('./FocusMap'));
 
-const GATED_SCENE_NAMES: Record<SceneId, string> = {
+const SCENE_NAMES: Record<SceneId, string> = {
   cover: 'Cover',
   volume: 'Volume',
   guess: 'Guess the top hazard',
@@ -41,18 +49,8 @@ const GATED_SCENE_NAMES: Record<SceneId, string> = {
 const HAZARD_LABELS: Record<Hazard, string> = { hail: 'Hail', wind: 'Wind', tornado: 'Tornado' };
 const HAZARD_BAR_CLASS: Record<Hazard, string> = { hail: 'yif-bar--hail', wind: 'yif-bar--wind', tornado: 'yif-bar--tornado' };
 
-/** GFC cloud mark outline, drawn to match the right half of the marketing brand lockup. */
-const CloudMark: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} viewBox="0 0 240 140" aria-hidden="true" focusable="false">
-    <path
-      d="M38 108 L182 108 C206 108 214 80 196 64 C184 40 152 34 134 46 C120 20 80 18 64 40 C40 46 30 68 40 86 C30 102 32 108 38 108 Z"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="11"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+const PAPER = '#E9DFC6';
+const RUST = '#B44A2A';
 
 /** Counts up to value when start flips true. Reduced motion lands on the final number at once. */
 const CountUp: React.FC<{ value: number; start: boolean; reducedMotion: boolean }> = ({ value, start, reducedMotion }) => {
@@ -68,7 +66,7 @@ const CountUp: React.FC<{ value: number; start: boolean; reducedMotion: boolean 
     }
     let frame = 0;
     const startedAt = performance.now();
-    const duration = 900;
+    const duration = 1000;
     const tick = (now: number) => {
       const progress = Math.min(1, (now - startedAt) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
@@ -83,6 +81,11 @@ const CountUp: React.FC<{ value: number; start: boolean; reducedMotion: boolean 
   return <>{display}</>;
 };
 
+/** The fault band: a rust strata strip with ink ticks. Decorative, always in empty space. */
+const FaultBand: React.FC<{ className?: string }> = ({ className }) => (
+  <div className={`yif-fault-band${className ? ` ${className}` : ''}`} aria-hidden="true" />
+);
+
 export const YearInForecastingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const voice: Voice = searchParams.get('voice') === 'playful' ? 'playful' : 'discussion';
@@ -92,12 +95,12 @@ export const YearInForecastingPage: React.FC = () => {
   const scenes = useMemo(() => buildSceneIds(data), [data]);
   const [sceneIndex, setSceneIndex] = useState(0);
   const currentScene: SceneId = scenes[Math.min(sceneIndex, scenes.length - 1)];
-  const [platesOpen, setPlatesOpen] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [guessedHazard, setGuessedHazard] = useState<Hazard | null>(null);
   const [revealedWithoutGuess, setRevealedWithoutGuess] = useState(false);
   const [cardFormat, setCardFormat] = useState<CardFormat>('story');
-  const panelRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastWheelNavRef = useRef(0);
@@ -111,9 +114,9 @@ export const YearInForecastingPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    setPlatesOpen(false);
-    if (panelRef.current) panelRef.current.scrollTop = 0;
-    const timer = window.setTimeout(() => setPlatesOpen(true), reducedMotion ? 0 : 420);
+    setSettled(false);
+    if (sceneRef.current) sceneRef.current.scrollTop = 0;
+    const timer = window.setTimeout(() => setSettled(true), reducedMotion ? 0 : 420);
     return () => window.clearTimeout(timer);
   }, [sceneIndex, currentScene, reducedMotion]);
 
@@ -161,10 +164,10 @@ export const YearInForecastingPage: React.FC = () => {
     if (Math.abs(event.deltaY) < 24) return;
     const now = Date.now();
     if (now - lastWheelNavRef.current < 1100) return;
-    const panel = panelRef.current;
-    if (panel && panel.scrollHeight > panel.clientHeight + 4) {
-      const atBottom = panel.scrollTop + panel.clientHeight >= panel.scrollHeight - 4;
-      const atTop = panel.scrollTop <= 4;
+    const scene = sceneRef.current;
+    if (scene && scene.scrollHeight > scene.clientHeight + 4) {
+      const atBottom = scene.scrollTop + scene.clientHeight >= scene.scrollHeight - 4;
+      const atTop = scene.scrollTop <= 4;
       if (event.deltaY > 0 && !atBottom) return;
       if (event.deltaY < 0 && !atTop) return;
     }
@@ -211,20 +214,11 @@ export const YearInForecastingPage: React.FC = () => {
     bestHazard: data.bestGradedDay ? HAZARD_LABELS[data.bestGradedDay.hazard] : '—',
     title: titleInfo.title,
   };
+  const filled = (text: string): string => fillCopy(text, tokens);
   const sceneCopy = copy[currentScene];
   const isLastScene = sceneIndex >= scenes.length - 1;
   const hazardRevealed = guessedHazard !== null || revealedWithoutGuess;
-
-  const ghostLabels: Record<SceneId, [string, string]> = {
-    cover: ['20', '26'],
-    volume: [String(data.forecasts), String(data.forecastDays)],
-    guess: ['?', '%'],
-    rhythm: [String(countActiveMonths(data)), 'MOS'],
-    map: ['N', 'S'],
-    'best-day': [data.bestGradedDay?.grade ?? '—', data.bestGradedDay ? HAZARD_LABELS[data.bestGradedDay.hazard].toUpperCase() : '—'],
-    title: ['2026', '26'],
-    card: ['GFC', '2026'],
-  };
+  const counter = `${String(sceneIndex + 1).padStart(2, '0')} / ${String(scenes.length).padStart(2, '0')}`;
 
   const downloadCard = () => {
     const canvas = canvasRef.current;
@@ -241,38 +235,34 @@ export const YearInForecastingPage: React.FC = () => {
   };
 
   const renderGuessScene = () => (
-    <div className="yif-scene-inner">
-      {data.hazardMix ? (
-        <div className="yif-guess-rows">
-          {data.hazardMix.map((entry) => {
-            const isPicked = guessedHazard === entry.hazard;
-            const isTop = top?.hazard === entry.hazard;
-            return (
-              <div key={entry.hazard} className={`yif-guess-row${isPicked ? ' is-picked' : ''}`}>
-                <button
-                  type="button"
-                  className="yif-guess-button"
-                  aria-pressed={isPicked}
-                  onClick={() => {
-                    setGuessedHazard(entry.hazard);
-                    setRevealedWithoutGuess(false);
-                  }}
-                >
-                  {HAZARD_LABELS[entry.hazard]}
-                </button>
-                <div className="yif-guess-track" aria-hidden="true">
-                  <div
-                    className={`yif-guess-fill ${HAZARD_BAR_CLASS[entry.hazard]}`}
-                    style={{ width: hazardRevealed ? `${entry.share * 100}%` : '0%' }}
-                  />
-                </div>
-                <span className="yif-guess-share">{hazardRevealed ? `${Math.round(entry.share * 100)}%` : '?'}</span>
-                {hazardRevealed && isTop ? <span className="yif-guess-led">led the mix</span> : null}
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
+    <div className="yif-guess-rows">
+      {data.hazardMix?.map((entry) => {
+        const isPicked = guessedHazard === entry.hazard;
+        const isTop = top?.hazard === entry.hazard;
+        return (
+          <div key={entry.hazard} className={`yif-guess-row${isPicked ? ' is-picked' : ''}`}>
+            <button
+              type="button"
+              className="yif-guess-button"
+              aria-pressed={isPicked}
+              onClick={() => {
+                setGuessedHazard(entry.hazard);
+                setRevealedWithoutGuess(false);
+              }}
+            >
+              {HAZARD_LABELS[entry.hazard]}
+            </button>
+            <div className="yif-guess-track" aria-hidden="true">
+              <div
+                className={`yif-guess-fill ${HAZARD_BAR_CLASS[entry.hazard]}`}
+                style={{ width: hazardRevealed ? `${entry.share * 100}%` : '0%' }}
+              />
+            </div>
+            <span className="yif-guess-share">{hazardRevealed ? `${Math.round(entry.share * 100)}%` : '?'}</span>
+            {hazardRevealed && isTop ? <span className="yif-guess-led">led the mix</span> : null}
+          </div>
+        );
+      })}
       {guessedHazard && top ? (
         <p className="yif-feedback" role="status">
           {fillCopy(guessedHazard === top.hazard ? copy.guessRight : copy.guessWrong, tokens)}
@@ -288,22 +278,25 @@ export const YearInForecastingPage: React.FC = () => {
   const renderRhythmScene = () => {
     const maxCount = Math.max(...data.forecastsByMonth, 1);
     return (
-      <div className="yif-scene-inner">
-        <div className="yif-bars" role="img" aria-label={`Forecasts by month. ${data.forecastsByMonth.map((count, index) => `${MONTH_LABELS[index]} ${count}`).join(', ')}`}>
+      <div className="yif-bars-wrap">
+        <div className="yif-window-band" aria-hidden="true" />
+        <div
+          className="yif-bars"
+          role="img"
+          aria-label={`Forecasts by month. ${data.forecastsByMonth.map((count, index) => `${MONTH_LABELS[index]} ${count}`).join(', ')}`}
+        >
           {data.forecastsByMonth.map((count, index) => {
             const inWindow = index >= CONVECTIVE_WINDOW.startMonthIndex && index <= CONVECTIVE_WINDOW.endMonthIndex;
+            const pct = Math.max((count / maxCount) * 100, count > 0 ? 4 : 0);
             return (
               <div key={MONTH_LABELS[index]} className="yif-bar-column">
                 <div className="yif-bar-track">
-                  <span
-                    className="yif-bar-value"
-                    style={{ bottom: `calc(${Math.max((count / maxCount) * 100, count > 0 ? 4 : 0)}% + 6px)` }}
-                  >
+                  <span className="yif-bar-value" style={{ bottom: `calc(${pct}% + 6px)` }}>
                     {count > 0 ? count : ''}
                   </span>
                   <div
-                    className={`yif-bar-fill${inWindow ? ' is-window' : ''}${platesOpen ? ' is-grown' : ''}`}
-                    style={{ height: `${Math.max((count / maxCount) * 100, count > 0 ? 4 : 0)}%`, transitionDelay: `${index * 70}ms` }}
+                    className={`yif-bar-fill${inWindow ? ' is-window' : ''}${settled ? ' is-grown' : ''}`}
+                    style={{ height: `${pct}%`, transitionDelay: `${index * 70}ms` }}
                   />
                 </div>
                 <span className="yif-bar-month">{MONTH_LABELS[index]}</span>
@@ -311,114 +304,187 @@ export const YearInForecastingPage: React.FC = () => {
             );
           })}
         </div>
-        <div className="yif-window-row" aria-hidden="true">
-          {MONTH_LABELS.map((label, index) => (
-            <span
-              key={label}
-              className={
-                index >= CONVECTIVE_WINDOW.startMonthIndex && index <= CONVECTIVE_WINDOW.endMonthIndex ? 'is-window-segment' : undefined
-              }
-            />
-          ))}
-        </div>
-        <p className="yif-window-note">
-          Convective season placeholder ({breakdown.windowLabel}): {breakdown.windowForecasts} of {breakdown.totalForecasts} forecasts
-          {breakdown.share !== null ? ` (${Math.round(breakdown.share * 100)}%)` : ''}.
-        </p>
       </div>
     );
   };
 
-  const renderSceneBody = (): React.ReactNode => {
+  const renderTitleLines = (ghost: boolean) => {
+    const words = titleInfo.title.split(' ');
+    return words.map((word, index) => (
+      <span
+        key={`${word}-${index}`}
+        className={`yif-title-line${ghost ? ' is-ghost' : ''}`}
+        style={{ marginLeft: ghost ? undefined : `${[0, 54, 18, 38][index % 4]}px` }}
+      >
+        {word}
+      </span>
+    ));
+  };
+
+  const renderScene = (): React.ReactNode => {
     switch (currentScene) {
       case 'cover':
         return (
-          <div className="yif-scene-inner yif-cover-inner">
-            <p className="yif-teaser">
-              {data.forecasts < 5
-                ? `Somewhere in here: ${data.forecasts} forecasts, counted honestly.`
-                : `Somewhere in here: ${data.forecasts} forecasts and ${data.forecastDays} forecast days.`}
-            </p>
-            <button type="button" className="yif-primary-button" onClick={goNext}>
-              {voice === 'playful' ? 'Start the slide' : 'Begin'}
-            </button>
+          <div className="yif-cover">
+            <p className="yif-kicker yif-kicker--paper">{filled(sceneCopy.kicker)}</p>
+            <h2 className="yif-sr-only">{filled(sceneCopy.heading)}</h2>
+            <ShiftWordmark ink={PAPER} ghost={RUST} settled={settled} className="yif-cover-word" />
+            <FaultBand className="yif-cover-fault" />
+            <div className="yif-cover-bottom">
+              <p className="yif-cover-body">{filled(sceneCopy.body)}</p>
+              <div className="yif-cover-actions">
+                <p className="yif-cover-teaser">
+                  {data.forecasts < 5
+                    ? `Somewhere in here: ${data.forecasts} forecasts, counted honestly.`
+                    : `Somewhere in here: ${data.forecasts} forecasts and ${data.forecastDays} forecast days.`}
+                </p>
+                <button type="button" className="yif-primary-button" onClick={goNext}>
+                  {voice === 'playful' ? 'Start the slide' : 'Begin'}
+                </button>
+              </div>
+            </div>
+            <span className="yif-vertical-label" aria-hidden="true">
+              Two layers · one year
+            </span>
           </div>
         );
       case 'volume':
         return (
-          <div className="yif-scene-inner">
-            <div className="yif-stat-row">
-              <div className="yif-stat">
-                <span className="yif-stat-value">
-                  <CountUp value={data.forecasts} start={platesOpen} reducedMotion={reducedMotion} />
+          <div className="yif-volume">
+            <div className="yif-scene-head">
+              <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
+              <h2 className="yif-sr-only">{filled(sceneCopy.heading)}</h2>
+              <p className="yif-lede">{filled(sceneCopy.body)}</p>
+            </div>
+            <div className="yif-volume-grid">
+              <div className="yif-big-stat yif-big-stat--forecasts">
+                <span className="yif-big-num-wrap">
+                  <span className="yif-big-num-ghost" aria-hidden="true">
+                    <CountUp value={data.forecasts} start={settled} reducedMotion={reducedMotion} />
+                  </span>
+                  <span className="yif-big-num">
+                    <CountUp value={data.forecasts} start={settled} reducedMotion={reducedMotion} />
+                  </span>
                 </span>
                 <span className="yif-stat-label">Forecasts made</span>
               </div>
-              <div className="yif-stat">
-                <span className="yif-stat-value">
-                  <CountUp value={data.forecastDays} start={platesOpen} reducedMotion={reducedMotion} />
+              <div className="yif-big-stat yif-big-stat--days">
+                <span className="yif-big-num-wrap yif-big-num-wrap--small">
+                  <span className="yif-big-num-ghost yif-big-num-ghost--moss" aria-hidden="true">
+                    <CountUp value={data.forecastDays} start={settled} reducedMotion={reducedMotion} />
+                  </span>
+                  <span className="yif-big-num yif-big-num--moss">
+                    <CountUp value={data.forecastDays} start={settled} reducedMotion={reducedMotion} />
+                  </span>
                 </span>
                 <span className="yif-stat-label">Forecast days</span>
               </div>
-              <div className="yif-stat">
-                <span className="yif-stat-value">{data.longestStreakDays}</span>
-                <span className="yif-stat-label">Longest streak, days</span>
-                <span className="yif-streak-ticks" aria-hidden="true">
-                  {Array.from({ length: data.longestStreakDays }, (_, index) => (
-                    <span
-                      key={index}
-                      className={`yif-streak-tick${platesOpen ? ' is-lit' : ''}`}
-                      style={{ transitionDelay: `${index * 140}ms` }}
-                    />
-                  ))}
-                </span>
-              </div>
             </div>
-            {data.forecasts < 5 ? (
-              <p className="yif-small-note">A short record. No averages, no scores. Your title and card below say exactly that.</p>
-            ) : (
-              <p className="yif-small-note">Forecasts in {countActiveMonths(data)} of 12 months.</p>
-            )}
+            <div className="yif-streak-row">
+              <span className="yif-streak-value">{data.longestStreakDays}</span>
+              <span className="yif-stat-label yif-stat-label--inline">Longest streak, days</span>
+              <span className="yif-streak-ticks" aria-hidden="true">
+                {Array.from({ length: data.longestStreakDays }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`yif-streak-tick${settled ? ' is-lit' : ''}`}
+                    style={{ transitionDelay: `${index * 140}ms` }}
+                  />
+                ))}
+              </span>
+              <span className="yif-streak-note">
+                {data.forecasts < 5 ? 'A short record. No averages, no scores.' : `Forecasts in ${countActiveMonths(data)} of 12 months.`}
+              </span>
+            </div>
           </div>
         );
       case 'guess':
-        return renderGuessScene();
+        return (
+          <div className="yif-guess-scene">
+            <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
+            <h2 className="yif-heading">{filled(sceneCopy.heading)}</h2>
+            <p className="yif-lede">{filled(sceneCopy.body)}</p>
+            {renderGuessScene()}
+          </div>
+        );
       case 'rhythm':
-        return renderRhythmScene();
+        return (
+          <div className="yif-rhythm">
+            <div className="yif-rhythm-head">
+              <div>
+                <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
+                <h2 className="yif-heading">{filled(sceneCopy.heading)}</h2>
+              </div>
+              <p className="yif-lede">{filled(sceneCopy.body)}</p>
+            </div>
+            {renderRhythmScene()}
+            <p className="yif-window-note">
+              Convective season placeholder ({breakdown.windowLabel}): {breakdown.windowForecasts} of {breakdown.totalForecasts} forecasts
+              {breakdown.share !== null ? ` (${Math.round(breakdown.share * 100)}%)` : ''}.
+            </p>
+          </div>
+        );
       case 'map':
         return (
-          <div className="yif-scene-inner">
-            {data.focusCentres ? (
-              <Suspense fallback={<div className="yif-map-loading">Loading the real map…</div>}>
-                <FocusMap centres={data.focusCentres} reducedMotion={reducedMotion} />
-              </Suspense>
-            ) : null}
-            <p className="yif-small-note">Monthly focus centres on the OpenFreeMap basemap GFC maps already use. Centres, not outlines.</p>
-          </div>
+          <>
+            <div className="yif-map-layer">
+              {data.focusCentres ? (
+                <Suspense fallback={<div className="yif-map-loading">Loading the real map…</div>}>
+                  <FocusMap centres={data.focusCentres} reducedMotion={reducedMotion} />
+                </Suspense>
+              ) : null}
+            </div>
+            <div className="yif-map-label">
+              <p className="yif-kicker yif-kicker--rust">{filled(sceneCopy.kicker)}</p>
+              <h2 className="yif-heading yif-heading--paper">{filled(sceneCopy.heading)}</h2>
+              <p className="yif-map-body">{filled(sceneCopy.body)}</p>
+            </div>
+            <div className="yif-map-strip">
+              <span>Monthly centres on the OpenFreeMap basemap GFC maps already use. Centres, not outlines.</span>
+              {drift ? <span className="yif-map-strip-stat">{drift.latRange}° latitude span</span> : null}
+            </div>
+          </>
         );
       case 'best-day':
         return (
-          <div className="yif-scene-inner">
-            <div className={`yif-best-day${platesOpen ? ' is-open' : ''}`}>
-              <span className="yif-grade-chip">{data.bestGradedDay?.grade}</span>
-              <div className="yif-best-day-text">
-                <span className="yif-best-day-date">{data.bestGradedDay?.dateLabel}</span>
-                <span className="yif-best-day-hazard">
-                  {data.bestGradedDay ? HAZARD_LABELS[data.bestGradedDay.hazard] : ''} forecast · 1 of {data.gradedCount} graded
+          <div className={`yif-best${settled ? ' is-open' : ''}`}>
+            <h2 className="yif-sr-only">{filled(sceneCopy.heading)}</h2>
+            <p className="yif-kicker yif-kicker--paper">{filled(sceneCopy.kicker)}</p>
+            <div className="yif-best-grid">
+              <span className="yif-best-grade-wrap">
+                <span className="yif-best-grade-ghost" aria-hidden="true">
+                  {data.bestGradedDay?.grade}
                 </span>
+                <span className="yif-best-grade">{data.bestGradedDay?.grade}</span>
+              </span>
+              <div className="yif-best-side">
+                <span className="yif-best-date">{data.bestGradedDay?.dateLabel}</span>
+                <span className="yif-best-hazard">
+                  {data.bestGradedDay ? `${HAZARD_LABELS[data.bestGradedDay.hazard]} forecast` : ''} · 1 of {data.gradedCount} graded
+                </span>
+                <p className="yif-best-body">{filled(sceneCopy.body)}</p>
               </div>
             </div>
           </div>
         );
       case 'title':
         return (
-          <div className="yif-scene-inner">
+          <div className="yif-title-scene">
+            <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
+            <h2 className="yif-sr-only">{titleInfo.title}</h2>
+            <div className="yif-title-stack-wrap">
+              <div className="yif-title-stack yif-title-stack--ghost" aria-hidden="true">
+                {renderTitleLines(true)}
+              </div>
+              <div className="yif-title-stack yif-title-stack--main">{renderTitleLines(false)}</div>
+            </div>
+            <p className="yif-lede yif-title-lede">{filled(sceneCopy.body)}</p>
             <ul className="yif-rules">
               {titleInfo.rulesApplied.map((rule) => (
                 <li key={rule}>{rule}</li>
               ))}
             </ul>
-            <p className="yif-small-note">
+            <p className="yif-basis-note">
               Based on {data.forecasts} forecasts
               {top ? ` · top hazard ${HAZARD_LABELS[top.hazard]} at ${Math.round(top.share * 100)}%` : ''} · {countActiveMonths(data)} active months
             </p>
@@ -426,28 +492,35 @@ export const YearInForecastingPage: React.FC = () => {
         );
       case 'card':
         return (
-          <div className="yif-scene-inner yif-card-inner">
-            <div className="yif-card-preview">
-              <ShareCardCanvas data={data} title={titleInfo.title} format={cardFormat} canvasRef={canvasRef} />
+          <div className="yif-card-scene">
+            <div className="yif-card-head">
+              <p className="yif-kicker yif-kicker--rust">{filled(sceneCopy.kicker)}</p>
+              <h2 className="yif-heading yif-heading--paper yif-heading--card">{filled(sceneCopy.heading)}</h2>
+              <p className="yif-card-body">{filled(sceneCopy.body)}</p>
             </div>
-            <div className="yif-card-actions">
-              <div className="yif-card-controls" role="group" aria-label="Card size">
-                {(Object.keys(CARD_DIMENSIONS) as CardFormat[]).map((format) => (
-                  <button
-                    key={format}
-                    type="button"
-                    className={`yif-choice-button${cardFormat === format ? ' is-active' : ''}`}
-                    aria-pressed={cardFormat === format}
-                    onClick={() => setCardFormat(format)}
-                  >
-                    {format === 'story' ? 'Story' : 'Post'} ({CARD_DIMENSIONS[format].width}×{CARD_DIMENSIONS[format].height})
-                  </button>
-                ))}
+            <div className="yif-card-row">
+              <div className="yif-card-preview">
+                <ShareCardCanvas data={data} title={titleInfo.title} format={cardFormat} canvasRef={canvasRef} />
               </div>
-              <button type="button" className="yif-primary-button" onClick={downloadCard}>
-                Download PNG ({CARD_DIMENSIONS[cardFormat].width}×{CARD_DIMENSIONS[cardFormat].height})
-              </button>
-              <p className="yif-small-note">Drawn at export size from this page. No waiting on animation.</p>
+              <div className="yif-card-actions">
+                <div className="yif-card-controls" role="group" aria-label="Card size">
+                  {(Object.keys(CARD_DIMENSIONS) as CardFormat[]).map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      className={`yif-choice-button${cardFormat === format ? ' is-active' : ''}`}
+                      aria-pressed={cardFormat === format}
+                      onClick={() => setCardFormat(format)}
+                    >
+                      {format === 'story' ? 'Story' : 'Post'} ({CARD_DIMENSIONS[format].width}×{CARD_DIMENSIONS[format].height})
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="yif-primary-button" onClick={downloadCard}>
+                  Download PNG ({CARD_DIMENSIONS[cardFormat].width}×{CARD_DIMENSIONS[cardFormat].height})
+                </button>
+                <p className="yif-card-note">Drawn at export size from this page. Includes the focus map. No waiting on animation.</p>
+              </div>
             </div>
           </div>
         );
@@ -457,16 +530,14 @@ export const YearInForecastingPage: React.FC = () => {
   };
 
   return (
-    <div className={`yif-root${platesOpen ? ' is-open' : ''}${reducedMotion ? ' yif-reduced' : ''}`}>
+    <div className={`yif-root${settled ? ' is-open' : ''}${reducedMotion ? ' yif-reduced' : ''}`}>
       <h1 className="yif-sr-only">Your year in forecasting, 2026</h1>
       <header className="yif-header">
-        <div className="yif-brand">
-          <CloudMark className="yif-cloud-mark" />
-          <span className="yif-brand-name">GFC</span>
-          <span className="yif-brand-divider" aria-hidden="true" />
-          <span className="yif-brand-sub">Year in Forecasting</span>
-        </div>
+        <BrandSection />
         <div className="yif-header-controls">
+          <span className="yif-counter" aria-label={`Scene ${sceneIndex + 1} of ${scenes.length}`}>
+            {counter}
+          </span>
           <div className="yif-toggle-group" role="group" aria-label="Voice">
             <button type="button" className={voice === 'discussion' ? 'is-active' : ''} aria-pressed={voice === 'discussion'} onClick={() => setVoiceParam('discussion')}>
               Discussion
@@ -496,41 +567,14 @@ export const YearInForecastingPage: React.FC = () => {
         onTouchEnd={onTouchEnd}
         aria-label="Year in Forecasting story. Use arrow keys, swipe, scroll, or the buttons to move between scenes."
       >
-        <div className="yif-trench" aria-hidden="true">
-          <span className="yif-trench-glow" />
-        </div>
-        <div className="yif-plate yif-plate--left" aria-hidden="true">
-          <svg className="yif-seam-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points="58.5,0 53.2,18 56.5,36 50,54 53.2,72 46.3,88 44,100" />
-          </svg>
-          <span className="yif-ghost yif-ghost--left">{ghostLabels[currentScene][0]}</span>
-          <span className="yif-plate-caption yif-plate-caption--left">Plate A · what you issued</span>
-        </div>
-        <div className="yif-plate yif-plate--right" aria-hidden="true">
-          <svg className="yif-seam-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points="58.5,0 53.2,18 56.5,36 50,54 53.2,72 46.3,88 44,100" />
-          </svg>
-          <span className="yif-ghost yif-ghost--right">{ghostLabels[currentScene][1]}</span>
-          <span className="yif-plate-caption yif-plate-caption--right">Plate B · what the year did</span>
-        </div>
-
-        <button type="button" className="yif-tap-zone yif-tap-zone--prev" aria-label="Previous scene" onClick={goPrev} disabled={sceneIndex === 0}>
-          ‹
-        </button>
-        <button type="button" className="yif-tap-zone yif-tap-zone--next" aria-label="Next scene" onClick={goNext} disabled={isLastScene}>
-          ›
-        </button>
-
-        <div className="yif-panel-scroll" ref={panelRef}>
-          <section key={`${currentScene}-${voice}-${sparse ? 'sparse' : 'dense'}`} className="yif-panel" aria-live="polite">
-            <p className="yif-kicker">{fillCopy(sceneCopy.kicker, tokens)}</p>
-            <h2 className={`yif-heading${['volume', 'best-day', 'title'].includes(currentScene) ? ' yif-fade-late' : ''}`}>
-              {fillCopy(sceneCopy.heading, tokens)}
-            </h2>
-            <p className="yif-body">{fillCopy(sceneCopy.body, tokens)}</p>
-            {renderSceneBody()}
-          </section>
-        </div>
+        <section
+          key={`${currentScene}-${voice}-${sparse ? 'sparse' : 'dense'}`}
+          ref={sceneRef}
+          className={`yif-scene yif-scene--${currentScene}`}
+          aria-live="polite"
+        >
+          {renderScene()}
+        </section>
       </main>
 
       <nav className="yif-footer" aria-label="Story controls">
@@ -543,7 +587,7 @@ export const YearInForecastingPage: React.FC = () => {
               key={scene}
               type="button"
               className={`yif-progress-tick${index === sceneIndex ? ' is-current' : ''}`}
-              aria-label={`Scene ${index + 1}: ${GATED_SCENE_NAMES[scene]}`}
+              aria-label={`Scene ${index + 1}: ${SCENE_NAMES[scene]}`}
               aria-current={index === sceneIndex ? 'step' : undefined}
               onClick={() => goToScene(index)}
             />
