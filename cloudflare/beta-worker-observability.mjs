@@ -37,7 +37,7 @@ export function handleHealthCheck(request, env) {
  */
 export function handleAppHealthCheck(request, env) {
   return edgeCachedHealth(request, async () => {
-    const failing = await inspectAppAssets(request, env);
+    const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
     return healthJson(failing.length === 0, failing);
   });
 }

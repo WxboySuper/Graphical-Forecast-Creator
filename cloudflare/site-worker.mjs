@@ -19,7 +19,7 @@ const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`
  * @returns {Promise<Response>} 200 from the shared health contract, or a named 503.
  */
 const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
-  const failing = await inspectAppAssets(request, env);
+  const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
   return healthJson(failing.length === 0, failing);
 });
 
@@ -84,7 +84,7 @@ const serveStaticAsset = async (request, env, requestUrl) => {
 
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
-  async fetch(request, env) {
+  fetch(request, env) {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;

@@ -49,7 +49,7 @@ export default {
     // Health runs before environment validation so a missing binding reports the structured contract.
     if (url.pathname === '/health' && request.method === 'GET') {
       const response = await edgeCachedHealth(request, async () => {
-        const failing = await inspectAppAssets(request, env, { requireRoot: false });
+        const failing = await inspectAppAssets(request, env, { requireRoot: false, marker: 'graphical forecast creator' });
         return healthJson(failing.length === 0, failing);
       });
       return secureMarketingResponse(response, url);

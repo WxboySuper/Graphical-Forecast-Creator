@@ -1,6 +1,5 @@
 import { healthJson } from './health-checks.mjs';
 
-const HEALTH_TTL = 60;
 const OPS_HEARTBEAT_MAX_AGE_MS = 90 * 60 * 1000;
 const OPS_HEARTBEAT_PREFIX = 'mesoscale/v1/ops/heartbeats';
 const OPS_JOBS = ['scheduler', 'mesoscale-ingest', 'tstm-ingest'];
@@ -115,7 +114,7 @@ export async function mesoscaleHealthResponse(request, env, now, statusResponse)
   let payload = null;
   try { payload = response ? await response.json() : null; } catch { /* The health response reports invalid status data. */ }
   const failing = statusFailures(response, payload);
-  return healthJson(failing.length === 0, failing, HEALTH_TTL);
+  return healthJson(failing.length === 0, failing);
 }
 
 /**
@@ -153,12 +152,12 @@ const isFreshHeartbeat = (timestamp, now) => {
  */
 export async function opsHealthResponse(env, now) {
   const bucket = env.MESOSCALE_BUCKET;
-  if (typeof bucket?.get !== 'function') return healthJson(false, ['ops.storage'], HEALTH_TTL);
+  if (typeof bucket?.get !== 'function') return healthJson(false, ['ops.storage']);
   const timestamps = await Promise.all(OPS_JOBS.map(async (job) => {
     try { return await readHeartbeat(bucket, job); } catch { return null; }
   }));
   const failing = OPS_JOBS.flatMap((job, index) => isFreshHeartbeat(timestamps[index], now) ? [] : [`ops.${job}.stale`]);
-  return healthJson(failing.length === 0, failing, HEALTH_TTL);
+  return healthJson(failing.length === 0, failing);
 }
 
 /**

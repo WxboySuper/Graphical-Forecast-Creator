@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { edgeCachedHealth, inspectAppAssets } from './health-checks.mjs';
+import { d1ProbeHealth, edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 test('health cache ignores query parameters', async () => {
   const originalCaches = globalThis.caches;
@@ -41,6 +41,7 @@ test('health check without a request runs uncached instead of throwing', async (
 test('every referenced first-party bundle must load, not only the first', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/first.js"></script><script src="/assets/second.js"></script>';
+  /** Builds an assets env whose second bundle loads only when `secondOk` is set. */
   const envWith = (secondOk) => ({
     ASSETS: {
       fetch: (request) => {
@@ -54,4 +55,29 @@ test('every referenced first-party bundle must load, not only the first', async 
   const request = new Request('https://service.example/api/app-health');
   assert.deepEqual(await inspectAppAssets(request, envWith(true)), []);
   assert.deepEqual(await inspectAppAssets(request, envWith(false)), ['app.bundle_unavailable']);
+});
+
+test('health response cache lifetimes fall back safely for invalid values', () => {
+  assert.equal(healthJson(true).headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(healthJson(false, ['example']).headers.get('Cache-Control'), 'public, max-age=5');
+  assert.equal(healthJson(true, [], Number.NaN).headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(healthJson(true, [], -10).headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(healthJson(false, ['example'], 30).headers.get('Cache-Control'), 'public, max-age=30');
+});
+
+test('the D1 probe refuses mutating statements without executing them', async () => {
+  const prepared = [];
+  const database = {
+    prepare(sql) {
+      prepared.push(sql);
+      return { first: () => Promise.resolve({ ok: 1 }), run: () => Promise.resolve({ meta: { changes: 0 } }) };
+    },
+  };
+  const refused = await d1ProbeHealth(new Request('https://service.example/health'), database, 'example', 'UPDATE example SET enabled = 1');
+  assert.equal(refused.status, 503);
+  assert.deepEqual(await refused.json(), { ok: false, failing: ['example.d1'] });
+  assert.deepEqual(prepared, []);
+  const allowed = await d1ProbeHealth(new Request('https://service.example/health'), database, 'example', 'DELETE FROM example WHERE 0');
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(prepared, ['SELECT 1', 'DELETE FROM example WHERE 0']);
 });

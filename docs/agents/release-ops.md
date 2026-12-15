@@ -11,7 +11,7 @@ Beta releases and beta deploys may be started without asking. Ask the owner befo
 
 ## Public health checks
 
-Better Stack's free plan has ten HTTP monitors and ten heartbeats. Keep the ten HTTP slots below for service checks. The ops monitor polls one aggregate endpoint so the scheduler and both ingest workflows can each report success without sharing one Better Stack heartbeat. Every check is a GET at three-minute intervals and expects HTTP 200. The response body is `{ "ok": true }` when healthy and names the failing component when it returns 503. The workers cache health responses for 60 seconds.
+Better Stack's free plan has ten HTTP monitors and ten heartbeats. Keep the ten HTTP slots below for service checks. The ops monitor polls one aggregate endpoint so the scheduler and both ingest workflows can each report success without sharing one Better Stack heartbeat. Every check is a GET at three-minute intervals and expects HTTP 200. The response body is `{ "ok": true }` when healthy and names the failing component when it returns 503. The workers cache successful health responses for 60 seconds and failures for 5 seconds.
 
 | Slot | Service and URL | What 200 means | What returns 503 | Better Stack check |
 |------|-----------------|----------------|-------------------|--------------------|

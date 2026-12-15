@@ -210,14 +210,15 @@ const handleHealth = async (bucket, now) => {
   const entries = await Promise.all([...SUPPORTED_DAYS].map(async (day) => [day, await periodHealth(bucket, day, now)]));
   const failing = healthFailures(entries, now);
   const isHealthy = failing.length === 0;
-  return json(isHealthy ? { ok: true } : { ok: false, failing }, isHealthy ? 200 : 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
+  const ttl = isHealthy ? HEALTH_TTL_SECONDS : 5;
+  return json(isHealthy ? { ok: true } : { ok: false, failing }, isHealthy ? 200 : 503, { 'Cache-Control': `public, max-age=${ttl}` });
 };
 
 /** Routes one GET to its handler. Storage problems answer 503 and are never cached. */
 const route = (url, env, now) => {
   const bucket = env?.TSTM_BUCKET;
   if (!bucket || typeof bucket.get !== 'function') {
-    if (url.pathname === '/api/tstm/health') return json({ ok: false, failing: ['tstm.storage'] }, 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
+    if (url.pathname === '/api/tstm/health') return json({ ok: false, failing: ['tstm.storage'] }, 503, { 'Cache-Control': 'public, max-age=5' });
     return apiError(503, 'TSTM storage is not configured.', undefined, NO_STORE);
   }
   if (url.pathname === '/api/tstm/latest') return handleLatest(url, bucket, now);
