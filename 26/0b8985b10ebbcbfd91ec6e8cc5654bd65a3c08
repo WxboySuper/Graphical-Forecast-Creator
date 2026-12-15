@@ -1,0 +1,104 @@
+src/features/yearInForecasting/mapProjection.ts
+  s_960669521a9727::t_b9975cae7283f8 103-108,111-113,130
+src/features/yearInForecasting/ChromeBar.tsx
+  s_960669521a9727::t_adb79de9b1c54e 8,10
+  s_960669521a9727::t_451255ba03c90e 1-7,9,11-83
+src/features/yearInForecasting/MapTile.tsx
+  s_960669521a9727::t_3fdd14912305f0 7,81
+src/features/yearInForecasting/shareCardModel.ts
+  s_960669521a9727::t_67377e5622ce9e 1-69
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_960669521a9727::t_bc142256ee3840 510,520-522,541-545,576-579,581-631,633-635,640-662,664,672,674,678-679,683,691-693,697,699,701-704,707
+  s_960669521a9727::t_02055d59e3e98a 1-509,511-519,523-540,546-575,580,632,636-639,663,665-671,673,675-677,680-682,684-690,694-696,698,700,705-706,708-753
+src/features/yearInForecasting/shareCard.ts
+  s_960669521a9727::t_7f56cbe4197705 7-8,10-12,14-30,35-41,43-74,76-77,80-85,88-93,106-109,111-112
+src/features/yearInForecasting/forecasterType.ts
+  s_960669521a9727::t_b36bb15d30ae89 61
+  s_960669521a9727::t_2b7b9896ff6ddc 88
+  s_960669521a9727::t_556e4f8c4a3205 11,71
+src/features/yearInForecasting/ReviewPanelParts.tsx
+  s_960669521a9727::t_e992260274c60e 1,4-5,23-45,63-94,96-145
+  s_960669521a9727::t_70510c85e0f57b 46-62,95
+  s_960669521a9727::t_bd884795c1ebd0 2-3,6-22
+src/features/yearInForecasting/GuessScenes.tsx
+  s_960669521a9727::t_8740db44bccbcf 11,13,21-79,133,136,154-165,186-190,192-231
+  s_960669521a9727::t_b7eb78a949bab7 10,12,80-82,84-132,168-175,232,234-235,245-246,248-277,279-306,316,318-324
+  s_960669521a9727::t_9811aa4eed2bcf 233
+src/features/yearInForecasting/gestureMath.ts
+  s_960669521a9727::t_1140101a49a1df 1-66
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_960669521a9727::t_05f0b0245ad9c1 9-10,14-20,24,26-29,50-64,83,89,134-142,162-165,170,179-183,187,189,191-193,204-205,221-228,230-245,247-255
+src/features/yearInForecasting/sceneHooks.ts
+  s_960669521a9727::t_f08a3dda8352fc 26
+  s_960669521a9727::t_cda6145e691ac9 4-24,52,57,68-85,91-94,97,101,106
+src/features/yearInForecasting/MapWorld.tsx
+  s_960669521a9727::t_831cbc073ef47f 4-6,10,12-14,16-24,28,47-53,62-78,80-87,90-115,130,133-135,137,140,143,149,152,157,163-164,166-192,194-196,198-199,239-245,247-249,265
+  s_960669521a9727::t_60a1c3a9fc40e0 25,56-59,246
+  s_960669521a9727::t_39ac5a9b647a29 15,26,193,197,200
+  s_960669521a9727::t_a8b0723a5a0931 27
+src/features/yearInForecasting/copyNarrative.ts
+  s_960669521a9727::t_c36cc84d27e9be 119,122-124,138
+  s_960669521a9727::t_bde9bfa5ed2b70 1-118,120-121,125-137,139-147,149,153,186-240
+  s_960669521a9727::t_4a095df2880fd0 148,150-152,154-185
+src/features/yearInForecasting/format.ts
+  s_960669521a9727::t_9ff384a84a20c6 1,33-37,40-41,44,48-49,52-53,55-63,69-70
+src/features/yearInForecasting/keyboardNavigation.ts
+  s_960669521a9727::t_c576d1e04d260b 1-46
+src/features/yearInForecasting/SceneStage.tsx
+  s_960669521a9727::t_225fc913f41dba 1-76
+src/features/yearInForecasting/copy.test.ts
+  s_960669521a9727::t_bcbecf01b0d922 18-21,31,35,39-75,86-89,91,93-99,101,106-107,110,118-119,124-125,130-131,137,140-141,151,153-154,161-162,166-167,172-174,176-198,200-203,205-208
+src/features/yearInForecasting/MapScenes.tsx
+  s_960669521a9727::t_11598ba43d689b 10,70,79,91
+src/features/yearInForecasting/copy.ts
+  s_960669521a9727::t_54fbbc7d1e4ea8 7,9-10,12-29,32-45,48-49
+src/features/yearInForecasting/InfoScenes.tsx
+  s_960669521a9727::t_6eb81a7fa40e39 8,48,87,105,128,132,158,169,178
+  s_960669521a9727::t_933df264bb5036 173
+src/features/yearInForecasting/copyFeedback.ts
+  s_960669521a9727::t_d78078ea8ca545 1-107
+src/features/yearInForecasting/ReviewPanel.tsx
+  s_960669521a9727::t_ef5a8d3aef7444 9-12,14-20,37-39,42-46,58,61-68,72-82
+  s_960669521a9727::t_c96f1fee04eb39 13,47-48,59,69-71
+src/features/yearInForecasting/trailDom.ts
+  s_960669521a9727::t_b4944828baafec 139-164
+  s_960669521a9727::t_bc1dc3e3c44244 1-138,165-187
+src/features/yearInForecasting/mapCamera.ts
+  s_960669521a9727::t_3d2e3661ce146c 1-167,169-172,174-213,215,218-219,221-225,227-231,233-234,257-278
+  s_960669521a9727::t_e508406cd1c3a1 235-256
+  s_960669521a9727::t_51de2ae032d2fa 168,173,214,216-217,220,232
+  s_960669521a9727::t_283863e740fa5f 226
+src/features/yearInForecasting/shareCardTile.ts
+  s_960669521a9727::t_9d29d135d99ce0 1-206
+src/features/yearInForecasting/sceneView.ts
+  s_960669521a9727::t_ed2f57e178440f 1-54
+src/features/yearInForecasting/copyTypes.ts
+  s_960669521a9727::t_8e3e535f700d64 1-149
+src/features/yearInForecasting/useSceneGestures.ts
+  s_960669521a9727::t_e3dc92031b046e 1-59
+src/features/yearInForecasting/shareCardPaint.ts
+  s_960669521a9727::t_d22ad68e6ad32d 1-80,82-222
+  s_960669521a9727::t_7e2d78d875a7a2 81
+src/features/yearInForecasting/SceneFooter.tsx
+  s_960669521a9727::t_e41a1f9607b3c1 1-66
+src/features/yearInForecasting/copyRecap.ts
+  s_960669521a9727::t_008f296ebf9ec4 1-227
+src/features/yearInForecasting/derive.test.ts
+  s_960669521a9727::t_ddfa84e3d80024 13,15-16,29-40,42-49,55-60,64,67,71,80,84-87,106,109-120,138,157-158,163-166,171,173-198,211-225,227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "260b8985b10ebbcbfd91ec6e8cc5654bd65a3c08",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
