@@ -51,6 +51,7 @@ function toSurveySubmissionMessage(message: string, previewOverride: boolean, pa
 interface SurveySubmitArgs {
   generationRef: { current: number };
   generation: number;
+  sendingUserRef: { current: string | null };
   user: User;
   userId: string;
   message: string;
@@ -63,7 +64,7 @@ interface SurveySubmitArgs {
 
 /** Sends the survey answer, applying completion state only when this account is still current. */
 async function runSurveySubmit(args: SurveySubmitArgs): Promise<void> {
-  const { generationRef, generation, user, userId, message, page, setSending, setError, setResolved, setOpen } = args;
+  const { generationRef, generation, sendingUserRef, user, userId, message, page, setSending, setError, setResolved, setOpen } = args;
   const isCurrent = () => generationRef.current === generation;
   try {
     await submitFeedback(user, {
@@ -86,6 +87,7 @@ async function runSurveySubmit(args: SurveySubmitArgs): Promise<void> {
       );
     }
   } finally {
+    if (sendingUserRef.current === userId) sendingUserRef.current = null;
     if (isCurrent()) setSending(false);
   }
 }
@@ -116,10 +118,13 @@ export function usePremiumUpgradeSurvey({
   const [error, setError] = useState<string | null>(null);
   const [statusEpoch, setStatusEpoch] = useState(0);
   const submitGenerationRef = useRef(0);
+  // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
+  const sendingUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Invalidate submit callbacks from a previous account so they cannot close or mark errors on this form.
     submitGenerationRef.current += 1;
+    sendingUserRef.current = null;
     setResolved(false);
     setOpen(false);
     setMessage('');
@@ -193,12 +198,15 @@ export function usePremiumUpgradeSurvey({
     submit: () => {
       if (!canSubmit) return;
       if (!user || !userId) return;
+      if (sendingUserRef.current) return;
+      sendingUserRef.current = userId;
       const generation = submitGenerationRef.current;
       setSending(true);
       setError(null);
       void runSurveySubmit({
         generationRef: submitGenerationRef,
         generation,
+        sendingUserRef,
         user,
         userId,
         message: toSurveySubmissionMessage(message, previewOverride, paidPremium),

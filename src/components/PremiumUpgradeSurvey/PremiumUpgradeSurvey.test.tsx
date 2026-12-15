@@ -410,4 +410,23 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  test('a rapid second submit while sending does not create a duplicate entry', async () => {
+    let resolveSubmit: (id: string) => void = () => undefined;
+    mockSubmit.mockImplementationOnce(
+      () => new Promise<string>((resolve) => { resolveSubmit = resolve; }),
+    );
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    const submitButton = screen.getByRole('button', { name: 'Submit' });
+    fireEvent.click(submitButton);
+    fireEvent.click(submitButton);
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveSubmit('entry-id');
+    });
+  });
 });
