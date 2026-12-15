@@ -26,7 +26,7 @@ describe('useDiscussionFormState', () => {
           defaultForecasterName: 'Default forecaster',
           dispatch,
         }),
-      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined } },
+      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined as DiscussionData | undefined } },
     );
 
     rerender({ discussionKey: 'group-b', existingDiscussion: loadedDiscussion });
@@ -90,6 +90,44 @@ describe('useDiscussionFormState', () => {
     rerender({ discussionKey: 'group-a', existingDiscussion: undefined, resetToken: 1 });
     // The import replaced the cycle, so the old scope's unsaved text must not resurface.
     expect(result.current.diyContent).not.toBe('Unsaved original scope text');
+  });
+
+  test('loads a restored discussion that arrives for an untouched scope', () => {
+    const { result, rerender } = renderHook(
+      ({ existingDiscussion }: { existingDiscussion?: DiscussionData }) =>
+        useDiscussionFormState({
+          discussionKey: 'group-a',
+          existingDiscussion,
+          defaultForecasterName: 'Default forecaster',
+          dispatch: jest.fn(),
+        }),
+      { initialProps: { existingDiscussion: undefined as DiscussionData | undefined } },
+    );
+
+    expect(result.current.diyContent).toBe('');
+    rerender({ existingDiscussion: loadedDiscussion });
+
+    expect(result.current.diyContent).toBe('Loaded discussion text');
+    expect(result.current.hasUnsavedChanges).toBe(false);
+  });
+
+  test('does not replace unsaved text when an external discussion arrives', () => {
+    const { result, rerender } = renderHook(
+      ({ existingDiscussion }: { existingDiscussion?: DiscussionData }) =>
+        useDiscussionFormState({
+          discussionKey: 'group-a',
+          existingDiscussion,
+          defaultForecasterName: 'Default forecaster',
+          dispatch: jest.fn(),
+        }),
+      { initialProps: { existingDiscussion: undefined as DiscussionData | undefined } },
+    );
+
+    act(() => result.current.handleDiy('Typing now'));
+    rerender({ existingDiscussion: loadedDiscussion });
+
+    expect(result.current.diyContent).toBe('Typing now');
+    expect(result.current.hasUnsavedChanges).toBe(true);
   });
 
   test('new discussions default to local wall-clock times with a 24-hour window', () => {

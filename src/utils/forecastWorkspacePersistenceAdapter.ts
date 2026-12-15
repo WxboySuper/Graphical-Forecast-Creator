@@ -23,9 +23,14 @@ export const serializeForecastWorkspace = (
   forecastCycle: ForecastCycle,
   mapView: ForecastWorkspaceMapView,
   cycleMetadata?: CycleMetadata,
+): ForecastWorkspaceSaveEnvelope =>
+  createForecastWorkspaceSave(workspaceId, serializeForecast(forecastCycle, mapView, cycleMetadata));
+
+/** Attaches local-only unpublished drafts to an autosave envelope when any exist. */
+export const withDiscussionDrafts = (
+  envelope: ForecastWorkspaceSaveEnvelope,
   discussionDraftsByScope?: Record<string, DiscussionData>,
 ): ForecastWorkspaceSaveEnvelope => {
-  const envelope = createForecastWorkspaceSave(workspaceId, serializeForecast(forecastCycle, mapView, cycleMetadata));
   if (!discussionDraftsByScope || Object.keys(discussionDraftsByScope).length === 0) return envelope;
   return { ...envelope, discussionDraftsByScope };
 };

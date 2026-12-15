@@ -384,10 +384,8 @@ export const hasRestorableCloudSelection = (
   cloudMeta: StoredCloudMeta | null,
 ): cloudMeta is Required<Pick<StoredCloudMeta, 'id' | 'label'>> => Boolean(cloudMeta?.id && cloudMeta.label);
 
-const readStoredDiscussionDrafts = (data: ForecastWorkspacePayload): Record<string, import('../types/outlooks').DiscussionData> => {
-  if (typeof data !== 'object' || data === null || !('discussionDraftsByScope' in data)) return {};
-  return parseStoredDiscussionDrafts(data.discussionDraftsByScope);
-};
+const readStoredDiscussionDrafts = (data: ForecastWorkspacePayload): Record<string, import('../types/outlooks').DiscussionData> =>
+  parseStoredDiscussionDrafts((data as { discussionDraftsByScope?: unknown }).discussionDraftsByScope);
 
 const restoreStoredForecastPayload = (
   data: ForecastWorkspacePayload,

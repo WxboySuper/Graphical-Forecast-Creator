@@ -40,7 +40,7 @@ import themeReducer from '../store/themeSlice';
 import verificationReducer from '../store/verificationSlice';
 import monitorReducer from '../store/monitorSlice';
 import * as fileUtils from '../utils/fileUtils';
-import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { serializeForecastWorkspace, withDiscussionDrafts } from '../utils/forecastWorkspacePersistenceAdapter';
 import { getLocalCalendarDate } from '../utils/localDate';
 import type { Feature } from 'geojson';
 import { CUSTOM_PRODUCT_HANDOFF_KEY } from '../lib/customProductHandoff';
@@ -744,11 +744,8 @@ describe('ForecastPage layout selection', () => {
       lastModified: '2026-07-13T00:00:00.000Z',
     };
     const store = createStore();
-    localStorage.setItem('forecastData', JSON.stringify(serializeForecastWorkspace(
-      'severe',
-      store.getState().forecast.forecastCycle,
-      { center: [0, 0], zoom: 4 },
-      undefined,
+    localStorage.setItem('forecastData', JSON.stringify(withDiscussionDrafts(
+      serializeForecastWorkspace('severe', store.getState().forecast.forecastCycle, { center: [0, 0], zoom: 4 }),
       { 'day-1': draft, broken: { diyContent: 7 } as never },
     )));
 

@@ -8,7 +8,7 @@ import { RootState } from '../store';
 import { selectForecastCycle } from '../store/forecastSlice';
 import { getScopedStorageKey, getStorageScope } from '../utils/storageScope';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
-import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { serializeForecastWorkspace, withDiscussionDrafts } from '../utils/forecastWorkspacePersistenceAdapter';
 import { runExitPublishers } from '../utils/autoSaveExit';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
@@ -117,7 +117,10 @@ interface DebouncedAutoSaveParams {
 
 const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope }: PendingAutoSave): void => {
   try {
-    const data = serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope);
+    const data = withDiscussionDrafts(
+      serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata),
+      discussionDraftsByScope,
+    );
     localStorage.setItem(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
   } catch {
     // Auto-save silently fails to avoid disrupting editing.

@@ -116,10 +116,13 @@ const useDiscussionScopeDrafts = (options: {
   const { discussionKey, resetToken, existingDiscussion, defaultForecasterName, fields, hasUnsavedChanges, applyFields } = options;
   const previousKeyRef = useRef(discussionKey);
   const previousResetTokenRef = useRef(resetToken);
+  const previousExistingRef = useRef(existingDiscussion);
   const scopeChangedRef = useRef(false);
   const draftsRef = useRef(new Map<string, DiscussionFormDefaults>());
 
   useEffect(() => {
+    const previousExisting = previousExistingRef.current;
+    previousExistingRef.current = existingDiscussion;
     if (previousResetTokenRef.current !== resetToken) {
       resetDiscussionScopeAfterImport({
         drafts: draftsRef.current,
@@ -135,15 +138,24 @@ const useDiscussionScopeDrafts = (options: {
       return;
     }
     const previousKey = previousKeyRef.current;
-    if (previousKey === discussionKey) return;
-    scopeChangedRef.current = true;
-    if (hasUnsavedChanges) draftsRef.current.set(previousKey, fields);
-    const saved = draftsRef.current.get(discussionKey);
-    const defaults = getDiscussionFormDefaults(existingDiscussion);
-    // Loading a saved scope restores its fields, but does not make them edited.
-    // Only an explicit field handler should arm autosave.
-    applyFields(saved ?? { ...defaults, forecasterName: existingDiscussion?.forecasterName ?? defaultForecasterName }, false);
-    previousKeyRef.current = discussionKey;
+    if (previousKey !== discussionKey) {
+      scopeChangedRef.current = true;
+      if (hasUnsavedChanges) draftsRef.current.set(previousKey, fields);
+      const saved = draftsRef.current.get(discussionKey);
+      const defaults = getDiscussionFormDefaults(existingDiscussion);
+      // Loading a saved scope restores its fields, but does not make them edited.
+      // Only an explicit field handler should arm autosave.
+      applyFields(saved ?? { ...defaults, forecasterName: existingDiscussion?.forecasterName ?? defaultForecasterName }, false);
+      previousKeyRef.current = discussionKey;
+      return;
+    }
+    // A restored draft can arrive after mount (for example after a workspace
+    // switch), so refresh an untouched form when its scope receives content.
+    if (previousExisting === existingDiscussion || hasUnsavedChanges || !existingDiscussion) return;
+    applyFields({
+      ...getDiscussionFormDefaults(existingDiscussion),
+      forecasterName: existingDiscussion.forecasterName ?? defaultForecasterName,
+    }, false);
   }, [discussionKey, resetToken, existingDiscussion, defaultForecasterName, hasUnsavedChanges, fields, applyFields]);
 
   useEffect(() => {
