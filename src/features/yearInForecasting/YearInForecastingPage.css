@@ -488,6 +488,10 @@
   padding-top: clamp(2rem, 6vh, 3.5rem);
 }
 
+.yif-guess-scene .yif-heading {
+  font-size: clamp(2.3rem, 5vw, 3.8rem);
+}
+
 .yif-guess-rows {
   margin-top: 1.6rem;
   display: flex;
@@ -499,7 +503,7 @@
   grid-template-columns: minmax(180px, 1.1fr) 2fr minmax(70px, 0.5fr);
   align-items: center;
   gap: 1rem 1.6rem;
-  padding: 1.05rem 0.6rem;
+  padding: 0.88rem 0.6rem;
   border-top: 3px solid var(--yif-ink);
   position: relative;
 }
@@ -573,7 +577,7 @@
 }
 
 .yif-feedback {
-  margin: 1.4rem 0 0;
+  margin: 1rem 0 0;
   max-width: 64ch;
   line-height: 1.55;
   color: var(--yif-ink);
