@@ -1,0 +1,105 @@
+src/utils/cycleHistoryPersistence.extra.test.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 348-397
+docs/agents/ci-and-gotchas.md
+  s_1c897edf9bd591::t_7e21e03f9ef82e 37-67
+scripts/check-bundle-budget.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 1-3,5,8-10,12-16,19-21,23-56,61-66,134-158,161-175,178-217,219-289,291-295,297-305,307-331,335,337-341,344-401,403
+cloudflare/tstm-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 22-24,40-46,49,52-55,137-216,220-223,226,241-243,277,300
+cloudflare/site-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 4,14-94,97,101-102,104
+docs/agents/release-ops.md
+  s_1c897edf9bd591::t_7e21e03f9ef82e 12-34
+src/utils/cycleHistoryPersistence.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 226-240,261,309
+cloudflare/telemetry-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 46-48,98-108
+server/server-stack.test.js
+  s_1c897edf9bd591::t_7e21e03f9ef82e 80-87
+cloudflare/beta-worker-test-mock.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 299-302
+cloudflare/mesoscale-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 4,13,17,19,162-166,648-709,711,716
+.github/workflows/ci.yml
+  s_1c897edf9bd591::t_7e21e03f9ef82e 312
+cloudflare/mesoscale-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 2,157-197,201-202,631-645,717-724,726-727,747,751-804,810-811,814-816
+cloudflare/site-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 27-71
+docs/agents/reference.md
+  s_1c897edf9bd591::t_7e21e03f9ef82e 48,56-57
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 49-51,116-161,223-225
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 14-19,24-34,37,39,41
+cloudflare/beta-clerk-d1-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 7,1234-1237,1251-1252,1260
+cloudflare/tstm-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 118-140,158-184
+cloudflare/marketing-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 37-64,66
+cloudflare/health-checks.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 1-131
+cloudflare/feedback-worker.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 49,68,202-209
+cloudflare/mesoscale-scheduler.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 97-163,207-212
+cloudflare/telemetry-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 6,21-45,50
+scripts/check-bundle-budget.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 6-14,66-180
+cloudflare/feedback/http.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 6,83-91,94
+cloudflare/mesoscale-health.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 1-201
+cloudflare/mesoscale-scheduler.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 4,58-81,83
+scripts/lib/bundle-imports.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 3-7,10,15-67
+cloudflare/marketing-worker.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 7,48-56
+server/analytics-app.js
+  s_1c897edf9bd591::t_7e21e03f9ef82e 50-51
+.github/workflows/mesoscale-ingest.yml
+  s_1c897edf9bd591::t_7e21e03f9ef82e 58-71
+package.json
+  s_1c897edf9bd591::t_7e21e03f9ef82e 3
+.github/workflows/release-beta.yml
+  s_1c897edf9bd591::t_7e21e03f9ef82e 413,432
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_1c897edf9bd591::t_7e21e03f9ef82e 7,34,47,275-331
+scripts/lib/bundle-imports.test.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 3,27-49
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 5,12,36-45,64,87,90,131
+src/lib/premiumUpgradeSurveyState.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 12-47
+cloudflare/beta-worker-observability.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 3,7-42
+docs/agents/feature-exposure.md
+  s_1c897edf9bd591::t_7e21e03f9ef82e 42-43
+src/components/PremiumUpgradeSurvey/usePremiumSurveyPreviewOverride.ts
+  s_1c897edf9bd591::t_7e21e03f9ef82e 1-18
+CHANGELOG.md
+  s_1c897edf9bd591::t_7e21e03f9ef82e 48-49,75
+cloudflare/health-checks.mjs
+  s_1c897edf9bd591::t_7e21e03f9ef82e 1-369
+.github/workflows/tstm-ingest.yml
+  s_1c897edf9bd591::t_7e21e03f9ef82e 55-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "875b81e0ce9ea8f5e015da7e59d8f3d117ad1b3d",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
