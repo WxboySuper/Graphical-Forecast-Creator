@@ -1,0 +1,89 @@
+scripts/lib/production-deployment-plan.mjs
+  s_c14f99ca5c6f31::t_d99f1051a0229e 1-155
+.github/workflows/deploy-main-to-vps.yml
+  s_66613010a702e0::t_7516d0fc5e96b8 3-5,64,69-70,73-75,107,151-152,154-155,259-306,312,327,332-333,338-340,343-345,349,357,377,384-400,455,470,521-541,566,589,596,664,718,731,746,750,753
+.github/workflows/deploy-workers.yml
+  s_c336634486abff::t_a4b4d513d6b533 3-6,382,450,453,455,459-463,471,477,481-484,490-499,501-506,508-509,511,515-516,518,520-550,552-592,594-597,600,602,606
+cloudflare/workers.json
+  s_c336634486abff::t_9c270722c63f80 55,65
+docs/agents/release-ops.md
+  s_66613010a702e0::t_b3bb92ec703bbe 20-25,28,62,70
+scripts/build-production-deployment-plan.mjs
+  s_eae9406c502ecc::t_f7643120202b48 1-44
+scripts/deploy-production-rollback.test.mjs
+  s_8daa7dfa5d916d::t_516018ccd1fd3a 19,21,32,40
+scripts/deploy-production-workers.mjs
+  s_21d25da67040be::t_23e654f30ec396 1-42
+scripts/lib/production-deployment-plan.test.mjs
+  s_21d25da67040be::t_d0c72f80a94901 1-81
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_c12176e00b1f65 1,8,10-12,14-32,35,37-54,57-76,79,81-84
+scripts/select-cloudflare-workers.mjs
+  s_57d8e318f11d70::t_66b17265c7a899 20-21,24-31,33-35,37,42,44-48,52-56
+scripts/verify-production-deployment-plan.mjs
+  s_c336634486abff::t_9bcf92e7fe79ac 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de3db92e12a5293b595826b4d80eb35efb8e81f3",
+  "prompts": {},
+  "sessions": {
+    "s_21d25da67040be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73d4a581-bd37-448e-b817-223a14310f66",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_57d8e318f11d70": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84ee2754ffesYwYzKwUGrA6kQ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
