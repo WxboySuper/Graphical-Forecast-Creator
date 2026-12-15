@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // Normalised so the checks hold for CRLF checkouts as well as LF.
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
-for (const name of ['deploy-main-to-vps.yml', 'deploy-feedback-worker.yml', 'deploy-telemetry-worker.yml', 'bootstrap-stable-release.yml', 'prepare-stable-promotion.yml']) {
+for (const name of ['deploy-workers.yml', 'bootstrap-stable-release.yml', 'prepare-stable-promotion.yml']) {
   test(`${name} is gated on production-promote`, () => {
     assert.match(workflow(name), /^\s+environment: production-promote\s*$/m);
   });
@@ -15,12 +15,48 @@ for (const name of ['deploy-main-to-vps.yml', 'deploy-feedback-worker.yml', 'dep
 test('the production deploy gates the release-triggered path too, not only manual runs', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
   assert.match(deploy, /release:\n\s+types:/);
-  assert.match(deploy, /\n {2}deploy:\n[\s\S]*?\n {4}environment: production-promote\n/);
+  assert.match(deploy, /deploy_workers:[\s\S]*?uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
+  assert.match(deploy, /\n {2}deploy:\n[\s\S]*?needs: \[preflight, deploy_workers\]/);
+});
+
+test('live and staged production mutations share one approval gate', () => {
+  const deploy = workflow('deploy-main-to-vps.yml');
+  const workers = deploy.split('\n  deploy_workers:\n')[1].split('\n  deploy:\n')[0];
+  const vps = deploy.split('\n  deploy:\n')[1];
+  assert.match(workers, /needs\.preflight\.outputs\.deploy_action != 'none'/);
+  assert.match(workers, /deploy_workers: \$\{\{ needs\.preflight\.outputs\.deploy_action == 'live'/);
+  assert.match(workers, /uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
+  assert.match(workflow('deploy-workers.yml'), /environment: production-promote/);
+  assert.match(vps, /needs\.deploy_workers\.result == 'success'/);
+  assert.doesNotMatch(vps, /environment: production-promote/);
+});
+
+test('production source SHA is tied to its stable ref and saved worker history is fully paginated', () => {
+  const shared = workflow('deploy-workers.yml');
+  const productionJob = shared.split('\n  deploy_production:\n')[1];
+  const pnpmSetup = productionJob.indexOf('- name: Setup pnpm');
+  assert.ok(pnpmSetup >= 0 && pnpmSetup < productionJob.indexOf('- name: Setup Node.js'));
+  assert.match(shared, /verify-sentry-sourcemaps\.mjs/);
+  assert.match(shared, /if \[ -f scripts\/verify-sentry-sourcemaps\.mjs \]; then/);
+  assert.match(shared, /Verify requested source commit belongs to the selected ref/);
+  assert.match(shared, /git merge-base --is-ancestor "\$EXPECTED_SHA"/);
+  assert.match(shared, /gh api --paginate --slurp[\s\S]*workflow_id/);
+  assert.match(shared, /--paginate --slurp "repos\/\$\{REPOSITORY\}\/actions\/artifacts\?name=production-worker-deployment-state/);
+  assert.match(shared, /SELECTED_REF=\$\(gh api --paginate "repos\/\$\{REPOSITORY\}\/tags\?per_page=100"/);
+  assert.match(shared, /DEPLOY_WORKERS: \$\{\{ inputs\.deploy_workers \}\}/);
+  assert.match(shared, /No completed Worker runs are available/);
+  assert.match(workflow('deploy-main-to-vps.yml'), /case "\$ACTION" in\s+live\|stage\|none/);
+  assert.match(shared, /production_backup_bucket/);
+  assert.match(shared, /r2', 'object', 'put'/);
+  assert.match(shared, /r2', 'object', 'get'/);
+  assert.match(shared, /readFileSync\(backup\)\.equals\(readFileSync\(verified\)\)/);
+  const workers = JSON.parse(readFileSync(new URL('../../cloudflare/workers.json', import.meta.url), 'utf8'));
+  assert.ok(workers.productionD1BackupBucket, 'production D1 backups use a configured existing R2 bucket');
 });
 
 test('production preflight tests and builds before approval, then deploys the exact uploaded source artifacts', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
-  const preflight = deploy.split('\n  deploy:\n')[0];
+  const preflight = deploy.split('\n  deploy_workers:\n')[0];
   const gated = deploy.slice(preflight.length);
   assert.match(preflight, /github\.event_name == 'workflow_dispatch'[\s\S]*?startsWith\(github\.event\.release\.target_commitish, 'stable\/'\)/);
   assert.match(preflight, /permissions:\s+contents: read\s+actions: write/);
@@ -58,9 +94,9 @@ test('production preflight tests and builds before approval, then deploys the ex
   assert.equal((preflight.match(/SENTRY_PROJECT: 'preflight-no-upload'/g) ?? []).length, 2);
   assert.doesNotMatch(preflight, /\$\{\{\s*secrets\.(?:SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)/);
   assert.doesNotMatch(preflight, /PROD_SSH_KEY|CLOUDFLARE_API_TOKEN|STRIPE_SECRET_KEY/);
-  assert.match(gated, /environment: production-promote/);
+  assert.match(workflow('deploy-workers.yml'), /environment: production-promote/);
   assert.match(gated, /permissions:\s+contents: read\s+actions: read/);
-  assert.match(gated, /needs: \[preflight\]/);
+  assert.match(gated, /needs: \[preflight, deploy_workers\]/);
   assert.match(gated, /ref: \$\{\{ needs\.preflight\.outputs\.source_sha \}\}/);
   assert.match(gated, /actions\/download-artifact@[0-9a-f]{40}/);
   assert.match(gated, /sha256sum --check production-artifacts\.sha256/);

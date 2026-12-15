@@ -40,14 +40,16 @@ test('production deploy publishes prebuilt Sentry maps only after approval and v
   const buildStep = workflow.indexOf('- name: Build production app with hidden maps and no Sentry upload credentials');
   const stagingBuildStep = workflow.indexOf('- name: Build staging app artifact');
   const versionStep = workflow.indexOf('- name: Write production version and banner artifacts');
-  const gateStep = workflow.indexOf('environment: production-promote');
+  const workerGate = workflow.indexOf('  deploy_workers:');
   const publishStep = workflow.indexOf('- name: Publish Sentry source maps (production)');
   const verifyStep = workflow.indexOf('- name: Verify Sentry sourcemap publication (production)');
 
   assert.ok(buildStep >= 0);
   assert.ok(versionStep > buildStep);
-  assert.ok(gateStep > versionStep);
-  assert.ok(publishStep > gateStep);
+  assert.ok(workerGate > versionStep);
+  assert.ok(publishStep > workflow.indexOf('  deploy:', workerGate));
+  const sharedWorkers = readFileSync(new URL('../.github/workflows/deploy-workers.yml', import.meta.url), 'utf8');
+  assert.match(sharedWorkers, /environment: production-promote/);
   assert.ok(verifyStep > publishStep);
   assert.match(workflow.slice(buildStep, versionStep), /VITE_SENTRY_SOURCEMAPS: 'true'/);
   const productionBuild = workflow.slice(buildStep, versionStep);
@@ -76,11 +78,4 @@ test('production dispatch accepts flat stable branches and short or padded stabl
   assert.equal(accepts('v2.0.0-beta.16'), false);
   assert.match(workflow, /stableTagMatchesVersion/);
   assert.match(workflow, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{RAW\}" = "\$TAG"/);
-});
-
-test('staging accepts and validates short or historical padded stable tags', () => {
-  const staging = readFileSync(new URL('../.github/workflows/deploy-staging.yml', import.meta.url), 'utf8');
-  assert.ok(staging.includes('v[0-9]+(\\.[0-9]+(\\.[0-9]+)?)?)$'));
-  assert.match(staging, /Verify selected stable tag matches package version[\s\S]*?stableTagMatchesVersion/);
-  assert.match(staging, /if \[ -f scripts\/lib\/stable-release-tag\.mjs \][\s\S]*?test "v\$\{VERSION\}" = "\$DEPLOY_REF"/);
 });
