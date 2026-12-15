@@ -1,0 +1,26 @@
+src/utils/discussionDraftPersistence.test.ts
+  s_1c897edf9bd591::t_8f37ea1ae7a8d7 22-52
+src/utils/discussionDraftPersistence.ts
+  s_1c897edf9bd591::t_7a93156fb74fb0 49-52,55
+  s_1c897edf9bd591::t_f8d39fc23107ac 61
+src/pages/useDiscussionFormState.ts
+  s_1c897edf9bd591::t_24be34d8a2d7d4 201
+src/pages/useDiscussionFormState.test.tsx
+  s_1c897edf9bd591::t_80f86f84ee7bdc 120-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c055c4a24ca82831ea6c7d874a93e02ac2e15a41",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
