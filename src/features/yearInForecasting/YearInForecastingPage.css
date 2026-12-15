@@ -1170,7 +1170,36 @@
   }
 
   .yif-card-preview {
-    height: min(36dvh, 300px);
+    height: min(26dvh, 220px);
+  }
+
+  .yif-card-note {
+    display: none;
+  }
+
+  /* Phone map: ink block in flow over a framed map, so no centre hides
+     behind the label. */
+  .yif-scene--map {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .yif-map-layer {
+    position: relative;
+    flex: 1;
+    min-height: 220px;
+  }
+
+  .yif-map-label {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    max-width: none;
+  }
+
+  .yif-map-strip {
+    position: relative;
   }
 
   .yif-card-actions {
@@ -1181,10 +1210,6 @@
 
   .yif-card-actions .yif-card-controls {
     justify-content: center;
-  }
-
-  .yif-map-label {
-    max-width: calc(100% - 2rem);
   }
 
   .yif-footer {
