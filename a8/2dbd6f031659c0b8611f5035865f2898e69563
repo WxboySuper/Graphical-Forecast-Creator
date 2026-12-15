@@ -1,0 +1,19 @@
+cloudflare/beta-checkout-refunds.test.mjs
+  s_2d3ecb428ada1a::t_ac3d1276a6167a 78-80,214-216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a82dbd6f031659c0b8611f5035865f2898e69563",
+  "prompts": {},
+  "sessions": {
+    "s_2d3ecb428ada1a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27b29-b17e-7b51-aadd-d281377e436a",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
