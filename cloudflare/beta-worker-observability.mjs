@@ -111,15 +111,24 @@ function sentryErrorCode(error) {
   return code;
 }
 
+/** Returns the scrubbed source tag, falling back to unknown-error. */
+function sentrySourceTag(source) {
+  return scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
+}
+
+/** Returns a trimmed, length-capped env string, or null when unset or blank. */
+function trimmedEnvValue(env, key, maxLength) {
+  const value = env?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : null;
+}
+
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
   const message = scrubSentryText(error instanceof Error ? error.message : error) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
-  const environment = typeof env.SENTRY_ENVIRONMENT === 'string' && env.SENTRY_ENVIRONMENT.trim()
-    ? env.SENTRY_ENVIRONMENT.trim().slice(0, 64) : 'beta';
-  const release = typeof env.SENTRY_RELEASE === 'string' && env.SENTRY_RELEASE.trim()
-    ? env.SENTRY_RELEASE.trim().slice(0, 128) : null;
+  const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
+  const release = trimmedEnvValue(env, 'SENTRY_RELEASE', 128);
   return {
     event_id: eventId,
     timestamp: Date.now() / 1000,
@@ -128,7 +137,7 @@ function buildSentryEvent(env, error, source, eventId) {
     environment,
     ...(release ? { release } : {}),
     logger: SENTRY_CLIENT_NAME,
-    tags: { service: SENTRY_CLIENT_NAME, source: scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error', ...(code ? { code } : {}) },
+    tags: { service: SENTRY_CLIENT_NAME, source: sentrySourceTag(source), ...(code ? { code } : {}) },
     contexts: { runtime: { name: 'cloudflare-workers' } },
     exception: { values: [{ type, value: message }] },
   };
