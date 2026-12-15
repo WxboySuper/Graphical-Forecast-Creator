@@ -47,7 +47,7 @@ export interface RoundRectSpec {
   width: number;
   height: number;
   radius: number;
-  fill: string | CanvasGradient;
+  fill: string;
   stroke?: string;
   strokeWidth?: number;
 }
@@ -57,8 +57,17 @@ export interface BackgroundSpec {
   height: number;
 }
 
+export interface BrandMarkSpec {
+  ctx: Ctx;
+  left: number;
+  top: number;
+  size: number;
+  fill: string;
+  iconColor: string;
+}
+
 /** Side margin for the card at story or post size. */
-export const cardMargin = ({ compact }: { compact: boolean }): number => (compact ? 60 : 72);
+export const cardMargin = ({ compact }: { compact: boolean }): number => (compact ? 46 : 68);
 
 /** Sets font, fill, alignment, baseline, and tracking on the context. */
 export const applyText = (ctx: Ctx, options: TextOptions): void => {
@@ -103,7 +112,7 @@ export const wrapLines = (ctx: Ctx, spec: TextOptions & { text: string; maxWidth
 
 /** True when the title lines fit the width within the line cap. */
 const titleFits = ({ ctx, lines, maxWidth, size }: { ctx: Ctx; lines: string[]; maxWidth: number; size: number }): boolean => {
-  applyText(ctx, { size, weight: 800, tracking: -size * 0.028 });
+  applyText(ctx, { size, weight: 800, tracking: -size * 0.03 });
   return lines.length <= 2 && lines.every((line) => ctx.measureText(line).width <= maxWidth);
 };
 
@@ -125,7 +134,7 @@ export const fitTitle = ({
 }): FittedTitle => {
   let best: FittedTitle = { size: minSize, lines: [text] };
   for (let size = maxSize; size >= minSize; size -= 2) {
-    const lines = wrapLines(ctx, { text, maxWidth, size, weight: 800, tracking: -size * 0.028 });
+    const lines = wrapLines(ctx, { text, maxWidth, size, weight: 800, tracking: -size * 0.03 });
     best = { size, lines };
     if (lines.length <= maxLines && titleFits({ ctx, lines, maxWidth, size })) return best;
   }
@@ -141,7 +150,34 @@ export const drawParagraph = (ctx: Ctx, spec: ParagraphSpec): number => {
   return spec.y + lines.length * spec.lineHeight;
 };
 
-/** Strokes the GFC cloud outline at the given box. */
+/** Fills and optionally strokes a rounded rectangle. */
+export const fillRoundRect = (ctx: Ctx, spec: RoundRectSpec): void => {
+  ctx.beginPath();
+  ctx.roundRect(spec.x, spec.y, spec.width, spec.height, spec.radius);
+  ctx.fillStyle = spec.fill;
+  ctx.fill();
+  if (spec.stroke) {
+    ctx.strokeStyle = spec.stroke;
+    ctx.lineWidth = spec.strokeWidth ?? 1.5;
+    ctx.stroke();
+  }
+};
+
+/** Fills and optionally strokes a square-cornered rectangle. */
+export const fillRect = (
+  ctx: Ctx,
+  spec: { x: number; y: number; width: number; height: number; fill: string; stroke?: string; strokeWidth?: number },
+): void => {
+  ctx.fillStyle = spec.fill;
+  ctx.fillRect(spec.x, spec.y, spec.width, spec.height);
+  if (spec.stroke) {
+    ctx.strokeStyle = spec.stroke;
+    ctx.lineWidth = spec.strokeWidth ?? 2;
+    ctx.strokeRect(spec.x, spec.y, spec.width, spec.height);
+  }
+};
+
+/** Strokes the lucide Cloud outline at the given box, matching the top-bar icon. */
 export const drawCloudMark = (
   ctx: Ctx,
   spec: { left: number; top: number; width: number; color: string },
@@ -158,76 +194,63 @@ export const drawCloudMark = (
   ctx.restore();
 };
 
-/** Fills and optionally strokes a rounded rectangle. */
-export const fillRoundRect = (ctx: Ctx, spec: RoundRectSpec): void => {
-  ctx.beginPath();
-  ctx.roundRect(spec.x, spec.y, spec.width, spec.height, spec.radius);
-  ctx.fillStyle = spec.fill;
-  ctx.fill();
-  if (spec.stroke) {
-    ctx.strokeStyle = spec.stroke;
-    ctx.lineWidth = spec.strokeWidth ?? 1.5;
-    ctx.stroke();
-  }
+/** Rounded brand mark square with the lucide Cloud icon, echoing `.app-navbar__brandMark`. */
+export const drawBrandMark = ({ ctx, left, top, size, fill, iconColor }: BrandMarkSpec): void => {
+  fillRoundRect(ctx, { x: left, y: top, width: size, height: size, radius: size * 0.28, fill });
+  const iconWidth = size * 0.64;
+  drawCloudMark(ctx, {
+    left: left + (size - iconWidth) / 2,
+    top: top + (size - iconWidth) / 2,
+    width: iconWidth,
+    color: iconColor,
+  });
 };
 
-/** Blue and cyan radial glows plus the dark floor gradient. */
-const paintCornerGlows = (ctx: Ctx, spec: BackgroundSpec): void => {
-  const { width, height } = spec;
-  const blueGlow = ctx.createRadialGradient(width * 0.88, height * 0.06, 0, width * 0.88, height * 0.06, width * 0.95);
-  blueGlow.addColorStop(0, 'rgba(37, 99, 235, 0.46)');
-  blueGlow.addColorStop(0.45, 'rgba(37, 99, 235, 0.12)');
-  blueGlow.addColorStop(1, 'rgba(37, 99, 235, 0)');
-  ctx.fillStyle = blueGlow;
-  ctx.fillRect(0, 0, width, height);
-
-  const cyanGlow = ctx.createRadialGradient(width * 0.04, height * 0.48, 0, width * 0.04, height * 0.48, width * 0.72);
-  cyanGlow.addColorStop(0, 'rgba(125, 211, 252, 0.16)');
-  cyanGlow.addColorStop(0.6, 'rgba(125, 211, 252, 0.04)');
-  cyanGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
-  ctx.fillStyle = cyanGlow;
-  ctx.fillRect(0, 0, width, height);
-
-  const floor = ctx.createLinearGradient(0, height * 0.62, 0, height);
-  floor.addColorStop(0, 'rgba(5, 15, 26, 0)');
-  floor.addColorStop(1, 'rgba(5, 15, 26, 0.92)');
-  ctx.fillStyle = floor;
-  ctx.fillRect(0, 0, width, height);
-};
-
-/** Faint 90px grid lines across the card. */
-const paintGrid = (ctx: Ctx, spec: BackgroundSpec): void => {
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= spec.width; x += 90) {
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, spec.height);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= spec.height; y += 90) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(spec.width, y + 0.5);
-    ctx.stroke();
-  }
-};
-
-/** Low-opacity cloud outline watermark in the corner. */
-const paintWatermark = (ctx: Ctx, spec: BackgroundSpec): void => {
+/** Small print-registration crop ticks in the four corners of the sheet. */
+const paintCropMarks = ({ ctx, width, height }: { ctx: Ctx; width: number; height: number }): void => {
+  const inset = 22;
+  const tick = 16;
   ctx.save();
-  ctx.globalAlpha = 0.06;
-  drawCloudMark(ctx, { left: spec.width - 400, top: spec.height * 0.32, width: 520, color: '#7dd3fc' });
+  ctx.strokeStyle = YIF_COLORS.ink;
+  ctx.lineWidth = 2;
+  const corners = [
+    { x: inset, y: inset, dx: 1, dy: 1 },
+    { x: width - inset, y: inset, dx: -1, dy: 1 },
+    { x: inset, y: height - inset, dx: 1, dy: -1 },
+    { x: width - inset, y: height - inset, dx: -1, dy: -1 },
+  ];
+  corners.forEach((corner) => {
+    ctx.beginPath();
+    ctx.moveTo(corner.x, corner.y + corner.dy * tick);
+    ctx.lineTo(corner.x, corner.y);
+    ctx.lineTo(corner.x + corner.dx * tick, corner.y);
+    ctx.moveTo(corner.x + corner.dx * 8, corner.y + corner.dy * 8);
+    ctx.lineTo(corner.x + corner.dx * 16, corner.y + corner.dy * 16);
+    ctx.stroke();
+  });
   ctx.restore();
 };
 
-/** Paints the card background: navy base, corner glows, faint grid, and watermark cloud. */
+/** Faint halftone dot field on the paper sheet. */
+const paintDotGrain = ({ ctx, width, height }: { ctx: Ctx; width: number; height: number }): void => {
+  ctx.save();
+  ctx.fillStyle = 'rgba(35, 20, 38, 0.05)';
+  for (let rowY = 18; rowY < height; rowY += 26) {
+    for (let columnX = 18; columnX < width; columnX += 26) {
+      ctx.beginPath();
+      ctx.arc(columnX, rowY, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+};
+
+/** Paints the card background: warm bone paper, halftone grain, and crop ticks. */
 export const paintBackground = (ctx: Ctx, spec: BackgroundSpec): void => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = YIF_COLORS.bg;
+  ctx.fillStyle = YIF_COLORS.paper;
   ctx.fillRect(0, 0, spec.width, spec.height);
-  paintCornerGlows(ctx, spec);
-  paintGrid(ctx, spec);
-  paintWatermark(ctx, spec);
+  paintDotGrain({ ctx, ...spec });
+  paintCropMarks({ ctx, ...spec });
 };

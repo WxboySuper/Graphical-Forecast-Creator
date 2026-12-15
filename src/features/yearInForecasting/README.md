@@ -1,4 +1,4 @@
-# Year in Forecasting (prototype D, theme: SHIFT)
+# Year in Forecasting (prototype D, theme: SHIFT 2026)
 
 Self-contained prototype for issue #1858: a Wrapped-style recap of a user's forecasting year at
 `/year-in-forecasting`. It is behind the local-only dev flag `yearInForecasting`
@@ -13,12 +13,63 @@ so no other route pays for its chunk.
 - The in-app **Review** button flips voice, data set, forced reduced motion, jumps between
   scenes, and lists the title rules.
 
-## SHIFT idea
+## SHIFT idea (2026)
 
-One continuous map world stays behind every scene while the camera travels the year's monthly
-focus centres from January to December. In the payoff scene the same real map is stacked twice
-(January-framed layer under the July-framed layer) and the two layers slide apart; a dashed
-measuring line across the gap shows the roughly 1,110-mile shift between the two centres.
+The recap is a two-plate offset print whose plates slipped during the run: warm bone paper,
+aubergine ink, a hot magenta plate and an acid lime ghost plate, with hard offset shadows instead
+of glows. The custom **SHIFT** wordmark is drawn from scratch as five chamfered slab polygons, then
+sliced along a fault line so the top plate slips left and the bottom plate slips right over
+misregistered ghost impressions; the same slice, ticks and offset plates recur on the map trail,
+in the reveal stamps, across scene composition, and on the share card. One continuous map world
+still stays behind every scene while the camera travels the year's monthly focus centres, and in
+the SHIFT payoff scene the same real map appears as two separate columns — January on the left
+and July on the right — that start pushed together like stacked plates, slip apart into their own
+columns with tags below, and leave a measured fault gauge in the gap (about 1,110 miles).
+
+### Logo
+
+The brand mark is the app's own top-bar icon: lucide `Cloud` inside a rounded square matching
+`.app-navbar__brandMark` from `src/components/Layout/NavbarSections.tsx` (`BrandSection`). The DOM
+renders `<Cloud />` from `lucide-react` directly in `ChromeBar.tsx`; the canvas renderer uses the
+same lucide path data in `brand.ts` / `shareCardPaint.ts`. The owner's personal
+thundercloud-with-W logo is never used.
+
+## References and what was borrowed
+
+Researched before the redesign; borrowed ideas only, never layouts, branding or assets.
+
+- **Spotify Wrapped** — [Designing 2025 Wrapped](https://spotifyselects.substack.com/p/designing-2025-wrapped-turning-a)
+  and [Wrapped 2026 topographic identity](https://the-brandidentity.com/project/why-spotify-looked-to-topographic-maps-for-the-wrapped-2026-identity).
+  Borrowed: each scene is one bold, full-bleed visual beat rather than a card in a grid, a single
+  motion/print language runs through every screen and the shareable story card, and the concept is
+  allowed to shape the typography. Left: gradients, artist photography, audio-reactive shapes, and
+  platform-specific fonts; SHIFT's plates and slice are built from the forecast map and the theme.
+- **Strava Year in Sport** — [Year in Sports story interaction sequence](https://60fps.design/shots/strava-year-in-sports-review-story-interaction-sequence)
+  and [built with Rive](https://rive.app/blog/strava-year-in-sport-built-with-rive).
+  Borrowed: the story chapter pacing (tap/scroll advances one beat at a time), a map-led journey
+  where the camera follows the year, and a guess-then-reveal quiz moment that keeps the viewer
+  participating. Left: 3D flyover terrain, brand red, sports-specific flames/heatmaps and
+  kudos-style social stats.
+- **Duolingo Year in Review** — [behind-the-scenes engineering](https://blog.duolingo.com/year-in-review-behind-the-scenes/)
+  and [2025 recap animation](https://60fps.design/shots/duolingo-2025-recap-animation).
+  Borrowed: a strong editorial voice that can switch between playful and straight-talking (the
+  Playful/Discussion voices here), small interactive choices before a reveal, and ending on a
+  shareable card with a size switch. Left: character illustration, bright app colour, percentile
+  comparisons and streak-as-mascot art.
+- **Letterboxd Year in Review** — [personalized summary FAQ](https://letterboxd.com/journal/2025-letterboxd-year-in-review-faq/).
+  Borrowed: the poster-first share card — big numbers as display graphics, a short plain-spoken
+  summary line, and a month-by-month bar strip — treated as a printed object rather than a UI
+  panel. Left: collage of watched posters, ratings, community round-ups and star imagery.
+
+## Colour: Offset Press (SHIFT 2026)
+
+- Paper `#efe5d3`, deep paper `#e1d2b7`, lifted paper `#f7f0e3`
+- Ink `#231426` (aubergine-black), plum `#2a1730`
+- Magenta plate `#e82e82` / deep `#b3185e`
+- Lime ghost plate `#c9e63c` / deep `#7c9612`
+- Hazard mix uses categorical emerald `#2f9e68` (hail), magenta `#e82e82` (wind) and violet
+  `#7a55d6` (tornado). No navy/cyan field and no yellow/orange/red official-risk colours; land
+  areas on the map never use warning hues.
 
 ## Data rules
 
@@ -50,24 +101,32 @@ Fresh on the Map (3 forecasts across 2 months).
 | File | Role |
 |------|------|
 | `YearInForecastingPage.tsx`, `urlSettings.ts`, `YearExperienceView.tsx` | Route state, query-string switches, and the stage view composition |
-| `ChromeBar.tsx`, `SceneFooter.tsx`, `SceneStage.tsx`, `sceneView.ts` | Chrome, scene navigation, scene picker, and map-mode/frame mapping |
+| `ChromeBar.tsx`, `SceneFooter.tsx`, `SceneStage.tsx`, `sceneView.ts` | Chrome (lucide `Cloud` brand mark), scene navigation, scene picker, map-mode/frame mapping |
+| `shiftLettering.ts`, `ShiftWordmark.tsx`, `shareCardShift.ts` | Custom SHIFT letterform geometry, SVG wordmark with slipped plates and ghost impressions, and the matching canvas renderer |
 | `keyboardNavigation.ts`, `gestureMath.ts`, `useSceneGestures.ts`, `useSceneKeyboard.ts`, `useJourneyState.ts`, `useExperienceAssets.ts` | One-step navigation, journey playback state, and asset loading |
-| `MapWorld.tsx`, `mapCamera.ts`, `trailDom.ts`, `MapTile.tsx`, `mapProjection.ts` | Continuous SVG map, camera math, trail DOM writes, split-scene tiles, Albers projection, vendored geodata loading |
-| `InfoScenes.tsx`, `GuessScenes.tsx`, `MapScenes.tsx`, `CardScene.tsx` | Scene views |
-| `shareCard.ts`, `shareCardModel.ts`, `shareCardPaint.ts`, `shareCardTile.ts`, `shareCardBlocks.ts` | Canvas share card (story 1080x1920, post 1080x1350), layout blocks, and synchronous PNG export |
+| `MapWorld.tsx`, `mapCamera.ts`, `trailDom.ts`, `MapTile.tsx`, `mapProjection.ts` | Continuous SVG map, camera math, trail DOM writes, non-overlapping split-scene tiles, Albers projection, vendored geodata loading |
+| `InfoScenes.tsx`, `GuessScenes.tsx`, `MapScenes.tsx`, `CardScene.tsx` | Scene views (cover, totals, rhythm, journey, split, hazards, graded, convective, type, card) |
+| `shareCard.ts`, `shareCardModel.ts`, `shareCardPaint.ts`, `shareCardTile.ts`, `shareCardBlocks.ts` | Canvas share card (story 1080x1920, post 1080x1350), distributed poster layout, blocks, and synchronous PNG export |
 | `copy.ts`, `copyTypes.ts`, `copyNarrative.ts`, `copyRecap.ts`, `copyFeedback.ts` | Both voices, every number derived from the fixture |
 | `fixtures.ts`, `derive.ts`, `forecasterType.ts`, `model.ts`, `scenes.ts`, `format.ts` | Pure data layer |
-| `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Review drawer, mark and palette, font loading, motion hooks, styles |
+| `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Review drawer, palette + lucide mark geometry, font loading, motion hooks, styles |
 
 ## Constraints and bundle impact
 
 - No new dependencies. Map boundaries come from the vendored files in `public/geodata` through
-  `GEO_BOUNDARY_SOURCES`; fonts are the two packages already in devDependencies.
-- Lazy feature chunk: about 88 kB JS (28 kB gzip) plus about 41 kB CSS (8.4 kB gzip). Fonts add
-  about 72 kB of woff2 (Bricolage Grotesque 41 kB, IBM Plex Mono 400/600 15 kB each), loaded only
-  on this route. The JS chunk is over the repo's remaining total-JS budget headroom on a local
-  build; see the draft PR for the budget note.
-- The SVG map and the share card share the same projection and boundary paths.
+  `GEO_BOUNDARY_SOURCES`; fonts are the two packages already in devDependencies (Bricolage
+  Grotesque and IBM Plex Mono, loaded only on this route).
+- Lazy feature output on a local build: about 92.6 kB JS (29.1 kB gzip) and 50.9 kB CSS
+  (9.5 kB gzip), plus the two font families. The repo's total JS budget check still reports the
+  local build at 3,712 kB against 3,650 kB; see the draft PR for that note.
+- The SVG map and the share card share the same projection and boundary paths, the SHIFT
+  letterform geometry (`shiftLettering.ts` feeds both `ShiftWordmark.tsx` and
+  `shareCardShift.ts`), and the lucide Cloud path.
 - Reduced motion (system or `?motion=reduce`) snaps the camera, skips the journey playback, shows
-  the split layers already separated, and reveals bars without transitions. Export draws from the
-  current model, never from an animation.
+  the split layers already separated with the gauge visible, and reveals bars without transitions.
+  Export draws from the current model, never from an animation.
+- Each scene uses its own composition: cover poster (sliced wordmark + outlined year + ticket
+  strip), totals ledger columns, full-width monthly seismograph chart, map-block journey with ink
+  timeline rail, SHIFT split with side-by-side plates and fault gauge, square hazard choice plates
+  and ledger bars, tilted double-plate grade stamp, placemat window bars, press-proof type title,
+  and the card scene's offset-plate canvas preview.

@@ -154,12 +154,16 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
   };
 
   return (
-    <div className="yif-copy yif-rhythm">
-      <p className="yif-eyebrow">{copy.rhythm.eyebrow}</p>
-      <h1 id="yif-heading-rhythm" className="yif-title">
-        {copy.rhythm.heading}
-      </h1>
-      <p className="yif-lede">{revealed ? copy.rhythm.promptAfter : copy.rhythm.prompt}</p>
+    <div className="yif-rhythm">
+      <div className="yif-rhythm__head">
+        <div>
+          <p className="yif-eyebrow">{copy.rhythm.eyebrow}</p>
+          <h1 id="yif-heading-rhythm" className="yif-title yif-title--display">
+            {copy.rhythm.heading}
+          </h1>
+        </div>
+        <p className="yif-lede">{revealed ? copy.rhythm.promptAfter : copy.rhythm.prompt}</p>
+      </div>
 
       <div className={`yif-chart${revealed ? ' is-revealed' : ''}`} role="group" aria-label={copy.rhythm.countsCaption}>
         {data.months.map((month) => (
@@ -323,12 +327,14 @@ export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reduce
   if (hazards.length === 0) return null;
 
   return (
-    <div className="yif-copy yif-hazards">
-      <p className="yif-eyebrow">{copy.hazards.eyebrow}</p>
-      <h1 id="yif-heading-hazards" className="yif-title">
-        {copy.hazards.heading}
-      </h1>
-      <p className="yif-lede">{guess === null ? copy.hazards.prompt : copy.hazards.promptAfter}</p>
+    <div className="yif-hazards">
+      <div className="yif-hazards__head">
+        <p className="yif-eyebrow">{copy.hazards.eyebrow}</p>
+        <h1 id="yif-heading-hazards" className="yif-title yif-title--display">
+          {copy.hazards.heading}
+        </h1>
+        <p className="yif-lede">{guess === null ? copy.hazards.prompt : copy.hazards.promptAfter}</p>
+      </div>
       {guess === null ? (
         <HazardChoices copy={copy} onPick={setGuess} />
       ) : (

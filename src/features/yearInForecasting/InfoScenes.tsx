@@ -9,18 +9,32 @@ import { FORECASTER_TYPE_RULES } from './forecasterType';
 import { MONTH_NAMES, MONTH_SHORT } from './format';
 import { useCountUp, useSceneReveal } from './sceneHooks';
 import type { SceneProps } from './sceneTypes';
+import ShiftWordmark from './ShiftWordmark';
 
-/** Opening cover with the year, lede, and three teased numbers. */
+/** Opening cover: sliced SHIFT masthead, oversized year, and three hidden numbers. */
 export const CoverScene: React.FC<SceneProps> = ({ copy }) => (
-  <div className="yif-copy yif-cover">
-    <p className="yif-eyebrow">{copy.cover.eyebrow}</p>
-    <div className="yif-cover__year" aria-hidden="true">
-      {copy.cover.year}
+  <div className="yif-cover">
+    <div className="yif-cover__masthead">
+      <p className="yif-eyebrow">{copy.cover.eyebrow}</p>
+      <p className="yif-cover__issue">
+        {copy.chrome.brand} · {copy.cover.year}
+      </p>
     </div>
-    <h1 id="yif-heading-cover" className="yif-title yif-title--hero">
-      {copy.cover.title}
-    </h1>
-    <p className="yif-lede">{copy.cover.lede}</p>
+    <div className="yif-cover__hero">
+      <ShiftWordmark className="yif-cover__mark" />
+      <div className="yif-cover__year" aria-hidden="true">
+        {copy.cover.year}
+      </div>
+    </div>
+    <div className="yif-cover__body">
+      <h1 id="yif-heading-cover" className="yif-title yif-title--hero">
+        {copy.cover.title}
+      </h1>
+      <div className="yif-cover__column">
+        <p className="yif-lede">{copy.cover.lede}</p>
+        <p className="yif-hint">{copy.cover.hint}</p>
+      </div>
+    </div>
     <div className="yif-tease" role="group" aria-label={copy.cover.teaseLabel}>
       {copy.cover.teases.map((tease) => (
         <div className="yif-tease__chip" key={tease.label}>
@@ -32,7 +46,6 @@ export const CoverScene: React.FC<SceneProps> = ({ copy }) => (
         </div>
       ))}
     </div>
-    <p className="yif-hint">{copy.cover.hint}</p>
   </div>
 );
 
@@ -46,7 +59,7 @@ interface StatCardProps {
   index: number;
 }
 
-/** One count-up stat card for the year in numbers. */
+/** One count-up stat column for the year in numbers. */
 const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, reducedMotion, index }) => {
   const shown = useCountUp({ target: value, active, reducedMotion, delayMs: delay });
   return (
@@ -61,14 +74,16 @@ const StatCard: React.FC<StatCardProps> = ({ value, label, note, delay, active, 
   );
 };
 
-/** Totals scene: forecasts, forecast days, and longest streak. */
+/** Totals scene: three full-width ledger columns for forecasts, days, and streak. */
 export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion }) => (
-  <div className="yif-copy yif-volume">
-    <p className="yif-eyebrow">{copy.volume.eyebrow}</p>
-    <h1 id="yif-heading-volume" className="yif-title">
-      {copy.volume.heading}
-    </h1>
-    <p className="yif-lede">{copy.volume.lede}</p>
+  <div className="yif-volume">
+    <div className="yif-volume__head">
+      <p className="yif-eyebrow">{copy.volume.eyebrow}</p>
+      <h1 id="yif-heading-volume" className="yif-title yif-title--display">
+        {copy.volume.heading}
+      </h1>
+      <p className="yif-lede">{copy.volume.lede}</p>
+    </div>
     <div className="yif-stats">
       {copy.volume.stats.map((stat, index) => (
         <StatCard
@@ -87,7 +102,6 @@ export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion 
   </div>
 );
 
-/** Best graded day scene with its fade-in grade stamp. */
 /** Grade letter and badge shown in the best graded day stamp. */
 const GradeStamp: React.FC<{ day: BestGradedDay; badge: string }> = ({ day, badge }) => (
   <div className="yif-grade__stamp">
@@ -119,23 +133,27 @@ const GradeFacts: React.FC<{ day: BestGradedDay; labels: YearCopy['graded'] }> =
   </dl>
 );
 
-/** Best graded day scene with its fade-in grade stamp. */
+/** Best graded day scene with its tilted stamp reveal. */
 export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 420 });
   const day = data.bestGradedDay;
   if (!day) return null;
   return (
-    <div className="yif-copy yif-graded">
-      <p className="yif-eyebrow">{copy.graded.eyebrow}</p>
-      <h1 id="yif-heading-graded" className="yif-title">
-        {copy.graded.heading}
-      </h1>
+    <div className="yif-graded">
+      <div className="yif-graded__head">
+        <p className="yif-eyebrow">{copy.graded.eyebrow}</p>
+        <h1 id="yif-heading-graded" className="yif-title yif-title--display">
+          {copy.graded.heading}
+        </h1>
+      </div>
       <div className={`yif-grade${revealed ? ' is-revealed' : ''}`}>
         <GradeStamp day={day} badge={copy.graded.bestBadge} />
         <GradeFacts day={day} labels={copy.graded} />
       </div>
-      <p className="yif-lede yif-grade__lede">{copy.graded.lede}</p>
-      <p className="yif-footnote">{copy.graded.note}</p>
+      <div className="yif-graded__foot">
+        <p className="yif-lede">{copy.graded.lede}</p>
+        <p className="yif-footnote">{copy.graded.note}</p>
+      </div>
     </div>
   );
 };
@@ -150,15 +168,19 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
     .join(', ')}. ${copy.convective.totalLabel}: ${convective.total}.`;
 
   return (
-    <div className="yif-copy yif-convective">
-      <p className="yif-eyebrow">{copy.convective.eyebrow}</p>
-      <div className="yif-badge-row">
-        <span className="yif-badge yif-badge--placeholder">{copy.convective.badge}</span>
-        <span className="yif-badge">{copy.convective.windowLabel}</span>
+    <div className="yif-convective">
+      <div className="yif-convective__head">
+        <div>
+          <p className="yif-eyebrow">{copy.convective.eyebrow}</p>
+          <div className="yif-badge-row">
+            <span className="yif-badge yif-badge--placeholder">{copy.convective.badge}</span>
+            <span className="yif-badge">{copy.convective.windowLabel}</span>
+          </div>
+        </div>
+        <h1 id="yif-heading-convective" className="yif-title yif-title--display">
+          {copy.convective.heading}
+        </h1>
       </div>
-      <h1 id="yif-heading-convective" className="yif-title">
-        {copy.convective.heading}
-      </h1>
       <p className="yif-lede">{copy.convective.body}</p>
       <div className="yif-season" role="img" aria-label={caption}>
         {convective.months.map((entry, index) => {
@@ -198,9 +220,11 @@ export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, a
   ];
 
   return (
-    <div className="yif-copy yif-type">
-      <p className="yif-eyebrow">{copy.title.eyebrow}</p>
-      <p className="yif-type__kicker">{copy.title.kicker}</p>
+    <div className="yif-type">
+      <div className="yif-type__head">
+        <p className="yif-eyebrow">{copy.title.eyebrow}</p>
+        <p className="yif-type__kicker">{copy.title.kicker}</p>
+      </div>
       <h1 id="yif-heading-title" className={`yif-type__name${revealed ? ' is-revealed' : ''}`}>
         {type.title}
       </h1>

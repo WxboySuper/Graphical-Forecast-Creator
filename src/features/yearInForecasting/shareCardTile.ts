@@ -1,16 +1,15 @@
-/** Draws one framed map tile on the share card: real boundaries, the year trail, and a focus dot. */
+/** Draws one offset-print map tile on the share card: real boundaries, the year trail, and a focus dot. */
 import { YIF_COLORS } from './brand';
 import type { FocusStop } from './derive';
 import type { LonLat } from './fixtures';
 import { worldFromLonLat, type BaseMapPaths, type MapPoint } from './mapProjection';
-import { drawText, fillRoundRect, measureText, type Ctx } from './shareCardPaint';
+import { drawText, fillRect, measureText, type Ctx } from './shareCardPaint';
 
 export interface TileSpec {
   x: number;
   y: number;
   width: number;
   height: number;
-  radius: number;
   centre: LonLat;
   zoom: number;
   focusMonth: number;
@@ -18,6 +17,8 @@ export interface TileSpec {
   stops: FocusStop[];
   label: string;
   sublabel: string;
+  /** Colour of the hard offset block behind the tile. */
+  accent?: string;
 }
 
 interface TileFrame {
@@ -38,41 +39,26 @@ const tileFrameFor = ({ spec }: { spec: TileSpec }): TileFrame => ({
   scale: (spec.width / 1000) * spec.zoom,
 });
 
-/** Projects a world point into tile-local pixels. */
+/** Projects a world point into card pixels. */
 const tilePoint = ({ frame, point }: { frame: TileFrame; point: MapPoint }): ScreenPoint => ({
   x: frame.spec.x + frame.spec.width / 2 + (point.x - frame.camera.x) * frame.scale,
   y: frame.spec.y + frame.spec.height / 2 + (point.y - frame.camera.y) * frame.scale,
 });
 
-/** Projects one focus stop into tile-local pixels. */
+/** Projects one focus stop into card pixels. */
 const stopPoint = ({ frame, stop }: { frame: TileFrame; stop: FocusStop }): ScreenPoint =>
   tilePoint({ frame, point: worldFromLonLat(stop.lon, stop.lat) });
 
-/** Soft drop shading under a map tile. */
-const paintTileShadow = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
-  ctx.save();
-  ctx.shadowColor = 'rgba(2, 8, 16, 0.65)';
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 20;
-  fillRoundRect(ctx, { x: spec.x, y: spec.y, width: spec.width, height: spec.height, radius: spec.radius, fill: '#0d2238' });
-  ctx.restore();
-};
-
-/** Base gradient and centre glow of a map tile. */
-const paintTileSurface = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
-  const base = ctx.createLinearGradient(spec.x, spec.y, spec.x + spec.width, spec.y + spec.height);
-  base.addColorStop(0, '#12304c');
-  base.addColorStop(1, '#0a1c30');
-  ctx.fillStyle = base;
-  ctx.fillRect(spec.x, spec.y, spec.width, spec.height);
-
-  const centreX = spec.x + spec.width / 2;
-  const centreY = spec.y + spec.height / 2;
-  const glow = ctx.createRadialGradient(centreX, centreY, 0, centreX, centreY, spec.width * 0.62);
-  glow.addColorStop(0, 'rgba(64, 144, 206, 0.44)');
-  glow.addColorStop(1, 'rgba(64, 144, 206, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(spec.x, spec.y, spec.width, spec.height);
+/** Hard offset colour block behind the tile, like a misregistered print plate. */
+const paintTileOffset = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
+  const offset = Math.max(7, Math.round(spec.width * 0.018));
+  fillRect(ctx, {
+    x: spec.x + offset,
+    y: spec.y + offset,
+    width: spec.width,
+    height: spec.height,
+    fill: spec.accent ?? YIF_COLORS.lime,
+  });
 };
 
 /** Real country, lake, and state boundaries inside a tile. */
@@ -92,52 +78,71 @@ const paintTileMap = ({ ctx, spec, frame }: { ctx: Ctx; spec: TileSpec; frame: T
     ctx.fillStyle = YIF_COLORS.lake;
     ctx.fill(new Path2D(map.lakes));
   }
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
-  ctx.lineWidth = 1.3 / frame.scale;
-  ctx.stroke(countries);
-  ctx.strokeStyle = 'rgba(153, 204, 255, 0.42)';
+  ctx.strokeStyle = YIF_COLORS.countryLine;
   ctx.lineWidth = 1.5 / frame.scale;
+  ctx.stroke(countries);
+  ctx.strokeStyle = YIF_COLORS.stateLine;
+  ctx.lineWidth = 1.6 / frame.scale;
   ctx.stroke(new Path2D(map.states));
   ctx.restore();
 };
 
-/** Year trail line inside a tile. */
+/** Traces the projected trail polyline on the target path. */
+const traceTrail = ({ ctx, points, offsetX = 0, offsetY = 0 }: { ctx: Ctx; points: ScreenPoint[]; offsetX?: number; offsetY?: number }): void => {
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    const px = point.x + offsetX;
+    const py = point.y + offsetY;
+    if (index === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+};
+
+/** Year trail line with a lime ghost plate offset behind the magenta line. */
 const paintTileTrail = ({ ctx, frame, stops }: { ctx: Ctx; frame: TileFrame; stops: FocusStop[] }): void => {
   if (stops.length < 2) return;
   const points = stops.map((stop) => stopPoint({ frame, stop }));
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.62)';
-  ctx.lineWidth = 3;
+  ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  traceTrail({ ctx, points, offsetX: 7, offsetY: 5 });
+  ctx.strokeStyle = YIF_COLORS.lime;
+  ctx.lineWidth = 4.5;
   ctx.stroke();
+  traceTrail({ ctx, points });
+  ctx.strokeStyle = YIF_COLORS.magenta;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
 };
 
-/** Haloed marker for the tile's own month. */
+/** Marker for the tile's own month: lime plate, ink ring, magenta centre. */
 const paintFocusMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): void => {
   ctx.beginPath();
-  ctx.arc(point.x, point.y, 19, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(125, 211, 252, 0.2)';
+  ctx.arc(point.x, point.y, 18, 0, Math.PI * 2);
+  ctx.fillStyle = YIF_COLORS.lime;
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
-  ctx.fillStyle = YIF_COLORS.ink;
+  ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+  ctx.fillStyle = YIF_COLORS.paperLift;
   ctx.fill();
-  ctx.beginPath();
-  ctx.arc(point.x, point.y, 16, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(238, 243, 245, 0.75)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = YIF_COLORS.ink;
+  ctx.lineWidth = 3;
   ctx.stroke();
-};
-
-/** Small marker for the other months. */
-const paintPlainMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): void => {
   ctx.beginPath();
   ctx.arc(point.x, point.y, 5, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(238, 243, 245, 0.62)';
+  ctx.fillStyle = YIF_COLORS.magenta;
   ctx.fill();
+};
+
+/** Small ink marker for the other months. */
+const paintPlainMarker = ({ ctx, point }: { ctx: Ctx; point: ScreenPoint }): void => {
+  ctx.beginPath();
+  ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+  ctx.fillStyle = YIF_COLORS.ink;
+  ctx.globalAlpha = 0.72;
+  ctx.fill();
+  ctx.globalAlpha = 1;
 };
 
 /** Focus marker for the tile's month and plain markers for the rest. */
@@ -159,7 +164,7 @@ const paintTileStops = ({
   });
 };
 
-/** Corner pill with the month and centre latitude. */
+/** Square ink label plate with the month and centre latitude. */
 const paintTileLabel = ({
   ctx,
   position,
@@ -171,48 +176,39 @@ const paintTileLabel = ({
   label: string;
   sublabel: string;
 }): void => {
-  const style = { size: 24, weight: 600, family: 'mono', tracking: 2 } as const;
+  const style = { size: 16, weight: 600, family: 'mono', tracking: 1.2 } as const;
   const text = `${label} · ${sublabel}`;
-  const pillWidth = measureText(ctx, { text, x: 0, y: 0, ...style }) + 36;
-  fillRoundRect(ctx, {
-    x: position.x,
-    y: position.y,
-    width: pillWidth,
-    height: 46,
-    radius: 23,
-    fill: 'rgba(5, 15, 26, 0.78)',
-    stroke: 'rgba(125, 211, 252, 0.34)',
+  const plateWidth = measureText(ctx, { text, x: 0, y: 0, ...style }) + 24;
+  fillRect(ctx, {
+    x: position.x + 12,
+    y: position.y + 12,
+    width: plateWidth,
+    height: 32,
+    fill: YIF_COLORS.ink,
   });
-  drawText(ctx, { text, x: position.x + 18, y: position.y + 31, ...style, color: YIF_COLORS.ink });
+  drawText(ctx, { text, x: position.x + 24, y: position.y + 33, ...style, color: YIF_COLORS.bone });
 };
 
-/** Subtle inner border around a map tile. */
-const paintTileBorder = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
-  ctx.beginPath();
-  ctx.roundRect(spec.x + 1, spec.y + 1, spec.width - 2, spec.height - 2, spec.radius - 1);
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.4)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-};
-
-/** Draws a rounded, clipped map tile with its trail and corner label. */
+/** Draws a square, paper-backed map tile with an offset plate, real map, trail, and ink label. */
 export const drawMapTile = ({ ctx, spec }: { ctx: Ctx; spec: TileSpec }): void => {
   const frame = tileFrameFor({ spec });
-  paintTileShadow({ ctx, spec });
+  paintTileOffset({ ctx, spec });
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(spec.x, spec.y, spec.width, spec.height, spec.radius);
+  ctx.rect(spec.x, spec.y, spec.width, spec.height);
   ctx.clip();
-  paintTileSurface({ ctx, spec });
+  fillRect(ctx, { x: spec.x, y: spec.y, width: spec.width, height: spec.height, fill: YIF_COLORS.paperLift });
   paintTileMap({ ctx, spec, frame });
   paintTileTrail({ ctx, frame, stops: spec.stops });
   paintTileStops({ ctx, frame, stops: spec.stops, focusMonth: spec.focusMonth });
   paintTileLabel({
     ctx,
-    position: { x: spec.x + 20, y: spec.y + 20 },
+    position: { x: spec.x, y: spec.y },
     label: spec.label,
     sublabel: spec.sublabel,
   });
   ctx.restore();
-  paintTileBorder({ ctx, spec });
+  ctx.strokeStyle = YIF_COLORS.ink;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(spec.x + 1.5, spec.y + 1.5, spec.width - 3, spec.height - 3);
 };

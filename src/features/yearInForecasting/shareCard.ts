@@ -2,15 +2,17 @@
  * Share card renderer and PNG export.
  *
  * The card is drawn directly on a 2D canvas at its final pixel size (story 1080x1920,
- * post 1080x1350). The on-screen preview and the downloaded PNG come from the same draw
- * function, and export draws synchronously from the current model, so it never waits on a
- * scene animation. Drawing blocks live in `shareCardBlocks.ts`, the map tile in
- * `shareCardTile.ts`, and the low-level paint helpers in `shareCardPaint.ts`.
+ * post 1080x1350) as an offset-print poster: bone paper, aubergine ink, hot magenta and
+ * acid lime plates, the custom sliced SHIFT wordmark, and the lucide Cloud brand mark.
+ * The on-screen preview and the downloaded PNG come from the same draw function, and
+ * export draws synchronously from the current model, so it never waits on a scene animation.
  */
 import { YIF_COLORS } from './brand';
 import type { CardFormat } from './copyTypes';
 import type { BaseMapPaths } from './mapProjection';
 import {
+  densePanelGap,
+  densePanelHeight,
   drawDensePanel,
   drawFooter,
   drawHeader,
@@ -18,8 +20,12 @@ import {
   drawShiftVisual,
   drawStatsBand,
   drawTitleBlock,
+  footerBandHeight,
+  monthsPanelHeight,
+  shiftVisualHeight,
+  statsBandHeight,
 } from './shareCardBlocks';
-import { cardMargin, drawParagraph, paintBackground, type Ctx } from './shareCardPaint';
+import { cardMargin, drawParagraph, paintBackground, wrapLines, type Ctx } from './shareCardPaint';
 import { CARD_SIZES, type ShareCardModel } from './shareCardModel';
 
 export { CARD_SIZES, buildShareCardModel } from './shareCardModel';
@@ -29,6 +35,7 @@ interface CardContext {
   ctx: Ctx;
   model: ShareCardModel;
   width: number;
+  height: number;
   map: BaseMapPaths | null;
 }
 
@@ -40,61 +47,121 @@ interface SparseNoteOptions {
   compact: boolean;
 }
 
-/** Draws the sparse-data disclaimer line under the months panel. */
-const drawSparseNote = ({ ctx, model, width, top, compact }: SparseNoteOptions): void => {
-  if (!model.deficitLine) return;
+/** Height of the sparse disclaimer line block. */
+const sparseNoteHeight = ({ ctx, model, width, compact }: Omit<SparseNoteOptions, 'top'>): number => {
+  if (!model.deficitLine) return 0;
   const margin = cardMargin({ compact });
-  const noteSize = compact ? 21 : 26;
-  drawParagraph(ctx, {
+  const noteSize = compact ? 19 : 23;
+  const lines = wrapLines(ctx, {
+    text: model.deficitLine,
+    maxWidth: width - margin * 2 - 10,
+    size: noteSize,
+    weight: 500,
+  });
+  return noteSize + lines.length * noteSize * 1.36;
+};
+
+/** Gap between the months panel and the sparse disclaimer line. */
+const sparseNoteGap = ({ compact }: { compact: boolean }): number => (compact ? 12 : 18);
+
+/** Draws the sparse-data disclaimer line under the months panel and returns its bottom. */
+const drawSparseNote = ({ ctx, model, width, top, compact }: SparseNoteOptions): number => {
+  if (!model.deficitLine) return top;
+  const margin = cardMargin({ compact });
+  const noteSize = compact ? 19 : 23;
+  return drawParagraph(ctx, {
     text: model.deficitLine,
     x: margin,
-    y: top,
-    maxWidth: width - margin * 2 - 20,
-    lineHeight: noteSize * 1.35,
+    y: top + noteSize,
+    maxWidth: width - margin * 2 - 10,
+    lineHeight: noteSize * 1.36,
     size: noteSize,
     weight: 500,
     color: YIF_COLORS.cardMuted,
   });
 };
 
-/** Draws the dense recap panels, or the sparse months panel plus note. */
-const drawRecapPanel = ({
-  ctx,
-  model,
-  width,
-  top,
-  compact,
-}: {
+interface RecapInput {
   ctx: Ctx;
   model: ShareCardModel;
   width: number;
   top: number;
   compact: boolean;
-}): void => {
+}
+
+/** Dense years get hazard plus grade panels; sparse years get a tall month panel and note. */
+const drawRecapPanels = ({ ctx, model, width, top, compact }: RecapInput): number => {
   if (model.hazards) {
-    drawDensePanel({ ctx, model, width, top, compact });
-    return;
+    const afterPanels = drawDensePanel({ ctx, model, width, top, compact });
+    const monthsTop = afterPanels + densePanelGap({ compact });
+    return drawMonthsPanel({ ctx, model, width, top: monthsTop, compact });
   }
-  const end = drawMonthsPanel({ ctx, model, width, top, compact, tall: true });
-  drawSparseNote({ ctx, model, width, top: end + (compact ? 34 : 44), compact });
+  const afterMonths = drawMonthsPanel({ ctx, model, width, top, compact });
+  const noteTop = afterMonths + sparseNoteGap({ compact });
+  return drawSparseNote({ ctx, model, width, top: noteTop, compact });
+};
+
+/** Total height of the recap panels for the current data shape. */
+const recapHeight = ({ ctx, model, width, compact }: Omit<RecapInput, 'top'>): number => {
+  const monthsHeight = monthsPanelHeight({ compact });
+  if (model.hazards) {
+    return densePanelHeight({ compact }) + densePanelGap({ compact }) + monthsHeight;
+  }
+  return (
+    monthsHeight +
+    sparseNoteGap({ compact }) +
+    sparseNoteHeight({ ctx, model, width, compact })
+  );
+};
+
+interface FramedCardOptions {
+  ctx: Ctx;
+  model: ShareCardModel;
+  width: number;
+  height: number;
+  map: BaseMapPaths | null;
+  compact: boolean;
+  headerTop: number;
+  titleTop: number;
+}
+
+/** Draws header, title, and the lower blocks with evenly distributed vertical gaps. */
+const drawFramedCard = ({
+  ctx,
+  model,
+  width,
+  height,
+  map,
+  compact,
+  headerTop,
+  titleTop,
+}: FramedCardOptions): void => {
+  drawHeader({ ctx, model, width, top: headerTop, compact });
+  const titleBottom = drawTitleBlock({ ctx, model, width, top: titleTop, compact });
+  const footerTop = height - footerBandHeight({ compact });
+  const bottomLimit = compact ? 18 : 28;
+  const statsHeight = statsBandHeight({ compact });
+  const shiftHeight = shiftVisualHeight({ model, width, compact });
+  const recap = recapHeight({ ctx, model, width, compact });
+  const lowerHeight = shiftHeight + statsHeight + recap;
+  const leftover = footerTop - bottomLimit - titleBottom - lowerHeight;
+  const gap = Math.max(compact ? 14 : 20, leftover / 4);
+  const shiftTop = titleBottom + gap;
+  const statsTop = shiftTop + shiftHeight + gap;
+  const recapTop = statsTop + statsHeight + gap;
+  drawShiftVisual({ ctx, model, width, top: shiftTop, compact, map });
+  drawStatsBand({ ctx, model, width, top: statsTop, compact });
+  drawRecapPanels({ ctx, model, width, top: recapTop, compact });
 };
 
 /** Lays out the 1080x1350 post card. */
-const drawPostCard = ({ ctx, model, width, map }: CardContext): void => {
-  drawHeader({ ctx, model, width, top: 44, compact: true });
-  let y = drawTitleBlock({ ctx, model, width, top: 124, compact: true });
-  y = drawShiftVisual({ ctx, model, width, top: y + 14, compact: true, map });
-  y = drawStatsBand({ ctx, model, width, top: y + 12, compact: true });
-  drawRecapPanel({ ctx, model, width, top: y + 10, compact: true });
+const drawPostCard = ({ ctx, model, width, height, map }: CardContext): void => {
+  drawFramedCard({ ctx, model, width, height, map, compact: true, headerTop: 28, titleTop: 100 });
 };
 
 /** Lays out the 1080x1920 story card. */
-const drawStoryCard = ({ ctx, model, width, map }: CardContext): void => {
-  drawHeader({ ctx, model, width, top: 80, compact: false });
-  let y = drawTitleBlock({ ctx, model, width, top: 228, compact: false });
-  y = drawShiftVisual({ ctx, model, width, top: y + 26, compact: false, map });
-  y = drawStatsBand({ ctx, model, width, top: y + 14, compact: false });
-  drawRecapPanel({ ctx, model, width, top: y + 16, compact: false });
+const drawStoryCard = ({ ctx, model, width, height, map }: CardContext): void => {
+  drawFramedCard({ ctx, model, width, height, map, compact: false, headerTop: 56, titleTop: 154 });
 };
 
 /** Draws the full share card into a 2D context sized to the canvas. */
@@ -109,10 +176,10 @@ export const drawShareCard = (
   ctx.save();
   paintBackground(ctx, { width, height });
   if (format === 'post') {
-    drawPostCard({ ctx, model, width, map });
+    drawPostCard({ ctx, model, width, height, map });
     drawFooter({ ctx, width, height, compact: true });
   } else {
-    drawStoryCard({ ctx, model, width, map });
+    drawStoryCard({ ctx, model, width, height, map });
     drawFooter({ ctx, width, height, compact: false });
   }
   ctx.restore();

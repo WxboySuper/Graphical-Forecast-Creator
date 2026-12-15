@@ -222,18 +222,6 @@ export const MapWorld: React.FC<MapWorldProps> = ({
   return (
     <div className="yif-map" ref={containerRef} data-mode={mode} style={style} aria-hidden="true">
       <svg className="yif-map__svg" width={viewport.width} height={viewport.height}>
-        <defs>
-          <radialGradient id="yif-map-glow" cx="68%" cy="46%" r="62%">
-            <stop offset="0%" stopColor="#1d4e7a" stopOpacity="0.42" />
-            <stop offset="55%" stopColor="#0e2a46" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#081522" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="yif-map-fade" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#081522" stopOpacity="0" />
-            <stop offset="100%" stopColor="#081522" stopOpacity="0.92" />
-          </linearGradient>
-        </defs>
-        <rect x="0" y="0" width={viewport.width} height={viewport.height} fill="url(#yif-map-glow)" />
         <g ref={cameraGroupRef}>
           {readyMap ? (
             <>

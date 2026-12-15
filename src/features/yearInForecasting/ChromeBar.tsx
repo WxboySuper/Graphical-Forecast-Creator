@@ -1,28 +1,8 @@
 /** Top chrome inside the stage: brand mark, voice switch, review trigger, and skip-to-card. */
-import { ArrowRight, SlidersHorizontal } from 'lucide-react';
-import { CLOUD_MARK_PATH, CLOUD_MARK_STROKE_WIDTH, CLOUD_MARK_VIEWBOX } from './brand';
+import { ArrowRight, Cloud, SlidersHorizontal } from 'lucide-react';
 import type { Voice, YearCopy } from './copy';
 
 const VOICE_OPTIONS = ['playful', 'discussion'] as const;
-
-/** Inline GFC cloud mark used in the stage header. */
-const CloudMark: React.FC<{ className?: string }> = ({ className }) => (
-  <svg
-    className={className}
-    viewBox={`${CLOUD_MARK_VIEWBOX.x} ${CLOUD_MARK_VIEWBOX.y} ${CLOUD_MARK_VIEWBOX.width} ${CLOUD_MARK_VIEWBOX.height}`}
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path
-      d={CLOUD_MARK_PATH}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={CLOUD_MARK_STROKE_WIDTH}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 export interface ChromeBarProps {
   copy: YearCopy;
@@ -45,7 +25,7 @@ export const ChromeBar: React.FC<ChromeBarProps> = ({
   <header className="yif__chrome">
     <div className="yif__brand">
       <span className="yif__brand-mark">
-        <CloudMark className="yif__brand-cloud" />
+        <Cloud className="yif__brand-cloud" size={19} strokeWidth={2.2} aria-hidden="true" />
       </span>
       <span className="yif__brand-copy">
         <span className="yif__brand-name">{copy.chrome.brand}</span>
