@@ -1508,12 +1508,17 @@ test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts
 
 const BETA_SENTRY_DSN = 'https://public-key@o123.ingest.eu.sentry.io/456';
 
+/** Returns the hostname of a fetch input, or an empty string when it does not parse as a URL. */
+const fetchHostname = (input) => {
+  try { return new URL(String(input)).hostname; } catch { return ''; }
+};
+
 /** Replaces global fetch, recording Sentry ingest posts and delegating other calls to the fallback. */
 const recordSentryPosts = (fallbackFetch) => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    if (String(input).includes('.sentry.io/')) {
+    if (fetchHostname(input).endsWith('.sentry.io')) {
       calls.push({ url: String(input), init });
       return new Response(null, { status: 200 });
     }
@@ -1712,7 +1717,7 @@ test('Stripe cleanup queue failures reach Sentry without the customer id and sti
   db.billingCleanupQueue.set('cus_123456', { customer_id: 'cus_123456', attempts: 0 });
   const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test_beta', SENTRY_DSN: BETA_SENTRY_DSN };
   const recorder = recordSentryPosts((input) => {
-    if (String(input).includes('api.stripe.com')) {
+    if (fetchHostname(input) === 'api.stripe.com') {
       return Promise.resolve(Response.json(
         { error: { code: 'api_error', message: 'customer cus_123456 failed for test@example.com' } },
         { status: 500 },
