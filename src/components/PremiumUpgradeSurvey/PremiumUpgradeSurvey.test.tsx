@@ -31,6 +31,7 @@ const globals = globalThis as typeof globalThis & { __GFC_FEEDBACK_API_URL__?: s
 
 const premiumUser = { uid: 'user-premium', getIdToken: async () => 'token' };
 const signedInPremium = { status: 'signed_in', user: premiumUser };
+const freeEntitlement = { premiumActive: false, entitlementStatus: 'free', effectiveSource: 'none' };
 
 const renderPrompt = (blocked = false) =>
   render(
@@ -274,11 +275,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
 
   test('shows for a signed-in free user when the preview override is set', async () => {
     localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-      effectiveSource: 'none',
-    });
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/why'd you upgrade/i)).toBeInTheDocument();
@@ -291,43 +288,17 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  test('does not show for a signed-out user when the preview override is set', async () => {
-    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
-    mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-      effectiveSource: 'none',
-    });
-    renderPrompt();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('does not enable preview when the override key is not set to 1', async () => {
-    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '0');
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-      effectiveSource: 'none',
-    });
-    renderPrompt();
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  test('preview override still respects a blocking modal', async () => {
-    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, '1');
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-      effectiveSource: 'none',
-    });
-    renderPrompt(true);
+  test.each([
+    ['a signed-out user with the preview key set to 1', { previewValue: '1', signedOut: true, blocked: false }],
+    ['the preview key set to 0', { previewValue: '0', signedOut: false, blocked: false }],
+    ['a blocking modal open with the preview key set to 1', { previewValue: '1', signedOut: false, blocked: true }],
+  ])('does not show for %s', async (_label, setup) => {
+    localStorage.setItem(PREMIUM_UPGRADE_SURVEY_PREVIEW_KEY, setup.previewValue);
+    if (setup.signedOut) {
+      mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
+    }
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
+    renderPrompt(setup.blocked);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
@@ -336,11 +307,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
 
   test('preview URL parameter stores the override and is stripped from the URL', async () => {
     window.history.replaceState({}, '', '/?premiumSurveyPreview=1&keep=me');
-    mockUseEntitlement.mockReturnValue({
-      premiumActive: false,
-      entitlementStatus: 'free',
-      effectiveSource: 'none',
-    });
+    mockUseEntitlement.mockReturnValue(freeEntitlement);
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(localStorage.getItem('gfc.premiumSurvey.preview')).toBe('1');
