@@ -1,0 +1,26 @@
+scripts/check-bundle-budget.mjs
+  s_8daa7dfa5d916d::t_9cdfa93a813b1e 146,162,175,177-178,203,206,230,234-236,259,261-262
+  s_8daa7dfa5d916d::t_b80e516bbdbba2 285-310,339
+  s_8daa7dfa5d916d::t_3c93d3b5cbbf82 268,277,345,351-352,354,357,360,364,367,369-387
+scripts/check-bundle-budget.test.mjs
+  s_8daa7dfa5d916d::t_f265fdd60b6e55 71-74
+scripts/lib/bundle-imports.mjs
+  s_8daa7dfa5d916d::t_1934b94489b97b 15-26,28,30,32,35-41
+  s_8daa7dfa5d916d::t_74060d2f29d456 27,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b504ed4b409a99fbe5aa024852d36f92971c22c4",
+  "prompts": {},
+  "sessions": {
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
