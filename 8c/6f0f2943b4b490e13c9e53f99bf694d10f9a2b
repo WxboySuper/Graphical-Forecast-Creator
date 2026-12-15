@@ -1,0 +1,32 @@
+src/components/Winter/core/useWinterForecast.ts
+  s_cbc8fa1770876d::t_b75bd858688d50 113-119
+src/components/Winter/core/winterPersistence.test.ts
+  s_cbc8fa1770876d::t_d4205f0c87de47 13
+  s_cbc8fa1770876d::t_5b8c6d4cf74d2b 43-44,50-54
+  s_cbc8fa1770876d::t_667ac4eed8e86d 45-49
+src/components/Winter/core/winterPersistence.ts
+  s_cbc8fa1770876d::t_624b3e72d6f8b6 37-38,40,42-49,51,54-58,61-62,64-65,68-72
+  s_cbc8fa1770876d::t_1a17db9a215493 14-18
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_cbc8fa1770876d::t_b8a24f7d7ee2f7 67
+src/components/Winter/core/useWinterForecast.test.ts
+  s_cbc8fa1770876d::t_429ca5658d79d7 23
+  s_cbc8fa1770876d::t_71e715f8ed90dc 55-59,65-71
+  s_cbc8fa1770876d::t_a26e44441a675a 60-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c6f0f2943b4b490e13c9e53f99bf694d10f9a2b",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
