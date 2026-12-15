@@ -144,6 +144,35 @@ describe('tstmGeneration utilities', () => {
     expect(() => parseTstmGenerationResponse({ features: [] })).toThrow(/invalid response/);
   });
 
+  test('parses a thunder-free empty response as an empty outlook, not an error', async () => {
+    const emptyPayload = {
+      features: [],
+      run: '2026-06-15T12:00:00Z',
+      forecastHours: [24],
+      effectiveStart: '2026-06-16T12:00:00Z',
+      effectiveEnd: '2026-06-17T12:00:00Z',
+      warnings: [],
+      complete: true,
+    };
+    const parsed = parseTstmGenerationResponse(emptyPayload);
+    expect(parsed.features).toEqual([]);
+    expect(parsed.run).toBe('2026-06-15T12:00:00Z');
+
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => emptyPayload,
+    }) as jest.Mock;
+    try {
+      await expect(requestLatestTstmData(2)).resolves.toMatchObject({
+        features: [],
+        run: '2026-06-15T12:00:00Z',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   test('reads structured latest failure reasons from API payloads', () => {
     expect(readTstmLatestFailureReason({ reason: 'cache_miss' })).toBe('cache_miss');
     expect(readTstmLatestFailureReason({ reason: 'cache_stale' })).toBe('cache_stale');

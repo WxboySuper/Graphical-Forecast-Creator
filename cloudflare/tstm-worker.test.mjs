@@ -62,6 +62,19 @@ test('serves the stored day with the same body the app already reads', async () 
   assert.deepEqual(bucket.reads, ['tstm/v1/day1/full.json']);
 });
 
+test('serves a stored thunder-free day as an empty outlook, not a miss or corrupt object', async () => {
+  const empty = stored({ day: 2, features: [] });
+  const bucket = bucketWith({ 'tstm/v1/day2/full.json': empty });
+  const response = await withFrozenClock(() => serve('/api/tstm/latest?day=2&period=full', bucket));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), empty);
+
+  const status = await withFrozenClock(() => serve('/api/tstm/status', bucket));
+  const body = await status.json();
+  assert.equal(body.cache.day2.full.available, true);
+  assert.equal(body.cache.day2.full.run, '2026-06-15T12:00:00Z');
+});
+
 test('default period is full, and the day must be 1 or 2', async () => {
   const bucket = bucketWith({ 'tstm/v1/day2/full.json': stored({ day: 2 }) });
   const ok = await withFrozenClock(() => serve('/api/tstm/latest?day=2', bucket));

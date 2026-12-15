@@ -377,9 +377,18 @@ def load_spc_period_arrays(
         if loaded is None:
             continue
         data_array, url = loaded
+        values = normalize_values(np.asarray(data_array.values))
+        if not np.isfinite(values).any():
+            print(
+                f"SPC calibrated thunder miss: run={window.refs_run:%Y-%m-%d %HZ} "
+                f"period={period} f{forecast_hour:03d} no finite values",
+                file=sys.stderr,
+                flush=True,
+            )
+            continue
         if template is None:
             template = data_array
-        arrays.append(normalize_values(np.asarray(data_array.values)))
+        arrays.append(values)
         matched_hours.append(forecast_hour)
         urls.append(url)
         if period == "full":
@@ -607,7 +616,8 @@ def _build_completeness(
 ) -> dict[str, Any] | None:
     """Build completeness metadata for ingestion mode, or None.
 
-    *ctx* may contain ``matched_hours`` (list[int]) and ``warnings`` (list[str]).
+    *ctx* may contain ``matched_hours`` (list[int]), ``warnings`` (list[str]),
+    and ``period`` (str or None), the SPC period the loaded signal used.
     """
     if not ingestion_mode:
         return None
@@ -615,8 +625,16 @@ def _build_completeness(
     checked = window.forecast_hours
     matched = ctx.get("matched_hours", [])
     missing = sorted(set(checked) - set(matched))
+    # An empty feature list is complete only when every checked hour loaded,
+    # nothing reached the threshold, and the loaded period covers the whole
+    # window. Missing or unchecked hours are not a thunder-free forecast. A
+    # clear 4hr or 1hr fallback checked only the final hours, so it stays
+    # incomplete until a full frame covers the window.
+    complete = bool(checked) and not missing
+    if not features and ctx.get("period") != "full":
+        complete = False
     return {
-        "complete": len(features) > 0 and not missing,
+        "complete": complete,
         "checkedHours": checked,
         "matchedHours": matched,
         "missingHours": missing,
@@ -679,7 +697,11 @@ def build_response(payload: dict[str, Any], ingestion_mode: bool = False) -> dic
         completeness_window = replace(response_window, forecast_hours=checked_hours)
     completeness = _build_completeness(
         ingestion_mode, completeness_window, features,
-        {"matched_hours": matched_hours, "warnings": warnings},
+        {
+            "matched_hours": matched_hours,
+            "warnings": warnings,
+            "period": calibrated_thunder.period if calibrated_thunder is not None else None,
+        },
     )
     if completeness is not None:
         response["completeness"] = completeness

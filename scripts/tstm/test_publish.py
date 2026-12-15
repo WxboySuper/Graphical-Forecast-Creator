@@ -32,6 +32,9 @@ def complete_result(run: str = "2026-06-15T12:00:00Z", features: int = 1, period
     }
 
 
+EMPTY_COMPLETE = {"complete": True, "checkedHours": [0], "matchedHours": [0], "missingHours": []}
+
+
 def runner_returning(result: dict | None = None, *, returncode: int = 0, stdout: str | None = None):
     """A generator stand-in: answers with a fixed payload and records each stdin payload it received."""
     calls: list[str] = []
@@ -197,6 +200,96 @@ class PublishTests(unittest.TestCase):
             self.assertEqual(outcome, "not_ready")
             self.assertEqual(store.puts, [])
             self.assertEqual(store.lists, 0)
+
+    def test_a_complete_empty_result_publishes_an_empty_outlook(self):
+        # No region reached the threshold, but every checked hour loaded.
+        # This replaces the previous day's stored polygons instead of leaving them in place.
+        store = FakeStore()
+        result = {**complete_result(features=0), "completeness": EMPTY_COMPLETE}
+        outcome = publish.publish_day(
+            publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+            runner=runner_returning(result),
+        )
+        self.assertEqual(outcome, "written")
+        self.assertEqual(len(store.puts), 1)
+        key, body, metadata = store.puts[0]
+        self.assertEqual(key, KEY1)
+        self.assertEqual(metadata, {"run": "2026-06-15T12:00:00Z", "period": "full", "effectiveend": "2026-06-16T12:00:00Z"})
+        obj = json.loads(body)
+        self.assertEqual(obj["features"], [])
+        self.assertTrue(obj["complete"])
+        self.assertEqual(obj["effectiveStart"], "2026-06-15T12:00:00Z")
+        self.assertEqual(obj["effectiveEnd"], "2026-06-16T12:00:00Z")
+
+    def test_a_complete_empty_day2_result_publishes_an_empty_outlook(self):
+        result = {**complete_result(features=0, effective_end="2026-06-17T12:00:00Z"), "completeness": EMPTY_COMPLETE}
+        result["effectiveStart"] = "2026-06-16T12:00:00Z"
+        store = FakeStore()
+        outcome = publish.publish_day(
+            publish.Candidate(2, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+            runner=runner_returning(result),
+        )
+        self.assertEqual(outcome, "written")
+        key, body, metadata = store.puts[0]
+        self.assertEqual(key, KEY2)
+        self.assertEqual(metadata["effectiveend"], "2026-06-17T12:00:00Z")
+        obj = json.loads(body)
+        self.assertEqual(obj["day"], 2)
+        self.assertEqual(obj["features"], [])
+        self.assertEqual(obj["effectiveStart"], "2026-06-16T12:00:00Z")
+        self.assertEqual(obj["effectiveEnd"], "2026-06-17T12:00:00Z")
+
+    def test_an_empty_result_with_missing_hours_writes_nothing(self):
+        # Missing source hours are not a thunder-free forecast, even when the
+        # completeness flag itself does not say so. The last good object stays.
+        for completeness in (
+            {"complete": False, "checkedHours": [0, 24], "matchedHours": [0], "missingHours": [24]},
+            {"complete": True, "checkedHours": [0, 24], "matchedHours": [0], "missingHours": [24]},
+            {"complete": True, "checkedHours": [], "matchedHours": [], "missingHours": []},
+        ):
+            with self.subTest(completeness=completeness):
+                store = FakeStore({KEY1: "2026-06-15T06:00:00Z"})
+                result = {**complete_result(features=0), "completeness": completeness}
+                outcome = publish.publish_day(
+                    publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+                    runner=runner_returning(result),
+                )
+                self.assertEqual(outcome, "not_ready")
+                self.assertEqual(store.puts, [])
+                self.assertEqual(store.lists, 0)
+
+    def test_an_empty_fallback_result_writes_nothing(self):
+        # A clear 4hr or 1hr fallback checked only the final hours. It cannot
+        # prove the whole valid window is thunder-free, so the stored outlook
+        # stays until a full frame arrives.
+        for period in ("4hr", "1hr"):
+            with self.subTest(period=period):
+                store = FakeStore({KEY1: "2026-06-15T06:00:00Z"})
+                result = {**complete_result(features=0, period=period), "completeness": EMPTY_COMPLETE}
+                outcome = publish.publish_day(
+                    publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+                    runner=runner_returning(result),
+                )
+                self.assertEqual(outcome, "not_ready")
+                self.assertEqual(store.puts, [])
+
+    def test_a_complete_empty_result_with_the_wrong_window_end_is_not_written(self):
+        store = FakeStore()
+        result = {**complete_result(features=0, effective_end="2026-06-17T12:00:00Z"), "completeness": EMPTY_COMPLETE}
+        outcome = publish.publish_day(
+            publish.Candidate(1, "2026-06-15T12:00:00Z"), now=NOW, store=store,
+            runner=runner_returning(result),
+        )
+        self.assertEqual(outcome, "not_ready")
+        self.assertEqual(store.puts, [])
+
+    def test_a_stored_empty_day_is_not_rewritten_on_the_next_run(self):
+        store = FakeStore()
+        candidate = publish.Candidate(1, "2026-06-15T12:00:00Z")
+        runner = runner_returning({**complete_result(features=0), "completeness": EMPTY_COMPLETE})
+        self.assertEqual(publish.publish_day(candidate, now=NOW, store=store, runner=runner), "written")
+        self.assertEqual(publish.publish_day(candidate, now=NOW, store=store, runner=runner), "unchanged")
+        self.assertEqual(len(store.puts), 1)
 
     def test_an_identical_stored_run_and_period_is_not_rewritten(self):
         store = FakeStore({KEY1: "2026-06-15T12:00:00Z"})

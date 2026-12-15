@@ -8,8 +8,11 @@ overwrites that key, so storage stays at one object per day and nothing ever nee
 
 Safety rules:
 
-- Nothing is written until the generated result is complete and inside the caps. A failed,
-  partial or empty run therefore leaves the last good object in place.
+- Nothing is written until the generated result is complete and inside the caps. A failed or
+  partial run therefore leaves the last good object in place. A complete run with no features
+  (every checked hour loaded and no region reached the threshold) is written as an empty
+  outlook, so a thunder-free day replaces the previous day's polygons instead of leaving
+  them in place.
 - The publisher never deletes. Stable keys are overwritten in place.
 - An identical run, period and valid window is not rewritten. An older run never replaces a
   newer stored run. The same run may be upgraded from a fallback period (4hr or 1hr) to full,
@@ -160,15 +163,57 @@ def object_key(day: int) -> str:
     return f"{KEY_PREFIX}day{day}/{PERIOD}.json"
 
 
+def _completeness_blocks_run(completeness: Any) -> bool:
+    """True when the generator positively reports an incomplete run."""
+    if not isinstance(completeness, dict):
+        return False
+    if completeness.get("complete") is False:
+        return True
+    missing = completeness.get("missingHours")
+    if not isinstance(missing, list):
+        return False
+    return bool(missing)
+
+
+def _empty_run_is_complete(completeness: Any, period: str) -> bool:
+    """True when completeness proves a thunder-free run covered every checked hour.
+
+    ``period`` is the SPC period the generator used. Only a full-period run
+    covers the whole valid window, so a clear 4hr or 1hr fallback (which
+    checked only the final hours) cannot prove a thunder-free day.
+    """
+    if not isinstance(completeness, dict):
+        return False
+    if period != PERIOD:
+        return False
+    if completeness.get("complete") is not True:
+        return False
+    if completeness.get("missingHours") != []:
+        return False
+    checked = completeness.get("checkedHours")
+    if not isinstance(checked, list):
+        return False
+    return bool(checked)
+
+
 def is_run_complete(result: Any) -> bool:
-    """Mirrors ``isRunComplete`` in server/tstm-ingestion.js."""
+    """Mirrors ``isRunComplete`` in server/tstm-ingestion.js.
+
+    A result with features is complete unless the generator reports missing
+    hours or an incomplete run. An empty feature list needs positive proof
+    instead (see ``_empty_run_is_complete``). Empty without that proof is
+    indistinguishable from a failed or partial run, so it stays not ready
+    and the last good object is kept.
+    """
     if not isinstance(result, dict):
         return False
     features = result.get("features")
-    if not isinstance(features, list) or not features:
+    if not isinstance(features, list):
         return False
     completeness = result.get("completeness")
-    return not (isinstance(completeness, dict) and completeness.get("complete") is False)
+    if features:
+        return not _completeness_blocks_run(completeness)
+    return _empty_run_is_complete(completeness, source_period(result))
 
 
 def source_period(result: dict[str, Any]) -> str:

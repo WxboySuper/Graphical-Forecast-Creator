@@ -8,6 +8,21 @@ import numpy as np
 import generate_tstm
 
 
+def fake_loaded_array(valid, values):
+    """A stand-in loaded GRIB array carrying the given values and valid time."""
+
+    class FakeCoord:
+        def __init__(self, value):
+            self.values = value
+
+    class FakeArray:
+        def __init__(self, valid_time, grid_values):
+            self.values = grid_values
+            self.coords = {"valid_time": FakeCoord(np.datetime64(valid_time))}
+
+    return FakeArray(valid, values)
+
+
 class GenerateTstmTests(unittest.TestCase):
     def _build_day1_window(self, **overrides):
         payload = {"day": 1, "cycleDate": "2026-06-13", **overrides}
@@ -333,6 +348,66 @@ class GenerateTstmTests(unittest.TestCase):
             missing_assert=lambda missing: self.assertEqual(missing, []),
         )
 
+    def test_build_completeness_empty_features_can_be_complete(self):
+        """Thunder-free means every checked hour loaded and none reached the threshold.
+
+        Empty features with nothing missing is a complete forecast only for a
+        full-period run, which covers the whole window. Empty features with
+        missing hours, with no hours checked at all, or from a clear 4hr or
+        1hr fallback (final hours only) are not complete.
+        """
+        window = self._build_day1_window()
+        feature = [{"type": "Feature"}]
+        cases = [
+            # label, checked, matched, features, period, expect_complete, expect_missing
+            ("loaded and thunder-free", [0], [0], [], "full", True, []),
+            ("loaded with features", [0], [0], feature, "full", True, []),
+            ("clear 4hr fallback", [27, 30], [27, 30], [], "4hr", False, []),
+            ("clear 1hr fallback", [30], [30], [], "1hr", False, []),
+            ("features from a fallback", [27, 30], [27, 30], feature, "4hr", True, []),
+            ("missing an hour", [0, 24], [0], [], "full", False, [24]),
+            ("no hours checked", [], [], [], "full", False, []),
+            ("nothing loaded", [0, 24], [], [], None, False, [0, 24]),
+        ]
+        for label, checked, matched, features, period, expect_complete, expect_missing in cases:
+            with self.subTest(label=label):
+                completeness = generate_tstm._build_completeness(
+                    True,
+                    generate_tstm.replace(window, forecast_hours=checked),
+                    features,
+                    {"matched_hours": matched, "warnings": [], "period": period},
+                )
+                self.assertEqual(completeness["complete"], expect_complete)
+                self.assertEqual(completeness["missingHours"], expect_missing)
+                self.assertEqual(completeness["checkedHours"], checked)
+                self.assertEqual(completeness["matchedHours"], matched)
+
+    def test_build_response_all_nan_grids_are_not_complete(self):
+        """A grid with no finite values is missing data, not a thunder-free forecast.
+
+        Every loaded frame is all-NaN, so no hour counts as matched, no
+        signal is produced, and ingestion completeness stays false. The
+        publishers then retain the last good outlook.
+        """
+        from unittest.mock import patch
+
+        def fake_load(run, forecast_hour, period):
+            valid = run + timedelta(hours=generate_tstm.frame_end_hour(period, forecast_hour, run))
+            return fake_loaded_array(valid, np.full((2, 2), np.nan)), "https://example.invalid/fake.grib2"
+
+        payload = {"day": 1, "cycleDate": "2026-06-13", "cycleRun": "2026-06-13T12:00:00Z"}
+        with patch.object(generate_tstm, "load_spc_thunder_hour", side_effect=fake_load):
+            response = generate_tstm.build_response(payload, ingestion_mode=True)
+
+        self.assertEqual(response["features"], [])
+        self.assertFalse(response["completeness"]["complete"])
+        self.assertEqual(response["completeness"]["matchedHours"], [])
+        self.assertTrue(response["completeness"]["checkedHours"])
+        self.assertEqual(
+            response["completeness"]["missingHours"],
+            response["completeness"]["checkedHours"],
+        )
+
     def test_cycle_run_override(self):
         """When cycleRun is provided, it overrides the derived refs_run."""
         window = generate_tstm.build_effective_window(
@@ -354,18 +429,9 @@ class GenerateTstmTests(unittest.TestCase):
         )
         self.assertEqual(window.forecast_hours[-1], 36)
 
-        class FakeCoord:
-            def __init__(self, value):
-                self.values = value
-
-        class FakeArray:
-            def __init__(self, valid):
-                self.values = np.zeros((2, 2))
-                self.coords = {"valid_time": FakeCoord(np.datetime64(valid))}
-
         def fake_load(run, forecast_hour, period):
             valid = run + timedelta(hours=generate_tstm.frame_end_hour(period, forecast_hour, run))
-            return FakeArray(valid), "https://example.invalid/fake.grib2"
+            return fake_loaded_array(valid, np.zeros((2, 2))), "https://example.invalid/fake.grib2"
 
         with patch.object(generate_tstm, "load_spc_thunder_hour", side_effect=fake_load):
             arrays, matched, urls, template = generate_tstm.load_spc_period_arrays(window, "full", [12, 6])

@@ -85,11 +85,61 @@ const isCacheExpired = (data, now = Date.now(), expirationHours = DEFAULT_EXPIRA
   }
 };
 
-/** Returns true when a generator response indicates the run data is complete and usable. */
+/** Returns the value when it is a plain object, or null when it is absent or not one. */
+const asPlainObject = (value) => {
+  if (!value) return null;
+  if (typeof value !== 'object') return null;
+  if (Array.isArray(value)) return null;
+  return value;
+};
+
+/** Returns true when completeness positively reports an incomplete run. */
+const completenessBlocksRun = (completeness) => {
+  if (!completeness) return false;
+  if (completeness.complete === false) return true;
+  if (!Array.isArray(completeness.missingHours)) return false;
+  return completeness.missingHours.length > 0;
+};
+
+/** Returns the SPC period recorded in the generator sources, or null when absent. */
+const sourcePeriod = (result) => {
+  const sources = asPlainObject(result.sources);
+  if (!sources) return null;
+  const calibrated = asPlainObject(sources.calibratedThunder);
+  if (!calibrated) return null;
+  if (typeof calibrated.period !== 'string') return null;
+  return calibrated.period;
+};
+
+/**
+ * Returns true when completeness proves a thunder-free run covered every checked hour.
+ * Only a full-period run covers the whole valid window, so a clear 4hr or 1hr fallback
+ * (which checked only the final hours) cannot prove a thunder-free day.
+ */
+const emptyRunIsComplete = (completeness, period) => {
+  if (!completeness) return false;
+  if (period !== 'full') return false;
+  if (completeness.complete !== true) return false;
+  if (!Array.isArray(completeness.missingHours)) return false;
+  if (completeness.missingHours.length > 0) return false;
+  if (!Array.isArray(completeness.checkedHours)) return false;
+  return completeness.checkedHours.length > 0;
+};
+
+/**
+ * Returns true when a generator response indicates the run data is complete and usable.
+ * Mirrors ``is_run_complete`` in scripts/tstm/publish.py. An empty feature list counts
+ * as complete only when the generator positively reports a complete run that checked
+ * at least one hour and missed none, since empty without that proof is indistinguishable
+ * from a failed or partial run.
+ */
 const isRunComplete = (result) => {
-  if (!result || typeof result !== 'object') return false;
-  if (!Array.isArray(result.features) || result.features.length === 0) return false;
-  return !(result.completeness && result.completeness.complete === false);
+  if (!result) return false;
+  if (typeof result !== 'object') return false;
+  if (!Array.isArray(result.features)) return false;
+  const completeness = asPlainObject(result.completeness);
+  if (result.features.length > 0) return !completenessBlocksRun(completeness);
+  return emptyRunIsComplete(completeness, sourcePeriod(result));
 };
 
 /** Floors a date to the most recent REFS cycle hour (00/06/12/18Z). */
