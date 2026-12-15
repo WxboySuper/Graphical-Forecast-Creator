@@ -15,6 +15,7 @@ import {
   importForecastCycle,
   markAsSaved,
   resetForecasts,
+  restoreDiscussionDrafts,
   restoreForecastCycle,
   saveCurrentCycle,
   setMapView,
@@ -59,6 +60,7 @@ import {
 } from '../utils/cloudSessionStorage';
 import { countForecastMetrics } from '../utils/forecastMetrics';
 import { getLocalCalendarDate } from '../utils/localDate';
+import { parseStoredDiscussionDrafts } from '../utils/discussionDraftPersistence';
 import { queueProductMetric } from '../utils/productMetrics';
 import type { UseCloudCyclesResult } from '../hooks/useCloudCycles';
 
@@ -382,6 +384,11 @@ export const hasRestorableCloudSelection = (
   cloudMeta: StoredCloudMeta | null,
 ): cloudMeta is Required<Pick<StoredCloudMeta, 'id' | 'label'>> => Boolean(cloudMeta?.id && cloudMeta.label);
 
+const readStoredDiscussionDrafts = (data: ForecastWorkspacePayload): Record<string, import('../types/outlooks').DiscussionData> => {
+  if (typeof data !== 'object' || data === null || !('discussionDraftsByScope' in data)) return {};
+  return parseStoredDiscussionDrafts(data.discussionDraftsByScope);
+};
+
 const restoreStoredForecastPayload = (
   data: ForecastWorkspacePayload,
   dispatch: ShortcutDispatch,
@@ -390,6 +397,8 @@ const restoreStoredForecastPayload = (
   const restored = deserializeForecastWorkspace(data);
   const deserializedCycle = restored.forecastCycle;
   dispatch(preserveDiscussionDrafts ? restoreForecastCycle(deserializedCycle, true) : importForecastCycle(deserializedCycle));
+  const storedDrafts = readStoredDiscussionDrafts(data);
+  if (Object.keys(storedDrafts).length > 0) dispatch(restoreDiscussionDrafts(storedDrafts));
   const rawData = getForecastDataFromWorkspacePayload(data) as LoadedForecastPayload['rawData'];
   const cycleMetadata = parseRestorableCycleMetadata(rawData.cycleMetadata);
   if (cycleMetadata) dispatch(setWorkflowMetadata(cycleMetadata));

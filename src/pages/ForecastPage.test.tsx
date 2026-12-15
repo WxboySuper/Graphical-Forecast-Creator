@@ -734,6 +734,29 @@ describe('ForecastPage layout selection', () => {
     expect(hasUnpublishedDiscussionDrafts(store.getState().forecast.discussionDraftsByScope)).toBe(true);
   });
 
+  test('restores autosaved discussion drafts and drops malformed ones', () => {
+    const draft = {
+      mode: 'diy' as const,
+      validStart: '2026-07-13T00:00',
+      validEnd: '2026-07-14T00:00',
+      forecasterName: 'Draft author',
+      diyContent: 'Draft saved after switching scope',
+      lastModified: '2026-07-13T00:00:00.000Z',
+    };
+    const store = createStore();
+    localStorage.setItem('forecastData', JSON.stringify(serializeForecastWorkspace(
+      'severe',
+      store.getState().forecast.forecastCycle,
+      { center: [0, 0], zoom: 4 },
+      undefined,
+      { 'day-1': draft, broken: { diyContent: 7 } as never },
+    )));
+
+    renderForecastPage(store);
+
+    expect(store.getState().forecast.discussionDraftsByScope).toEqual({ 'day-1': draft });
+  });
+
   test('restores the local autosave when the current cycle is empty', () => {
     const store = createStore();
     seedLocalAutosaveOutlook('autosave-outlook');

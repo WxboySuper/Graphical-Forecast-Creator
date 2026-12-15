@@ -57,4 +57,37 @@ test.describe('Discussion workflow', () => {
     await page.getByRole('button', { name: 'Combine selected' }).click();
     await expect(scope.locator('option')).toHaveCount(3);
   });
+
+  test('keeps a draft made before a scope switch after reloading', async ({ page }) => {
+    await page.clock.install();
+    await page.route('**/api/local/profile', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ uid: 'e2e-user', email: 'e2e@example.test', displayName: 'E2E Forecaster' }),
+      });
+    });
+    await page.goto('/?localTestAccount=premium');
+    await page.getByRole('button', { name: 'Full Outlook' }).first().click();
+    await page.getByRole('button', { name: 'Start Workflow', exact: true }).click();
+    await expect(page).toHaveURL('/forecast/severe');
+    await navigateToDiscussion(page);
+
+    const scope = page.getByRole('combobox', { name: 'Discussion scope' });
+    const editor = page.locator('textarea.diy-textarea');
+    await expect(scope).toBeVisible();
+    // Frozen timers keep the draft unpublished when the scope changes and the page reloads.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await editor.fill('Draft before scope switch.');
+    await scope.selectOption('day2');
+    await expect(editor).toHaveValue('');
+    await scope.selectOption('day1');
+    await expect(editor).toHaveValue('Draft before scope switch.');
+
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.clock.resume();
+
+    await expect(editor).toHaveValue('Draft before scope switch.', { timeout: 20_000 });
+  });
 });

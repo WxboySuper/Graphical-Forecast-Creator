@@ -1,6 +1,6 @@
 import type { ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastWorkspace, requireForecastWorkspaceId } from '../config/forecastWorkspaces';
-import type { GFCForecastSaveData } from '../types/outlooks';
+import type { DiscussionData, GFCForecastSaveData } from '../types/outlooks';
 
 /**
  * Owns the workspace save envelope and nothing else.
@@ -18,6 +18,8 @@ export interface ForecastWorkspaceSaveEnvelope {
   schemaVersion: typeof FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION;
   workspaceId: ForecastWorkspaceId;
   forecast: GFCForecastSaveData;
+  /** Local autosave only: unpublished discussion editor drafts for this workspace. */
+  discussionDraftsByScope?: Record<string, DiscussionData>;
 }
 
 export type ForecastWorkspacePayload = ForecastWorkspaceSaveEnvelope | GFCForecastSaveData;

@@ -1,5 +1,5 @@
 import type { ForecastWorkspaceId } from '../config/forecastWorkspaces';
-import type { CycleMetadata, ForecastCycle, GFCForecastSaveData } from '../types/outlooks';
+import type { CycleMetadata, DiscussionData, ForecastCycle, GFCForecastSaveData } from '../types/outlooks';
 import { deserializeForecast, serializeForecast } from './fileUtils';
 import {
   classifyForecastWorkspacePayload,
@@ -23,8 +23,12 @@ export const serializeForecastWorkspace = (
   forecastCycle: ForecastCycle,
   mapView: ForecastWorkspaceMapView,
   cycleMetadata?: CycleMetadata,
-): ForecastWorkspaceSaveEnvelope =>
-  createForecastWorkspaceSave(workspaceId, serializeForecast(forecastCycle, mapView, cycleMetadata));
+  discussionDraftsByScope?: Record<string, DiscussionData>,
+): ForecastWorkspaceSaveEnvelope => {
+  const envelope = createForecastWorkspaceSave(workspaceId, serializeForecast(forecastCycle, mapView, cycleMetadata));
+  if (!discussionDraftsByScope || Object.keys(discussionDraftsByScope).length === 0) return envelope;
+  return { ...envelope, discussionDraftsByScope };
+};
 
 /** Classifies and deserializes a saved workspace payload without mutating app state. */
 export const deserializeForecastWorkspace = (

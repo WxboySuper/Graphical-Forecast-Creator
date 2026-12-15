@@ -32,6 +32,7 @@ interface ForecastSnapshot {
   forecastCycle: ReturnType<typeof selectForecastCycle>;
   mapView: RootState['forecast']['currentMapView'];
   workflowMetadata: RootState['forecast']['workflowMetadata'];
+  discussionDraftsByScope: RootState['forecast']['discussionDraftsByScope'];
   cycleGeneration: number;
 }
 
@@ -97,6 +98,7 @@ interface DebouncedAutoSaveParams {
   forecastCycle: ForecastSnapshot['forecastCycle'];
   mapView: ForecastSnapshot['mapView'];
   workflowMetadata: ForecastSnapshot['workflowMetadata'];
+  discussionDraftsByScope: ForecastSnapshot['discussionDraftsByScope'];
   cycleGeneration: ForecastSnapshot['cycleGeneration'];
   userId: string | null | undefined;
   workspaceId: ForecastWorkspaceId;
@@ -113,9 +115,9 @@ interface DebouncedAutoSaveParams {
   >;
 }
 
-const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata }: PendingAutoSave): void => {
+const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope }: PendingAutoSave): void => {
   try {
-    const data = serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata);
+    const data = serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope);
     localStorage.setItem(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
   } catch {
     // Auto-save silently fails to avoid disrupting editing.
@@ -300,6 +302,7 @@ const isSameSnapshot = (previous: ForecastSnapshot, next: ForecastSnapshot): boo
   if (previous.forecastCycle !== next.forecastCycle) return false;
   if (previous.mapView !== next.mapView) return false;
   if (previous.workflowMetadata !== next.workflowMetadata) return false;
+  if (previous.discussionDraftsByScope !== next.discussionDraftsByScope) return false;
   return previous.cycleGeneration === next.cycleGeneration;
 };
 
@@ -310,6 +313,7 @@ const createPendingAutoSave = (scope: AutoSaveScope, snapshot: ForecastSnapshot)
   forecastCycle: snapshot.forecastCycle,
   mapView: snapshot.mapView,
   workflowMetadata: snapshot.workflowMetadata,
+  discussionDraftsByScope: snapshot.discussionDraftsByScope,
   cycleGeneration: snapshot.cycleGeneration,
 });
 
@@ -469,7 +473,7 @@ const cancelPendingAutoSaveOnClear = (
 };
 
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
-const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, cycleGeneration, userId, workspaceId, enabled, refs }: DebouncedAutoSaveParams): void => {
+const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration, userId, workspaceId, enabled, refs }: DebouncedAutoSaveParams): void => {
   const {
     isFirstRenderRef,
     saveGenerationRef,
@@ -480,7 +484,7 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
     latestSnapshotRef,
   } = refs;
   useEffect(() => {
-    const snapshot: ForecastSnapshot = { forecastCycle, mapView, workflowMetadata, cycleGeneration };
+    const snapshot: ForecastSnapshot = { forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration };
     latestSnapshotRef.current = snapshot;
     // A disabled workspace owns its save slot itself. Track the snapshot as
     // scheduled so a later scope change does not flush it to that slot.
@@ -514,6 +518,7 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
     workspaceId,
     enabled,
     workflowMetadata,
+    discussionDraftsByScope,
     cycleGeneration,
     isFirstRenderRef,
     saveGenerationRef,
@@ -583,33 +588,35 @@ export const useAutoSave = (
   const forecastCycle = useSelector(selectForecastCycle);
   const mapView = useSelector((state: RootState) => state.forecast.currentMapView);
   const workflowMetadata = useSelector((state: RootState) => state.forecast.workflowMetadata);
+  const discussionDraftsByScope = useSelector((state: RootState) => state.forecast.discussionDraftsByScope);
   const cycleGeneration = useSelector((state: RootState) => state.forecast.cycleGeneration);
   const isFirstRender = useRef(true);
   const saveGenerationRef = useRef(0);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingAutoSaveRef = useRef<PendingAutoSave | null>(null);
   const currentScopeRef = useRef<AutoSaveScope>({ userId, workspaceId });
-  const latestSnapshotRef = useRef<ForecastSnapshot>({ forecastCycle, mapView, workflowMetadata, cycleGeneration });
+  const latestSnapshotRef = useRef<ForecastSnapshot>({ forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration });
   const prevScopeRef = useRef<AutoSaveScope>({ userId, workspaceId });
-  const lastScheduledSnapshotRef = useRef<ForecastSnapshot>({ forecastCycle, mapView, workflowMetadata, cycleGeneration });
+  const lastScheduledSnapshotRef = useRef<ForecastSnapshot>({ forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration });
 
   // Flush the old scope before publishing this render's selectors as latest.
   useScopeChangeFlush({
     userId,
     workspaceId,
-    snapshot: { forecastCycle, mapView, workflowMetadata, cycleGeneration },
+    snapshot: { forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration },
     refs: { prevScopeRef, latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef },
   });
 
   // Keep refs tied to committed renders, and run this after the old-scope flush.
   useLayoutEffect(() => {
     currentScopeRef.current = { userId, workspaceId };
-    latestSnapshotRef.current = { forecastCycle, mapView, workflowMetadata, cycleGeneration };
-  }, [userId, workspaceId, forecastCycle, mapView, workflowMetadata, cycleGeneration]);
+    latestSnapshotRef.current = { forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration };
+  }, [userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration]);
   useDebouncedAutoSaveEffect({
     forecastCycle,
     mapView,
     workflowMetadata,
+    discussionDraftsByScope,
     cycleGeneration,
     userId,
     workspaceId,

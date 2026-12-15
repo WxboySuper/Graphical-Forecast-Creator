@@ -682,6 +682,14 @@ export const forecastSlice = createSlice({
       state.discussionDraftsByScope[action.payload.scopeId] = action.payload.draft;
     },
 
+    /** Restores autosaved discussion drafts without discarding drafts already in memory. */
+    restoreDiscussionDrafts: (state, action: PayloadAction<Record<string, DiscussionData>>) => {
+      state.discussionDraftsByScope = {
+        ...state.discussionDraftsByScope,
+        ...action.payload,
+      };
+    },
+
     /** Moves unpublished drafts when discussion scopes are combined or reset. */
     migrateDiscussionDrafts: (state, action: PayloadAction<{ migrations: Record<string, string>; preferScopeId?: string }>) => {
       applyDiscussionDraftMigrations(
@@ -1040,6 +1048,7 @@ export const {
   setEmergencyMode,
   setForecastWorkspace,
   updateDiscussionDraft,
+  restoreDiscussionDrafts,
   migrateDiscussionDrafts,
   updateDiscussion,
   setDiscussionGroupings,
