@@ -1,10 +1,14 @@
 /**
- * Share card drawn on canvas at its exact export size, so the PNG never
- * depends on an animation finishing or a layout engine re-rendering the
- * page. The two plates and the fault seam carry over from the scenes.
+ * Share card poster, drawn on canvas at exact export size.
+ *
+ * Composition follows the round 2 design: bone paper ground, warm ink type,
+ * oxide rust accents, the custom SHIFT strata wordmark up top, and a real
+ * basemap mosaic carrying the monthly focus centres. The fault band sits in
+ * an empty channel between blocks. No letter of type crosses it.
  */
 import React, { useEffect } from 'react';
-import { MONTH_LABELS, type YearInForecastingData } from './fixture';
+import { MONTH_LABELS, type FocusCentre, type YearInForecastingData } from './fixture';
+import { drawShiftWordmark } from './ShiftWordmark';
 
 export type CardFormat = 'story' | 'post';
 
@@ -13,11 +17,11 @@ export const CARD_DIMENSIONS: Record<CardFormat, { width: number; height: number
   post: { width: 1080, height: 1350 },
 };
 
-const HAZARD_COLORS: Record<string, string> = {
-  hail: '#7dd3fc',
-  wind: '#5eead4',
-  tornado: '#c4b5fd',
-};
+const PAPER = '#E9DFC6';
+const INK = '#211A13';
+const RUST = '#B44A2A';
+const MOSS = '#66713F';
+const SAND = '#C8A15C';
 
 const capitalize = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
 
@@ -40,26 +44,104 @@ const wrapLines = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 };
 
-/** GFC cloud mark outline, matching the right half of the marketing brand lockup. */
-const drawCloud = (ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, color: string): void => {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.beginPath();
-  ctx.moveTo(38, 108);
-  ctx.lineTo(182, 108);
-  ctx.bezierCurveTo(206, 108, 214, 80, 196, 64);
-  ctx.bezierCurveTo(184, 40, 152, 34, 134, 46);
-  ctx.bezierCurveTo(120, 20, 80, 18, 64, 40);
-  ctx.bezierCurveTo(40, 46, 30, 68, 40, 86);
-  ctx.bezierCurveTo(30, 102, 32, 108, 38, 108);
-  ctx.closePath();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 11;
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-  ctx.restore();
+/* ---------- Real basemap mosaic for the focus track ---------- */
+
+interface MapViewport {
+  zoom: number;
+  scale: number;
+  originX: number;
+  originY: number;
+}
+
+interface LoadedMapTile {
+  tx: number;
+  ty: number;
+  image: HTMLCanvasElement;
+}
+
+const projectToWorld = (lon: number, lat: number, zoom: number): { x: number; y: number } => {
+  const size = 256 * 2 ** zoom;
+  const latRad = (lat * Math.PI) / 180;
+  return {
+    x: ((lon + 180) / 360) * size,
+    y: ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * size,
+  };
 };
+
+/** Picks a zoom and crop so the focus centres fill the card map rectangle. */
+const computeViewport = (centres: FocusCentre[], rectWidth: number, rectHeight: number): MapViewport => {
+  const lons = centres.map((c) => c.lon);
+  const lats = centres.map((c) => c.lat);
+  const minLon = Math.min(...lons) - 3.5;
+  const maxLon = Math.max(...lons) + 3.5;
+  const minLat = Math.min(...lats) - 2.5;
+  const maxLat = Math.max(...lats) + 2.5;
+  let zoom = 4;
+  while (zoom < 9) {
+    const span = projectToWorld(maxLon, minLat, zoom).x - projectToWorld(minLon, minLat, zoom).x;
+    if (span >= rectWidth * 1.05) break;
+    zoom += 1;
+  }
+  const sw = projectToWorld(minLon, minLat, zoom);
+  const ne = projectToWorld(maxLon, maxLat, zoom);
+  const worldWidth = ne.x - sw.x;
+  const scale = rectWidth / worldWidth;
+  const sourceHeight = rectHeight / scale;
+  const centreX = (sw.x + ne.x) / 2;
+  const centreY = (sw.y + ne.y) / 2;
+  return { zoom, scale, originX: centreX - worldWidth / 2, originY: centreY - sourceHeight / 2 };
+};
+
+const projectPoint = (centre: FocusCentre, viewport: MapViewport, rectX: number, rectY: number): [number, number] => {
+  const world = projectToWorld(centre.lon, centre.lat, viewport.zoom);
+  return [rectX + (world.x - viewport.originX) * viewport.scale, rectY + (world.y - viewport.originY) * viewport.scale];
+};
+
+/** Loads slippy tiles for the viewport and warms them toward the card palette. */
+const loadMapTiles = async (centres: FocusCentre[], rectWidth: number, rectHeight: number): Promise<LoadedMapTile[]> => {
+  const viewport = computeViewport(centres, rectWidth, rectHeight);
+  const firstTx = Math.max(0, Math.floor(viewport.originX / 256));
+  const lastTx = Math.floor((viewport.originX + rectWidth / viewport.scale) / 256);
+  const firstTy = Math.max(0, Math.floor(viewport.originY / 256));
+  const lastTy = Math.floor((viewport.originY + rectHeight / viewport.scale) / 256);
+
+  const loadOne = (tx: number, ty: number): Promise<LoadedMapTile | null> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const timer = window.setTimeout(() => resolve(null), 8000);
+      img.onload = () => {
+        window.clearTimeout(timer);
+        const warmed = document.createElement('canvas');
+        warmed.width = 256;
+        warmed.height = 256;
+        const warmCtx = warmed.getContext('2d');
+        if (!warmCtx) {
+          resolve(null);
+          return;
+        }
+        warmCtx.filter = 'sepia(0.45) saturate(0.55) contrast(1.05) brightness(0.99)';
+        warmCtx.drawImage(img, 0, 0);
+        resolve({ tx, ty, image: warmed });
+      };
+      img.onerror = () => {
+        window.clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = `https://basemaps.cartocdn.com/light_all/${viewport.zoom}/${tx}/${ty}.png`;
+    });
+
+  const jobs: Array<Promise<LoadedMapTile | null>> = [];
+  for (let ty = firstTy; ty <= lastTy; ty += 1) {
+    for (let tx = firstTx; tx <= lastTx; tx += 1) {
+      jobs.push(loadOne(tx, ty));
+    }
+  }
+  const settled = await Promise.allSettled(jobs);
+  return settled.flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []));
+};
+
+/* ---------- Card drawing ---------- */
 
 interface ShareCardProps {
   data: YearInForecastingData;
@@ -68,7 +150,13 @@ interface ShareCardProps {
 }
 
 /** Draws the card for one format. Exported for the download button in the page. */
-export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecastingData, title: string, format: CardFormat): void => {
+export const drawShareCard = (
+  canvas: HTMLCanvasElement,
+  data: YearInForecastingData,
+  title: string,
+  format: CardFormat,
+  mapTiles: LoadedMapTile[] = []
+): void => {
   const { width: W, height: H } = CARD_DIMENSIONS[format];
   canvas.width = W;
   canvas.height = H;
@@ -76,158 +164,224 @@ export const drawShareCard = (canvas: HTMLCanvasElement, data: YearInForecasting
   if (!ctx) return;
   const u = H / 1920;
   const margin = 88;
-  // Vertical anchors differ per format so the post card does not inherit
-  // the story card's tall whitespace rhythm.
-  const anchors =
-    format === 'story'
-      ? { kicker: 0.3, stats: 0.585, bar: 0.725, chip: 0.815, footer: 0.92 }
-      : { kicker: 0.24, stats: 0.515, bar: 0.67, chip: 0.79, footer: 0.905 };
-  // A soft dark halo keeps glyphs readable where the seam passes behind
-  // text, so the fault never slices through a letter.
-  const paintText = (text: string, x: number, y: number): void => {
-    ctx.strokeStyle = 'rgba(8, 13, 20, 0.55)';
-    ctx.lineWidth = 9 * u;
-    ctx.lineJoin = 'round';
-    ctx.strokeText(text, x, y);
-    ctx.fillText(text, x, y);
-  };
+  const contentWidth = W - margin * 2;
 
-  ctx.fillStyle = '#1b2f2f';
+  ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
 
-  const seam: Array<[number, number]> = [
-    [0.585, 0],
-    [0.532, 0.18],
-    [0.565, 0.36],
-    [0.5, 0.54],
-    [0.532, 0.72],
-    [0.463, 0.88],
-    [0.44, 1],
-  ];
+  // Header band in warm ink, brand square holding the app cloud mark.
+  const headerH = 128 * u;
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, W, headerH);
+  const square = 84 * u;
+  const squareX = margin;
+  const squareY = (headerH - square) / 2;
+  ctx.fillStyle = RUST;
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  for (const [fx, fy] of seam) {
-    ctx.lineTo(fx * W, fy * H);
-  }
-  ctx.lineTo(0, H);
-  ctx.closePath();
-  ctx.fillStyle = '#142842';
+  ctx.roundRect(squareX, squareY, square, square, 20 * u);
   ctx.fill();
-
-  ctx.beginPath();
-  seam.forEach(([fx, fy], index) => {
-    if (index === 0) ctx.moveTo(fx * W, fy * H);
-    else ctx.lineTo(fx * W, fy * H);
-  });
-  ctx.strokeStyle = 'rgba(103,232,249,0.16)';
-  ctx.lineWidth = 20 * u;
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(125,211,252,0.95)';
-  ctx.lineWidth = 4 * u;
-  ctx.stroke();
-
-  drawCloud(ctx, margin, 58 * u, 0.95 * u, '#f4f4f5');
-  ctx.fillStyle = '#f4f4f5';
-  ctx.font = `800 ${46 * u}px system-ui, sans-serif`;
+  ctx.save();
+  ctx.translate(squareX + square / 2, squareY + square / 2);
+  const cloudScale = (square * 0.6) / 24;
+  ctx.scale(cloudScale, cloudScale);
+  ctx.translate(-12, -12);
+  ctx.strokeStyle = PAPER;
+  ctx.lineWidth = 3.2;
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'));
+  ctx.restore();
+  ctx.fillStyle = PAPER;
+  ctx.font = `800 ${44 * u}px system-ui, sans-serif`;
   ctx.textAlign = 'left';
-  paintText('GFC', margin + 235 * u, 58 * u + 92 * u);
-  ctx.font = `600 ${28 * u}px ui-monospace, monospace`;
-  ctx.fillStyle = 'rgba(165,243,252,0.8)';
+  ctx.fillText('GFC', squareX + square + 26 * u, headerH / 2 + 16 * u);
+  ctx.font = `600 ${27 * u}px ui-monospace, monospace`;
+  ctx.fillStyle = 'rgba(233, 223, 198, 0.75)';
   ctx.textAlign = 'right';
-  paintText('YEAR IN FORECASTING', W - margin, 58 * u + 92 * u);
+  ctx.fillText('YEAR IN FORECASTING', W - margin, headerH / 2 + 10 * u);
   ctx.textAlign = 'left';
 
-  ctx.font = `600 ${32 * u}px ui-monospace, monospace`;
-  ctx.fillStyle = '#67e8f9';
-  paintText('2026 · SHIFT', margin, H * anchors.kicker);
+  // Custom SHIFT strata wordmark with its misregistered rust layer.
+  const wordmarkY = 196 * u;
+  const wordmarkHeight = drawShiftWordmark(ctx, margin, wordmarkY, contentWidth, { ink: INK, ghost: RUST });
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `850 ${100 * u}px system-ui, sans-serif`;
-  const titleLines = wrapLines(ctx, title, W - margin * 2 - 120 * u);
+  // Fault channel. Empty by design: ticks and a hairline, no type in it.
+  const faultY = wordmarkY + wordmarkHeight + 46 * u;
+  ctx.fillStyle = RUST;
+  ctx.fillRect(0, faultY, W, 26 * u);
+  ctx.fillStyle = 'rgba(33, 26, 19, 0.8)';
+  for (let tickX = 18 * u; tickX < W; tickX += 54 * u) {
+    ctx.fillRect(tickX, faultY - 9 * u, 10 * u, 44 * u);
+  }
+  ctx.fillStyle = 'rgba(33, 26, 19, 0.45)';
+  ctx.fillRect(0, faultY + 42 * u, W, 4 * u);
+
+  // Forecaster title with a rust ghost offset behind the ink setting.
+  const titleFirstBaseline = faultY + 150 * u;
+  ctx.font = `600 ${30 * u}px ui-monospace, monospace`;
+  ctx.fillStyle = RUST;
+  ctx.fillText('2026 · YOUR FORECASTER TITLE', margin, titleFirstBaseline - 66 * u);
+  ctx.font = `850 ${84 * u}px system-ui, sans-serif`;
+  const titleLines = wrapLines(ctx, title, contentWidth - 60 * u);
   titleLines.forEach((line, index) => {
-    paintText(line, margin, H * anchors.kicker + (92 + index * 112) * u);
+    ctx.fillStyle = 'rgba(180, 74, 42, 0.4)';
+    ctx.fillText(line, margin + 12 * u, titleFirstBaseline + 14 * u + index * 96 * u);
   });
+  titleLines.forEach((line, index) => {
+    ctx.fillStyle = INK;
+    ctx.fillText(line, margin, titleFirstBaseline + index * 96 * u);
+  });
+  const titleBottom = titleFirstBaseline + (titleLines.length - 1) * 96 * u + 24 * u;
 
-  const statsY = H * anchors.stats;
-  ctx.strokeStyle = 'rgba(244,244,245,0.25)';
-  ctx.lineWidth = 2 * u;
+  // Map block: real tiles with the focus track, or strata bands when sparse.
+  const mapY = titleBottom + 64 * u;
+  const mapH = 400 * u;
+  const mapRect = { x: margin, y: mapY, w: contentWidth, h: mapH };
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(margin, statsY - 52 * u);
-  ctx.lineTo(W - margin, statsY - 52 * u);
-  ctx.stroke();
+  ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+  ctx.clip();
+  if (data.focusCentres && data.focusCentres.length >= 2) {
+    const centres = data.focusCentres;
+    const viewport = computeViewport(centres, mapRect.w, mapRect.h);
+    ctx.fillStyle = '#D9CDB0';
+    ctx.fillRect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+    for (const tile of mapTiles) {
+      const dx = mapRect.x + (tile.tx * 256 - viewport.originX) * viewport.scale;
+      const dy = mapRect.y + (tile.ty * 256 - viewport.originY) * viewport.scale;
+      ctx.drawImage(tile.image, dx, dy, 256 * viewport.scale, 256 * viewport.scale);
+    }
+    const points = centres.map((centre) => projectPoint(centre, viewport, mapRect.x, mapRect.y));
+    ctx.beginPath();
+    points.forEach(([px, py], index) => {
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.strokeStyle = RUST;
+    ctx.lineWidth = 6 * u;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    points.forEach(([px, py], index) => {
+      ctx.beginPath();
+      ctx.arc(px, py, 12 * u, 0, Math.PI * 2);
+      ctx.fillStyle = PAPER;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px, py, 7.5 * u, 0, Math.PI * 2);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      const labelY = py + (index % 2 === 0 ? -22 * u : 34 * u);
+      ctx.font = `700 ${24 * u}px ui-monospace, monospace`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(233, 223, 198, 0.9)';
+      ctx.lineWidth = 6 * u;
+      ctx.strokeText(centres[index].monthLabel, px, labelY);
+      ctx.fillStyle = INK;
+      ctx.fillText(centres[index].monthLabel, px, labelY);
+      ctx.textAlign = 'left';
+    });
+    ctx.font = `500 ${17 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(33, 26, 19, 0.65)';
+    ctx.textAlign = 'right';
+    ctx.fillText('© OpenStreetMap contributors · © CARTO', mapRect.x + mapRect.w - 14 * u, mapRect.y + mapRect.h - 12 * u);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillStyle = INK;
+    ctx.fillRect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+    ctx.fillStyle = RUST;
+    ctx.fillRect(mapRect.x, mapRect.y, mapRect.w, mapH * 0.3);
+    ctx.fillStyle = SAND;
+    ctx.fillRect(mapRect.x + mapRect.w * 0.12, mapRect.y + mapH * 0.38, mapRect.w * 0.76, mapH * 0.16);
+    ctx.fillStyle = MOSS;
+    ctx.fillRect(mapRect.x, mapRect.y + mapH * 0.62, mapRect.w, mapH * 0.38);
+    const activeMonths = data.forecastsByMonth
+      .map((count, index) => (count > 0 ? MONTH_LABELS[index] : null))
+      .filter(Boolean)
+      .join(' · ');
+    ctx.font = `850 ${54 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = PAPER;
+    ctx.textAlign = 'center';
+    ctx.fillText(activeMonths.toUpperCase(), mapRect.x + mapRect.w / 2, mapRect.y + mapH / 2 + 20 * u);
+    ctx.textAlign = 'left';
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3 * u;
+  ctx.strokeRect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
+
+  const captionY = mapY + mapH + 46 * u;
+  ctx.font = `600 ${25 * u}px ui-monospace, monospace`;
+  ctx.fillStyle = 'rgba(33, 26, 19, 0.7)';
+  ctx.fillText(
+    data.focusCentres ? 'MONTHLY FOCUS CENTRES, JOINED IN ORDER' : 'MONTHS WITH FORECASTS THIS YEAR',
+    margin,
+    captionY
+  );
+
+  // Stats row under a rust rule.
+  const statsDividerY = captionY + 52 * u;
+  ctx.fillStyle = RUST;
+  ctx.fillRect(margin, statsDividerY, contentWidth, 4 * u);
   const stats: Array<{ value: number; label: string }> = [
     { value: data.forecasts, label: 'Forecasts made' },
     { value: data.forecastDays, label: 'Forecast days' },
     { value: data.longestStreakDays, label: 'Longest streak, days' },
   ];
-  const columnWidth = (W - margin * 2) / stats.length;
+  const columnWidth = contentWidth / stats.length;
   stats.forEach((stat, index) => {
     const x = margin + index * columnWidth;
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `850 ${88 * u}px system-ui, sans-serif`;
-    paintText(String(stat.value), x, statsY + 36 * u);
-    ctx.font = `600 ${26 * u}px ui-monospace, monospace`;
-    ctx.fillStyle = 'rgba(212,212,216,0.85)';
+    ctx.fillStyle = INK;
+    ctx.font = `850 ${84 * u}px system-ui, sans-serif`;
+    ctx.fillText(String(stat.value), x, statsDividerY + 96 * u);
+    ctx.font = `600 ${24 * u}px ui-monospace, monospace`;
+    ctx.fillStyle = 'rgba(33, 26, 19, 0.7)';
     wrapLines(ctx, stat.label.toUpperCase(), columnWidth - 28 * u).forEach((line, lineIndex) => {
-      paintText(line, x, statsY + (84 + lineIndex * 36) * u);
+      ctx.fillText(line, x, statsDividerY + (140 + lineIndex * 34) * u);
     });
   });
+  let flowBottom = statsDividerY + 180 * u;
 
-  if (!data.hazardMix) {
-    const activeMonths = data.forecastsByMonth
-      .map((count, index) => (count > 0 ? MONTH_LABELS[index] : null))
-      .filter(Boolean)
-      .join(' · ');
-    if (activeMonths) {
-      ctx.font = `600 ${30 * u}px ui-monospace, monospace`;
-      ctx.fillStyle = 'rgba(165, 243, 252, 0.85)';
-      paintText(`Forecasts in ${activeMonths}`, margin, statsY + 210 * u);
-    }
-  }
-
+  // Hazard mix as three flat strata swatches, label under each.
   if (data.hazardMix) {
-    const barY = H * anchors.bar;
-    const barHeight = 36 * u;
-    const barWidth = W - margin * 2;
+    const swatchY = flowBottom + 36 * u;
+    const swatchH = 30 * u;
+    const colors: Record<string, string> = { hail: SAND, wind: MOSS, tornado: RUST };
     let cursor = margin;
     for (const entry of data.hazardMix) {
-      const segmentWidth = entry.share * barWidth;
-      ctx.fillStyle = HAZARD_COLORS[entry.hazard];
-      ctx.fillRect(cursor, barY, segmentWidth, barHeight);
-      ctx.font = `600 ${26 * u}px ui-monospace, monospace`;
-      ctx.fillStyle = 'rgba(244,244,245,0.9)';
+      const segmentWidth = entry.share * contentWidth;
+      ctx.fillStyle = colors[entry.hazard];
+      ctx.fillRect(cursor, swatchY, segmentWidth, swatchH);
+      ctx.font = `600 ${25 * u}px ui-monospace, monospace`;
+      ctx.fillStyle = 'rgba(33, 26, 19, 0.8)';
       ctx.textAlign = 'center';
-      paintText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, barY + barHeight + 46 * u);
+      ctx.fillText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, swatchY + swatchH + 42 * u);
       ctx.textAlign = 'left';
       cursor += segmentWidth;
     }
+    flowBottom = swatchY + swatchH + 58 * u;
   }
 
   if (data.bestGradedDay) {
-    const chipY = H * anchors.chip;
-    const chipText = `Best graded day · ${data.bestGradedDay.dateLabel} · ${data.bestGradedDay.grade} · ${capitalize(data.bestGradedDay.hazard)}`;
-    ctx.font = `600 ${32 * u}px system-ui, sans-serif`;
+    const chipText = `BEST GRADED DAY · ${data.bestGradedDay.dateLabel.toUpperCase()} · ${data.bestGradedDay.grade} · ${capitalize(data.bestGradedDay.hazard).toUpperCase()}`;
+    ctx.font = `700 ${30 * u}px ui-monospace, monospace`;
     const chipWidth = ctx.measureText(chipText).width + 64 * u;
-    ctx.beginPath();
-    ctx.roundRect(margin, chipY, chipWidth, 76 * u, 38 * u);
-    ctx.fillStyle = 'rgba(244,244,245,0.07)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(103,232,249,0.55)';
-    ctx.lineWidth = 2 * u;
-    ctx.stroke();
-    ctx.fillStyle = '#e0f2fe';
-    paintText(chipText, margin + 32 * u, chipY + 50 * u);
+    const chipY = flowBottom + 30 * u;
+    ctx.fillStyle = INK;
+    ctx.fillRect(margin, chipY, chipWidth, 72 * u);
+    ctx.fillStyle = PAPER;
+    ctx.fillText(chipText, margin + 32 * u, chipY + 47 * u);
+    flowBottom = chipY + 72 * u;
   }
 
-  // Sparse cards have no hazard bar or best-day chip, so the footer moves
-  // up instead of leaving a blank band under the stats.
-  const footerY = data.hazardMix || data.bestGradedDay ? anchors.footer : anchors.stats + 0.3;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `850 ${58 * u}px system-ui, sans-serif`;
-  paintText('gfcweather.com', margin, H * footerY);
-  ctx.font = `500 ${27 * u}px system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(212,212,216,0.8)';
-  paintText('Graphical Forecast Creator · Year in Forecasting 2026', margin, H * footerY + 48 * u);
+  // Footer strip anchored to the bottom edge.
+  const footerH = 190 * u;
+  ctx.fillStyle = RUST;
+  ctx.fillRect(0, H - footerH, W, footerH);
+  ctx.fillStyle = PAPER;
+  ctx.font = `850 ${64 * u}px system-ui, sans-serif`;
+  ctx.fillText('gfcweather.com', margin, H - footerH + 88 * u);
+  ctx.font = `600 ${24 * u}px ui-monospace, monospace`;
+  ctx.fillStyle = 'rgba(233, 223, 198, 0.8)';
+  ctx.fillText('GRAPHICAL FORECAST CREATOR · YEAR IN FORECASTING 2026', margin, H - footerH + 132 * u);
 };
 
 interface ShareCardCanvasProps extends ShareCardProps {
@@ -236,9 +390,22 @@ interface ShareCardCanvasProps extends ShareCardProps {
 
 export const ShareCardCanvas: React.FC<ShareCardCanvasProps> = ({ data, title, format, canvasRef }) => {
   useEffect(() => {
-    if (canvasRef.current) {
-      drawShareCard(canvasRef.current, data, title, format);
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    let cancelled = false;
+    drawShareCard(canvas, data, title, format);
+    if (data.focusCentres && data.focusCentres.length >= 2) {
+      const { width, height } = CARD_DIMENSIONS[format];
+      const u = height / 1920;
+      void loadMapTiles(data.focusCentres, width - 176, 400 * u).then((tiles) => {
+        if (!cancelled) {
+          drawShareCard(canvas, data, title, format, tiles);
+        }
+      });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [canvasRef, data, title, format]);
 
   const { width, height } = CARD_DIMENSIONS[format];
@@ -249,7 +416,7 @@ export const ShareCardCanvas: React.FC<ShareCardCanvasProps> = ({ data, title, f
       width={width}
       height={height}
       role="img"
-      aria-label={`Share card, ${format} size, ${width} by ${height}, with your Year in Forecasting title and counts`}
+      aria-label={`Share card, ${format} size, ${width} by ${height}, with your Year in Forecasting title, counts, and focus map`}
     />
   );
 };
