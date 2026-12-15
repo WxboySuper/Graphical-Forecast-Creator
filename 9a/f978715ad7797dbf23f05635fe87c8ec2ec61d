@@ -1,0 +1,29 @@
+scripts/lib/stable-release-tag.test.mjs
+  s_c336634486abff::t_ac8de530bf51ea 1-47
+scripts/create-github-release.mjs
+  s_c336634486abff::t_ac8de530bf51ea 10,154,194
+scripts/lib/release-notes.mjs
+  s_c336634486abff::t_ac8de530bf51ea 6,12-14,16
+scripts/create-github-release.test.mjs
+  s_c336634486abff::t_ac8de530bf51ea 107-115
+scripts/lib/release-notes.test.mjs
+  s_c336634486abff::t_ac8de530bf51ea 13-14,25-34,55
+scripts/lib/stable-release-tag.mjs
+  s_c336634486abff::t_ac8de530bf51ea 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9af978715ad7797dbf23f05635fe87c8ec2ec61d",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
