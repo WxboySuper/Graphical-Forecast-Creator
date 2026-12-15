@@ -1,0 +1,29 @@
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_f751c039e5f0f3 89,92
+  s_c14f99ca5c6f31::t_440d830a868b10 17-18,29,57,64,85-87
+  s_c14f99ca5c6f31::t_13c9aa73be3665 34
+.github/workflows/deploy-main-to-vps.yml
+  s_c14f99ca5c6f31::t_440d830a868b10 61,64-67,72,84
+  s_c14f99ca5c6f31::t_13c9aa73be3665 363
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_f751c039e5f0f3 127-129
+  s_c14f99ca5c6f31::t_440d830a868b10 108,111-114,119,483,578
+.github/workflows/release-beta.yml
+  s_c14f99ca5c6f31::t_f751c039e5f0f3 346-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "10e36938eeb51d4da2bd98ffe28f1d7ed8f8d136",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
