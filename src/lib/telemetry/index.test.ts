@@ -64,6 +64,12 @@ test('syncs consent changes from another tab', () => {
   expect(result.current[0]).toBe('granted');
 });
 
+test('syncs consent changes in the same tab when another component updates storage', () => {
+  const { result } = renderHook(() => useTelemetryConsent());
+  act(() => setTelemetryConsent('denied'));
+  expect(result.current[0]).toBe('denied');
+});
+
 test('sends only allowlisted event, short safe detail and app version', () => {
   setTelemetryConsent('granted');
   trackEvent('page_view', 'forecast');

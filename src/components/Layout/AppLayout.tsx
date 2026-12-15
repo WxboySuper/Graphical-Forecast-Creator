@@ -21,6 +21,8 @@ import { isFeedbackEnabled } from '../../config/feedback';
 import FeedbackDialog from '../Feedback/FeedbackDialog';
 import { FeedbackProvider } from '../Feedback/FeedbackContext';
 import { BetaFeedbackBanner, BetaFeedbackButton } from '../Feedback/BetaFeedbackChrome';
+import PremiumUpgradeSurveyPrompt from '../PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt';
+import { usePremiumSurveyBlocked } from '../PremiumUpgradeSurvey/usePremiumSurveyBlocked';
 import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
 
 /** Maximum number of toasts kept in the queue; older entries are dropped first. */
@@ -127,6 +129,12 @@ export const AppLayout: React.FC = () => {
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const darkMode = useSelector((state: RootState) => state.theme.darkMode);
   const navigate = useNavigate();
+  const surveyBlocked = usePremiumSurveyBlocked({
+    showFeedback,
+    showDocumentation,
+    showTermsViewer,
+    showPrivacyViewer,
+  });
 
   // Toast management
   const addToast = useCallback<AddToastFn>((message, type = 'info') => {
@@ -234,6 +242,7 @@ export const AppLayout: React.FC = () => {
         <ToastManager toasts={toasts} onDismiss={removeToast} />
         <BetaFeedbackButton />
         {isFeedbackEnabled() ? <FeedbackDialog open={showFeedback} onOpenChange={setShowFeedback} /> : null}
+        <PremiumUpgradeSurveyPrompt blocked={surveyBlocked} />
 
         <TermsViewer show={showTermsViewer} onClose={handleCloseTermsViewer} onAccept={handleViewOnlyToSAccept} />
         <PrivacyViewer show={showPrivacyViewer} onClose={handleClosePrivacyViewer} onAccept={handleViewOnlyPrivacyAccept} />

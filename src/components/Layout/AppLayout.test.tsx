@@ -96,6 +96,11 @@ jest.mock('../PrivacyPolicy/PrivacyPolicyModal', () => ({
     mockReact.createElement('div', { 'data-testid': 'privacy' }, mockReact.createElement('button', { onClick: onClose }, 'Close Privacy')),
 }));
 
+jest.mock('../PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 describe('AppLayout', () => {
   beforeEach(() => {
     mockDocumentationMounts.current = 0;
