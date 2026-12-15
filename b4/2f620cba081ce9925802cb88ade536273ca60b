@@ -1,0 +1,82 @@
+cloudflare/health-checks.test.mjs
+  s_b2bf871c84f22c::t_27e882097dfe80 1-33
+cloudflare/health-checks.mjs
+  s_b2bf871c84f22c::t_720129720ab145 39,44,53,64,86
+  s_b2bf871c84f22c::t_c07fbfca684e3b 27-38
+  s_b2bf871c84f22c::t_0062eb1f88dd15 10-12
+  s_b2bf871c84f22c::t_5acac5a9bd2412 1,7,20,40-43,45-52,54-63,65-72,74-75,77-84,87,92
+.github/workflows/release-beta.yml
+  s_b2bf871c84f22c::t_f4b70505d899b5 497
+  s_b2bf871c84f22c::t_0062eb1f88dd15 478
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_b2bf871c84f22c::t_3d77629b0b229a 125,136,144
+  s_b2bf871c84f22c::t_f4b70505d899b5 129
+cloudflare/mesoscale-health.mjs
+  s_b2bf871c84f22c::t_d08726e7b69f5a 8,25,52
+  s_b2bf871c84f22c::t_b45dbe7b832b76 34,60
+  s_b2bf871c84f22c::t_ad357c287389e9 1-7,9-24,26-33,35-51,53-59,61-93
+docs/agents/release-ops.md
+  s_b2bf871c84f22c::t_2f10a0eeefb2f9 24
+cloudflare/feedback/http.mjs
+  s_b2bf871c84f22c::t_c07fbfca684e3b 6,85
+cloudflare/mesoscale-scheduler.mjs
+  s_b2bf871c84f22c::t_d66415e25dda3b 106,109-110,112-116
+  s_b2bf871c84f22c::t_692839acd87230 97
+  s_b2bf871c84f22c::t_55963df6d83808 98,101,104-105,111,117-119,121-124,126
+  s_b2bf871c84f22c::t_e4ab45fcf99a5b 107-108
+cloudflare/beta-worker-test-mock.mjs
+  s_b2bf871c84f22c::t_3d77629b0b229a 300-302
+cloudflare/marketing-worker.test.mjs
+  s_b2bf871c84f22c::t_22669e90b2e33c 38,45,51
+cloudflare/mesoscale-worker.mjs
+  s_b2bf871c84f22c::t_0062eb1f88dd15 176-177
+  s_b2bf871c84f22c::t_24cd928ff57f17 160-161,166,168-175,726-727
+  s_b2bf871c84f22c::t_692839acd87230 167,602,680
+  s_b2bf871c84f22c::t_1f3113408c3b63 681-687,689-690
+  s_b2bf871c84f22c::t_9fa8febbb00785 2,605-606,721
+cloudflare/tstm-worker.test.mjs
+  s_b2bf871c84f22c::t_fe2bfe84cf1273 155-160
+  s_b2bf871c84f22c::t_2f10a0eeefb2f9 163
+cloudflare/telemetry-worker.mjs
+  s_b2bf871c84f22c::t_c07fbfca684e3b 6,25
+cloudflare/mesoscale-scheduler.test.mjs
+  s_b2bf871c84f22c::t_b45dbe7b832b76 75
+  s_b2bf871c84f22c::t_22669e90b2e33c 60,64
+cloudflare/telemetry-worker.test.mjs
+  s_b2bf871c84f22c::t_22669e90b2e33c 46-48
+cloudflare/feedback-worker.test.mjs
+  s_b2bf871c84f22c::t_3d77629b0b229a 206
+cloudflare/tstm-worker.mjs
+  s_b2bf871c84f22c::t_d4cc115aa76a8e 147
+  s_b2bf871c84f22c::t_7a061b0bae8a21 41,43-44,46,49,53-55,138-144,148-150
+  s_b2bf871c84f22c::t_692839acd87230 40,42,45,137
+  s_b2bf871c84f22c::t_0062eb1f88dd15 23-24,145
+cloudflare/site-worker.mjs
+  s_b2bf871c84f22c::t_725f97f389af01 14-33,40-41
+cloudflare/mesoscale-worker.test.mjs
+  s_b2bf871c84f22c::t_d4cc115aa76a8e 160
+  s_b2bf871c84f22c::t_22669e90b2e33c 12,18,646,689,694
+  s_b2bf871c84f22c::t_2f10a0eeefb2f9 667-669
+  s_b2bf871c84f22c::t_b45dbe7b832b76 16
+cloudflare/site-worker.test.mjs
+  s_b2bf871c84f22c::t_22669e90b2e33c 28,36
+cloudflare/beta-worker-observability.mjs
+  s_b2bf871c84f22c::t_f4b70505d899b5 19
+  s_b2bf871c84f22c::t_3d77629b0b229a 7,24-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b42f620cba081ce9925802cb88ade536273ca60b",
+  "prompts": {},
+  "sessions": {
+    "s_b2bf871c84f22c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a83-e12f-7b12-bd87-52b8210f1fc1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
