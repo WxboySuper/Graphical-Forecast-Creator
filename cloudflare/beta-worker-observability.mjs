@@ -58,7 +58,7 @@ function scrubSentryText(value) {
   return String(value ?? '')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(/\b(?:sk|pk|rk|whsec)_[A-Za-z0-9_-]+/g, REDACTED)
-    .replace(/\b(?:acct|cus|evt|in|pi|pm|re|sess|sub|user)_[A-Za-z0-9]+/g, REDACTED)
+    .replace(/\b(?:acct|cus|evt|in|pi|pm|re|sess|sub|user)_[A-Za-z0-9_-]+/g, REDACTED)
     .replace(/\b((?:clerk|user|legacy|stripe|customer|subscription|account)(?:_?id)?\s*[:=]\s*)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`)
     .replace(/\bBearer\s+\S+/gi, `Bearer ${REDACTED}`)
     .replace(/https?:\/\/[^\s"']+/g, (url) => {
@@ -106,12 +106,12 @@ function buildSentryEvent(env, error, source, eventId) {
   };
 }
 
-/** Picks the first parseable hosted DSN from SENTRY_DSN, then the beta tunnel secret. */
+/** Picks the first parseable hosted DSN with a public key from SENTRY_DSN, then the beta tunnel secret. */
 function getSentryServerTarget(env) {
   const candidates = [env?.SENTRY_DSN, env?.SENTRY_BROWSER_DSN].filter((value) => typeof value === 'string' && value.trim());
   for (const value of candidates) {
     const parsed = parseSentryDsn(value);
-    if (parsed) return { target: parsed, dsn: value.trim() };
+    if (parsed?.publicKey) return { target: parsed, dsn: value.trim() };
   }
   return null;
 }
