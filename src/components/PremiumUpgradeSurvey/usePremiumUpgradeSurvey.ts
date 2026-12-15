@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
-import type { AuthBackendUser } from '../../auth/AuthBackend';
+import type { User } from 'firebase/auth';
 import {
   FEEDBACK_MAX_LENGTH,
   FEEDBACK_MIN_LENGTH,
@@ -15,7 +15,7 @@ import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
 interface UsePremiumUpgradeSurveyArgs {
   blocked: boolean;
   signedIn: boolean;
-  user: AuthBackendUser | null | undefined;
+  user: User | null | undefined;
   userId: string | undefined;
   paidPremium: boolean;
   premiumActive: boolean;
