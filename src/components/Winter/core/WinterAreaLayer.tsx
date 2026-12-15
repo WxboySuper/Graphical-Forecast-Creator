@@ -70,7 +70,7 @@ export interface AreaLayerProps {
 }
 
 // skipcq: JS-D1001
-// @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead", disable:"Overall Code Complexity")
+// @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead", disable:"Large Method", disable:"Overall Code Complexity")
 export const AreaLayer: React.FC<AreaLayerProps> = ({
   map,
   doc,

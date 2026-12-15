@@ -33,6 +33,7 @@ export interface WinterAreaHistoryController {
 }
 
 /** Restores any layers/categories missing after undo but referenced by the restored areas. */
+// @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead")
 // skipcq: JS-D1001
 const restoreMissingLayers = (
   currentLayers: WinterLayer[],

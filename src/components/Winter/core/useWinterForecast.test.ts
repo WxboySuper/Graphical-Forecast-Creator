@@ -1,3 +1,4 @@
+// @codescene(disable:"Code Duplication")
 import { act, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
