@@ -20,8 +20,9 @@ export function usePremiumUpgradeSurveyGrace(
   const location = useLocation();
   const [graceEpoch, setGraceEpoch] = useState(0);
   const tracked = useRef<{ userId?: string; premium?: boolean }>({});
-  const checkoutGraceApplied = useRef<string | undefined>(undefined);
+  const checkoutGraceApplied = useRef<string | null>(null);
 
+  // skipcq: JS-D1001
   const bumpGraceRevision = () => {
     setGraceEpoch((value) => value + 1);
   };
@@ -51,7 +52,7 @@ export function usePremiumUpgradeSurveyGrace(
   }, [location.search, paidPremium, userId]);
 
   useEffect(() => {
-    checkoutGraceApplied.current = undefined;
+    checkoutGraceApplied.current = null;
   }, [userId]);
 
   useEffect(() => {

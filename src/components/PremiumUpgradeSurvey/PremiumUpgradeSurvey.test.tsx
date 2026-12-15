@@ -203,7 +203,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
   test('does not submit on Enter when the answer is too short', async () => {
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    const answer = screen.getByLabelText(/your answer/i);
+    const answer = screen.getByLabelText(/your answer/i) as HTMLTextAreaElement;
     fireEvent.change(answer, { target: { value: 'short' } });
     const form = answer.form;
     expect(form).toBeTruthy();

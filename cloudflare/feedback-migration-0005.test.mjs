@@ -24,7 +24,7 @@ const seedRow = (sqlite) => {
     id, created_at, uid_hash, email, category, message, page, app_version, build_target, plan, viewport,
     status, handled_at, discord_status, user_agent, discord_thread_id
   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    'row-1', 1_700_000_000_000, 'uid-hash', 'opt@example.com', 'idea', 'Keep cloud saves fast', '/account',
+    'seed-row-a', 1_700_000_000_000, 'uid-hash', 'opt@example.com', 'idea', 'Keep cloud saves fast', '/account',
     '3.0.0', 'production', 'premium', '1920x1080', 'read', null, 'disabled', 'jest', 'thread-1',
   );
 };
@@ -39,7 +39,7 @@ test('0005 preserves existing feedback rows, recreates indexes, and allows premi
 
   sqlite.exec(await readFile(migrationUrl('0005_premium_upgrade_survey_category.sql'), 'utf8'));
 
-  const row = sqlite.prepare('SELECT * FROM feedback WHERE id = ?').get('row-1');
+  const row = sqlite.prepare('SELECT * FROM feedback WHERE id = ?').get('seed-row-a');
   assert.equal(row.category, 'idea');
   assert.equal(row.email, 'opt@example.com');
   assert.equal(row.discord_thread_id, 'thread-1');
@@ -58,7 +58,7 @@ test('0005 preserves existing feedback rows, recreates indexes, and allows premi
     id, created_at, uid_hash, email, category, message, page, app_version, build_target, plan, viewport,
     status, handled_at, discord_status, user_agent, discord_thread_id
   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    'row-2', 1_700_000_100_000, 'uid-hash-2', null, 'premium-upgrade-survey', 'Wanted more radar layers', '/',
+    'seed-row-b', 1_700_000_100_000, 'uid-hash-2', null, 'premium-upgrade-survey', 'Wanted more radar layers', '/',
     '3.0.0', 'beta', 'premium', '1280x720', 'new', null, 'disabled', 'jest', null,
   );
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM feedback WHERE category = 'premium-upgrade-survey'").get().count, 1);
