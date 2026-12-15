@@ -1,0 +1,43 @@
+src/utils/forecastWorkspaceEnvelope.ts
+  s_1c897edf9bd591::t_3974e73424dff1 3,21-22
+src/hooks/useAutoSave.ts
+  s_1c897edf9bd591::t_72216e5830d4ee 521,591,598,600,606,613-614,619
+  s_1c897edf9bd591::t_23c2a4a2f7b335 101
+  s_1c897edf9bd591::t_8d9704b33b2b1b 305,316,476,487
+  s_1c897edf9bd591::t_d68ac6336b0881 35,118,120
+e2e/discussion.spec.ts
+  s_1c897edf9bd591::t_67ba05517f4fc9 60-92
+src/utils/discussionDraftPersistence.test.ts
+  s_1c897edf9bd591::t_ca521510d29e1a 1-27
+src/utils/discussionDraftPersistence.ts
+  s_1c897edf9bd591::t_ea958992f9e402 1-67
+src/store/forecastSlice.ts
+  s_1c897edf9bd591::t_e3d70d32881a0b 1051
+  s_1c897edf9bd591::t_c8a33944142116 685-692
+src/pages/forecastPageController.ts
+  s_1c897edf9bd591::t_3400e2da7e1eaa 63,387-391,400-401
+  s_1c897edf9bd591::t_6114e4a4fd554f 18
+src/utils/forecastWorkspacePersistenceAdapter.ts
+  s_1c897edf9bd591::t_a561262368e9cf 2,26-31
+src/hooks/useAutoSave.test.tsx
+  s_1c897edf9bd591::t_e9d3efe16091d9 235-264
+  s_1c897edf9bd591::t_0ad236bfff580f 9
+src/pages/ForecastPage.test.tsx
+  s_1c897edf9bd591::t_7d2feb1d161ef1 737-759
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "11fafe00fde4bc8413d6185047353595df529a5c",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
