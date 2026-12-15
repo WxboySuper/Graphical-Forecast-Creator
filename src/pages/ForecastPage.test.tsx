@@ -40,7 +40,7 @@ import themeReducer from '../store/themeSlice';
 import verificationReducer from '../store/verificationSlice';
 import monitorReducer from '../store/monitorSlice';
 import * as fileUtils from '../utils/fileUtils';
-import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { serializeForecastWorkspace, withDiscussionDrafts } from '../utils/forecastWorkspacePersistenceAdapter';
 import { getLocalCalendarDate } from '../utils/localDate';
 import type { Feature } from 'geojson';
 import { CUSTOM_PRODUCT_HANDOFF_KEY } from '../lib/customProductHandoff';
@@ -732,6 +732,26 @@ describe('ForecastPage layout selection', () => {
 
     expect(store.getState().forecast.discussionDraftsByScope['day-1']?.diyContent).toBe('Unsaved discussion draft');
     expect(hasUnpublishedDiscussionDrafts(store.getState().forecast.discussionDraftsByScope)).toBe(true);
+  });
+
+  test('restores autosaved discussion drafts and drops malformed ones', () => {
+    const draft = {
+      mode: 'diy' as const,
+      validStart: '2026-07-13T00:00',
+      validEnd: '2026-07-14T00:00',
+      forecasterName: 'Draft author',
+      diyContent: 'Draft saved after switching scope',
+      lastModified: '2026-07-13T00:00:00.000Z',
+    };
+    const store = createStore();
+    localStorage.setItem('forecastData', JSON.stringify(withDiscussionDrafts(
+      serializeForecastWorkspace('severe', store.getState().forecast.forecastCycle, { center: [0, 0], zoom: 4 }),
+      { 'day-1': draft, broken: { diyContent: 7 } as never },
+    )));
+
+    renderForecastPage(store);
+
+    expect(store.getState().forecast.discussionDraftsByScope).toEqual({ 'day-1': draft });
   });
 
   test('restores the local autosave when the current cycle is empty', () => {

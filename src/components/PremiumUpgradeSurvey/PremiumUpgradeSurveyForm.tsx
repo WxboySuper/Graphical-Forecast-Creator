@@ -12,6 +12,7 @@ export interface PremiumUpgradeSurveyFormProps {
   message: string;
   onMessageChange: (value: string) => void;
   onDismiss: () => void;
+  onDefer: () => void;
   onSubmit: () => void;
   canSubmit: boolean;
   sending: boolean;
@@ -23,6 +24,7 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
   message,
   onMessageChange,
   onDismiss,
+  onDefer,
   onSubmit,
   canSubmit,
   sending,
@@ -33,9 +35,14 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Why&apos;d you upgrade? What would make Premium worth more?</DialogTitle>
-        <DialogDescription className="sr-only">
-          Optional one-time survey for Premium subscribers.
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Premium survey
+        </p>
+        <DialogTitle>
+          Why&apos;d you upgrade? What would make Premium worth more?
+        </DialogTitle>
+        <DialogDescription>
+          Thanks for upgrading to Premium. We have just one optional question, and it should take under a minute.
         </DialogDescription>
       </DialogHeader>
       <form
@@ -63,12 +70,20 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
               ? `At least ${FEEDBACK_MIN_LENGTH} characters`
               : `${message.length}/${FEEDBACK_MAX_LENGTH}`}
           </p>
+          <p className="text-xs text-muted-foreground">
+            Your answer goes to the GFC team and isn&apos;t shown with your name or email. We only use it to decide what to improve in Premium.
+          </p>
         </div>
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <DialogFooter className="gap-2 sm:gap-2">
-          <Button type="button" variant="outline" onClick={onDismiss}>
-            Don&apos;t ask again
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" onClick={onDefer}>
+              Not now
+            </Button>
+            <Button type="button" variant="outline" onClick={onDismiss}>
+              Don&apos;t ask again
+            </Button>
+          </div>
           <Button type="submit" disabled={!canSubmit}>
             {sending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}
             Submit
