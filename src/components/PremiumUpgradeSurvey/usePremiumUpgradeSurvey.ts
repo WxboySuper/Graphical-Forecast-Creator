@@ -64,17 +64,15 @@ export function usePremiumUpgradeSurvey({
   }, [userId]);
 
   const eligible = useMemo(
-    () => {
-      void graceEpoch;
-      return isPremiumUpgradeSurveyEligible({
-        resolved,
-        blocked,
-        entitlementLoading,
-        signedIn,
-        userId,
-        paidPremium,
-      });
-    },
+    () => isPremiumUpgradeSurveyEligible({
+      resolved,
+      blocked,
+      entitlementLoading,
+      signedIn,
+      userId,
+      paidPremium,
+      graceEpoch,
+    }),
     [blocked, entitlementLoading, graceEpoch, paidPremium, resolved, signedIn, userId],
   );
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
   PREMIUM_UPGRADE_SURVEY_GRACE_MS,
+  clearPremiumUpgradeSurveyGrace,
   readPremiumUpgradeSurveyGraceUntilMs,
   startPremiumUpgradeSurveyGrace,
 } from '../../lib/premiumUpgradeSurveyState';
@@ -47,7 +48,7 @@ export function usePremiumUpgradeSurveyGrace(
     if (untilMs === null) return undefined;
     const delay = untilMs - Date.now();
     if (delay <= 0) {
-      setGraceEpoch((value) => value + 1);
+      clearPremiumUpgradeSurveyGrace(userId);
       return undefined;
     }
     const timer = window.setTimeout(() => setGraceEpoch((value) => value + 1), delay);

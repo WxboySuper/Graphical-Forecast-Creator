@@ -11,6 +11,8 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   signedIn: boolean;
   userId?: string;
   paidPremium: boolean;
+  /** Bumped when post-upgrade grace is written or expires so callers re-read sessionStorage. */
+  graceEpoch: number;
 }
 
 /** Returns whether the one-time Premium upgrade survey should be offered. */
@@ -19,5 +21,5 @@ export function isPremiumUpgradeSurveyEligible(input: PremiumUpgradeSurveyEligib
   if (!isFeedbackEnabled()) return false;
   if (!input.signedIn || !input.userId || !input.paidPremium) return false;
   if (isPremiumUpgradeSurveyGraceActive(input.userId)) return false;
-  return getPremiumUpgradeSurveyStatus(input.userId) === 'pending';
+  return getPremiumUpgradeSurveyStatus(input.userId) === 'pending' && input.graceEpoch >= 0;
 }

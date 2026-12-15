@@ -66,6 +66,7 @@ function fillCounts(rows, keys) {
   return counts;
 }
 
+/** Aggregates inbox counts for the admin dashboard API. */
 async function summary(db) {
   const totalRow = await db.prepare('SELECT COUNT(*) AS total FROM feedback').first();
   const [statusRows, targetRows, categoryRows] = await Promise.all([
@@ -79,12 +80,14 @@ async function summary(db) {
   }, 200, corsFreeHeaders);
 }
 
+/** Restricts PATCH/DELETE to trusted viewer origins with the dashboard header. */
 function isMutationAllowed(request, url, env) {
   const origin = request.headers.get('origin');
   if (origin !== url.origin && !isAdminOrigin(origin, env)) return false;
   return request.headers.get('x-gfc-viewer') === '1';
 }
 
+/** Parses a feedback row id from an admin API path segment. */
 function feedbackId(pathname) {
   const match = pathname.match(/^\/admin\/api\/feedback\/([^/]+)$/);
   if (!match) return null;
@@ -99,6 +102,7 @@ const feedbackRoutes = [
 ];
 
 /** `call` carries the request, url, env and execution context; `id` is the feedback item, or null for the list. */
+// skipcq: JS-0116 -- delegates to async route handlers that return promises.
 async function runFeedbackRoute(call, id) {
   const { request, url, env, ctx } = call;
   const route = feedbackRoutes.find((item) => item.method === request.method && item.withId === (id !== null));
@@ -107,6 +111,8 @@ async function runFeedbackRoute(call, id) {
   return route.run({ request, url, env, id, ctx });
 }
 
+/** Routes admin HTML and JSON feedback APIs. */
+// skipcq: JS-0116 -- awaits route handlers indirectly via returned promises.
 async function dispatch(request, url, env, ctx) {
   if (['/admin', '/admin/'].includes(url.pathname) && request.method === 'GET') return pageResponse();
   if (url.pathname === '/admin/api/summary' && request.method === 'GET') return summary(env.FEEDBACK_DB);
@@ -119,11 +125,13 @@ async function dispatch(request, url, env, ctx) {
   return json({ error: 'Not found' }, 404, corsFreeHeaders);
 }
 
+/** Applies no-store headers shared by admin viewer responses. */
 function withViewerHeaders(response) {
   for (const [name, value] of Object.entries(corsFreeHeaders)) response.headers.set(name, value);
   return response;
 }
 
+/** Entry point for the password-protected feedback admin viewer worker routes. */
 export async function handleViewer(request, env, url, ctx) {
   if (url.pathname.startsWith('/admin/api/') && request.method === 'OPTIONS') {
     const headers = adminCorsHeaders(request, env);

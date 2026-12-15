@@ -44,6 +44,16 @@ export const startPremiumUpgradeSurveyGrace = (userId: string, untilMs: number):
   }
 };
 
+/** Clears the post-upgrade grace marker for this account in the current session. */
+export const clearPremiumUpgradeSurveyGrace = (userId: string | undefined): void => {
+  if (!userId) return;
+  try {
+    sessionStorage.removeItem(`${GRACE_PREFIX}${userId}`);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
 /** Returns the grace window end time in ms, or null when none is stored. */
 export const readPremiumUpgradeSurveyGraceUntilMs = (userId: string | undefined): number | null => {
   if (!userId) return null;
