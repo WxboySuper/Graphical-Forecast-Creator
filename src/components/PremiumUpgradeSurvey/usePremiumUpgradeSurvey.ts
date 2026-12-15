@@ -6,12 +6,9 @@ import {
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
-import {
-  consumePremiumUpgradeSurveyPreviewParam,
-  isPremiumUpgradeSurveyPreviewEnabled,
-  setPremiumUpgradeSurveyStatus,
-} from '../../lib/premiumUpgradeSurveyState';
+import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
+import { usePremiumSurveyPreviewOverride } from './usePremiumSurveyPreviewOverride';
 import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
 
 interface UsePremiumUpgradeSurveyArgs {
@@ -53,7 +50,7 @@ export function usePremiumUpgradeSurvey({
   );
 
   const location = useLocation();
-  const [previewOverride, setPreviewOverride] = useState<boolean>(() => isPremiumUpgradeSurveyPreviewEnabled());
+  const previewOverride = usePremiumSurveyPreviewOverride();
   const [resolved, setResolved] = useState(false);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -67,13 +64,6 @@ export function usePremiumUpgradeSurvey({
     setSending(false);
     setError(null);
   }, [userId]);
-
-  // A one-time preview URL parameter opts this browser in and is stripped from the URL.
-  useEffect(() => {
-    if (consumePremiumUpgradeSurveyPreviewParam()) {
-      setPreviewOverride(isPremiumUpgradeSurveyPreviewEnabled());
-    }
-  }, []);
 
   const eligible = useMemo(
     () => isPremiumUpgradeSurveyEligible({
