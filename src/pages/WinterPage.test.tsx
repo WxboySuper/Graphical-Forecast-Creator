@@ -2,7 +2,9 @@
  * Winter page tests. The route renders this page directly, so it must restore
  * the saved Winter session on mount and write edits back to this device.
  * The telemetry module is mocked because the shell records a usage event.
+ * The map is mocked because jsdom has no canvas for OpenLayers.
  */
+import { MemoryRouter } from 'react-router';
 import { act, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -17,13 +19,20 @@ import { WinterPage } from './WinterPage';
 
 jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
+jest.mock('../components/Mesoscale/MesoscaleMap', () => ({
+  MesoscaleMap: () => <div data-testid="winter-map-mock" />,
+}));
 
 /** Builds a store with only the Winter reducer. */
 const makeStore = () => configureStore({ reducer: { winter: winterReducer } });
 
 /** Renders the page in a store and returns that store. */
 const renderPage = (store = makeStore()) => {
-  render(<Provider store={store}><WinterPage /></Provider>);
+  render(
+    <MemoryRouter>
+      <Provider store={store}><WinterPage /></Provider>
+    </MemoryRouter>,
+  );
   return store;
 };
 
@@ -44,7 +53,11 @@ describe('WinterPage', () => {
   });
 
   test('restores the on-device session again after remounting', () => {
-    const first = render(<Provider store={makeStore()}><WinterPage /></Provider>);
+    const first = render(
+      <MemoryRouter>
+        <Provider store={makeStore()}><WinterPage /></Provider>
+      </MemoryRouter>,
+    );
     first.unmount();
 
     saveWinterAutosave({ ...createInitialWinterForecast(), discussion: 'Saved while away.' }, null);
@@ -69,7 +82,8 @@ describe('WinterPage', () => {
   test('renders the Winter shell inside the page frame', () => {
     renderPage();
     expect(screen.getByTestId('winter-page')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Winter workspace' })).toBeInTheDocument();
+    expect(screen.getByTestId('winter-workspace')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Map/ })).toBeInTheDocument();
   });
 
   test('flushes Winter edits on pagehide before the autosave delay', () => {

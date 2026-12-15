@@ -23,7 +23,7 @@ test.describe('Forecast header navigation', () => {
     });
     await expect(severeWorkspace).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('menuitem', { name: /Tropical forecast workspace/ })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: /Winter forecast workspace/ })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: /Winter forecast workspace/ })).toBeVisible();
 
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem').nth(1)).toBeFocused();
@@ -54,8 +54,9 @@ test.describe('Forecast header navigation', () => {
     await expect(menu).toBeVisible();
     const menuBounds = await menu.boundingBox();
     expect(menuBounds).not.toBeNull();
-    expect(menuBounds!.x).toBeGreaterThanOrEqual(0);
-    expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(375);
+    if (menuBounds === null) throw new Error('Forecast menu has no bounding box');
+    expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+    expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(375);
     await page.screenshot({ path: testInfo.outputPath('forecast-menu-mobile.png') });
   });
 });
