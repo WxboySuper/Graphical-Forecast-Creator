@@ -27,7 +27,16 @@ function serviceError(request, url, env) {
  */
 const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
 
-async function routeTelemetry(request, env, url, now) {
+/**
+ * Routes one telemetry request to its health, admin, or public handler.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment.
+ * @param {URL} url The parsed request URL.
+ * @param {number} now Current time in milliseconds.
+ * @returns {Promise<Response>} The handler response.
+ */
+function routeTelemetry(request, env, url, now) {
   if (url.pathname === '/health' && request.method === 'GET') return healthResponse(request, env);
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);

@@ -117,7 +117,7 @@ test('the Worker serves health and public billing configuration without a user s
   delete globalThis.caches;
   try {
     const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
-    assert.deepStrictEqual(verified.errors, undefined);
+    assert.ok(verified.errors === undefined);
     assert.equal((verified.data || verified).sub, 'user_beta_test');
     const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), createEnv());
     assert.equal(health.status, 200);

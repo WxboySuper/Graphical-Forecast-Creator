@@ -1234,7 +1234,7 @@ const PUBLIC_API_ROUTES = {
   'GET /api/health': ({ env, request }) => handleHealthCheck(request, env),
   'GET /api/app-health': ({ env, request }) => handleAppHealthCheck(request, env),
   // Health bypasses the capability gate so monitors always receive the structured contract.
-  'GET /api/tstm/health': ({ request, env }) => tstmWorker.fetch(request, env),
+  'GET /api/tstm/health': ({ request, env, ctx }) => tstmWorker.fetch(request, env, ctx),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
@@ -1248,8 +1248,8 @@ function getBillingConfig(env) {
     annualDisplayPrice: env.ANNUAL_DISPLAY_PRICE || DEFAULT_ANNUAL_DISPLAY_PRICE });
 }
 
-async function handlePublicApi(request, env, path) {
-  return PUBLIC_API_ROUTES[`${request.method} ${path}`]?.({ request, env }) ?? null;
+async function handlePublicApi(request, env, path, ctx) {
+  return PUBLIC_API_ROUTES[`${request.method} ${path}`]?.({ request, env, ctx }) ?? null;
 }
 
 async function handleApi(request, env, ctx) {
@@ -1257,7 +1257,7 @@ async function handleApi(request, env, ctx) {
   const path = url.pathname;
   if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
-  const publicResponse = await handlePublicApi(request, env, path);
+  const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
   const identity = await authenticate(request, env);
   if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);

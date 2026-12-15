@@ -16,12 +16,12 @@ const effectiveTtl = (ok, ttl) => {
  * Builds the public health contract: a tiny success body or a named 503 failure list.
  *
  * @param {boolean} ok Whether every probed component answered correctly.
- * @param {string[]} failing Names of the components that failed, used when `ok` is false.
+ * @param {string[]} [failing] Names of the components that failed, used when `ok` is false.
  * @param {number} ttl Public cache lifetime in seconds for the health response.
  * @returns {Response} A 200 `{ ok: true }` body, or a 503 body naming each failing component.
  */
-export const healthJson = (ok, failing = [], ttl) => Response.json(
-  ok ? { ok: true } : { ok: false, failing },
+export const healthJson = (ok, failing, ttl) => Response.json(
+  ok ? { ok: true } : { ok: false, failing: failing ?? [] },
   { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}` } },
 );
 
@@ -70,13 +70,26 @@ const cacheStore = async (cache, key, response) => {
  * @param {() => Promise<Response>} check The health probe to run on a cache miss.
  * @returns {Promise<Response>} The cached or freshly computed health response.
  */
+/**
+ * Builds the normalized GET cache key for one health request.
+ *
+ * @param {Request} request The incoming health request.
+ * @returns {Request|null} The cache key request, or null when the request URL cannot be parsed.
+ */
+const buildCacheKey = (request) => {
+  try {
+    const cacheUrl = new URL(request.url);
+    cacheUrl.search = '';
+    return new Request(cacheUrl.toString(), { method: 'GET' });
+  } catch { return null; }
+};
+
 export async function edgeCachedHealth(request, check) {
   if (!request?.url) return runHealthCheck(check);
   if (request.method !== 'GET') return runHealthCheck(check);
+  const key = buildCacheKey(request);
+  if (!key) return runHealthCheck(check);
   const cache = globalThis.caches?.default;
-  const cacheUrl = new URL(request.url);
-  cacheUrl.search = '';
-  const key = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache) {
     const hit = await cacheLookup(cache, key);
     if (hit) return hit;
@@ -131,7 +144,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl));
-    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html')) return response.text();
+    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html')) return await response.text();
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -149,12 +162,20 @@ const hasMarker = (html, marker) => {
 };
 
 /**
+ * Escapes regular expression metacharacters in literal text.
+ *
+ * @param {string} value The literal text to escape.
+ * @returns {string} The text safe to interpolate into a regular expression pattern.
+ */
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
  * Builds the pattern matching the app root mount element id.
  *
  * @param {string} rootId The required mount element id.
  * @returns {RegExp} A case-insensitive pattern for `id="<rootId>"`.
  */
-const rootMountPattern = (rootId) => new RegExp(`\\bid\\s*=\\s*["']${rootId ?? 'root'}["']`, 'i');
+const rootMountPattern = (rootId) => new RegExp(`\\bid\\s*=\\s*["']${escapeRegExp(rootId ?? 'root')}["']`, 'i');
 
 /**
  * Checks fetched HTML for the root mount element.
