@@ -122,17 +122,18 @@ test('the Worker serves health and public billing configuration without a user s
   const config = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), createEnv());
   assert.equal(config.status, 200);
   assert.equal((await config.json()).checkoutEnabled, false);
-  const unavailable = createEnv({ prepare: () => ({ first: async () => { throw new Error('no migrated schema'); } }) });
+  const unavailable = createEnv({ prepare: () => ({ first: () => { throw new Error('no migrated schema'); } }) });
   const unhealthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), unavailable);
   assert.equal(unhealthy.status, 503);
   assert.deepStrictEqual(await unhealthy.json(), { ok: false, failing: ['beta.d1'] });
+  assert.equal(unhealthy.headers.get('cache-control'), 'public, max-age=5');
   const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
   assert.equal(missingDatabase.status, 503);
   assert.deepStrictEqual(await missingDatabase.json(), { ok: false, failing: ['beta.d1'] });
 });
 
 test('the app health route checks its HTML marker and deployed JavaScript bundle', async () => {
-  const assets = { fetch: async (assetRequest) => new URL(assetRequest.url).pathname === '/'
+  const assets = { fetch: (assetRequest) => new URL(assetRequest.url).pathname === '/'
     ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/app-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
     : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
   const healthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), { ...createEnv(), ASSETS: assets });
@@ -140,7 +141,7 @@ test('the app health route checks its HTML marker and deployed JavaScript bundle
   assert.deepStrictEqual(await healthy.json(), { ok: true });
 
   const broken = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), {
-    ...createEnv(), ASSETS: { fetch: async () => new Response('not a bundle', { status: 404 }) },
+    ...createEnv(), ASSETS: { fetch: () => new Response('not a bundle', { status: 404 }) },
   });
   assert.equal(broken.status, 503);
   assert.deepStrictEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });

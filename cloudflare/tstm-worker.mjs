@@ -20,7 +20,8 @@ const EXPIRATION_HOURS = 6;
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
 const HEALTH_TTL_SECONDS = 60;
-const MAX_INGEST_AGE_MS = 2 * 60 * 60 * 1000;
+// The publisher only rewrites changed data: Day 1 has a six-hour source cadence, Day 2 a daily cadence.
+const MAX_INGEST_AGE_MS = { 1: 7 * 60 * 60 * 1000, 2: 25 * 60 * 60 * 1000 };
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -36,20 +37,22 @@ const objectKey = (day) => `${TSTM_PREFIX}/day${day}/${STORED_PERIOD}.json`;
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** Checks timestamps consumed by the client and health freshness monitor. */
+const isValidTimestamp = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+/** Validates GeoJSON feature fields consumed by the app. */
+const isValidFeature = (feature) => isPlainObject(feature) && feature.type === 'Feature'
+  && isPlainObject(feature.properties) && Object.hasOwn(feature, 'geometry');
+/** Accepts complete thunder-free forecasts but rejects malformed feature collections. */
+const hasValidFeatureList = (features) => Array.isArray(features) && features.every(isValidFeature);
 /** A stored object must carry the fields the app reads. Anything else is treated as corrupt. */
 const isStoredObject = (data, day) => isPlainObject(data)
-  && typeof data.run === 'string'
-  && Number.isFinite(Date.parse(data.run))
+  && isValidTimestamp(data.run)
   && data.day === day
   && data.period === STORED_PERIOD
   && data.complete === true
-  && Array.isArray(data.features)
-  && data.features.every((feature) => isPlainObject(feature) && feature.type === 'Feature'
-    && isPlainObject(feature.properties) && Object.hasOwn(feature, 'geometry'))
-  && typeof data.effectiveEnd === 'string'
-  && Number.isFinite(Date.parse(data.effectiveEnd))
-  && typeof data.ingestedAt === 'string'
-  && Number.isFinite(Date.parse(data.ingestedAt));
+  && hasValidFeatureList(data.features)
+  && isValidTimestamp(data.effectiveEnd)
+  && isValidTimestamp(data.ingestedAt);
 
 /** Mirrors isCacheExpired in server/tstm-ingestion.js: the window closes plus a grace period. */
 const isExpired = (data, now) => {
@@ -131,18 +134,20 @@ const handleStatus = async (bucket, now) => {
   return json({ cache }, 200, { 'Cache-Control': `public, max-age=${EDGE_TTL_SECONDS}` });
 };
 
+/** Returns a named failure when a TSTM day is unavailable or outside its freshness limit. */
+const healthEntryFailure = (day, entry, now) => {
+  if (!entry.available || entry.stale !== false) return `tstm.day${day}.${entry.reason || 'unavailable'}`;
+  const ingestedAt = Date.parse(entry.ingestedAt);
+  if (!Number.isFinite(ingestedAt) || ingestedAt > now + 5 * 60_000) return `tstm.day${day}.ingestion_stale`;
+  return now - ingestedAt > MAX_INGEST_AGE_MS[day] ? `tstm.day${day}.ingestion_stale` : null;
+};
+
+/** Returns 503 unless both stored days are complete, valid, unexpired, and current for their source cadence. */
 const handleHealth = async (bucket, now) => {
-  const cache = {};
-  for (const day of SUPPORTED_DAYS) cache[`day${day}`] = (await periodHealth(bucket, day, now));
-  const failing = [];
-  for (const day of SUPPORTED_DAYS) {
-    const entry = cache[`day${day}`];
-    const ingestedAt = Date.parse(entry.ingestedAt);
-    if (!entry.available || entry.stale !== false) failing.push(`tstm.day${day}.${entry.reason || 'unavailable'}`);
-    else if (!Number.isFinite(ingestedAt) || ingestedAt > now + 5 * 60_000 || now - ingestedAt > MAX_INGEST_AGE_MS) failing.push(`tstm.day${day}.ingestion_stale`);
-  }
-  const ok = failing.length === 0;
-  return json(ok ? { ok: true } : { ok: false, failing }, ok ? 200 : 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
+  const entries = await Promise.all([...SUPPORTED_DAYS].map(async (day) => [day, await periodHealth(bucket, day, now)]));
+  const failing = entries.map(([day, entry]) => healthEntryFailure(day, entry, now)).filter(Boolean);
+  const isHealthy = failing.length === 0;
+  return json(isHealthy ? { ok: true } : { ok: false, failing }, isHealthy ? 200 : 503, { 'Cache-Control': `public, max-age=${HEALTH_TTL_SECONDS}` });
 };
 
 /** Routes one GET to its handler. Storage problems answer 503 and are never cached. */

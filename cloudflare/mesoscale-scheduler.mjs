@@ -94,24 +94,36 @@ const requestInit = (token, body) => ({
   body: JSON.stringify(body),
 });
 
-const heartbeatEndpoint = (env) => {
+/** Reads the optional public origin and secret used for scheduler heartbeat reporting. */
+const heartbeatConfiguration = (env) => {
   const origin = isString(env?.MESOSCALE_HEALTH_URL) ? env.MESOSCALE_HEALTH_URL.trim() : '';
   const token = isString(env?.OPS_HEARTBEAT_SECRET) ? env.OPS_HEARTBEAT_SECRET.trim() : '';
-  if (!origin || !token) return null;
-  let url;
-  try { url = new URL(origin); } catch { throw new Error('Invalid Mesoscale health URL'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('Invalid Mesoscale health URL');
-  }
-  return { url: `${url.origin}/internal/heartbeat/scheduler`, token };
+  return origin && token ? { origin, token } : null;
 };
 
+/** Parses and validates an origin-only HTTPS URL before building its heartbeat endpoint. */
+const heartbeatEndpoint = (origin) => {
+  const parsedUrl = parseHeartbeatOrigin(origin);
+  if (parsedUrl.protocol !== 'https:') throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.username || parsedUrl.password) throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.pathname !== '/') throw new Error('Invalid Mesoscale health URL');
+  if (parsedUrl.search || parsedUrl.hash) throw new Error('Invalid Mesoscale health URL');
+  return `${parsedUrl.origin}/internal/heartbeat/scheduler`;
+};
+
+/** Converts malformed configured origins into the scheduler's sanitized configuration error. */
+const parseHeartbeatOrigin = (origin) => {
+  try { return new URL(origin); } catch { throw new Error('Invalid Mesoscale health URL'); }
+};
+
+/** Reports one completed scheduler cycle to the existing Mesoscale Worker; absent setup is a no-op. */
 export const reportSchedulerHeartbeat = async (env, fetcher = fetch) => {
-  const target = heartbeatEndpoint(env);
-  if (!target) return { skipped: true };
-  const response = await fetcher(target.url, {
+  const configuration = heartbeatConfiguration(env);
+  if (!configuration) return { skipped: true };
+  const url = heartbeatEndpoint(configuration.origin);
+  const response = await fetcher(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${target.token}` },
+    headers: { Authorization: `Bearer ${configuration.token}` },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (response.status !== 204) throw new Error(`Scheduler heartbeat failed with HTTP ${response.status}`);

@@ -1,5 +1,5 @@
 import { readTile } from './pmtiles-reader.mjs';
-import { healthJson } from './health-checks.mjs';
+import { heartbeatResponse, mesoscaleHealthResponse, opsHealthResponse } from './mesoscale-health.mjs';
 
 const MODELS = new Set(['hrrr', 'rap', 'rrfs']);
 const V1_PREFIX = 'mesoscale/v1';
@@ -8,28 +8,12 @@ const MAX_ZOOM = 24;
 const TILE_MISS_TTL = 60;
 const POINTER_TTL = 5;
 const STATUS_TTL = 5;
-const HEALTH_TTL = 60;
-const OPS_HEARTBEAT_MAX_AGE_MS = 90 * 60 * 1000;
-const OPS_HEARTBEAT_PREFIX = `${V1_PREFIX}/ops/heartbeats`;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
 const MAX_TILE_CATALOGS = 8;
 const tileCatalogs = new Map();
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
-
-const timingSafeStringEqual = async (left, right) => {
-  if (typeof left !== 'string' || typeof right !== 'string' || !left || !right) return false;
-  const [leftDigest, rightDigest] = await Promise.all([
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(left)),
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(right)),
-  ]);
-  const a = new Uint8Array(leftDigest);
-  const b = new Uint8Array(rightDigest);
-  let difference = 0;
-  for (let index = 0; index < a.length; index += 1) difference |= a[index] ^ b[index];
-  return difference === 0;
-};
 
 const ageMinutes = (timestamp, now) => {
   const parsed = Date.parse(timestamp);
@@ -173,12 +157,22 @@ const parseTileRoute = (parts) => {
 const parseRoute = (pathname) => {
   const parts = pathSegments(pathname);
   if (!parts) return null;
-  if (parts.length === 1 && parts[0] === 'health') return { kind: 'health' };
-  if (parts.length === 2 && parts[0] === 'ops' && parts[1] === 'health') return { kind: 'ops-health' };
-  if (parts.length === 3 && parts[0] === 'internal' && parts[1] === 'heartbeat'
-    && ['scheduler', 'mesoscale-ingest', 'tstm-ingest'].includes(parts[2])) return { kind: 'heartbeat', job: parts[2] };
+  const operationalRoute = parseOperationalRoute(parts);
+  if (operationalRoute) return operationalRoute;
   if (parts.length === 1 && parts[0] === 'status') return { kind: 'status' };
   return parseCatalogRoute(parts) || parseLatestRoute(parts) || parseTileRoute(parts);
+};
+
+/** Matches the public health routes and the three authenticated heartbeat jobs. */
+/** Parses public health paths and the allowlisted scheduled-job heartbeat paths. */
+const parseOperationalRoute = (parts) => {
+  if (parts.length === 1 && parts[0] === 'health') return { kind: 'health' };
+  if (parts.length === 2 && parts[0] === 'ops' && parts[1] === 'health') return { kind: 'ops-health' };
+  const jobs = ['scheduler', 'mesoscale-ingest', 'tstm-ingest'];
+  if (parts.length === 3 && parts[0] === 'internal' && parts[1] === 'heartbeat' && jobs.includes(parts[2])) {
+    return { kind: 'heartbeat', job: parts[2] };
+  }
+  return null;
 };
 
 const allowedOrigins = (env) => new Set(String(env.CORS_ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean));
@@ -605,61 +599,11 @@ const statusResponse = async (request, env, now) => {
   return jsonWithEtag({ status: healthy ? 'healthy' : 'degraded', models }, request, `public, max-age=${STATUS_TTL}`);
 };
 
-const mesoscaleHealthResponse = async (request, env, now) => {
-  const response = await statusResponse(request, env, now);
-  let body;
-  try { body = await response.json(); } catch { return healthJson(false, ['mesoscale.status_unavailable'], HEALTH_TTL); }
-  const failing = [];
-  if (response.status !== 200 || !Array.isArray(body.models)) return healthJson(false, ['mesoscale.status_unavailable'], HEALTH_TTL);
-  for (const model of body.models) {
-    if (model.health !== 'complete') failing.push(`mesoscale.${model.modelId}.quality`);
-    if (model.stale || model.ageMinutes === null) failing.push(`mesoscale.${model.modelId}.stale`);
-  }
-  return healthJson(failing.length === 0, failing, HEALTH_TTL);
-};
-
-const readHeartbeat = async (bucket, job) => {
-  const object = await bucket.get(`${OPS_HEARTBEAT_PREFIX}/${job}.json`);
-  if (!object) return null;
-  const value = await object.json();
-  return value && typeof value.at === 'string' ? value.at : null;
-};
-
-const opsHealthResponse = async (request, env, now) => {
-  const bucket = env.MESOSCALE_BUCKET;
-  if (!bucket || typeof bucket.get !== 'function') return healthJson(false, ['ops.storage'], HEALTH_TTL);
-  const jobs = ['scheduler', 'mesoscale-ingest', 'tstm-ingest'];
-  const failing = [];
-  for (const job of jobs) {
-    let at;
-    try { at = await readHeartbeat(bucket, job); } catch { at = null; }
-    const age = at ? Date.parse(at) : NaN;
-    if (!Number.isFinite(age) || age > now + 5 * 60_000 || now - age > OPS_HEARTBEAT_MAX_AGE_MS) failing.push(`ops.${job}.stale`);
-  }
-  return healthJson(failing.length === 0, failing, HEALTH_TTL);
-};
-
-const heartbeatResponse = async (request, env, job, now) => {
-  const bucket = env.MESOSCALE_BUCKET;
-  const expected = typeof env.OPS_HEARTBEAT_SECRET === 'string' ? env.OPS_HEARTBEAT_SECRET : '';
-  const authorization = request.headers.get('Authorization') || '';
-  const provided = authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : '';
-  if (!expected || !await timingSafeStringEqual(expected, provided)) return json({ ok: false }, 403, { 'Cache-Control': 'no-store' });
-  if (!bucket || typeof bucket.put !== 'function') return json({ ok: false }, 503, { 'Cache-Control': 'no-store' });
-  try {
-    await bucket.put(`${OPS_HEARTBEAT_PREFIX}/${job}.json`, JSON.stringify({ at: new Date(now).toISOString() }), {
-      httpMetadata: { contentType: 'application/json' },
-    });
-    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
-  } catch {
-    return json({ ok: false }, 503, { 'Cache-Control': 'no-store' });
-  }
-};
-
+/** Dispatches uncached status, health, heartbeat data, or tile requests. */
 const fetchUncached = (request, route, env, now) => {
   if (route.kind === 'status') return statusResponse(request, env, now);
-  if (route.kind === 'health') return mesoscaleHealthResponse(request, env, now);
-  if (route.kind === 'ops-health') return opsHealthResponse(request, env, now);
+  if (route.kind === 'health') return mesoscaleHealthResponse(request, env, now, statusResponse);
+  if (route.kind === 'ops-health') return opsHealthResponse(env, now);
   return getObjectResponse({ request, route, env, now });
 };
 
@@ -733,10 +677,17 @@ const cacheHitResponse = async (context, response) => {
 
 const applyHeadMethod = (request, response) => request.method === 'HEAD' && response.body ? noBodyForHead(response) : response;
 
+/** Restricts cached failures to the two public deep health endpoints. */
+const isHealthFailureCacheable = (response, route) => response.status === 503
+  && ['health', 'ops-health'].includes(route?.kind);
+
+/** Approves successful data responses and short-lived failures from the public health endpoints. */
+const canCacheResponse = (response, route) => [200, 404].includes(response.status)
+  || isHealthFailureCacheable(response, route);
+
 const cacheStoreResponse = async (cache, key, response, context) => {
-  const cacheableHealthFailure = ['health', 'ops-health'].includes(context?.route?.kind) && response.status === 503;
-  if ((![200, 404].includes(response.status) && !cacheableHealthFailure)
-    || !response.headers.get('Cache-Control')?.includes('max-age=')) return;
+  if (!canCacheResponse(response, context?.route)) return;
+  if (!response.headers.get('Cache-Control')?.includes('max-age=')) return;
   const put = cache.put(key, response.clone()).catch(() => {});
   if (context?.waitUntil) context.waitUntil(put);
   else await put;
@@ -767,12 +718,13 @@ export default {
     const allowed = allowedOrigins(env);
     if (request.method === 'OPTIONS') {
       if (origin && !allowed.has(origin)) return responseCors(new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } }), origin, allowed);
-      const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
+      const preflight = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS', 'Access-Control-Allow-Headers': 'If-None-Match, Authorization', 'Access-Control-Max-Age': '86400', 'Cache-Control': 'no-store' } });
       return responseCors(preflight, origin, allowed);
     }
     const route = parseRoute(url.pathname);
     if (!route) return responseCors(json({ error: 'Not found.' }, 404, { 'Cache-Control': 'no-store' }), origin, allowed);
-    if (route.kind === 'heartbeat' && request.method === 'POST') {
+    if (route.kind === 'heartbeat') {
+      if (request.method !== 'POST') return responseCors(json({ error: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS', 'Cache-Control': 'no-store' }), origin, allowed);
       const response = await heartbeatResponse(request, env, route.job, Date.now());
       return responseCors(response, origin, allowed);
     }

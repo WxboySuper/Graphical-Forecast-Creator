@@ -203,7 +203,7 @@ test('health and origin policy', async () => {
   assert.equal(health.status, 200);
   assert.deepStrictEqual(await health.json(), { ok: true });
   const brokenDatabase = await worker.fetch(new Request('https://feedback.gfcweather.com/health'), {
-    ...env, FEEDBACK_DB: { prepare: () => ({ first: async () => { throw new Error('database unavailable'); } }) },
+    ...env, FEEDBACK_DB: { prepare: () => ({ first: () => { throw new Error('database unavailable'); } }) },
   }, ctx);
   assert.equal(brokenDatabase.status, 503);
   assert.deepStrictEqual(await brokenDatabase.json(), { ok: false, failing: ['feedback.d1'] });

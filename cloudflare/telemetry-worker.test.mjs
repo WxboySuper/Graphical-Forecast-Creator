@@ -43,9 +43,9 @@ class FakeD1 {
     const statement = {
       args: [],
       bind(...values) { statement.args = values; return statement; },
-      run: async () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
-      first: async () => ({ ok: 1 }),
-      all: async () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
+      run: () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
+      first: () => ({ ok: 1 }),
+      all: () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
     };
     return statement;
   }

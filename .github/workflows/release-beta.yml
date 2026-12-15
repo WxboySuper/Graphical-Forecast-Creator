@@ -475,7 +475,7 @@ jobs:
               let body = {};
               try { body = JSON.parse(text); } catch { body = { raw: text.slice(0, 500) }; }
               lastFailure = `HTTP ${response.status}: ${JSON.stringify(body)}`;
-              if (response.ok && body.service === 'gfc-beta-worker' && body.database === true) {
+              if (response.ok && body.ok === true) {
                 const authController = new AbortController();
                 const authTimeout = setTimeout(() => authController.abort(), 15_000);
                 try {
@@ -494,7 +494,7 @@ jobs:
             } finally {
               clearTimeout(healthTimeout);
             }
-            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 5000));
           }
           if (!healthy) throw new Error(`Clerk+D1 API health check failed after 3 attempts: ${lastFailure}`);
           NODE

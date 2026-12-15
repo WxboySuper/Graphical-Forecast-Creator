@@ -11,27 +11,34 @@ const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWit
 /** Matches the API mount itself and all paths beneath it. */
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
 
+const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
+  const failing = await inspectAppAssets(request, env);
+  return healthJson(failing.length === 0, failing);
+});
+
+const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(request, async () => {
+  const response = await proxySiteApi(request, requestUrl, env);
+  if (!response.ok) return healthJson(false, ['production.api']);
+  const payload = await response.json().catch(() => null);
+  return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);
+});
+
+/** Returns a deep health response for the two site Worker checks, or null for regular requests. */
+const routeHealthCheck = (request, requestUrl, env) => {
+  if (request.method !== 'GET') return null;
+  if (requestUrl.pathname === '/api/app-health') return appAssetsHealth(request, env);
+  if (requestUrl.pathname === '/api/health') return productionApiHealth(request, requestUrl, env);
+  return null;
+};
+
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;
-    if (requestUrl.pathname === '/api/app-health' && request.method === 'GET') {
-      return edgeCachedHealth(request, async () => {
-        const failing = await inspectAppAssets(request, env);
-        return healthJson(failing.length === 0, failing);
-      });
-    }
-    if (requestUrl.pathname === '/api/health' && request.method === 'GET') {
-      return edgeCachedHealth(request, async () => {
-        const response = await proxySiteApi(request, requestUrl, env);
-        if (!response.ok) return healthJson(false, ['production.api']);
-        let payload;
-        try { payload = await response.json(); } catch { payload = null; }
-        return payload?.ok === true ? healthJson(true) : healthJson(false, ['production.api.response']);
-      });
-    }
+    const healthResponse = routeHealthCheck(request, requestUrl, env);
+    if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');

@@ -57,11 +57,11 @@ test('treats HTTP 204 as success and any other status as an error without leakin
 
 test('scheduler heartbeat skips without setup and pings the existing Mesoscale Worker when configured', async () => {
   assert.deepEqual(await reportSchedulerHeartbeat({}), { skipped: true });
-  let received;
+  let received = null;
   const result = await reportSchedulerHeartbeat({
     MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test',
     OPS_HEARTBEAT_SECRET: 'test-secret',
-  }, async (url, init) => {
+  }, (url, init) => {
     received = { url, init };
     return new Response(null, { status: 204 });
   });
@@ -72,7 +72,7 @@ test('scheduler heartbeat skips without setup and pings the existing Mesoscale W
 });
 
 test('rejects a malformed job before building a request', () => {
-  assert.throws(() => buildDispatchRequest(env, undefined), /Invalid scheduler job/);
+  assert.throws(() => buildDispatchRequest(env), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, {}), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, { workflow: '../x.yml' }), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, { workflow: 'a.yml/../b.yml' }), /Invalid scheduler job/);

@@ -152,9 +152,15 @@ test('health is 200 only when day 1 and day 2 are fresh and recently ingested', 
   assert.deepEqual(await healthy.json(), { ok: true });
   assert.equal(healthy.headers.get('Cache-Control'), 'public, max-age=60');
 
+  const normalDailyCadence = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({
+    'tstm/v1/day1/full.json': stored(),
+    'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-14T15:00:00Z' }),
+  })));
+  assert.equal(normalDailyCadence.status, 200);
+
   const stale = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({
     ...objects,
-    'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-15T12:59:59Z' }),
+    'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-14T12:59:59Z' }),
   })));
   assert.equal(stale.status, 503);
   assert.deepEqual(await stale.json(), { ok: false, failing: ['tstm.day2.ingestion_stale'] });

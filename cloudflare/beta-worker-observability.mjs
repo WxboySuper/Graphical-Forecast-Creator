@@ -4,7 +4,7 @@ import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
-export async function handleHealthCheck(env, request) {
+export function handleHealthCheck(env, request) {
   return edgeCachedHealth(request, async () => {
     try {
       if (!env.DB) throw new Error('unavailable');
@@ -16,12 +16,13 @@ export async function handleHealthCheck(env, request) {
       await env.DB.prepare('DELETE FROM stripe_events WHERE 0').run();
       return healthJson(true);
     } catch {
-      return healthJson(false, ['beta.d1']);
+      return healthJson(false, ['beta.d1'], 5);
     }
   });
 }
 
-export async function handleAppHealthCheck(request, env) {
+/** Checks the beta app shell and first-party JavaScript through the existing asset binding. */
+export function handleAppHealthCheck(request, env) {
   return edgeCachedHealth(request, async () => {
     const failing = await inspectAppAssets(request, env);
     return healthJson(failing.length === 0, failing);
