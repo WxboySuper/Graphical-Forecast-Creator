@@ -1,0 +1,159 @@
+/** Winter sidebar rail: Forecast, Timeline, and Discuss tabs with a compact save/export footer. */
+import React from 'react';
+import { Image as ImageIcon, Save } from 'lucide-react';
+import type { WinterForecastController } from '../core/useWinterForecast';
+import type { WinterForecastDoc, WinterNotify, WinterTool } from '../core/winterTypes';
+import { WindowsPanel, type NewWindowInput } from './panels/WindowsPanel';
+import { TimelinePanel, type NewTimelineInput } from './panels/TimelinePanel';
+import { LayersPanel } from './panels/LayersPanel';
+import { AreasPanel } from './panels/AreasPanel';
+import { DiscussionPanel } from './panels/DiscussionPanel';
+
+export type WinterRailTab = 'forecast' | 'timeline' | 'discuss';
+
+const RAIL_TABS: Array<{ id: WinterRailTab; label: string }> = [
+  { id: 'forecast', label: 'Forecast' },
+  { id: 'timeline', label: 'Timeline' },
+  { id: 'discuss', label: 'Discuss' },
+];
+
+export interface WinterRailProps {
+  controller: WinterForecastController;
+  tab: WinterRailTab;
+  onTabChange: (tab: WinterRailTab) => void;
+  compareOpen: boolean;
+  windowFormRequestKey: number;
+  notify: WinterNotify;
+  onToggleCompare: () => void;
+  onSelectWindow: (id: string) => void;
+  onAddWindow: (input: NewWindowInput) => void;
+  onAddTimelineEntry: (input: NewTimelineInput) => void;
+  onSelectLayer: (id: string) => void;
+  onDeleteSelectedArea: () => void;
+  onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
+  onDiscussionChange: (html: string) => void;
+  onOpenSave: () => void;
+  onOpenExport: () => void;
+}
+
+// skipcq: JS-D1001
+export const WinterRail: React.FC<WinterRailProps> = ({
+  controller,
+  tab,
+  onTabChange,
+  compareOpen,
+  windowFormRequestKey,
+  notify,
+  onToggleCompare,
+  onSelectWindow,
+  onAddWindow,
+  onAddTimelineEntry,
+  onSelectLayer,
+  onDeleteSelectedArea,
+  onUpdateAreaCategory,
+  onDiscussionChange,
+  onOpenSave,
+  onOpenExport,
+}) => {
+  const { doc, updateDoc, tool, selectedAreaId, selectArea, setTool, saveStatus, lastSaved, discussionResetKey } = controller;
+
+  // skipcq: JS-D1001
+  const handleTimelineWindowSelect = (id: string): void => {
+    onSelectWindow(id);
+    onTabChange('forecast');
+  };
+
+  // skipcq: JS-0415
+  return (
+    <div className="winter-rail__layout">
+      <div className="winter-rail__scroll">
+        <div className="winter-segments winter-rail__tabs" role="group" aria-label="Winter workspace sections">
+          {RAIL_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="winter-segment"
+              aria-pressed={tab === item.id}
+              onClick={() => onTabChange(item.id)}
+            >
+              {item.label}
+              {item.id === 'timeline' && doc.timeline.length > 0 ? ` (${doc.timeline.length})` : ''}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'forecast' ? (
+          <div className="winter-rail__sections">
+            <WindowsPanel
+              doc={doc}
+              compareOpen={compareOpen}
+              windowFormRequestKey={windowFormRequestKey}
+              onToggleCompare={onToggleCompare}
+              onSelectWindow={onSelectWindow}
+              onAddWindow={onAddWindow}
+            />
+            <LayersPanel
+              doc={doc}
+              updateDoc={updateDoc}
+              onSelectLayer={onSelectLayer}
+              notify={notify}
+            />
+            <AreasPanel
+              doc={doc}
+              tool={tool as WinterTool}
+              selectedAreaId={selectedAreaId}
+              onSelectArea={selectArea}
+              onSetTool={setTool}
+              onDeleteSelected={onDeleteSelectedArea}
+              onUpdateAreaCategory={onUpdateAreaCategory}
+            />
+          </div>
+        ) : null}
+
+        {tab === 'timeline' ? (
+          <div className="winter-rail__sections">
+            <TimelinePanel
+              doc={doc}
+              onAddTimelineEntry={onAddTimelineEntry}
+              onSelectWindow={handleTimelineWindowSelect}
+            />
+          </div>
+        ) : null}
+
+        {tab === 'discuss' ? (
+          <div className="winter-rail__sections">
+            <DiscussionPanel
+              discussion={doc.discussion}
+              resetKey={discussionResetKey}
+              onChange={onDiscussionChange}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <footer className="winter-rail__footer">
+        <span className={`winter-autosave${saveStatus === 'saving' ? ' is-saving' : ''}${saveStatus === 'error' ? ' is-error' : ''}`} role="status" title="On-device local autosave">
+          <span className="winter-autosave__dot" aria-hidden="true" />
+          <span>
+            {saveStatus === 'saving' && 'Saving locally…'}
+            {saveStatus === 'error' && 'Save failed — export your work'}
+            {saveStatus === 'saved' && `Saved locally · ${lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now'}`}
+          </span>
+        </span>
+        <div className="winter-rail__footer-actions">
+          <button type="button" className="winter-btn winter-btn--small" onClick={onOpenSave}>
+            <Save aria-hidden="true" />
+            <span>Save / JSON</span>
+          </button>
+          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={onOpenExport}>
+            <ImageIcon aria-hidden="true" />
+            <span>Export</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export type { WinterForecastDoc, NewTimelineInput, NewWindowInput };
+export default WinterRail;

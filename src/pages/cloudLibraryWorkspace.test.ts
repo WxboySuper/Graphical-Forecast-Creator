@@ -50,6 +50,7 @@ describe('cloud library workspace boundaries', () => {
     expect(getCloudLibraryTabs(cycles, 'local')).toEqual([
       { id: 'all', label: 'All', cycleCount: 3 },
       { id: 'severe', label: 'Severe', cycleCount: 1 },
+      { id: 'winter', label: 'Winter', cycleCount: 0 },
       { id: 'custom', label: 'Custom', cycleCount: 1 },
     ]);
   });
@@ -79,6 +80,7 @@ describe('cloud library workspace boundaries', () => {
     expect(getCloudLibraryTabs(cycles, 'local')).toEqual([
       { id: 'all', label: 'All', cycleCount: 6 },
       { id: 'severe', label: 'Severe', cycleCount: 2 },
+      { id: 'winter', label: 'Winter', cycleCount: 1 },
       { id: 'custom', label: 'Custom', cycleCount: 1 },
     ]);
     expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
