@@ -1,0 +1,38 @@
+scripts/lib/bundle-imports.test.mjs
+  s_8daa7dfa5d916d::t_96f25e7e0076bb 3,36-41
+scripts/check-bundle-budget.test.mjs
+  s_8daa7dfa5d916d::t_12dcfd77376f77 94-130
+scripts/check-bundle-budget.mjs
+  s_8daa7dfa5d916d::t_cca57f4ef6f86d 1,150-152
+  s_8daa7dfa5d916d::t_cf8cacf2da3d18 225-226,229,234,240
+  s_8daa7dfa5d916d::t_af0cce9a5095cf 350-351,361-365,369-372,376-379,384-390
+  s_8daa7dfa5d916d::t_495a3283ed6ff1 288-299,301-306,337-338
+  s_57d8e318f11d70::t_d6911e143dd2cd 391
+scripts/lib/bundle-imports.mjs
+  s_8daa7dfa5d916d::t_48fb24813e378d 42
+  s_8daa7dfa5d916d::t_fd67daa3dfa888 15-20,43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af1b5b6ddd5ae128b01a8b04187f119d1d86abea",
+  "prompts": {},
+  "sessions": {
+    "s_57d8e318f11d70": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84ee2754ffesYwYzKwUGrA6kQ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
