@@ -771,6 +771,7 @@
 
 .yif-map-label .yif-heading {
   margin-bottom: 0.55rem;
+  font-size: clamp(2rem, 3.6vw, 3.2rem);
 }
 
 .yif-map-body {
@@ -1120,7 +1121,19 @@
   }
 
   .yif-title-stack {
-    font-size: clamp(2.2rem, 6vw, 4.2rem);
+    font-size: clamp(2.2rem, 6vw, 3.8rem);
+  }
+
+  .yif-cover-word {
+    width: min(880px, 100%);
+  }
+
+  .yif-cover-fault {
+    margin: 1.2rem 0 1.4rem -2%;
+  }
+
+  .yif-map-label {
+    max-width: 340px;
   }
 
   .yif-basis-note {
