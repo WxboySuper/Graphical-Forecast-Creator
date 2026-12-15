@@ -18,6 +18,9 @@ const LETTER_COUNT = 5;
 const CUT_INDEX = 3;
 export const SHIFT_VIEW_WIDTH = LETTER_COUNT * CELL + (LETTER_COUNT - 1) * GAP;
 export const SHIFT_VIEW_HEIGHT = CELL;
+/** Room around the glyphs for the halves when they slide apart and the second plate offsets. */
+const SHIFT_PAD_X = 30;
+const SHIFT_PAD_Y = 8;
 
 /** Stroke paths for each letter, in a 100 by 100 cell. Centre lines; the stroke is STROKE wide. */
 const GLYPHS: Record<'S' | 'H' | 'I' | 'F' | 'T', string> = {
@@ -79,7 +82,7 @@ const ShiftWord = ({
     <svg
       className={`yiy-shiftword${className ? ` ${className}` : ''}`}
       style={style}
-      viewBox={`0 0 ${SHIFT_VIEW_WIDTH} ${SHIFT_VIEW_HEIGHT}`}
+      viewBox={`${-SHIFT_PAD_X} ${-SHIFT_PAD_Y} ${SHIFT_VIEW_WIDTH + 2 * SHIFT_PAD_X} ${SHIFT_VIEW_HEIGHT + 2 * SHIFT_PAD_Y}`}
       role={decorative ? 'presentation' : 'img'}
       aria-label={decorative ? undefined : 'SHIFT'}
       aria-hidden={decorative ? true : undefined}

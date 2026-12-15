@@ -143,7 +143,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(({ format, data, title, stat
         <Stat value={data.longestStreakDays} label="day streak" />
         <Stat
           value={convectivePercent === null ? `${convectiveCount}` : `${convectivePercent}%`}
-          label="in the placeholder season"
+          label="Mar–Jun"
         />
       </div>
 

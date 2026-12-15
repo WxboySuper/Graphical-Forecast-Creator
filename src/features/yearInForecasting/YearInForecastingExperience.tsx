@@ -189,8 +189,8 @@ const YearInForecastingExperience = () => {
         <div className="yiy-brand">
           <BrandMark size="32px" tone="dark" />
           <span className="yiy-brand-text">
-            <span className="yiy-brand-name">Graphical Forecast Creator</span>
-            <span className="yiy-brand-sub">Year in Forecasting</span>
+            <span className="yiy-brand-name">Year in Forecasting</span>
+            <span className="yiy-brand-sub">GFC · 2026</span>
           </span>
         </div>
         <div className="yiy-controls">

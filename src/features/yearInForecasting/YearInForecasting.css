@@ -22,10 +22,10 @@
 
   color: var(--yiy-ink);
   background: var(--yiy-paper);
-  height: calc(100dvh - 4rem);
+  height: calc(100dvh - 65px);
   min-height: 560px;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Oxygen, Ubuntu, sans-serif;
   box-sizing: border-box;
   overflow: hidden;
@@ -159,7 +159,17 @@
 
 /* ---------- Stage and scenes ---------- */
 
+/* Explicit rows: the note can be hidden without moving the stage into an auto track. */
+.yiy-root > .yiy-topbar {
+  grid-row: 1;
+}
+
+.yiy-root > .yiy-data-note {
+  grid-row: 2;
+}
+
 .yiy-root .yiy-stage {
+  grid-row: 3;
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -187,6 +197,16 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.yiy-root .yiy-scene > * {
+  flex-shrink: 0;
+}
+
+.yiy-root .yiy-scene > .yiy-shift-layout,
+.yiy-root .yiy-scene > .yiy-share-layout,
+.yiy-root .yiy-scene > .yiy-bars {
+  flex-shrink: 1;
 }
 
 .yiy-root .yiy-review-block {
@@ -242,6 +262,7 @@
   position: relative;
   display: inline-block;
   isolation: isolate;
+  white-space: nowrap;
 }
 
 .yiy-root .yiy-plated::before {
@@ -252,6 +273,7 @@
   z-index: -1;
   color: var(--yiy-mint);
   pointer-events: none;
+  white-space: nowrap;
 }
 
 .yiy-root .yiy-tease {
@@ -393,8 +415,7 @@
   bottom: 0;
   left: calc((2 / 12) * 100%);
   width: calc((4 / 12) * 100%);
-  background: var(--yiy-mint);
-  opacity: 0.55;
+  background: rgba(127, 209, 174, 0.55);
   z-index: 0;
 }
 
@@ -511,8 +532,8 @@
 }
 
 .yiy-root .yiy-states-ahead path {
-  fill: #2a2722;
-  stroke: #4b463c;
+  fill: #4a453b;
+  stroke: #6b6558;
   stroke-width: 0.8;
 }
 
@@ -567,8 +588,12 @@
 .yiy-root .yiy-anchor-label,
 .yiy-root .yiy-current-label {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   fill: #f3efe4;
+  stroke: #16140f;
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
 }
 
 .yiy-root .yiy-sweep input[type='range'] {
@@ -902,6 +927,7 @@
 /* ---------- Deck nav ---------- */
 
 .yiy-root .yiy-deck-nav {
+  grid-row: 4;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -998,7 +1024,7 @@
 }
 
 .yiy-card-kicker {
-  margin: 84px 0 26px;
+  margin: 56px 0 24px;
   font-size: 34px;
   font-weight: 800;
   letter-spacing: 0.22em;
@@ -1015,11 +1041,15 @@
   height: auto;
 }
 
+.yiy-card > * {
+  flex-shrink: 0;
+}
+
 .yiy-card-mapwrap {
   position: relative;
   flex: 1 1 auto;
-  min-height: 0;
-  margin: 56px 0 40px;
+  min-height: 300px;
+  margin: 40px 0 28px;
 }
 
 .yiy-card-map {
@@ -1081,6 +1111,7 @@
   position: relative;
   isolation: isolate;
   display: inline-block;
+  white-space: nowrap;
   font-size: 132px;
   font-weight: 900;
   letter-spacing: -0.035em;
@@ -1138,7 +1169,7 @@
 .yiy-card-hazards {
   display: flex;
   gap: 6px;
-  margin-top: 44px;
+  margin-top: 34px;
 }
 
 .yiy-card-hazard {
@@ -1163,8 +1194,8 @@
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  margin-top: 48px;
-  height: 230px;
+  margin-top: 36px;
+  height: 150px;
   border-bottom: 5px solid #16140f;
 }
 
@@ -1202,7 +1233,7 @@
 }
 
 .yiy-card-best {
-  margin: 36px 0 0;
+  margin: 26px 0 0;
   font-size: 32px;
   font-weight: 700;
 }
@@ -1225,42 +1256,56 @@
 }
 
 .yiy-card-post {
-  padding: 64px 76px 56px;
+  padding: 56px 76px 48px;
 }
 
 .yiy-card-post .yiy-card-kicker {
-  margin: 44px 0 18px;
+  margin: 30px 0 16px;
   font-size: 28px;
 }
 
 .yiy-card-post .yiy-card-mapwrap {
-  margin: 30px 0 26px;
+  margin: 18px 0 16px;
+  min-height: 200px;
+}
+
+.yiy-card-post .yiy-card-shift {
+  width: 70%;
+  align-self: center;
 }
 
 .yiy-card-post .yiy-card-title-name {
-  font-size: 104px;
+  font-size: 96px;
 }
 
 .yiy-card-post .yiy-card-stat-value {
-  font-size: 72px;
+  font-size: 64px;
 }
 
 .yiy-card-post .yiy-card-stats {
-  margin-top: 28px;
-  padding-top: 20px;
+  margin-top: 20px;
+  padding-top: 16px;
 }
 
 .yiy-card-post .yiy-card-months {
-  height: 150px;
-  margin-top: 30px;
+  height: 70px;
+  margin-top: 18px;
 }
 
 .yiy-card-post .yiy-card-hazards {
-  margin-top: 30px;
+  margin-top: 22px;
+}
+
+.yiy-card-post .yiy-card-hazard-bar {
+  height: 36px;
+}
+
+.yiy-card-post .yiy-card-best {
+  margin-top: 16px;
 }
 
 .yiy-card-post .yiy-card-footer {
-  padding-top: 24px;
+  padding-top: 16px;
 }
 
 /* ---------- Phone and small screens ---------- */
@@ -1276,11 +1321,21 @@
 
   .yiy-root .yiy-controls {
     width: 100%;
-    justify-content: space-between;
+    justify-content: center;
+    gap: 0.35rem;
   }
 
   .yiy-root .yiy-seg button {
-    padding: 0.35rem 0.55rem;
+    padding: 0.3rem 0.45rem;
+    font-size: 0.78rem;
+    min-height: 2rem;
+  }
+
+  .yiy-root .yiy-controls .yiy-button-quiet,
+  .yiy-root .yiy-controls .yiy-button {
+    min-height: 2rem;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
   }
 
   .yiy-root .yiy-scene {
@@ -1337,35 +1392,77 @@
     padding: 0.5rem 0.5rem;
   }
 
+  /* One row for Back, the dots and Continue, so Continue never wraps. */
   .yiy-root .yiy-deck-nav {
-    grid-template-columns: auto auto;
-    grid-template-areas:
-      'dots dots'
-      'back next';
-    gap: 0.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem;
   }
 
-  .yiy-root .yiy-deck-nav .yiy-dots {
-    grid-area: dots;
+  .yiy-root .yiy-deck-nav .yiy-button,
+  .yiy-root .yiy-deck-nav .yiy-button-quiet {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.85rem;
   }
 
-  .yiy-root .yiy-deck-nav > .yiy-button-quiet {
-    grid-area: back;
-    justify-self: start;
+  .yiy-root .yiy-dots {
+    flex-wrap: nowrap;
+    gap: 0;
   }
 
-  .yiy-root .yiy-deck-nav > .yiy-button,
-  .yiy-root .yiy-deck-nav > .yiy-deck-end {
-    grid-area: next;
-    justify-self: end;
+  .yiy-root .yiy-dots button {
+    width: 1.1rem;
+    height: 1.4rem;
+  }
+
+  .yiy-root .yiy-brand,
+  .yiy-root .yiy-data-note {
+    display: none;
+  }
+
+  .yiy-root .yiy-topbar {
+    justify-content: center;
+  }
+
+  .yiy-root .yiy-big-value {
+    font-size: 5rem;
+  }
+
+  .yiy-root .yiy-scene-graded .yiy-big-value {
+    font-size: 4.5rem;
+  }
+
+  .yiy-root .yiy-season-value {
+    font-size: 4.6rem;
+  }
+
+  .yiy-root .yiy-title-name {
+    font-size: 2.3rem;
+  }
+
+  .yiy-root .yiy-prompt {
+    font-size: 1.35rem;
   }
 
   .yiy-root .yiy-guess-btn {
     font-size: 0.95rem;
+    min-height: 3.25rem;
   }
 
   .yiy-root .yiy-mix-row {
     grid-template-columns: 4.5rem 1fr 3rem;
+  }
+
+  .yiy-root .yiy-share-layout .yiy-preview {
+    flex: 1 1 0;
+    width: 0;
+    aspect-ratio: auto;
+    height: 100%;
+  }
+
+  .yiy-root .yiy-share-side .yiy-lede-soft {
+    display: none;
   }
 }
 
