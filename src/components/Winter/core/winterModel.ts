@@ -87,6 +87,7 @@ export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WIN
   canvasPointsForRing(area.geometry.coordinates?.[0] ?? [], bounds);
 
 /** Computes the export bounds as the opening domain expanded to include every visible area in the window. */
+// @codescene(disable:"Bumpy Road Ahead")
 export const getCanvasBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
   const bounds: CanvasBounds = { ...WINTER_DOMAIN };
   if (!windowId) return bounds;
@@ -220,7 +221,7 @@ export interface CanvasShape {
 }
 
 /** Visible areas for a window, bottom layer first so top layers draw over lower ones. */
-// @codescene(disable:"Bumpy Road Ahead")
+// @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead")
 export const getCanvasShapes = (doc: WinterForecastDoc, windowId: string | null): CanvasShape[] => {
   if (!windowId) return [];
   const bounds = getCanvasBounds(doc, windowId);

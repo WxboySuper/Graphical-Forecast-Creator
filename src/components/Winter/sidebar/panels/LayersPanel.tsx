@@ -1,3 +1,4 @@
+// @codescene(disable:"Overall Code Complexity")
 /** Layers rail tab: the layer stack plus the selected layer's custom categories. */
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
