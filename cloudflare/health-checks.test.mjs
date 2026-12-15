@@ -87,6 +87,7 @@ test('health response cache lifetimes fall back safely for invalid values', () =
   assert.equal(healthJson(true, [], Number.NaN).headers.get('Cache-Control'), 'public, max-age=60');
   assert.equal(healthJson(true, [], -10).headers.get('Cache-Control'), 'public, max-age=60');
   assert.equal(healthJson(true, [], 0.5).headers.get('Cache-Control'), 'public, max-age=1');
+  assert.equal(healthJson(true, [], 1000).headers.get('Cache-Control'), 'public, max-age=300');
   assert.equal(healthJson(false, ['example'], 30).headers.get('Cache-Control'), 'public, max-age=30');
 });
 
@@ -153,6 +154,20 @@ test('a data attribute does not satisfy the root mount check', async () => {
   };
   const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { marker: 'graphical forecast creator', rootId: 'root' });
   assert.deepEqual(failing, ['app.root_mount']);
+});
+
+test('an unquoted root mount id satisfies the shell check', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id=root></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
+});
+
+test('an asset inspection exception reports a named app failure', async () => {
+  const env = { get ASSETS() { throw new Error('binding unavailable'); } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.check_failed']);
 });
 
 test('commented-out markers and mount elements do not satisfy the shell check', async () => {

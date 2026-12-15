@@ -9,7 +9,7 @@ const effectiveTtl = (ok, ttl) => {
   const fallback = ok ? 60 : 5;
   if (!Number.isFinite(ttl)) return fallback;
   if (ttl <= 0) return fallback;
-  return Math.max(1, Math.floor(ttl));
+  return Math.min(300, Math.max(1, Math.floor(ttl)));
 };
 
 /**
@@ -182,9 +182,12 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Builds the pattern matching the app root mount element id.
  *
  * @param {string} rootId The required mount element id.
- * @returns {RegExp} A case-insensitive pattern for `id="<rootId>"`.
+ * @returns {RegExp} A case-insensitive pattern for a quoted or unquoted `id="<rootId>"`.
  */
-const rootMountPattern = (rootId) => new RegExp(`(?<![\\w-])id\\s*=\\s*["']${escapeRegExp(rootId ?? 'root')}["']`, 'i');
+const rootMountPattern = (rootId) => {
+  const escapedId = escapeRegExp(rootId ?? 'root');
+  return new RegExp(`(?:^|[^\\w-])id\\s*=\\s*(?:["']${escapedId}["']|${escapedId}(?![\\w-]))`, 'i');
+};
 
 /**
  * Checks fetched HTML for the root mount element.
@@ -376,17 +379,21 @@ const normalizeShellOptions = (options) => {
  * @returns {Promise<string[]>} The named failures, empty when the shell and bundles are healthy.
  */
 export async function inspectAppAssets(request, env, options) {
-  const assets = env?.ASSETS;
-  if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
-  const rootUrl = rootUrlFor(request);
-  if (!rootUrl) return ['app.invalid_request'];
-  const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
-  const html = await fetchHtml(assets, rootUrl);
-  if (html === null) return ['app.html_unavailable'];
-  const visibleHtml = stripHtmlComments(html);
-  const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
-  const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
-  if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
-  return failing;
+  try {
+    const assets = env?.ASSETS;
+    if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
+    const rootUrl = rootUrlFor(request);
+    if (!rootUrl) return ['app.invalid_request'];
+    const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
+    const html = await fetchHtml(assets, rootUrl);
+    if (html === null) return ['app.html_unavailable'];
+    const visibleHtml = stripHtmlComments(html);
+    const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
+    if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
+    if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
+    return failing;
+  } catch {
+    return ['app.check_failed'];
+  }
 }

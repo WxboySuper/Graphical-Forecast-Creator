@@ -63,7 +63,7 @@ export default {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;
-    const healthResponse = routeHealthCheck(request, requestUrl, env);
+    const healthResponse = await routeHealthCheck(request, requestUrl, env);
     if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
     if (typeof env?.ASSETS?.fetch !== 'function') {
