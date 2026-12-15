@@ -5,6 +5,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
 const MAX_CLOUD_CYCLES = 100;
@@ -1200,11 +1201,39 @@ async function handleStripeWebhook(request, env) {
 const isUnconfiguredCheckoutSubscription = (event, object, env) =>
   event.type === 'checkout.session.completed' && Boolean(object.subscription) && !env.STRIPE_SECRET_KEY;
 
+const TSTM_CAPABILITY_KEY = 'TSTM_GENERATION_ENABLED';
+const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status']);
+
+/** Fail-closed Auto-TSTM status for beta: needs the deployment switch, the R2 binding, and no emergency override. */
+function getBetaTstmCapability(env) {
+  const emergencyDisabled = String(env?.EMERGENCY_DISABLED_CAPABILITIES || '')
+    .split(',').map((value) => value.trim()).includes(TSTM_CAPABILITY_KEY);
+  if (emergencyDisabled) return { available: false, reason: 'emergency_disabled' };
+  const bucketReady = Boolean(env?.TSTM_BUCKET && typeof env.TSTM_BUCKET.get === 'function');
+  const available = env?.TSTM_GENERATION_ENABLED === 'true' && bucketReady;
+  return { available, reason: available ? 'available' : 'deployment_disabled' };
+}
+
+/** Builds the public capabilities payload, with Auto-TSTM as the only entry beta reports. */
+const getCapabilityStatus = (env) => json({
+  capabilities: { [TSTM_CAPABILITY_KEY]: getBetaTstmCapability(env) },
+});
+
+/**
+ * Serves cached Auto-TSTM guidance from R2 through tstm-worker.mjs.
+ * The gate runs before any storage read, so a disabled deployment does no R2 work.
+ */
+function handleTstmRequest(request, env, ctx) {
+  if (!getBetaTstmCapability(env).available) {
+    return json({ error: 'Auto-TSTM is not enabled on this deployment.' }, 404);
+  }
+  return tstmWorker.fetch(request, env, ctx);
+}
+
 const PUBLIC_API_ROUTES = {
   'GET /api/health': ({ env }) => handleHealthCheck(env),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
-  'GET /api/capabilities/status': () => json({ capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } } }),
-  'GET /api/tstm/latest': () => json({ error: 'This beta capability is unavailable during the D1 migration.' }, 503),
+  'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
   'POST /api/billing/webhook': ({ request, env }) => handleStripeWebhook(request, env),
 };
@@ -1220,9 +1249,10 @@ async function handlePublicApi(request, env, path) {
   return PUBLIC_API_ROUTES[`${request.method} ${path}`]?.({ request, env }) ?? null;
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path);
   if (publicResponse) return publicResponse;
@@ -1380,17 +1410,17 @@ function requestTimeoutError(error) {
 }
 
 /** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
-async function handleBetaApiRequest(request, env, url) {
+async function handleBetaApiRequest(request, env, url, ctx) {
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
-  try { return await handleApi(request, env); }
+  try { return await handleApi(request, env, ctx); }
   catch (error) { return workerErrorResponse(error); }
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
-    return handleBetaApiRequest(request, env, url);
+    return handleBetaApiRequest(request, env, url, ctx);
   },
   async scheduled(_controller, env) {
     try { await flushStripeCleanupQueue(env); }

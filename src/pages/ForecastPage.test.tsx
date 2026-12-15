@@ -238,7 +238,7 @@ describe('ForecastPage layout selection', () => {
 
     expect(screen.getByText('ForecastTabbedToolbarLayout Mock')).toBeInTheDocument();
     expect(screen.queryByText('Preparing severe forecast workspace')).not.toBeInTheDocument();
-    expect(screen.getByTestId('auto-tstm-disabled-banner')).toBeInTheDocument();
+    expect(screen.queryByTestId('auto-tstm-disabled-banner')).not.toBeInTheDocument();
   });
 
   test('tags new cycles with the active workspace after route ownership is synchronized', () => {
@@ -512,11 +512,10 @@ describe('ForecastPage layout selection', () => {
     expect(screen.getByTestId('legacy-forecast-notice')).toHaveTextContent('/forecast/severe');
   });
 
-  test('shows the Auto-TSTM disabled banner while the kill switch is on', () => {
+  test('does not show the Auto-TSTM disabled banner while the kill switch is off', () => {
     renderForecastPage(createStore());
 
-    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/temporarily disabled/i);
-    expect(screen.getByTestId('auto-tstm-disabled-banner')).toHaveTextContent(/SPC REFS/i);
+    expect(screen.queryByTestId('auto-tstm-disabled-banner')).not.toBeInTheDocument();
   });
 
   test('consumes a validated reusable-product handoff into custom forecast state', async () => {
