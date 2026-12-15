@@ -4,7 +4,7 @@ import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parse
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
@@ -1266,13 +1266,14 @@ async function handleApi(request, env, ctx) {
 
 async function ensureUserForRequest(identity, env) {
   try { return await ensureUser(identity, env); }
-  catch (error) { return migrationErrorResponse(error); }
+  catch (error) { return migrationErrorResponse(error, env); }
 }
 
-function migrationErrorResponse(error) {
+async function migrationErrorResponse(error, env) {
   const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
+  await captureBetaWorkerError(env, error, 'migration-failed');
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
 }
 
@@ -1327,7 +1328,8 @@ async function flushStripeCleanupQueue(env) {
         await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
         return;
       }
-      console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
+      console.error('[beta-worker] Stripe deletion will retry');
+      await captureBetaWorkerError(env, error, 'stripe-cleanup-failed');
       const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
       const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
       await env.DB.prepare('UPDATE billing_cleanup_queue SET attempts = attempts + 1, last_error = ?, next_attempt_at = ? WHERE stripe_customer_id = ?')
@@ -1389,13 +1391,15 @@ async function handleClerkUserDeleted(userId, env) {
   try { await deleteBetaUserData(userId, env); }
   catch (error) {
     console.error('[beta-worker] Clerk deletion cleanup failed', error instanceof Error ? error.message : 'cleanup failed');
+    await captureBetaWorkerError(env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
   return json({ received: true });
 }
 
-function workerErrorResponse(error) {
+async function workerErrorResponse(error, env) {
   console.error('[beta-worker] request failed', error);
+  await captureBetaWorkerError(env, error, 'request-failed');
   return authenticationError(error) || snapshotQuotaError(error) || requestTimeoutError(error) || json({ error: 'The beta API request failed.' }, 500);
 }
 
@@ -1413,7 +1417,7 @@ function requestTimeoutError(error) {
 async function handleBetaApiRequest(request, env, url, ctx) {
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
   try { return await handleApi(request, env, ctx); }
-  catch (error) { return workerErrorResponse(error); }
+  catch (error) { return workerErrorResponse(error, env); }
 }
 
 export default {
@@ -1424,13 +1428,19 @@ export default {
   },
   async scheduled(_controller, env) {
     try { await flushStripeCleanupQueue(env); }
-    catch (error) { console.error('[beta-worker] Stripe cleanup queue failed', error); }
+    catch (error) {
+      console.error('[beta-worker] Stripe cleanup queue failed', error);
+      await captureBetaWorkerError(env, error, 'scheduled-stripe-cleanup-failed');
+    }
     if (!env.DB) return;
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
-    } catch (error) { console.error('[beta-worker] retention cleanup failed', error); }
+    } catch (error) {
+      console.error('[beta-worker] retention cleanup failed', error);
+      await captureBetaWorkerError(env, error, 'scheduled-retention-cleanup-failed');
+    }
   },
 };
 
-export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, clearAuthCache: () => clearAuthProfileCache() };
+export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };
