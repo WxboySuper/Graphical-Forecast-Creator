@@ -1,0 +1,50 @@
+cloudflare/feedback/http.mjs
+  s_eae9406c502ecc::t_2b082b3fa4ac83 83-91,94
+cloudflare/marketing-worker.test.mjs
+  s_eae9406c502ecc::t_fd3eb6c30377c8 38-60
+cloudflare/telemetry-worker.mjs
+  s_eae9406c502ecc::t_91b835d7dbc486 21-29,34
+cloudflare/mesoscale-worker.test.mjs
+  s_eae9406c502ecc::t_ab8be820c20ea8 653-659
+.github/workflows/tstm-ingest.yml
+  s_eae9406c502ecc::t_102f3fd8ec8fdb 59
+cloudflare/marketing-worker.mjs
+  s_eae9406c502ecc::t_40b3f6b5482061 49,57-58
+.github/workflows/mesoscale-ingest.yml
+  s_eae9406c502ecc::t_fd684bb60c3ff9 63
+cloudflare/site-worker.test.mjs
+  s_eae9406c502ecc::t_8534ae769b4e52 28-68
+cloudflare/beta-clerk-d1-worker.mjs
+  s_eae9406c502ecc::t_ac3f97c2fdbbe6 1234
+cloudflare/mesoscale-scheduler.mjs
+  s_eae9406c502ecc::t_22d3e6f646abd0 204-209
+cloudflare/mesoscale-health.mjs
+  s_eae9406c502ecc::t_5ece0c5dd3af22 48-53,174,176
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_eae9406c502ecc::t_b90a2568e0a9c1 136-144,146-154
+cloudflare/mesoscale-scheduler.test.mjs
+  s_eae9406c502ecc::t_d94717ce0ed330 72-79
+cloudflare/beta-worker-observability.mjs
+  s_eae9406c502ecc::t_a20ad1a5a49518 7-14
+  s_eae9406c502ecc::t_3a34532c85166f 31-37
+cloudflare/beta-worker-test-mock.mjs
+  s_eae9406c502ecc::t_a53e7a073a6e86 299
+cloudflare/site-worker.mjs
+  s_eae9406c502ecc::t_0a61dabfe5e375 35-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "42ad941adcc7afe08ae47c9ba9157706f98c8e1c",
+  "prompts": {},
+  "sessions": {
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
