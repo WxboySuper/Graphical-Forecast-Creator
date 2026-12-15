@@ -164,41 +164,73 @@ const paintTitleLines = ({ ctx, fitted, left, top }: FittedTitlePaint): number =
   return firstBaseline + lineHeight * (fitted.lines.length - 1) + fitted.size * 0.26;
 };
 
+interface TitleBlockTheme {
+  wordmarkWidth: number;
+  markGap: number;
+  kickerSize: number;
+  kickerTracking: number;
+  kickerGap: number;
+  maxSize: number;
+  minSize: number;
+  basisSize: number;
+}
+
+const COMPACT_TITLE_THEME: TitleBlockTheme = {
+  wordmarkWidth: 320,
+  markGap: 4,
+  kickerSize: 13,
+  kickerTracking: 2.4,
+  kickerGap: 4,
+  maxSize: 76,
+  minSize: 48,
+  basisSize: 21,
+};
+
+const STORY_TITLE_THEME: TitleBlockTheme = {
+  wordmarkWidth: 560,
+  markGap: 10,
+  kickerSize: 17,
+  kickerTracking: 3,
+  kickerGap: 8,
+  maxSize: 122,
+  minSize: 74,
+  basisSize: 27,
+};
+
 /** SHIFT wordmark, kicker, fitted title, and basis paragraph; returns the next y. */
 export const drawTitleBlock = ({ ctx, model, width, top, compact }: BlockOptions): number => {
   const margin = cardMargin({ compact });
   const contentWidth = width - margin * 2;
-  const wordmark = drawShiftWordmark({ ctx, x: margin, y: top, width: compact ? 320 : 560 });
-  let cursor = wordmark.bottom + (compact ? 4 : 10);
-  const kickerSize = compact ? 13 : 17;
+  const theme = compact ? COMPACT_TITLE_THEME : STORY_TITLE_THEME;
+  const wordmark = drawShiftWordmark({ ctx, x: margin, y: top, width: theme.wordmarkWidth });
+  const kickerTop = wordmark.bottom + theme.markGap;
   drawText(ctx, {
     text: 'YOUR FORECASTER TYPE',
     x: margin,
-    y: cursor + kickerSize,
-    size: kickerSize,
+    y: kickerTop + theme.kickerSize,
+    size: theme.kickerSize,
     weight: 600,
     family: 'mono',
-    tracking: compact ? 2.4 : 3,
+    tracking: theme.kickerTracking,
     color: YIF_COLORS.magenta,
   });
-  cursor += kickerSize + (compact ? 4 : 8);
+  const titleTop = kickerTop + theme.kickerSize + theme.kickerGap;
   const fitted = fitTitle({
     ctx,
     text: model.title,
     maxWidth: contentWidth,
     maxLines: 2,
-    maxSize: compact ? 76 : 122,
-    minSize: compact ? 48 : 74,
+    maxSize: theme.maxSize,
+    minSize: theme.minSize,
   });
-  const afterTitle = paintTitleLines({ ctx, fitted, left: margin, top: cursor });
-  const basisSize = compact ? 21 : 27;
+  const afterTitle = paintTitleLines({ ctx, fitted, left: margin, top: titleTop });
   return drawParagraph(ctx, {
     text: model.basis,
     x: margin,
-    y: afterTitle + basisSize,
+    y: afterTitle + theme.basisSize,
     maxWidth: contentWidth - 16,
-    lineHeight: basisSize * 1.34,
-    size: basisSize,
+    lineHeight: theme.basisSize * 1.34,
+    size: theme.basisSize,
     weight: 500,
     color: YIF_COLORS.inkSoft,
   });
@@ -472,12 +504,51 @@ const paintPanelTitle = ({
   });
 };
 
+interface HazardRowTheme {
+  pad: number;
+  labelOffsetX: number;
+  barOffsetX: number;
+  barRightInset: number;
+  barHeight: number;
+  dotRadius: number;
+  labelOffsetY: number;
+  labelSize: number;
+  valueOffsetY: number;
+  valueSize: number;
+}
+
+const COMPACT_HAZARD_ROW_THEME: HazardRowTheme = {
+  pad: 18,
+  labelOffsetX: 16,
+  barOffsetX: 132,
+  barRightInset: 58,
+  barHeight: 11,
+  dotRadius: 5.5,
+  labelOffsetY: 4,
+  labelSize: 12.5,
+  valueOffsetY: 5,
+  valueSize: 17,
+};
+
+const STORY_HAZARD_ROW_THEME: HazardRowTheme = {
+  pad: 24,
+  labelOffsetX: 20,
+  barOffsetX: 164,
+  barRightInset: 68,
+  barHeight: 15,
+  dotRadius: 7,
+  labelOffsetY: 6,
+  labelSize: 15.5,
+  valueOffsetY: 7,
+  valueSize: 22,
+};
+
 interface HazardRowGeometry {
   left: number;
   panelWidth: number;
   rowsTop: number;
   rowGap: number;
-  compact: boolean;
+  theme: HazardRowTheme;
 }
 
 /** One hazard dot, label, flat bar, and percentage row. */
@@ -492,47 +563,40 @@ const paintHazardRow = ({
   index: number;
   geometry: HazardRowGeometry;
 }): void => {
-  const { left, panelWidth, rowsTop, rowGap, compact } = geometry;
+  const { left, panelWidth, rowsTop, rowGap, theme } = geometry;
   const rowY = rowsTop + index * rowGap;
-  const pad = compact ? 18 : 24;
-  const labelX = left + pad + (compact ? 16 : 20);
-  const valueRight = left + panelWidth - pad;
-  const barLeft = left + (compact ? 132 : 164);
-  const barWidth = valueRight - barLeft - (compact ? 58 : 68);
-  const barHeight = compact ? 11 : 15;
+  const labelX = left + theme.pad + theme.labelOffsetX;
+  const valueRight = left + panelWidth - theme.pad;
+  const barLeft = left + theme.barOffsetX;
+  const barWidth = valueRight - barLeft - theme.barRightInset;
+  const barTop = rowY - theme.barHeight / 2;
   ctx.beginPath();
-  ctx.arc(left + pad, rowY, compact ? 5.5 : 7, 0, Math.PI * 2);
+  ctx.arc(left + theme.pad, rowY, theme.dotRadius, 0, Math.PI * 2);
   ctx.fillStyle = HAZARD_COLORS[slice.key];
   ctx.fill();
   drawText(ctx, {
     text: slice.key.toUpperCase(),
     x: labelX,
-    y: rowY + (compact ? 4 : 6),
-    size: compact ? 12.5 : 15.5,
+    y: rowY + theme.labelOffsetY,
+    size: theme.labelSize,
     weight: 600,
     family: 'mono',
     tracking: 1.1,
     color: YIF_COLORS.ink,
   });
+  fillRect(ctx, { x: barLeft, y: barTop, width: barWidth, height: theme.barHeight, fill: YIF_COLORS.paperDeep });
   fillRect(ctx, {
     x: barLeft,
-    y: rowY - barHeight / 2,
-    width: barWidth,
-    height: barHeight,
-    fill: YIF_COLORS.paperDeep,
-  });
-  fillRect(ctx, {
-    x: barLeft,
-    y: rowY - barHeight / 2,
+    y: barTop,
     width: Math.max(6, (barWidth * slice.share) / 100),
-    height: barHeight,
+    height: theme.barHeight,
     fill: HAZARD_COLORS[slice.key],
   });
   drawText(ctx, {
     text: `${slice.share}%`,
     x: valueRight,
-    y: rowY + (compact ? 5 : 7),
-    size: compact ? 17 : 22,
+    y: rowY + theme.valueOffsetY,
+    size: theme.valueSize,
     weight: 700,
     color: YIF_COLORS.ink,
     align: 'right',
@@ -560,12 +624,12 @@ const drawHazardPanel = ({
   paintPanelBox({ ctx, x, y, width, height, accent: YIF_COLORS.lime });
   const pad = compact ? 18 : 24;
   paintPanelTitle({ ctx, text: 'HAZARD MIX', left: x + pad, baseline: y + (compact ? 24 : 31), compact });
-  const geometry = {
+  const geometry: HazardRowGeometry = {
     left: x,
     panelWidth: width,
     rowsTop: y + (compact ? 50 : 64),
     rowGap: compact ? 25 : 34,
-    compact,
+    theme: compact ? COMPACT_HAZARD_ROW_THEME : STORY_HAZARD_ROW_THEME,
   };
   (model.hazards ?? []).forEach((slice, index) => paintHazardRow({ ctx, slice, index, geometry }));
 };

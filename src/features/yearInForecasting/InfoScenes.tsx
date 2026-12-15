@@ -158,6 +158,38 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
   );
 };
 
+/** Placeholder window and range badges. */
+const ConvectiveBadges: React.FC<{ copy: YearCopy['convective'] }> = ({ copy }) => (
+  <div className="yif-badge-row">
+    <span className="yif-badge yif-badge--placeholder">{copy.badge}</span>
+    <span className="yif-badge">{copy.windowLabel}</span>
+  </div>
+);
+
+interface SeasonColumnProps {
+  entry: { month: number; count: number };
+  index: number;
+  max: number;
+  revealed: boolean;
+}
+
+/** One month column in the convective window chart. */
+const SeasonColumn: React.FC<SeasonColumnProps> = ({ entry, index, max, revealed }) => {
+  const style = {
+    '--yif-bar-fraction': entry.count / max,
+    '--yif-bar-delay': `${index * 90}ms`,
+  } as CSSProperties;
+  return (
+    <div className="yif-season__col" aria-hidden="true">
+      <span className="yif-season__count">{entry.count}</span>
+      <div className="yif-season__track">
+        <div className={`yif-season__bar${revealed ? ' is-grown' : ''}`} style={style} />
+      </div>
+      <span className="yif-season__month">{MONTH_SHORT[entry.month]}</span>
+    </div>
+  );
+};
+
 /** March to June placeholder window breakdown. */
 export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 260 });
@@ -172,10 +204,7 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
       <div className="yif-convective__head">
         <div>
           <p className="yif-eyebrow">{copy.convective.eyebrow}</p>
-          <div className="yif-badge-row">
-            <span className="yif-badge yif-badge--placeholder">{copy.convective.badge}</span>
-            <span className="yif-badge">{copy.convective.windowLabel}</span>
-          </div>
+          <ConvectiveBadges copy={copy.convective} />
         </div>
         <h1 id="yif-heading-convective" className="yif-title yif-title--display">
           {copy.convective.heading}
@@ -183,21 +212,9 @@ export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, r
       </div>
       <p className="yif-lede">{copy.convective.body}</p>
       <div className="yif-season" role="img" aria-label={caption}>
-        {convective.months.map((entry, index) => {
-          const style = {
-            '--yif-bar-fraction': entry.count / max,
-            '--yif-bar-delay': `${index * 90}ms`,
-          } as CSSProperties;
-          return (
-            <div className="yif-season__col" key={entry.month} aria-hidden="true">
-              <span className="yif-season__count">{entry.count}</span>
-              <div className="yif-season__track">
-                <div className={`yif-season__bar${revealed ? ' is-grown' : ''}`} style={style} />
-              </div>
-              <span className="yif-season__month">{MONTH_SHORT[entry.month]}</span>
-            </div>
-          );
-        })}
+        {convective.months.map((entry, index) => (
+          <SeasonColumn key={entry.month} entry={entry} index={index} max={max} revealed={revealed} />
+        ))}
       </div>
       <p className="yif-footnote">{copy.convective.footnote}</p>
     </div>
