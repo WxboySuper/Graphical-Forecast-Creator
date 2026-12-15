@@ -89,6 +89,7 @@ test('health response cache lifetimes fall back safely for invalid values', () =
   assert.equal(healthJson(true, [], 0.5).headers.get('Cache-Control'), 'public, max-age=1');
   assert.equal(healthJson(true, [], 1000).headers.get('Cache-Control'), 'public, max-age=300');
   assert.equal(healthJson(false, ['example'], 30).headers.get('Cache-Control'), 'public, max-age=30');
+  assert.equal(healthJson(true).headers.get('X-Content-Type-Options'), 'nosniff');
 });
 
 test('the D1 probe refuses mutating statements without executing them', async () => {

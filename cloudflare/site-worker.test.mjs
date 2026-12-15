@@ -57,6 +57,8 @@ test('production API health probes the origin without client credentials or a qu
     assert.equal(proxiedRequest.method, 'GET');
     assert.equal(proxiedRequest.headers.get('authorization'), null);
     assert.equal(proxiedRequest.headers.get('cookie'), null);
+    assert.ok(proxiedRequest.signal instanceof AbortSignal);
+    assert.equal(proxiedRequest.signal.aborted, false);
   } finally {
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;

@@ -24,7 +24,7 @@ export const healthJson = (ok, failing, ttl) => {
   const failures = Array.isArray(failing) ? failing : [];
   return Response.json(
     ok ? { ok: true } : { ok: false, failing: failures },
-    { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}` } },
+    { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}`, 'X-Content-Type-Options': 'nosniff' } },
   );
 };
 

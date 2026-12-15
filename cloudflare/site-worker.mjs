@@ -33,7 +33,7 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
     const probeUrl = new URL(requestUrl);
     probeUrl.search = '';
     probeUrl.hash = '';
-    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     const response = await proxySiteApi(probeRequest, probeUrl, env);
     if (!response.ok) return healthJson(false, ['production.api']);
     const payload = await response.json().catch(() => null);
