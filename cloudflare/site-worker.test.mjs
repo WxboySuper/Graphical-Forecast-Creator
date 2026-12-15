@@ -19,6 +19,106 @@ test('serves application paths from the SPA asset binding on the canonical host'
   assert.equal(assetRequest, request);
 });
 
+test('production app health checks the app shell and its deployed JavaScript bundle', async () => {
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const assets = { fetch: (request) => new URL(request.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/index-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
+    const healthy = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: assets });
+    assert.equal(healthy.status, 200);
+    assert.deepEqual(await healthy.json(), { ok: true });
+    assert.equal(healthy.headers.get('cache-control'), 'public, max-age=60');
+
+    const trailing = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health/'), { ASSETS: assets });
+    assert.equal(trailing.status, 200);
+
+    const broken = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: { fetch: () => new Response('offline', { status: 503 }) } });
+    assert.equal(broken.status, 503);
+    assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+    assert.equal(broken.headers.get('cache-control'), 'public, max-age=5');
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('production API health probes the origin without client credentials or a query string', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  let proxiedRequest = null;
+  globalThis.fetch = (forwardedRequest) => { proxiedRequest = forwardedRequest; return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    const response = await worker.fetch(new Request('https://app.gfcweather.com/api/health?noise=1', {
+      headers: { authorization: 'Bearer client-token', cookie: 'session=example' },
+    }), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.equal(proxiedRequest.url, 'https://api.example.test/api/health');
+    assert.equal(proxiedRequest.method, 'GET');
+    assert.equal(proxiedRequest.headers.get('authorization'), null);
+    assert.equal(proxiedRequest.headers.get('cookie'), null);
+    assert.ok(proxiedRequest.signal instanceof AbortSignal);
+    assert.equal(proxiedRequest.signal.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('production API health caches by normalized path across query strings', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let probes = 0;
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  globalThis.fetch = () => { probes += 1; return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    const first = await worker.fetch(new Request('https://app.gfcweather.com/api/health?noise=1'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'public, max-age=60');
+    const second = await worker.fetch(new Request('https://app.gfcweather.com/api/health?other=2'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { ok: true });
+    assert.equal(probes, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('health paths reject non-GET requests without proxying or reading assets', async () => {
+  const originalFetch = globalThis.fetch;
+  let proxied = false;
+  globalThis.fetch = () => { proxied = true; return Promise.resolve(new Response('unexpected')); };
+  const noAssets = { fetch: () => assert.fail('health methods must not fall through to assets') };
+  try {
+    for (const path of ['/api/health', '/api/health/', '/api/app-health', '/api/app-health/']) {
+      for (const method of ['POST', 'HEAD', 'PUT']) {
+        const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method }), {
+          API_ORIGIN: 'https://api.example.test',
+          ASSETS: noAssets,
+        });
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.equal(response.headers.get('allow'), 'GET');
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+      }
+    }
+    assert.equal(proxied, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('the static asset binding response keeps configured security headers', async () => {
   const headers = new Headers({
     'Strict-Transport-Security': 'max-age=31536000',

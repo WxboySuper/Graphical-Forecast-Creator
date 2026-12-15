@@ -41,7 +41,8 @@ class FakeD1 {
     const statement = {
       args: [],
       bind(...values) { statement.args = values; return statement; },
-      run: async () => this.run(sql, statement.args),
+      run: async () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
+      first: async () => ({ ok: 1 }),
       all: async () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
     };
     return statement;
@@ -90,6 +91,22 @@ test('daily hash salts rotate by UTC date and separate namespaces', async () => 
   assert.notEqual(a, await dailyHash('secret', '2026-11-18', 'visit', 'input'));
   assert.notEqual(a, await dailyHash('secret', '2026-11-17', 'active', 'input'));
   assert.equal(a, await dailyHash('secret', '2026-11-17', 'visit', 'input'));
+});
+
+test('health checks telemetry D1 and returns a short cacheable status', async () => {
+  const healthy = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), baseEnv());
+  assert.equal(healthy.status, 200);
+  assert.deepEqual(await healthy.json(), { ok: true });
+  assert.equal(healthy.headers.get('cache-control'), 'public, max-age=60');
+
+  const unavailable = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), { ...baseEnv(), TELEMETRY_DB: undefined });
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { ok: false, failing: ['telemetry.d1'] });
+  const trailing = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), baseEnv());
+  assert.equal(trailing.status, 200);
+  const rejected = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/', { method: 'POST' }), baseEnv());
+  assert.equal(rejected.status, 405);
+  assert.equal(rejected.headers.get('allow'), 'GET');
 });
 
 test('dedupe increments a daily count once and purge removes prior-day hashes', async () => {

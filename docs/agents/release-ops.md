@@ -8,6 +8,22 @@ Do not run release/deploy workflows unless the owner asks. Procedures here are c
 - Targets: `local`, `beta` (`beta.gfcweather.com`, Cloudflare Worker `gfc-beta` + VPS API at `/opt/gfc-beta-analytics`), `staging` (`staging-gfc.weatherboysuper.com`), `production` (`app.gfcweather.com`, Cloudflare Worker `gfc-production` + VPS API at `/opt/gfc-analytics`). The apex and `www` hostnames serve the separate `gfc-marketing` Worker.
 - Old docs/comments may say `beta-gfc.weatherboysuper.com`; the Cloudflare config uses `beta.gfcweather.com`.
 
+## Public health checks
+
+Better Stack's free plan has ten HTTP monitors. Keep these five slots for the stable line's public checks. Every check is a GET at three-minute intervals and expects HTTP 200. The response body is `{ "ok": true }` when healthy and `{ "ok": false, "failing": [...] }` with the failed component names when it returns 503. The workers cache successful health responses for 60 seconds and failures for 5 seconds.
+
+| Slot | Service and URL | What 200 means | What returns 503 | Better Stack check |
+|------|-----------------|----------------|-------------------|--------------------|
+| 1 | Marketing, `https://gfcweather.com/health` | Marketing HTML contains the GFC marker and every first-party JS bundle returns 200. | The asset binding, HTML marker, or bundle is missing. | HTTP status, GET, expected 200, 3 minutes. |
+| 2 | Production app, `https://app.gfcweather.com/api/app-health` | The app shell has the expected marker and mount element, and every referenced JS bundle returns 200. | The shell, marker, mount element, bundle, or asset binding is missing. | HTTP status, GET, expected 200, 3 minutes. |
+| 3 | Production API, `https://app.gfcweather.com/api/health` | The app Worker reaches the VPS API and receives its small `{ "ok": true }` response. | The API is unreachable, returns a non-2xx status, or returns an invalid health body. | HTTP status, GET, expected 200, 3 minutes. |
+| 4 | Feedback, `https://feedback.gfcweather.com/health` | D1 accepts a read and a no-op delete statement. | D1 is missing, unreadable, or not writable. | HTTP status, GET, expected 200, 3 minutes. |
+| 5 | Telemetry, `https://telemetry.gfcweather.com/health` | D1 accepts a read and a no-op delete statement. | D1 is missing, unreadable, or not writable. | HTTP status, GET, expected 200, 3 minutes. |
+
+The status endpoint itself performs the content checks; the monitor only needs the free HTTP status check. The app and marketing checks read the HTML and every referenced JS bundle through their existing asset binding. The API check goes through the app Worker to the VPS `/api/health` endpoint. The feedback and telemetry checks read D1 and run a no-op delete statement. No new binding or paid product is needed.
+
+The checks do not probe Firebase or Stripe with test credentials, and they do not prove that feedback or telemetry writes can complete a user request beyond D1's read and no-op delete. They also do not test each production domain alias independently. Better Stack's public pages list SSL/TLD expiry and keyword monitors, but the free-plan feature list does not confirm those are included; the checks above do not depend on them. Keep a manual domain-renewal reminder and use the existing `mesoscale-health.yml` workflow and Cloudflare alerts as secondary signals.
+
 ## Versioning
 
 GFC release labels use a flat major version. After the v2 cut, `main` carries v3 as `3.0.0-beta.N`; production remains on `stable/2.x`. A minor such as `v2.1` maps to package and tag version `2.1.0` / `v2.1.0`. The patch slot stays `0`. Use short labels (`v2`, `v2.1`) in UI, docs, release titles, changelog prose, and PR text. Use padded semver in `package.json` and git tags.
