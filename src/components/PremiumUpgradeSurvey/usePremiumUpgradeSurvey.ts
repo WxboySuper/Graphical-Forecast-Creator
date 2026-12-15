@@ -79,20 +79,19 @@ export function usePremiumUpgradeSurvey({
       return () => window.clearTimeout(timer);
     }
     setOpen(false);
-    return undefined;
   }, [eligible]);
-
-  const dismiss = (): void => {
-    if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
-    setResolved(true);
-    setOpen(false);
-  };
 
   const trimmedLength = message.trim().length;
   const hasAuth = Boolean(user && userId && signedIn);
   const canSubmit = hasAuth && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
 
-  const runSubmit = async (): Promise<void> => {
+  function dismiss(): void {
+    if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
+    setResolved(true);
+    setOpen(false);
+  }
+
+  async function runSubmit(): Promise<void> {
     if (!canSubmit || !user || !userId) return;
     setSending(true);
     setError(null);
@@ -115,7 +114,7 @@ export function usePremiumUpgradeSurvey({
     } finally {
       setSending(false);
     }
-  };
+  }
 
   if (!eligible && !open) return null;
 

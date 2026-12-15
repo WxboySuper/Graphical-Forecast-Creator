@@ -68,10 +68,10 @@ export const useTelemetryConsent = (): [TelemetryConsent, (value: TelemetryConse
       failedStorageConsent = null;
       setState(getTelemetryConsent());
     };
-    const syncLocal = () => {
+    function syncLocal(): void {
       failedStorageConsent = null;
       setState(getTelemetryConsent());
-    };
+    }
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener(TELEMETRY_CONSENT_EVENT, syncLocal);
     return () => {

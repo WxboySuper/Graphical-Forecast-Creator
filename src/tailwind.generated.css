@@ -411,6 +411,12 @@
   .z-tooltip {
     z-index: 500;
   }
+  .row-1 {
+    grid-row: 1;
+  }
+  .row-2 {
+    grid-row: 2;
+  }
   .container {
     width: 100%;
     @media (width >= 40rem) {

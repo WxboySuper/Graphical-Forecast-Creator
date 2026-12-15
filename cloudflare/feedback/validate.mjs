@@ -8,7 +8,9 @@ const isText = (value) => typeof value === 'string';
 const hasLength = (value, min, max) => value.length >= min && value.length <= max;
 // Stored pages are router paths only: a leading slash and URL-path characters, so they are never usable as links or markup.
 const SAFE_PAGE = /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/]*$/;
-const cleanPage = (value) => clean(value.split(/[?#]/, 1)[0]);
+function cleanPage(value) {
+  return clean(value.split(/[?#]/, 1)[0]);
+}
 const fields = {
   category: (value) => isFeedbackCategory(value),
   message: (value) => isText(value) && hasLength(clean(value), 10, 4000),
@@ -57,5 +59,9 @@ export function validateCursor(value) {
   return Number.isSafeInteger(time) ? { time, id: value.slice(value.indexOf(':') + 1) } : null;
 }
 
-export const isCategory = isFeedbackCategory;
-export const isTarget = (value) => TARGETS.has(value);
+export { isFeedbackCategory as isCategory };
+
+/** Returns true when the value is an allowed feedback build target. */
+export function isTarget(value) {
+  return TARGETS.has(value);
+}

@@ -42,11 +42,11 @@ export function useGraceExpiryTick(userId: string | undefined): void {
   const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
 
   useEffect(() => {
-    if (untilMs === null) return undefined;
+    if (untilMs === null) return;
     const delay = untilMs - Date.now();
     if (delay <= 0) {
       bump((value) => value + 1);
-      return undefined;
+      return;
     }
     const timer = window.setTimeout(() => bump((value) => value + 1), delay);
     return () => window.clearTimeout(timer);

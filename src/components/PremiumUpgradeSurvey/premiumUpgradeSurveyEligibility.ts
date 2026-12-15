@@ -13,19 +13,23 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   paidPremium: boolean;
 }
 
-const isSurveyUiBlocked = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
-  input.resolved || input.blocked || input.entitlementLoading;
+function isSurveyUiBlocked(input: PremiumUpgradeSurveyEligibilityInput): boolean {
+  return input.resolved || input.blocked || input.entitlementLoading;
+}
 
-const isSurveyAudience = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
-  Boolean(input.signedIn && input.userId && input.paidPremium);
+function isSurveyAudience(input: PremiumUpgradeSurveyEligibilityInput): boolean {
+  return Boolean(input.signedIn && input.userId && input.paidPremium);
+}
 
-const isSurveyPendingForUser = (userId: string | undefined): boolean =>
-  getPremiumUpgradeSurveyStatus(userId) === 'pending';
+function isSurveyPendingForUser(userId: string | undefined): boolean {
+  return getPremiumUpgradeSurveyStatus(userId) === 'pending';
+}
 
 /** Returns whether the one-time Premium upgrade survey should be offered. */
-export const isPremiumUpgradeSurveyEligible = (input: PremiumUpgradeSurveyEligibilityInput): boolean =>
-  !isSurveyUiBlocked(input)
-  && isFeedbackEnabled()
-  && isSurveyAudience(input)
-  && !isPremiumUpgradeSurveyGraceActive(input.userId)
-  && isSurveyPendingForUser(input.userId);
+export function isPremiumUpgradeSurveyEligible(input: PremiumUpgradeSurveyEligibilityInput): boolean {
+  return !isSurveyUiBlocked(input)
+    && isFeedbackEnabled()
+    && isSurveyAudience(input)
+    && !isPremiumUpgradeSurveyGraceActive(input.userId)
+    && isSurveyPendingForUser(input.userId);
+}

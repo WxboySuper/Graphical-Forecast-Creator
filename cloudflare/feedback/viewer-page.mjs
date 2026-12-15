@@ -14,9 +14,11 @@ const CATEGORY_LABELS = {
   'premium-upgrade-survey': 'Premium survey',
 };
 
-const categoryFilterOptions = () => FEEDBACK_CATEGORY_ORDER
-  .map((value) => `<option value="${value}">${CATEGORY_LABELS[value] ?? value}</option>`)
-  .join('');
+function categoryFilterOptions() {
+  return FEEDBACK_CATEGORY_ORDER
+    .map((value) => `<option value="${value}">${CATEGORY_LABELS[value] ?? value}</option>`)
+    .join('');
+}
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e1e5ea;--text:#1a1f26;--muted:#667085;--accent:#1769e0;--accent-ink:#fff;--bug:#c62828;--idea:#6a3fc4;--praise:#1b7f3b;--question:#b26a00;--other:#5b6573;--ring:rgba(23,105,224,.35)}
