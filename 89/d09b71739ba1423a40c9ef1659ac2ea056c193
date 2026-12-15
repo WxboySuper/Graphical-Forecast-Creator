@@ -1,0 +1,25 @@
+cloudflare/health-checks.mjs
+  s_289845756628be::t_bf5dbc586513be 185
+  s_289845756628be::t_3c29cbbed244df 187-190
+  s_289845756628be::t_c0976f72d6650f 12,382-398
+cloudflare/health-checks.test.mjs
+  s_289845756628be::t_78a29a2e1e82ed 90,159-172
+cloudflare/site-worker.mjs
+  s_289845756628be::t_bbb084c18bae26 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89d09b71739ba1423a40c9ef1659ac2ea056c193",
+  "prompts": {},
+  "sessions": {
+    "s_289845756628be": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84991f6effebf3CeV7kJpEWpE",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
