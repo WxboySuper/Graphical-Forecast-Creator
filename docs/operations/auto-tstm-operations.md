@@ -19,7 +19,7 @@ GRIB decoding needs ecCodes with JPEG2000 support (these files use JPEG2000, WMO
 
 ## Off-VPS hosting (R2)
 
-The hosted path runs without the VPS, and beta uses it. The standalone `gfc-tstm` Worker is not deployed for beta. Instead, the `gfc-beta` Worker imports `cloudflare/tstm-worker.mjs` and delegates `/api/tstm/latest` and `/api/tstm/status` to it, after its own fail-closed gate. That keeps one copy of the R2 serving code and ships through the normal beta release (`deploy-beta-workers.yml`), with no new hostname or zone route.
+The hosted path runs without the VPS, and beta uses it. The standalone `gfc-tstm` Worker is not deployed for beta. Instead, the `gfc-beta` Worker imports `cloudflare/tstm-worker.mjs` and delegates `/api/tstm/latest` and `/api/tstm/status` to it, after its own fail-closed gate. That keeps one copy of the R2 serving code and ships through the normal beta release (`deploy-workers.yml`), with no new hostname or zone route.
 
 ```
 cron (gfc-mesoscale-scheduler, :07 and :37)
