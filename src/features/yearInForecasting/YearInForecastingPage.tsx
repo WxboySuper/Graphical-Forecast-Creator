@@ -5,33 +5,9 @@ import { ExportCard, GfcBrandMark, SceneContent, type Scene, type SceneCopy, typ
 import './yearInForecasting.css';
 
 type Voice = 'discussion' | 'playful';
+type CopyTable = Record<Voice, Record<SceneId, SceneCopy>>;
 type StateFeatureCollection = FeatureCollection<Geometry | null, { name?: string }>;
 type StateFeature = Feature<Geometry | null, { name?: string }>;
-
-const COPY: Record<Voice, Record<SceneId, SceneCopy>> = {
-  discussion: {
-    opening: { title: 'A year in motion.', body: 'Your 2026 forecast record is ready. The signal is in how your attention moved as the season changed.' },
-    activity: { title: 'The year, at a glance.', body: 'A steady cadence took shape as spring approached, with another period of activity during the convective season.' },
-    hazard: { title: 'First, a forecast question.', body: 'Which hazard appeared most often in your outlooks? Make a call before the distribution is revealed.' },
-    rhythm: { title: 'Spring carried the peak.', body: 'Forecast activity reached its maximum in May, with a secondary increase in June.' },
-    season: { title: 'March through June.', body: 'This is the convective-season window used for this recap. It is a labelled placeholder, not a formal season definition.' },
-    shift: { title: 'Your focus shifted north, then returned.', body: 'The monthly centers summarize where your forecast areas were centered. They are coarse points, not polygon boundaries.' },
-    grading: { title: 'A strong day in the archive.', body: 'The best recorded grade was A- on May 19 for hail. This highlights one graded forecast, not overall skill.' },
-    title: { title: 'Your year in one phrase.', body: 'This title follows the pattern in your own record. It describes what you forecast, not how accurately you forecast it.' },
-    card: { title: 'Keep a card from the year.', body: 'A shareable snapshot of your record. Choose a story or post size and save the PNG.' },
-  },
-  playful: {
-    opening: { title: 'A year in motion.', body: 'Let’s rewind your 2026 forecast trail. No leaderboard, no made-up superpowers, just the year you actually had.' },
-    activity: { title: 'You kept showing up.', body: 'The calendar got busy when spring rolled in. May took the top spot and June was right behind it.' },
-    hazard: { title: 'Quick guess: what did you watch most?', body: 'Pick the hazard you think appeared most in your forecasts. Your forecast history has the answer.' },
-    rhythm: { title: 'May was your forecast month.', body: 'Spring took the mic. The rest of the calendar still got a few lines in.' },
-    season: { title: 'March to June: the busy stretch.', body: 'That is our convective-season placeholder for this recap. The atmosphere did not sign off on the calendar label.' },
-    shift: { title: 'Your focus took a northern detour.', body: 'Each dot is a coarse center from your forecast areas. Think pin on a map, not a reconstructed polygon.' },
-    grading: { title: 'One day gets the frame.', body: 'May 19 earned your top grade. A good day to keep, without pretending one grade tells the whole story.' },
-    title: { title: 'Your 2026 forecaster type.', body: 'A small label for the pattern in your own data. It cannot tell us your skill, and it does not try.' },
-    card: { title: 'Take your year with you.', body: 'Your own GFC year, ready to share. Choose a story or post card and save the PNG.' },
-  },
-};
 
 /** Averages the available monthly forecast-area centers for one half-year. */
 const averageCenter = (fixture: YearFixture, indexes: number[]) => {
@@ -45,6 +21,13 @@ const getFixture = () => new URLSearchParams(window.location.search).get('data')
 
 /** Reads the narration choice from the current URL. */
 const getInitialVoice = (): Voice => new URLSearchParams(window.location.search).get('voice') === 'discussion' ? 'discussion' : 'playful';
+
+/** Loads the longer narration table as a static asset so it does not inflate the app bundle. */
+const loadCopyTable = async (signal: AbortSignal): Promise<CopyTable> => {
+  const response = await fetch('/year-in-forecasting-copy.json', { signal });
+  if (!response.ok) throw new Error('Recap narration could not be loaded.');
+  return response.json() as Promise<CopyTable>;
+};
 
 /** Builds the scenes supported by the selected fixture. */
 const buildScenes = (fixture: YearFixture): Scene[] => {
@@ -175,13 +158,14 @@ type SceneDeckProps = {
   sceneIndex: number;
   goToScene: (index: number) => void;
   contentProps: Omit<SceneProps, 'scene'>;
+  copyTable: CopyTable;
 };
 
 /** Converts a swipe distance into a neighboring scene step. */
 const swipeStep = (delta: number): -1 | 0 | 1 => delta < -48 ? 1 : delta > 48 ? -1 : 0;
 
 /** Renders the scrollable scenes and tracks touch swipes between them. */
-const SceneDeck = ({ scenes, sceneRefs, touchStart, sceneIndex, goToScene, contentProps }: SceneDeckProps) => {
+const SceneDeck = ({ scenes, sceneRefs, touchStart, sceneIndex, goToScene, contentProps, copyTable }: SceneDeckProps) => {
   /** Stores the horizontal touch position at the start of a swipe. */
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => { touchStart.current = event.touches[0]?.clientX ?? null; };
   /** Advances one scene when the touch finishes with a horizontal swipe. */
@@ -196,7 +180,7 @@ const SceneDeck = ({ scenes, sceneRefs, touchStart, sceneIndex, goToScene, conte
     <div className="yif-scenes" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {scenes.map((scene, index) => (
         <section id={scene.id === 'card' ? 'yif-card' : undefined} key={scene.id} className={`yif-scene yif-scene--${scene.id}`} ref={(element) => { sceneRefs.current[index] = element; }} aria-labelledby={`yif-${scene.id}-title`}>
-          <SceneContent {...contentProps} copy={COPY[contentProps.voice][scene.id]} scene={scene} />
+          <SceneContent {...contentProps} copy={copyTable[contentProps.voice][scene.id]} scene={scene} />
         </section>
       ))}
     </div>
@@ -243,6 +227,7 @@ const useCardExport = (cardFormat: 'story' | 'post', setCardFormat: (format: 'st
 /** Renders the fixture-backed Year in Forecasting recap. */
 export const YearInForecastingPage = () => {
   const fixture = useMemo(getFixture, []);
+  const [copyTable, setCopyTable] = useState<CopyTable | null>(null);
   const [voice, setVoice] = useState<Voice>(getInitialVoice);
   const [review, setReview] = useState(() => new URLSearchParams(window.location.search).get('review') === '1');
   const [guess, setGuess] = useState<Hazard | null>(null);
@@ -259,6 +244,12 @@ export const YearInForecastingPage = () => {
   const earlyCenter = averageCenter(fixture, [0, 1, 2, 3, 4, 5]);
   const lateCenter = averageCenter(fixture, [6, 7, 8, 9, 10, 11]);
   const separation = (pull - 35) * 0.46;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadCopyTable(controller.signal).then(setCopyTable).catch(() => setCopyTable(null));
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -281,8 +272,10 @@ export const YearInForecastingPage = () => {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
   }, [fixture.kind, review, voice]);
 
+  if (!copyTable) return <div className="yif-loading" role="status">Preparing your year in forecasting…</div>;
+
   const sceneContentProps: Omit<SceneProps, 'scene'> = {
-    fixture, copy: COPY[voice].opening, title, guess, setGuess, leadingHazard,
+    fixture, copy: copyTable[voice].opening, title, guess, setGuess, leadingHazard,
     monthMaximum, pull, setPull, separation, states, earlyCenter, lateCenter,
     voice, review, cardFormat, setCardFormat, exportState, exportError, downloadCard,
   };
@@ -292,7 +285,7 @@ export const YearInForecastingPage = () => {
       <YearChrome voice={voice} setVoice={setVoice} review={review} setReview={setReview} />
       <SceneProgress sceneIndex={sceneIndex} sceneCount={scenes.length} />
 
-      <SceneDeck scenes={scenes} sceneRefs={sceneRefs} touchStart={touchStart} sceneIndex={sceneIndex} goToScene={goToScene} contentProps={sceneContentProps} />
+      <SceneDeck scenes={scenes} sceneRefs={sceneRefs} touchStart={touchStart} sceneIndex={sceneIndex} goToScene={goToScene} contentProps={sceneContentProps} copyTable={copyTable} />
       <ScenePager scenes={scenes} sceneIndex={sceneIndex} goToScene={goToScene} />
 
       <ExportCard ref={cardRef} fixture={fixture} title={title} cardFormat={cardFormat} states={states} />
