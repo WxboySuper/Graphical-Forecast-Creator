@@ -1,0 +1,23 @@
+src/instrument.ts
+  s_f90e2f382ba9da::t_a962e53713e50f 46-47,151-174,180-181
+CHANGELOG.md
+  s_f90e2f382ba9da::t_514b6bcbd145e6 12
+src/instrument.test.ts
+  s_f90e2f382ba9da::t_29dc513b15c88d 503-597
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5e49b14ec2d60155401afbf304fb9f9cfc5ca6dc",
+  "prompts": {},
+  "sessions": {
+    "s_f90e2f382ba9da": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84602258ffemcP1ExX9NfUumU",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
