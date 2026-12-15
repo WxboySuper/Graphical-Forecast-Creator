@@ -27,10 +27,11 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
   assert.match(stageC, /needs: \[preflight, production_approval\]/);
   assert.match(stageC, /Verify the approved Stage A plan/);
+  assert.match(stageC, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
   assert.match(stageC, /RESOLVED_ACTION=\$\(DEPLOY_ACTION="\$REQUESTED_DEPLOY_ACTION" node \.worker-tools\/scripts\/resolve-production-deploy-action\.mjs\)/);
   assert.match(stageC, /\[ "\$RESOLVED_ACTION" != "\$DEPLOY_ACTION" \]/);
   assert.match(stageC, /APP_VERSION: \$\{\{ needs\.preflight\.outputs\.app_version \}\}/);
-  assert.match(stageC, /BASELINE_STATE_FILE: production-plan\/worker-state\.json/);
+  assert.match(stageC, /BASELINE_STATE_FILE: production-plan\/current-state\/worker-state\.json/);
   assert.match(stageC, /deploy-production-workers\.mjs/);
   assert.match(stageC, /Install production deployment dependencies[\s\S]*?pnpm install --frozen-lockfile/);
   assert.doesNotMatch(stageC, /select-cloudflare-workers\.mjs/);
@@ -56,8 +57,10 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.doesNotMatch(approval, /CLOUDFLARE_API_TOKEN/);
   assert.match(deploy, /needs: \[validate_production_source, plan_production, approve_production\]/);
   assert.match(deploy, /Download Stage A plan/);
+  assert.match(deploy, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
   assert.match(deploy, /permissions:[\s\S]*?actions: read/);
   assert.match(deploy, /verify-production-deployment-plan\.mjs/);
+  assert.match(deploy, /BASELINE_STATE_FILE: production-plan\/current-state\/worker-state\.json/);
   assert.match(deploy, /RELEASE_TAG: \$\{\{ needs\.plan_production\.outputs\.release_tag \}\}/);
   assert.match(deploy, /deploy-production-workers\.mjs/);
   assert.doesNotMatch(deploy, /Find changed production Workers|select-cloudflare-workers\.mjs/);

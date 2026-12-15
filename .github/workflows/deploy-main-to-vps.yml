@@ -394,6 +394,12 @@ jobs:
       - name: Install production deployment dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Refresh Worker deployment state after approval
+        env:
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .worker-tools/scripts/load-production-worker-state.mjs production-plan/current-state/worker-state.json
+
       - name: Verify the approved Stage A plan
         id: plan_verify
         env:
@@ -402,7 +408,7 @@ jobs:
           APP_VERSION: ${{ needs.preflight.outputs.app_version }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
-          BASELINE_STATE_FILE: production-plan/worker-state.json
+          BASELINE_STATE_FILE: production-plan/current-state/worker-state.json
           WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
           MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
           DEPLOY_VPS_FRONTEND: ${{ needs.preflight.outputs.deploy_action == 'live' && inputs.deploy_vps_frontend && 'true' || 'false' }}
@@ -543,12 +549,12 @@ jobs:
           APP_VERSION: ${{ needs.preflight.outputs.app_version }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
-          BASELINE_STATE_FILE: production-plan/worker-state.json
+          BASELINE_STATE_FILE: production-plan/current-state/worker-state.json
           WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
           MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
           PLAN_SCOPE: full
           PRODUCTION_PLAN_PATH: production-plan/plan.json
-          PRODUCTION_WORKER_STATE_PATH: production-plan/worker-state.json
+          PRODUCTION_WORKER_STATE_PATH: production-plan/current-state/worker-state.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node .worker-tools/scripts/deploy-production-workers.mjs
@@ -558,7 +564,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: production-worker-deployment-state
-          path: production-plan/worker-state.json
+          path: production-plan/current-state/worker-state.json
           if-no-files-found: error
           retention-days: 90
 
