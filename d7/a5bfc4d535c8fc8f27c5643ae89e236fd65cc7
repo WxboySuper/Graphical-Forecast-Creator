@@ -1,0 +1,24 @@
+src/features/yearInForecasting/ShareCard.tsx
+  s_1c19134476c58f::t_809becf97ce039 253,277,279
+  s_1c19134476c58f::t_94e653260ac0c4 244-245
+  s_1c19134476c58f::t_2c34f5aa374e63 2-7,10-11,20-24,47-97,100-145,153-159,167,169,172-179,181,183-194,196-198,200,203-216,218-224,226,228,230-231,233,235-239,241-243,246-252,254-276,278,280-323,329,332-336,338,341,343,345-347,350-354,356,360,364-365,367-372,375-384,393-404,406-408,419
+  s_1c19134476c58f::t_2ede62151c2955 225,227
+src/features/yearInForecasting/ShiftWordmark.tsx
+  s_1c19134476c58f::t_36a37bd84167e1 1-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d7a5bfc4d535c8fc8f27c5643ae89e236fd65cc7",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
