@@ -1,0 +1,19 @@
+scripts/lib/production-deployment-plan.mjs
+  s_c14f99ca5c6f31::t_01eb4ced98b5f7 19-57,74-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6e9340e2f6cccca3ecb9f8dddb643aabacc5ae6b",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
