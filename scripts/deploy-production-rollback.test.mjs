@@ -37,14 +37,15 @@ test('production deploy publishes prebuilt Sentry maps only after approval and v
   const buildStep = workflow.indexOf('- name: Build production app with hidden maps and no Sentry upload credentials');
   const stagingBuildStep = workflow.indexOf('- name: Build staging app artifact');
   const versionStep = workflow.indexOf('- name: Write production version and banner artifacts');
-  const workerGate = workflow.indexOf('  production_approval:');
+  const deployJob = workflow.indexOf('\n  deploy:');
   const publishStep = workflow.indexOf('- name: Publish Sentry source maps (production)');
   const verifyStep = workflow.indexOf('- name: Verify Sentry sourcemap publication (production)');
 
   assert.ok(buildStep >= 0);
   assert.ok(versionStep > buildStep);
-  assert.ok(workerGate > versionStep);
-  assert.ok(publishStep > workflow.indexOf('  deploy:', workerGate));
+  assert.ok(deployJob > versionStep);
+  assert.match(workflow.slice(deployJob), /environment: production-promote/);
+  assert.ok(publishStep > deployJob);
   const sharedWorkers = readFileSync(new URL('../.github/workflows/deploy-workers.yml', import.meta.url), 'utf8');
   assert.match(sharedWorkers, /environment: production-promote/);
   assert.ok(verifyStep > publishStep);

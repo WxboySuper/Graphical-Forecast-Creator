@@ -5,13 +5,18 @@ import { test } from 'node:test';
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
-test('the production caller builds a public-safe plan before one approval gate', () => {
+test('the production caller guards its workflow ref and gates deploy secrets after Stage A', () => {
   const deploy = workflow('deploy-main-to-vps.yml');
-  const preflight = deploy.split('\n  production_approval:\n')[0];
-  const approval = deploy.split('\n  production_approval:\n')[1].split('\n  deploy:\n')[0];
+  const guard = deploy.split('\n  preflight:\n')[0];
+  const preflight = deploy.split('\n  deploy:\n')[0];
   const stageC = deploy.split('\n  deploy:\n')[1];
 
-  assert.match(deploy, /run-name:[\s\S]*target=production/);
+  assert.match(deploy, /^run-name: "Production deployment \| target=production"$/m);
+  assert.doesNotMatch(deploy.split('\npermissions:')[0], /\$\{\{[^}]*inputs\.ref/);
+  assert.match(guard, /^ {2}validate_workflow_ref:/m);
+  assert.match(guard, /validate-production-workflow-ref\.mjs/);
+  assert.doesNotMatch(guard, /secrets\./);
+  assert.match(preflight, /needs: \[validate_workflow_ref\]/);
   assert.match(preflight, /pnpm run test:all/);
   assert.match(preflight, /pnpm run lint/);
   assert.match(preflight, /pnpm run typecheck/);
@@ -22,10 +27,9 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.match(preflight, /production-plan\//);
   assert.match(preflight, /actions\/upload-artifact@[0-9a-f]{40}/);
   assert.doesNotMatch(preflight, /CLOUDFLARE_API_TOKEN|PROD_SSH_KEY|PRODUCTION_WORKER_SHARED_SECRET|SENTRY_AUTH_TOKEN: \$\{\{\s*secrets/);
-  assert.match(approval, /environment: production-promote/);
-  assert.match(approval, /needs: \[preflight\]/);
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
-  assert.match(stageC, /needs: \[preflight, production_approval\]/);
+  assert.match(stageC, /needs: \[validate_workflow_ref, preflight\]/);
+  assert.match(stageC, /environment: production-promote/);
   assert.match(stageC, /Verify the approved Stage A plan/);
   assert.match(stageC, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
   assert.match(stageC, /RESOLVED_ACTION=\$\(DEPLOY_ACTION="\$REQUESTED_DEPLOY_ACTION" node \.worker-tools\/scripts\/resolve-production-deploy-action\.mjs\)/);
@@ -41,8 +45,7 @@ test('the production caller builds a public-safe plan before one approval gate',
 
 test('standalone production Worker deployments plan before the approval and consume that artifact', () => {
   const shared = workflow('deploy-workers.yml');
-  const planner = shared.split('\n  plan_production:\n')[1].split('\n  approve_production:\n')[0];
-  const approval = shared.split('\n  approve_production:\n')[1].split('\n  deploy_production:\n')[0];
+  const planner = shared.split('\n  plan_production:\n')[1].split('\n  deploy_production:\n')[0];
   const deploy = shared.split('\n  deploy_production:\n')[1];
 
   assert.match(planner, /Build and publish the Stage A deployment plan/);
@@ -52,10 +55,8 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.match(planner, /actions: read/);
   assert.match(planner, /build-production-deployment-plan\.mjs/);
   assert.match(planner, /actions\/upload-artifact@[0-9a-f]{40}/);
-  assert.match(approval, /environment: production-promote/);
-  assert.match(approval, /needs: \[plan_production\]/);
-  assert.doesNotMatch(approval, /CLOUDFLARE_API_TOKEN/);
-  assert.match(deploy, /needs: \[validate_production_source, plan_production, approve_production\]/);
+  assert.match(deploy, /needs: \[validate_workflow_ref, validate_production_source, plan_production\]/);
+  assert.match(deploy, /environment: production-promote/);
   assert.match(deploy, /Download Stage A plan/);
   assert.match(deploy, /Refresh Worker deployment state after approval[\s\S]*?production-plan\/current-state\/worker-state\.json/);
   assert.match(deploy, /permissions:[\s\S]*?actions: read/);
@@ -68,6 +69,27 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.match(shared, /inputs\.target == 'production' && 'deploy-production'/);
   assert.match(workflow('deploy-main-to-vps.yml'), /group: deploy-production/);
   assert.equal((shared.match(/environment: production-promote/g) ?? []).length, 1);
+});
+
+test('production workflow refs are guarded, beta stays ungated, and stable maintenance keeps a separate environment', () => {
+  const shared = workflow('deploy-workers.yml');
+  const beta = shared.split('\n  deploy_beta:\n')[1].split('\n  validate_production_source:\n')[0];
+  const releaseBeta = workflow('release-beta.yml');
+  const betaCaller = releaseBeta.match(/\n {2}deploy:\n([\s\S]*?)(?=\n {2}[a-z_]+:|\s*$)/)?.[1] ?? '';
+  const refGuard = readFileSync(new URL('../validate-production-workflow-ref.mjs', import.meta.url), 'utf8');
+
+  assert.match(shared, /^run-name: "Cloudflare Worker deployment"$/m);
+  assert.doesNotMatch(shared.split('\npermissions:')[0], /\$\{\{[^}]*inputs\.ref/);
+  assert.match(shared, /validate_workflow_ref:[\s\S]*?validate-production-workflow-ref\.mjs/);
+  assert.match(beta, /needs: \[validate_workflow_ref\]/);
+  assert.doesNotMatch(beta, /environment: production-promote/);
+  assert.doesNotMatch(shared.split('\n  deploy_production:\n')[1], /approve_production/);
+  assert.match(betaCaller, /actions: read/);
+  assert.match(betaCaller, /target: beta/);
+  assert.match(refGuard, /stableBranchPattern/);
+  assert.match(refGuard, /stableTagPattern/);
+  assert.match(workflow('prepare-stable-promotion.yml'), /environment: stable-branch-admin/);
+  assert.match(workflow('bootstrap-stable-release.yml'), /environment: stable-branch-admin/);
 });
 
 test('the approved plan pins source, release tag, watched paths, migrations, and deployment actions', () => {

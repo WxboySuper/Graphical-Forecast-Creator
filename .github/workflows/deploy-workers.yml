@@ -1,6 +1,6 @@
 name: Deploy Cloudflare Workers
 
-run-name: Deploy ${{ inputs.target || 'beta' }} Workers from ${{ inputs.ref || 'auto' }}
+run-name: "Cloudflare Worker deployment"
 
 # release-beta.yml calls this for ungated beta releases. Direct production runs
 # build a deployment plan, wait for approval, then deploy that exact plan.
@@ -98,11 +98,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate_workflow_ref:
+    name: Validate trusted workflow ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout workflow source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Validate selected workflow ref
+        env:
+          DEPLOY_TARGET: ${{ inputs.target }}
+        run: node scripts/validate-production-workflow-ref.mjs
+
   deploy_beta:
     if: inputs.target == 'beta'
     name: Build and deploy gfc-beta
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    needs: [validate_workflow_ref]
     steps:
       - name: Validate beta deployment ref
         env:
@@ -375,6 +392,7 @@ jobs:
     if: inputs.target == 'production'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: [validate_workflow_ref]
     permissions:
       contents: read
     outputs:
@@ -449,7 +467,7 @@ jobs:
 
   plan_production:
     if: inputs.target == 'production'
-    needs: [validate_production_source]
+    needs: [validate_workflow_ref, validate_production_source]
     name: Build production Worker deployment plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -539,27 +557,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  approve_production:
-    if: inputs.target == 'production' && needs.plan_production.outputs.worker_count != '0'
-    needs: [plan_production]
-    name: Approve production Worker plan from ${{ needs.plan_production.outputs.source_ref }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production-promote
-    permissions:
-      contents: read
-    steps:
-      - name: Approval is for the Stage A plan shown in the preceding job summary
-        run: echo 'The production Worker plan is in the preceding Build production Worker deployment plan job summary and artifact.'
-
   deploy_production:
     if: >-
       always() && inputs.target == 'production' && needs.plan_production.result == 'success' &&
-      needs.plan_production.outputs.worker_count != '0' && needs.approve_production.result == 'success'
-    needs: [validate_production_source, plan_production, approve_production]
+      needs.plan_production.outputs.worker_count != '0' && needs.validate_workflow_ref.result == 'success'
+    needs: [validate_workflow_ref, validate_production_source, plan_production]
     name: Deploy approved production Workers
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: production-promote
     permissions:
       contents: read
       actions: read
