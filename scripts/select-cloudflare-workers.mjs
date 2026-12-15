@@ -17,23 +17,41 @@ export function selectWorkers(target, changedPaths, selection = 'changed') {
   return eligible.filter((worker) => changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path))));
 }
 
-/** Selects Workers against each one's last successfully deployed source commit. */
-export function selectWorkersSince(target, baselines, sourceSha) {
+/** Returns deploy selections with the watched paths that triggered each Worker. */
+export function planWorkerDeployments(target, baselines, sourceSha, selection = 'changed') {
   assert.ok(['beta', 'production'].includes(target), `Unsupported target: ${target}`);
   const eligible = manifest.workers.filter((worker) => worker.targets.includes(target) && worker.deployPath === 'deploy-workers');
-  return eligible.filter((worker) => {
+  if (selection === 'disabled') return [];
+  if (selection === 'all') return eligible.map((worker) => ({ worker, reason: 'operator selected all eligible Workers', changedPaths: [] }));
+  if (selection !== 'changed') {
+    const worker = eligible.find(({ name }) => name === `gfc-${selection}` || name === selection);
+    return worker ? [{ worker, reason: `operator selected ${worker.name}`, changedPaths: [] }] : [];
+  }
+
+  return eligible.flatMap((worker) => {
     const baseline = baselines[worker.name];
-    if (!baseline) return true;
+    if (!baseline) return [{ worker, reason: 'no successful deployment baseline is recorded', changedPaths: [] }];
+
+    let changedPaths;
     try {
-      const changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
+      changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       }).split(/\r?\n/).filter(Boolean);
-      return changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
     } catch {
-      return true;
+      return [{ worker, reason: 'the previous deployment baseline is unavailable', changedPaths: [] }];
     }
+
+    const matchedPaths = changedPaths.filter((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
+    return matchedPaths.length
+      ? [{ worker, reason: `watchPaths matched: ${matchedPaths.join(', ')}`, changedPaths: matchedPaths }]
+      : [];
   });
+}
+
+/** Selects Workers against each one's last successfully deployed source commit. */
+export function selectWorkersSince(target, baselines, sourceSha) {
+  return planWorkerDeployments(target, baselines, sourceSha).map(({ worker }) => worker);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -1,5 +1,8 @@
 name: Deploy | Production
 
+run-name: >-
+  Deploy production ${{ github.event.release.tag_name || inputs.ref || 'auto' }} | target=production
+
 permissions:
   contents: read
 
@@ -58,13 +61,18 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      actions: write
+      actions: read
     outputs:
       source_ref: ${{ steps.source.outputs.ref }}
       source_sha: ${{ steps.source.outputs.sha }}
       app_version: ${{ steps.version.outputs.raw }}
+      stable_version: ${{ steps.version.outputs.stable }}
+      release_dir: ${{ steps.version.outputs.release_dir }}
       marketing_available: ${{ steps.marketing.outputs.available }}
       deploy_action: ${{ steps.worker_action.outputs.action }}
+      worker_count: ${{ steps.plan.outputs.worker_count }}
+      frontend_worker_names: ${{ steps.plan.outputs.frontend_worker_names }}
+      plan_artifact_name: production-artifacts-${{ steps.source.outputs.sha }}
     steps:
       - name: Resolve production source
         id: source
@@ -96,6 +104,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Checkout deployment tools from the workflow revision
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -139,7 +148,11 @@ jobs:
           fi
           fi
           if printf '%s' "$RAW" | grep -q '-beta'; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
+          STABLE=$(node scripts/derive-stable-version.mjs "$RAW")
+          RELEASE_DIR=$(node -e "console.log(process.argv[1].replace(/[^0-9A-Za-z.-]+/g, '_'))" "$STABLE")
           echo "raw=$RAW" >> "$GITHUB_OUTPUT"
+          echo "stable=$STABLE" >> "$GITHUB_OUTPUT"
+          echo "release_dir=$RELEASE_DIR" >> "$GITHUB_OUTPUT"
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
       - name: Setup Node.js
@@ -243,12 +256,60 @@ jobs:
         run: |
           pnpm run marketing:build
           echo 'available=true' >> "$GITHUB_OUTPUT"
+      - name: Load last successful Worker deployment state
+        id: worker_state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p production-plan
+          STATE_FILE=production-plan/worker-state.json
+          PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
+          WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
+          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do
+            gh api --paginate "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.workflow_runs[].id'
+          done)
+          ARTIFACT_RUN=
+          if [ -n "$DEPLOY_RUN_IDS" ]; then
+            ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$(printf '%s\n' "$DEPLOY_RUN_IDS" | jq -s .)" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          fi
+          if [ -n "$ARTIFACT_RUN" ]; then
+            gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir production-plan/previous-state
+            if [ -f production-plan/previous-state/worker-state.json ]; then
+              cp production-plan/previous-state/worker-state.json "$STATE_FILE"
+            elif [ -f production-plan/previous-state/state.json ]; then
+              cp production-plan/previous-state/state.json "$STATE_FILE"
+            else
+              echo '::error::Worker deployment state artifact has no recognized state file.'
+              exit 1
+            fi
+            rm -rf production-plan/previous-state
+          else
+            printf '{}\n' > "$STATE_FILE"
+          fi
+      - name: Build and publish the Stage A deployment plan
+        id: plan
+        env:
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          APP_VERSION: ${{ steps.version.outputs.raw }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DEPLOY_ACTION: ${{ steps.worker_action.outputs.action }}
+          DEPLOY_WORKERS: ${{ steps.worker_action.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) }}
+          WORKER_SELECTION: ${{ github.event_name == 'release' && 'changed' || (inputs.deploy_worker && 'all' || 'disabled') }}
+          WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
+          MARKETING_AVAILABLE: ${{ steps.marketing.outputs.available || 'false' }}
+          DEPLOY_VPS_FRONTEND: ${{ inputs.deploy_vps_frontend || 'false' }}
+          BASELINE_STATE_FILE: production-plan/worker-state.json
+          PLAN_OUTPUT_DIR: production-plan
+        run: node .worker-tools/scripts/build-production-deployment-plan.mjs
       - name: Verify local Sentry debug ID alignment before approval
         run: |
           node --input-type=module -e "import {verifyLocalDebugIdAlignment} from './scripts/lib/sentry-debug-id-alignment.mjs'; for (const dir of ['build','build-staging']) { const r=verifyLocalDebugIdAlignment(dir); console.log(dir+': '+JSON.stringify(r)); if(!r.ok || r.checked===0) process.exitCode=1; }"
       - name: Hash completed deploy artifacts
         run: |
-          PATHS=(build build-staging)
+          PATHS=(build build-staging production-plan)
           if [ -d marketing/dist ]; then PATHS+=(marketing/dist); fi
           if [ -f production-banner-phase-live.json ]; then PATHS+=(production-banner-phase-live.json); fi
           if [ -f production-banner-phase-live-pre.json ]; then PATHS+=(production-banner-phase-live-pre.json); fi
@@ -263,33 +324,29 @@ jobs:
             marketing/dist/
             production-banner-phase-live.json
             production-banner-phase-live-pre.json
+            production-plan/
             production-artifacts.sha256
           if-no-files-found: warn
           retention-days: 14
 
-  deploy_workers:
-    name: Gate and deploy changed production Workers
+  production_approval:
+    name: Approve production ${{ needs.preflight.outputs.app_version }} from ${{ needs.preflight.outputs.source_ref }}
     if: >-
       (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/')) &&
       needs.preflight.outputs.deploy_action != 'none'
     needs: [preflight]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-promote
     permissions:
       contents: read
-      actions: read
-    uses: ./.github/workflows/deploy-workers.yml
-    with:
-      target: production
-      ref: ${{ needs.preflight.outputs.source_ref }}
-      source_sha: ${{ needs.preflight.outputs.source_sha }}
-      deploy_workers: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) }}
-      worker: ${{ github.event_name == 'release' && 'changed' || (inputs.deploy_worker && 'all' || 'changed') }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_API_TOKEN || '' }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+    steps:
+      - name: Approval is for the Stage A plan shown in the preceding job summary
+        run: echo 'The production plan is in the preceding Validate and build immutable release artifacts job summary and artifact.'
 
   deploy:
     if: >-
-      always() && needs.preflight.result == 'success' && needs.deploy_workers.result == 'success' &&
+      always() && needs.preflight.result == 'success' && needs.production_approval.result == 'success' &&
       needs.preflight.outputs.deploy_action != 'none' &&
       (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/'))
     runs-on: ubuntu-latest
@@ -297,7 +354,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: [preflight, deploy_workers]
+    needs: [preflight, production_approval]
     env:
       RSYNC_RSH: ssh -o StrictHostKeyChecking=yes
 
@@ -317,13 +374,29 @@ jobs:
       - name: Verify downloaded artifacts
         run: sha256sum --check production-artifacts.sha256
 
-      - name: Checkout Worker deployment tooling
-        if: (github.event_name == 'release' || inputs.deploy_worker)
+      - name: Checkout trusted deployment tooling
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.workflow_sha }}
           path: .worker-tools
           persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+          cache: 'pnpm'
+
+      - name: Verify the approved Stage A plan
+        id: plan_verify
+        env:
+          SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+          DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
+          DEPLOY_VPS_FRONTEND: ${{ needs.preflight.outputs.deploy_action == 'live' && inputs.deploy_vps_frontend && 'true' || 'false' }}
+        run: node .worker-tools/scripts/verify-production-deployment-plan.mjs
 
       - name: Verify pinned source checkout
         env:
@@ -344,33 +417,6 @@ jobs:
               exit 1
             fi
           fi
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.x'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Read app version
-        id: app_version
-        run: |
-          RAW=$(node scripts/read-package-version.mjs)
-          STABLE=$(node scripts/derive-stable-version.mjs "$RAW")
-          if ! printf '%s' "$RAW" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
-            echo "Invalid package version format: $RAW" >&2
-            exit 1
-          fi
-          RELEASE_DIR=$(node -e "console.log('$STABLE'.replace(/[^0-9A-Za-z.-]+/g, '_'))")
-          echo "raw=$RAW" >> "$GITHUB_OUTPUT"
-          echo "stable=$STABLE" >> "$GITHUB_OUTPUT"
-          echo "sentry_release=$STABLE" >> "$GITHUB_OUTPUT"
-          echo "release_dir=$RELEASE_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Setup SSH agent
         uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
@@ -406,7 +452,7 @@ jobs:
       - name: Validate production release manifest
         id: manifest
         env:
-          DEPLOY_ACTION: ${{ github.event.inputs.deploy_action }}
+          DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
           DEPLOY_FORCE: ${{ github.event.inputs.force && 'true' || 'false' }}
         run: |
           PREVIOUS_RELEASE_ID=$(ssh -o StrictHostKeyChecking=yes \
@@ -421,7 +467,7 @@ jobs:
           export PREVIOUS_VPS_STATUS
           set -euo pipefail
           node scripts/validate-production-release.mjs | tee /tmp/validate-release.txt
-          ACTION=$(node scripts/resolve-production-deploy-action.mjs)
+          ACTION="$DEPLOY_ACTION"
           echo "action=$ACTION" >> "$GITHUB_OUTPUT"
           if [ "$ACTION" = "none" ]; then
             echo "Deploy skipped (action=none)."
@@ -472,6 +518,27 @@ jobs:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
 
+      - name: Deploy approved feedback and telemetry Workers
+        id: deploy_selected_workers
+        if: needs.preflight.outputs.worker_count != '0'
+        env:
+          SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+          DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
+          PRODUCTION_PLAN_PATH: production-plan/plan.json
+          PRODUCTION_WORKER_STATE_PATH: production-plan/worker-state.json
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .worker-tools/scripts/deploy-production-workers.mjs
+
+      - name: Save successful Worker deployment state
+        if: always() && steps.deploy_selected_workers.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-worker-deployment-state
+          path: production-plan/worker-state.json
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Write analytics env files
         if: steps.manifest.outputs.skip != 'true'
         run: |
@@ -496,7 +563,7 @@ jobs:
           SENTRY_BROWSER_DSN=${{ secrets.VITE_SENTRY_DSN }}
           PRODUCTION_WORKER_SHARED_SECRET=${{ secrets.PRODUCTION_WORKER_SHARED_SECRET }}
           SENTRY_ENVIRONMENT=production
-          SENTRY_RELEASE=graphical-forecast-creator@${{ steps.app_version.outputs.sentry_release }}
+          SENTRY_RELEASE=graphical-forecast-creator@${{ needs.preflight.outputs.stable_version }}
           EOF
           node scripts/write-deployment-env.mjs deploy/production-deployment-config.json >> prod-server.env
           cat > staging-server.env <<EOF
@@ -519,14 +586,14 @@ jobs:
           SENTRY_DSN=${{ secrets.SENTRY_DSN }}
           SENTRY_BROWSER_DSN=${{ secrets.VITE_SENTRY_DSN }}
           SENTRY_ENVIRONMENT=staging
-          SENTRY_RELEASE=graphical-forecast-creator@${{ steps.app_version.outputs.sentry_release }}
+          SENTRY_RELEASE=graphical-forecast-creator@${{ needs.preflight.outputs.stable_version }}
           EOF
           node scripts/write-deployment-env.mjs deploy/beta-deployment-config.json >> staging-server.env
 
       - name: Deploy live release (full)
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live'
         env:
-          RELEASE_DIR: ${{ steps.app_version.outputs.release_dir }}
+          RELEASE_DIR: ${{ needs.preflight.outputs.release_dir }}
           DEPLOY_VPS_FRONTEND: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_vps_frontend || false }}
         run: |
           set -euo pipefail
@@ -594,7 +661,7 @@ jobs:
       - name: Stage release on VPS (timed rollout)
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'stage'
         env:
-          RELEASE_DIR: ${{ steps.app_version.outputs.release_dir }}
+          RELEASE_DIR: ${{ needs.preflight.outputs.release_dir }}
         run: |
           set -euo pipefail
           HOST="root@${{ secrets.PROD_SSH_HOST }}"
@@ -648,7 +715,7 @@ jobs:
           REMOTE
 
       - name: Deploy production Worker frontend
-        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
+        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-production')
         run: |
           WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -n "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
@@ -660,20 +727,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PRODUCTION_WORKER_SHARED_SECRET: ${{ secrets.PRODUCTION_WORKER_SHARED_SECRET }}
 
-      - name: Check for marketing Worker support
-        id: marketing
-        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
-        env:
-          MARKETING_AVAILABLE: ${{ needs.preflight.outputs.marketing_available }}
-        run: |
-          if [ -f cloudflare/marketing-worker.mjs ] && [ -f cloudflare/wrangler.marketing.jsonc ] && [ -f scripts/marketing/build.mjs ] && [ "$MARKETING_AVAILABLE" = 'true' ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Deploy marketing Worker
-        if: steps.marketing.outputs.available == 'true'
+        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-marketing')
         run: |
           WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -z "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
@@ -688,12 +743,12 @@ jobs:
           PRODUCTION_WORKER_SHARED_SECRET: ${{ secrets.PRODUCTION_WORKER_SHARED_SECRET }}
 
       - name: Smoke test production application Worker and API
-        if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
+        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-production')
         run: node scripts/smoke-test-beta-site.mjs
         env:
           SITE_ORIGIN: https://app.gfcweather.com
-          EXPECTED_VERSION: ${{ steps.app_version.outputs.raw }}
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.app_version }}
 
       - name: Smoke test marketing Worker
-        if: steps.marketing.outputs.available == 'true'
+        if: steps.manifest.outputs.skip != 'true' && contains(fromJSON(steps.plan_verify.outputs.frontend_worker_names), 'gfc-marketing')
         run: node scripts/smoke-test-marketing-site.mjs
