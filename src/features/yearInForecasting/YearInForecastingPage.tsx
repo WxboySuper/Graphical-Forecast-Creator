@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction, type TouchEvent } from 'react';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { DENSE_FIXTURE, SPARSE_FIXTURE, getForecasterTitle, type Hazard, type YearFixture } from './fixtures';
-import { ExportCard, GfcBrandMark, SceneContent, type Scene, type SceneCopy, type SceneId } from './SceneContent';
+import { ExportCard, GfcBrandMark, SceneContent, type Scene, type SceneCopy, type SceneId, type SceneProps } from './SceneContent';
 import './yearInForecasting.css';
 
 type Voice = 'discussion' | 'playful';
@@ -33,15 +33,20 @@ const COPY: Record<Voice, Record<SceneId, SceneCopy>> = {
   },
 };
 
+/** Averages the available monthly forecast-area centers for one half-year. */
 const averageCenter = (fixture: YearFixture, indexes: number[]) => {
   const points = indexes.map((index) => fixture.focus?.[index]).filter((point): point is NonNullable<typeof point> => Boolean(point));
   if (!points.length) return null;
   return points.reduce((center, point) => ({ lat: center.lat + point.lat / points.length, lon: center.lon + point.lon / points.length }), { lat: 0, lon: 0 });
 };
 
+/** Selects the local sample requested by the URL. */
 const getFixture = () => new URLSearchParams(window.location.search).get('data') === 'sparse' ? SPARSE_FIXTURE : DENSE_FIXTURE;
+
+/** Reads the narration choice from the current URL. */
 const getInitialVoice = (): Voice => new URLSearchParams(window.location.search).get('voice') === 'discussion' ? 'discussion' : 'playful';
 
+/** Builds the scenes supported by the selected fixture. */
 const buildScenes = (fixture: YearFixture): Scene[] => {
   const scenes: Scene[] = [
     { id: 'opening', eyebrow: 'GFC · YEAR IN FORECASTING', title: 'SHIFT', description: 'The year did not stand still. Neither did your attention.' },
@@ -61,6 +66,7 @@ const buildScenes = (fixture: YearFixture): Scene[] => {
   return scenes;
 };
 
+/** Updates one query parameter without triggering a full page navigation. */
 const updateQuery = (name: string, value: string | null) => {
   const params = new URLSearchParams(window.location.search);
   if (value) params.set(name, value);
@@ -69,43 +75,149 @@ const updateQuery = (name: string, value: string | null) => {
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
 };
 
+/** Returns a scene index when an observed section becomes the active one. */
+const observeActiveScene = (
+  sceneRefs: MutableRefObject<Array<HTMLElement | null>>,
+  setSceneIndex: Dispatch<SetStateAction<number>>
+) => (entries: IntersectionObserverEntry[]) => {
+  entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
+    const index = sceneRefs.current.indexOf(entry.target as HTMLElement);
+    if (index >= 0) setSceneIndex(index);
+  });
+};
+
+/** Installs the intersection observer that tracks the active scene. */
+const useSceneObserver = (sceneRefs: MutableRefObject<Array<HTMLElement | null>>, sceneCount: number, setSceneIndex: Dispatch<SetStateAction<number>>) => {
+  useEffect(() => {
+    const observer = new IntersectionObserver(observeActiveScene(sceneRefs, setSceneIndex), { threshold: 0.55 });
+    sceneRefs.current.forEach((element) => { if (element) observer.observe(element); });
+    return () => observer.disconnect();
+  }, [sceneCount, sceneRefs, setSceneIndex]);
+};
+
+/** Maps supported arrow keys to a navigation step. */
+const navigationStep = (key: string): -1 | 0 | 1 => {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return 1;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return -1;
+  return 0;
+};
+
+/** Leaves keyboard navigation to controls that already own their arrow keys. */
+const isInteractiveTarget = (target: EventTarget | null) =>
+  target instanceof HTMLInputElement || target instanceof HTMLButtonElement || target instanceof HTMLSelectElement;
+
+/** Handles one key event for the scene pager. */
+const handleSceneKey = (event: KeyboardEvent, sceneIndex: number, goToScene: (index: number) => void) => {
+  if (isInteractiveTarget(event.target)) return;
+  const step = navigationStep(event.key);
+  if (step === 0) return;
+  event.preventDefault();
+  goToScene(sceneIndex + step);
+};
+
+/** Installs keyboard navigation while preserving native control behavior. */
+const useSceneKeyboard = (sceneIndex: number, goToScene: (index: number) => void) => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handleSceneKey(event, sceneIndex, goToScene);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goToScene, sceneIndex]);
+};
+
+/** Provides scene refs, active index, and bounded scroll navigation. */
 const useSceneNavigation = (scenes: Scene[]) => {
   const [sceneIndex, setSceneIndex] = useState(0);
   const sceneRefs = useRef<Array<HTMLElement | null>>([]);
   const goToScene = useCallback((index: number) => {
-    const next = Math.max(0, Math.min(scenes.length - 1, index));
-    sceneRefs.current[next]?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+    const nextIndex = Math.max(0, Math.min(scenes.length - 1, index));
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    sceneRefs.current[nextIndex]?.scrollIntoView({ behavior, block: 'start' });
   }, [scenes.length]);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const index = sceneRefs.current.indexOf(entry.target as HTMLElement);
-      if (index >= 0) setSceneIndex(index);
-    }), { threshold: 0.55 });
-    sceneRefs.current.forEach((element) => element && observer.observe(element));
-    return () => observer.disconnect();
-  }, [scenes.length]);
-
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement) return;
-      const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
-      if (!direction) return;
-      event.preventDefault();
-      goToScene(sceneIndex + direction);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [goToScene, sceneIndex]);
-
+  useSceneObserver(sceneRefs, scenes.length, setSceneIndex);
+  useSceneKeyboard(sceneIndex, goToScene);
   return { sceneIndex, sceneRefs, goToScene };
 };
 
+type YearChromeProps = {
+  voice: Voice;
+  setVoice: Dispatch<SetStateAction<Voice>>;
+  review: boolean;
+  setReview: Dispatch<SetStateAction<boolean>>;
+};
+
+/** Renders the recap identity, voice controls, review switch, and skip link. */
+const YearChrome = ({ voice, setVoice, review, setReview }: YearChromeProps) => (
+  <header className="yif-chrome">
+    <a className="yif-wordmark" href="/" aria-label="GFC home"><GfcBrandMark /> <span>YEAR IN FORECASTING <b>2026</b></span></a>
+    <div className="yif-chrome-actions">
+      <div className="yif-voice" role="group" aria-label="Narration voice">
+        <button type="button" aria-pressed={voice === 'discussion'} onClick={() => { setVoice('discussion'); updateQuery('voice', 'discussion'); }}>Discussion</button>
+        <button type="button" aria-pressed={voice === 'playful'} onClick={() => { setVoice('playful'); updateQuery('voice', 'playful'); }}>Playful</button>
+      </div>
+      <a className="yif-skip" href="#yif-card">Skip to my card <span aria-hidden="true">↘</span></a>
+      <button className="yif-review-toggle" type="button" aria-pressed={review} onClick={() => { setReview((value) => !value); updateQuery('review', review ? null : '1'); }}>Review {review ? 'on' : 'off'}</button>
+    </div>
+  </header>
+);
+
+/** Shows the current scene number and its progress bar. */
+const SceneProgress = ({ sceneIndex, sceneCount }: { sceneIndex: number; sceneCount: number }) => (
+  <div className="yif-progress" aria-label={`Scene ${sceneIndex + 1} of ${sceneCount}`}>
+    <div className="yif-progress-track"><span style={{ width: `${((sceneIndex + 1) / sceneCount) * 100}%` }} /></div>
+    <span>{String(sceneIndex + 1).padStart(2, '0')} <i>/</i> {String(sceneCount).padStart(2, '0')}</span>
+  </div>
+);
+
+type SceneDeckProps = {
+  scenes: Scene[];
+  sceneRefs: MutableRefObject<Array<HTMLElement | null>>;
+  touchStart: MutableRefObject<number | null>;
+  sceneIndex: number;
+  goToScene: (index: number) => void;
+  contentProps: Omit<SceneProps, 'scene'>;
+};
+
+/** Converts a swipe distance into a neighboring scene step. */
+const swipeStep = (delta: number): -1 | 0 | 1 => delta < -48 ? 1 : delta > 48 ? -1 : 0;
+
+/** Renders the scrollable scenes and tracks touch swipes between them. */
+const SceneDeck = ({ scenes, sceneRefs, touchStart, sceneIndex, goToScene, contentProps }: SceneDeckProps) => {
+  /** Stores the horizontal touch position at the start of a swipe. */
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => { touchStart.current = event.touches[0]?.clientX ?? null; };
+  /** Advances one scene when the touch finishes with a horizontal swipe. */
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    if (start === null) return;
+    const direction = swipeStep((event.changedTouches[0]?.clientX ?? start) - start);
+    if (direction !== 0) goToScene(sceneIndex + direction);
+    touchStart.current = null;
+  };
+  return (
+    <div className="yif-scenes" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {scenes.map((scene, index) => (
+        <section id={scene.id === 'card' ? 'yif-card' : undefined} key={scene.id} className={`yif-scene yif-scene--${scene.id}`} ref={(element) => { sceneRefs.current[index] = element; }} aria-labelledby={`yif-${scene.id}-title`}>
+          <SceneContent {...contentProps} copy={COPY[contentProps.voice][scene.id]} scene={scene} />
+        </section>
+      ))}
+    </div>
+  );
+};
+
+/** Renders previous, direct, and next scene navigation controls. */
+const ScenePager = ({ scenes, sceneIndex, goToScene }: { scenes: Scene[]; sceneIndex: number; goToScene: (index: number) => void }) => (
+  <nav className="yif-bottom-nav" aria-label="Story navigation">
+    <button type="button" onClick={() => goToScene(sceneIndex - 1)} disabled={sceneIndex === 0} aria-label="Previous scene">←</button>
+    <div className="yif-dots">{scenes.map((scene, index) => <button key={scene.id} type="button" aria-label={`Go to scene ${index + 1}: ${scene.eyebrow}`} aria-current={sceneIndex === index ? 'step' : undefined} onClick={() => goToScene(index)} />)}</div>
+    <button type="button" onClick={() => goToScene(sceneIndex + 1)} disabled={sceneIndex === scenes.length - 1} aria-label="Next scene">→</button>
+  </nav>
+);
+
+/** Manages export state and creates the selected PNG card. */
 const useCardExport = (cardFormat: 'story' | 'post', setCardFormat: (format: 'story' | 'post') => void) => {
   const [exportState, setExportState] = useState<'idle' | 'story' | 'post' | 'error'>('idle');
   const [exportError, setExportError] = useState('');
   const cardRef = useRef<HTMLDivElement>(null);
+  /** Rasterizes the card at its fixed share dimensions and starts a download. */
   const downloadCard = async (format: 'story' | 'post') => {
     setCardFormat(format);
     setExportState(format);
@@ -128,6 +240,7 @@ const useCardExport = (cardFormat: 'story' | 'post', setCardFormat: (format: 'st
   return { cardRef, exportState, exportError, downloadCard };
 };
 
+/** Renders the fixture-backed Year in Forecasting recap. */
 export const YearInForecastingPage = () => {
   const fixture = useMemo(getFixture, []);
   const [voice, setVoice] = useState<Voice>(getInitialVoice);
@@ -168,48 +281,19 @@ export const YearInForecastingPage = () => {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
   }, [fixture.kind, review, voice]);
 
+  const sceneContentProps: Omit<SceneProps, 'scene'> = {
+    fixture, copy: COPY[voice].opening, title, guess, setGuess, leadingHazard,
+    monthMaximum, pull, setPull, separation, states, earlyCenter, lateCenter,
+    voice, review, cardFormat, setCardFormat, exportState, exportError, downloadCard,
+  };
+
   return (
     <div className="yif-shell" style={{ '--yif-pull': `${separation}px` } as React.CSSProperties}>
-      <header className="yif-chrome">
-        <a className="yif-wordmark" href="/" aria-label="GFC home"><GfcBrandMark /> <span>YEAR IN FORECASTING <b>2026</b></span></a>
-        <div className="yif-chrome-actions">
-          <div className="yif-voice" role="group" aria-label="Narration voice">
-            <button type="button" aria-pressed={voice === 'discussion'} onClick={() => { setVoice('discussion'); updateQuery('voice', 'discussion'); }}>Discussion</button>
-            <button type="button" aria-pressed={voice === 'playful'} onClick={() => { setVoice('playful'); updateQuery('voice', 'playful'); }}>Playful</button>
-          </div>
-          <a className="yif-skip" href="#yif-card">Skip to my card <span aria-hidden="true">↘</span></a>
-          <button className="yif-review-toggle" type="button" aria-pressed={review} onClick={() => { setReview((value) => !value); updateQuery('review', review ? null : '1'); }}>Review {review ? 'on' : 'off'}</button>
-        </div>
-      </header>
+      <YearChrome voice={voice} setVoice={setVoice} review={review} setReview={setReview} />
+      <SceneProgress sceneIndex={sceneIndex} sceneCount={scenes.length} />
 
-      <div className="yif-progress" aria-label={`Scene ${sceneIndex + 1} of ${scenes.length}`}>
-        <div className="yif-progress-track"><span style={{ width: `${((sceneIndex + 1) / scenes.length) * 100}%` }} /></div>
-        <span>{String(sceneIndex + 1).padStart(2, '0')} <i>/</i> {String(scenes.length).padStart(2, '0')}</span>
-      </div>
-
-      <div className="yif-scenes" onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => {
-        if (touchStart.current === null) return;
-        const delta = event.changedTouches[0]?.clientX - touchStart.current;
-        if (Math.abs(delta) > 48) goToScene(sceneIndex + (delta < 0 ? 1 : -1));
-        touchStart.current = null;
-      }}>
-        {scenes.map((scene, index) => (
-          <section id={scene.id === 'card' ? 'yif-card' : undefined} key={scene.id} className={`yif-scene yif-scene--${scene.id}`} ref={(element) => { sceneRefs.current[index] = element; }} aria-labelledby={`yif-${scene.id}-title`}>
-            <SceneContent
-              scene={scene} fixture={fixture} copy={COPY[voice][scene.id]} title={title} guess={guess} setGuess={setGuess}
-              leadingHazard={leadingHazard} monthMaximum={monthMaximum} pull={pull} setPull={setPull} separation={separation}
-              states={states} earlyCenter={earlyCenter} lateCenter={lateCenter} voice={voice} review={review}
-              cardFormat={cardFormat} setCardFormat={setCardFormat} exportState={exportState} exportError={exportError} downloadCard={downloadCard}
-            />
-          </section>
-        ))}
-      </div>
-
-      <nav className="yif-bottom-nav" aria-label="Story navigation">
-        <button type="button" onClick={() => goToScene(sceneIndex - 1)} disabled={sceneIndex === 0} aria-label="Previous scene">←</button>
-        <div className="yif-dots">{scenes.map((scene, index) => <button key={scene.id} type="button" aria-label={`Go to scene ${index + 1}: ${scene.eyebrow}`} aria-current={sceneIndex === index ? 'step' : undefined} onClick={() => goToScene(index)} />)}</div>
-        <button type="button" onClick={() => goToScene(sceneIndex + 1)} disabled={sceneIndex === scenes.length - 1} aria-label="Next scene">→</button>
-      </nav>
+      <SceneDeck scenes={scenes} sceneRefs={sceneRefs} touchStart={touchStart} sceneIndex={sceneIndex} goToScene={goToScene} contentProps={sceneContentProps} />
+      <ScenePager scenes={scenes} sceneIndex={sceneIndex} goToScene={goToScene} />
 
       <ExportCard ref={cardRef} fixture={fixture} title={title} cardFormat={cardFormat} states={states} />
     </div>

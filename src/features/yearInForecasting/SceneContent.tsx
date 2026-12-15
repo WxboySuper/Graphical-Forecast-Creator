@@ -12,7 +12,7 @@ type StateGeometry = Feature<Geometry | null, { name?: string }>;
 
 const HAZARDS: Hazard[] = ['Hail', 'Wind', 'Tornado'];
 
-type SceneProps = {
+export type SceneProps = {
   fixture: YearFixture;
   copy: SceneCopy;
   title: { title: string; reason: string };
@@ -26,7 +26,7 @@ type SceneProps = {
   states: StateGeometry[];
   earlyCenter: { lat: number; lon: number } | null;
   lateCenter: { lat: number; lon: number } | null;
-  voice: string;
+  voice: 'discussion' | 'playful';
   review: boolean;
   cardFormat: 'story' | 'post';
   setCardFormat: (value: 'story' | 'post') => void;
@@ -35,19 +35,23 @@ type SceneProps = {
   downloadCard: (format: 'story' | 'post') => void;
 };
 
+/** Projects a longitude and latitude into the recap map viewBox. */
 const project = (lon: number, lat: number) => ({ x: ((lon + 126) / 61) * 1000, y: ((51 - lat) / 29) * 560 });
 
+/** Uses the Cloud icon and square treatment from GFC's navbar brand. */
 export const GfcBrandMark = ({ exportMark = false }: { exportMark?: boolean }) => (
   <span className={exportMark ? 'app-navbar__brandMark yif-gfc-mark yif-gfc-mark--export' : 'app-navbar__brandMark yif-gfc-mark'} aria-label="GFC">
     <Cloud aria-hidden="true" />
   </span>
 );
 
+/** Converts one GeoJSON ring into an SVG path. */
 const ringToPath = (ring: Position[]) => ring.map((position, index) => {
   const point = project(position[0], position[1]);
   return `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`;
 }).join(' ') + ' Z';
 
+/** Converts supported GeoJSON geometries into paths for the state maps. */
 const pathsForGeometry = (geometry: Geometry | null): string[] => {
   if (!geometry) return [];
   if (geometry.type === 'GeometryCollection') return geometry.geometries.flatMap(pathsForGeometry);
@@ -58,6 +62,7 @@ const pathsForGeometry = (geometry: Geometry | null): string[] => {
   return [];
 };
 
+/** Renders the title card and the opening copy for the active voice. */
 const OpeningScene = ({ scene, copy }: SceneProps & { scene: Scene }) => (
   <div className="yif-opening-card">
     <div className="yif-opening-fault" aria-hidden="true"><i /><i /><b /></div>
@@ -68,6 +73,7 @@ const OpeningScene = ({ scene, copy }: SceneProps & { scene: Scene }) => (
   </div>
 );
 
+/** Summarizes forecast counts and the longest recorded streak. */
 const ActivityScene = ({ fixture }: SceneProps) => (
   <div className="yif-activity-grid" aria-label="Year summary">
     <div className="yif-activity-large"><span className="yif-stat-number">{fixture.forecasts}</span><span className="yif-stat-label">forecasts made</span><span className="yif-stat-note">{fixture.forecastDays} forecast days</span></div>
@@ -76,6 +82,7 @@ const ActivityScene = ({ fixture }: SceneProps) => (
   </div>
 );
 
+/** Lets users guess the leading hazard before revealing the distribution. */
 const HazardScene = ({ guess, setGuess, leadingHazard, fixture }: SceneProps) => (
   <div className="yif-hazard-quiz">
     {!guess ? <div className="yif-hazard-options">{HAZARDS.map((hazard) => <button key={hazard} type="button" onClick={() => setGuess(hazard)}>{hazard}<span>→</span></button>)}</div> : (
@@ -87,6 +94,7 @@ const HazardScene = ({ guess, setGuess, leadingHazard, fixture }: SceneProps) =>
   </div>
 );
 
+/** Draws the fixture's forecast counts across the calendar year. */
 const RhythmScene = ({ fixture, monthMaximum }: SceneProps) => (
   <div className="yif-month-chart" role="img" aria-label={`Forecasts per month: ${fixture.byMonth.map((count, month) => `${MONTHS[month]} ${count}`).join(', ')}`}>
     <div className="yif-chart-bars">{fixture.byMonth.map((count, month) => <div className={`yif-month ${count === monthMaximum ? 'is-peak' : ''} ${count === 0 ? 'is-empty' : ''}`} key={MONTHS[month]} title={`${MONTHS[month]}: ${count} forecasts`}><span className="yif-month-value">{count || '·'}</span><i style={{ height: `${count ? Math.max(10, (count / monthMaximum) * 100) : 2}%` }} /><span className="yif-month-label">{MONTHS[month]}</span></div>)}</div>
@@ -95,6 +103,7 @@ const RhythmScene = ({ fixture, monthMaximum }: SceneProps) => (
   </div>
 );
 
+/** Shows the labelled March-through-June sample window. */
 const SeasonScene = ({ fixture }: SceneProps) => (
   <div className="yif-season-band">
     <div className="yif-season-label"><span>CONVECTIVE SEASON</span><strong>Mar <i>→</i> Jun</strong></div>
@@ -103,12 +112,14 @@ const SeasonScene = ({ fixture }: SceneProps) => (
   </div>
 );
 
-const FocusDots = ({ fixture }: SceneProps) => <>{fixture.focus?.map((point, index) => {
-  const p = project(point.lon, point.lat);
+/** Plots the fixture's monthly coarse forecast-area centers. */
+const FocusDots = ({ fixture }: SceneProps) => fixture.focus?.map((point, index) => {
+  const projectedPoint = project(point.lon, point.lat);
   const isAnchor = index === 0 || index === 6;
-  return <g key={point.month} className={`yif-focus-dot ${index < 6 ? 'is-early' : 'is-late'}`}><circle cx={p.x} cy={p.y} r={isAnchor ? 9 : 4} /><circle cx={p.x} cy={p.y} r={isAnchor ? 2.8 : 1.5} className="yif-focus-dot-core" /></g>;
-})}</>;
+  return <g key={point.month} className={`yif-focus-dot ${index < 6 ? 'is-early' : 'is-late'}`}><circle cx={projectedPoint.x} cy={projectedPoint.y} r={isAnchor ? 9 : 4} /><circle cx={projectedPoint.x} cy={projectedPoint.y} r={isAnchor ? 2.8 : 1.5} className="yif-focus-dot-core" /></g>;
+}) ?? null;
 
+/** Connects monthly centers in date order. */
 const FocusTrack = ({ fixture }: SceneProps) => {
   const path = fixture.focus?.map((point, index) => {
     const projected = project(point.lon, point.lat);
@@ -117,6 +128,7 @@ const FocusTrack = ({ fixture }: SceneProps) => {
   return path ? <path className="yif-focus-track" d={path} /> : null;
 };
 
+/** Draws half-year averages and the lines that preserve their real positions. */
 const HalfYearRings = ({ earlyCenter, lateCenter, separation }: SceneProps) => {
   if (!earlyCenter || !lateCenter) return null;
   const early = project(earlyCenter.lon, earlyCenter.lat);
@@ -131,21 +143,24 @@ const HalfYearRings = ({ earlyCenter, lateCenter, separation }: SceneProps) => {
   </g>;
 };
 
+/** Draws state outlines, monthly centers, and separated half-year averages. */
 const MapSvg = (props: SceneProps) => (
   <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <defs><pattern id="yifMapGrid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#4b3159" strokeOpacity=".08" strokeWidth="1"/></pattern></defs>
     <rect width="1000" height="560" className="yif-map-ground"/><rect width="1000" height="560" fill="url(#yifMapGrid)"/>
-    {props.states.map((feature, featureIndex) => pathsForGeometry(feature.geometry).map((path, pathIndex) => <path key={`${featureIndex}-${pathIndex}`} d={path} className="yif-state-boundary" />))}
+    {props.states.flatMap((feature) => pathsForGeometry(feature.geometry).map((path) => <path key={`${feature.properties?.name ?? 'state'}-${path}`} d={path} className="yif-state-boundary" />))}
     <FocusDots {...props} />{props.fixture.focus && props.fixture.focus.length > 1 && <FocusTrack {...props} />}<HalfYearRings {...props} />
   </svg>
 );
 
+/** Positions early and late labels around the center markers. */
 const MapLabels = ({ separation }: SceneProps) => (
   <><div className="yif-map-label yif-map-label--early" style={{ transform: `translateX(calc(-50% - ${separation}px))` }}><span>JAN–JUN</span><b>Early-year center</b></div>
   <div className="yif-map-label yif-map-label--late" style={{ transform: `translateX(calc(-50% + ${separation}px))` }}><span>JUL–DEC</span><b>Late-year center</b></div>
   <div className="yif-map-legend"><span><i className="yif-legend-dot" />Monthly focus center</span><span><i className="yif-legend-ring" />Half-year average</span></div></>
 );
 
+/** Wraps the map drawing and labels in an accessible map region. */
 const FocusMap = (props: SceneProps) => (
   <div className="yif-map" role="img" aria-label="Real map of United States state boundaries with monthly coarse forecast focus centers">
     <MapSvg {...props} /><MapLabels {...props} />
@@ -153,6 +168,7 @@ const FocusMap = (props: SceneProps) => (
   </div>
 );
 
+/** Renders the pull-apart control and its half-year coordinate readout. */
 const ShiftScene = (props: SceneProps) => (
   <div className="yif-shift-workspace">
     <FocusMap {...props} />
@@ -162,19 +178,22 @@ const ShiftScene = (props: SceneProps) => (
   </div>
 );
 
+/** Shows one best-graded forecast when the fixture has one. */
 const GradingScene = ({ fixture }: SceneProps) => fixture.bestGradedDay ? (
   <div className="yif-grade-feature"><div><span>BEST GRADED DAY</span><strong>{fixture.bestGradedDay.date}</strong><small>2026 · {fixture.bestGradedDay.hazard}</small></div><div className="yif-grade-stamp"><small>GRADE</small><strong>{fixture.bestGradedDay.grade}</strong><span>IN YOUR RECORD</span></div></div>
 ) : null;
 
+/** Presents the activity-based forecaster title and its explanation. */
 const TitleScene = ({ title }: SceneProps) => (
   <div className="yif-type-stage"><div className="yif-type-lockup"><span>YOUR 2026 TYPE</span><strong>{title.title}</strong><i>By the data, not by a score.</i><p>{title.reason}</p></div></div>
 );
 
+/** Draws the real state map and adds monthly points only when supplied. */
 const CardMap = ({ fixture, states }: Pick<SceneProps, 'fixture' | 'states'>) => (
   <div className="yif-card-map">
     <svg viewBox="0 0 1000 560" role="img" aria-label="United States state boundaries and monthly focus points">
       <rect width="1000" height="560" className="yif-card-map-land" />
-      {states.map((feature, index) => pathsForGeometry(feature.geometry).map((path, pathIndex) => <path key={`${index}-${pathIndex}`} d={path} className="yif-card-map-state" />))}
+      {states.flatMap((feature) => pathsForGeometry(feature.geometry).map((path) => <path key={`${feature.properties?.name ?? 'state'}-${path}`} d={path} className="yif-card-map-state" />))}
       {fixture.focus?.map((point, index) => {
         const { x, y } = project(point.lon, point.lat);
         return <circle key={point.month} cx={x} cy={y} r="8" className={index < 6 ? 'yif-card-map-point is-early' : 'yif-card-map-point is-late'} />;
@@ -184,6 +203,7 @@ const CardMap = ({ fixture, states }: Pick<SceneProps, 'fixture' | 'states'>) =>
   </div>
 );
 
+/** Shows the selected share card format beside its download controls. */
 const CardPreview = ({ fixture, title, cardFormat, states }: SceneProps) => (
   <div className={`yif-card-preview yif-card-preview--${cardFormat}`} aria-label={`Share card preview, ${cardFormat} format`}>
     <div className="yif-card-preview-grid" /><div className="yif-card-preview-brand"><GfcBrandMark /> GFC <i>·</i> gfcweather.com</div>
@@ -197,6 +217,7 @@ const CardPreview = ({ fixture, title, cardFormat, states }: SceneProps) => (
   </div>
 );
 
+/** Provides format selection and PNG download buttons. */
 const ShareActions = ({ cardFormat, setCardFormat, exportState, exportError, downloadCard }: SceneProps) => (
   <div className="yif-share-actions">
     <p>Take a small piece of your year with you.</p>
@@ -207,6 +228,7 @@ const ShareActions = ({ cardFormat, setCardFormat, exportState, exportError, dow
   </div>
 );
 
+/** Places the card preview alongside its export controls. */
 const CardScene = (props: SceneProps) => <div className="yif-title-stage"><CardPreview {...props} /><ShareActions {...props} /></div>;
 
 const ContentByScene: Record<SceneId, (props: SceneProps & { scene: Scene }) => ReactNode> = {
@@ -221,6 +243,7 @@ const ContentByScene: Record<SceneId, (props: SceneProps & { scene: Scene }) => 
   card: CardScene,
 };
 
+/** Adds fixture provenance notes when review mode is enabled. */
 const ReviewNote = ({ scene, title, fixture, voice }: SceneProps & { scene: Scene }) => {
   const note = scene.id === 'shift'
     ? 'All plotted centers use the supplied monthly coordinates and state outlines come from the app’s existing public US-states GeoJSON.'
@@ -228,6 +251,7 @@ const ReviewNote = ({ scene, title, fixture, voice }: SceneProps & { scene: Scen
   return <aside className="yif-review-note"><b>REVIEW</b><span>{note}</span></aside>;
 };
 
+/** Chooses the scene-specific content and applies its heading and review note. */
 export const SceneContent = (props: SceneProps & { scene: Scene }) => {
   const Content = ContentByScene[props.scene.id];
   if (props.scene.id === 'opening') return <Content {...props} />;
@@ -240,6 +264,7 @@ export const SceneContent = (props: SceneProps & { scene: Scene }) => {
   </div>;
 };
 
+/** Renders the fixed-size, offscreen card used by the PNG exporter. */
 export const ExportCard = forwardRef<HTMLDivElement, Pick<SceneProps, 'fixture' | 'title' | 'cardFormat' | 'states'>>(({ fixture, title, cardFormat, states }, ref) => (
   <div ref={ref} className={`yif-export-card yif-export-card--${cardFormat}`} aria-hidden="true">
     <div className="yif-export-grain" /><div className="yif-export-brand"><GfcBrandMark exportMark /><span>GFC <i>·</i> gfcweather.com</span></div>
