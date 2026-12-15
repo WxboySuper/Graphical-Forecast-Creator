@@ -34,7 +34,7 @@ function useUpgradeGraceWatcher(
   premiumActive: boolean,
   entitlementLoading: boolean,
 ): void {
-  const previousPremium = useRef<boolean | undefined>();
+  const previousPremium = useRef<boolean | undefined>(undefined);
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;
@@ -90,10 +90,11 @@ export const PremiumUpgradeSurveyPrompt: React.FC<PremiumUpgradeSurveyPromptProp
     setOpen(false);
   };
 
-  const handleOpenChange = (next: boolean): void => {
+  /** Radix dialog open change; closing counts as dismiss. */
+  function handleOpenChange(next: boolean): void {
     if (!next) dismiss();
     else setOpen(true);
-  };
+  }
 
   const trimmedLength = message.trim().length;
   const canSubmit = signedIn && Boolean(user) && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
