@@ -1,0 +1,22 @@
+CHANGELOG.md
+  s_66613010a702e0::t_3c8dac2844b5ac 12
+docs/operations/auto-tstm-operations.md
+  s_66613010a702e0::t_9fda3c9f85f00a 148
+  s_66613010a702e0::t_f487ff7b7889d2 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce7a9fdd3547c753ea62164f1d61e485ed2bb2da",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

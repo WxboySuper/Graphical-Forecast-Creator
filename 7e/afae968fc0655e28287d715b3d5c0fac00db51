@@ -1,0 +1,33 @@
+server/weather/generate_tstm.py
+  s_66613010a702e0::t_3db3ee5989c1be 619-622
+server/tstm-ingestion.js
+  s_66613010a702e0::t_dd315b8aa3e272 99
+  s_66613010a702e0::t_36b655e64e044d 88-94,97-98,100-112
+scripts/tstm/publish.py
+  s_66613010a702e0::t_9f41dda7bb37da 167-175,179,182-199
+  s_66613010a702e0::t_856168c9ed0d4e 11-15
+server/weather/test_generate_tstm.py
+  s_66613010a702e0::t_b61239035f2640 336-363
+scripts/tstm/test_publish.py
+  s_66613010a702e0::t_9a550027c9fdf7 207-280
+  s_66613010a702e0::t_ff728716f2d701 20-21,33-38
+server/tstm-ingestion.test.js
+  s_66613010a702e0::t_343557d04362ea 58,62-95
+  s_66613010a702e0::t_49d16d53d6ad76 267-288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7eafae968fc0655e28287d715b3d5c0fac00db51",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+cloudflare/tstm-worker.test.mjs
+  s_66613010a702e0::t_777e5569308463 64-76
+src/utils/tstmGeneration.test.ts
+  s_66613010a702e0::t_b412bdbbce1553 147-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22048134e3e1418703cd2c3d55a96f38f499f4cb",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
