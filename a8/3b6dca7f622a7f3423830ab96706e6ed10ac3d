@@ -1,0 +1,27 @@
+src/features/yearInForecasting/ShareCardRenderer.ts
+  s_6dda277e629d31::t_d53d402056ce5c 36-85,91-96,98-99,107-110,112-128,140,142-144,148,150-151,155,158,160,164,167,170-173,177,181,184,187-198,201,203,208,212,216-219,221,223,229-231,238-239,241-243
+src/features/yearInForecasting/YearInForecastingExperience.tsx
+  s_6dda277e629d31::t_00ef5401c36a6e 68,70-76,84-91
+  s_6dda277e629d31::t_27936e194a54b2 119-120,123-132,134-140,199-200,226,231-234,236-237
+  s_6dda277e629d31::t_35cd595c9da5d7 54-60,65-67,79-81,110-118,121-122,141-145,148-157
+src/features/yearInForecasting/geoMap.ts
+  s_6dda277e629d31::t_2f880cdfd2925a 98-112,114,125,127-128,130,133-144,147,149-151,155,179-180,184,196-201,204-205,209
+src/features/yearInForecasting/titleRules.ts
+  s_6dda277e629d31::t_8f17edb0dcdd6f 52-56,75-76,97-122,126-128,130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a83b6dca7f622a7f3423830ab96706e6ed10ac3d",
+  "prompts": {},
+  "sessions": {
+    "s_6dda277e629d31": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e4f720d6-4e51-4354-8b3a-f1d5cd8d0973",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
