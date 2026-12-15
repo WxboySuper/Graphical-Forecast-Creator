@@ -1,26 +1,34 @@
-/* Year in Forecasting. Own palette: GFC ink and cloud greys, lightning amber as chrome only.
-   Hazard colours are blue, violet and indigo so no area ever reads as a risk category. */
+/*
+ * Year in Forecasting, round 2. The palette comes from the SHIFT idea: misregistered print plates.
+ * Warm paper and ink carry the reading; cobalt and mint are the two plates. Blue is one plate,
+ * never the whole screen: scenes alternate paper, cobalt, mint and ink as full-bleed fields.
+ * Hazard colours are plates, never risk colours, so no area reads as an official category.
+ *
+ * Every scene is sized to the stage (100dvh minus the bars), so nothing scrolls at 1280x720 and
+ * the phone layout keeps the Continue button on one line.
+ */
 
 .yiy-root {
-  --yiy-ink: #0f1b2d;
-  --yiy-ink-soft: #3c4a5f;
-  --yiy-paper: #f3f6fa;
-  --yiy-cloud: #ffffff;
-  --yiy-line: #d5dde8;
-  --yiy-storm: #5b6b82;
-  --yiy-amber: #f5a524;
-  --yiy-hail: #0e7490;
-  --yiy-wind: #6d5bd0;
-  --yiy-tornado: #1e3a8a;
-  --yiy-lit: #dbe5f1;
-  --yiy-ahead: #eef1f5;
+  --yiy-paper: #eee9dc;
+  --yiy-ink: #16140f;
+  --yiy-ink-soft: #4a463c;
+  --yiy-cobalt: #2b3fd6;
+  --yiy-cobalt-deep: #1d2ca8;
+  --yiy-mint: #7fd1ae;
+  --yiy-mint-deep: #2f8f68;
+  --yiy-line: rgba(22, 20, 15, 0.2);
+  --yiy-state: #e0d9c6;
+  --yiy-state-line: #9d9584;
 
   color: var(--yiy-ink);
   background: var(--yiy-paper);
-  min-height: calc(100dvh - 4rem);
-  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 2rem;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  height: calc(100dvh - 4rem);
+  min-height: 560px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Oxygen, Ubuntu, sans-serif;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .yiy-root *,
@@ -29,38 +37,70 @@
   box-sizing: border-box;
 }
 
+.yiy-root :focus-visible {
+  outline: 3px solid var(--yiy-cobalt);
+  outline-offset: 3px;
+}
+
+.yiy-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Top bar ---------- */
+
 .yiy-root .yiy-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  max-width: 72rem;
-  margin: 0 auto;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem clamp(0.75rem, 2.5vw, 2rem);
+  border-bottom: 1px solid var(--yiy-line);
 }
 
 .yiy-root .yiy-brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.yiy-root .yiy-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.yiy-root .yiy-brand-name {
   font-weight: 700;
-  font-size: 1rem;
-  color: var(--yiy-ink);
+  font-size: 0.95rem;
+}
+
+.yiy-root .yiy-brand-sub {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--yiy-ink-soft);
 }
 
 .yiy-root .yiy-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.4rem;
   align-items: center;
 }
 
 .yiy-root .yiy-seg {
   display: inline-flex;
-  padding: 0.2rem;
+  padding: 0.18rem;
   border: 1px solid var(--yiy-line);
   border-radius: 999px;
-  background: var(--yiy-cloud);
+  background: #f7f4ec;
 }
 
 .yiy-root .yiy-seg button {
@@ -68,23 +108,25 @@
   background: transparent;
   color: var(--yiy-ink-soft);
   font: inherit;
-  font-size: 0.875rem;
-  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.75rem;
   border-radius: 999px;
   cursor: pointer;
   min-height: 2.25rem;
+  white-space: nowrap;
 }
 
 .yiy-root .yiy-seg button[aria-pressed='true'] {
   background: var(--yiy-ink);
-  color: var(--yiy-cloud);
+  color: var(--yiy-paper);
 }
 
-.yiy-button,
+.yiy-root .yiy-button,
 .yiy-root .yiy-button-quiet {
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
   font-weight: 600;
+  white-space: nowrap;
   min-height: 2.5rem;
   padding: 0.5rem 1rem;
   border-radius: 999px;
@@ -92,71 +134,51 @@
 }
 
 .yiy-root .yiy-button {
-  border: 1px solid var(--yiy-ink);
+  border: 2px solid var(--yiy-ink);
   background: var(--yiy-ink);
-  color: var(--yiy-cloud);
+  color: var(--yiy-paper);
 }
 
 .yiy-root .yiy-button:disabled {
   opacity: 0.5;
-  cursor: default;
+  cursor: progress;
 }
 
 .yiy-root .yiy-button-quiet {
   border: 1px solid var(--yiy-line);
-  background: var(--yiy-cloud);
+  background: transparent;
   color: var(--yiy-ink);
 }
 
-.yiy-root .yiy-button-quiet[aria-pressed='true'] {
-  border-color: var(--yiy-ink);
-}
-
-.yiy-button:focus-visible,
-.yiy-button-quiet:focus-visible,
-.yiy-seg button:focus-visible,
-.yiy-chip:focus-visible,
-.yiy-root .yiy-dots button:focus-visible {
-  outline: 3px solid var(--yiy-amber);
-  outline-offset: 2px;
-}
-
 .yiy-root .yiy-data-note {
-  max-width: 72rem;
-  margin: 0.75rem auto 0;
-  font-size: 0.875rem;
-  color: var(--yiy-storm);
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--yiy-ink-soft);
+  text-align: center;
 }
 
-/* ---- Deck ---- */
+/* ---------- Stage and scenes ---------- */
 
 .yiy-root .yiy-stage {
-  max-width: 72rem;
-  margin: 1rem auto 0;
-  min-height: min(38rem, calc(100dvh - 15rem));
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y;
 }
 
 .yiy-root .yiy-scene {
-  background: var(--yiy-cloud);
-  border: 1px solid var(--yiy-line);
-  border-radius: 1.75rem;
-  padding: clamp(1.5rem, 4vw, 3rem);
-  box-shadow: 0 1px 2px rgb(15 27 45 / 0.06), 0 18px 40px -24px rgb(15 27 45 / 0.25);
-  animation: yiy-rise 520ms ease-out both;
-}
-
-.yiy-root .yiy-review-block + .yiy-review-block {
-  margin-top: 1.5rem;
-}
-
-.yiy-root.is-review .yiy-stage {
+  height: 100%;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0.6rem, 2.2vh, 1.4rem);
+  padding: clamp(1rem, 4vh, 3rem) clamp(1.25rem, 6vw, 5.5rem);
+  overflow: hidden;
+  animation: yiy-enter 520ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
 }
 
-@keyframes yiy-rise {
+@keyframes yiy-enter {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -167,54 +189,84 @@
   }
 }
 
+.yiy-root .yiy-review-block {
+  min-height: 100dvh;
+  position: relative;
+}
+
+.yiy-root .yiy-review-block .yiy-scene {
+  height: 100dvh;
+}
+
 .yiy-root .yiy-kicker {
-  margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
+  margin: 0;
+  font-size: clamp(0.8rem, 1.6vh, 0.95rem);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--yiy-storm);
 }
 
 .yiy-root .yiy-body {
-  font-size: 1.125rem;
-  line-height: 1.55;
-  margin: 1.25rem 0 0;
-  max-width: 42rem;
-  color: var(--yiy-ink);
-  min-height: 1.6em;
+  margin: 0;
+  font-size: clamp(1.05rem, 2.4vh, 1.35rem);
+  line-height: 1.45;
+  max-width: 44ch;
 }
 
-.yiy-body-soft,
+.yiy-root .yiy-body-soft,
 .yiy-root .yiy-lede-soft {
-  font-size: 1.0625rem;
-  line-height: 1.5;
-  color: var(--yiy-ink-soft);
-  margin: 0.75rem 0 0;
-  min-height: 1.5em;
+  margin: 0;
+  font-size: clamp(0.95rem, 2vh, 1.1rem);
+  line-height: 1.45;
+  max-width: 48ch;
 }
 
 .yiy-root .yiy-note {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--yiy-storm);
-  margin: 0.75rem 0 0;
-  min-height: 1.4em;
+  margin: 0;
+  font-size: clamp(0.8rem, 1.6vh, 0.9rem);
+  line-height: 1.4;
+  max-width: 60ch;
+  opacity: 0.85;
+}
+
+.yiy-root .yiy-lede {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.6vh, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 24ch;
+}
+
+/* Plates: a figure printed in cobalt with a mint plate offset behind it. */
+.yiy-root .yiy-plated {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.yiy-root .yiy-plated::before {
+  content: attr(data-plated);
+  position: absolute;
+  left: 0.05em;
+  top: 0.06em;
+  z-index: -1;
+  color: var(--yiy-mint);
+  pointer-events: none;
 }
 
 .yiy-root .yiy-tease {
-  color: var(--yiy-storm);
+  opacity: 0.35;
   letter-spacing: 0.1em;
 }
 
 .yiy-root .yiy-landed {
-  animation: yiy-land 480ms ease-out both;
+  animation: yiy-land 600ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
 }
 
 @keyframes yiy-land {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(0.12em);
   }
   to {
     opacity: 1;
@@ -222,975 +274,1121 @@
   }
 }
 
-/* ---- Cover ---- */
+/* ---------- Cover: the SHIFT wordmark on two plates ---------- */
 
-.yiy-root .yiy-cover-word {
-  margin: 0.25rem 0 0;
-  display: flex;
-  font-size: clamp(5rem, 22vw, 12.5rem);
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  color: var(--yiy-ink);
-  user-select: none;
-}
-
-.yiy-root .yiy-cover-half {
-  display: inline-block;
-  transition: transform 1100ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.yiy-root .yiy-cover-half:last-child {
-  transform: translateX(0);
+.yiy-root .yiy-scene-cover {
+  background: var(--yiy-paper);
+  justify-content: space-between;
+  padding-top: clamp(1.5rem, 9vh, 6rem);
 }
 
 .yiy-root .yiy-cover-word {
-  position: relative;
-}
-
-/* A front line draws under the whole word once it lands. The word itself is never split. */
-.yiy-root .yiy-cover-word::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -0.14em;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--yiy-amber);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 1100ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.yiy-root .yiy-cover-word.is-split::after {
-  transform: scaleX(1);
-}
-
-.yiy-root .yiy-lede {
-  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
-  font-weight: 650;
-  line-height: 1.3;
-  margin: 1.25rem 0 0;
-  max-width: 34rem;
-}
-
-/* ---- Numbers ---- */
-
-.yiy-root .yiy-big-pair {
+  margin: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 2.5rem;
-  align-items: flex-end;
+  justify-content: center;
+}
+
+.yiy-root .yiy-shiftword {
+  display: block;
+  height: auto;
+  overflow: visible;
+  color: var(--yiy-cobalt);
+}
+
+.yiy-root .yiy-shift-plate-b {
+  mix-blend-mode: multiply;
+  transform: translate(calc(var(--split, 0) * 14px), calc(var(--split, 0) * 10px));
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.yiy-root .yiy-shift-left {
+  transform: translateX(calc(var(--split, 0) * -26px));
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.yiy-root .yiy-shift-right {
+  transform: translateX(calc(var(--split, 0) * 26px));
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+.yiy-root .yiy-scene-cover .yiy-lede {
+  align-self: center;
+  text-align: center;
+  max-width: 26ch;
+}
+
+.yiy-root .yiy-scene-cover .yiy-lede-soft {
+  align-self: center;
+  text-align: center;
+}
+
+.yiy-root .yiy-scene-cover > .yiy-kicker {
+  align-self: center;
+}
+
+/* ---------- Volume: cobalt field, paper figures ---------- */
+
+.yiy-root .yiy-scene-volume {
+  background: var(--yiy-cobalt);
+  color: var(--yiy-paper);
+  justify-content: center;
+}
+
+.yiy-root .yiy-scene-volume .yiy-plated::before {
+  color: var(--yiy-mint);
+}
+
+.yiy-root .yiy-volume-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 2vh, 1.5rem);
 }
 
 .yiy-root .yiy-big {
   display: flex;
   flex-direction: column;
+  line-height: 0.9;
 }
 
-.yiy-big-value,
-.yiy-root .yiy-season-value {
-  font-size: clamp(4rem, 13vw, 8.5rem);
-  font-weight: 800;
-  line-height: 1;
+.yiy-root .yiy-big-value {
+  font-size: clamp(5.5rem, 22vh, 13rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 
 .yiy-root .yiy-big-label {
-  font-size: 1.125rem;
-  color: var(--yiy-ink-soft);
-  margin-top: 0.25rem;
+  margin-top: 0.35rem;
+  font-size: clamp(1rem, 2.6vh, 1.35rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
 }
 
-.yiy-root .yiy-season-value {
-  font-size: clamp(3.5rem, 10vw, 6.5rem);
+.yiy-root .yiy-big-second {
+  padding-left: clamp(0rem, 10vw, 9rem);
 }
 
-.yiy-root .yiy-season-of {
-  font-size: 0.4em;
-  color: var(--yiy-storm);
-  font-weight: 600;
-}
+/* ---------- Months: paper field, cobalt bars on a mint band ---------- */
 
-/* ---- Months ---- */
+.yiy-root .yiy-scene-months {
+  background: var(--yiy-paper);
+}
 
 .yiy-root .yiy-bars {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 0.5rem;
-  align-items: end;
-  height: clamp(12rem, 34vw, 16rem);
-  margin-top: 2.25rem;
-  padding-top: 2.25rem;
-  border-bottom: 1px solid var(--yiy-line);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(0.25rem, 1vw, 0.75rem);
+  align-items: stretch;
+  border-bottom: 3px solid var(--yiy-ink);
+  padding-top: 1.5rem;
 }
 
 .yiy-root .yiy-band {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 0.75rem;
-  background: repeating-linear-gradient(135deg, rgb(91 107 130 / 0.08) 0 8px, transparent 8px 16px);
-  border: 1px dashed rgb(91 107 130 / 0.5);
-  pointer-events: none;
+  left: calc((2 / 12) * 100%);
+  width: calc((4 / 12) * 100%);
+  background: var(--yiy-mint);
+  opacity: 0.55;
+  z-index: 0;
 }
 
 .yiy-root .yiy-band-label {
   position: absolute;
-  top: -1.9rem;
-  left: 0.25rem;
-  white-space: nowrap;
-  font-size: 0.8125rem;
-  color: var(--yiy-storm);
-  font-weight: 600;
+  top: 0;
+  left: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--yiy-ink);
 }
 
 .yiy-root .yiy-bar-col {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  height: 100%;
-  min-width: 0;
+  min-height: 0;
+}
+
+.yiy-root .yiy-bar-count {
+  height: 1.6em;
+  font-size: clamp(0.85rem, 2vh, 1.05rem);
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .yiy-root .yiy-bar-track {
   position: relative;
-  flex: 1;
-  width: 100%;
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   align-items: flex-end;
-  justify-content: center;
 }
 
 .yiy-root .yiy-bar {
   display: block;
   width: 100%;
-  max-width: 2.5rem;
-  background: var(--yiy-ink);
-  border-radius: 0.5rem 0.5rem 0 0;
-  transition: height 700ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  min-height: 0;
-}
-
-.yiy-root .yiy-bar-count {
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 0.25rem;
-  min-height: 1.2em;
+  background: var(--yiy-cobalt);
+  transition: height 0.9s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 
 .yiy-root .yiy-bar-month {
-  font-size: 0.8125rem;
-  color: var(--yiy-storm);
-  margin-top: 0.4rem;
+  height: 1.8em;
+  padding-top: 0.3rem;
+  text-align: center;
+  font-size: clamp(0.75rem, 1.8vh, 0.9rem);
+  font-weight: 700;
 }
 
-/* ---- Season meter ---- */
+/* ---------- Shift: ink field, the real map and the front ---------- */
 
-.yiy-root .yiy-meter {
-  height: 1rem;
-  border-radius: 999px;
-  background: var(--yiy-ahead);
-  border: 1px solid var(--yiy-line);
-  overflow: hidden;
-  margin-top: 1.5rem;
-}
-
-.yiy-root .yiy-meter-fill {
-  display: block;
-  height: 100%;
+.yiy-root .yiy-scene-shift {
   background: var(--yiy-ink);
-  transition: width 900ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  color: #f3efe4;
+  justify-content: center;
 }
 
-/* ---- Shift (map) ---- */
+.yiy-root .yiy-scene-shift .yiy-kicker,
+.yiy-root .yiy-scene-shift .yiy-note {
+  color: #f3efe4;
+}
+
+.yiy-root .yiy-shift-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+  align-items: center;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.yiy-root .yiy-shift-map {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.yiy-root .yiy-shift-text {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1.8vh, 1rem);
+  min-height: 0;
+}
+
+.yiy-root .yiy-shift-month {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.6vh, 1.5rem);
+}
+
+.yiy-root .yiy-shift-month strong {
+  color: var(--yiy-mint);
+}
 
 .yiy-root .yiy-map {
-  margin-top: 1.25rem;
-  border-radius: 1.25rem;
-  border: 1px solid var(--yiy-line);
-  background: linear-gradient(180deg, #f8fafd, #eef3f9);
-  padding: 0.75rem;
+  width: 100%;
 }
 
 .yiy-root .yiy-map-svg {
-  display: block;
   width: 100%;
   height: auto;
+  max-height: 100%;
+  display: block;
 }
 
 .yiy-root .yiy-map-fallback {
   margin: 0;
-  padding: 2rem 1rem;
-  text-align: center;
-  color: var(--yiy-storm);
-  font-size: 0.9375rem;
-}
-
-.yiy-root .yiy-map-svg[hidden] {
-  display: none;
-}
-
-.yiy-root .yiy-states-behind path {
-  fill: #c4d6ea;
-  stroke: #5d7898;
-  stroke-width: 0.8;
-  stroke-linejoin: round;
-  transition: fill 400ms ease;
+  font-size: 0.9rem;
 }
 
 .yiy-root .yiy-states-ahead path {
-  fill: #f6f7f9;
-  stroke: #cfd6e0;
+  fill: #2a2722;
+  stroke: #4b463c;
   stroke-width: 0.8;
-  stroke-linejoin: round;
 }
 
-.yiy-root .yiy-front {
-  stroke: var(--yiy-ink);
-  stroke-width: 3.5;
-  stroke-linecap: round;
+.yiy-root .yiy-states-behind path {
+  fill: var(--yiy-state);
+  stroke: var(--yiy-state-line);
+  stroke-width: 0.8;
 }
 
 .yiy-root .yiy-front-shadow {
-  stroke: rgb(15 27 45 / 0.12);
-  stroke-width: 26;
-  stroke-linecap: round;
+  stroke: rgba(0, 0, 0, 0.5);
+  stroke-width: 10;
+}
+
+.yiy-root .yiy-front {
+  stroke: var(--yiy-mint);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
 }
 
 .yiy-root .yiy-trail {
   fill: none;
-  stroke: var(--yiy-ink);
-  stroke-width: 2.5;
-  stroke-dasharray: 2 6;
-  stroke-linecap: round;
+  stroke: var(--yiy-mint);
+  stroke-width: 3;
   stroke-linejoin: round;
 }
 
-.yiy-root .yiy-dot {
-  fill: var(--yiy-cloud);
-  stroke: var(--yiy-ink);
-  stroke-width: 2.5;
-}
-
-.yiy-root .yiy-dot-current {
-  fill: var(--yiy-ink);
-  stroke: var(--yiy-cloud);
-  stroke-width: 3;
+.yiy-root .yiy-elastic {
+  stroke: var(--yiy-paper);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
 }
 
 .yiy-root .yiy-anchor circle {
   fill: none;
-  stroke: var(--yiy-storm);
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
-}
-
-.yiy-anchor text,
-.yiy-root .yiy-current-label {
-  font-size: 15px;
-  font-weight: 700;
-  fill: var(--yiy-ink);
-  paint-order: stroke;
   stroke: var(--yiy-paper);
-  stroke-width: 4px;
+  stroke-width: 2.5;
 }
 
-.yiy-root .yiy-elastic {
-  stroke: var(--yiy-storm);
-  stroke-width: 2;
-  stroke-dasharray: 6 6;
+.yiy-root .yiy-dot {
+  fill: var(--yiy-ink);
+  stroke: var(--yiy-mint);
+  stroke-width: 2.5;
 }
 
-.yiy-root .yiy-sweep {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
+.yiy-root .yiy-dot-current {
+  fill: var(--yiy-mint);
+  stroke: var(--yiy-cobalt);
+  stroke-width: 3;
 }
 
-.yiy-root .yiy-sweep-label {
-  font-size: 0.9375rem;
-  color: var(--yiy-ink-soft);
+.yiy-root .yiy-anchor-label,
+.yiy-root .yiy-current-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #f3efe4;
 }
 
 .yiy-root .yiy-sweep input[type='range'] {
   width: 100%;
-  accent-color: var(--yiy-ink);
-  min-height: 2rem;
+  accent-color: var(--yiy-mint);
+  min-height: 2.5rem;
 }
 
-/* ---- Guess and mix ---- */
+/* ---------- Season: mint field ---------- */
+
+.yiy-root .yiy-scene-season {
+  background: var(--yiy-mint);
+  color: var(--yiy-ink);
+  justify-content: center;
+}
+
+.yiy-root .yiy-season-value {
+  font-size: clamp(5.5rem, 22vh, 12rem);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.yiy-root .yiy-season-value .yiy-plated::before {
+  color: var(--yiy-cobalt);
+}
+
+.yiy-root .yiy-season-value .yiy-plated-ink {
+  color: var(--yiy-ink);
+}
+
+.yiy-root .yiy-season-of {
+  font-size: 0.32em;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+.yiy-root .yiy-meter {
+  position: relative;
+  height: clamp(2rem, 7vh, 3.5rem);
+  border: 3px solid var(--yiy-ink);
+  background: transparent;
+  max-width: 560px;
+}
+
+.yiy-root .yiy-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--yiy-ink);
+  transition: width 1s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+/* ---------- Hazard: paper field, three plate buttons ---------- */
+
+.yiy-root .yiy-scene-hazard {
+  background: var(--yiy-paper);
+}
 
 .yiy-root .yiy-prompt {
-  font-size: clamp(1.25rem, 2.4vw, 1.625rem);
-  font-weight: 700;
-  line-height: 1.3;
   margin: 0;
+  font-size: clamp(1.4rem, 4vh, 2.3rem);
+  font-weight: 800;
+  line-height: 1.15;
+  max-width: 22ch;
 }
 
 .yiy-root .yiy-guess {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.5vw, 1rem);
 }
 
-.yiy-root .yiy-chip {
+.yiy-root .yiy-guess-btn {
   font: inherit;
-  font-size: 1rem;
-  font-weight: 700;
-  min-height: 2.75rem;
-  padding: 0.5rem 1.25rem;
-  border-radius: 999px;
-  border: 2px solid var(--yiy-ink);
-  background: var(--yiy-cloud);
+  font-size: clamp(1rem, 2.6vh, 1.4rem);
+  font-weight: 900;
+  min-height: clamp(3.5rem, 12vh, 6.5rem);
+  padding: 0.6rem;
+  border: 3px solid var(--yiy-ink);
+  background: var(--yiy-paper);
   color: var(--yiy-ink);
   cursor: pointer;
+  white-space: nowrap;
+  position: relative;
 }
 
-.yiy-root .yiy-chip.is-picked {
+.yiy-root .yiy-guess-btn.is-picked {
+  box-shadow: 6px 6px 0 var(--yiy-mint);
+  transform: translate(-3px, -3px);
+}
+
+.yiy-root .yiy-guess-hail {
+  background: var(--yiy-cobalt);
+  border-color: var(--yiy-cobalt);
+  color: var(--yiy-paper);
+}
+
+.yiy-root .yiy-guess-wind {
+  background: var(--yiy-mint);
+  border-color: var(--yiy-mint-deep);
+  color: var(--yiy-ink);
+}
+
+.yiy-root .yiy-guess-tornado {
   background: var(--yiy-ink);
-  color: var(--yiy-cloud);
+  border-color: var(--yiy-ink);
+  color: var(--yiy-paper);
 }
 
 .yiy-root .yiy-mix {
-  margin-top: 1.5rem;
-  display: grid;
-  gap: 0.75rem;
-  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 560px;
 }
 
 .yiy-root .yiy-mix-row {
   display: grid;
   grid-template-columns: 5.5rem 1fr 3.5rem;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.yiy-root .yiy-mix-label {
-  font-weight: 700;
+  gap: 0.6rem;
   font-size: 1rem;
+  font-weight: 700;
 }
 
 .yiy-root .yiy-mix-track {
-  height: 1.25rem;
-  border-radius: 999px;
-  background: var(--yiy-ahead);
-  overflow: hidden;
-  border: 1px solid var(--yiy-line);
+  height: 1.4rem;
+  background: rgba(22, 20, 15, 0.08);
+  position: relative;
 }
 
 .yiy-root .yiy-mix-fill {
-  display: block;
-  height: 100%;
-  transition: width 900ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: absolute;
+  inset: 0 auto 0 0;
+  transition: width 0.9s cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 
 .yiy-root .yiy-mix-hail {
-  background: var(--yiy-hail);
+  background: var(--yiy-cobalt);
 }
 
 .yiy-root .yiy-mix-wind {
-  background: var(--yiy-wind);
+  background: var(--yiy-mint-deep);
 }
 
 .yiy-root .yiy-mix-tornado {
-  background: var(--yiy-tornado);
+  background: var(--yiy-ink);
 }
 
 .yiy-root .yiy-mix-value {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Grades ---- */
+/* ---------- Verification: ink field, mint grade ---------- */
+
+.yiy-root .yiy-scene-graded {
+  background: var(--yiy-cobalt-deep);
+  color: var(--yiy-paper);
+  justify-content: center;
+}
+
+.yiy-root .yiy-scene-graded .yiy-kicker,
+.yiy-root .yiy-scene-graded .yiy-note {
+  color: var(--yiy-paper);
+}
+
+.yiy-root .yiy-graded-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: clamp(1rem, 4vw, 3rem);
+}
+
+.yiy-root .yiy-scene-graded .yiy-big-value {
+  font-size: clamp(5rem, 20vh, 11rem);
+}
 
 .yiy-root .yiy-grade-chip {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 1.25rem 1.75rem;
-  border-radius: 1.25rem;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1.1rem 0.6rem 0.6rem;
   background: var(--yiy-ink);
-  color: var(--yiy-cloud);
-  min-width: 10rem;
+  color: var(--yiy-paper);
 }
 
 .yiy-root .yiy-grade-letter {
-  font-size: clamp(3.5rem, 9vw, 5rem);
-  font-weight: 800;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  min-width: clamp(4rem, 12vh, 6.5rem);
+  height: clamp(4rem, 12vh, 6.5rem);
+  background: var(--yiy-mint);
+  color: var(--yiy-ink);
+  font-size: clamp(2.5rem, 7vh, 4rem);
+  font-weight: 900;
 }
 
 .yiy-root .yiy-grade-meta {
-  font-size: 0.9375rem;
-  margin-top: 0.5rem;
-  opacity: 0.9;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-/* ---- Title ---- */
+/* ---------- Title: paper field, cobalt name over a mint plate ---------- */
+
+.yiy-root .yiy-scene-title {
+  background: var(--yiy-paper);
+}
 
 .yiy-root .yiy-title-card {
-  margin-top: 0.5rem;
-  padding: clamp(1.5rem, 4vw, 2.5rem);
-  border-radius: 1.5rem;
-  background: linear-gradient(135deg, #0f1b2d, #22344e);
-  color: var(--yiy-cloud);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
 }
 
 .yiy-root .yiy-title-name {
   margin: 0;
-  font-size: clamp(2.5rem, 8vw, 5rem);
-  font-weight: 850;
-  line-height: 1.05;
-  color: var(--yiy-cloud);
+  font-size: clamp(3rem, 11vh, 6.5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  color: var(--yiy-cobalt);
+}
+
+.yiy-root .yiy-plated-title::before {
+  color: var(--yiy-mint);
+  left: 0.04em;
+  top: 0.05em;
+}
+
+.yiy-root .yiy-plated-title .yiy-plated-ink {
+  color: var(--yiy-cobalt);
 }
 
 .yiy-root .yiy-title-tag {
-  margin: 0.75rem 0 0;
-  font-size: 1.125rem;
-  color: #cbd6e6;
+  margin: 0;
+  font-size: clamp(1rem, 2.6vh, 1.4rem);
+  font-weight: 600;
 }
 
 .yiy-root .yiy-rules {
-  margin-top: 1.5rem;
+  border-top: 3px solid var(--yiy-ink);
+  padding-top: 0.8rem;
+  max-width: 60ch;
 }
 
 .yiy-root .yiy-rules-heading {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
-  font-weight: 700;
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .yiy-root .yiy-rules ol {
   margin: 0;
-  padding-left: 1.25rem;
-  font-size: 1rem;
-  line-height: 1.55;
+  padding-left: 1.2rem;
+  font-size: clamp(0.9rem, 2vh, 1rem);
+  line-height: 1.5;
 }
 
-/* ---- Share previews ---- */
+/* ---------- Share: paper field, both cards at their real ratio ---------- */
 
-.yiy-root .yiy-previews {
+.yiy-root .yiy-scene-share {
+  background: var(--yiy-paper);
+}
+
+.yiy-root .yiy-share-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+  gap: clamp(1rem, 3vw, 2.5rem);
+}
+
+.yiy-root .yiy-share-previews {
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-  align-items: flex-start;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  justify-content: center;
 }
 
 .yiy-root .yiy-preview {
   position: relative;
-  width: calc(1080px * var(--card-scale, 0.22));
-  flex: 0 0 auto;
-  overflow: hidden;
-  border-radius: 1rem;
-  box-shadow: 0 16px 36px -18px rgb(15 27 45 / 0.5);
-}
-
-.yiy-root .yiy-preview-story {
-  height: calc(1920px * var(--card-scale, 0.22));
+  flex: 0 1 auto;
+  min-height: 0;
+  height: 100%;
+  aspect-ratio: 9 / 16;
+  max-width: 100%;
 }
 
 .yiy-root .yiy-preview-post {
-  height: calc(1350px * var(--card-scale, 0.22));
+  aspect-ratio: 4 / 5;
 }
 
 .yiy-root .yiy-preview-inner {
-  width: 1080px;
-  transform: scale(var(--card-scale, 0.22));
-  transform-origin: top left;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 18px 40px -22px rgba(22, 20, 15, 0.6);
+  width: 100%;
+  height: 100%;
+}
+
+.yiy-root .yiy-preview-inner > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.yiy-root .yiy-share-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 0;
 }
 
 .yiy-root .yiy-export-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  flex-direction: column;
+  gap: 0.6rem;
 }
 
-/* Export copies sit off-screen at full size; html2canvas reads them directly. */
 .yiy-root .yiy-export-stage {
   position: fixed;
   left: -20000px;
   top: 0;
-  width: 1080px;
   pointer-events: none;
 }
 
-/* ---- Share card (1080 px design size; never scaled inside the export) ---- */
+/* ---------- Deck nav ---------- */
 
-.yiy-root .yiy-card {
+.yiy-root .yiy-deck-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem clamp(0.75rem, 2.5vw, 2rem);
+  border-top: 1px solid var(--yiy-line);
+}
+
+.yiy-root .yiy-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.yiy-root .yiy-dots button {
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   position: relative;
-  overflow: hidden;
-  background: #0b1626;
-  color: #f8fafc;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+}
+
+.yiy-root .yiy-dots button::before {
+  content: '';
+  position: absolute;
+  inset: 0.45rem;
+  background: rgba(22, 20, 15, 0.25);
+}
+
+.yiy-root .yiy-dots button[aria-current='step']::before {
+  background: var(--yiy-cobalt);
+}
+
+.yiy-root .yiy-deck-end {
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- The cloud mark, from the app's top bar ---------- */
+
+.yiy-brandmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  border: 2px solid var(--yiy-ink);
+  background: var(--yiy-ink);
+  color: var(--yiy-paper);
+}
+
+.yiy-brandmark-icon {
+  width: 52%;
+  height: 52%;
+}
+
+/* ---------- Share cards (rendered at 1080 wide, exported unscaled) ---------- */
+
+.yiy-card {
+  position: relative;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  padding: 96px 88px;
+  padding: 92px 88px 76px;
+  background: #eee9dc;
+  color: #16140f;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Oxygen, Ubuntu, sans-serif;
+  overflow: hidden;
 }
 
-.yiy-root .yiy-card-post {
-  padding: 72px 80px;
+.yiy-card .yiy-brandmark {
+  border-radius: 22px;
+  border-width: 3px;
 }
 
-.yiy-root .yiy-card-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 85% 12%, rgb(56 189 248 / 0.22), transparent 45%),
-    radial-gradient(circle at 10% 92%, rgb(109 91 208 / 0.28), transparent 50%),
-    linear-gradient(180deg, #0b1626 0%, #14253d 100%);
-  pointer-events: none;
-}
-
-.yiy-root .yiy-card > * {
-  position: relative;
-}
-
-.yiy-root .yiy-card-brand {
+.yiy-card-brand {
   display: flex;
   align-items: center;
   gap: 28px;
 }
 
-.yiy-root .yiy-card-divider {
-  width: 4px;
-  height: 84px;
-  background: #e2e8f0;
-  border-radius: 2px;
-}
-
-.yiy-root .yiy-card-wordmark {
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #cbd6e6;
-  text-transform: uppercase;
-  line-height: 1.2;
-}
-
-.yiy-root .yiy-card-kicker {
-  margin: 72px 0 0;
+.yiy-card-wordmark {
   font-size: 40px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+}
+
+.yiy-card-kicker {
+  margin: 84px 0 26px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #7dd3fc;
+  color: #2b3fd6;
 }
 
-.yiy-root .yiy-card-post .yiy-card-kicker {
-  margin-top: 64px;
+.yiy-card-shift {
+  width: 100%;
 }
 
-.yiy-root .yiy-card-shift {
-  margin: 12px 0 0;
-  font-size: 290px;
+.yiy-card-shift .yiy-shiftword {
+  width: 100%;
+  height: auto;
+}
+
+.yiy-card-mapwrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 56px 0 40px;
+}
+
+.yiy-card-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.yiy-card-state {
+  fill: #e0d9c6;
+  stroke: #9d9584;
+  stroke-width: 1.4;
+}
+
+.yiy-card-trail {
+  fill: none;
+  stroke: #2f8f68;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.yiy-card-start {
+  fill: none;
+  stroke: #2b3fd6;
+  stroke-width: 5;
+}
+
+.yiy-card-dot {
+  fill: #16140f;
+  stroke: #7fd1ae;
+  stroke-width: 3;
+}
+
+.yiy-card-end {
+  fill: #7fd1ae;
+  stroke: #2b3fd6;
+  stroke-width: 5;
+}
+
+.yiy-card-maplabel {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.yiy-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yiy-card-title-name {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  font-size: 132px;
   font-weight: 900;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  color: #2b3fd6;
 }
 
-.yiy-root .yiy-card-post .yiy-card-shift {
-  font-size: 250px;
+.yiy-card-title-name::before {
+  content: attr(data-text);
+  position: absolute;
+  left: 9px;
+  top: 10px;
+  z-index: -1;
+  color: #7fd1ae;
 }
 
-.yiy-root .yiy-card-title {
-  margin-top: 28px;
+.yiy-card-title-tag {
+  font-size: 38px;
+  font-weight: 600;
+  color: #4a463c;
+}
+
+.yiy-card-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 6px solid #16140f;
+}
+
+.yiy-card-stat {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.yiy-root .yiy-card-title-name {
-  font-size: 96px;
-  font-weight: 850;
-  line-height: 1.05;
-}
-
-.yiy-root .yiy-card-post .yiy-card-title-name {
-  font-size: 80px;
-}
-
-.yiy-root .yiy-card-title-tag {
-  font-size: 40px;
-  color: #cbd6e6;
-}
-
-.yiy-root .yiy-card-stats {
-  margin-top: 40px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 36px 48px;
-}
-
-.yiy-root .yiy-card-stat {
-  display: flex;
-  flex-direction: column;
-  border-top: 2px solid rgb(203 214 230 / 0.35);
-  padding-top: 18px;
-}
-
-.yiy-root .yiy-card-stat-value {
-  font-size: 84px;
-  font-weight: 800;
+.yiy-card-stat-value {
+  font-size: 92px;
+  font-weight: 900;
   line-height: 1;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
-.yiy-root .yiy-card-stat-label {
-  margin-top: 12px;
-  font-size: 32px;
-  color: #cbd6e6;
+.yiy-card-stat-label {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4a463c;
 }
 
-.yiy-root .yiy-card-hazards {
-  margin-top: 36px;
+.yiy-card-hazards {
   display: flex;
-  gap: 8px;
-  height: 84px;
+  gap: 6px;
+  margin-top: 44px;
 }
 
-.yiy-root .yiy-card-hazard {
+.yiy-card-hazard {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  gap: 12px;
   min-width: 0;
 }
 
-.yiy-root .yiy-card-hazard-bar {
+.yiy-card-hazard-bar {
   display: block;
-  height: 36px;
-  border-radius: 10px;
+  height: 46px;
 }
 
-.yiy-root .yiy-card-hazard-label {
-  margin-top: 10px;
-  font-size: 30px;
-  font-weight: 700;
+.yiy-card-hazard-label {
+  font-size: 28px;
+  font-weight: 800;
   white-space: nowrap;
 }
 
-.yiy-root .yiy-card-months {
-  margin-top: 36px;
-  height: 150px;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  gap: 12px;
-  align-items: end;
+.yiy-card-months {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 48px;
+  height: 230px;
+  border-bottom: 5px solid #16140f;
 }
 
-.yiy-root .yiy-card-month {
-  height: 100%;
+.yiy-card-month {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
 }
 
-.yiy-root .yiy-card-month-bar {
+.yiy-card-month-count {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.yiy-card-month-bar {
   display: block;
   width: 100%;
-  background: #e2e8f0;
-  border-radius: 8px 8px 0 0;
-  min-height: 6px;
+  background: #2b3fd6;
 }
 
-.yiy-root .yiy-card-month-label {
-  margin-top: 10px;
+.yiy-card-month.is-placeholder .yiy-card-month-bar {
+  background: #7fd1ae;
+}
+
+.yiy-card-month-label {
+  padding: 8px 0 0;
   font-size: 26px;
-  color: #94a3b8;
+  font-weight: 800;
 }
 
-.yiy-root .yiy-card-trail {
-  margin-top: 28px;
-  align-self: center;
-  overflow: visible;
-}
-
-.yiy-root .yiy-card-trail polyline {
-  fill: none;
-  stroke: #7dd3fc;
-  stroke-width: 5;
-  stroke-dasharray: 4 14;
-  stroke-linecap: round;
-}
-
-.yiy-root .yiy-card-trail circle {
-  fill: #f8fafc;
-}
-
-.yiy-root .yiy-card-best {
-  margin: 28px 0 0;
-  font-size: 36px;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.yiy-root .yiy-card-note {
-  margin: 20px 0 0;
-  font-size: 30px;
-  color: #cbd6e6;
-}
-
-.yiy-root .yiy-card-footer {
-  margin-top: auto;
-  padding-top: 28px;
-  font-size: 40px;
-  font-weight: 700;
-  color: #f8fafc;
-  letter-spacing: 0.02em;
-}
-
-/* ---- Deck navigation ---- */
-
-.yiy-root .yiy-deck-nav {
-  max-width: 72rem;
-  margin: 1.25rem auto 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-
-.yiy-root .yiy-dots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-}
-
-.yiy-root .yiy-dots button {
-  width: 0.875rem;
-  height: 0.875rem;
-  min-width: 0.875rem;
-  padding: 0;
-  border-radius: 999px;
-  border: 1.5px solid var(--yiy-ink);
-  background: transparent;
-  cursor: pointer;
-}
-
-.yiy-root .yiy-dots button[aria-current='step'] {
-  background: var(--yiy-ink);
-}
-
-.yiy-root .yiy-deck-end {
-  font-weight: 700;
-  color: var(--yiy-storm);
-}
-
-/* ---- Small screens (390 px) ---- */
-
-@media (max-width: 640px) {
-  .yiy-root .yiy-scene {
-    border-radius: 1.25rem;
-  }
-
-  .yiy-root .yiy-bar-month {
-    font-size: 0.6875rem;
-  }
-
-  .yiy-root .yiy-band-label {
-    font-size: 0.6875rem;
-    top: -1.5rem;
-  }
-
-  .yiy-root .yiy-mix-row {
-    grid-template-columns: 4.25rem 1fr 3rem;
-  }
-
-  .yiy-root .yiy-previews {
-    gap: 1rem;
-  }
-}
-
-/* ---- Reduced motion: keep the information, drop the movement ---- */
-
-@media (prefers-reduced-motion: reduce) {
-  .yiy-root *,
-  .yiy-root *::before,
-  .yiy-root *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* Buttons: the app's dark-mode rules out-rank class selectors, so the feature sets its colours with !important. */
-.yiy-root button.yiy-button { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
-.yiy-root button.yiy-button-quiet { background-color: var(--yiy-cloud) !important; color: var(--yiy-ink) !important; }
-.yiy-root .yiy-seg button { background-color: transparent !important; color: var(--yiy-ink-soft) !important; }
-.yiy-root .yiy-seg button[aria-pressed='true'] { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
-.yiy-root button.yiy-chip { background-color: var(--yiy-cloud) !important; color: var(--yiy-ink) !important; }
-.yiy-root button.yiy-chip.is-picked { background-color: var(--yiy-ink) !important; color: var(--yiy-cloud) !important; }
-.yiy-root .yiy-dots button { background-color: transparent !important; }
-.yiy-root .yiy-dots button[aria-current='step'] { background-color: var(--yiy-ink) !important; }
-
-.yiy-root .yiy-brand-lockup {
-  width: auto;
-}
-
-.yiy-root .yiy-card-lockup {
-  width: auto;
-  flex: 0 0 auto;
-}
-
-.yiy-root .yiy-card-story .yiy-card-trail {
-  height: 300px;
-  width: auto;
-}
-
-.yiy-root .yiy-card-post .yiy-card-trail {
-  height: 190px;
-  width: auto;
-}
-
-/* Card fit: the story and post designs must end inside their frames, footer included. */
-.yiy-root .yiy-card-story {
-  padding: 80px 88px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-kicker {
-  margin-top: 56px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-shift {
-  font-size: 250px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-title {
-  margin-top: 36px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-title-name {
-  font-size: 80px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-stats {
-  margin-top: 32px;
-  gap: 20px 48px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-stat {
-  padding-top: 12px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-stat-value {
-  font-size: 72px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-hazards {
-  margin-top: 28px;
-  height: 80px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-months {
-  margin-top: 28px;
-  height: 110px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-trail {
-  margin-top: 24px;
-  height: 200px;
-}
-
-.yiy-root .yiy-card-story .yiy-card-best {
-  margin-top: 24px;
+.yiy-card-best {
+  margin: 36px 0 0;
   font-size: 32px;
+  font-weight: 700;
 }
 
-.yiy-root .yiy-card-story .yiy-card-footer {
-  padding-top: 24px;
-  font-size: 36px;
+.yiy-card-note {
+  margin: 14px 0 0;
+  font-size: 26px;
+  color: #4a463c;
 }
 
-.yiy-root .yiy-card-post {
-  padding: 64px 80px;
+.yiy-card-footer {
+  margin-top: auto;
+  padding-top: 36px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 40px;
+  font-weight: 900;
+  color: #2b3fd6;
 }
 
-.yiy-root .yiy-card-post .yiy-card-kicker {
-  margin-top: 40px;
+.yiy-card-post {
+  padding: 64px 76px 56px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-shift {
-  font-size: 200px;
-  margin-top: 6px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-title {
-  margin-top: 24px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-title-name {
-  font-size: 64px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-title-tag {
-  font-size: 34px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-stats {
-  margin-top: 24px;
-  gap: 16px 48px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-stat {
-  padding-top: 10px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-stat-value {
-  font-size: 60px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-stat-label {
+.yiy-card-post .yiy-card-kicker {
+  margin: 44px 0 18px;
   font-size: 28px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-hazards {
-  margin-top: 24px;
-  height: 70px;
+.yiy-card-post .yiy-card-mapwrap {
+  margin: 30px 0 26px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-hazard-label {
-  font-size: 26px;
+.yiy-card-post .yiy-card-title-name {
+  font-size: 104px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-months {
-  margin-top: 24px;
-  height: 80px;
+.yiy-card-post .yiy-card-stat-value {
+  font-size: 72px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-trail {
-  display: none;
-}
-
-.yiy-root .yiy-card-post .yiy-card-best {
-  margin-top: 20px;
-  font-size: 30px;
-}
-
-.yiy-root .yiy-card-post .yiy-card-footer {
+.yiy-card-post .yiy-card-stats {
+  margin-top: 28px;
   padding-top: 20px;
-  font-size: 34px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-months {
-  height: 110px;
+.yiy-card-post .yiy-card-months {
+  height: 150px;
+  margin-top: 30px;
 }
 
-.yiy-root .yiy-card-post .yiy-card-title {
-  margin-top: 36px;
+.yiy-card-post .yiy-card-hazards {
+  margin-top: 30px;
+}
+
+.yiy-card-post .yiy-card-footer {
+  padding-top: 24px;
+}
+
+/* ---------- Phone and small screens ---------- */
+
+@media (max-width: 760px) {
+  .yiy-root .yiy-topbar {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .yiy-root .yiy-brand-sub {
+    display: none;
+  }
+
+  .yiy-root .yiy-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .yiy-root .yiy-seg button {
+    padding: 0.35rem 0.55rem;
+  }
+
+  .yiy-root .yiy-scene {
+    padding: 1rem 1.1rem;
+    gap: 0.75rem;
+  }
+
+  .yiy-root .yiy-scene-cover {
+    padding-top: 1.5rem;
+  }
+
+  .yiy-root .yiy-shift-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .yiy-root .yiy-shift-map {
+    align-items: center;
+  }
+
+  .yiy-root .yiy-big-second {
+    padding-left: 2rem;
+  }
+
+  .yiy-root .yiy-share-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .yiy-root .yiy-share-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .yiy-root .yiy-share-side .yiy-lede-soft,
+  .yiy-root .yiy-share-side .yiy-note {
+    flex: 1 1 100%;
+    text-align: center;
+    margin: 0;
+  }
+
+  .yiy-root .yiy-export-row {
+    flex-direction: row;
+    width: 100%;
+  }
+
+  .yiy-root .yiy-export-row .yiy-button {
+    flex: 1 1 0;
+    font-size: 0.8rem;
+    padding: 0.5rem 0.5rem;
+  }
+
+  .yiy-root .yiy-deck-nav {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      'dots dots'
+      'back next';
+    gap: 0.5rem;
+  }
+
+  .yiy-root .yiy-deck-nav .yiy-dots {
+    grid-area: dots;
+  }
+
+  .yiy-root .yiy-deck-nav > .yiy-button-quiet {
+    grid-area: back;
+    justify-self: start;
+  }
+
+  .yiy-root .yiy-deck-nav > .yiy-button,
+  .yiy-root .yiy-deck-nav > .yiy-deck-end {
+    grid-area: next;
+    justify-self: end;
+  }
+
+  .yiy-root .yiy-guess-btn {
+    font-size: 0.95rem;
+  }
+
+  .yiy-root .yiy-mix-row {
+    grid-template-columns: 4.5rem 1fr 3rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .yiy-root .yiy-controls .yiy-button-quiet,
+  .yiy-root .yiy-controls .yiy-button {
+    font-size: 0.8rem;
+    padding: 0.4rem 0.7rem;
+  }
+}
+
+/* ---------- Reduced motion: the same information, at rest ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .yiy-root .yiy-scene,
+  .yiy-root .yiy-landed,
+  .yiy-root .yiy-bar,
+  .yiy-root .yiy-meter-fill,
+  .yiy-root .yiy-mix-fill,
+  .yiy-root .yiy-shift-left,
+  .yiy-root .yiy-shift-right,
+  .yiy-root .yiy-shift-plate-b {
+    animation: none;
+    transition: none;
+  }
 }

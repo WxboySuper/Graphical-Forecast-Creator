@@ -9,6 +9,7 @@ import { COPY, isVoice, type Voice } from './copy';
 import { SAMPLE_YEARS, type SampleYearKey } from './yearData';
 import { sceneAvailability, type SceneId } from './yearStats';
 import { usePrefersReducedMotion } from './useMotion';
+import BrandMark from './BrandMark';
 import {
   CoverScene,
   GradedScene,
@@ -186,8 +187,11 @@ const YearInForecastingExperience = () => {
     <div className={`yiy-root${review ? ' is-review' : ''}`} data-voice={voice} data-sample={dataKey}>
       <header className="yiy-topbar">
         <div className="yiy-brand">
-          <img src="/brand/brand-lockup.png" alt="" className="yiy-brand-lockup" style={{ height: 26, width: 'auto' }} />
-          <span>Year in Forecasting</span>
+          <BrandMark size="32px" tone="dark" />
+          <span className="yiy-brand-text">
+            <span className="yiy-brand-name">Graphical Forecast Creator</span>
+            <span className="yiy-brand-sub">Year in Forecasting</span>
+          </span>
         </div>
         <div className="yiy-controls">
           <div className="yiy-seg" role="group" aria-label={copy.voiceLabel}>
