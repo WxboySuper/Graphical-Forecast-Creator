@@ -1,0 +1,31 @@
+src/features/yearInForecasting/SceneContent.tsx
+  s_225960b773fef8::t_27e36aa3937f08 38,41,48,54,65,76,85,97,106,115-117,119-120,122,131,146,151,156,163,171,181,186,191,196,206,220,231,246,254,267
+  s_225960b773fef8::t_13bcd898959f9b 29
+  s_225960b773fef8::t_ba1304fa68613b 15
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_225960b773fef8::t_c0c5cca5afe07d 1,4,43,45-46,49,69,78-87,89-90,92-93,95-103,105-119,121-123,125,127-137
+  s_225960b773fef8::t_53cf22fa9d4e38 215,220,243
+  s_225960b773fef8::t_029f022f05d762 36,185,187,199
+  s_225960b773fef8::t_be0f25cd9a77c5 284-289
+  s_225960b773fef8::t_acdf41dc6e78b2 292-293
+  s_225960b773fef8::t_519d0fd2772e80 141-184,186,188-198,200-214
+  s_225960b773fef8::t_a242cd40234633 295-296
+src/features/yearInForecasting/fixtures.ts
+  s_225960b773fef8::t_7efae781fe5da4 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "21282bbdea11f26294251fa643162a14833de68f",
+  "prompts": {},
+  "sessions": {
+    "s_225960b773fef8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a276b0-d202-7b80-bcc1-51d701300cf7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
