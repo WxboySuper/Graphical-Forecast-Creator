@@ -41,7 +41,7 @@
 }
 
 .yif-root button {
-  font: inherit;
+  font-family: inherit;
   color: inherit;
 }
 
@@ -363,20 +363,7 @@
   font-size: clamp(1rem, 1.8vw, 1.2rem);
 }
 
-.yif-vertical-label {
-  position: absolute;
-  right: 1.1rem;
-  top: 50%;
-  transform: translateY(-50%) rotate(90deg);
-  transform-origin: center;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(233, 223, 198, 0.5);
-  white-space: nowrap;
-}
+
 
 /* Volume */
 
@@ -568,17 +555,14 @@
 }
 
 .yif-guess-led {
-  position: absolute;
-  left: 0.6rem;
-  bottom: -0.55rem;
+  grid-column: 1 / -1;
+  margin-top: -0.35rem;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--yif-rust);
-  background: var(--yif-paper-2);
-  padding: 0 0.4rem;
 }
 
 .yif-feedback {
@@ -1135,10 +1119,6 @@
   .yif-title-scene,
   .yif-card-scene {
     padding: 1.15rem 1rem;
-  }
-
-  .yif-vertical-label {
-    display: none;
   }
 
   .yif-volume-grid {

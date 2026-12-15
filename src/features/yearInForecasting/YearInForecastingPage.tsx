@@ -343,9 +343,6 @@ export const YearInForecastingPage: React.FC = () => {
                 </button>
               </div>
             </div>
-            <span className="yif-vertical-label" aria-hidden="true">
-              Two layers · one year
-            </span>
           </div>
         );
       case 'volume':

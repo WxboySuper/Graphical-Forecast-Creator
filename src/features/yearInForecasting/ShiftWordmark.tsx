@@ -26,9 +26,9 @@ export const SHIFT_WORD = 'SHIFT';
 
 /** Horizontal band row ranges and how far each band slips at rest, in grid units. */
 const BANDS: Array<{ rows: [number, number]; slip: number; enterSlip: number }> = [
-  { rows: [0, 1], slip: -4, enterSlip: -20 },
-  { rows: [2, 4], slip: 6, enterSlip: 26 },
-  { rows: [5, 6], slip: -3, enterSlip: -16 },
+  { rows: [0, 1], slip: -1.6, enterSlip: -8 },
+  { rows: [2, 4], slip: 2.6, enterSlip: 11 },
+  { rows: [5, 6], slip: -1.2, enterSlip: -6 },
 ];
 
 const CELL = 10;
@@ -97,7 +97,7 @@ export const ShiftWordmark: React.FC<ShiftWordmarkProps> = ({ ink, ghost, settle
 
   return (
     <svg className={className} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} focusable="false">
-      {renderLayer(ghost, 13, 9, 'ghost')}
+      {renderLayer(ghost, 5, 4, 'ghost')}
       {renderLayer(ink, 0, 0, 'ink')}
     </svg>
   );
@@ -135,7 +135,7 @@ export const drawShiftWordmark = (
       }
     }
   };
-  drawLayer(options.ghost, 13, 9);
+  drawLayer(options.ghost, 5, 4);
   drawLayer(options.ink, 0, 0);
   return size.height * scale;
 };
