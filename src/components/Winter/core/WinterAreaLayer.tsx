@@ -113,9 +113,11 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
   }, [map, source]);
 
   useEffect(() => {
-    source.clear(true);
-    if (!activeWindowId) return;
-    const features: Array<Feature<Geometry>> = [];
+    if (!activeWindowId) {
+      source.clear(true);
+      return;
+    }
+    const desiredIds = new Set<string>();
     // Bottom layers draw first so top layers sit above them, matching the layer list.
     const orderedLayers = [...doc.layers].reverse();
     for (const layer of orderedLayers) {
@@ -129,16 +131,23 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
           geometry = null;
         }
         if (!geometry) continue;
+        desiredIds.add(area.id);
         const category = findCategory(layer, area.categoryId);
-        const feature = new Feature({ geometry });
-        feature.setId(area.id);
+        const existing = source.getFeatureById(area.id) as Feature<Geometry> | undefined;
+        const feature = existing ?? new Feature({ geometry });
+        if (!existing) {
+          feature.setId(area.id);
+          source.addFeature(feature);
+        }
+        feature.setGeometry(geometry);
         feature.set('layerId', layer.id);
         feature.set('color', normalizeHex(category?.color, '#94a3b8'));
         feature.set('label', category ? category.label : layer.name);
-        features.push(feature);
       }
     }
-    source.addFeatures(features);
+    for (const feature of source.getFeatures()) {
+      if (!desiredIds.has(String(feature.getId()))) source.removeFeature(feature);
+    }
   }, [activeWindowId, doc.areas, doc.layers, source]);
 
   // Clicking picks the topmost winter area, or clears selection on empty map.
@@ -203,7 +212,7 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
       map.removeInteraction(modify);
       map.removeInteraction(snap);
     };
-  }, [doc.areas, doc.layers, map, selectedAreaId, source, tool]);
+  }, [map, selectedAreaId, source, tool]);
 
   return null;
 };

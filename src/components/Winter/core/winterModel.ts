@@ -449,14 +449,7 @@ const sanitizeDiscussionNode = (node: Node): void => {
 export const sanitizeDiscussionHtml = (html: unknown): string => {
   const raw = String(html ?? '');
   if (!raw) return '';
-  if (typeof DOMParser === 'undefined') {
-    return raw
-      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
+  if (typeof DOMParser === 'undefined') return '';
   try {
     const doc = new DOMParser().parseFromString(`<div id="winter-discussion-root">${raw}</div>`, 'text/html');
     const root = doc.body.firstElementChild;

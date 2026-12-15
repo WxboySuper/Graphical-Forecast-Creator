@@ -70,8 +70,11 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
   const targetRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OLMap | null>(null);
   const onMapReadyRef = useRef(onMapReady);
-  onMapReadyRef.current = onMapReady;
   const [readyMap, setReadyMap] = useState<OLMap | null>(null);
+
+  useEffect(() => {
+    onMapReadyRef.current = onMapReady;
+  }, [onMapReady]);
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
@@ -85,10 +88,18 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
     setReadyMap(map);
     onMapReadyRef.current?.(map);
     let cancelled = false;
+    let fitted = false;
+    // skipcq: JS-D1001
+    const fitWhenSized = (): void => {
+      map.updateSize();
+      const size = map.getSize();
+      if (fitted || !size || size[0] <= 0 || size[1] <= 0) return;
+      fitted = true;
+      fitToWinterDomain(map);
+    };
     addBasemap(map, () => cancelled).catch((error) => console.warn('Winter basemap unavailable', error));
-    map.updateSize();
-    fitToWinterDomain(map);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.updateSize());
+    fitWhenSized();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fitWhenSized);
     observer?.observe(targetRef.current);
     return () => {
       cancelled = true;

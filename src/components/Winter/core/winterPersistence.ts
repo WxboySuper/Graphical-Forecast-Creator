@@ -41,12 +41,12 @@ export const loadWinterDoc = (userId?: string | null): WinterForecastDoc => {
   } catch {
     raw = null;
   }
-  if (!raw) {
-    try {
-      raw = window.sessionStorage.getItem(getFallbackKey(key));
-    } catch {
-      raw = null;
-    }
+  const stored = parseStoredDoc(raw);
+  if (stored) return stored;
+  try {
+    raw = window.sessionStorage.getItem(getFallbackKey(key));
+  } catch {
+    raw = null;
   }
   return parseStoredDoc(raw) ?? createBlankDoc();
 };

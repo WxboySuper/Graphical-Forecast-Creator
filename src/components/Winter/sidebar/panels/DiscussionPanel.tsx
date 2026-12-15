@@ -1,6 +1,6 @@
 /** Discussion rail tab: Winter's own inline rich-text editor, saved with the forecast. */
 import React, { useEffect, useRef } from 'react';
-import { wordCount as countWords } from '../../core/winterModel';
+import { sanitizeDiscussionHtml, wordCount as countWords } from '../../core/winterModel';
 
 interface ToolbarAction {
   label: string;
@@ -35,7 +35,9 @@ export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, re
     if ((editor.textContent ?? '').trim() === '' && editor.innerHTML !== '') {
       editor.innerHTML = '';
     }
-    latestOnChange.current(editor.innerHTML);
+    const sanitized = sanitizeDiscussionHtml(editor.innerHTML);
+    if (sanitized !== editor.innerHTML) editor.innerHTML = sanitized;
+    latestOnChange.current(sanitized);
   };
 
   const runCommand = (command: string, value?: string): void => {

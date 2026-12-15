@@ -131,8 +131,7 @@ export const useWinterHistory = (): WinterAreaHistoryController => {
     historyRef.current = nextStacks;
     setHistory(nextStacks);
     lastEditRef.current = null;
-    const layers = restoreMissingLayers(current.layers, nextEntry.layers, nextEntry.areas);
-    return { ...current, layers, areas: nextEntry.areas };
+    return { ...current, layers: nextEntry.layers, areas: nextEntry.areas };
   }, []);
 
   return {

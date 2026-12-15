@@ -128,7 +128,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
                   value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
                   onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
                 >
-                  {!hasSelectedCategoryOption ? <option value="">No category</option> : null}
+                  <option value="">No category</option>
                   {selectedLayer.categories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.label} ({category.color})

@@ -104,12 +104,12 @@ describe('winterModel', () => {
     expect(sanitized).not.toMatch(/style|onclick|script|iframe|javascript/i);
   });
 
-  it('falls back to stripped text when DOMParser is unavailable', () => {
+  it('returns empty markup when DOMParser is unavailable', () => {
     const original = globalThis.DOMParser;
     // @ts-expect-error simulating a non-DOM host
     delete globalThis.DOMParser;
     try {
-      expect(sanitizeDiscussionHtml('<p onclick="bad()">Hello <strong>there</strong></p><script>alert(1)</script>')).toBe('Hello there');
+      expect(sanitizeDiscussionHtml('<p onclick="bad()">Hello <strong>there</strong></p><script>alert(1)</script>')).toBe('');
     } finally {
       globalThis.DOMParser = original;
     }
