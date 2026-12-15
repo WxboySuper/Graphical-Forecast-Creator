@@ -10,8 +10,8 @@ import {
   getActiveWindow,
   getLayerById,
   getWindowById,
-} from '../winterModel';
-import type { WinterForecastDoc, WinterTool } from '../winterTypes';
+} from '../../core/winterModel';
+import type { WinterForecastDoc, WinterTool } from '../../core/winterTypes';
 
 export interface AreasPanelProps {
   doc: WinterForecastDoc;
@@ -65,6 +65,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
         </div>
 
         {notice ? <p className="winter-notice" role="status">{notice}</p> : null}
+
 
         {!activeWindow ? (
           <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>

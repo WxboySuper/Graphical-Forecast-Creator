@@ -9,12 +9,19 @@ import {
   newId,
   normalizeHex,
   unitForMode,
-} from '../winterModel';
-import type { WinterCategory, WinterForecastDoc, WinterLayer, WinterLayerKind, WinterLayerMode } from '../winterTypes';
+} from '../../core/winterModel';
+import type {
+  WinterCategory,
+  WinterForecastDoc,
+  WinterLayer,
+  WinterLayerKind,
+  WinterLayerMode,
+  WinterNotify,
+} from '../../core/winterTypes';
 
 const CATEGORY_PALETTE = ['#38bdf8', '#2563eb', '#6d28d9', '#ec4899', '#f59e0b', '#10b981'];
 
-export type WinterNotify = (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+export type { WinterNotify };
 
 export interface LayersPanelProps {
   doc: WinterForecastDoc;

@@ -1,48 +1,48 @@
 /**
- * Winter forecast workspace: a full-bleed OpenLayers map (the shared GFC map
- * stack) with a collapsible rail of tabs for time windows and the storm
- * timeline, layers and custom categories, drawn areas, the inline discussion,
- * and local file/export actions. Everything is local fake data and local state.
+ * Winter sidebar layout: a full-bleed OpenLayers map beside a narrow,
+ * collapsible rail with Forecast, Timeline, and Discuss tabs. All model state,
+ * persistence, undo/redo, export, and map drawing live in `../core` so another
+ * Winter layout can render the same workspace without this chrome.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type OLMap from 'ol/Map';
 import type { Polygon } from 'geojson';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useAppLayout } from '../Layout';
-import { Button } from '../ui/button';
-import UnofficialBadge from '../Map/UnofficialBadge';
-import { WinterMap, centerBoxPolygon } from './WinterMap';
-import { WinterToolbar } from './WinterToolbar';
-import { WinterLegend } from './WinterLegend';
-import { WinterCompare } from './WinterCompare';
+import { useAppLayout } from '../../Layout';
+import { Button } from '../../ui/button';
+import UnofficialBadge from '../../Map/UnofficialBadge';
+import { WinterMap, centerBoxPolygon } from '../core/WinterMap';
+import { WinterToolbar } from '../core/WinterToolbar';
+import { WinterLegend } from '../core/WinterLegend';
+import { WinterCompare } from '../core/WinterCompare';
 import { WinterRail, type WinterRailTab } from './WinterRail';
-import { WinterCloudDialog, WinterExportDialog } from './WinterDialogs';
-import { useWinterForecast } from './useWinterForecast';
-import type { WinterNotify } from './panels/LayersPanel';
-import type { NewTimelineInput, NewWindowInput } from './panels/WindowsPanel';
-import { trackEvent } from '../../lib/telemetry/events';
+import { WinterExportDialog, WinterSaveDialog } from '../core/WinterDialogs';
+import { useWinterForecast } from '../core/useWinterForecast';
+import type { NewTimelineInput } from './panels/TimelinePanel';
+import type { NewWindowInput } from './panels/WindowsPanel';
+import { trackEvent } from '../../../lib/telemetry/events';
+import { downloadJsonExport } from '../core/winterExport';
 import {
-  buildJsonExport,
   createBlankDoc,
   createExampleDoc,
-  downloadBlob,
   getActiveLayer,
-  getActiveWindow,
   isEmptyDoc,
   newId,
-} from './winterModel';
+  sanitizeWinterDoc,
+} from '../core/winterModel';
 import type {
   WinterArea,
   WinterCloudState,
   WinterForecastDoc,
+  WinterNotify,
   WinterTimelineEntry,
   WinterWindow,
-} from './winterTypes';
-import './Winter.css';
+} from '../core/winterTypes';
+import '../core/Winter.css';
 
 const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
 
-export const WinterWorkspace: React.FC = () => {
+export const WinterSidebarWorkspace: React.FC = () => {
   const { addToast } = useAppLayout();
   const notify = useCallback<WinterNotify>((message, type = 'info') => {
     addToast(message, type);
@@ -67,7 +67,7 @@ export const WinterWorkspace: React.FC = () => {
   } = controller;
 
   const [railOpen, setRailOpen] = useState(true);
-  const [railTab, setRailTab] = useState<WinterRailTab>('windows');
+  const [railTab, setRailTab] = useState<WinterRailTab>('forecast');
   const [compareOpen, setCompareOpen] = useState(false);
   const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
@@ -78,22 +78,23 @@ export const WinterWorkspace: React.FC = () => {
     copyExists: true,
   });
   const [cloudSnapshot, setCloudSnapshot] = useState<WinterForecastDoc>(() => createExampleDoc());
-  const [cloudDialogOpen, setCloudDialogOpen] = useState(false);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
-  const activeWindow = getActiveWindow(doc);
+  const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
   const activeLayer = getActiveLayer(doc);
   const canDraw = Boolean(activeWindow && activeLayer);
 
   useEffect(() => {
     trackEvent('winter_workspace_opened', 'winter');
+    trackEvent('winter_layout_used', 'sidebar');
   }, []);
 
-  // Picking an area on the map brings up its editor, like the Mesoscale workspace.
+  // Picking an area on the map keeps its editor visible in the Forecast tab, like the Mesoscale workspace.
   useEffect(() => {
     if (!selectedAreaId) return;
-    setRailTab('areas');
+    setRailTab('forecast');
     setRailOpen(true);
   }, [selectedAreaId]);
 
@@ -115,6 +116,7 @@ export const WinterWorkspace: React.FC = () => {
     commitAreas((areas) => [...areas, area]);
     selectArea(id);
     setTool('select');
+    trackEvent('winter_area_drawn', 'draw');
     const category = layer.categories.find((item) => item.id === categoryId);
     notify(category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer.name}`, 'success');
   }, [commitAreas, doc, notify, selectArea, setTool]);
@@ -137,14 +139,14 @@ export const WinterWorkspace: React.FC = () => {
   const handleDrawTool = useCallback(() => {
     if (!doc.activeWindowId) {
       notify('Create a time window first.', 'warning');
-      setRailTab('windows');
+      setRailTab('forecast');
       setRailOpen(true);
       return;
     }
     const layer = getActiveLayer(doc);
     if (!layer) {
       notify('Add a layer first.', 'warning');
-      setRailTab('layers');
+      setRailTab('forecast');
       setRailOpen(true);
       return;
     }
@@ -181,6 +183,7 @@ export const WinterWorkspace: React.FC = () => {
     const area: WinterArea = { id, windowId, layerId: layer.id, categoryId, geometry: polygon };
     commitAreas((areas) => [...areas, area]);
     selectArea(id);
+    trackEvent('winter_area_drawn', 'box');
     notify(categoryId ? 'Area added at the center of the view' : 'Area added at the center of the view. Add a category to color it.', 'success');
   }, [commitAreas, doc, map, notify, selectArea, updateDoc]);
 
@@ -206,6 +209,7 @@ export const WinterWorkspace: React.FC = () => {
     setCompareOpen(false);
     selectArea(null);
     setTool('select');
+    trackEvent('winter_window_created', window.type);
     notify(`Created window "${window.name}"`, 'success');
   }, [notify, selectArea, setTool, updateDoc]);
 
@@ -242,22 +246,25 @@ export const WinterWorkspace: React.FC = () => {
   const handleNewBlank = useCallback(() => {
     replaceDoc(createBlankDoc());
     setCompareOpen(false);
-    setRailTab('windows');
+    setRailTab('forecast');
     setRailOpen(true);
+    setSaveDialogOpen(false);
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
   }, [notify, replaceDoc]);
 
-  const handleLoadExample = useCallback(() => {
+  const handleLoadSample = useCallback(() => {
     replaceDoc(createExampleDoc());
     setCompareOpen(false);
-    setRailTab('windows');
+    setRailTab('forecast');
     setRailOpen(true);
-    notify('Loaded the example winter forecast', 'success');
+    setSaveDialogOpen(false);
+    trackEvent('winter_sample_loaded', 'winter');
+    notify('Loaded the sample storm', 'success');
   }, [notify, replaceDoc]);
 
-  const handleCreateFirstWindow = useCallback(() => {
-    setRailTab('windows');
+  const handleStartForecast = useCallback(() => {
     setRailOpen(true);
+    setRailTab('forecast');
     setWindowFormRequestKey((key) => key + 1);
   }, []);
 
@@ -284,9 +291,30 @@ export const WinterWorkspace: React.FC = () => {
     notify('Cloud copy deleted. Your local forecast is untouched.', 'info');
   }, [notify]);
 
-  const handleExportJsonForCloud = useCallback(() => {
-    downloadBlob('winter-forecast.json', new Blob([JSON.stringify(buildJsonExport(doc), null, 2)], { type: 'application/json' }));
-  }, [doc]);
+  const handleExportJson = useCallback(() => {
+    downloadJsonExport(doc);
+    trackEvent('winter_exported', 'json');
+    notify('Exported winter-forecast.json (unofficial forecast notice included)', 'success');
+  }, [doc, notify]);
+
+  const handleImportJsonText = useCallback((text: string) => {
+    try {
+      const sanitized = sanitizeWinterDoc(JSON.parse(text) as unknown);
+      if (!sanitized) {
+        notify('Could not import that file. Choose a Winter forecast JSON export.', 'error');
+        return;
+      }
+      replaceDoc(sanitized);
+      setCompareOpen(false);
+      notify('Imported forecast JSON', 'success');
+    } catch {
+      notify('Could not import that file. Choose a Winter forecast JSON export.', 'error');
+    }
+  }, [notify, replaceDoc]);
+
+  const handleExportDialogExported = useCallback((format: 'svg' | 'png') => {
+    trackEvent('winter_exported', format);
+  }, []);
 
   const handlePlanChange = useCallback((plan: WinterCloudState['plan']) => {
     setCloudState((previous) => ({ ...previous, plan }));
@@ -314,7 +342,6 @@ export const WinterWorkspace: React.FC = () => {
           onTabChange={setRailTab}
           compareOpen={compareOpen}
           windowFormRequestKey={windowFormRequestKey}
-          cloudState={cloudState}
           notify={notify}
           onToggleCompare={() => setCompareOpen((open) => !open)}
           onSelectWindow={handleSelectWindow}
@@ -324,10 +351,8 @@ export const WinterWorkspace: React.FC = () => {
           onDeleteSelectedArea={handleDeleteSelectedArea}
           onUpdateAreaCategory={handleUpdateAreaCategory}
           onDiscussionChange={handleDiscussionChange}
-          onOpenCloud={() => setCloudDialogOpen(true)}
+          onOpenSave={() => setSaveDialogOpen(true)}
           onOpenExport={() => setExportDialogOpen(true)}
-          onNewBlank={handleNewBlank}
-          onLoadExample={handleLoadExample}
         />
       </aside>
 
@@ -398,8 +423,8 @@ export const WinterWorkspace: React.FC = () => {
                 <li><strong>Draw your call.</strong> Draw polygons, edit vertices, undo and redo, and write the discussion inline.</li>
               </ol>
               <div className="winter-empty-card__actions">
-                <Button type="button" onClick={handleCreateFirstWindow}>Create your first window</Button>
-                <Button type="button" variant="outline" onClick={handleLoadExample}>Load example forecast</Button>
+                <Button type="button" onClick={handleStartForecast}>Start a forecast</Button>
+                <Button type="button" variant="outline" onClick={handleLoadSample}>Load the sample storm</Button>
               </div>
               <p className="winter-empty-card__meta">Autosaves on this device. Export JSON or a map image with a legend whenever you want.</p>
             </section>
@@ -407,16 +432,22 @@ export const WinterWorkspace: React.FC = () => {
         ) : null}
       </div>
 
-      <WinterCloudDialog
-        open={cloudDialogOpen}
-        onOpenChange={setCloudDialogOpen}
+      <WinterSaveDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
         doc={doc}
+        updateDoc={updateDoc}
+        saveStatus={controller.saveStatus}
+        lastSaved={controller.lastSaved}
         cloudState={cloudState}
         onPlanChange={handlePlanChange}
         onSaveToCloud={handleSaveToCloud}
         onOpenCloudCopy={handleOpenCloudCopy}
-        onExportJson={handleExportJsonForCloud}
         onDeleteCloudCopy={handleDeleteCloudCopy}
+        onExportJson={handleExportJson}
+        onImportJsonText={handleImportJsonText}
+        onNewBlank={handleNewBlank}
+        onLoadSample={handleLoadSample}
         notify={notify}
       />
       <WinterExportDialog
@@ -424,9 +455,10 @@ export const WinterWorkspace: React.FC = () => {
         onOpenChange={setExportDialogOpen}
         doc={doc}
         notify={notify}
+        onExported={handleExportDialogExported}
       />
     </div>
   );
 };
 
-export default WinterWorkspace;
+export default WinterSidebarWorkspace;

@@ -1,19 +1,20 @@
 /**
- * Winter page tests. The workspace is stubbed because the page itself only
- * owns the full-height route frame.
+ * Winter page tests. The layout workspace is stubbed because the page itself
+ * only owns the full-height route frame and picks the sidebar layout.
  */
 import { render, screen } from '@testing-library/react';
 import { WinterPage } from './WinterPage';
 
-jest.mock('../components/Winter/WinterWorkspace', () => ({
-  WinterWorkspace: () => <div>Winter workspace mock</div>,
+jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
+  WinterSidebarWorkspace: () => <div>Winter workspace mock</div>,
 }));
 
 describe('WinterPage', () => {
-  it('renders the Winter workspace inside the page frame', () => {
+  it('renders the sidebar layout inside the full-height page frame', () => {
     render(<WinterPage />);
 
-    expect(screen.getByTestId('winter-page')).toBeInTheDocument();
+    const page = screen.getByTestId('winter-page');
+    expect(page).toHaveAttribute('data-winter-layout', 'sidebar');
     expect(screen.getByText('Winter workspace mock')).toBeInTheDocument();
   });
 });

@@ -1,0 +1,112 @@
+import { act, renderHook } from '@testing-library/react';
+import { useWinterForecast } from './useWinterForecast';
+import { WINTER_STORAGE_KEY } from './winterPersistence';
+import { createExampleDoc, isEmptyDoc } from './winterModel';
+import type { WinterArea } from './winterTypes';
+
+const square = (): WinterArea['geometry'] => ({
+  type: 'Polygon',
+  coordinates: [[[-96, 42], [-95, 42], [-95, 43], [-96, 43], [-96, 42]]],
+});
+
+const area = (id: string): WinterArea => ({
+  id,
+  windowId: 'w1',
+  layerId: 'l1',
+  categoryId: 'c1',
+  geometry: square(),
+});
+
+describe('useWinterForecast', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('opens empty on a first visit and autosaves edits locally', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    expect(isEmptyDoc(result.current.doc)).toBe(true);
+
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Great Lakes storm' }));
+    });
+    expect(result.current.saveStatus).toBe('saving');
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(result.current.saveStatus).toBe('saved');
+    expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Great Lakes storm');
+  });
+
+  it('restores a saved forecast and resets history when replacing the document', () => {
+    const saved = createExampleDoc();
+    window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(saved));
+    const { result } = renderHook(() => useWinterForecast());
+    expect(result.current.doc.title).toBe(saved.title);
+
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('new-area')]);
+    });
+    expect(result.current.canUndo).toBe(true);
+
+    act(() => {
+      result.current.replaceDoc(createExampleDoc());
+    });
+    expect(result.current.canUndo).toBe(false);
+    expect(result.current.canRedo).toBe(false);
+  });
+
+  it('undoes, redoes, and coalesces area edits with the same key', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.replaceDoc(createExampleDoc());
+    });
+    const initialCount = result.current.doc.areas.length;
+
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('p-one')]);
+    });
+    expect(result.current.doc.areas).toHaveLength(initialCount + 1);
+    expect(result.current.canUndo).toBe(true);
+
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas).toHaveLength(initialCount);
+    expect(result.current.canRedo).toBe(true);
+
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.areas).toHaveLength(initialCount + 1);
+
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c2' } : item)), 'edit-1');
+      result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c3' } : item)), 'edit-1');
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas[0].categoryId).not.toBe('c3');
+  });
+
+  it('clears selection when the selected area is removed', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.replaceDoc(createExampleDoc());
+    });
+    const firstId = result.current.doc.areas[0].id;
+    act(() => {
+      result.current.selectArea(firstId);
+    });
+    expect(result.current.selectedAreaId).toBe(firstId);
+    act(() => {
+      result.current.commitAreas((areas) => areas.filter((item) => item.id !== firstId));
+    });
+    expect(result.current.selectedAreaId).toBeNull();
+  });
+});

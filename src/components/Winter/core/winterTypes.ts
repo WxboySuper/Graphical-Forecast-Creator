@@ -73,6 +73,9 @@ export interface WinterForecastDoc {
 
 export type WinterTool = 'select' | 'draw';
 
+/** Reports a short status, success, or error message to the workspace chrome. */
+export type WinterNotify = (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+
 export interface WinterCloudState {
   plan: 'active' | 'lapsed';
   lastCloudSave: string;

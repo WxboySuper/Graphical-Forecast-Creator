@@ -19,9 +19,9 @@ import { fromLonLat, transformExtent } from 'ol/proj';
 import GeoJSON from 'ol/format/GeoJSON';
 import { Fill, Stroke, Style, Text } from 'ol/style';
 import type { Polygon } from 'geojson';
-import { getOpenFreeMapStyleSet } from '../../lib/openFreeMap';
-import { loadOpenFreeMapLayerGroups } from '../Map/openLayersMapStyles';
-import { removeDrawInteraction } from '../Map/openLayersForecastUtilityHelpers';
+import { getOpenFreeMapStyleSet } from '../../../lib/openFreeMap';
+import { loadOpenFreeMapLayerGroups } from '../../Map/openLayersMapStyles';
+import { removeDrawInteraction } from '../../Map/openLayersForecastUtilityHelpers';
 import {
   findCategory,
   hexToRgba,

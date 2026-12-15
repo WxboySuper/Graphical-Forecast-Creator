@@ -1,13 +1,10 @@
 /**
  * Local Winter forecast state: document, area undo/redo history, map tool,
  * selection, and debounced local autosave. No cloud or server calls happen here.
+ * Layouts own this hook and render their own chrome around the shared model.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  createExampleDoc,
-  parseStoredDoc,
-  WINTER_STORAGE_KEY,
-} from './winterModel';
+import { loadWinterDoc, saveWinterDoc } from './winterPersistence';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const MAX_HISTORY = 50;
@@ -38,19 +35,8 @@ export interface WinterForecastController {
   discussionResetKey: number;
 }
 
-const loadInitialDoc = (): WinterForecastDoc => {
-  if (typeof window === 'undefined') return createExampleDoc();
-  try {
-    const stored = parseStoredDoc(window.localStorage.getItem(WINTER_STORAGE_KEY));
-    if (stored) return stored;
-  } catch {
-    // Storage may be unavailable in private browsing or tests; fall back to the sample.
-  }
-  return createExampleDoc();
-};
-
 export const useWinterForecast = (): WinterForecastController => {
-  const [doc, setDoc] = useState<WinterForecastDoc>(loadInitialDoc);
+  const [doc, setDoc] = useState<WinterForecastDoc>(loadWinterDoc);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -75,11 +61,7 @@ export const useWinterForecast = (): WinterForecastController => {
     }
     setSaveStatus('saving');
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(doc));
-      } catch {
-        // Autosave is best-effort when storage is unavailable.
-      }
+      saveWinterDoc(doc);
       setSaveStatus('saved');
       setLastSaved(new Date());
     }, 450);

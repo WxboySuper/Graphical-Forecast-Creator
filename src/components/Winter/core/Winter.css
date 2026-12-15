@@ -31,8 +31,8 @@
 
 .winter-rail {
   display: flex;
-  flex: 0 0 340px;
-  width: 340px;
+  flex: 0 0 288px;
+  width: 288px;
   min-height: 0;
   flex-direction: column;
   border-right: 1px solid var(--border-color);
@@ -41,6 +41,54 @@
 
 .winter-rail[hidden] {
   display: none;
+}
+
+.winter-rail__layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.winter-rail__footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.winter-autosave {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.winter-autosave__dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #16a34a;
+}
+
+.winter-autosave.is-saving .winter-autosave__dot {
+  background: #d97706;
+  animation: winterPulse 1s ease-in-out infinite;
+}
+
+.winter-rail__footer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .winter-rail__scroll {
@@ -1249,13 +1297,60 @@ button.winter-timeline__link:hover {
   z-index: 2;
   bottom: 44px;
   left: 12px;
-  width: min(280px, calc(100% - 24px));
-  max-height: 42%;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+
+.winter-legend__toggle {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.winter-legend__toggle:hover {
+  background: var(--bg-secondary);
+}
+
+.winter-legend__toggle svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.winter-legend__count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.winter-legend__panel {
+  width: min(270px, calc(100vw - 48px));
+  max-height: min(38vh, 320px);
   overflow-y: auto;
   padding: 10px 12px;
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-primary) 94%, transparent);
+  background: color-mix(in srgb, var(--bg-primary) 96%, transparent);
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(8px);
 }
@@ -1634,7 +1729,37 @@ button.winter-timeline__link:hover {
 .winter-dialog__body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+}
+
+.winter-dialog__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.winter-dialog__section-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.winter-export-notice {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-align: center;
 }
 
 .winter-dialog__actions {
@@ -1762,6 +1887,7 @@ button.winter-timeline__link:hover {
 .winter-icon:focus-visible,
 .winter-tool:focus-visible,
 .winter-rail-toggle:focus-visible,
+.winter-legend__toggle:focus-visible,
 .winter-state-action:focus-visible,
 .winter-window-card:focus-visible,
 .winter-layer__main:focus-visible,
@@ -1782,6 +1908,7 @@ button.winter-timeline__link:hover {
 .dark-mode .winter-icon:focus-visible,
 .dark-mode .winter-tool:focus-visible,
 .dark-mode .winter-rail-toggle:focus-visible,
+.dark-mode .winter-legend__toggle:focus-visible,
 .dark-mode .winter-state-action:focus-visible,
 .dark-mode .winter-window-card:focus-visible,
 .dark-mode .winter-layer__main:focus-visible,
@@ -1823,8 +1950,11 @@ button.winter-timeline__link:hover {
 
   .winter-legend {
     bottom: 40px;
-    width: min(220px, calc(100% - 24px));
-    max-height: 34%;
+  }
+
+  .winter-legend__panel {
+    width: min(220px, calc(100vw - 48px));
+    max-height: 34vh;
     padding: 8px 10px;
     font-size: 11px;
   }
@@ -1864,8 +1994,8 @@ button.winter-timeline__link:hover {
 /* Short landscape screens keep the map large. */
 @media (max-height: 520px) and (min-width: 901px) {
   .winter-rail {
-    flex-basis: 300px;
-    width: 300px;
+    flex-basis: 264px;
+    width: 264px;
   }
 
   .winter-rail__scroll {
@@ -1892,8 +2022,8 @@ button.winter-timeline__link:hover {
     border-right: 1px solid var(--border-color);
   }
 
-  .winter-legend {
-    max-height: 50%;
+  .winter-legend__panel {
+    max-height: 50vh;
   }
 }
 

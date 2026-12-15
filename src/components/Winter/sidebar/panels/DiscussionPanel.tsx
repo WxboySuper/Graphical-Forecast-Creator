@@ -1,6 +1,6 @@
 /** Discussion rail tab: Winter's own inline rich-text editor, saved with the forecast. */
 import React, { useEffect, useRef } from 'react';
-import { wordCount as countWords } from '../winterModel';
+import { wordCount as countWords } from '../../core/winterModel';
 
 interface ToolbarAction {
   label: string;
