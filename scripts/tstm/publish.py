@@ -8,8 +8,11 @@ overwrites that key, so storage stays at one object per day and nothing ever nee
 
 Safety rules:
 
-- Nothing is written until the generated result is complete and inside the caps. A failed,
-  partial or empty run therefore leaves the last good object in place.
+- Nothing is written until the generated result is complete and inside the caps. A failed or
+  partial run therefore leaves the last good object in place. A complete run with no features
+  (every checked hour loaded and no region reached the threshold) is written as an empty
+  outlook, so a thunder-free day replaces the previous day's polygons instead of leaving
+  them in place.
 - The publisher never deletes. Stable keys are overwritten in place.
 - An identical run, period and valid window is not rewritten. An older run never replaces a
   newer stored run. The same run may be upgraded from a fallback period (4hr or 1hr) to full,
@@ -161,14 +164,39 @@ def object_key(day: int) -> str:
 
 
 def is_run_complete(result: Any) -> bool:
-    """Mirrors ``isRunComplete`` in server/tstm-ingestion.js."""
+    """Mirrors ``isRunComplete`` in server/tstm-ingestion.js.
+
+    A result with features is complete unless the generator reports missing
+    hours or an incomplete run. An empty feature list needs positive proof
+    instead: the generator must report a complete run that checked at least
+    one hour and missed none. Empty without that proof is indistinguishable
+    from a failed or partial run, so it stays not ready and the last good
+    object is kept.
+    """
     if not isinstance(result, dict):
         return False
     features = result.get("features")
-    if not isinstance(features, list) or not features:
+    if not isinstance(features, list):
         return False
     completeness = result.get("completeness")
-    return not (isinstance(completeness, dict) and completeness.get("complete") is False)
+    if isinstance(completeness, dict):
+        if completeness.get("complete") is False:
+            return False
+        missing = completeness.get("missingHours")
+        if isinstance(missing, list) and missing:
+            return False
+        if not features:
+            checked = completeness.get("checkedHours")
+            return (
+                completeness.get("complete") is True
+                and isinstance(missing, list)
+                and not missing
+                and isinstance(checked, list)
+                and bool(checked)
+            )
+    elif not features:
+        return False
+    return True
 
 
 def source_period(result: dict[str, Any]) -> str:

@@ -616,7 +616,10 @@ def _build_completeness(
     matched = ctx.get("matched_hours", [])
     missing = sorted(set(checked) - set(matched))
     return {
-        "complete": len(features) > 0 and not missing,
+        # An empty feature list is complete when every checked hour loaded
+        # and nothing reached the threshold. Missing or unchecked hours are
+        # not a thunder-free forecast, so they stay incomplete.
+        "complete": bool(checked) and not missing,
         "checkedHours": checked,
         "matchedHours": matched,
         "missingHours": missing,

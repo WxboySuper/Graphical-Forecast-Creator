@@ -55,8 +55,42 @@ describe('tstm-ingestion', () => {
       assert.equal(isRunComplete(null), false);
     });
 
-    it('returns false for empty features', () => {
+    it('returns false for empty features without completeness proof', () => {
       assert.equal(isRunComplete({ features: [] }), false);
+    });
+
+    it('returns true for empty features when every checked hour loaded', () => {
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
+        }),
+        true
+      );
+    });
+
+    it('returns false for empty features with missing hours', () => {
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1], missingHours: [24] },
+        }),
+        false
+      );
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: false, checkedHours: [1, 24], matchedHours: [], missingHours: [1, 24] },
+        }),
+        false
+      );
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: true, checkedHours: [], matchedHours: [], missingHours: [] },
+        }),
+        false
+      );
     });
 
     it('returns false when completeness.complete is false', () => {
@@ -228,6 +262,28 @@ describe('tstm-ingestion', () => {
       assert.ok(cached);
       assert.equal(cached.complete, true);
       assert.equal(cached.features.length, 1);
+    });
+
+    it('writes an empty cache entry for a complete thunder-free run', async () => {
+      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
+      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      const runGenerator = async () => ({
+        ...SAMPLE_CACHE_DATA,
+        features: [],
+        completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
+      });
+
+      await runIngestionCycle({
+        env,
+        target: 'beta',
+        runGenerator,
+        now: new Date('2026-06-15T15:00:00Z').getTime(),
+      });
+
+      const cached = readCache('beta', 1, 'full', env);
+      assert.ok(cached);
+      assert.equal(cached.complete, true);
+      assert.deepEqual(cached.features, []);
     });
 
     it('anchors cycleDate on the convective day containing the run', () => {

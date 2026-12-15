@@ -333,6 +333,34 @@ class GenerateTstmTests(unittest.TestCase):
             missing_assert=lambda missing: self.assertEqual(missing, []),
         )
 
+    def test_build_completeness_empty_features_can_be_complete(self):
+        """Thunder-free means every checked hour loaded and none reached the threshold.
+
+        Empty features with nothing missing is a complete forecast. Empty
+        features with missing hours, or with no hours checked at all, is not.
+        """
+        window = self._build_day1_window()
+        cases = [
+            ("loaded and thunder-free", [0], [0], True, []),
+            ("loaded with features", [0], [0], True, []),
+            ("missing an hour", [0, 24], [0], False, [24]),
+            ("no hours checked", [], [], False, []),
+            ("nothing loaded", [0, 24], [], False, [0, 24]),
+        ]
+        for label, checked, matched, expect_complete, expect_missing in cases:
+            with self.subTest(label=label):
+                features = [] if label != "loaded with features" else [{"type": "Feature"}]
+                completeness = generate_tstm._build_completeness(
+                    True,
+                    generate_tstm.replace(window, forecast_hours=checked),
+                    features,
+                    {"matched_hours": matched, "warnings": []},
+                )
+                self.assertEqual(completeness["complete"], expect_complete)
+                self.assertEqual(completeness["missingHours"], expect_missing)
+                self.assertEqual(completeness["checkedHours"], checked)
+                self.assertEqual(completeness["matchedHours"], matched)
+
     def test_cycle_run_override(self):
         """When cycleRun is provided, it overrides the derived refs_run."""
         window = generate_tstm.build_effective_window(

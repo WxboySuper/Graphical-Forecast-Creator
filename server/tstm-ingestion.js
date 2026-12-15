@@ -85,11 +85,31 @@ const isCacheExpired = (data, now = Date.now(), expirationHours = DEFAULT_EXPIRA
   }
 };
 
-/** Returns true when a generator response indicates the run data is complete and usable. */
+/**
+ * Returns true when a generator response indicates the run data is complete and usable.
+ * Mirrors ``is_run_complete`` in scripts/tstm/publish.py. An empty feature list counts
+ * as complete only when the generator positively reports a complete run that checked
+ * at least one hour and missed none, since empty without that proof is indistinguishable
+ * from a failed or partial run.
+ */
 const isRunComplete = (result) => {
   if (!result || typeof result !== 'object') return false;
-  if (!Array.isArray(result.features) || result.features.length === 0) return false;
-  return !(result.completeness && result.completeness.complete === false);
+  if (!Array.isArray(result.features)) return false;
+  const completeness = result.completeness;
+  if (completeness && typeof completeness === 'object' && !Array.isArray(completeness)) {
+    if (completeness.complete === false) return false;
+    if (Array.isArray(completeness.missingHours) && completeness.missingHours.length > 0) return false;
+    if (result.features.length === 0) {
+      return completeness.complete === true
+        && Array.isArray(completeness.missingHours)
+        && completeness.missingHours.length === 0
+        && Array.isArray(completeness.checkedHours)
+        && completeness.checkedHours.length > 0;
+    }
+  } else if (result.features.length === 0) {
+    return false;
+  }
+  return true;
 };
 
 /** Floors a date to the most recent REFS cycle hour (00/06/12/18Z). */
