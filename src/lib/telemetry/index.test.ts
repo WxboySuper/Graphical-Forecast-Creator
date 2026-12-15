@@ -37,6 +37,11 @@ test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('first_shape_drawn')).toBe(true);
   expect(isAllowedTelemetryEvent('mesoscale_workspace_opened')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_workspace_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_window_created')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_area_drawn')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_exported')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_sample_loaded')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_layout_used')).toBe(true);
   setTelemetryConsent('granted');
   trackEvent('first_shape_drawn');
   trackEvent('mesoscale_workspace_opened', 'mesoscale');
