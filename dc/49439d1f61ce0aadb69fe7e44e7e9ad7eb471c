@@ -1,0 +1,33 @@
+cloudflare/feedback-worker.test.mjs
+  s_58ed3d0fcf6d06::t_2c5f2168cdb0a3 919-935
+  s_58ed3d0fcf6d06::t_70f374a70aff35 99
+  s_d8eef4801ad6a5::t_1f13faaf5731fa 936-937
+cloudflare/feedback/discord.mjs
+  s_58ed3d0fcf6d06::t_3ed485b2bf8ba2 126
+  s_58ed3d0fcf6d06::t_f9d41b3d430918 133-137
+  s_58ed3d0fcf6d06::t_5ece905481758e 76-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dc49439d1f61ce0aadb69fe7e44e7e9ad7eb471c",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d8eef4801ad6a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d23838ffem006OntaZDpgTE",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
