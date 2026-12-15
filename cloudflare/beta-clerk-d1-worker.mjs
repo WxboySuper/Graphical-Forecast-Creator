@@ -1496,7 +1496,7 @@ async function handleClerkUserDeleted(userId, env, ctx) {
   return json({ received: true });
 }
 
-/** Sends a failure to Sentry via waitUntil when a Worker context is available, so the response never waits on Sentry. Never throws. */
+/** Sends a failure to Sentry via waitUntil when a Worker context is available and fire-and-forget otherwise, so the response never waits on Sentry. Never throws. */
 function reportWorkerError(ctx, env, error, source) {
   try {
     const delivery = Promise.resolve(captureBetaWorkerError(env, error, source)).catch(() => false);
@@ -1505,10 +1505,12 @@ function reportWorkerError(ctx, env, error, source) {
         ctx.waitUntil(delivery);
         return Promise.resolve();
       } catch {
-        return delivery;
+        delivery.catch(() => {});
+        return Promise.resolve(false);
       }
     }
-    return delivery;
+    delivery.catch(() => {});
+    return Promise.resolve(false);
   } catch {
     return Promise.resolve(false);
   }

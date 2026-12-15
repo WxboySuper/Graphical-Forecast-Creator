@@ -1572,7 +1572,7 @@ const clerkProfileFallbackFetch = (input) => {
 
 test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no request or user data', async () => {
   const recorder = recordSentryPosts();
-  const error = new Error('failed for user_beta_test test@example.com cus_123456 cus_abc-def user_foo_bar https://example.com/x?token=hidden Bearer abc123 user_id=user_beta_test');
+  const error = new Error('failed for user_beta_test test@example.com cus_123456 cus_abc-def user_foo_bar CUS_999999 User_Foo https://example.com/x?token=hidden Bearer abc123 user_id=user_beta_test');
   error.code = 'resource_missing';
   try {
     const sent = await captureBetaWorkerError({
@@ -1597,7 +1597,7 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.match(payload.exception.values[0].value, /failed for \[redacted\]/);
   assert.ok(!payload.exception.values[0].value.includes('example.com/x'), 'URL path must not reach Sentry');
   const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'token=hidden', 'abc123', 'topsecret']) {
+  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'CUS_999999', 'User_Foo', 'token=hidden', 'abc123', 'topsecret']) {
     assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
   }
   assert.equal('user' in payload, false);
