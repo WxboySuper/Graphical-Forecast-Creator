@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_1c897edf9bd591::t_b3e201dac1d651 75
+e2e/cycle-history-confirm.spec.ts
+  s_1c897edf9bd591::t_b3e201dac1d651 1-29
+src/components/ui/dialog.tsx
+  s_1c897edf9bd591::t_b3e201dac1d651 20-24,28-29,73,77,79-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2ee78aa9ab3155556d8311f2822b1c19c1ce522f",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
