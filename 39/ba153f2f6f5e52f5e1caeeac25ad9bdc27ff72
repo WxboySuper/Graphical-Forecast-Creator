@@ -1,0 +1,88 @@
+docs/guide/04-shipping-code.md
+  s_c14f99ca5c6f31::t_244e29a64d442a 87,91
+scripts/select-cloudflare-workers.test.mjs
+  s_c14f99ca5c6f31::t_f9c4b79bdfed23 1-18
+scripts/select-cloudflare-workers.mjs
+  s_c14f99ca5c6f31::t_b94c8505001713 13
+  s_c14f99ca5c6f31::t_c377ea81923a0e 1-12,14-21,23
+  s_c14f99ca5c6f31::t_bd0b6c14e5bf49 22
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_c5b8f8f759113c 24
+  s_c14f99ca5c6f31::t_3bef5f927db25b 9,18-19,62,64
+scripts/lib/beta-worker-sentry-secret.test.mjs
+  s_c14f99ca5c6f31::t_be12b4d126a7b9 11
+  s_c14f99ca5c6f31::t_9b8b65af8c8540 7,9
+  s_c14f99ca5c6f31::t_62b3d0fe2411cb 16
+docs/operations/auto-tstm-operations.md
+  s_c14f99ca5c6f31::t_68243a0d04cc0d 22
+cloudflare/workers.json
+  s_c14f99ca5c6f31::t_02c1846badbb8c 1-77
+docs/agents/release-ops.md
+  s_c14f99ca5c6f31::t_9f613ab5c67d81 3
+  s_c14f99ca5c6f31::t_f0f9075a12ffda 10,20,22,27,56
+  s_c14f99ca5c6f31::t_4764257ff0d933 43,49,64
+docs/research/beta-clerk-auth-migration.md
+  s_c14f99ca5c6f31::t_68243a0d04cc0d 63
+docs/operations/mesoscale-worker.md
+  s_c14f99ca5c6f31::t_68243a0d04cc0d 15
+  s_c14f99ca5c6f31::t_ab278d4982ef1b 58
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_62b3d0fe2411cb 265
+  s_c14f99ca5c6f31::t_1fa7d2624d49f2 64,66,68,70,271,376-377,379-389,391-404,406-408,417-433,435-436
+  s_c14f99ca5c6f31::t_f47e1a91752019 347
+  s_c14f99ca5c6f31::t_1a8d7a0d604afa 340-346,348-375,378,390,405
+  s_c14f99ca5c6f31::t_b61fd96f11018f 152-154,159
+  s_c14f99ca5c6f31::t_847be72ea42764 52-56,409,411-416
+  s_c14f99ca5c6f31::t_9d22e9fec7952a 434
+  s_c14f99ca5c6f31::t_7b9596178d495e 1,10-11,13-18,20,23-32,35-38,40,43-51,91,95-96,101
+  s_c14f99ca5c6f31::t_5eb00e7b8a3745 437,439-447
+  s_c14f99ca5c6f31::t_051cc3d8a50695 231-232,234
+  s_c14f99ca5c6f31::t_a5a8405c1b23a4 217,219-220,223-224,253-254,256,260,268,270
+  s_c14f99ca5c6f31::t_42e50109001de2 3-5
+  s_c14f99ca5c6f31::t_43098df076c1f9 272-339
+  s_c14f99ca5c6f31::t_b89bc7f7072029 81-84
+  s_c14f99ca5c6f31::t_9c76a98d662f0f 19
+  s_c14f99ca5c6f31::t_aee9f392600f97 438
+  s_b2bf871c84f22c::t_9e92091cd6a40c 410
+docs/releasing-beta.md
+  s_c14f99ca5c6f31::t_68243a0d04cc0d 5,41,56-57
+.github/workflows/release-beta.yml
+  s_c14f99ca5c6f31::t_49456921e0047b 352-363
+  s_c14f99ca5c6f31::t_b6a9b51a0f89dc 367
+  s_c14f99ca5c6f31::t_54b6327a02af2a 382-384,438
+  s_c14f99ca5c6f31::t_7e9a59e7a18810 441
+  s_c14f99ca5c6f31::t_2fcb4a0239c5df 347,349
+  s_c14f99ca5c6f31::t_62b3d0fe2411cb 442
+.github/workflows/deploy-main-to-vps.yml
+  s_c14f99ca5c6f31::t_d4ba99df0e2dec 262-264
+  s_c14f99ca5c6f31::t_1c848b87ec0433 246-261,265,275
+  s_c14f99ca5c6f31::t_0073b8adff3118 620,622,624,645,650-651
+scripts/deploy-production-rollback.test.mjs
+  s_c14f99ca5c6f31::t_eb205340494e69 43,49-52
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_c14f99ca5c6f31::t_62b3d0fe2411cb 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39ba153f2f6f5e52f5e1caeeac25ad9bdc27ff72",
+  "prompts": {},
+  "sessions": {
+    "s_b2bf871c84f22c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a83-e12f-7b12-bd87-52b8210f1fc1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
