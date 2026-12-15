@@ -1,0 +1,26 @@
+docs/agents/ci-and-gotchas.md
+  s_8daa7dfa5d916d::t_e73ebea9ca4180 59
+  s_8daa7dfa5d916d::t_c3b06f63ede0b5 63
+  s_8daa7dfa5d916d::t_2a54706bc043ff 37-48,60-62,64-67
+  s_8daa7dfa5d916d::t_134ef2e08e0930 49-58
+docs/agents/reference.md
+  s_8daa7dfa5d916d::t_35a1e068d873eb 48
+.github/workflows/ci.yml
+  s_8daa7dfa5d916d::t_1abc30f9ed5c28 312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22304f64cd948eccc3c525b4488db474cf63f2ba",
+  "prompts": {},
+  "sessions": {
+    "s_8daa7dfa5d916d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27aee-dd2d-7f63-9668-ca2bb23880a0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
