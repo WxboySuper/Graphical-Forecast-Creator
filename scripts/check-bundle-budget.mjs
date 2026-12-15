@@ -134,6 +134,23 @@ export const measureBytes = (buffer) => ({
   }).byteLength,
 });
 
+/** Walks a static-import graph using an import lookup shared by both analyzers. */
+const buildEagerChunkClosure = (startPath, getImports) => {
+  const chunks = new Set();
+  const visit = (relativePath) => {
+    if (chunks.has(relativePath)) return;
+    chunks.add(relativePath);
+    const imports = getImports(relativePath);
+    if (!imports) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
+    imports
+      .filter((specifier) => specifier.startsWith('.'))
+      .map((specifier) => posix.normalize(posix.join(posix.dirname(relativePath), specifier)))
+      .forEach(visit);
+  };
+  visit(startPath);
+  return [...chunks];
+};
+
 /**
  * Returns JS chunks that must be fetched with `startPath`, following transitive
  * static imports only. Dynamic imports remain separate route boundaries.
@@ -143,23 +160,12 @@ export const measureBytes = (buffer) => ({
  * @returns {string[]}
  */
 export const eagerChunkClosure = (startPath, assetsDir) => {
-  const chunks = new Set();
-  /** Adds the requested chunk and its transitive static imports. */
-  const visit = (relativePath) => {
-    if (chunks.has(relativePath)) return;
-    chunks.add(relativePath);
+  return buildEagerChunkClosure(startPath, (relativePath) => {
     const absolutePath = resolve(assetsDir, relativePath);
     if (!existsSync(absolutePath)) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
     const source = readFileSync(absolutePath, 'utf8');
-    for (const specifier of getEagerModuleImports(source)) {
-      if (!specifier.startsWith('.')) continue;
-      const importedPath = posix.normalize(posix.join(posix.dirname(relativePath), specifier));
-      visit(importedPath);
-    }
-  };
-
-  visit(startPath);
-  return [...chunks];
+    return getEagerModuleImports(source);
+  });
 };
 
 /** Adds the raw and compressed sizes of a chunk set. */
@@ -203,22 +209,10 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
     eagerImportsByChunk.set(chunk, getEagerModuleImports(buffer.toString('utf8')));
     sizeByChunk.set(chunk, measureBytes(buffer));
   }
-  /** Returns a chunk and every JS file it statically imports. */
-  const getClosure = (startPath) => {
-    const chunks = new Set();
-    /** Walks the static import graph while preventing duplicate visits. */
-    const visit = (relativePath) => {
-      if (chunks.has(relativePath)) return;
-      chunks.add(relativePath);
-      const imports = eagerImportsByChunk.get(relativePath);
-      if (!imports) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
-      for (const specifier of imports) {
-        if (specifier.startsWith('.')) visit(posix.normalize(posix.join(posix.dirname(relativePath), specifier)));
-      }
-    };
-    visit(startPath);
-    return [...chunks];
-  };
+  const getClosure = (startPath) => buildEagerChunkClosure(
+    startPath,
+    (relativePath) => eagerImportsByChunk.get(relativePath)
+  );
   const staticEntryChunks = getClosure(entryAssetPath);
   const backgroundWorkerChunks = allChunks.filter(isBackgroundWorker);
   const entryChunks = [...new Set([...staticEntryChunks, ...backgroundWorkerChunks])];
