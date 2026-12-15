@@ -1,0 +1,21 @@
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_960669521a9727::t_0edb1352fdadc4 167-199,204-206,210-211,214,217,223-224,226,230,232-233,507-545,551,566,568-572,574,580-581,587,590,592,598-599,627,632
+src/features/yearInForecasting/InfoScenes.tsx
+  s_960669521a9727::t_bba06b4d80d815 161-192,207,215-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "519a73c8f355bc4b38a23344ac6bdb92cc367f27",
+  "prompts": {},
+  "sessions": {
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
