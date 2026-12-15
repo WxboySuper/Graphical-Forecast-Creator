@@ -143,6 +143,7 @@ export const measureBytes = (buffer) => ({
  */
 export const eagerChunkClosure = (startPath, assetsDir) => {
   const chunks = new Set();
+  /** Adds the requested chunk and its transitive static imports. */
   const visit = (relativePath) => {
     if (chunks.has(relativePath)) return;
     chunks.add(relativePath);
@@ -158,6 +159,7 @@ export const eagerChunkClosure = (startPath, assetsDir) => {
   return [...chunks];
 };
 
+/** Adds the raw and compressed sizes of a chunk set. */
 const sumChunkSizes = (chunks, sizeByChunk) =>
   chunks.reduce(
     (sum, chunk) => {
@@ -170,7 +172,10 @@ const sumChunkSizes = (chunks, sizeByChunk) =>
     { raw: 0, gzip: 0, brotli: 0 }
   );
 
+/** Looks up the route budget key for a generated page chunk. */
 const routeIdForChunk = (chunkPath) => ROUTE_CHUNK_PATTERNS.find(([, pattern]) => pattern.test(chunkPath))?.[0] ?? null;
+
+/** Identifies the categorical worker that starts with the app shell. */
 const isBackgroundWorker = (chunkPath) => /(?:^|\/)autoCategorical\.worker-[^/]+\.js$/.test(chunkPath);
 
 /**
@@ -195,8 +200,10 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
     eagerImportsByChunk.set(chunk, getEagerModuleImports(buffer.toString('utf8')));
     sizeByChunk.set(chunk, measureBytes(buffer));
   }
+  /** Returns a chunk and every JS file it statically imports. */
   const getClosure = (startPath) => {
     const chunks = new Set();
+    /** Walks the static import graph while preventing duplicate visits. */
     const visit = (relativePath) => {
       if (chunks.has(relativePath)) return;
       chunks.add(relativePath);
@@ -220,13 +227,13 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
     const routeOnlyChunks = getClosure(chunkPath);
     const isPageRoute = routeId !== 'categoricalFallback';
     const incrementalChunks = routeOnlyChunks.filter((chunk) => !entryChunkSet.has(chunk));
-    const allChunks = isPageRoute ? [...new Set([...entryChunks, ...routeOnlyChunks])] : incrementalChunks;
+    const routeChunks = isPageRoute ? [...new Set([...entryChunks, ...routeOnlyChunks])] : incrementalChunks;
     return {
       id: routeId,
       chunkPath,
-      chunks: allChunks,
-      size: sumChunkSizes(allChunks, sizeByChunk),
-      incrementalChunks: isPageRoute ? incrementalChunks : allChunks,
+      chunks: routeChunks,
+      size: sumChunkSizes(routeChunks, sizeByChunk),
+      incrementalChunks: isPageRoute ? incrementalChunks : routeChunks,
     };
   });
 
@@ -249,12 +256,16 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
   };
 };
 
+/** Formats byte counts as kibibytes for human-readable reports. */
 const formatKiB = (bytes) => `${(bytes / KIB).toFixed(1)} KiB`;
+
+/** Converts a route identifier to the label used in checker output. */
 const routeDisplayName = (id) =>
   id === 'categoricalFallback'
     ? 'auto-categorical fallback'
     : id.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).trim();
 
+/** Lists the five largest Brotli contributors for a set of emitted chunks. */
 const largestChunks = (chunks, assetsDir) =>
   chunks
     .map((chunk) => ({ chunk, brotli: measureBytes(readFileSync(resolve(assetsDir, chunk))).brotli }))
@@ -263,11 +274,38 @@ const largestChunks = (chunks, assetsDir) =>
     .map(({ chunk, brotli }) => `${chunk} (${formatKiB(brotli)} brotli)`)
     .join(', ');
 
+/** Formats a compressed-size budget failure with its largest contributors. */
 const budgetFailure = ({ name, actualBytes, budgetBytes, contributors }) => {
   const excessBytes = actualBytes - budgetBytes;
   return `${name} budget exceeded by ${formatKiB(excessBytes)} ` +
     `(${formatKiB(actualBytes)} Brotli / ${formatKiB(budgetBytes)} budget). ` +
     `Largest contributing chunks: ${contributors}.`;
+};
+
+/** Checks that every generated lazy route has a configured budget and is within it. */
+const findRouteBudgetFailures = (routes, assetsDir) => {
+  const failures = [];
+  const routeIds = new Set();
+  for (const route of routes) {
+    if (!route.id) {
+      failures.push(`No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`);
+      continue;
+    }
+    routeIds.add(route.id);
+    const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
+    if (route.size.brotli <= budget) continue;
+    failures.push(budgetFailure({
+      name: `Lazy route ${routeDisplayName(route.id)}`,
+      actualBytes: route.size.brotli,
+      budgetBytes: budget,
+      contributors: largestChunks(route.incrementalChunks, assetsDir),
+    }));
+  }
+
+  for (const routeId of Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)) {
+    if (!routeIds.has(routeId)) failures.push(`Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
+  }
+  return failures;
 };
 
 /** Validates all budgets and returns the errors for script and test callers. */
@@ -298,88 +336,55 @@ export const findBudgetFailures = (analysis, assetsDir) => {
     );
   }
 
-  const routeIds = new Set();
-  for (const route of analysis.routes) {
-    if (!route.id) {
-      failures.push(`No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`);
-      continue;
-    }
-    routeIds.add(route.id);
-    const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
-    if (route.size.brotli > budget) {
-      failures.push(
-        budgetFailure({
-          name: `Lazy route ${routeDisplayName(route.id)}`,
-          actualBytes: route.size.brotli,
-          budgetBytes: budget,
-          contributors: largestChunks(route.incrementalChunks, assetsDir),
-        })
-      );
-    }
-  }
-
-  for (const routeId of Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)) {
-    if (!routeIds.has(routeId)) failures.push(`Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
-  }
+  failures.push(...findRouteBudgetFailures(analysis.routes, assetsDir));
 
   if (analysis.totalSize.raw > TOTAL_JS_BUDGET_BYTES) {
     failures.push(
       `Total JS budget exceeded by ${formatKiB(analysis.totalSize.raw - TOTAL_JS_BUDGET_BYTES)} ` +
         `(${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks / ` +
-        `${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget). Largest chunks: ` +
-        largestChunks(analysis.allChunks, assetsDir) + '.'
+        `${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget). Largest chunks: ${largestChunks(analysis.allChunks, assetsDir)}.`
     );
   }
   return failures;
 };
 
-const main = () => {
-  const html = readFileSync(resolve(BUILD_DIR, 'index.html'), 'utf8');
-  let analysis;
-  try {
-    analysis = analyzeBundle({ html, buildDir: BUILD_DIR, base: process.env.PUBLIC_URL || '/' });
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-    return;
-  }
-
-  const failures = findBudgetFailures(analysis, BUILD_ASSETS_DIR);
+/** Prints successful budget checks and reports any failures to stderr. */
+const printBudgetResults = (analysis, failures) => {
   if (analysis.entrySize.raw <= ENTRY_CHUNK_BUDGET_BYTES) {
-    console.log(
-      `Entry chunk OK: ${analysis.entryPath} (${formatKiB(analysis.entrySize.raw)} raw / ` +
-        `${formatKiB(ENTRY_CHUNK_BUDGET_BYTES)} budget).`
-    );
+    console.log(`Entry chunk OK: ${analysis.entryPath} (${formatKiB(analysis.entrySize.raw)} raw / ${formatKiB(ENTRY_CHUNK_BUDGET_BYTES)} budget).`);
   }
   if (analysis.rootSize.brotli <= ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES) {
-    console.log(
-      `First-load / OK: ${formatKiB(analysis.rootSize.brotli)} Brotli across ${analysis.rootChunks.length} chunks ` +
-        `(${formatKiB(ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES)} budget).`
-    );
+    console.log(`First-load / OK: ${formatKiB(analysis.rootSize.brotli)} Brotli across ${analysis.rootChunks.length} chunks (${formatKiB(ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES)} budget).`);
   }
   if (analysis.backgroundWorkerSize.brotli <= BACKGROUND_WORKER_BROTLI_BUDGET_BYTES) {
-    console.log(
-      `Background worker OK: ${formatKiB(analysis.backgroundWorkerSize.brotli)} Brotli ` +
-        `(${formatKiB(BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} budget).`
-    );
+    console.log(`Background worker OK: ${formatKiB(analysis.backgroundWorkerSize.brotli)} Brotli (${formatKiB(BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} budget).`);
   }
   for (const route of analysis.routes) {
     if (!route.id || route.size.brotli > LAZY_ROUTE_BROTLI_BUDGETS[route.id]) continue;
-    console.log(
-      `Lazy route OK: ${routeDisplayName(route.id)} (${formatKiB(route.size.brotli)} Brotli across ${route.chunks.length} chunks / ` +
-        `${formatKiB(LAZY_ROUTE_BROTLI_BUDGETS[route.id])} budget).`
-    );
+    console.log(`Lazy route OK: ${routeDisplayName(route.id)} (${formatKiB(route.size.brotli)} Brotli across ${route.chunks.length} chunks / ${formatKiB(LAZY_ROUTE_BROTLI_BUDGETS[route.id])} budget).`);
   }
   if (analysis.totalSize.raw <= TOTAL_JS_BUDGET_BYTES) {
-    console.log(
-      `Total JS OK: ${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks ` +
-        `(${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget).`
-    );
+    console.log(`Total JS OK: ${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks (${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget).`);
   }
-  if (failures.length > 0) {
-    for (const failure of failures) console.error(failure);
-    process.exitCode = 1;
-  }
+  for (const failure of failures) console.error(failure);
+  if (failures.length > 0) process.exitCode = 1;
+};
+
+/** Runs the checker against the generated build directory. */
+const main = () => {
+  const html = readFileSync(resolve(BUILD_DIR, 'index.html'), 'utf8');
+  const analysis = (() => {
+    try {
+      return analyzeBundle({ html, buildDir: BUILD_DIR, base: process.env.PUBLIC_URL || '/' });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+      return null;
+    }
+  })();
+  if (!analysis) return;
+
+  printBudgetResults(analysis, findBudgetFailures(analysis, BUILD_ASSETS_DIR));
 };
 
 const isDirectExecution = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

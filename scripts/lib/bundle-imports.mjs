@@ -12,26 +12,30 @@ export const getEagerModuleImports = (source) => {
 export const getDynamicModuleImports = (source) => {
   const ast = parse(source, { sourceType: 'module' });
   const imports = [];
-  const literalValue = (node) => {
-    if (node?.type === 'StringLiteral') return node.value;
-    if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
-    return null;
-  };
-  const visit = (node) => {
-    if (!node || typeof node !== 'object') return;
-    if (node.type === 'ImportExpression') {
-      const specifier = literalValue(node.source);
-      if (specifier !== null) imports.push(specifier);
-    } else if (node.type === 'CallExpression' && node.callee.type === 'Import') {
-      const specifier = literalValue(node.arguments[0]);
-      if (specifier !== null) imports.push(specifier);
+  const pending = [ast];
+  const metadataKeys = new Set(['loc', 'start', 'end', 'tokens', 'comments', 'extra']);
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (!node || typeof node !== 'object') continue;
+    const sourceNode = node.type === 'ImportExpression'
+      ? node.source
+      : node.type === 'CallExpression' && node.callee.type === 'Import'
+        ? node.arguments[0]
+        : null;
+    const specifier = literalImportValue(sourceNode);
+    if (specifier !== null) imports.push(specifier);
+    for (const [key, value] of Object.entries(node).reverse()) {
+      if (metadataKeys.has(key)) continue;
+      if (Array.isArray(value)) pending.push(...value.toReversed());
+      else if (value && typeof value === 'object') pending.push(value);
     }
-    for (const [key, value] of Object.entries(node)) {
-      if (['loc', 'start', 'end', 'tokens', 'comments', 'extra'].includes(key)) continue;
-      if (Array.isArray(value)) value.forEach(visit);
-      else if (value && typeof value === 'object') visit(value);
-    }
-  };
-  visit(ast);
+  }
   return [...new Set(imports)];
+};
+
+/** Returns the string value for a static import argument, or null when dynamic. */
+const literalImportValue = (node) => {
+  if (node?.type === 'StringLiteral') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+  return null;
 };

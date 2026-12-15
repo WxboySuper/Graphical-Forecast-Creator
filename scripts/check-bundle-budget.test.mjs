@@ -68,10 +68,10 @@ describe('bundle budget chunk discovery', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gfc-bundle-graph-'));
     try {
       mkdirSync(join(dir, 'assets'));
-      writeFileSync(join(dir, 'assets', 'index.js'), `import './shared.js'; import('./ForecastPage-abc.js');`);
-      writeFileSync(join(dir, 'assets', 'shared.js'), `export const shell = true;`);
-      writeFileSync(join(dir, 'assets', 'ForecastPage-abc.js'), `import './shared.js'; import './feature.js';`);
-      writeFileSync(join(dir, 'assets', 'feature.js'), `export const page = true;`);
+      writeFileSync(join(dir, 'assets', 'index.js'), "import './shared.js'; import('./ForecastPage-abc.js');");
+      writeFileSync(join(dir, 'assets', 'shared.js'), 'export const shell = true;');
+      writeFileSync(join(dir, 'assets', 'ForecastPage-abc.js'), "import './shared.js'; import './feature.js';");
+      writeFileSync(join(dir, 'assets', 'feature.js'), 'export const page = true;');
 
       const analysis = analyzeBundle({
         html: '<script type="module" src="/assets/index.js"></script>',
