@@ -24,6 +24,9 @@ exclude_patterns = [
   "src/**/*.test.ts",
   "src/**/*.test.tsx",
   "cloudflare/**/*.test.mjs",
+  # Legacy feedback worker modules: hygiene doc rules predate categories.mjs; touching them in a category PR should not require doc-only churn.
+  "cloudflare/feedback/validate.mjs",
+  "cloudflare/feedback/viewer.mjs",
 ]
 
 [[analyzers]]

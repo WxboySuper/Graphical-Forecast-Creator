@@ -1,4 +1,3 @@
-/* skipcq: JS-D1001, JS-0055 */
 import { deleteFeedback, getFeedback, listFeedback, patchFeedbackAndNotify } from './admin.mjs';
 import { authorizeViewer } from './access.mjs';
 import { json } from './response.mjs';

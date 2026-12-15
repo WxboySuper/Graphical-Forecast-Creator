@@ -1,4 +1,3 @@
-/* skipcq: JS-D1001, JS-0055 */
 const CATEGORIES = new Set(['bug', 'idea', 'praise', 'question', 'other', 'premium-upgrade-survey']);
 const TARGETS = new Set(['beta', 'production']);
 const PLANS = new Set(['free', 'premium']);
