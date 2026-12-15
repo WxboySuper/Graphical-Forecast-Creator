@@ -1,0 +1,32 @@
+cloudflare/telemetry-worker.mjs
+  s_eae9406c502ecc::t_f08c748c8477ee 30-36,41
+cloudflare/mesoscale-worker.mjs
+  s_eae9406c502ecc::t_bf4b0dfc020144 752-762,781-786,789,805
+  s_c14f99ca5c6f31::t_d09fe0d6d1281d 751
+cloudflare/mesoscale-scheduler.mjs
+  s_eae9406c502ecc::t_8c2e74447329b3 121-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5439a7dff93aa3cd7811d641f4089c25d5992acb",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
