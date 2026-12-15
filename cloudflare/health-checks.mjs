@@ -244,6 +244,25 @@ const bundleUrlFor = (match, rootUrl, assetPrefix) => {
 };
 
 /**
+ * Removes HTML comments repeatedly until no comment opener remains.
+ *
+ * Repeating matters because stripping one comment can join surrounding text into a new opener.
+ * An opener with no closer stops the loop with the markup unchanged from that pass.
+ *
+ * @param {string} html The fetched root HTML.
+ * @returns {string} The markup with every complete HTML comment removed.
+ */
+const stripHtmlComments = (html) => {
+  let markup = html;
+  while (markup.includes('<!--')) {
+    const stripped = markup.replace(/<!--[\s\S]*?-->/g, '');
+    if (stripped === markup) break;
+    markup = stripped;
+  }
+  return markup;
+};
+
+/**
  * Selects every same-origin script under the app asset directory.
  *
  * @param {string} html The fetched root HTML.
@@ -254,12 +273,7 @@ const bundleUrlFor = (match, rootUrl, assetPrefix) => {
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  let visibleHtml = html;
-  while (visibleHtml.includes('<!--')) {
-    const stripped = visibleHtml.replace(/<!--[\s\S]*?-->/g, '');
-    if (stripped === visibleHtml) break;
-    visibleHtml = stripped;
-  }
+  const visibleHtml = stripHtmlComments(html);
   for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
     const scriptUrl = bundleUrlFor(match, rootUrl, assetPrefix);
     if (!scriptUrl) continue;
