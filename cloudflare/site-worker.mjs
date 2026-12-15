@@ -19,7 +19,7 @@ const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`
  * @returns {Promise<Response>} 200 from the shared health contract, or a named 503.
  */
 const appAssetsHealth = (request, env) => edgeCachedHealth(request, async () => {
-  const failing = await inspectAppAssets(request, env, { marker: 'graphical forecast creator', rootId: 'root' });
+  const failing = await inspectAppAssets(request, env);
   return healthJson(failing.length === 0, failing);
 }, 'app-assets');
 
@@ -37,7 +37,7 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
     const probeUrl = new URL(requestUrl);
     probeUrl.search = '';
     probeUrl.hash = '';
-    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' } });
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     const response = await proxySiteApi(probeRequest, probeUrl, env);
     if (!response.ok) return healthJson(false, ['production.api']);
     const payload = await response.json().catch(() => null);
@@ -52,13 +52,17 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
  *
  * These two paths intentionally take precedence over any origin endpoints at the same paths.
  * They are the documented public probe endpoints, and the origin `/api/health` exists only
- * behind the production API probe.
+ * behind the production API probe. Other methods on these paths return 405 instead of
+ * proxying to the origin.
  */
 const routeHealthCheck = (request, requestUrl, env) => {
-  if (request.method !== 'GET') return null;
+  const isHealthPath = requestUrl.pathname === '/api/app-health' || requestUrl.pathname === '/api/health';
+  if (!isHealthPath) return null;
+  if (request.method !== 'GET') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+  }
   if (requestUrl.pathname === '/api/app-health') return appAssetsHealth(request, env);
-  if (requestUrl.pathname === '/api/health') return productionApiHealth(request, requestUrl, env);
-  return null;
+  return productionApiHealth(request, requestUrl, env);
 };
 
 /**
@@ -94,11 +98,11 @@ const serveStaticAsset = async (request, env, requestUrl) => {
 
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const requestUrl = new URL(request.url);
     const aliasResponse = redirectAlias(requestUrl, env);
     if (aliasResponse) return aliasResponse;
-    const healthResponse = routeHealthCheck(request, requestUrl, env);
+    const healthResponse = await routeHealthCheck(request, requestUrl, env);
     if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
     return serveStaticAsset(request, env, requestUrl);

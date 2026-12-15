@@ -11,7 +11,7 @@ test('health cache ignores query parameters', async () => {
     default: {
       match(key) {
         cacheKeys.push(new URL(key.url).search);
-        return Promise.resolve(cachedResponse?.clone());
+        return Promise.resolve(cachedResponse ? cachedResponse.clone() : null);
       },
       put(_key, response) { cachedResponse = response; return Promise.resolve(); },
     },
@@ -38,23 +38,47 @@ test('health check without a request runs uncached instead of throwing', async (
   assert.deepEqual(await response.json(), { ok: true });
 });
 
+/**
+ * Builds an assets env for an app shell whose referenced assets load, except for `failingPath`.
+ *
+ * @param {string} html The app shell HTML returned for the root request.
+ * @param {string|null} failingPath The asset path that returns 404, or null when every asset loads.
+ * @returns {object} A Worker env with an `ASSETS` binding for the shell.
+ */
+const assetsEnv = (html, failingPath) => ({
+  ASSETS: {
+    fetch: (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+      if (pathname === failingPath) return Promise.resolve(new Response('missing', { status: 404 }));
+      return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+    },
+  },
+});
+
+/**
+ * Asserts that one app shell is healthy when its assets load and fails when one asset is missing.
+ *
+ * @param {string} html The app shell HTML to inspect.
+ * @param {string} failingPath The referenced asset path that should make the check fail.
+ */
+const assertBundleHealth = async (html, failingPath) => {
+  const request = new Request('https://service.example/api/app-health');
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null)), []);
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, failingPath)), ['app.bundle_unavailable']);
+};
+
 test('every referenced first-party bundle must load, not only the first', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/first.js"></script><script src="/assets/second.js"></script>';
-  /** Builds an assets env whose second bundle loads only when `secondOk` is set. */
-  const envWith = (secondOk) => ({
-    ASSETS: {
-      fetch: (request) => {
-        const { pathname } = new URL(request.url);
-        if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
-        if (pathname === '/assets/second.js' && !secondOk) return Promise.resolve(new Response('missing', { status: 404 }));
-        return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
-      },
-    },
-  });
-  const request = new Request('https://service.example/api/app-health');
-  assert.deepEqual(await inspectAppAssets(request, envWith(true)), []);
-  assert.deepEqual(await inspectAppAssets(request, envWith(false)), ['app.bundle_unavailable']);
+  await assertBundleHealth(html, '/assets/second.js');
+});
+
+test('a broken module-preload bundle fails health even when the entry script loads', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script type="module" src="/assets/index.js"></script>'
+    + '<link rel="modulepreload" crossorigin href="/assets/vendor.js">';
+  await assertBundleHealth(html, '/assets/vendor.js');
 });
 
 test('health response cache lifetimes fall back safely for invalid values', () => {
@@ -62,7 +86,10 @@ test('health response cache lifetimes fall back safely for invalid values', () =
   assert.equal(healthJson(false, ['example']).headers.get('Cache-Control'), 'public, max-age=5');
   assert.equal(healthJson(true, [], Number.NaN).headers.get('Cache-Control'), 'public, max-age=60');
   assert.equal(healthJson(true, [], -10).headers.get('Cache-Control'), 'public, max-age=60');
+  assert.equal(healthJson(true, [], 0.5).headers.get('Cache-Control'), 'public, max-age=1');
+  assert.equal(healthJson(true, [], 1000).headers.get('Cache-Control'), 'public, max-age=300');
   assert.equal(healthJson(false, ['example'], 30).headers.get('Cache-Control'), 'public, max-age=30');
+  assert.equal(healthJson(true).headers.get('X-Content-Type-Options'), 'nosniff');
 });
 
 test('the D1 probe refuses mutating statements without executing them', async () => {
@@ -128,4 +155,37 @@ test('a data attribute does not satisfy the root mount check', async () => {
   };
   const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { marker: 'graphical forecast creator', rootId: 'root' });
   assert.deepEqual(failing, ['app.root_mount']);
+});
+
+test('an unquoted root mount id satisfies the shell check', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id=root></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
+});
+
+test('mismatched quote marks and data-src attributes do not satisfy the shell check', async () => {
+  const request = new Request('https://service.example/api/app-health');
+  const mismatched = '<title>Graphical Forecast Creator</title><div id="root\'></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  const dataSrc = '<title>Graphical Forecast Creator</title><div id="root"></div><script data-src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(dataSrc, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.bundle_missing']);
+});
+
+test('an asset inspection exception reports a named app failure', async () => {
+  const env = { get ASSETS() { throw new Error('binding unavailable'); } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.check_failed']);
+});
+
+test('commented-out markers and mount elements do not satisfy the shell check', async () => {
+  const html = '<!-- <title>Graphical Forecast Creator</title><div id="root"></div> -->'
+    + '<title>Other</title><div id="app"></div><script src="/assets/app.js"></script>';
+  const failing = await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  );
+  assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
 });
