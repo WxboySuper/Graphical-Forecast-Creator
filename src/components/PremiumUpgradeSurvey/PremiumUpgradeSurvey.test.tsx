@@ -92,7 +92,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
   test('does not show again after dismiss', async () => {
     renderPrompt();
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
     expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('dismissed');
     renderPrompt();
     await act(async () => {
@@ -257,7 +257,7 @@ describe('PremiumUpgradeSurveyPrompt', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
     expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('dismissed');
 
     mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });

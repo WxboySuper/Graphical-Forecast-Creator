@@ -67,7 +67,7 @@ export const PremiumUpgradeSurveyForm: React.FC<PremiumUpgradeSurveyFormProps> =
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={onDismiss}>
-            Not now
+            Don&apos;t ask again
           </Button>
           <Button type="submit" disabled={!canSubmit}>
             {sending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}
