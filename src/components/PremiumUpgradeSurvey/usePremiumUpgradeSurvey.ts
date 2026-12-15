@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -69,8 +69,11 @@ export function usePremiumUpgradeSurvey({
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
+  const sendingUserRef = useRef<string | null>(null);
 
   useEffect(() => {
+    sendingUserRef.current = null;
     setResolved(false);
     setOpen(false);
     setMessage('');
@@ -129,6 +132,8 @@ export function usePremiumUpgradeSurvey({
     },
     submit: () => {
       if (!canSubmit || !user || !userId) return;
+      if (sendingUserRef.current) return;
+      sendingUserRef.current = userId;
       setSending(true);
       setError(null);
       submitFeedback(user, {
@@ -150,6 +155,7 @@ export function usePremiumUpgradeSurvey({
           );
         })
         .finally(() => {
+          if (sendingUserRef.current === userId) sendingUserRef.current = null;
           setSending(false);
         });
     },
