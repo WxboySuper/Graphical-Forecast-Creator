@@ -1,15 +1,18 @@
 /**
  * Client-side kill switch for Auto-TSTM.
  *
- * The server generator now reads the SPC REFS calibrated thunder product
- * (``refsct``, the HREFCT replacement), but the feature stays off until the
- * maintainer re-enables it. Re-enabling takes all of: set this flag to
- * ``false``, set ``TSTM_GENERATION_ENABLED`` and ``TSTM_INGESTION_ENABLED``
- * to ``"true"`` in the deployment config, and confirm the hosting path in
- * #1912. Keeping the flag on is inert-safe: even if a server switch flips
- * early, the client still will not fetch or show the panel.
+ * Off means the client may fetch cached SPC REFS (`refsct`) guidance. It does
+ * not enable a deployment by itself. Beta serves that guidance from R2 through
+ * the beta Worker and reports `TSTM_GENERATION_ENABLED` as available only when
+ * its deployment switch and bucket binding are present. Production still runs
+ * the VPS API with `TSTM_GENERATION_ENABLED=false` (see
+ * `deploy/production-deployment-config.json`, which extends
+ * `deploy/common-deployment-config.json`), so a production build from this
+ * code still hides the panel behind the capability gate and answers latest
+ * requests with the standard disabled response. Setting this back to `true`
+ * stops the client from fetching or showing the panel on every build.
  */
-export const AUTO_TSTM_DISABLED = true;
+export const AUTO_TSTM_DISABLED = false;
 
 export const AUTO_TSTM_DISABLED_MESSAGE =
-  'Auto-TSTM / automatic thunderstorm guidance is temporarily disabled. The generator now uses the SPC REFS calibrated thunder product, but this deployment has not re-enabled Auto-TSTM yet.';
+  'Auto-TSTM is unavailable on this deployment right now. Cached guidance is published on a schedule, so please check back later.';
