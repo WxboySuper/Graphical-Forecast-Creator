@@ -73,8 +73,7 @@ async function deliver(env, record) {
     // Building or sending the payload failed; the row is stored and is marked failed below.
   }
   try {
-    // COALESCE keeps a thread already recorded by a status update instead of overwriting or clearing it.
-    await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = COALESCE(discord_thread_id, ?) WHERE id = ?').bind(result.status, result.threadId, record.id).run();
+    await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = ? WHERE id = ?').bind(result.status, result.threadId, record.id).run();
   } catch {
     // A failed status update must not surface as an unhandled rejection.
   }
@@ -121,44 +120,26 @@ async function rememberThread(env, id, threadId) {
   catch { /* The update was posted; a later update will simply start another thread. */ }
 }
 
-/** Posts the update without thread fields, for text channels and while original delivery is pending. */
-async function postPlainUpdate(env, target, payload) {
-  const plain = await post(env, target.url, payload);
-  return plain.ok ? 'sent' : 'failed';
-}
-
-/** True when the original delivery is still pending and will create and record the thread itself. */
-function deliveryPendingWithoutThread(item, target) {
-  return !target.threadId && item.discord_status === 'pending';
-}
-
-/** Starts a fresh forum thread for the update and records it for later updates. */
-async function createUpdateThread(env, target, item, payload) {
-  const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
-  if (!retry.ok) {
-    // A text channel rejects thread fields too (an updates webhook for another channel cannot see the stored
-    // thread), so as a last resort post the update plainly to the channel.
-    if (!(await rejectsForumFields(retry))) return 'failed';
-    return postPlainUpdate(env, target, payload);
-  }
-  await rememberThread(env, item.id, await threadIdFrom(retry));
-  return 'sent';
-}
-
 async function deliverStatusUpdate(env, id, status) {
   try {
-    const item = await env.FEEDBACK_DB.prepare('SELECT id, category, message, build_target, discord_thread_id, discord_status FROM feedback WHERE id = ?').bind(id).first();
+    const item = await env.FEEDBACK_DB.prepare('SELECT id, category, message, build_target, discord_thread_id FROM feedback WHERE id = ?').bind(id).first();
     const target = item && updateTarget(env, item);
     if (!target) return 'skipped';
     const payload = statusUpdatePayload(item, status);
     const response = await post(env, target.url, payload, target.threadId);
     if (response.ok) return 'sent';
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
-    // While the original delivery is pending, let it create and record the thread instead of competing with it.
-    // Repeating the same threadless post cannot succeed on a forum, so skip the duplicate call.
-    if (deliveryPendingWithoutThread(item, target)) return 'failed';
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
-    return createUpdateThread(env, target, item, payload);
+    const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
+    if (!retry.ok) {
+      // A text channel rejects thread fields too (an updates webhook for another channel cannot see the stored
+      // thread), so as a last resort post the update plainly to the channel.
+      if (!(await rejectsForumFields(retry))) return 'failed';
+      const plain = await post(env, target.url, payload);
+      return plain.ok ? 'sent' : 'failed';
+    }
+    await rememberThread(env, item.id, await threadIdFrom(retry));
+    return 'sent';
   } catch {
     // Notifications are best effort; the status change is already stored.
     return 'failed';
