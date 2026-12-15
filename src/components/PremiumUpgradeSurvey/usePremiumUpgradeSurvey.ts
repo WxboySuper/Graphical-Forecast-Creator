@@ -6,7 +6,11 @@ import {
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
-import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
+import {
+  consumePremiumUpgradeSurveyPreviewParam,
+  isPremiumUpgradeSurveyPreviewEnabled,
+  setPremiumUpgradeSurveyStatus,
+} from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
 import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
 
@@ -49,6 +53,7 @@ export function usePremiumUpgradeSurvey({
   );
 
   const location = useLocation();
+  const [previewOverride, setPreviewOverride] = useState<boolean>(() => isPremiumUpgradeSurveyPreviewEnabled());
   const [resolved, setResolved] = useState(false);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -63,6 +68,13 @@ export function usePremiumUpgradeSurvey({
     setError(null);
   }, [userId]);
 
+  // A one-time preview URL parameter opts this browser in and is stripped from the URL.
+  useEffect(() => {
+    if (consumePremiumUpgradeSurveyPreviewParam()) {
+      setPreviewOverride(isPremiumUpgradeSurveyPreviewEnabled());
+    }
+  }, []);
+
   const eligible = useMemo(
     () => isPremiumUpgradeSurveyEligible({
       resolved,
@@ -71,9 +83,10 @@ export function usePremiumUpgradeSurvey({
       signedIn,
       userId,
       paidPremium,
+      previewOverride,
       graceEpoch,
     }),
-    [blocked, entitlementLoading, graceEpoch, paidPremium, resolved, signedIn, userId],
+    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, userId],
   );
 
   useEffect(() => {

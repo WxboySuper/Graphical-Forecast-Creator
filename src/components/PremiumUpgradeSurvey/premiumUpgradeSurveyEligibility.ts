@@ -11,15 +11,25 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   signedIn: boolean;
   userId?: string;
   paidPremium: boolean;
+  /**
+   * Client-side preview opt-in for this browser. When true, the paid-plan and
+   * already-resolved/dismissed checks are waived. Sign-in, blocking, loading,
+   * feedback-flag, and grace checks still apply.
+   */
+  previewOverride?: boolean;
   /** Bumped when post-upgrade grace is written or expires so callers re-read sessionStorage. */
   graceEpoch: number;
 }
 
 /** Returns whether the one-time Premium upgrade survey should be offered. */
 export function isPremiumUpgradeSurveyEligible(input: PremiumUpgradeSurveyEligibilityInput): boolean {
-  if (input.resolved || input.blocked || input.entitlementLoading) return false;
+  const previewOverride = input.previewOverride === true;
+  if (input.blocked || input.entitlementLoading) return false;
+  if (!previewOverride && input.resolved) return false;
   if (!isFeedbackEnabled()) return false;
-  if (!input.signedIn || !input.userId || !input.paidPremium) return false;
+  if (!input.signedIn || !input.userId) return false;
+  if (!previewOverride && !input.paidPremium) return false;
   if (isPremiumUpgradeSurveyGraceActive(input.userId)) return false;
+  if (previewOverride) return input.graceEpoch >= 0;
   return getPremiumUpgradeSurveyStatus(input.userId) === 'pending' && input.graceEpoch >= 0;
 }
