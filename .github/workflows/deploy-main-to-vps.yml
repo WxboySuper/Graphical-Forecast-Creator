@@ -64,6 +64,7 @@ jobs:
       source_sha: ${{ steps.source.outputs.sha }}
       app_version: ${{ steps.version.outputs.raw }}
       marketing_available: ${{ steps.marketing.outputs.available }}
+      deploy_action: ${{ steps.worker_action.outputs.action }}
     steps:
       - name: Resolve production source
         id: source
@@ -96,6 +97,29 @@ jobs:
         with:
           ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+      - name: Resolve Worker deployment action before approval
+        id: worker_action
+        env:
+          DEPLOY_ACTION: ${{ inputs.deploy_action || '' }}
+        run: |
+          set -euo pipefail
+          SCRIPT=.worker-tools/scripts/resolve-production-deploy-action.mjs
+          if [ ! -f "$SCRIPT" ]; then
+            echo '::error::Worker deployment action resolver is missing.'
+            exit 1
+          fi
+          ACTION=$(node "$SCRIPT")
+          case "$ACTION" in
+            live|stage|none) ;;
+            *) echo '::error::Worker deployment action must resolve to live, stage, or none.'; exit 1 ;;
+          esac
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
       - name: Verify source and stable version
         id: version
         env:
@@ -243,18 +267,37 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  deploy_workers:
+    name: Gate and deploy changed production Workers
+    if: >-
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/')) &&
+      needs.preflight.outputs.deploy_action != 'none'
+    needs: [preflight]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/deploy-workers.yml
+    with:
+      target: production
+      ref: ${{ needs.preflight.outputs.source_ref }}
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+      deploy_workers: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) }}
+      worker: ${{ github.event_name == 'release' && 'changed' || (inputs.deploy_worker && 'all' || 'changed') }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_API_TOKEN || '' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ needs.preflight.outputs.deploy_action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.event.release.target_commitish, 'stable/')
+      always() && needs.preflight.result == 'success' && needs.deploy_workers.result == 'success' &&
+      needs.preflight.outputs.deploy_action != 'none' &&
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       actions: read
-    # Every production deploy, manual or release-triggered, waits for an approval click.
-    environment: production-promote
-    needs: [preflight]
+    needs: [preflight, deploy_workers]
     env:
       RSYNC_RSH: ssh -o StrictHostKeyChecking=yes
 
@@ -273,6 +316,14 @@ jobs:
 
       - name: Verify downloaded artifacts
         run: sha256sum --check production-artifacts.sha256
+
+      - name: Checkout Worker deployment tooling
+        if: (github.event_name == 'release' || inputs.deploy_worker)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
 
       - name: Verify pinned source checkout
         env:
@@ -599,10 +650,11 @@ jobs:
       - name: Deploy production Worker frontend
         if: steps.manifest.outputs.skip != 'true' && steps.manifest.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker)
         run: |
+          WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -n "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
-            printf '%s' "$PRODUCTION_WORKER_SHARED_SECRET" | pnpm dlx wrangler@4.160.1 secret put PRODUCTION_WORKER_SHARED_SECRET --config cloudflare/wrangler.production.jsonc
+            printf '%s' "$PRODUCTION_WORKER_SHARED_SECRET" | pnpm dlx wrangler@$WRANGLER_VERSION secret put PRODUCTION_WORKER_SHARED_SECRET --config cloudflare/wrangler.production.jsonc
           fi
-          pnpm dlx wrangler@4.160.1 deploy --config cloudflare/wrangler.production.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.production.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -623,12 +675,13 @@ jobs:
       - name: Deploy marketing Worker
         if: steps.marketing.outputs.available == 'true'
         run: |
+          WRANGLER_VERSION=$(node -p "require('./.worker-tools/cloudflare/workers.json').wranglerVersion")
           if [ -z "$PRODUCTION_WORKER_SHARED_SECRET" ]; then
             echo "::error::PRODUCTION_WORKER_SHARED_SECRET is required for trusted client IP forwarding."
             exit 1
           fi
-          printf '%s' "$PRODUCTION_WORKER_SHARED_SECRET" | pnpm dlx wrangler@4.160.1 secret put PRODUCTION_WORKER_SHARED_SECRET --config cloudflare/wrangler.marketing.jsonc
-          pnpm dlx wrangler@4.160.1 deploy --config cloudflare/wrangler.marketing.jsonc
+          printf '%s' "$PRODUCTION_WORKER_SHARED_SECRET" | pnpm dlx wrangler@$WRANGLER_VERSION secret put PRODUCTION_WORKER_SHARED_SECRET --config cloudflare/wrangler.marketing.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.marketing.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

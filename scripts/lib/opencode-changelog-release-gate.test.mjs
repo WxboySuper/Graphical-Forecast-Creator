@@ -56,7 +56,7 @@ test('stable release requires a clean final audit; beta does not run one', () =>
 
 test('beta release deploys through the shared Clerk+D1 workflow and never touches the VPS', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /uses: \.\/\.github\/workflows\/deploy-beta-workers\.yml/);
+  assert.match(workflow, /uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
   assert.match(workflow, /smoke-test-beta-site\.mjs/);
   assert.doesNotMatch(workflow, /gfc-beta-analytics|BETA_SSH|wrangler\.beta\.jsonc|deploy_api/);
 });

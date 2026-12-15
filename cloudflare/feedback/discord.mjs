@@ -26,7 +26,7 @@ function createPayload(env, record) {
 async function threadIdFrom(response) {
   try {
     const message = await response.json();
-    return /^\d{1,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
+    return /^\d{5,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
   } catch {
     return null;
   }
@@ -98,10 +98,11 @@ export function statusUpdatePayload(item, status) {
   };
 }
 
-// A separate updates webhook takes every update. Otherwise the update goes into the item's forum thread when
-// one is known, or straight to the main webhook's channel (a text channel, or an item without a stored thread).
+// A separate updates webhook takes every update. Either way the update goes into the item's forum thread when
+// one is known, so a forum keeps one thread per item; an item without a stored thread posts to the channel
+// (a text channel, or a forum that then starts a thread of its own).
 function updateTarget(env, item) {
-  if (env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL, threadId: null };
+  if (env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL, threadId: item.discord_thread_id ?? null };
   if (env.FEEDBACK_DISCORD_WEBHOOK_URL) return { url: env.FEEDBACK_DISCORD_WEBHOOK_URL, threadId: item.discord_thread_id ?? null };
   return null;
 }
@@ -130,7 +131,13 @@ async function deliverStatusUpdate(env, id, status) {
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
-    if (!retry.ok) return 'failed';
+    if (!retry.ok) {
+      // A text channel rejects thread fields too (an updates webhook for another channel cannot see the stored
+      // thread), so as a last resort post the update plainly to the channel.
+      if (!(await rejectsForumFields(retry))) return 'failed';
+      const plain = await post(env, target.url, payload);
+      return plain.ok ? 'sent' : 'failed';
+    }
     await rememberThread(env, item.id, await threadIdFrom(retry));
     return 'sent';
   } catch {

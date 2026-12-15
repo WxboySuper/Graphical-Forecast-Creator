@@ -9,7 +9,9 @@ import { produce } from 'immer';
 import type { DayType, DiscussionData } from '../types/outlooks';
 import type { WorkflowMetadata } from '../types/workflow';
 import { applyCreateOutlookUpdate } from './forecastVersioning';
+import { createInitialForecastState } from './forecastInitialState';
 import reducer, {
+  initializeForecastCycleDate,
   addFeature,
   applyAutoCategoricalSync,
   applyTrimmedCurrentDayOutlooks,
@@ -1113,7 +1115,27 @@ describe('forecastSlice undo/redo', () => {
     });
 
     describe('startBlankCycle', () => {
-      it('starts a blank cycle without workflow metadata', () => {
+      it('initializes the placeholder cycle date from the action timestamp without marking edits', () => {
+      const timestamp = new Date(2026, 11, 15, 12, 0, 0).toISOString();
+      const action = { ...initializeForecastCycleDate(), meta: { timestamp } };
+      const sliceInitial = reducer(undefined, action);
+      const factoryInitial = reducer(createInitialForecastState(), action);
+
+      expect(sliceInitial.forecastCycle.cycleDate).toBe('2026-12-15');
+      expect(factoryInitial.forecastCycle.cycleDate).toBe('2026-12-15');
+      expect(sliceInitial.isSaved).toBe(true);
+      expect(factoryInitial.isSaved).toBe(true);
+    });
+
+    it('does not overwrite a cycle date the user or restore already set', () => {
+      const timestamp = new Date(2026, 11, 15, 12, 0, 0).toISOString();
+      const stamped = reducer(undefined, startBlankCycle({ cycleDate: '2026-08-12' }));
+      const state = reducer(stamped, { ...initializeForecastCycleDate(), meta: { timestamp } });
+
+      expect(state.forecastCycle.cycleDate).toBe('2026-08-12');
+    });
+
+    it('starts a blank cycle without workflow metadata', () => {
         const state = reducer(undefined, startBlankCycle({}));
         
         expect(state.forecastCycle.days[1]).toBeDefined();

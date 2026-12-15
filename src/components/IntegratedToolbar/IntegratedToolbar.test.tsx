@@ -230,6 +230,24 @@ describe('TabbedIntegratedToolbar layout scaffolding', () => {
     expect(forecastSection).toHaveClass('min-w-[518px]');
     expect(forecastSection?.querySelector('.tabbed-integrated-toolbar__day-strip')).not.toHaveClass('min-w-max');
   });
+
+  test('Severe Draw and Layers sections avoid inflated min-width classes so 1440px desktop fits without scrolling', async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+
+    const typeSection = document.querySelector('.tabbed-integrated-toolbar__section--type');
+    const selectionSection = document.querySelector('.tabbed-integrated-toolbar__section--selection');
+    const probButton = document.querySelector('.tabbed-integrated-toolbar__probability-button');
+    expect(typeSection).not.toHaveClass('min-w-[316px]');
+    expect(selectionSection).not.toHaveClass('min-w-[384px]');
+    expect(probButton).toHaveClass('min-w-[50px]');
+
+    await user.click(screen.getByRole('tab', { name: /Layers/i }));
+    const ghostSection = document.querySelector('.tabbed-integrated-toolbar__section--ghost-layers');
+    const baseMapSection = document.querySelector('.tabbed-integrated-toolbar__section--base-map');
+    expect(ghostSection).not.toHaveClass('lg:min-w-[620px]');
+    expect(baseMapSection).not.toHaveClass('min-w-[330px]');
+  });
   /* eslint-enable testing-library/no-node-access */
 });
 

@@ -345,7 +345,56 @@ describe('cycleHistoryPersistence', () => {
     localStorage.setItem('gfc-cycle-history', JSON.stringify([{ id: 'new-legacy' }]));
     mod.migrateLegacyCycleHistory('user-1');
     expect(localStorage.getItem('gfc-cycle-history')).toBe(JSON.stringify([{ id: 'new-legacy' }]));
-    expect(localStorage.getItem('gfc-cycle-history:user-user-1')).toBe(JSON.stringify([{ id: 'new-legacy' }]));
+    expect(localStorage.getItem('gfc-cycle-history:user-user-1')).toBe(JSON.stringify([{ id: 'legacy' }]));
+  });
+
+  test('keeps signed-in snapshot history on reload instead of re-importing the signed-out snapshot', async () => {
+    const mod = await import('./cycleHistoryPersistence');
+    const signedOutCycle: import('../store/forecastSlice').SavedCycle = {
+      id: 'signed-out',
+      timestamp: 't1',
+      cycleDate: 'd1',
+      forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-04-20' },
+      stats: { forecastDays: 1, totalOutlooks: 1, totalFeatures: 1 },
+    };
+    const signedInCycle: import('../store/forecastSlice').SavedCycle = {
+      ...signedOutCycle,
+      id: 'signed-in',
+      timestamp: 't2',
+      cycleDate: '2026-04-21',
+    };
+    mod.saveCycleHistoryToStorage([signedOutCycle]);
+
+    mod.migrateLegacyCycleHistory('user-1');
+    mod.saveCycleHistoryToStorage([signedInCycle], 'user-1');
+
+    mod.migrateLegacyCycleHistory('user-1');
+    const loaded = mod.loadCycleHistorySnapshotFromStorage('user-1');
+
+    expect(loaded.cycles.map((cycle) => cycle.id)).toEqual(['signed-in']);
+    expect(JSON.parse(localStorage.getItem('gfc-cycle-history:user-user-1') ?? '{}').cycles.map((cycle: { id: string }) => cycle.id))
+      .toEqual(['signed-in']);
+  });
+
+  test('does not resurrect a deleted signed-in history on reload', async () => {
+    const mod = await import('./cycleHistoryPersistence');
+    const signedOutCycle: import('../store/forecastSlice').SavedCycle = {
+      id: 'signed-out',
+      timestamp: 't1',
+      cycleDate: 'd1',
+      forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-04-20' },
+      stats: { forecastDays: 1, totalOutlooks: 1, totalFeatures: 1 },
+    };
+    mod.saveCycleHistoryToStorage([signedOutCycle]);
+
+    mod.migrateLegacyCycleHistory('user-1');
+    mod.saveCycleHistoryToStorage([], 'user-1');
+
+    mod.migrateLegacyCycleHistory('user-1');
+    const loaded = mod.loadCycleHistorySnapshotFromStorage('user-1');
+
+    expect(loaded.cycles).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('gfc-cycle-history:user-user-1') ?? '[]').cycles).toEqual([]);
   });
 
   test('does not import legacy cycle history into a different signed-in account', async () => {

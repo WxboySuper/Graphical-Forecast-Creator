@@ -309,7 +309,7 @@ jobs:
           CI: false
           VITE_BUILD_TARGET: local
 
-      - name: Enforce entry-chunk budget
+      - name: Enforce JavaScript bundle budgets
         run: node scripts/check-bundle-budget.mjs
 
       - name: Run tests with coverage
@@ -354,6 +354,9 @@ jobs:
 
       - name: Run weather generator tests
         run: python -m unittest discover -s server/weather -p 'test_*.py' -v
+
+      - name: Run Auto-TSTM publisher tests
+        run: python -m unittest discover -s scripts/tstm -p 'test_*.py' -v
 
   e2e:
     needs: [typecheck, feature-exposure-policy, lint]

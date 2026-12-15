@@ -10,6 +10,7 @@ const {
   buildCacheData,
   cacheFilePath,
   computeCandidateRuns,
+  cycleDateForRun,
   deleteCache,
   getTstmCacheHealth,
   isCacheExpired,
@@ -54,8 +55,36 @@ describe('tstm-ingestion', () => {
       assert.equal(isRunComplete(null), false);
     });
 
-    it('returns false for empty features', () => {
+    it('returns false for empty features without completeness proof', () => {
       assert.equal(isRunComplete({ features: [] }), false);
+    });
+
+    it('returns false for empty features without full coverage', () => {
+      const fullSource = { sources: { calibratedThunder: { period: 'full' } } };
+      assert.equal(
+        isRunComplete({
+          ...fullSource,
+          features: [],
+          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1], missingHours: [24] },
+        }),
+        false
+      );
+      assert.equal(
+        isRunComplete({
+          ...fullSource,
+          features: [],
+          completeness: { complete: true, checkedHours: [], matchedHours: [], missingHours: [] },
+        }),
+        false
+      );
+      assert.equal(
+        isRunComplete({
+          sources: { calibratedThunder: { period: '4hr' } },
+          features: [],
+          completeness: { complete: true, checkedHours: [21, 24], matchedHours: [21, 24], missingHours: [] },
+        }),
+        false
+      );
     });
 
     it('returns false when completeness.complete is false', () => {
@@ -63,11 +92,26 @@ describe('tstm-ingestion', () => {
         isRunComplete({ features: [{}], completeness: { complete: false } }),
         false
       );
+      assert.equal(
+        isRunComplete({
+          features: [],
+          completeness: { complete: false, checkedHours: [1, 24], matchedHours: [], missingHours: [1, 24] },
+        }),
+        false
+      );
     });
 
     it('returns true when completeness.complete is true', () => {
       assert.equal(
         isRunComplete({ features: [{}], completeness: { complete: true } }),
+        true
+      );
+      assert.equal(
+        isRunComplete({
+          sources: { calibratedThunder: { period: 'full' } },
+          features: [],
+          completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
+        }),
         true
       );
     });
@@ -206,43 +250,76 @@ describe('tstm-ingestion', () => {
 
   describe('runIngestionCycle', () => {
     let dir;
-    beforeEach(() => { dir = tmpDir(); });
+    let env;
+    beforeEach(() => {
+      dir = tmpDir();
+      env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
+    });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    it('writes cache when generator returns complete data', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
-      const runGenerator = async () => ({
-        ...SAMPLE_CACHE_DATA,
-        completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] },
-      });
+    const runCycle = (runGenerator, now = '2026-06-15T15:00:00Z') =>
+      runIngestionCycle({ env, target: 'beta', runGenerator, now: new Date(now).getTime() });
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
+    it('writes cache when generator returns complete data, including a thunder-free run', async () => {
+      const completeness = { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] };
+      const cases = [
+        { features: SAMPLE_CACHE_DATA.features, expectedCount: 1 },
+        { features: [], expectedCount: 0 },
+      ];
 
-      const cached = readCache('beta', 1, 'full', env);
-      assert.ok(cached);
-      assert.equal(cached.complete, true);
-      assert.equal(cached.features.length, 1);
+      for (const { features, expectedCount } of cases) {
+        const sources = { calibratedThunder: { period: 'full' } };
+        const runGenerator = async () => ({ ...SAMPLE_CACHE_DATA, sources, features, completeness });
+
+        await runCycle(runGenerator);
+
+        const cached = readCache('beta', 1, 'full', env);
+        assert.ok(cached);
+        assert.equal(cached.complete, true);
+        assert.equal(cached.features.length, expectedCount);
+      }
+    });
+
+    it('anchors cycleDate on the convective day containing the run', () => {
+      // A convective day runs 12Z to 12Z: 00Z and 06Z runs belong to the previous
+      // calendar date, 12Z and 18Z runs to their own date. Passing the run's UTC
+      // date for a 00Z/06Z run would roll Day 1 a day too early.
+      assert.equal(cycleDateForRun('2026-06-15T00:00:00Z'), '2026-06-14');
+      assert.equal(cycleDateForRun('2026-06-15T06:00:00Z'), '2026-06-14');
+      assert.equal(cycleDateForRun('2026-06-15T12:00:00Z'), '2026-06-15');
+      assert.equal(cycleDateForRun('2026-06-15T18:00:00Z'), '2026-06-15');
+      assert.equal(cycleDateForRun('2026-06-15T11:59:59Z'), '2026-06-14');
+    });
+
+    it('sends the previous date as cycleDate for 00Z and 06Z Day 1 runs', async () => {
+      const cases = [
+        ['2026-06-15T05:00:00Z', '2026-06-15T00:00:00Z'],
+        ['2026-06-15T09:00:00Z', '2026-06-15T06:00:00Z'],
+      ];
+
+      for (const [now, day1Run] of cases) {
+        const payloads = [];
+        const runGenerator = async (payload) => {
+          payloads.push(payload);
+          return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
+        };
+
+        await runCycle(runGenerator, now);
+
+        const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
+        assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: day1Run });
+        assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
+      }
     });
 
     it('passes full run timestamp as cycleRun to generator', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
       let receivedPayload;
       const runGenerator = async (payload) => {
         receivedPayload = payload;
         return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1, 24], matchedHours: [1, 24], missingHours: [] } };
       };
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
+      await runCycle(runGenerator);
 
       assert.ok(receivedPayload);
       assert.equal(receivedPayload.cycleRun, '2026-06-15T12:00:00Z');
@@ -250,7 +327,6 @@ describe('tstm-ingestion', () => {
     });
 
     it('retains existing cache when data is not ready', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
       writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
 
       const runGenerator = async () => ({
@@ -258,12 +334,7 @@ describe('tstm-ingestion', () => {
         completeness: { complete: false, checkedHours: [1, 24], matchedHours: [], missingHours: [1, 24] },
       });
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
+      await runCycle(runGenerator);
 
       // Cache should still be the original data
       const cached = readCache('beta', 1, 'full', env);
@@ -272,19 +343,13 @@ describe('tstm-ingestion', () => {
     });
 
     it('retains existing cache when generator throws', async () => {
-      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
       writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
 
       const runGenerator = async () => {
         throw new Error('SPC data unavailable');
       };
 
-      await runIngestionCycle({
-        env,
-        target: 'beta',
-        runGenerator,
-        now: new Date('2026-06-15T15:00:00Z').getTime(),
-      });
+      await runCycle(runGenerator);
 
       const cached = readCache('beta', 1, 'full', env);
       assert.ok(cached);
@@ -344,17 +409,22 @@ describe('tstm-ingestion', () => {
   });
 
   describe('buildCacheData', () => {
+    const generatorResult = (overrides = {}) => ({
+      run: '2026-06-13T12:00:00Z',
+      features: SAMPLE_CACHE_DATA.features,
+      effectiveStart: '2026-06-13T06:00:00Z',
+      effectiveEnd: '2026-06-14T12:00:00Z',
+      thresholds: SAMPLE_CACHE_DATA.thresholds,
+      generatedAt: '2026-06-13T14:05:00Z',
+      ...overrides,
+    });
+
     it('persists forecastHours and warnings for client parsing', () => {
-      const cached = buildCacheData({
-        run: '2026-06-13T12:00:00Z',
-        features: SAMPLE_CACHE_DATA.features,
-        effectiveStart: '2026-06-13T06:00:00Z',
-        effectiveEnd: '2026-06-14T12:00:00Z',
-        forecastHours: [12, 24],
-        warnings: ['sample warning'],
-        thresholds: SAMPLE_CACHE_DATA.thresholds,
-        generatedAt: '2026-06-13T14:05:00Z',
-      }, 1, 'full');
+      const cached = buildCacheData(
+        generatorResult({ forecastHours: [12, 24], warnings: ['sample warning'] }),
+        1,
+        'full'
+      );
 
       assert.deepEqual(cached.forecastHours, [12, 24]);
       assert.deepEqual(cached.warnings, ['sample warning']);
@@ -368,32 +438,17 @@ describe('tstm-ingestion', () => {
           period: 'full',
         },
       };
-      const cached = buildCacheData({
-        run: '2026-06-13T12:00:00Z',
-        features: SAMPLE_CACHE_DATA.features,
-        effectiveStart: '2026-06-13T06:00:00Z',
-        effectiveEnd: '2026-06-14T12:00:00Z',
-        forecastHours: [24],
-        warnings: [],
-        thresholds: SAMPLE_CACHE_DATA.thresholds,
-        generatedAt: '2026-06-13T14:05:00Z',
-        sources,
-      }, 1, 'full');
+      const cached = buildCacheData(
+        generatorResult({ forecastHours: [24], warnings: [], sources }),
+        1,
+        'full'
+      );
 
       assert.deepEqual(cached.sources, sources);
     });
 
     it('defaults sources to an empty object when generator output omits them', () => {
-      const cached = buildCacheData({
-        run: '2026-06-13T12:00:00Z',
-        features: SAMPLE_CACHE_DATA.features,
-        effectiveStart: '2026-06-13T06:00:00Z',
-        effectiveEnd: '2026-06-14T12:00:00Z',
-        forecastHours: [24],
-        warnings: [],
-        thresholds: SAMPLE_CACHE_DATA.thresholds,
-        generatedAt: '2026-06-13T14:05:00Z',
-      }, 1, 'full');
+      const cached = buildCacheData(generatorResult({ forecastHours: [24], warnings: [] }), 1, 'full');
 
       assert.deepEqual(cached.sources, {});
     });

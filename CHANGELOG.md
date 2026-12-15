@@ -9,6 +9,14 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Premium survey dialog on narrow screens:** The survey footer buttons no longer overflow the dialog edge on very narrow windows or at high zoom; they wrap inside the dialog instead.
+- **Beta billing after account deletion:** Paid Checkouts completed after account deletion are now refunded automatically, while subscriptions created during a deletion race are canceled immediately and failed refunds remain retryable.
+- **Auto-TSTM thunder-free days:** When SPC forecasts no thunderstorms for Day 1 or Day 2, Auto-TSTM now publishes an empty outlook for that day instead of keeping the previous day's thunderstorm polygons. Runs with missing source data still leave the last good guidance in place.
+- **Auto-TSTM Day 1 timing:** Before noon UTC, Day 1 guidance now covers the rest of the current convective day ending at 12Z instead of mostly duplicating Day 2, so early-morning guidance no longer drops the hours before noon.
+- **Severe workspace layout at 1440x900:** Matched the navigation bar height to the 64px header offset to remove the 1px page vertical scrollbar, and tightened the Severe bottom toolbar Draw and Layers spacing so controls fit without horizontal scrolling at 1440x900.
+- **Forecast history retention:** GFC keeps about 13 months of grade history and a small on-device record of each saved forecast, so a full year of forecasting is still available for the year-end report. The grade list still shows your latest 25 grades, and Cycle History still shows your latest 50 saved forecasts.
+- **Beta invoice billing events:** Paid and failed invoice events now update premium status on the beta backend, and a late paid invoice for a deleted account is refunded instead of kept.
+- **Beta billing events for unknown customers:** Billing events that arrive before an account is set up are now held for retry instead of being dropped, so premium access is not lost when the account appears later.
 - **Severe map Pan mode help text:** Removed the repeated `Pan mode: drag map to move, scroll to zoom.` prefix from the map toolbar help box so the Pan mode instructions appear once.
 - **Beta saved-data import:** Beta sign-in now checks the email and account ID stored inside a saved-data snapshot against your sign-in before importing it. A snapshot filed under the wrong email no longer loads into another person's account, and nothing is imported when the details do not match.
 - **Beta sign-in with a changed email:** If no saved beta data matches your sign-in email, the account page now says so instead of starting silently empty. Your data under the old email stays saved. Sign in with that verified email address or contact support to get it moved over.
@@ -39,17 +47,24 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
+
 - **Beta sign-in layout:** Beta sign-in now pairs the heading and account details beside Clerk's card with a Sign in and Create account switch, stacking the form under the title on narrow screens.
 - **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
 - **Send feedback:** Send feedback is now available in the production app as well as the beta site.
+- **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 
 #### Added
+
+- **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
 
 - **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.
 
 - **Mesoscale area styling:** Choose how each Mesoscale area looks. Pick the fill (none, hatch, or solid), its color and strength, and the outline color, width, and style (solid, dashed, dotted, or dash-dot) from colorblind-friendly swatches or any custom color. The legend and area list follow your choices, and **Reset to hazard default** returns an area to the color its hazard gives it. Areas you do not change look exactly as before.
 - **Beta Clerk and D1 migration:** Add a beta-only Clerk sign-in and Cloudflare D1 API path, with verified-email Firestore account migration and a retained R2 snapshot source. Firebase remains the beta release default until the migration is explicitly selected; production is unchanged.
+
+- **Auto-TSTM on beta:** The forecast editor Tools tab now offers Auto-TSTM on beta, previewing cached SPC REFS thunderstorm guidance for Day 1 or Day 2 before you apply it. Production is unchanged.
 
 ### Stable v2.x hotfixes
 
@@ -59,6 +74,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Discussion drafts across view changes:** Unpublished discussion text kept as a draft after switching scopes or leaving the Discussion view now survives closing or reloading the app.
+- **Cycle History confirmations:** The Confirm and Cancel buttons in Cycle History delete and load prompts are now clickable with a mouse or touch instead of sitting under the dimming overlay.
+- **First forecast date:** A first visit to the Severe workspace now uses today's date for the cycle instead of Jan 1, so forecasts saved that day appear under the right date.
+- **Signed-in cycle history:** Saving or deleting forecasts while signed in is no longer overwritten on reload by history imported from before signing in, and deleted forecasts stay deleted.
 - **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored when you reopen the editor.
 - **Discussion text on exit:** Discussion text typed just before closing or reloading is now saved and restored when you reopen the editor.
 - **Firestore sleep recovery:** Returning to a visible tab only resumes Firestore after GFC paused its network, preventing duplicate write streams during sign-in and settings saves.

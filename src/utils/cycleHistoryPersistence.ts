@@ -15,6 +15,11 @@ import { normalizeForecastCycle } from './outlookMapCoercion';
 import type { ForecastCycle, GFCForecastSaveData, CycleMetadata } from '../types/outlooks';
 import { getScopedStorageKey, getStorageScope } from './storageScope';
 import {
+  backfillForecastLedger,
+  claimAnonymousForecastLedger,
+  recordForecastLedgerChange,
+} from './forecastLedger';
+import {
   DEFAULT_FORECAST_WORKSPACE,
   resolveForecastWorkspaceId,
   type ForecastWorkspaceId,
@@ -218,6 +223,21 @@ const parseStoredCycleHistorySnapshot = (serialized: string | null): CycleHistor
   }
 };
 
+/**
+ * Returns whether a stored value is a readable history container, including a valid empty snapshot.
+ * Malformed values are not usable and may still be replaced by the legacy migration.
+ */
+const hasUsableCycleHistorySnapshot = (serialized: string | null): boolean => {
+  if (!serialized) return false;
+  try {
+    const parsed: unknown = JSON.parse(serialized);
+    if (Array.isArray(parsed)) return true;
+    return isRecord(parsed) && Array.isArray(parsed.cycles);
+  } catch {
+    return false;
+  }
+};
+
 /** Returns the account that claimed the legacy cycle-history copy, if any. */
 const readLegacyCycleHistoryClaim = (): string | null => localStorage.getItem(CYCLE_HISTORY_CLAIM_KEY);
 
@@ -238,11 +258,12 @@ const importLegacyCycleHistoryToScope = (userId: string, legacyValue: string): v
 
   const scopedKey = getCycleHistoryStorageKey(userId);
   const scopedValue = localStorage.getItem(scopedKey);
-  const scopedCycles = parseStoredCycleHistory(scopedValue);
-  if (scopedValue !== null && scopedCycles.length > 0) return;
+  if (hasUsableCycleHistorySnapshot(scopedValue)) return;
 
+  const isFirstClaim = readLegacyCycleHistoryClaim() === null;
   localStorage.setItem(scopedKey, legacyValue);
   writeLegacyCycleHistoryClaim(userId);
+  if (isFirstClaim) claimAnonymousForecastLedger(userId);
 };
 
 /** Moves usable anonymous cycle history into the signed-in account scope when its current scope is empty or unusable. */
@@ -285,7 +306,7 @@ export const loadCycleHistorySnapshotFromStorage = (userId?: string | null): Cyc
     const scopedKey = getCycleHistoryStorageKey(userId);
     const scopedSerialized = localStorage.getItem(scopedKey);
     const scopedSnapshot = parseStoredCycleHistorySnapshot(scopedSerialized);
-    if (scopedSnapshot.cycles.length > 0 || !userId) {
+    if (hasUsableCycleHistorySnapshot(scopedSerialized) || !userId) {
       if (!userId && scopedSerialized === null) {
         const legacySerialized = localStorage.getItem(LEGACY_CYCLE_HISTORY_KEY);
         if (legacySerialized) {
@@ -325,6 +346,7 @@ export const useCycleHistoryPersistence = (userId?: string | null): void => {
     dispatch(loadCycleHistory([]));
     migrateLegacyCycleHistory(userId);
     const snapshot = loadCycleHistorySnapshotFromStorage(userId);
+    backfillForecastLedger(userId, snapshot.cycles);
     if (snapshot.cycles.length > 0) {
       dispatch(loadCycleHistory(snapshot));
     }
@@ -348,6 +370,8 @@ export const setupCycleHistoryListener = (store: Store<RootState>, userId?: stri
       } else {
         saveCycleHistoryToStorage(currentCycles, undefined, state.forecast.lifetimeCycleStats);
       }
+      // After the history write, so the ledger never takes space a save needed.
+      recordForecastLedgerChange(userId, previousCycles, currentCycles);
       previousCycles = currentCycles;
     }
   });

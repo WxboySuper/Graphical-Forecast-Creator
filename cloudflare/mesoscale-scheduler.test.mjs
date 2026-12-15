@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import worker, { JOBS, buildDispatchRequest, dispatchJob, jobsForCron } from './mesoscale-scheduler.mjs';
+import worker, { JOBS, buildDispatchRequest, dispatchJob, jobsForCron, reportSchedulerHeartbeat } from './mesoscale-scheduler.mjs';
 
 const env = { GITHUB_DISPATCH_TOKEN: 'github_pat_example' };
 const ingest = { workflow: 'mesoscale-ingest.yml' };
@@ -55,8 +55,32 @@ test('treats HTTP 204 as success and any other status as an error without leakin
   );
 });
 
+test('scheduler heartbeat skips without setup and pings the existing Mesoscale Worker when configured', async () => {
+  assert.deepEqual(await reportSchedulerHeartbeat({}), { skipped: true });
+  let received = null;
+  const result = await reportSchedulerHeartbeat({
+    MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test',
+    OPS_HEARTBEAT_SECRET: 'test-secret',
+  }, (url, init) => {
+    received = { url, init };
+    return new Response(null, { status: 204 });
+  });
+  assert.deepEqual(result, { skipped: false });
+  assert.equal(received.url, 'https://mesoscale.example.test/internal/heartbeat/scheduler');
+  assert.equal(received.init.method, 'POST');
+  assert.equal(received.init.headers.Authorization, 'Bearer test-secret');
+  await assert.rejects(
+    () => reportSchedulerHeartbeat({ MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test', OPS_HEARTBEAT_SECRET: 'test-secret' }, () => Promise.resolve(new Response(null, { status: 500 }))),
+    /heartbeat failed/,
+  );
+  await assert.rejects(
+    () => reportSchedulerHeartbeat({ MESOSCALE_HEALTH_URL: 'https://mesoscale.example.test/prefix', OPS_HEARTBEAT_SECRET: 'test-secret' }),
+    /Invalid Mesoscale health URL/,
+  );
+});
+
 test('rejects a malformed job before building a request', () => {
-  assert.throws(() => buildDispatchRequest(env, undefined), /Invalid scheduler job/);
+  assert.throws(() => buildDispatchRequest(env), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, {}), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, { workflow: '../x.yml' }), /Invalid scheduler job/);
   assert.throws(() => buildDispatchRequest(env, { workflow: 'a.yml/../b.yml' }), /Invalid scheduler job/);
@@ -71,6 +95,13 @@ test('a cron event without an expression is an error', async () => {
 
 test('the hourly cron starts the feed health check', () => {
   assert.deepEqual(jobsForCron('32 * * * *'), [{ workflow: 'mesoscale-health.yml' }]);
+});
+
+test('the half-hourly cron starts the Auto-TSTM publish, with no inputs', () => {
+  assert.deepEqual(jobsForCron('7,37 * * * *'), [{ workflow: 'tstm-ingest.yml' }]);
+  const { url, init } = buildDispatchRequest(env, jobsForCron('7,37 * * * *')[0]);
+  assert.ok(url.endsWith('/actions/workflows/tstm-ingest.yml/dispatches'));
+  assert.deepEqual(JSON.parse(init.body), { ref: 'main' });
 });
 
 test('an unknown cron expression is an error, not a silent no-op', () => {
