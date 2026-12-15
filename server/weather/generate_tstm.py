@@ -6,6 +6,13 @@ Uses the SPC calibrated thunder endpoint; returns empty features with warnings
 when the SPC data is unavailable for the requested period.
 
 Supported days: Day 1 (issuance→next 12Z) and Day 2 (12Z→12Z).
+
+``cycleDate`` is the convective anchor date: the calendar date of the 12Z that
+starts the convective day Day 1 belongs to. Day 1 ends at (cycleDate + 1) 12Z
+and Day 2 runs (cycleDate + 1) 12Z to (cycleDate + 2) 12Z, so the two windows
+are consecutive. Because a convective day runs 12Z to 12Z, a 00Z or 06Z REFS
+run still belongs to the previous date's convective day, and ingestion callers
+pass that previous date (see ``cycle_date_for_run`` in scripts/tstm/publish.py).
 SPC periods: "full" (24h, primary), "4hr" and "1hr" (fallbacks).
 Thresholds: core=0.30, support=0.10 (mirrored in client defaults).
 

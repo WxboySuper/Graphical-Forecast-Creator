@@ -11,8 +11,14 @@ Safety rules:
 - Nothing is written until the generated result is complete and inside the caps. A failed,
   partial or empty run therefore leaves the last good object in place.
 - The publisher never deletes. Stable keys are overwritten in place.
-- An identical run and period is not rewritten. An older run never replaces a newer stored run.
-  The same run may be upgraded from a fallback period (4hr or 1hr) to full, but never downgraded.
+- An identical run, period and valid window is not rewritten. An older run never replaces a
+  newer stored run. The same run may be upgraded from a fallback period (4hr or 1hr) to full,
+  but never downgraded. Two corrections override those guards: a result whose valid window
+  differs from the stored window for the same run replaces it (the stored window may be an
+  earlier rollover of the same source run, or the wrong window entirely), and an older
+  candidate may replace a newer stored run only when the stored window end is wrong for its
+  own run. Objects written before window ends were recorded in metadata count as differing
+  and are rewritten once.
 - The caps are constants, not settings, so a bad generator result cannot grow storage.
 """
 
@@ -79,9 +85,9 @@ class GeneratorOutput:
 
 
 class ObjectStore(Protocol):
-    def stored_state(self, key: str) -> tuple[str, str | None] | None: ...
+    def stored_state(self, key: str) -> tuple[str, str | None, str | None] | None: ...
     def list_keys(self, prefix: str, limit: int) -> list[str]: ...
-    def put_json(self, key: str, body: bytes, run: str, period: str) -> None: ...
+    def put_json(self, key: str, body: bytes, metadata: dict[str, str]) -> None: ...
 
 
 def format_run(moment: datetime) -> str:
@@ -96,6 +102,49 @@ def _floor_to_refs_cycle(moment: datetime) -> datetime:
 def _latest_refs_12z(moment: datetime) -> datetime:
     noon = moment.replace(hour=12, minute=0, second=0, microsecond=0)
     return noon if moment >= noon else noon - timedelta(days=1)
+
+
+def _parse_run(run: str) -> datetime | None:
+    try:
+        return datetime.strptime(run, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return None
+
+
+def convective_anchor_date(run: str) -> str | None:
+    """Date of the 12Z that started the convective day containing ``run``.
+
+    A convective day runs 12Z to 12Z, so runs before noon (00Z and 06Z) belong to the
+    previous calendar date's convective day. The generator anchors Day 1's end and
+    Day 2's start on this date, so callers must pass it as ``cycleDate`` instead of the
+    run's own UTC date. Returns None for a run string that does not parse.
+    """
+    moment = _parse_run(run)
+    if moment is None:
+        return None
+    if moment.hour < 12:
+        moment -= timedelta(days=1)
+    return moment.strftime("%Y-%m-%d")
+
+
+def cycle_date_for_run(run: str) -> str:
+    """The ``cycleDate`` to send the generator for ``run``. Falls back to the run's date."""
+    anchor = convective_anchor_date(run)
+    return anchor if anchor is not None else run[:10]
+
+
+def expected_effective_end(day: int, run: str) -> str | None:
+    """The valid window end the generator must produce for ``day`` from ``run``.
+
+    Day 1 ends at the 12Z that ends its convective day; Day 2 ends one day later.
+    Returns None when ``run`` does not parse.
+    """
+    anchor = convective_anchor_date(run)
+    if anchor is None:
+        return None
+    anchor_moment = datetime.strptime(anchor, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    end = (anchor_moment + timedelta(days=day)).replace(hour=12, minute=0, second=0, microsecond=0)
+    return format_run(end)
 
 
 def candidate_runs(now: datetime, buffer_hours: int = BUFFER_HOURS) -> list[Candidate]:
@@ -250,6 +299,55 @@ def run_generator(
     return result
 
 
+def _stored_window_wrong(day: int, stored_run: str, stored_end: str | None) -> bool:
+    """True when a recorded window end is wrong for its own run. No recorded end is never wrong."""
+    if stored_end is None:
+        return False
+    return stored_end != expected_effective_end(day, stored_run)
+
+
+def _same_run_outcome(
+    state: tuple[str, str | None, str | None],
+    incoming: tuple[str, str, str],
+) -> str | None:
+    """Skip label when the incoming run is the stored run, or None to write.
+
+    A differing valid window always replaces the stored object: the stored window
+    can be an earlier rollover of the same source run (the noon transition) or a
+    wrong window entirely. An identical window is skipped unless the incoming
+    result upgrades a fallback period to full.
+    """
+    _, stored_period, stored_end = state
+    _, period, effective_end = incoming
+    if stored_end != effective_end:
+        return None
+    if period == PERIOD:
+        if stored_period != PERIOD:
+            return None
+    return "unchanged"
+
+
+def _stored_outcome(
+    day: int,
+    state: tuple[str, str | None, str | None],
+    incoming: tuple[str, str, str],
+) -> str | None:
+    """Skip label for a stored object, or None when the incoming result should be written.
+
+    Both tuples are (run, period, effective_end). An older run replaces a newer
+    stored run only when the stored window is wrong for its own run.
+    """
+    stored_run, _, stored_end = state
+    run = incoming[0]
+    if run < stored_run:
+        if _stored_window_wrong(day, stored_run, stored_end):
+            return None
+        return "older"
+    if run == stored_run:
+        return _same_run_outcome(state, incoming)
+    return None
+
+
 def publish_day(
     candidate: Candidate,
     *,
@@ -259,12 +357,16 @@ def publish_day(
 ) -> str:
     """Generates and, when it is new and safe, writes one day. Returns the outcome label."""
     result = run_generator(
-        {"day": candidate.day, "cycleDate": candidate.run[:10], "cycleRun": candidate.run},
+        {"day": candidate.day, "cycleDate": cycle_date_for_run(candidate.run), "cycleRun": candidate.run},
         runner,
     )
     if not is_run_complete(result):
         return "not_ready"
     validate_result(result)
+    if result["effectiveEnd"] != expected_effective_end(candidate.day, candidate.run):
+        # The generator anchored the window on the wrong convective day. Writing it would
+        # store guidance for the wrong valid period, so treat it as not ready instead.
+        return "not_ready"
     run = result["run"]
     period = source_period(result)
     body = encode_object(build_object(result, candidate.day, now))
@@ -274,14 +376,12 @@ def publish_day(
     key = object_key(candidate.day)
     state = store.stored_state(key)
     if state is not None:
-        stored_run, stored_period = state
-        if run < stored_run:
-            return "older"
-        upgrades = period == PERIOD and stored_period != PERIOD
-        if run == stored_run and not upgrades:
-            return "unchanged"
+        skip = _stored_outcome(candidate.day, state, (run, period, result["effectiveEnd"]))
+        if skip is not None:
+            return skip
     check_prefix_cap(store, key)
-    store.put_json(key, body, run, period)
+    metadata = {"run": run, "period": period, "effectiveend": result["effectiveEnd"]}
+    store.put_json(key, body, metadata)
     return "written"
 
 
@@ -310,7 +410,7 @@ class R2Store:
         self.client = client
         self.bucket = bucket
 
-    def stored_state(self, key: str) -> tuple[str, str | None] | None:
+    def stored_state(self, key: str) -> tuple[str, str | None, str | None] | None:
         try:
             head = self.client.head_object(Bucket=self.bucket, Key=key)
         except Exception as exc:
@@ -321,19 +421,20 @@ class R2Store:
         run = metadata.get("run")
         if not run:
             return None
-        return run, metadata.get("period")
+        # S3 user metadata keys come back lowercased, and put_json writes them lowercase.
+        return run, metadata.get("period"), metadata.get("effectiveend")
 
     def list_keys(self, prefix: str, limit: int) -> list[str]:
         response = self.client.list_objects_v2(Bucket=self.bucket, Prefix=prefix, MaxKeys=limit)
         return [item["Key"] for item in response.get("Contents", [])]
 
-    def put_json(self, key: str, body: bytes, run: str, period: str) -> None:
+    def put_json(self, key: str, body: bytes, metadata: dict[str, str]) -> None:
         self.client.put_object(
             Bucket=self.bucket,
             Key=key,
             Body=body,
             ContentType="application/json",
-            Metadata={"run": run, "period": period},
+            Metadata=metadata,
         )
 
 
