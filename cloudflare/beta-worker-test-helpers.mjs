@@ -23,10 +23,10 @@ export const sendSignedStripeEvent = (env, event) => {
 /** Stubs network calls during a test and rejects every URL without an explicit fixture. */
 export const withMockFetch = async (action, route) => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) => {
-    const response = route(String(input), init);
+  globalThis.fetch = async (input, init) => {
+    const response = await route(String(input), init);
     if (response === undefined) throw new Error(`Unmocked outbound request: ${String(input)}`);
-    return Promise.resolve(response);
+    return response;
   };
   try { return await action(); } finally { globalThis.fetch = originalFetch; }
 };

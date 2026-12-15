@@ -250,3 +250,35 @@ test('deleted Checkout without a session id uses the payment intent id for idemp
   assert.equal(refundRequests[0].init.headers['Idempotency-Key'], 'account-deletion-checkout-refund:pi_checkout_missing_id');
   assert.equal(db.billingCleanupQueue.has('cus_checkout_missing_id'), true);
 });
+
+test('deleted Checkout without a customer stays retryable before billing side effects', async () => {
+  const db = new D1Mock();
+  const env = createWebhookEnv(db);
+  const billingCalls = [];
+  const route = createStrictRequestRouter([
+    ['GET /v1/subscriptions/sub_checkout_no_customer', () => Response.json({
+      id: 'sub_checkout_no_customer', status: 'active', metadata: { clerkId: 'user_checkout_no_customer' },
+    })],
+    ['GET /v1/users/user_checkout_no_customer', () => new Response(null, { status: 404 })],
+    ['POST /v1/refunds', () => {
+      billingCalls.push('refund');
+      return Response.json({ id: 're_checkout_no_customer' });
+    }],
+    ['DELETE /v1/subscriptions/sub_checkout_no_customer', () => {
+      billingCalls.push('cancel');
+      return Response.json({ id: 'sub_checkout_no_customer', status: 'canceled' });
+    }],
+  ]);
+  const response = await withMockFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_checkout_no_customer', type: 'checkout.session.completed', created: 2300,
+    data: { object: {
+      id: 'cs_checkout_no_customer', customer: null, subscription: 'sub_checkout_no_customer',
+      payment_intent: 'pi_checkout_no_customer', payment_status: 'paid',
+    } },
+  }), route);
+
+  assert.equal(response.status, 500);
+  assert.deepEqual(billingCalls, []);
+  assert.equal(db.stripeEvents.has('evt_checkout_no_customer'), false);
+  assert.equal(db.billingCleanupQueue.size, 0);
+});

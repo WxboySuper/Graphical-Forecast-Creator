@@ -1157,6 +1157,7 @@ async function findDeletedCheckoutAccount(session, subscription, identity, env) 
 
 /** Refunds a paid Checkout, then queues its Stripe customer for deletion. */
 async function cleanupDeletedCheckoutSession(session, subscription, account, env) {
+  if (!account.customerId) throw new Error('Deleted-account Stripe customer is not available yet.');
   if (session.payment_status === 'paid') {
     const paymentIntentId = await resolveCheckoutPaymentIntentId(env, session, subscription);
     if (!paymentIntentId) throw new Error('Deleted-account Checkout payment intent is not available yet.');
