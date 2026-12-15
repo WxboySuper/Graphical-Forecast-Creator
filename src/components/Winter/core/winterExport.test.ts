@@ -1,4 +1,4 @@
-import { createBlankDoc, createExampleDoc } from './winterModel';
+import { CANVAS_HEIGHT, createBlankDoc, createExampleDoc } from './winterModel';
 import {
   WINTER_UNOFFICIAL_NOTICE,
   buildJsonExport,
@@ -29,5 +29,24 @@ describe('winter exports', () => {
     expect(svg).toContain(WINTER_UNOFFICIAL_NOTICE);
     expect(svg).toContain('No visible categories yet');
     expect(buildLegendLines(createBlankDoc())).toEqual([{ type: 'note', text: 'No visible categories yet' }]);
+  });
+
+  it('includes probabilistic thresholds and coordinate references in the exported image', () => {
+    const doc = createExampleDoc();
+    doc.layers[2].visible = true;
+    const lines = buildLegendLines(doc);
+    expect(lines.some((line) => line.text?.includes('Snow ≥ 6 in') && line.text?.includes('≥ 6 in'))).toBe(true);
+    const svg = buildWinterExportSvg(doc);
+    expect(svg).toContain('°W');
+    expect(svg).toContain('Map extent');
+  });
+
+  it('keeps the export legend above the notice bar', () => {
+    const svg = buildWinterExportSvg(createExampleDoc());
+    const noticeY = Number((svg.match(/<rect x="0" y="(\d+)" width="1000" height="50" fill="#0f172a"/) || [])[1]);
+    const legendY = Number((svg.match(/<rect x="22" y="([\d.]+)" width="\d+" height="([\d.]+)" rx="12" fill="#ffffff"/) || [])[1]);
+    const legendHeight = Number((svg.match(/<rect x="22" y="([\d.]+)" width="\d+" height="([\d.]+)" rx="12" fill="#ffffff"/) || [])[2]);
+    expect(noticeY).toBe(670);
+    expect(legendY + legendHeight).toBeLessThanOrEqual(CANVAS_HEIGHT - 22);
   });
 });

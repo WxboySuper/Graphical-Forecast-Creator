@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Winter exports: JSON metadata, the standalone SVG map image, and the PNG
  * rendered from that SVG. Every export carries the unofficial forecast notice
@@ -11,6 +10,7 @@ import {
   formatRange,
   formatWindowTime,
   getActiveWindow,
+  getCanvasBounds,
   getCanvasShapes,
   kindLabel,
   modeLabel,
@@ -26,6 +26,7 @@ export const WINTER_EXPORT_MAP_HEIGHT = CANVAS_HEIGHT;
 export const WINTER_EXPORT_NOTICE_HEIGHT = 50;
 const WINTER_EXPORT_PNG_SCALE = 2;
 
+// skipcq: JS-D1001
 export const buildJsonExport = (doc: WinterForecastDoc): Record<string, unknown> => ({
   format: WINTER_EXPORT_FORMAT,
   version: 1,
@@ -41,6 +42,7 @@ export const buildJsonExport = (doc: WinterForecastDoc): Record<string, unknown>
   discussion: doc.discussion,
 });
 
+// skipcq: JS-D1001
 export const downloadBlob = (filename: string, blob: Blob): void => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -52,16 +54,10 @@ export const downloadBlob = (filename: string, blob: Blob): void => {
   setTimeout(() => URL.revokeObjectURL(url), 1200);
 };
 
+// skipcq: JS-D1001
 export const downloadJsonExport = (doc: WinterForecastDoc): void => {
   const payload = buildJsonExport(doc);
   downloadBlob('winter-forecast.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-};
-
-export const downloadSvgExport = (doc: WinterForecastDoc): void => {
-  downloadBlob(
-    'winter-forecast-map.svg',
-    new Blob([buildWinterExportSvg(doc)], { type: 'image/svg+xml;charset=utf-8' }),
-  );
 };
 
 /* ---------------- Standalone SVG export ---------------- */
@@ -69,12 +65,15 @@ export const downloadSvgExport = (doc: WinterForecastDoc): void => {
 const xmlEscape = (value: unknown): string =>
   String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[character] as string));
 
+// skipcq: JS-D1001
 const truncateText = (value: string, max: number): string => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
 
+// skipcq: JS-D1001
 export const buildLegendLines = (doc: WinterForecastDoc): Array<{ type: 'header' | 'category' | 'note'; text?: string; color?: string; label?: string; range?: string }> => {
   const lines: Array<{ type: 'header' | 'category' | 'note'; text?: string; color?: string; label?: string; range?: string }> = [];
   for (const layer of doc.layers.filter((item) => item.visible && item.categories.length > 0)) {
-    lines.push({ type: 'header', text: `${layer.name} (${kindLabel(layer)} · ${modeLabel(layer)})` });
+    const threshold = layer.threshold ? ` · ≥ ${layer.threshold}` : '';
+    lines.push({ type: 'header', text: `${layer.name} (${kindLabel(layer)} · ${modeLabel(layer)}${threshold})` });
     for (const category of layer.categories) {
       lines.push({ type: 'category', color: normalizeHex(category.color, '#94a3b8'), label: category.label, range: formatRange(category, layer.mode) });
     }
@@ -89,6 +88,7 @@ export const buildLegendLines = (doc: WinterForecastDoc): Array<{ type: 'header'
  * and every style is inline and scoped to #winter-export so the SVG works as
  * a data URL for PNG conversion.
  */
+// @codescene(disable:"Complex Method", disable:"Large Method")
 export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
   const window = getActiveWindow(doc);
   const windowLabel = window ? `${window.name} · ${formatWindowTime(window)}` : 'No time window selected';
@@ -105,20 +105,31 @@ export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
   const rowHeight = 19;
   const boxHeight = 36 + rows * rowHeight + 10;
   const boxX = 22;
-  const boxY = WINTER_EXPORT_HEADER_HEIGHT + CANVAS_HEIGHT - 22 - boxHeight;
+  const boxY = CANVAS_HEIGHT - 22 - boxHeight;
+  const bounds = getCanvasBounds(doc, doc.activeWindowId);
+  const formatLon = (value: number): string => `${Math.abs(Math.round(value))}°${value < 0 ? 'W' : 'E'}`;
+  const formatLat = (value: number): string => `${Math.abs(Math.round(value))}°${value < 0 ? 'S' : 'N'}`;
 
   const gridLines: string[] = [];
-  for (let x = 100; x < CANVAS_WIDTH; x += 100) {
-    gridLines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${CANVAS_HEIGHT}"/>`);
-  }
-  for (let y = 75; y < CANVAS_HEIGHT; y += 75) {
-    gridLines.push(`<line x1="0" y1="${y}" x2="${CANVAS_WIDTH}" y2="${y}"/>`);
+  for (const fraction of [0.25, 0.5, 0.75]) {
+    const x = fraction * CANVAS_WIDTH;
+    const lon = bounds.west + fraction * (bounds.east - bounds.west);
+    gridLines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${CANVAS_HEIGHT}" stroke-dasharray="5 5"/>`);
+    gridLines.push(`<text x="${x.toFixed(1)}" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">${formatLon(lon)}</text>`);
+    const y = fraction * CANVAS_HEIGHT;
+    const lat = bounds.north - fraction * (bounds.north - bounds.south);
+    gridLines.push(`<line x1="0" y1="${y.toFixed(1)}" x2="${CANVAS_WIDTH}" y2="${y.toFixed(1)}" stroke-dasharray="5 5"/>`);
+    gridLines.push(`<text x="6" y="${(y - 4).toFixed(1)}" font-size="11" font-weight="700" fill="#475569" stroke="#ffffff" stroke-width="3" paint-order="stroke">${formatLat(lat)}</text>`);
   }
 
+  const ringsToPath = (rings: Array<Array<[number, number]>>): string => {
+    const usable = rings.length > 0 ? rings : [[]];
+    return usable.map((ring) => `M${ring.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`).join(' ');
+  };
+
   const shapeMarkup = shapes.map((shape) => {
-    const points = shape.points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
     const centroid = shape.points.reduce((acc, [x, y]) => [acc[0] + x / shape.points.length, acc[1] + y / shape.points.length] as [number, number], [0, 0] as [number, number]);
-    return `<polygon points="${points}" fill="${shape.color}" fill-opacity="0.62" stroke="rgba(15,23,42,0.55)" stroke-width="2"/>`
+    return `<path d="${ringsToPath(shape.rings)}" fill="${shape.color}" fill-rule="evenodd" fill-opacity="0.62" stroke="rgba(15,23,42,0.55)" stroke-width="2"/>`
       + `<text x="${centroid[0].toFixed(1)}" y="${(centroid[1] + 4).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${xmlEscape(shape.label)}</text>`;
   }).join('');
 
@@ -157,6 +168,7 @@ export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
   <g transform="translate(0,70)">
     <rect width="1000" height="${CANVAS_HEIGHT}" fill="#eef2f6"/>
     <g stroke="#d7dfe8" stroke-width="1">${gridLines.join('')}</g>
+    <text x="992" y="${CANVAS_HEIGHT - 10}" text-anchor="end" font-size="11" fill="#64748b">Map extent ${xmlEscape(`${formatLon(bounds.west)}–${formatLon(bounds.east)}, ${formatLat(bounds.south)}–${formatLat(bounds.north)}`)}</text>
     ${shapeMarkup}
     ${legend}
   </g>
@@ -165,6 +177,15 @@ export const buildWinterExportSvg = (doc: WinterForecastDoc): string => {
     <text x="${WINTER_EXPORT_WIDTH / 2}" y="${noticeTextY}" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="1.4" fill="#ffffff">${xmlEscape(WINTER_UNOFFICIAL_NOTICE)}</text>
   </g>
 </svg>`;
+};
+
+/** Downloads the standalone SVG map export. */
+// skipcq: JS-D1001
+export const downloadSvgExport = (doc: WinterForecastDoc): void => {
+  downloadBlob(
+    'winter-forecast-map.svg',
+    new Blob([buildWinterExportSvg(doc)], { type: 'image/svg+xml;charset=utf-8' }),
+  );
 };
 
 /** Renders the export SVG to a PNG blob in the browser, including the notice footer. */

@@ -5,12 +5,15 @@ import {
   createBlankDoc,
   createExampleDoc,
   formatRange,
+  getCanvasBounds,
   getCanvasShapes,
   getLegendLayers,
   isEmptyDoc,
   isValidPolygon,
   lonLatToCanvas,
   normalizeHex,
+  polygonFromCanvas,
+  sanitizeDiscussionHtml,
   sanitizeWinterDoc,
   wordCount,
 } from './winterModel';
@@ -81,5 +84,61 @@ describe('winterModel', () => {
     expect(normalizeHex('bad', '#123456')).toBe('#123456');
     expect(wordCount('<p>Three words here</p>')).toBe(3);
     expect(wordCount('<p>one <strong>two</strong></p>')).toBe(2);
+  });
+
+  it('rejects degenerate canvas rings instead of creating invalid polygons', () => {
+    expect(polygonFromCanvas([[0, 0], [1, 1]])).toBeNull();
+    expect(polygonFromCanvas([[0, 0], [0, 0], [0, 0]])).toBeNull();
+    expect(polygonFromCanvas([[0, 0], [10, 0], [10, 10]])).not.toBeNull();
+  });
+
+  it('sanitizes discussion HTML to formatting tags without attributes or active content', () => {
+    const sanitized = sanitizeDiscussionHtml(
+      '<p style="position:fixed;inset:0" onclick="alert(1)">Hello <strong>there</strong></p><script>alert(2)</script><iframe src="x"></iframe><section><em>safe</em></section><a href="javascript:alert(3)">link</a>',
+    );
+    expect(sanitized).toBe('<p>Hello <strong>there</strong></p><em>safe</em>link');
+    expect(sanitized).not.toMatch(/style|onclick|script|iframe|javascript/i);
+  });
+
+  it('expands the export bounds to include forecast areas outside the opening domain', () => {
+    const doc = createExampleDoc();
+    const baseBounds = getCanvasBounds(doc, doc.windows[0].id);
+    expect(baseBounds).toMatchObject({ west: -103, east: -84, south: 37, north: 48 });
+    const geometry = polygonFromCanvas([[0, 0], [100, 0], [100, 100], [0, 100]]);
+    if (!geometry) throw new Error('expected polygon');
+    doc.areas.push({
+      id: 'far-east',
+      windowId: doc.windows[0].id,
+      layerId: doc.layers[0].id,
+      categoryId: doc.layers[0].categories[0].id,
+      geometry: { type: 'Polygon', coordinates: [geometry.coordinates[0].map(([lon, lat]) => [lon + 40, lat])] },
+    });
+    const expanded = getCanvasBounds(doc, doc.windows[0].id);
+    expect(expanded.east).toBeGreaterThan(-84);
+    expect(expanded.east).toBeGreaterThanOrEqual(-61.2);
+    const shapes = getCanvasShapes(doc, doc.windows[0].id);
+    const farShape = shapes.find((shape) => shape.areaId === 'far-east');
+    expect(farShape?.points.every(([x]) => x >= 0 && x <= CANVAS_WIDTH)).toBe(true);
+  });
+
+  it('preserves polygon holes in canvas shapes', () => {
+    const doc = createExampleDoc();
+    const layer = doc.layers[0];
+    doc.areas = [{
+      id: 'holed',
+      windowId: doc.windows[0].id,
+      layerId: layer.id,
+      categoryId: layer.categories[0].id,
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [[-96, 42], [-94, 42], [-94, 44], [-96, 44], [-96, 42]],
+          [[-95.5, 42.5], [-94.5, 42.5], [-94.5, 43.5], [-95.5, 43.5], [-95.5, 42.5]],
+        ],
+      },
+    }];
+    const shape = getCanvasShapes(doc, doc.windows[0].id)[0];
+    expect(shape.rings).toHaveLength(2);
+    expect(shape.rings[1].length).toBeGreaterThan(2);
   });
 });

@@ -1,6 +1,7 @@
 import { createExampleDoc, isEmptyDoc } from './winterModel';
 import {
   WINTER_STORAGE_KEY,
+  getWinterStorageKey,
   loadWinterDoc,
   parseStoredDoc,
   saveWinterDoc,
@@ -36,5 +37,17 @@ describe('winter persistence', () => {
 
     expect(parseStoredDoc(null)).toBeNull();
     expect(parseStoredDoc('{"windows":[],"layers":[]}')).not.toBeNull();
+  });
+
+  it('keeps each signed-in account draft separate from anonymous and other accounts', () => {
+    const first = { ...createExampleDoc(), title: 'Account A draft' };
+    const second = { ...createExampleDoc(), title: 'Account B draft' };
+    expect(getWinterStorageKey('user-a')).not.toBe(WINTER_STORAGE_KEY);
+    expect(getWinterStorageKey('user-a')).not.toBe(getWinterStorageKey('user-b'));
+    expect(saveWinterDoc(first, 'user-a')).toBe(true);
+    expect(saveWinterDoc(second, 'user-b')).toBe(true);
+    expect(loadWinterDoc('user-a').title).toBe('Account A draft');
+    expect(loadWinterDoc('user-b').title).toBe('Account B draft');
+    expect(isEmptyDoc(loadWinterDoc())).toBe(true);
   });
 });

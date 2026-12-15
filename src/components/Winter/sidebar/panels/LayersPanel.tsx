@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Layers rail tab: the layer stack plus the selected layer's custom categories. */
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -65,6 +64,12 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
   useEffect(() => {
     if (catFormOpen) catLabelRef.current?.focus();
   }, [catFormOpen]);
+
+  // Close the category form when the selected layer changes so edits never land on the wrong layer.
+  useEffect(() => {
+    setCatFormOpen(false);
+    setCatError('');
+  }, [activeLayer?.id]);
 
   const submitLayer = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -150,6 +155,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
     setCatFormOpen(true);
   };
 
+  // @codescene(disable:"Complex Method")
   const submitCategory = (event: React.FormEvent): void => {
     event.preventDefault();
     if (!activeLayer) return;

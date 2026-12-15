@@ -1875,10 +1875,26 @@ button.winter-timeline__link:hover {
   background: #ffffff;
 }
 
-.winter-export-preview svg {
+.winter-export-preview svg,
+.winter-export-preview__image {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.winter-save-state.is-error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+.winter-save-state.is-error .winter-save-state__dot,
+.winter-autosave.is-error .winter-autosave__dot {
+  background: #dc2626;
+}
+
+.winter-autosave.is-error {
+  color: var(--error-text);
 }
 
 /* Focus */

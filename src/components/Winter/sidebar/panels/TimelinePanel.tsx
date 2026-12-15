@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Timeline rail tab: storm timeline entries with optional links to a time window. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link2, Minus, Plus } from 'lucide-react';
@@ -17,6 +16,7 @@ export interface TimelinePanelProps {
   onSelectWindow: (id: string) => void;
 }
 
+// @codescene(disable:"Complex Method")
 export const TimelinePanel: React.FC<TimelinePanelProps> = ({ doc, onAddTimelineEntry, onSelectWindow }) => {
   const [timelineFormOpen, setTimelineFormOpen] = useState(false);
   const [tlTime, setTlTime] = useState('');

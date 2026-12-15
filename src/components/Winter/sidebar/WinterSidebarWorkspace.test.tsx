@@ -253,10 +253,12 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     const exportDialog = screen.getByRole('dialog', { name: 'Export map image' });
     expect(within(exportDialog).getAllByText(WINTER_UNOFFICIAL_NOTICE).length).toBeGreaterThan(0);
-    const previewSvg = within(exportDialog).getByRole('img', { name: 'Exported winter forecast map' });
-    expect(previewSvg).toHaveTextContent(WINTER_UNOFFICIAL_NOTICE);
-    expect(previewSvg).toHaveTextContent('Snowfall total');
-    expect(previewSvg).toHaveTextContent('Heavy');
+    const previewImg = within(exportDialog).getByRole('img', { name: 'Exported winter forecast map' });
+    const previewSvg = decodeURIComponent(previewImg.getAttribute('src') ?? '');
+    expect(previewImg.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    expect(previewSvg).toContain(WINTER_UNOFFICIAL_NOTICE);
+    expect(previewSvg).toContain('Snowfall total');
+    expect(previewSvg).toContain('Heavy');
     fireEvent.click(within(exportDialog).getByRole('button', { name: 'Download SVG' }));
     expect(clickSpy).toHaveBeenCalled();
     expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'svg');

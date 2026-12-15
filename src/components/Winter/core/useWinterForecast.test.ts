@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
-import { WINTER_STORAGE_KEY } from './winterPersistence';
+import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, isEmptyDoc } from './winterModel';
 import type { WinterArea } from './winterTypes';
 
@@ -40,6 +40,63 @@ describe('useWinterForecast', () => {
     });
     expect(result.current.saveStatus).toBe('saved');
     expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Great Lakes storm');
+  });
+
+  it('flushes pending edits before unmount and pagehide', () => {
+    const { result, unmount } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Flush on exit' }));
+    });
+    unmount();
+    expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Flush on exit');
+  });
+
+  it('reports a failed local save instead of claiming success', () => {
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Storage full' }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(result.current.saveStatus).toBe('error');
+    setItem.mockRestore();
+  });
+
+  it('restores the account-scoped draft and resets state when the account changes', () => {
+    saveWinterDoc({ ...createExampleDoc(), title: 'Account A draft' }, 'user-a');
+    const { result, rerender } = renderHook(
+      ({ userId }: { userId: string }) => useWinterForecast(userId),
+      { initialProps: { userId: 'user-a' } },
+    );
+    expect(result.current.doc.title).toBe('Account A draft');
+    rerender({ userId: 'user-b' });
+    expect(result.current.doc.title).toBe('');
+    expect(result.current.doc.windows).toHaveLength(0);
+  });
+
+  it('restores a category needed by an undone area', () => {
+    const { result } = renderHook(() => useWinterForecast());
+    act(() => {
+      result.current.replaceDoc(createExampleDoc());
+    });
+    act(() => {
+      result.current.commitAreas((areas) => areas.filter((area) => area.categoryId !== 'c1'));
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => layer.id === 'l1'
+          ? { ...layer, categories: layer.categories.filter((category) => category.id !== 'c1') }
+          : layer),
+      }));
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas.some((area) => area.categoryId === 'c1')).toBe(true);
+    expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.categories.some((category) => category.id === 'c1')).toBe(true);
   });
 
   it('restores a saved forecast and resets history when replacing the document', () => {

@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Forecast rail section: named time windows (period or event) and side-by-side compare entry. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Columns2, Plus } from 'lucide-react';
@@ -21,6 +20,7 @@ export interface WindowsPanelProps {
   onAddWindow: (input: NewWindowInput) => void;
 }
 
+// @codescene(disable:"Complex Method", disable:"Large Method")
 export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   doc,
   compareOpen,

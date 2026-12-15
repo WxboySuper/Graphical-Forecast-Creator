@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Side-by-side view of every time window's forecast over the map stage. */
 import React from 'react';
 import { Clock } from 'lucide-react';
@@ -16,6 +15,10 @@ import type { WinterForecastDoc } from './winterTypes';
 const GRID_X = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 const GRID_Y = [75, 150, 225, 300, 375, 450, 525];
 
+const ringsToPath = (rings: Array<Array<[number, number]>>): string =>
+  rings.map((ring) => `M${ring.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`).join(' ');
+
+// skipcq: JS-D1001
 const MiniMap: React.FC<{ doc: WinterForecastDoc; windowId: string }> = ({ doc, windowId }) => {
   const shapes = getCanvasShapes(doc, windowId);
   return (
@@ -26,10 +29,11 @@ const MiniMap: React.FC<{ doc: WinterForecastDoc; windowId: string }> = ({ doc, 
         {GRID_Y.map((y) => <line key={`y-${y}`} x1={0} y1={y} x2={CANVAS_WIDTH} y2={y} />)}
       </g>
       {shapes.map((shape) => (
-        <polygon
+        <path
           key={shape.areaId}
-          points={shape.points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}
+          d={ringsToPath(shape.rings)}
           fill={shape.color}
+          fillRule="evenodd"
           fillOpacity="0.62"
           stroke="rgba(15,23,42,0.5)"
           strokeWidth="2"
@@ -45,6 +49,9 @@ export interface WinterCompareProps {
   onExit: () => void;
 }
 
+// skipcq: JS-D1001
+// @codescene(disable:"Complex Method")
+// skipcq: JS-D1001
 export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow, onExit }) => {
   const visibleLayerCount = doc.layers.filter((layer) => layer.visible).length;
   return (

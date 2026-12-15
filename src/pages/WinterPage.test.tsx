@@ -8,6 +8,7 @@ import { WinterPage } from './WinterPage';
 jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
   WinterSidebarWorkspace: () => <div>Winter workspace mock</div>,
 }));
+jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
 
 describe('WinterPage', () => {
   it('renders the sidebar layout inside the full-height page frame', () => {

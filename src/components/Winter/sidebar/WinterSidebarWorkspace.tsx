@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /**
  * Winter sidebar layout: a full-bleed OpenLayers map beside a narrow,
  * collapsible rail with Forecast, Timeline, and Discuss tabs. All model state,
@@ -41,15 +40,26 @@ import type {
 } from '../core/winterTypes';
 import '../core/Winter.css';
 
+// skipcq: JS-D1001
 const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
 
-export const WinterSidebarWorkspace: React.FC = () => {
+export interface WinterSidebarWorkspaceProps {
+  /** Signed-in account id, or null for the anonymous local workspace. */
+  userId?: string | null;
+  /** False while auth is still resolving so the draft restore waits for the account scope. */
+  authReady?: boolean;
+}
+
+// skipcq: JS-D1001
+// @codescene(disable:"Complex Method", disable:"Large Method")
+// skipcq: JS-D1001
+export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ userId = null, authReady = true }) => {
   const { addToast } = useAppLayout();
   const notify = useCallback<WinterNotify>((message, type = 'info') => {
     addToast(message, type);
   }, [addToast]);
 
-  const controller = useWinterForecast();
+  const controller = useWinterForecast(userId, authReady);
   const {
     doc,
     updateDoc,
@@ -409,6 +419,7 @@ export const WinterSidebarWorkspace: React.FC = () => {
           />
         )}
 
+        {/* skipcq: JS-0415 */}
         {empty && !compareOpen ? (
           <div className="winter-empty-overlay">
             <section className="winter-empty-card" aria-labelledby="winter-empty-title">

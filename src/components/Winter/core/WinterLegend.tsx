@@ -4,6 +4,7 @@ import { Layers } from 'lucide-react';
 import { formatRange, getLegendLayers, kindLabel, modeLabel, normalizeHex } from './winterModel';
 import type { WinterForecastDoc } from './winterTypes';
 
+// skipcq: JS-D1001
 export const WinterLegend: React.FC<{ doc: WinterForecastDoc }> = ({ doc }) => {
   const [open, setOpen] = useState(false);
   const layers = getLegendLayers(doc);

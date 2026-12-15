@@ -1,4 +1,3 @@
-// @codescene(disable:"Complex Method", disable:"Overall Code Complexity", disable:"Complex Conditional", disable:"Large Method", disable:"Bumpy Road Ahead")
 /** Areas rail tab: areas in the active window, notices, and the selected area editor. */
 import React from 'react';
 import { Pentagon, Trash2 } from 'lucide-react';
@@ -24,6 +23,7 @@ export interface AreasPanelProps {
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
 }
 
+// @codescene(disable:"Complex Method", disable:"Large Method")
 export const AreasPanel: React.FC<AreasPanelProps> = ({
   doc,
   tool,

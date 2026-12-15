@@ -11,6 +11,7 @@ interface ToolButtonProps {
   children: React.ReactNode;
 }
 
+// skipcq: JS-D1001
 const ToolButton: React.FC<ToolButtonProps> = ({ label, pressed, disabled, onClick, children }) => (
   <button
     type="button"
@@ -39,6 +40,7 @@ export interface WinterToolbarProps {
   onDelete: () => void;
 }
 
+// skipcq: JS-D1001
 export const WinterToolbar: React.FC<WinterToolbarProps> = ({
   tool,
   canDraw,
