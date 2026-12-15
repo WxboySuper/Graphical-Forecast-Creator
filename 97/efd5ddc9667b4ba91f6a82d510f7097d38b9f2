@@ -1,0 +1,20 @@
+src/features/yearInForecasting/README.md
+  s_975aa07553e886::t_c52e4a8c3f576f 32-33,35
+  s_975aa07553e886::t_19abec90ee6401 1,5-12,18-21,25-31,34,53,55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "97efd5ddc9667b4ba91f6a82d510f7097d38b9f2",
+  "prompts": {},
+  "sessions": {
+    "s_975aa07553e886": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "223e220f-eeb3-4f80-ab38-b874d21c7df5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
