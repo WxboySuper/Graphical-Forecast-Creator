@@ -56,12 +56,13 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
  * proxying to the origin.
  */
 const routeHealthCheck = (request, requestUrl, env) => {
-  const isHealthPath = requestUrl.pathname === '/api/app-health' || requestUrl.pathname === '/api/health';
+  const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
+  const isHealthPath = pathname === '/api/app-health' || pathname === '/api/health';
   if (!isHealthPath) return null;
   if (request.method !== 'GET') {
     return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
   }
-  if (requestUrl.pathname === '/api/app-health') return appAssetsHealth(request, env);
+  if (pathname === '/api/app-health') return appAssetsHealth(request, env);
   return productionApiHealth(request, requestUrl, env);
 };
 

@@ -36,6 +36,9 @@ test('production app health checks the app shell and its deployed JavaScript bun
     assert.deepEqual(await healthy.json(), { ok: true });
     assert.equal(healthy.headers.get('cache-control'), 'public, max-age=60');
 
+    const trailing = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health/'), { ASSETS: assets });
+    assert.equal(trailing.status, 200);
+
     const broken = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health'), { ASSETS: { fetch: () => new Response('offline', { status: 503 }) } });
     assert.equal(broken.status, 503);
     assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
@@ -104,7 +107,7 @@ test('health paths reject non-GET requests without proxying or reading assets', 
   globalThis.fetch = () => { proxied = true; return Promise.resolve(new Response('unexpected')); };
   const noAssets = { fetch: () => assert.fail('health methods must not fall through to assets') };
   try {
-    for (const path of ['/api/health', '/api/app-health']) {
+    for (const path of ['/api/health', '/api/health/', '/api/app-health', '/api/app-health/']) {
       for (const method of ['POST', 'HEAD', 'PUT']) {
         const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method }), {
           API_ORIGIN: 'https://api.example.test',

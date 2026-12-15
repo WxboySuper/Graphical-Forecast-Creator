@@ -135,7 +135,8 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   try {
     if (!database) throw new Error('unavailable');
     if (!isZeroRowDelete(writeSql)) throw new Error('invalid probe');
-    await database.prepare('SELECT 1').first();
+    const row = await database.prepare('SELECT 1').first();
+    if (row == null) throw new Error('empty read');
     await database.prepare(writeSql).run();
     return healthJson(true);
   } catch {
@@ -322,7 +323,7 @@ const bundleIsAvailable = async (assets, scriptUrl) => {
     if (!response.ok) return false;
     const contentType = response.headers.get('content-type')?.toLowerCase();
     if (!contentType) return false;
-    return contentType.includes('javascript');
+    return contentType.includes('javascript') || contentType.includes('ecmascript');
   } catch { return false; }
 };
 
