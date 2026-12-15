@@ -1,0 +1,37 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_c336634486abff::t_d41599e52ec900 160,169-170,283,395-403,532,734,747,762,769
+.github/workflows/deploy-workers.yml
+  s_1c4beeb2453511::t_df576f48b7e922 319
+scripts/deploy-production-rollback.test.mjs
+  s_c336634486abff::t_8ac976e759679b 19,21,32
+scripts/lib/production-gates.test.mjs
+  s_c336634486abff::t_ac7f77e67de457 30-31,38-39,44-48,50,59-60,101
+scripts/load-production-worker-state.mjs
+  s_1c4beeb2453511::t_8237c1931a1a14 14-15,17-19,71-74
+scripts/load-production-worker-state.test.mjs
+  s_c336634486abff::t_add0e33f620da0 9,19-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "60eb248e4066c5491e62307845f22b010857fd7e",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
