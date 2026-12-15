@@ -1,0 +1,31 @@
+scripts/tstm/publish.py
+  s_66613010a702e0::t_025b9416dec668 166-191,197-199,207-209
+scripts/tstm/test_publish.py
+  s_66613010a702e0::t_d7c647178122ab 263,266
+  s_66613010a702e0::t_c089ab616c488a 225
+  s_66613010a702e0::t_60dc73687aaee9 20-21
+  s_66613010a702e0::t_7c490231e11d4c 208,211
+  s_66613010a702e0::t_edad737b4f01cd 274
+  s_66613010a702e0::t_dcc5e5b4b56ef2 252,255
+server/tstm-ingestion.test.js
+  s_66613010a702e0::t_8c82f7a776a321 244,246-266
+  s_66613010a702e0::t_140311d7f6df6a 84-90,98-104
+server/tstm-ingestion.js
+  s_66613010a702e0::t_91382b45f94f89 88-113,122-123,125-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "789ea609e51d0ed96c85c8a6a51d7000692440d3",
+  "prompts": {},
+  "sessions": {
+    "s_66613010a702e0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d857c4f58ffeFHAw2ILkWqtBWW",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
