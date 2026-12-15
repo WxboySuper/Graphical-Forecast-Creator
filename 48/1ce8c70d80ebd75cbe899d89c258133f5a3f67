@@ -1,0 +1,21 @@
+src/utils/discussionDraftPersistence.test.ts
+  s_1c897edf9bd591::t_989560c4823622 53-65
+src/utils/discussionDraftPersistence.ts
+  s_1c897edf9bd591::t_417a56ee509b56 4,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "481ce8c70d80ebd75cbe899d89c258133f5a3f67",
+  "prompts": {},
+  "sessions": {
+    "s_1c897edf9bd591": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d659b8ffed3Fct2p17tWcqQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
