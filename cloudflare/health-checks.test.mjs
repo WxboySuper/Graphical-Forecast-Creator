@@ -174,6 +174,8 @@ test('mismatched quote marks and data-src attributes do not satisfy the shell ch
   const request = new Request('https://service.example/api/app-health');
   const mismatched = '<title>Graphical Forecast Creator</title><div id="root\'></div><script src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  const prose = '<title>Graphical Forecast Creator</title><div></div><p>id=root</p><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(prose, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
   const dataSrc = '<title>Graphical Forecast Creator</title><div id="root"></div><script data-src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(dataSrc, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.bundle_missing']);
 });
