@@ -47,6 +47,8 @@ function configureApp(app, express) {
   app.set('trust proxy', 'loopback');
   app.use(trustBetaWorkerClientIp);
 
+  app.get('/api/health', (_req, res) => res.set('Cache-Control', 'public, max-age=60').status(200).json({ ok: true }));
+
   registerSentryTunnelRoutes(app, express, rateLimit);
   registerBillingRoutes(app, express);
   registerMetricsRoutes(app, express);

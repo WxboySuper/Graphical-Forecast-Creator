@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
+  FEEDBACK_MAX_LENGTH,
   FEEDBACK_MIN_LENGTH,
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
 import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
+import { usePremiumSurveyPreviewOverride } from './usePremiumSurveyPreviewOverride';
 import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
 
 interface UsePremiumUpgradeSurveyArgs {
@@ -31,6 +33,16 @@ export interface PremiumUpgradeSurveyController {
   submit: () => void;
 }
 
+/** Suffix added to preview answers from non-paying accounts so survey results can exclude them. */
+const PREVIEW_SUBMISSION_TAG = ' [Premium survey preview]';
+
+/** Returns the message to send, tagging preview answers submitted without paid Premium. */
+function toSurveySubmissionMessage(message: string, previewOverride: boolean, paidPremium: boolean): string {
+  if (!previewOverride || paidPremium) return message;
+  const answer = message.trim().slice(0, FEEDBACK_MAX_LENGTH - PREVIEW_SUBMISSION_TAG.length).trimEnd();
+  return `${answer}${PREVIEW_SUBMISSION_TAG}`;
+}
+
 /** State and actions for the Premium upgrade survey dialog. */
 export function usePremiumUpgradeSurvey({
   blocked,
@@ -49,6 +61,7 @@ export function usePremiumUpgradeSurvey({
   );
 
   const location = useLocation();
+  const previewOverride = usePremiumSurveyPreviewOverride();
   const [resolved, setResolved] = useState(false);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -71,9 +84,10 @@ export function usePremiumUpgradeSurvey({
       signedIn,
       userId,
       paidPremium,
+      previewOverride,
       graceEpoch,
     }),
-    [blocked, entitlementLoading, graceEpoch, paidPremium, resolved, signedIn, userId],
+    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, userId],
   );
 
   useEffect(() => {
@@ -114,7 +128,7 @@ export function usePremiumUpgradeSurvey({
       setError(null);
       submitFeedback(user, {
         category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
-        message,
+        message: toSurveySubmissionMessage(message, previewOverride, paidPremium),
         contactOk: false,
         page: location.pathname,
       })

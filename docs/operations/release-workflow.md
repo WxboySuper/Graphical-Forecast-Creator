@@ -113,10 +113,6 @@ If the cherry-pick conflicts, the workflow opens a draft PR labelled `backport-c
 
 A fix that only applies to production goes directly to `stable/X.x` as a `hotfix/*` PR and stays there. When a fix applies to both production and `main`, land it on `main` first and backport it. Do not put a fix on stable so it can be carried forward.
 
-## Staging
-
-**Deploy Staging** is not in use: there is no staging environment behind it.
-
 After the v2 cut, `main` is the v3 beta line. Beta tags use `3.0.0-beta.N`, and the counter restarts at 1 for each new base version. Production deployments accept stable branches or version tags only. The production release-published trigger is unchanged.
 
 ## Release-note audience
@@ -142,7 +138,6 @@ The release script resolves the previous tag from the same release history, or a
 | `bootstrap-stable-release.yml` | Create the immutable `stable/X.x` branch from the approved main commit |
 | `release-stable.yml` | Create a stable or hotfix release |
 | `opencode-changelog-audit.yml` | Manually or weekly compare code changes with the Unreleased changelog and open a corrective PR when needed; manual runs can set `baseline_ref` to bound the range |
-| `deploy-staging.yml` | Not in use (no staging) |
 | `deploy-main-to-vps.yml` | Deploy the production Worker frontend and VPS API, or manually deploy a selected stable ref; VPS frontend is an opt-in rollback path |
 | `backport.yml` | Open a stable PR from a labelled merged `main` PR |
 

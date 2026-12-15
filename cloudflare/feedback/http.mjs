@@ -3,6 +3,7 @@ import { handleAdmin } from './admin.mjs';
 import { notifyDiscord } from './discord.mjs';
 import { applyUserRateLimit, createRecord, readLimitedBody } from './store.mjs';
 import { json } from './response.mjs';
+import { d1ProbeHealth } from '../health-checks.mjs';
 import { validate } from './validate.mjs';
 import { handleViewer } from './viewer.mjs';
 
@@ -79,9 +80,18 @@ async function submit(request, env, ctx, headers) {
 /** True for the viewer page and everything beneath it; never for look-alikes such as /administrator. */
 const isAdminPath = (url) => url.pathname === '/admin' || url.pathname.startsWith('/admin/');
 
+/**
+ * Checks the feedback D1 binding with a read and a zero-row delete probe.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the feedback D1 binding.
+ * @returns {Promise<Response>} 200 when D1 answers, otherwise a named 503.
+ */
+const handleHealth = (request, env) => d1ProbeHealth(request, env.FEEDBACK_DB, 'feedback', 'DELETE FROM feedback WHERE 0');
+
 const routeTable = [
   { match: (url) => isAdminPath(url), run: (request, env, url, ctx) => handleViewer(request, env, url, ctx) },
-  { match: (url, method) => url.pathname === '/health' && method === 'GET', run: () => json({ ok: true }) },
+  { match: (url, method) => url.pathname === '/health' && method === 'GET', run: handleHealth },
   { match: (url, method) => url.pathname === '/v1/feedback' && method === 'OPTIONS', run: (request, env) => {
     const headers = corsHeaders(request, env);
     return new Response(null, { status: headers['access-control-allow-origin'] ? 204 : 403, headers });
