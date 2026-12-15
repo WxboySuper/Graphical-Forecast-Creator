@@ -68,12 +68,13 @@ export const useTelemetryConsent = (): [TelemetryConsent, (value: TelemetryConse
       failedStorageConsent = null;
       setState(getTelemetryConsent());
     };
-    function syncLocal(): void {
+    const syncLocal = () => {
       failedStorageConsent = null;
       setState(getTelemetryConsent());
-    }
+    };
     window.addEventListener('storage', syncFromStorage);
     window.addEventListener(TELEMETRY_CONSENT_EVENT, syncLocal);
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => {
       window.removeEventListener('storage', syncFromStorage);
       window.removeEventListener(TELEMETRY_CONSENT_EVENT, syncLocal);

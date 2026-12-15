@@ -42,13 +42,14 @@ export function useGraceExpiryTick(userId: string | undefined): void {
   const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
 
   useEffect(() => {
-    if (untilMs === null) return;
+    if (untilMs === null) return undefined;
     const delay = untilMs - Date.now();
     if (delay <= 0) {
       bump((value) => value + 1);
-      return;
+      return undefined;
     }
     const timer = window.setTimeout(() => bump((value) => value + 1), delay);
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => window.clearTimeout(timer);
   }, [untilMs]);
 }

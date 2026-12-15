@@ -2,11 +2,10 @@ import { deleteFeedback, getFeedback, listFeedback, patchFeedbackAndNotify } fro
 import { authorizeViewer } from './access.mjs';
 import { json } from './response.mjs';
 import { renderViewerPage } from './viewer-page.mjs';
-import { FEEDBACK_CATEGORY_ORDER } from './categories.mjs';
 
 const statuses = ['new', 'read', 'handled'];
 const targets = ['beta', 'production'];
-const categories = FEEDBACK_CATEGORY_ORDER;
+const categories = ['bug', 'idea', 'praise', 'question', 'other', 'premium-upgrade-survey'];
 const corsFreeHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 /** True when the request Origin is the configured dashboard origin (ignores case and a trailing slash in the setting). */

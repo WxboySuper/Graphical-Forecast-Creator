@@ -14,11 +14,9 @@ const CATEGORY_LABELS = {
   'premium-upgrade-survey': 'Premium survey',
 };
 
-function categoryFilterOptions() {
-  return FEEDBACK_CATEGORY_ORDER
-    .map((value) => `<option value="${value}">${CATEGORY_LABELS[value] ?? value}</option>`)
-    .join('');
-}
+const CATEGORY_FILTER_OPTIONS = FEEDBACK_CATEGORY_ORDER
+  .map((value) => `<option value="${value}">${CATEGORY_LABELS[value] ?? value}</option>`)
+  .join('');
 
 const STYLE = `
 :root{color-scheme:light dark;--bg:#f5f6f8;--surface:#fff;--surface-2:#f0f2f5;--border:#e1e5ea;--text:#1a1f26;--muted:#667085;--accent:#1769e0;--accent-ink:#fff;--bug:#c62828;--idea:#6a3fc4;--praise:#1b7f3b;--question:#b26a00;--other:#5b6573;--ring:rgba(23,105,224,.35)}
@@ -153,7 +151,7 @@ export function renderViewerPage(nonce) {
 <div class="bar" role="search">
   <select id="f-status" aria-label="Status"><option value="">All statuses</option><option value="new">New</option><option value="read">Read</option><option value="handled">Handled</option></select>
   <select id="f-target" aria-label="Build"><option value="">Beta + production</option><option value="beta">Beta</option><option value="production">Production</option></select>
-  <select id="f-category" aria-label="Type"><option value="">All types</option>${categoryFilterOptions()}</select>
+  <select id="f-category" aria-label="Type"><option value="">All types</option>${CATEGORY_FILTER_OPTIONS}</select>
   <input id="f-q" type="search" placeholder="Search loaded feedback" aria-label="Search loaded feedback" autocomplete="off">
   <button class="btn" id="refresh" type="button">Refresh</button>
   <span class="hint">j / k to move</span>

@@ -74,47 +74,18 @@ export function usePremiumUpgradeSurvey({
   });
 
   useEffect(() => {
-    if (eligible) {
-      const timer = window.setTimeout(() => setOpen(true), 400);
-      return () => window.clearTimeout(timer);
+    if (!eligible) {
+      setOpen(false);
+      return undefined;
     }
-    setOpen(false);
+    const timer = window.setTimeout(() => setOpen(true), 400);
+    // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
+    return () => window.clearTimeout(timer);
   }, [eligible]);
 
   const trimmedLength = message.trim().length;
   const hasAuth = Boolean(user && userId && signedIn);
   const canSubmit = hasAuth && !sending && trimmedLength >= FEEDBACK_MIN_LENGTH;
-
-  function dismiss(): void {
-    if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
-    setResolved(true);
-    setOpen(false);
-  }
-
-  async function runSubmit(): Promise<void> {
-    if (!canSubmit || !user || !userId) return;
-    setSending(true);
-    setError(null);
-    try {
-      await submitFeedback(user, {
-        category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
-        message,
-        contactOk: false,
-        page: location.pathname,
-      });
-      setPremiumUpgradeSurveyStatus(userId, 'submitted');
-      setResolved(true);
-      setOpen(false);
-    } catch (err) {
-      setError(
-        err instanceof FeedbackSubmitError
-          ? err.message
-          : 'Feedback could not be sent right now. Please try again.',
-      );
-    } finally {
-      setSending(false);
-    }
-  }
 
   if (!eligible && !open) return null;
 
@@ -126,11 +97,39 @@ export function usePremiumUpgradeSurvey({
     sending,
     error,
     handleOpenChange: (next: boolean) => {
-      if (!next) dismiss();
-      else setOpen(true);
+      if (!next) {
+        if (userId) setPremiumUpgradeSurveyStatus(userId, 'dismissed');
+        setResolved(true);
+        setOpen(false);
+        return;
+      }
+      setOpen(true);
     },
     submit: () => {
-      runSubmit().catch(() => undefined);
+      if (!canSubmit || !user || !userId) return;
+      setSending(true);
+      setError(null);
+      submitFeedback(user, {
+        category: PREMIUM_UPGRADE_SURVEY_CATEGORY,
+        message,
+        contactOk: false,
+        page: location.pathname,
+      })
+        .then(() => {
+          setPremiumUpgradeSurveyStatus(userId, 'submitted');
+          setResolved(true);
+          setOpen(false);
+        })
+        .catch((err: unknown) => {
+          setError(
+            err instanceof FeedbackSubmitError
+              ? err.message
+              : 'Feedback could not be sent right now. Please try again.',
+          );
+        })
+        .finally(() => {
+          setSending(false);
+        });
     },
   };
 }

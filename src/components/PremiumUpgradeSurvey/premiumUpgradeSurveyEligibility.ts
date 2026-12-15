@@ -13,23 +13,11 @@ export interface PremiumUpgradeSurveyEligibilityInput {
   paidPremium: boolean;
 }
 
-function isSurveyUiBlocked(input: PremiumUpgradeSurveyEligibilityInput): boolean {
-  return input.resolved || input.blocked || input.entitlementLoading;
-}
-
-function isSurveyAudience(input: PremiumUpgradeSurveyEligibilityInput): boolean {
-  return Boolean(input.signedIn && input.userId && input.paidPremium);
-}
-
-function isSurveyPendingForUser(userId: string | undefined): boolean {
-  return getPremiumUpgradeSurveyStatus(userId) === 'pending';
-}
-
 /** Returns whether the one-time Premium upgrade survey should be offered. */
 export function isPremiumUpgradeSurveyEligible(input: PremiumUpgradeSurveyEligibilityInput): boolean {
-  return !isSurveyUiBlocked(input)
-    && isFeedbackEnabled()
-    && isSurveyAudience(input)
-    && !isPremiumUpgradeSurveyGraceActive(input.userId)
-    && isSurveyPendingForUser(input.userId);
+  if (input.resolved || input.blocked || input.entitlementLoading) return false;
+  if (!isFeedbackEnabled()) return false;
+  if (!input.signedIn || !input.userId || !input.paidPremium) return false;
+  if (isPremiumUpgradeSurveyGraceActive(input.userId)) return false;
+  return getPremiumUpgradeSurveyStatus(input.userId) === 'pending';
 }
