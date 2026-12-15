@@ -131,7 +131,13 @@ async function deliverStatusUpdate(env, id, status) {
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
-    if (!retry.ok) return 'failed';
+    if (!retry.ok) {
+      // A text channel rejects thread fields too (an updates webhook for another channel cannot see the stored
+      // thread), so as a last resort post the update plainly to the channel.
+      if (!(await rejectsForumFields(retry))) return 'failed';
+      const plain = await post(env, target.url, payload);
+      return plain.ok ? 'sent' : 'failed';
+    }
     await rememberThread(env, item.id, await threadIdFrom(retry));
     return 'sent';
   } catch {
