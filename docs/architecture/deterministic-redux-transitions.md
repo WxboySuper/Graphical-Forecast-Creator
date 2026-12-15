@@ -27,6 +27,9 @@ do not depend on execution timing or browser environment.
 - `forecastSlice` replaced every reducer clock read with `readActionTimestamp(action)`
   and made `createEmptyOutlook` accept an explicit timestamp. The module-level
   initial state uses a fixed `INITIAL_TIMESTAMP`/`INITIAL_CYCLE_DATE`.
+  Explicit browser bootstrap (`initializeStorePersistence`) dispatches
+  `initializeForecastCycleDate` so an untouched placeholder cycle adopts the
+  local day from the stamped action before the first render.
 - `saveCurrentCycle` ids are now derived from the action timestamp instead of
   `Date.now()` + `Math.random()`.
 - Workflow-active and theme persistence moved out of reducers into explicit
