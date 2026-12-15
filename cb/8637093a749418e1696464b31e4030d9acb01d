@@ -1,0 +1,39 @@
+src/components/Winter/core/WinterCompare.tsx
+  s_cbc8fa1770876d::t_e36c30e4875324 1
+src/components/Winter/core/WinterDialogs.tsx
+  s_cbc8fa1770876d::t_cec755e49e1fbf 1
+src/components/Winter/core/WinterMap.tsx
+  s_cbc8fa1770876d::t_84b5777a16f2a4 1
+src/components/Winter/core/useWinterForecast.ts
+  s_cbc8fa1770876d::t_d96c8c0bcff812 1
+src/components/Winter/core/winterExport.ts
+  s_cbc8fa1770876d::t_cad6a670343ef5 1
+src/components/Winter/core/winterModel.ts
+  s_cbc8fa1770876d::t_3499497ed02a33 1
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_cbc8fa1770876d::t_876b36005f28d5 1
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_cbc8fa1770876d::t_0639f7c07678cd 1
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_cbc8fa1770876d::t_4b94a792094ed7 1
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_cbc8fa1770876d::t_fcc85962042101 1
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_cbc8fa1770876d::t_fbc0a2c9a17f4b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cb8637093a749418e1696464b31e4030d9acb01d",
+  "prompts": {},
+  "sessions": {
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
