@@ -1,0 +1,25 @@
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_58ed3d0fcf6d06::t_9a965b20a35818 25-27
+  s_58ed3d0fcf6d06::t_062d4ebb280cb6 24,28-34,41
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_58ed3d0fcf6d06::t_e3c1c12458ca49 9,11
+  s_58ed3d0fcf6d06::t_6ef67715a7fbba 53
+src/components/PremiumUpgradeSurvey/usePremiumSurveyPreviewOverride.ts
+  s_58ed3d0fcf6d06::t_7d9894a0500a0e 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d7c7b9bcf2a44010ee04f56ec17cf5d2fa1c356a",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
