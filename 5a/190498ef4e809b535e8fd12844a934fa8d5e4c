@@ -1,0 +1,28 @@
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_0d594cae18ce29::t_b9f8e6637dd1fc 35-38,42-44
+cloudflare/beta-clerk-d1-worker.mjs
+  s_0d594cae18ce29::t_b1e689b6a11460 1412,1414,1419,1422
+  s_0d594cae18ce29::t_ccc3fb68cb1b5c 1204-1231,1235
+  s_0d594cae18ce29::t_2c939cef8aab97 8
+  s_0d594cae18ce29::t_dd2e5882194068 1251,1254
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_0d594cae18ce29::t_40a30765279ff7 41-72
+  s_0d594cae18ce29::t_be99acae1e9ce1 196
+  s_0d594cae18ce29::t_d20c3c24c70d0b 130-195,197-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a190498ef4e809b535e8fd12844a934fa8d5e4c",
+  "prompts": {},
+  "sessions": {
+    "s_0d594cae18ce29": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d88ec15c1ffe4T1vWRnpmGfwys",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
