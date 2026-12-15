@@ -1,0 +1,102 @@
+src/components/Winter/core/winterPersistence.ts
+  s_cbc8fa1770876d::t_37ff94bf593d61 4-6,8,12-17,29-30,33,39-40,43
+src/components/Winter/core/WinterDialogs.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 41,72,285,291,298
+  s_cbc8fa1770876d::t_cfad5634fe1ce8 19,27,101,103-107
+  s_cbc8fa1770876d::t_e483eec06b350c 42
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 43
+  s_cbc8fa1770876d::t_cfd86f04fe16bf 88,324
+  s_cbc8fa1770876d::t_4d6c3a7265834a 289,326-328
+src/components/Winter/core/winterPersistence.test.ts
+  s_cbc8fa1770876d::t_c374d827fa5747 4,41-51
+  s_c336634486abff::t_a59f379bb31684 52
+src/components/Winter/core/WinterMap.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 52,64,78,99,133,199,217,223,258,274,295,303
+  s_cbc8fa1770876d::t_e483eec06b350c 134
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 135
+src/components/Winter/core/WinterLegend.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 7
+src/components/Winter/core/useWinterForecast.ts
+  s_cbc8fa1770876d::t_ec597871a38e96 3-4,9-10,14-21,24-25,43,48-74,78-79,91,93-107,109,111-115,117-132,135-142,144-158,164,179-180,186-187,189,192-193,199,204,207,212-215,218-220,222,228-231
+  s_cbc8fa1770876d::t_7469a33c83329d 8
+  s_cbc8fa1770876d::t_e483eec06b350c 76
+  s_cbc8fa1770876d::t_ef2fad71d99f55 75
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 77
+src/components/Winter/core/winterModel.ts
+  s_cbc8fa1770876d::t_ef2fad71d99f55 24,28,30-32,35,38-41,44,47-57,60-64,67-71,77,79-105,108,115-116,122,125,133,136,144,150,152,155,159,163,167,171,177,184,192,216,218-219,226,234-242,248,269,276,377,380,393,401-404,411-442,452,459
+  s_cbc8fa1770876d::t_e483eec06b350c 109,126,223,249,443,460,492
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 110,127,250,461
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_cbc8fa1770876d::t_e483eec06b350c 26
+src/components/Winter/core/winterModel.test.ts
+  s_cbc8fa1770876d::t_a19ca66501ac15 8,15-16,88-116,119-143
+  s_cbc8fa1770876d::t_12d14f68d07ab0 117-118
+src/components/Winter/core/winterExport.ts
+  s_cbc8fa1770876d::t_53a748e535adb0 108-111,114-122,125-129,132
+  s_cbc8fa1770876d::t_6659a4fc4ebe96 182,184-188
+  s_cbc8fa1770876d::t_c4b6d0ee393f33 13
+  s_cbc8fa1770876d::t_e483eec06b350c 91
+  s_cbc8fa1770876d::t_ef2fad71d99f55 29,45,57,68,71,183
+  s_cbc8fa1770876d::t_8612e1451063e9 171
+  s_cbc8fa1770876d::t_e1b9efcf53a2b2 75-76,189-190
+src/components/Winter/sidebar/WinterRail.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 39,60
+  s_cbc8fa1770876d::t_18db146edff21c 66
+  s_cbc8fa1770876d::t_1d4e202f165e3c 135,137-141
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_cbc8fa1770876d::t_e483eec06b350c 19
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_cbc8fa1770876d::t_5a8aa6ccc178a5 256-261
+src/components/Winter/core/WinterCompare.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 18-21,32,34,36,52
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 54
+  s_cbc8fa1770876d::t_e483eec06b350c 53
+src/pages/WinterPage.tsx
+  s_cbc8fa1770876d::t_357e224ebb0a90 5,8,12-19
+src/components/Winter/core/Winter.css
+  s_cbc8fa1770876d::t_2469ac1318cd29 1878-1879,1885-1899
+src/components/Winter/core/useWinterForecast.test.ts
+  s_cbc8fa1770876d::t_fe53a4754621fe 3
+  s_c336634486abff::t_1cb19d709e6f40 45-101
+src/pages/WinterPage.test.tsx
+  s_cbc8fa1770876d::t_f938508454a4f2 11
+src/components/Winter/core/WinterToolbar.tsx
+  s_cbc8fa1770876d::t_ef2fad71d99f55 14,43
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_cbc8fa1770876d::t_e483eec06b350c 54
+  s_cbc8fa1770876d::t_ef2fad71d99f55 43,53
+  s_cbc8fa1770876d::t_4b08e58d9a7be9 46-52,56,62
+  s_cbc8fa1770876d::t_eadbe5ea4c68be 55
+  s_cbc8fa1770876d::t_d448888dc5def9 422
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_cbc8fa1770876d::t_e483eec06b350c 23
+src/components/Winter/core/winterExport.test.ts
+  s_cbc8fa1770876d::t_17b024f7000fb6 33-51
+  s_cbc8fa1770876d::t_ecf844d1b5b2b3 1
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_cbc8fa1770876d::t_e483eec06b350c 68-73,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b1aef9e6820d2a845fdcc2f2543b57fba27a76b6",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_cbc8fa1770876d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85137dbdffehKeFUJhw7g7riq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
