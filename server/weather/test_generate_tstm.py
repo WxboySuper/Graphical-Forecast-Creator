@@ -54,6 +54,32 @@ class GenerateTstmTests(unittest.TestCase):
         )
         self.assertEqual(window.refs_run, datetime(2026, 6, 13, 0, tzinfo=timezone.utc))
 
+    def test_day_one_windows_for_each_refs_cycle_anchor_on_convective_day(self):
+        """cycleDate is the 12Z anchor date, so 00Z/06Z runs end at that day's 12Z.
+
+        Ingestion sends the previous date for 00Z/06Z runs (see cycle_date_for_run in
+        scripts/tstm/publish.py). With that anchor, Day 1 always ends at the 12Z that
+        ends the convective day containing the run, and Day 2 starts there.
+        """
+        cases = [
+            # cycleRun, cycleDate sent, expected start, expected end, last forecast hour
+            ("2026-06-13T00:00:00Z", "2026-06-12", datetime(2026, 6, 12, 6, tzinfo=timezone.utc), datetime(2026, 6, 13, 12, tzinfo=timezone.utc), 12),
+            ("2026-06-13T06:00:00Z", "2026-06-12", datetime(2026, 6, 12, 6, tzinfo=timezone.utc), datetime(2026, 6, 13, 12, tzinfo=timezone.utc), 6),
+            ("2026-06-13T12:00:00Z", "2026-06-13", datetime(2026, 6, 13, 6, tzinfo=timezone.utc), datetime(2026, 6, 14, 12, tzinfo=timezone.utc), 24),
+            ("2026-06-13T18:00:00Z", "2026-06-13", datetime(2026, 6, 13, 6, tzinfo=timezone.utc), datetime(2026, 6, 14, 12, tzinfo=timezone.utc), 18),
+        ]
+        for cycle_run, cycle_date, start, end, last_hour in cases:
+            with self.subTest(cycle_run=cycle_run):
+                window = generate_tstm.build_effective_window(
+                    {"day": 1, "cycleDate": cycle_date, "cycleRun": cycle_run}
+                )
+                self.assertEqual(window.start, start)
+                self.assertEqual(window.end, end)
+                self.assertEqual(window.forecast_hours[-1], last_hour)
+                day2 = generate_tstm.build_effective_window({"day": 2, "cycleDate": cycle_date})
+                self.assertEqual(day2.start, window.end)
+                self.assertEqual(day2.end, window.end + timedelta(days=1))
+
     def test_day_two_window_is_12z_to_12z(self):
         window = generate_tstm.build_effective_window(
             {"day": 2, "cycleDate": "2026-06-13"}

@@ -110,6 +110,20 @@ const latestRefs12zCycle = (date) => {
 };
 
 /**
+ * Returns the generator ``cycleDate`` for a REFS run: the date of the 12Z that
+ * started the convective day containing the run. A convective day runs 12Z to
+ * 12Z, so 00Z and 06Z runs belong to the previous calendar date's convective
+ * day. The generator anchors Day 1's end and Day 2's start on this date, so
+ * passing the run's own UTC date would roll Day 1 to tomorrow before noon UTC.
+ * Mirrors ``cycle_date_for_run`` in scripts/tstm/publish.py.
+ */
+const cycleDateForRun = (run) => {
+  const moment = new Date(run);
+  if (moment.getUTCHours() < 12) moment.setUTCDate(moment.getUTCDate() - 1);
+  return moment.toISOString().slice(0, 10);
+};
+
+/**
  * Resolves the REFS run timestamps to check for Day 1 and Day 2 based on
  * the current UTC time minus a buffer for SPC posting delay.
  *
@@ -240,7 +254,7 @@ const runIngestionCycle = async (options = {}) => {
 
   for (const { day, period, run } of candidates) {
     try {
-      const result = await runGenerator({ day, cycleDate: run.slice(0, 10), cycleRun: run }, { ingestionMode: true });
+      const result = await runGenerator({ day, cycleDate: cycleDateForRun(run), cycleRun: run }, { ingestionMode: true });
 
       if (!isRunComplete(result)) {
         log.info?.(`[tstm-ingest] run ${run} day ${day} not ready, retaining cache`);
@@ -302,6 +316,7 @@ module.exports = {
   cacheDir,
   cacheFilePath,
   computeCandidateRuns,
+  cycleDateForRun,
   deleteCache,
   DEFAULT_BUFFER_HOURS,
   DEFAULT_EXPIRATION_HOURS,

@@ -10,6 +10,7 @@ const {
   buildCacheData,
   cacheFilePath,
   computeCandidateRuns,
+  cycleDateForRun,
   deleteCache,
   getTstmCacheHealth,
   isCacheExpired,
@@ -227,6 +228,57 @@ describe('tstm-ingestion', () => {
       assert.ok(cached);
       assert.equal(cached.complete, true);
       assert.equal(cached.features.length, 1);
+    });
+
+    it('anchors cycleDate on the convective day containing the run', () => {
+      // A convective day runs 12Z to 12Z: 00Z and 06Z runs belong to the previous
+      // calendar date, 12Z and 18Z runs to their own date. Passing the run's UTC
+      // date for a 00Z/06Z run would roll Day 1 a day too early.
+      assert.equal(cycleDateForRun('2026-06-15T00:00:00Z'), '2026-06-14');
+      assert.equal(cycleDateForRun('2026-06-15T06:00:00Z'), '2026-06-14');
+      assert.equal(cycleDateForRun('2026-06-15T12:00:00Z'), '2026-06-15');
+      assert.equal(cycleDateForRun('2026-06-15T18:00:00Z'), '2026-06-15');
+      assert.equal(cycleDateForRun('2026-06-15T11:59:59Z'), '2026-06-14');
+    });
+
+    it('sends the previous date as cycleDate for a 00Z Day 1 run', async () => {
+      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
+      const payloads = [];
+      const runGenerator = async (payload) => {
+        payloads.push(payload);
+        return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
+      };
+
+      await runIngestionCycle({
+        env,
+        target: 'beta',
+        runGenerator,
+        now: new Date('2026-06-15T05:00:00Z').getTime(),
+      });
+
+      const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
+      assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: '2026-06-15T00:00:00Z' });
+      assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
+    });
+
+    it('sends the previous date as cycleDate for a 06Z Day 1 run', async () => {
+      const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_INTERVAL_MS: '60000' };
+      const payloads = [];
+      const runGenerator = async (payload) => {
+        payloads.push(payload);
+        return { ...SAMPLE_CACHE_DATA, completeness: { complete: true, checkedHours: [1], matchedHours: [1], missingHours: [] } };
+      };
+
+      await runIngestionCycle({
+        env,
+        target: 'beta',
+        runGenerator,
+        now: new Date('2026-06-15T09:00:00Z').getTime(),
+      });
+
+      const byDay = Object.fromEntries(payloads.map((payload) => [payload.day, payload]));
+      assert.deepEqual(byDay[1], { day: 1, cycleDate: '2026-06-14', cycleRun: '2026-06-15T06:00:00Z' });
+      assert.deepEqual(byDay[2], { day: 2, cycleDate: '2026-06-14', cycleRun: '2026-06-14T12:00:00Z' });
     });
 
     it('passes full run timestamp as cycleRun to generator', async () => {

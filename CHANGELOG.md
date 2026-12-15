@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Auto-TSTM Day 1 timing:** Before noon UTC, Day 1 guidance now covers the rest of the current convective day ending at 12Z instead of mostly duplicating Day 2, so early-morning guidance no longer drops the hours before noon.
 - **Severe workspace layout at 1440x900:** Matched the navigation bar height to the 64px header offset to remove the 1px page vertical scrollbar, and tightened the Severe bottom toolbar Draw and Layers spacing so controls fit without horizontal scrolling at 1440x900.
 - **Forecast history retention:** GFC keeps about 13 months of grade history and a small on-device record of each saved forecast, so a full year of forecasting is still available for the year-end report. The grade list still shows your latest 25 grades, and Cycle History still shows your latest 50 saved forecasts.
 - **Beta invoice billing events:** Paid and failed invoice events now update premium status on the beta backend, and a late paid invoice for a deleted account is refunded instead of kept.
