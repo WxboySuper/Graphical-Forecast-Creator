@@ -87,7 +87,7 @@ function scrubSentryText(value) {
     .replace(/\b((?:clerk|user|legacy|stripe|customer|subscription|account)(?:_?id)?\s*[:=]\s*)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`)
     .replace(/\bBearer\s+\S+/gi, `Bearer ${REDACTED}`)
     .replace(/https?:\/\/[^\s"']+/g, (url) => {
-      try { const parsed = new URL(url); return `${parsed.origin}${parsed.pathname}`; } catch { return REDACTED; }
+      try { return new URL(url).origin; } catch { return REDACTED; }
     })
     .replace(/\s+/g, ' ')
     .trim()

@@ -1604,6 +1604,7 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'request-failed', code: 'resource_missing' });
   assert.equal(payload.exception.values[0].type, 'Error');
   assert.match(payload.exception.values[0].value, /failed for \[redacted\]/);
+  assert.ok(!payload.exception.values[0].value.includes('example.com/x'), 'URL path must not reach Sentry');
   const bodyText = String(recorder.calls[0].init.body);
   for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'token=hidden', 'abc123']) {
     assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
