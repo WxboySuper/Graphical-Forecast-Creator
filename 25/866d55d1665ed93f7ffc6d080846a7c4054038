@@ -1,0 +1,30 @@
+docs/releasing-beta.md
+  s_d8eef4801ad6a5::t_55c37199ff4451 70
+cloudflare/beta-clerk-d1-worker.mjs
+  s_d8eef4801ad6a5::t_6a6dd859da6da2 1400,1402
+  s_d8eef4801ad6a5::t_ecd46d325eff35 1331-1332
+  s_d8eef4801ad6a5::t_df774e74befca2 1394
+  s_d8eef4801ad6a5::t_2eb9c7727fe413 7
+  s_d8eef4801ad6a5::t_d1fe0d3dfe0ef7 1420
+  s_d8eef4801ad6a5::t_2ad01f170ff901 1431-1434,1439-1442
+  s_d8eef4801ad6a5::t_4a42124572fcbd 1269,1272,1276
+  s_d8eef4801ad6a5::t_d2ce8c3c3fe90e 1446
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_d8eef4801ad6a5::t_16cd396462428d 1660-1775
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "25866d55d1665ed93f7ffc6d080846a7c4054038",
+  "prompts": {},
+  "sessions": {
+    "s_d8eef4801ad6a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d84d23838ffem006OntaZDpgTE",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
