@@ -1,0 +1,31 @@
+docs/agents/release-ops.md
+  s_eae9406c502ecc::t_d0494de4930e87 23,27,31
+  s_eae9406c502ecc::t_728fae8724b441 21
+  s_eae9406c502ecc::t_3a84d32671bb2d 19
+  s_eae9406c502ecc::t_e478398193383b 29
+  s_c336634486abff::t_536a8e19459b36 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de36ed1348bfebb4aa63d3a8c6d8c698f67f457e",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_eae9406c502ecc": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8533c80bffe4tYkFX9a844747",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
