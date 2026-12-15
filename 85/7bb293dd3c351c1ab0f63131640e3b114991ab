@@ -1,0 +1,19 @@
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_58ed3d0fcf6d06::t_02c88d3d7c6481 403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "857bb293dd3c351c1ab0f63131640e3b114991ab",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
