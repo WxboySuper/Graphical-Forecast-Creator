@@ -1,0 +1,28 @@
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_58ed3d0fcf6d06::t_d1f50f4b60b1cc 33-34
+  s_58ed3d0fcf6d06::t_705e1bf9184d5d 127-129
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_58ed3d0fcf6d06::t_7e1da17e8947a8 351-352
+  s_58ed3d0fcf6d06::t_081eb05dcc3019 332-350,353-366
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt.tsx
+  s_58ed3d0fcf6d06::t_e47f81c84e783c 41
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyForm.tsx
+  s_58ed3d0fcf6d06::t_a9e5223ef267bc 41,44
+  s_58ed3d0fcf6d06::t_bd57ac580c4f0f 15,27,38-40,42-43,45,73-75,79-86,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c2900673997fd4d33c05f112419d62e69ee005ef",
+  "prompts": {},
+  "sessions": {
+    "s_58ed3d0fcf6d06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8513e114ffe4PQnQCJgU850SZ",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
