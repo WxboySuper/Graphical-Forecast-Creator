@@ -6,7 +6,7 @@
 import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
-import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace } from '../store/forecastSlice';
+import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, updateDiscussionDraft } from '../store/forecastSlice';
 import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
@@ -230,6 +230,36 @@ describe('useAutoSave', () => {
       jest.advanceTimersByTime(1);
     });
     expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } }));
+  });
+
+  test('persists unpublished discussion drafts with the autosave snapshot', async () => {
+    const store = createStore();
+    const draft = {
+      mode: 'diy' as const,
+      validStart: '2026-07-13T00:00',
+      validEnd: '2026-07-14T00:00',
+      forecasterName: 'Draft author',
+      diyContent: 'Unpublished draft text',
+      lastModified: '2026-07-13T00:00:00.000Z',
+    };
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(updateDiscussionDraft({ scopeId: 'day-1', draft }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(JSON.parse(localStorage.getItem('forecastData') ?? '{}')).toMatchObject({
+      discussionDraftsByScope: { 'day-1': draft },
+    });
   });
 
   test('flushes the latest pending edit synchronously on pagehide', async () => {

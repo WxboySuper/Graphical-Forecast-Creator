@@ -71,6 +71,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Discussion drafts across view changes:** Unpublished discussion text kept as a draft after switching scopes or leaving the Discussion view now survives closing or reloading the app.
 - **Cycle History confirmations:** The Confirm and Cancel buttons in Cycle History delete and load prompts are now clickable with a mouse or touch instead of sitting under the dimming overlay.
 - **First forecast date:** A first visit to the Severe workspace now uses today's date for the cycle instead of Jan 1, so forecasts saved that day appear under the right date.
 - **Signed-in cycle history:** Saving or deleting forecasts while signed in is no longer overwritten on reload by history imported from before signing in, and deleted forecasts stay deleted.
