@@ -4,14 +4,14 @@
  * persistence, undo/redo, export, and map drawing live in `../core` so another
  * Winter layout can render the same workspace without this chrome.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type OLMap from 'ol/Map';
 import type { Polygon } from 'geojson';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAppLayout } from '../../Layout';
 import { Button } from '../../ui/button';
 import UnofficialBadge from '../../Map/UnofficialBadge';
-import { WinterMap, centerBoxPolygon } from '../core/WinterMap';
+import { centerBoxPolygon } from '../core/mapBox';
 import { WinterToolbar } from '../core/WinterToolbar';
 import { WinterLegend } from '../core/WinterLegend';
 import { WinterCompare } from '../core/WinterCompare';
@@ -39,6 +39,9 @@ import type {
   WinterWindow,
 } from '../core/winterTypes';
 import '../core/Winter.css';
+
+// Load the OpenLayers map separately so the Winter route itself stays inside the lazy-route budget.
+const WinterMap = lazy(() => import('../core/WinterMap').then((module) => ({ default: module.WinterMap })));
 
 // skipcq: JS-D1001
 const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
@@ -381,16 +384,18 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
       </aside>
 
       <div className="winter-stage">
-        <WinterMap
-          doc={doc}
-          activeWindowId={doc.activeWindowId}
-          selectedAreaId={selectedAreaId}
-          tool={tool}
-          onSelectArea={handleSelectArea}
-          onAreaDrawn={handleAreaDrawn}
-          onAreaModified={handleAreaModified}
-          onMapReady={setMap}
-        />
+        <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
+          <WinterMap
+            doc={doc}
+            activeWindowId={doc.activeWindowId}
+            selectedAreaId={selectedAreaId}
+            tool={tool}
+            onSelectArea={handleSelectArea}
+            onAreaDrawn={handleAreaDrawn}
+            onAreaModified={handleAreaModified}
+            onMapReady={setMap}
+          />
+        </Suspense>
 
         {!compareOpen ? (
           <>

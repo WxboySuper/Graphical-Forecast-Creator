@@ -85,23 +85,6 @@ const fitToWinterDomain = (map: OLMap): void => {
   });
 };
 
-/** A rectangle covering the middle half of the current map view, for keyboard/no-pointer drawing. */
-export const centerBoxPolygon = (map: OLMap): Polygon | null => {
-  const size = map.getSize();
-  if (!size) return null;
-  const [viewWest, viewSouth, viewEast, viewNorth] = transformExtent(map.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326');
-  const west = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, viewWest));
-  const east = Math.max(WINTER_DOMAIN.west, Math.min(WINTER_DOMAIN.east, viewEast));
-  const south = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, viewSouth));
-  const north = Math.max(WINTER_DOMAIN.south, Math.min(WINTER_DOMAIN.north, viewNorth));
-  if (east <= west || north <= south) return null;
-  const dx = (east - west) / 4;
-  const dy = (north - south) / 4;
-  const [w, s, e, n] = [west + dx, south + dy, east - dx, north - dy];
-  const ring: [number, number][] = [[w, s], [e, s], [e, n], [w, n], [w, s]];
-  return { type: 'Polygon', coordinates: [ring] };
-};
-
 // skipcq: JS-D1001
 const winterAreaStyle = (feature: Feature<Geometry>, selected: boolean): Style[] => {
   const color = normalizeHex(feature.get('color'), '#38bdf8');

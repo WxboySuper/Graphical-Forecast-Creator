@@ -121,6 +121,14 @@
   background: #dfe9f2;
 }
 
+.winter-map--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
 .dark-mode .winter-map {
   background: #132033;
 }

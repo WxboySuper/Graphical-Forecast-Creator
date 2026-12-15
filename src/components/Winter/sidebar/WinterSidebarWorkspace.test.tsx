@@ -38,6 +38,9 @@ jest.mock('../core/WinterMap', () => ({
       </div>
     );
   },
+}));
+
+jest.mock('../core/mapBox', () => ({
   centerBoxPolygon: jest.fn(() => ({ type: 'Polygon', coordinates: [[[-96, 42], [-95, 42], [-95, 43], [-96, 43], [-96, 42]]] })),
 }));
 
@@ -69,10 +72,10 @@ describe('WinterSidebarWorkspace', () => {
     jest.restoreAllMocks();
   });
 
-  it('opens empty on a first visit, tracks the sidebar layout, and loads the sample only on request', () => {
+  it('opens empty on a first visit, tracks the sidebar layout, and loads the sample only on request', async () => {
     renderWorkspace();
     expect(screen.getByTestId('winter-workspace')).toBeInTheDocument();
-    expect(screen.getByTestId('winter-map-stub')).toBeInTheDocument();
+    expect(await screen.findByTestId('winter-map-stub')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Forecast snow and ice your way' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start a forecast' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Load the sample storm' })).toBeInTheDocument();
@@ -184,11 +187,11 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByText('Coating', { selector: '.winter-cat__label' })).toBeInTheDocument();
   });
 
-  it('draws via the map callback, adds a center box, selects areas, and undoes/redoes', () => {
+  it('draws via the map callback, adds a center box, selects areas, and undoes/redoes', async () => {
     renderWorkspace();
     loadSample();
     expect(screen.getByRole('heading', { name: /Areas in Thursday night \(9\)/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Stub draw area' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stub draw area' }));
     expect(screen.getByRole('heading', { name: /Areas in Thursday night \(10\)/ })).toBeInTheDocument();
     expect(screen.getByText('Selected area')).toBeInTheDocument();
     expect(trackEvent).toHaveBeenCalledWith('winter_area_drawn', 'draw');
