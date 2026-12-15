@@ -1097,7 +1097,11 @@
 
   .yif-title-stack--main,
   .yif-title-stack--ghost {
-    font-size: clamp(2.4rem, 7vw, 5rem);
+    font-size: clamp(2.2rem, 6vw, 4.2rem);
+  }
+
+  .yif-basis-note {
+    display: none;
   }
 }
 
