@@ -72,6 +72,124 @@ function sentryForwardError(error) {
   return json({ error: aborted ? 'Sentry is temporarily unavailable.' : 'Unable to forward Sentry envelope.' }, aborted ? 504 : 502);
 }
 
+const SENTRY_CLIENT_NAME = 'gfc-beta-worker';
+const SENTRY_CLIENT_VERSION = '1.0.0';
+const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
+const REDACTED = '[redacted]';
+const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
+const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
+const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
+const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
+
+/** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from error text. */
+function scrubSentryText(value) {
+  return String(value ?? '')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
+    .replace(SECRET_ID_PATTERN, REDACTED)
+    .replace(UNSAFE_ID_PATTERN, REDACTED)
+    .replace(/\b((?:clerk|user|legacy|stripe|customer|subscription|account)(?:_?id)?\s*[:=]\s*)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`)
+    .replace(/\bBearer\s+\S+/gi, `Bearer ${REDACTED}`)
+    .replace(/https?:\/\/[^\s"']+/g, (url) => {
+      try { return new URL(url).origin; } catch { return REDACTED; }
+    })
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 512);
+}
+
+/** Returns a safe exception type name, falling back to Error. */
+function sentryExceptionType(error) {
+  const name = error?.name;
+  if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name)) return 'Error';
+  if (UNSAFE_CODE_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) return 'Error';
+  return name;
+}
+
+/** Returns the error code only when it looks like a named code, never an identifier. */
+function sentryErrorCode(error) {
+  const code = error?.code;
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(code)) return null;
+  if (/^[0-9]+$/.test(code)) return null;
+  const lower = code.toLowerCase();
+  if ([...UNSAFE_CODE_PREFIXES, ...SECRET_CODE_PREFIXES].some((prefix) => lower.startsWith(prefix))) return null;
+  return code;
+}
+
+/** Returns the scrubbed source tag, falling back to unknown-error. */
+function sentrySourceTag(source) {
+  return scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
+}
+
+/** Returns a trimmed, length-capped env string, or null when unset or blank. */
+function trimmedEnvValue(env, key, maxLength) {
+  const value = env?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : null;
+}
+
+/** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
+function buildSentryEvent(env, error, source, eventId) {
+  const message = scrubSentryText(error instanceof Error ? error.message : error) || 'Unknown error';
+  const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
+  const code = sentryErrorCode(error);
+  const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
+  const release = trimmedEnvValue(env, 'SENTRY_RELEASE', 128);
+  return {
+    event_id: eventId,
+    timestamp: Date.now() / 1000,
+    platform: 'other',
+    level: 'error',
+    environment,
+    ...(release ? { release } : {}),
+    logger: SENTRY_CLIENT_NAME,
+    tags: { service: SENTRY_CLIENT_NAME, source: sentrySourceTag(source), ...(code ? { code } : {}) },
+    contexts: { runtime: { name: 'cloudflare-workers' } },
+    exception: { values: [{ type, value: message }] },
+  };
+}
+
+/** Picks the first parseable hosted DSN with a public key from SENTRY_DSN, then SENTRY_BROWSER_DSN. */
+function getSentryServerTarget(env) {
+  const candidates = [env?.SENTRY_DSN, env?.SENTRY_BROWSER_DSN].filter((value) => typeof value === 'string' && value.trim());
+  for (const value of candidates) {
+    const parsed = parseSentryDsn(value);
+    if (parsed?.publicKey) return { target: parsed };
+  }
+  return null;
+}
+
+/**
+ * Reports one Worker failure to Sentry with a direct envelope POST.
+ * Sends only the scrubbed exception, an optional safe code, and fixed tags.
+ * No request body, headers, cookies, emails, or user identifiers are included.
+ * Returns false when Sentry is unconfigured or delivery fails. Never throws.
+ */
+export async function captureBetaWorkerError(env, error, source) {
+  try {
+    const configured = getSentryServerTarget(env);
+    if (!configured) return false;
+    const { target } = configured;
+    const eventId = crypto.randomUUID().replace(/-/g, '');
+    const payload = JSON.stringify(buildSentryEvent(env, error, source, eventId));
+    const sanitizedDsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
+    const header = JSON.stringify({
+      event_id: eventId, dsn: sanitizedDsn, sent_at: new Date().toISOString(),
+      sdk: { name: SENTRY_CLIENT_NAME, version: SENTRY_CLIENT_VERSION },
+    });
+    const itemHeader = JSON.stringify({ type: 'event', length: new TextEncoder().encode(payload).length });
+    const headers = {
+      'Content-Type': 'application/x-sentry-envelope',
+      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=${SENTRY_CLIENT_NAME}/${SENTRY_CLIENT_VERSION}, sentry_key=${target.publicKey}`,
+    };
+    const response = await fetch(`https://${target.host}/api/${target.projectId}/envelope/`, {
+      method: 'POST', headers, body: `${header}\n${itemHeader}\n${payload}`,
+      signal: AbortSignal.timeout(SENTRY_REPORTER_TIMEOUT_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function postSentryEnvelope(target, envelope) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5_000);

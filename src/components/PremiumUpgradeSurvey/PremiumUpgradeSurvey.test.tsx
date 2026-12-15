@@ -329,4 +329,70 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(new URLSearchParams(window.location.search).has('premiumSurveyPreview')).toBe(false);
     expect(new URLSearchParams(window.location.search).get('keep')).toBe('me');
   });
+
+  test('introduces the survey with an eyebrow, lead-in, and plain privacy note', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Premium survey')).toBeInTheDocument();
+    const leadIn = screen.getByText(/thanks for upgrading to premium/i);
+    expect(leadIn).toBeInTheDocument();
+    expect(leadIn.textContent).toMatch(/one optional question/i);
+    expect(leadIn.textContent).toMatch(/under a minute/i);
+    expect(leadIn.textContent).not.toMatch(/either is fine/i);
+    expect(leadIn.className).not.toContain('sr-only');
+    expect(screen.getByText(/goes to the GFC team and isn't shown with your name or email/i)).toBeInTheDocument();
+    expect(screen.getByText(/only use it to decide what to improve in Premium/i)).toBeInTheDocument();
+    expect(screen.queryByText(/anonymous/i)).not.toBeInTheDocument();
+  });
+
+  test('wires dialog labelling to the title and lead-in description', async () => {
+    renderPrompt();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName(/why'd you upgrade/i);
+    expect(dialog).toHaveAccessibleDescription(/thanks for upgrading/i);
+    expect(screen.getByLabelText(/your answer/i)).toBeInTheDocument();
+  });
+
+  test('Not now closes without recording dismissal and the survey returns on remount', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('pending');
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  test('closing with the dialog close button defers without recording dismissal', async () => {
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('pending');
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  test('a rapid second submit while sending does not create a duplicate entry', async () => {
+    let resolveSubmit: (id: string) => void = () => undefined;
+    mockSubmit.mockImplementationOnce(
+      () => new Promise<string>((resolve) => { resolveSubmit = resolve; }),
+    );
+    renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I wanted cloud saves for my forecasts.' },
+    });
+    const submitButton = screen.getByRole('button', { name: 'Submit' });
+    fireEvent.click(submitButton);
+    fireEvent.click(submitButton);
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveSubmit('entry-id');
+    });
+  });
 });

@@ -1,7 +1,7 @@
 /**
  * Store persistence tests. Verify application state serialization, restoration, and version handling.
  */
-import { setWorkflowActive } from './forecastSlice';
+import { setCycleDate, setWorkflowActive } from './forecastSlice';
 import { store } from './index';
 import { initializeStorePersistence } from './persistence';
 import { setDarkMode } from './themeSlice';
@@ -47,5 +47,18 @@ describe('store persistence bootstrap', () => {
 
     expect(secondCleanup).toBe(firstCleanup);
     cleanup = firstCleanup;
+  });
+
+  test('adopts the local day for the untouched placeholder cycle at bootstrap', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 11, 15, 12, 0, 0));
+    try {
+      store.dispatch(setCycleDate('2026-01-01'));
+      cleanup = initializeStorePersistence();
+
+      expect(store.getState().forecast.forecastCycle.cycleDate).toBe('2026-12-15');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

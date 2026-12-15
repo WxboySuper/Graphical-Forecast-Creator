@@ -17,12 +17,16 @@ const DialogClose = DialogPrimitive.Close;
 
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> & {
+    /** Lets the caller's stacked overlay class own the overlay z-index. */
+    stacked?: boolean;
+  }
+>(({ className, stacked = false, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-modal bg-black/80 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
+      'fixed inset-0 bg-black/80 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out',
+      !stacked && 'z-modal',
       className
     )}
     {...props}
@@ -66,13 +70,14 @@ const DialogContent = React.forwardRef<
 
   return (
   <DialogPortal>
-    <DialogOverlay className={overlayClassName} />
+    <DialogOverlay className={overlayClassName} stacked={Boolean(overlayClassName)} />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-[50%] top-[50%] z-modal flex w-[calc(100%-1.5rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden rounded-lg border border-border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-scale-in sm:p-6',
+        'fixed left-[50%] top-[50%] flex w-[calc(100%-1.5rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden rounded-lg border border-border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-scale-in sm:p-6',
         'max-h-[min(90dvh,calc(100%-1.5rem))]',
-        overlayClassName && 'z-[10001]',
+        // Stacked confirms sit above their parent overlay; one z utility wins, not CSS source order.
+        overlayClassName ? 'z-[10001]' : 'z-modal',
         className
       )}
       {...props}

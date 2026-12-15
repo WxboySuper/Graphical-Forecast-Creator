@@ -26,7 +26,7 @@ describe('useDiscussionFormState', () => {
           defaultForecasterName: 'Default forecaster',
           dispatch,
         }),
-      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined } },
+      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined as DiscussionData | undefined } },
     );
 
     rerender({ discussionKey: 'group-b', existingDiscussion: loadedDiscussion });
@@ -90,6 +90,52 @@ describe('useDiscussionFormState', () => {
     rerender({ discussionKey: 'group-a', existingDiscussion: undefined, resetToken: 1 });
     // The import replaced the cycle, so the old scope's unsaved text must not resurface.
     expect(result.current.diyContent).not.toBe('Unsaved original scope text');
+  });
+
+  test('applies a restored discussion only to an untouched scope', () => {
+    const renderForm = () => renderHook(
+      ({ existingDiscussion }: { existingDiscussion?: DiscussionData }) =>
+        useDiscussionFormState({
+          discussionKey: 'group-a',
+          existingDiscussion,
+          defaultForecasterName: 'Default forecaster',
+          dispatch: jest.fn(),
+        }),
+      { initialProps: { existingDiscussion: undefined as DiscussionData | undefined } },
+    );
+
+    const restored = renderForm();
+    expect(restored.result.current.diyContent).toBe('');
+    restored.rerender({ existingDiscussion: loadedDiscussion });
+    expect(restored.result.current.diyContent).toBe('Loaded discussion text');
+    expect(restored.result.current.hasUnsavedChanges).toBe(false);
+
+    const dirty = renderForm();
+    act(() => dirty.result.current.handleDiy('Typing now'));
+    dirty.rerender({ existingDiscussion: loadedDiscussion });
+    expect(dirty.result.current.diyContent).toBe('Typing now');
+    expect(dirty.result.current.hasUnsavedChanges).toBe(true);
+  });
+
+  test('does not overwrite a stashed scope draft when a late discussion arrives', () => {
+    const { result, rerender } = renderHook(
+      ({ discussionKey, existingDiscussion }: { discussionKey: string; existingDiscussion?: DiscussionData }) =>
+        useDiscussionFormState({
+          discussionKey,
+          existingDiscussion,
+          defaultForecasterName: 'Default forecaster',
+          dispatch: jest.fn(),
+        }),
+      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined as DiscussionData | undefined } },
+    );
+
+    act(() => result.current.handleDiy('Stashed draft text'));
+    rerender({ discussionKey: 'group-b', existingDiscussion: undefined });
+    rerender({ discussionKey: 'group-a', existingDiscussion: undefined });
+    expect(result.current.diyContent).toBe('Stashed draft text');
+
+    rerender({ discussionKey: 'group-a', existingDiscussion: loadedDiscussion });
+    expect(result.current.diyContent).toBe('Stashed draft text');
   });
 
   test('new discussions default to local wall-clock times with a 24-hour window', () => {

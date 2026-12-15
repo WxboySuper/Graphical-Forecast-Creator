@@ -26,7 +26,7 @@ function createPayload(env, record) {
 async function threadIdFrom(response) {
   try {
     const message = await response.json();
-    return /^\d{1,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
+    return /^\d{5,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
   } catch {
     return null;
   }
