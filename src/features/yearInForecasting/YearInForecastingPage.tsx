@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import brandLockup from '../../../marketing/src/assets/brand-lockup.png';
 import { DENSE_FIXTURE, SPARSE_FIXTURE, getForecasterTitle, type Hazard, type YearFixture } from './fixtures';
-import { ExportCard, SceneContent, type Scene, type SceneCopy, type SceneId } from './SceneContent';
+import { ExportCard, GfcBrandMark, SceneContent, type Scene, type SceneCopy, type SceneId } from './SceneContent';
 import './yearInForecasting.css';
 
 type Voice = 'discussion' | 'playful';
@@ -172,7 +171,7 @@ export const YearInForecastingPage = () => {
   return (
     <div className="yif-shell" style={{ '--yif-pull': `${separation}px` } as React.CSSProperties}>
       <header className="yif-chrome">
-        <a className="yif-wordmark" href="/" aria-label="GFC home"><span className="yif-cloud-mark" style={{ backgroundImage: `url(${brandLockup})` }} /> <span>YEAR IN FORECASTING <b>2026</b></span></a>
+        <a className="yif-wordmark" href="/" aria-label="GFC home"><GfcBrandMark /> <span>YEAR IN FORECASTING <b>2026</b></span></a>
         <div className="yif-chrome-actions">
           <div className="yif-voice" role="group" aria-label="Narration voice">
             <button type="button" aria-pressed={voice === 'discussion'} onClick={() => { setVoice('discussion'); updateQuery('voice', 'discussion'); }}>Discussion</button>
@@ -212,7 +211,7 @@ export const YearInForecastingPage = () => {
         <button type="button" onClick={() => goToScene(sceneIndex + 1)} disabled={sceneIndex === scenes.length - 1} aria-label="Next scene">→</button>
       </nav>
 
-      <ExportCard ref={cardRef} fixture={fixture} title={title} cardFormat={cardFormat} />
+      <ExportCard ref={cardRef} fixture={fixture} title={title} cardFormat={cardFormat} states={states} />
     </div>
   );
 };

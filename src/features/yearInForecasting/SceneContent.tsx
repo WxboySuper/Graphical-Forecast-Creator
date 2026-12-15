@@ -1,8 +1,9 @@
 import { forwardRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Feature, Geometry, Position } from 'geojson';
-import brandLockup from '../../../marketing/src/assets/brand-lockup.png';
+import { Cloud } from 'lucide-react';
 import { MONTHS, type Hazard, type YearFixture } from './fixtures';
+import { ShiftWordmark } from './ShiftWordmark';
 
 export type SceneId = 'opening' | 'activity' | 'hazard' | 'rhythm' | 'season' | 'shift' | 'grading' | 'title' | 'card';
 export type Scene = { id: SceneId; eyebrow: string; title: string; description: string };
@@ -36,6 +37,12 @@ type SceneProps = {
 
 const project = (lon: number, lat: number) => ({ x: ((lon + 126) / 61) * 1000, y: ((51 - lat) / 29) * 560 });
 
+export const GfcBrandMark = ({ exportMark = false }: { exportMark?: boolean }) => (
+  <span className={exportMark ? 'app-navbar__brandMark yif-gfc-mark yif-gfc-mark--export' : 'app-navbar__brandMark yif-gfc-mark'} aria-label="GFC">
+    <Cloud aria-hidden="true" />
+  </span>
+);
+
 const ringToPath = (ring: Position[]) => ring.map((position, index) => {
   const point = project(position[0], position[1]);
   return `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`;
@@ -53,8 +60,9 @@ const pathsForGeometry = (geometry: Geometry | null): string[] => {
 
 const OpeningScene = ({ scene, copy }: SceneProps & { scene: Scene }) => (
   <div className="yif-opening-card">
-    <div className="yif-opening-orbit yif-orbit-one" /><div className="yif-opening-orbit yif-orbit-two" />
-    <p className="yif-eyebrow">{scene.eyebrow}</p><h1 id="yif-opening-title">SHIFT<span className="yif-shift-asterisk">✳</span></h1>
+    <div className="yif-opening-fault" aria-hidden="true"><i /><i /><b /></div>
+    <div className="yif-opening-brand"><GfcBrandMark /> <span>GFC <i>×</i> YEAR IN FORECASTING</span></div>
+    <p className="yif-eyebrow">{scene.eyebrow}</p><h1 id="yif-opening-title"><ShiftWordmark /></h1>
     <p className="yif-opening-subtitle">2026, in forecasts</p><p className="yif-opening-body">{copy.body}</p>
     <div className="yif-opening-foot"><span>GFC</span><span>12 MONTHS · YOUR RECORD</span><span>SCROLL TO BEGIN ↓</span></div>
   </div>
@@ -98,7 +106,7 @@ const SeasonScene = ({ fixture }: SceneProps) => (
 const FocusDots = ({ fixture }: SceneProps) => <>{fixture.focus?.map((point, index) => {
   const p = project(point.lon, point.lat);
   const isAnchor = index === 0 || index === 6;
-  return <g key={point.month} className={`yif-focus-dot ${index === 0 ? 'is-early' : index === 6 ? 'is-late' : ''}`}><circle cx={p.x} cy={p.y} r={isAnchor ? 10 : 4} /><circle cx={p.x} cy={p.y} r={isAnchor ? 3 : 1.5} className="yif-focus-dot-core" /></g>;
+  return <g key={point.month} className={`yif-focus-dot ${index < 6 ? 'is-early' : 'is-late'}`}><circle cx={p.x} cy={p.y} r={isAnchor ? 9 : 4} /><circle cx={p.x} cy={p.y} r={isAnchor ? 2.8 : 1.5} className="yif-focus-dot-core" /></g>;
 })}</>;
 
 const FocusTrack = ({ fixture }: SceneProps) => {
@@ -109,17 +117,24 @@ const FocusTrack = ({ fixture }: SceneProps) => {
   return path ? <path className="yif-focus-track" d={path} /> : null;
 };
 
-const HalfYearRings = ({ earlyCenter, lateCenter }: SceneProps) => {
+const HalfYearRings = ({ earlyCenter, lateCenter, separation }: SceneProps) => {
   if (!earlyCenter || !lateCenter) return null;
   const early = project(earlyCenter.lon, earlyCenter.lat);
   const late = project(lateCenter.lon, lateCenter.lat);
-  return <><circle cx={early.x} cy={early.y} r="20" className="yif-mean-ring yif-mean-early"/><circle cx={late.x} cy={late.y} r="20" className="yif-mean-ring yif-mean-late"/></>;
+  const offset = separation * 1.25;
+  const earlyX = early.x - offset;
+  const lateX = late.x + offset;
+  return <g className="yif-separated-means">
+    {separation > 1 && <><line x1={early.x} y1={early.y} x2={earlyX} y2={early.y} className="yif-mean-connector yif-mean-connector--early"/><line x1={late.x} y1={late.y} x2={lateX} y2={late.y} className="yif-mean-connector yif-mean-connector--late"/></>}
+    <circle cx={earlyX} cy={early.y} r="18" className="yif-mean-ring yif-mean-early"/><circle cx={lateX} cy={late.y} r="18" className="yif-mean-ring yif-mean-late"/>
+    <circle cx={earlyX} cy={early.y} r="3" className="yif-mean-core yif-mean-core--early"/><circle cx={lateX} cy={late.y} r="3" className="yif-mean-core yif-mean-core--late"/>
+  </g>;
 };
 
 const MapSvg = (props: SceneProps) => (
   <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    <defs><linearGradient id="yifMapFill" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#dceaf0"/><stop offset="1" stopColor="#f1f5f4"/></linearGradient><pattern id="yifMapGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#9ab5bd" strokeOpacity=".16" strokeWidth="1"/></pattern></defs>
-    <rect width="1000" height="560" fill="url(#yifMapFill)"/><rect width="1000" height="560" fill="url(#yifMapGrid)"/>
+    <defs><pattern id="yifMapGrid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#4b3159" strokeOpacity=".08" strokeWidth="1"/></pattern></defs>
+    <rect width="1000" height="560" className="yif-map-ground"/><rect width="1000" height="560" fill="url(#yifMapGrid)"/>
     {props.states.map((feature, featureIndex) => pathsForGeometry(feature.geometry).map((path, pathIndex) => <path key={`${featureIndex}-${pathIndex}`} d={path} className="yif-state-boundary" />))}
     <FocusDots {...props} />{props.fixture.focus && props.fixture.focus.length > 1 && <FocusTrack {...props} />}<HalfYearRings {...props} />
   </svg>
@@ -155,11 +170,26 @@ const TitleScene = ({ title }: SceneProps) => (
   <div className="yif-type-stage"><div className="yif-type-lockup"><span>YOUR 2026 TYPE</span><strong>{title.title}</strong><i>By the data, not by a score.</i><p>{title.reason}</p></div></div>
 );
 
-const CardPreview = ({ fixture, title, cardFormat }: SceneProps) => (
+const CardMap = ({ fixture, states }: Pick<SceneProps, 'fixture' | 'states'>) => (
+  <div className="yif-card-map">
+    <svg viewBox="0 0 1000 560" role="img" aria-label="United States state boundaries and monthly focus points">
+      <rect width="1000" height="560" className="yif-card-map-land" />
+      {states.map((feature, index) => pathsForGeometry(feature.geometry).map((path, pathIndex) => <path key={`${index}-${pathIndex}`} d={path} className="yif-card-map-state" />))}
+      {fixture.focus?.map((point, index) => {
+        const { x, y } = project(point.lon, point.lat);
+        return <circle key={point.month} cx={x} cy={y} r="8" className={index < 6 ? 'yif-card-map-point is-early' : 'yif-card-map-point is-late'} />;
+      })}
+    </svg>
+    <div className="yif-card-map-key"><span><i />JAN–JUN</span><span><i />JUL–DEC</span></div>
+  </div>
+);
+
+const CardPreview = ({ fixture, title, cardFormat, states }: SceneProps) => (
   <div className={`yif-card-preview yif-card-preview--${cardFormat}`} aria-label={`Share card preview, ${cardFormat} format`}>
-    <div className="yif-card-preview-grid" /><div className="yif-card-preview-brand"><span className="yif-preview-cloud" style={{ backgroundImage: `url(${brandLockup})` }} /> GFC <i>·</i> gfcweather.com</div>
-    <div className="yif-card-preview-heading"><small>YOUR YEAR IN FORECASTING</small><strong>SHIFT</strong><span>2026</span></div>
+    <div className="yif-card-preview-grid" /><div className="yif-card-preview-brand"><GfcBrandMark /> GFC <i>·</i> gfcweather.com</div>
+    <div className="yif-card-preview-heading"><small>YOUR YEAR IN FORECASTING</small><ShiftWordmark className="yif-shift-wordmark--card" /><span>2026</span></div>
     <div className="yif-card-preview-rule"><i /> ✳ <i /></div>
+    <CardMap fixture={fixture} states={states} />
     <div className="yif-card-preview-type"><small>YOUR FORECASTER TYPE</small><b>{title.title}</b><span>{title.reason}</span></div>
     <div className="yif-card-preview-stats"><div><b>{fixture.forecasts}</b><small>forecasts</small></div><div><b>{fixture.forecastDays}</b><small>forecast days</small></div><div><b>{fixture.longestStreak}</b><small>day streak</small></div></div>
     {fixture.bestGradedDay && <div className="yif-card-preview-best"><small>BEST GRADED DAY</small><b>{fixture.bestGradedDay.date} · {fixture.bestGradedDay.grade}</b></div>}
@@ -210,10 +240,11 @@ export const SceneContent = (props: SceneProps & { scene: Scene }) => {
   </div>;
 };
 
-export const ExportCard = forwardRef<HTMLDivElement, Pick<SceneProps, 'fixture' | 'title' | 'cardFormat'>>(({ fixture, title, cardFormat }, ref) => (
+export const ExportCard = forwardRef<HTMLDivElement, Pick<SceneProps, 'fixture' | 'title' | 'cardFormat' | 'states'>>(({ fixture, title, cardFormat, states }, ref) => (
   <div ref={ref} className={`yif-export-card yif-export-card--${cardFormat}`} aria-hidden="true">
-    <div className="yif-export-grain" /><div className="yif-export-brand"><span className="yif-export-mark" style={{ backgroundImage: `url(${brandLockup})` }} /><span>GFC <i>·</i> gfcweather.com</span></div>
-    <div className="yif-export-title"><span>YOUR YEAR IN FORECASTING</span><strong>SHIFT</strong><i>2026</i></div><div className="yif-export-divider"><span /><b>✳</b><span /></div>
+    <div className="yif-export-grain" /><div className="yif-export-brand"><GfcBrandMark exportMark /><span>GFC <i>·</i> gfcweather.com</span></div>
+    <div className="yif-export-title"><span>YOUR YEAR IN FORECASTING</span><ShiftWordmark className="yif-shift-wordmark--export" /><i>2026</i></div><div className="yif-export-divider"><span /><b>✳</b><span /></div>
+    <CardMap fixture={fixture} states={states} />
     <div className="yif-export-type"><small>YOUR FORECASTER TYPE</small><strong>{title.title}</strong><p>{title.reason}</p></div>
     <div className="yif-export-stats"><div><b>{fixture.forecasts}</b><span>forecasts</span></div><div><b>{fixture.forecastDays}</b><span>forecast days</span></div><div><b>{fixture.longestStreak}</b><span>day streak</span></div></div>
     {fixture.bestGradedDay && <div className="yif-export-best"><span>BEST GRADED DAY</span><b>{fixture.bestGradedDay.date} · {fixture.bestGradedDay.grade}</b><small>{fixture.bestGradedDay.hazard}</small></div>}
