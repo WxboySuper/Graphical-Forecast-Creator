@@ -3,7 +3,8 @@
  * graded forecasts, the convective-season placeholder, and the forecaster type.
  */
 import { useState, type CSSProperties } from 'react';
-import { describeFocusSpan } from './copy';
+import { describeFocusSpan, type YearCopy } from './copy';
+import type { BestGradedDay } from './fixtures';
 import { FORECASTER_TYPE_RULES } from './forecasterType';
 import { MONTH_NAMES, MONTH_SHORT } from './format';
 import { useCountUp, useSceneReveal } from './sceneHooks';
@@ -87,6 +88,38 @@ export const VolumeScene: React.FC<SceneProps> = ({ copy, active, reducedMotion 
 );
 
 /** Best graded day scene with its fade-in grade stamp. */
+/** Grade letter and badge shown in the best graded day stamp. */
+const GradeStamp: React.FC<{ day: BestGradedDay; badge: string }> = ({ day, badge }) => (
+  <div className="yif-grade__stamp">
+    <span className="yif-grade__badge">{badge}</span>
+    <span className="yif-grade__letter">{day.grade}</span>
+  </div>
+);
+
+/** Date, hazard, and grade facts for the best graded day. */
+const GradeFacts: React.FC<{ day: BestGradedDay; labels: YearCopy['graded'] }> = ({ day, labels }) => (
+  <dl className="yif-grade__facts">
+    <div>
+      <dt>{labels.dateLabel}</dt>
+      <dd>
+        {MONTH_NAMES[day.month]} {day.day}
+      </dd>
+    </div>
+    <div>
+      <dt>{labels.hazardLabel}</dt>
+      <dd>
+        <span className={`yif-hazard-dot yif-hazard-dot--${day.hazard}`} aria-hidden="true" />
+        {day.hazard.charAt(0).toUpperCase() + day.hazard.slice(1)}
+      </dd>
+    </div>
+    <div>
+      <dt>{labels.gradeLabel}</dt>
+      <dd>{day.grade}</dd>
+    </div>
+  </dl>
+);
+
+/** Best graded day scene with its fade-in grade stamp. */
 export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 420 });
   const day = data.bestGradedDay;
@@ -98,29 +131,8 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
         {copy.graded.heading}
       </h1>
       <div className={`yif-grade${revealed ? ' is-revealed' : ''}`}>
-        <div className="yif-grade__stamp">
-          <span className="yif-grade__badge">{copy.graded.bestBadge}</span>
-          <span className="yif-grade__letter">{day.grade}</span>
-        </div>
-        <dl className="yif-grade__facts">
-          <div>
-            <dt>{copy.graded.dateLabel}</dt>
-            <dd>
-              {MONTH_NAMES[day.month]} {day.day}
-            </dd>
-          </div>
-          <div>
-            <dt>{copy.graded.hazardLabel}</dt>
-            <dd>
-              <span className={`yif-hazard-dot yif-hazard-dot--${day.hazard}`} aria-hidden="true" />
-              {day.hazard.charAt(0).toUpperCase() + day.hazard.slice(1)}
-            </dd>
-          </div>
-          <div>
-            <dt>{copy.graded.gradeLabel}</dt>
-            <dd>{day.grade}</dd>
-          </div>
-        </dl>
+        <GradeStamp day={day} badge={copy.graded.bestBadge} />
+        <GradeFacts day={day} labels={copy.graded} />
       </div>
       <p className="yif-lede yif-grade__lede">{copy.graded.lede}</p>
       <p className="yif-footnote">{copy.graded.note}</p>

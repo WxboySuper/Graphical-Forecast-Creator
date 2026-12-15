@@ -7,6 +7,8 @@
  * gap that opens between them is the shift, measured with a dashed connector.
  */
 import { RotateCcw } from 'lucide-react';
+import type { FocusStop } from './derive';
+import type { LonLat } from './fixtures';
 import { MONTH_SHORT } from './format';
 import MapTile from './MapTile';
 import type { BaseMapPaths } from './mapProjection';
@@ -88,6 +90,31 @@ export interface SplitSceneProps extends SceneProps {
   map: BaseMapPaths | null;
 }
 
+interface ShiftLayerProps {
+  map: BaseMapPaths | null;
+  stops: FocusStop[];
+  centre: LonLat;
+  focusMonth: number;
+  layer: 'top' | 'bottom';
+  kicker: string;
+  title: string;
+  coord: string;
+}
+
+/** One framed shift layer with its map tile and corner tag. */
+const ShiftLayer: React.FC<ShiftLayerProps> = ({ map, stops, centre, focusMonth, layer, kicker, title, coord }) => (
+  <div className={`yif-split__layer yif-split__layer--${layer}`}>
+    <div className="yif-split__tile">
+      <MapTile map={map} stops={stops} centre={centre} focusMonth={focusMonth} layer={layer} />
+    </div>
+    <div className={`yif-split__tag yif-split__tag--${layer}`}>
+      <span className="yif-split__tag-kicker">{kicker}</span>
+      <strong>{title}</strong>
+      <span className="yif-split__tag-coord">{coord}</span>
+    </div>
+  </div>
+);
+
 /** SHIFT payoff: two stacked map layers that slide apart. */
 export const SplitScene: React.FC<SplitSceneProps> = ({ derived, copy, reducedMotion, active, map }) => {
   const separated = useSceneReveal({ active, reducedMotion, delayMs: 750 });
@@ -116,40 +143,26 @@ export const SplitScene: React.FC<SplitSceneProps> = ({ derived, copy, reducedMo
         role="img"
         aria-label={layerLabel}
       >
-        <div className="yif-split__layer yif-split__layer--bottom">
-          <div className="yif-split__tile">
-            <MapTile
-              map={map}
-              stops={derived.stops}
-              centre={{ lat: shift.from.lat, lon: shift.from.lon }}
-              focusMonth={shift.from.month}
-              layer="bottom"
-            />
-          </div>
-          <div className="yif-split__tag yif-split__tag--bottom">
-            <span className="yif-split__tag-kicker">{copy.split.layerBottomTag}</span>
-            <strong>{copy.split.layerBottom}</strong>
-            <span className="yif-split__tag-coord">{copy.split.layerBottomCoord}</span>
-          </div>
-        </div>
-
-        <div className="yif-split__layer yif-split__layer--top">
-          <div className="yif-split__tile">
-            <MapTile
-              map={map}
-              stops={derived.stops}
-              centre={{ lat: shift.to.lat, lon: shift.to.lon }}
-              focusMonth={shift.to.month}
-              layer="top"
-            />
-          </div>
-          <div className="yif-split__tag yif-split__tag--top">
-            <span className="yif-split__tag-kicker">{copy.split.layerTopTag}</span>
-            <strong>{copy.split.layerTop}</strong>
-            <span className="yif-split__tag-coord">{copy.split.layerTopCoord}</span>
-          </div>
-        </div>
-
+        <ShiftLayer
+          map={map}
+          stops={derived.stops}
+          centre={{ lat: shift.from.lat, lon: shift.from.lon }}
+          focusMonth={shift.from.month}
+          layer="bottom"
+          kicker={copy.split.layerBottomTag}
+          title={copy.split.layerBottom}
+          coord={copy.split.layerBottomCoord}
+        />
+        <ShiftLayer
+          map={map}
+          stops={derived.stops}
+          centre={{ lat: shift.to.lat, lon: shift.to.lon }}
+          focusMonth={shift.to.month}
+          layer="top"
+          kicker={copy.split.layerTopTag}
+          title={copy.split.layerTop}
+          coord={copy.split.layerTopCoord}
+        />
         <svg
           className="yif-split__connector"
           viewBox="0 0 100 64.2857"

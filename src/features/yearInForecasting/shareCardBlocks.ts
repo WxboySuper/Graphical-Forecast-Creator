@@ -464,27 +464,27 @@ const paintHazardRow = ({
   geometry: HazardRowGeometry;
 }): void => {
   const { margin, panelWidth, rowsTop, rowGap, compact } = geometry;
-  const y = rowsTop + index * rowGap;
+  const rowY = rowsTop + index * rowGap;
   const barX = margin + (compact ? 160 : 176);
   const barW = panelWidth - (compact ? 160 : 176) - (compact ? 84 : 90);
   ctx.beginPath();
-  ctx.arc(margin + 32, y, compact ? 7 : 8, 0, Math.PI * 2);
+  ctx.arc(margin + 32, rowY, compact ? 7 : 8, 0, Math.PI * 2);
   ctx.fillStyle = HAZARD_COLORS[slice.key];
   ctx.fill();
   drawText(ctx, {
     text: slice.key.toUpperCase(),
     x: margin + 50,
-    y: y + 7,
+    y: rowY + 7,
     size: compact ? 19 : 22,
     weight: 600,
     family: 'mono',
     tracking: 1.2,
     color: YIF_COLORS.ink,
   });
-  fillRoundRect(ctx, { x: barX, y: y - 8, width: barW, height: 16, radius: 8, fill: 'rgba(255, 255, 255, 0.1)' });
+  fillRoundRect(ctx, { x: barX, y: rowY - 8, width: barW, height: 16, radius: 8, fill: 'rgba(255, 255, 255, 0.1)' });
   fillRoundRect(ctx, {
     x: barX,
-    y: y - 8,
+    y: rowY - 8,
     width: Math.max(16, (barW * slice.share) / 100),
     height: 16,
     radius: 8,
@@ -493,7 +493,7 @@ const paintHazardRow = ({
   drawText(ctx, {
     text: `${slice.share}%`,
     x: margin + panelWidth - 22,
-    y: y + 8,
+    y: rowY + 8,
     size: compact ? 22 : 26,
     weight: 700,
     color: YIF_COLORS.ink,
@@ -692,21 +692,21 @@ const paintMonthCount = ({ ctx, month, x, barH, geometry, isPeak }: MonthCountOp
 
 /** Bar and month label for one month column. */
 const paintMonthBar = ({ ctx, month, index, geometry }: MonthBarOptions): void => {
-  const x = geometry.chartX + geometry.columnW * index;
+  const columnX = geometry.chartX + geometry.columnW * index;
   const barH = monthBarHeight({ count: month.count, max: geometry.max, maxBar: geometry.maxBar });
   const isPeak = month.month === geometry.peakMonth;
   fillRoundRect(ctx, {
-    x: x + geometry.columnW * 0.16,
+    x: columnX + geometry.columnW * 0.16,
     y: geometry.baseline - barH,
     width: geometry.columnW * 0.68,
     height: barH,
     radius: 6,
     fill: monthBarFill({ isPeak, count: month.count }),
   });
-  paintMonthCount({ ctx, month, index, geometry, x, barH, isPeak });
+  paintMonthCount({ ctx, month, index, geometry, x: columnX, barH, isPeak });
   drawText(ctx, {
     text: MONTH_SHORT[month.month].toUpperCase(),
-    x: x + geometry.columnW / 2,
+    x: columnX + geometry.columnW / 2,
     y: geometry.baseline + geometry.monthOffset,
     size: geometry.monthSize,
     weight: 600,

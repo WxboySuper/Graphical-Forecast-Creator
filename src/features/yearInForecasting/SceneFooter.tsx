@@ -14,6 +14,26 @@ export interface SceneFooterProps {
   onGoTo: (index: number) => void;
 }
 
+interface SceneDotProps {
+  index: number;
+  active: boolean;
+  label: string;
+  onGoTo: (index: number) => void;
+}
+
+/** One scene progress dot button. */
+const SceneDot: React.FC<SceneDotProps> = ({ index, active, label, onGoTo }) => (
+  <button
+    type="button"
+    className={`yif-dot${active ? ' is-active' : ''}`}
+    aria-label={label}
+    aria-current={active ? 'step' : undefined}
+    onClick={() => onGoTo(index)}
+  >
+    <span aria-hidden="true" />
+  </button>
+);
+
 /** Bottom navigation with scene dots, counter, arrows, and progress line. */
 export const SceneFooter: React.FC<SceneFooterProps> = ({
   copy,
@@ -28,33 +48,30 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
   const atEnd = sceneIndex === total - 1;
   const progress = `${((sceneIndex + 1) / total) * 100}%`;
   return (
-    <>
+    <div className="yif__footer-shell">
       <footer className="yif__footer">
         <div className="yif__dots" role="group" aria-label="Scenes">
           {scenes.map((id, index) => (
-            <button
+            <SceneDot
               key={id}
-              type="button"
-              className={`yif-dot${index === sceneIndex ? ' is-active' : ''}`}
-              aria-label={`Scene ${index + 1}: ${copy.sceneTitles[id]}`}
-              aria-current={index === sceneIndex ? 'step' : undefined}
-              onClick={() => onGoTo(index)}
-            >
-              <span aria-hidden="true" />
-            </button>
+              index={index}
+              active={index === sceneIndex}
+              label={`Scene ${index + 1}: ${copy.sceneTitles[id]}`}
+              onGoTo={onGoTo}
+            />
           ))}
         </div>
         <p className="yif__hint">{copy.chrome.navHint}</p>
         <div className="yif__nav">
           <button type="button" className="yif-navbtn yif-navbtn--ghost" onClick={onPrev} disabled={atStart}>
             <ArrowLeft size={17} aria-hidden="true" />
-            <span>{copy.chrome.prev}</span>
+            {copy.chrome.prev}
           </button>
           <span className="yif__count" aria-live="polite">
             {sceneIndex + 1} / {total}
           </span>
           <button type="button" className="yif-navbtn yif-navbtn--primary" onClick={onNext} disabled={atEnd}>
-            <span>{nextButtonLabel({ copy, index: sceneIndex, total })}</span>
+            {nextButtonLabel({ copy, index: sceneIndex, total })}
             <ArrowRight size={17} aria-hidden="true" />
           </button>
         </div>
@@ -62,6 +79,6 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
       <div className="yif__progress" aria-hidden="true">
         <span style={{ width: progress }} />
       </div>
-    </>
+    </div>
   );
 };

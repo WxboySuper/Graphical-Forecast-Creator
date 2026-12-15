@@ -84,9 +84,9 @@ const paintCamera = ({ camera, view, journeyPlaying, cameraGroup, stops, stopRef
     const element = stopRefs[index];
     if (!element) return;
     const point = worldFromLonLat(stop.lon, stop.lat);
-    const x = focusX + (point.x - camera.x) * scale;
-    const y = focusY + (point.y - camera.y) * scale;
-    element.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    const stopX = focusX + (point.x - camera.x) * scale;
+    const stopY = focusY + (point.y - camera.y) * scale;
+    element.setAttribute('transform', `translate(${stopX.toFixed(1)} ${stopY.toFixed(1)})`);
   });
 };
 

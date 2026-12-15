@@ -70,16 +70,16 @@ const KM_PER_MILE = 1.609344;
 const round1 = (value: number): number => Number(value.toFixed(1));
 
 /** Great-circle distance in statute miles between two coarse centres. */
-export const distanceMiles = (a: LonLat, b: LonLat): number => {
+export const distanceMiles = (from: LonLat, to: LonLat): number => {
   /** Converts degrees to radians. */
   const toRad = (degrees: number) => (degrees * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lon - a.lon);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_MILES * Math.asin(Math.min(1, Math.sqrt(h)));
+  const dLat = toRad(to.lat - from.lat);
+  const dLon = toRad(to.lon - from.lon);
+  const fromLat = toRad(from.lat);
+  const toLat = toRad(to.lat);
+  const haversine =
+    Math.sin(dLat / 2) ** 2 + Math.cos(fromLat) * Math.cos(toLat) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_MILES * Math.asin(Math.min(1, Math.sqrt(haversine)));
 };
 
 /** Months that actually recorded a coarse focus centre, in calendar order. */

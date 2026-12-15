@@ -44,6 +44,7 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
 }
 
+/** Segmented option control used for voice and data set. */
 export function SegmentedControl<T extends string>({ label, value, options, onChange }: SegmentedControlProps<T>) {
   return (
     <div className="yif-segmented" role="group" aria-label={label}>
