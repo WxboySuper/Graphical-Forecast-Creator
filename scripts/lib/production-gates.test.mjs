@@ -27,6 +27,8 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.equal((deploy.match(/environment: production-promote/g) ?? []).length, 1);
   assert.match(stageC, /needs: \[preflight, production_approval\]/);
   assert.match(stageC, /Verify the approved Stage A plan/);
+  assert.match(stageC, /RESOLVED_ACTION=\$\(DEPLOY_ACTION="\$REQUESTED_DEPLOY_ACTION" node \.worker-tools\/scripts\/resolve-production-deploy-action\.mjs\)/);
+  assert.match(stageC, /\[ "\$RESOLVED_ACTION" != "\$DEPLOY_ACTION" \]/);
   assert.match(stageC, /APP_VERSION: \$\{\{ needs\.preflight\.outputs\.app_version \}\}/);
   assert.match(stageC, /BASELINE_STATE_FILE: production-plan\/worker-state\.json/);
   assert.match(stageC, /deploy-production-workers\.mjs/);

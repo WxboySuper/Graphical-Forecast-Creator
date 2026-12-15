@@ -463,6 +463,7 @@ jobs:
         id: manifest
         env:
           DEPLOY_ACTION: ${{ needs.preflight.outputs.deploy_action }}
+          REQUESTED_DEPLOY_ACTION: ${{ inputs.deploy_action || '' }}
           DEPLOY_FORCE: ${{ github.event.inputs.force && 'true' || 'false' }}
         run: |
           PREVIOUS_RELEASE_ID=$(ssh -o StrictHostKeyChecking=yes \
@@ -477,6 +478,11 @@ jobs:
           export PREVIOUS_VPS_STATUS
           set -euo pipefail
           node scripts/validate-production-release.mjs | tee /tmp/validate-release.txt
+          RESOLVED_ACTION=$(DEPLOY_ACTION="$REQUESTED_DEPLOY_ACTION" node .worker-tools/scripts/resolve-production-deploy-action.mjs)
+          if [ "$RESOLVED_ACTION" != "$DEPLOY_ACTION" ]; then
+            echo '::error::Production deploy action changed after approval. Restage the deployment.'
+            exit 1
+          fi
           ACTION="$DEPLOY_ACTION"
           echo "action=$ACTION" >> "$GITHUB_OUTPUT"
           if [ "$ACTION" = "none" ]; then
