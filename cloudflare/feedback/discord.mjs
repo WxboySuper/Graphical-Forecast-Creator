@@ -26,7 +26,7 @@ function createPayload(env, record) {
 async function threadIdFrom(response) {
   try {
     const message = await response.json();
-    return /^\d{1,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
+    return /^\d{5,25}$/.test(message?.channel_id ?? '') ? message.channel_id : null;
   } catch {
     return null;
   }
@@ -155,7 +155,8 @@ async function deliverStatusUpdate(env, id, status) {
     if (response.ok) return 'sent';
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
     // While the original delivery is pending, let it create and record the thread instead of competing with it.
-    if (deliveryPendingWithoutThread(item, target)) return postPlainUpdate(env, target, payload);
+    // Repeating the same threadless post cannot succeed on a forum, so skip the duplicate call.
+    if (deliveryPendingWithoutThread(item, target)) return 'failed';
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     return createUpdateThread(env, target, item, payload);
   } catch {
