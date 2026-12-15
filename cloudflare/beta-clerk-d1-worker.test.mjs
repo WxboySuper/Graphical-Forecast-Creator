@@ -1569,6 +1569,16 @@ const parseSentryEnvelope = (body) => {
   return { header: JSON.parse(header), item: JSON.parse(item), payloadText, payload: JSON.parse(payloadText) };
 };
 
+/** Asserts one captured envelope carries the source tag and none of the given strings. Returns the payload. */
+const assertSentryReport = (calls, source, secrets = []) => {
+  assert.equal(calls.length, 1);
+  const { payload } = parseSentryEnvelope(calls[0].init.body);
+  assert.equal(payload.tags.source, source);
+  const bodyText = String(calls[0].init.body);
+  for (const secret of secrets) assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  return payload;
+};
+
 /** Answers Clerk profile lookups used by the Sentry integration tests below. */
 const clerkProfileFallbackFetch = (input) => {
   if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
@@ -1731,13 +1741,7 @@ test('beta Worker request failures reach Sentry scrubbed and still return the ge
   } finally { recorder.restore(); }
   assert.equal(response.status, 500);
   assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'request-failed');
-  const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456']) {
-    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
-  }
+  assertSentryReport(recorder.calls, 'request-failed', ['user_beta_test', 'test@example.com', 'cus_123456']);
 });
 
 test('beta Worker request failures are reported via waitUntil when a context is available', async () => {
@@ -1754,9 +1758,7 @@ test('beta Worker request failures are reported via waitUntil when a context is 
   assert.equal(response.status, 500);
   assert.equal(pendingDeliveries.length, 1);
   await Promise.all(pendingDeliveries);
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'request-failed');
+  assertSentryReport(recorder.calls, 'request-failed');
 });
 
 test('beta Worker request failures still report and respond when waitUntil throws', async () => {
@@ -1771,9 +1773,7 @@ test('beta Worker request failures still report and respond when waitUntil throw
   } finally { recorder.restore(); }
   assert.equal(response.status, 500);
   assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'request-failed');
+  assertSentryReport(recorder.calls, 'request-failed');
 });
 
 test('unmapped beta Worker migration failures reach Sentry scrubbed and return the generic retry response', async () => {
@@ -1786,13 +1786,7 @@ test('unmapped beta Worker migration failures reach Sentry scrubbed and return t
   } finally { recorder.restore(); }
   assert.equal(response.status, 503);
   assert.deepStrictEqual(await response.json(), { error: 'Account data could not be migrated. Please retry later.' });
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'migration-failed');
-  const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['user_999', 'test@example.com']) {
-    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
-  }
+  assertSentryReport(recorder.calls, 'migration-failed', ['user_999', 'test@example.com']);
 });
 
 test('Stripe cleanup queue failures reach Sentry without the customer id and still schedule a retry', async () => {
@@ -1837,13 +1831,7 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
   } finally { recorder.restore(); }
   assert.equal(response.status, 500);
   assert.deepStrictEqual(await response.json(), { error: 'Clerk account cleanup failed.' });
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'clerk-deletion-cleanup-failed');
-  const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['cus_123456', 'test@example.com']) {
-    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
-  }
+  assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
 });
 
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
@@ -1853,11 +1841,5 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
   try {
     await worker.scheduled({}, env);
   } finally { recorder.restore(); }
-  assert.equal(recorder.calls.length, 1);
-  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
-  assert.equal(payload.tags.source, 'scheduled-retention-cleanup-failed');
-  const bodyText = String(recorder.calls[0].init.body);
-  for (const secret of ['user_999', 'test@example.com']) {
-    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
-  }
+  assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });
