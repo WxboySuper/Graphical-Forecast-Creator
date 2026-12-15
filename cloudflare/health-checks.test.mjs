@@ -186,6 +186,12 @@ test('mismatched quote marks and data-src attributes do not satisfy the shell ch
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(dataSrc, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.bundle_missing']);
 });
 
+test('an oversized declared HTML response is treated as unavailable', async () => {
+  const env = { ASSETS: { fetch: () => new Response('<title>Graphical Forecast Creator</title>', { headers: { 'content-type': 'text/html', 'content-length': '500001' } }) } };
+  const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+  assert.deepEqual(failing, ['app.html_unavailable']);
+});
+
 test('an asset inspection exception reports a named app failure', async () => {
   const env = { get ASSETS() { throw new Error('binding unavailable'); } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.check_failed']);

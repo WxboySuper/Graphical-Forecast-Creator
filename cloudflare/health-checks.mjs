@@ -151,12 +151,16 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
  * @param {URL} rootUrl The same-origin root URL to fetch.
  * @returns {Promise<string|null>} The root HTML, or null when it cannot be served as HTML.
  */
+const MAX_HTML_LENGTH = 500_000;
+
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(5000) }));
     if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) return null;
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_HTML_LENGTH) return null;
     const html = await response.text();
-    return html.length > 500_000 ? null : html;
+    return html.length > MAX_HTML_LENGTH ? null : html;
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
