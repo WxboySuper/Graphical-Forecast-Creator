@@ -38,6 +38,38 @@ const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Requ
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
 
+/** A stored Auto-TSTM object that is fresh at the real clock, as the publish workflow writes it. */
+const storedTstm = (overrides = {}) => ({
+  run: new Date().toISOString(),
+  day: 1,
+  period: 'full',
+  features: [{ type: 'Feature', properties: {}, geometry: null }],
+  effectiveStart: new Date().toISOString(),
+  effectiveEnd: new Date(Date.now() + 24 * 3600_000).toISOString(),
+  ...overrides,
+});
+
+/** A fake R2 binding with the same shape tstm-worker.mjs reads. */
+const tstmBucketWith = (objects = {}) => {
+  const reads = [];
+  return {
+    reads,
+    get: (key) => {
+      reads.push(key);
+      if (!(key in objects)) return null;
+      const body = typeof objects[key] === 'string' ? objects[key] : JSON.stringify(objects[key]);
+      return { size: Buffer.byteLength(body), text: async () => body };
+    },
+  };
+};
+
+const tstmEnv = (bucket) => ({
+  ...createEnv(),
+  TSTM_GENERATION_ENABLED: 'true',
+  TSTM_BUCKET: bucket,
+  CORS_ALLOWED_ORIGINS: 'https://beta.gfcweather.com',
+});
+
 const withClerkFetch = async (action, stripeFetch = null) => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -93,6 +125,75 @@ test('the Worker serves health and public billing configuration without a user s
   const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
   assert.equal(missingDatabase.status, 503);
   assert.equal((await missingDatabase.json()).status, 'error');
+});
+
+test('capabilities report Auto-TSTM only when the deployment switch and R2 binding are both present', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const enabled = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), tstmEnv(bucket));
+  assert.equal(enabled.status, 200);
+  assert.deepStrictEqual(await enabled.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: true, reason: 'available' } },
+  });
+
+  const noSwitch = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...createEnv(), TSTM_BUCKET: bucket,
+  });
+  assert.deepStrictEqual(await noSwitch.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } },
+  });
+
+  const noBucket = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...createEnv(), TSTM_GENERATION_ENABLED: 'true',
+  });
+  assert.deepStrictEqual(await noBucket.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } },
+  });
+
+  const emergency = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...tstmEnv(bucket), EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED',
+  });
+  assert.deepStrictEqual(await emergency.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'emergency_disabled' } },
+  });
+});
+
+test('beta serves cached Auto-TSTM from R2 without a session, and rejects writes', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const env = tstmEnv(bucket);
+
+  const latest = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/latest?day=1&period=full'), env);
+  assert.equal(latest.status, 200);
+  assert.equal((await latest.json()).day, 1);
+  assert.deepEqual(bucket.reads, ['tstm/v1/day1/full.json']);
+
+  const status = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/status'), env);
+  assert.equal(status.status, 200);
+  const statusBody = await status.json();
+  assert.equal(statusBody.cache.day1.full.available, true);
+  assert.equal(statusBody.cache.day2.full.reason, 'cache_miss');
+
+  const post = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/latest?day=1', { method: 'POST' }), env);
+  assert.equal(post.status, 405);
+});
+
+test('a disabled beta deployment gates Auto-TSTM before any R2 read', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const env = { ...tstmEnv(bucket), EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED' };
+  for (const path of ['/api/tstm/latest?day=1&period=full', '/api/tstm/status']) {
+    const response = await worker.fetch(new Request(`https://beta.gfcweather.com${path}`), env);
+    assert.equal(response.status, 404, path);
+    assert.deepStrictEqual(await response.json(), { error: 'Auto-TSTM is not enabled on this deployment.' });
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  assert.deepEqual(bucket.reads, []);
+});
+
+test('the beta wrangler config binds the TSTM bucket and enables the deployment switch', async () => {
+  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /"binding": "TSTM_BUCKET",\s*"bucket_name": "gfc-tstm"/);
+  assert.match(config, /"TSTM_GENERATION_ENABLED": "true"/);
+  assert.match(config, /"pattern": "beta\.gfcweather\.com"/);
+  assert.doesNotMatch(config, /"pattern": "app\.gfcweather\.com"/);
 });
 
 test('authentication rejects signed sessions when no authorized party is configured', async () => {
