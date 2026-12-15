@@ -45,6 +45,11 @@ test('marketing health checks the deployed page marker and its first-party scrip
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+    const trailing = await worker.fetch(new Request('https://gfcweather.com/health/'), env({ ASSETS: assets }));
+    assert.equal(trailing.status, 200);
+    const rejected = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'POST' }), env({ ASSETS: assets }));
+    assert.equal(rejected.status, 405);
+    assert.equal(rejected.headers.get('allow'), 'GET');
 
     const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
     assert.equal(broken.status, 503);
@@ -57,9 +62,16 @@ test('marketing health checks the deployed page marker and its first-party scrip
 });
 
 test('marketing health returns structured failures when the environment is missing', async () => {
-  const response = await worker.fetch(new Request('https://gfcweather.com/health'), {});
-  assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { ok: false, failing: ['app.assets_binding'] });
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const response = await worker.fetch(new Request('https://gfcweather.com/health'), {});
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { ok: false, failing: ['app.assets_binding'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
 });
 
 test('returns a no-store 503 when the assets binding rejects', async () => {

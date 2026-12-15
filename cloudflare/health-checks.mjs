@@ -153,8 +153,10 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
  */
 const fetchHtml = async (assets, rootUrl) => {
   try {
-    const response = await assets.fetch(new Request(rootUrl));
-    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html')) return await response.text();
+    const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(5000) }));
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) return null;
+    const html = await response.text();
+    return html.length > 500_000 ? null : html;
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -180,24 +182,32 @@ const hasMarker = (html, marker) => {
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Builds the pattern matching the app root mount element id.
+ * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
  *
- * @param {string} rootId The required mount element id.
- * @returns {RegExp} A case-insensitive pattern for a quoted or unquoted `id="<rootId>"`.
+ * @param {string} tag The start tag text.
+ * @param {string} name The case-insensitive attribute name.
+ * @returns {string} The attribute value, or an empty string when the attribute is absent.
  */
-const rootMountPattern = (rootId) => {
-  const escapedId = escapeRegExp(rootId ?? 'root');
-  return new RegExp(`<[A-Za-z][A-Za-z0-9-]*[^>]*\\sid\\s*=\\s*(?:(["'])${escapedId}\\1|${escapedId}(?![\\w-]))`, 'i');
+const attributeValue = (tag, name) => {
+  const pattern = new RegExp(`(?:^|\\s)${escapeRegExp(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
+  const match = pattern.exec(tag);
+  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 };
 
 /**
- * Checks fetched HTML for the root mount element.
+ * Checks fetched HTML for the root mount element with an exact id value.
  *
  * @param {string} html The fetched root HTML.
  * @param {string} rootId The required mount element id.
  * @returns {boolean} True when the mount element is present.
  */
-const hasRootMount = (html, rootId) => rootMountPattern(rootId).test(html);
+const hasRootMount = (html, rootId) => {
+  const expected = rootId ?? 'root';
+  for (const match of html.matchAll(/<[A-Za-z][^>]*>/gi)) {
+    if (attributeValue(match[0], 'id') === expected) return true;
+  }
+  return false;
+};
 
 /**
  * Finds missing product text and, for app shells, the root mount element.
@@ -228,19 +238,6 @@ const scriptSourceOf = (match) => {
   if (match[1]) return match[1];
   if (match[2]) return match[2];
   return match[3] ?? '';
-};
-
-/**
- * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
- *
- * @param {string} tag The start tag text.
- * @param {string} name The case-insensitive attribute name.
- * @returns {string} The attribute value, or an empty string when the attribute is absent.
- */
-const attributeValue = (tag, name) => {
-  const pattern = new RegExp(`(?:^|\\s)${escapeRegExp(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
-  const match = pattern.exec(tag);
-  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
 };
 
 /**
@@ -303,7 +300,8 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
   for (const match of visibleHtml.matchAll(/<link\b[^>]*>/gi)) {
     const tag = match[0];
     const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-    if (!rel.includes('modulepreload')) continue;
+    const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
+    if (!rel.includes('modulepreload') && !isScriptPreload) continue;
     addBundle(attributeValue(tag, 'href'));
   }
   return bundles;
@@ -318,7 +316,7 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
  */
 const bundleIsAvailable = async (assets, scriptUrl) => {
   try {
-    const response = await assets.fetch(new Request(scriptUrl));
+    const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(5000) }));
     if (!response.ok) return false;
     const contentType = response.headers.get('content-type')?.toLowerCase();
     if (!contentType) return false;
