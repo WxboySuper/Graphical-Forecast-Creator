@@ -1,8 +1,9 @@
 const parseSentryDsn = (value) => {
   if (typeof value !== 'string') return null;
-  const match = value.trim().match(/^https:\/\/(?:[^@/]+@)?(o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io)\/(\d+)\/?$/iu);
+  const match = value.trim().match(/^https:\/\/(?:([^@/]+)@)?(o\d+\.ingest(?:\.[a-z0-9-]+)?\.sentry\.io)\/(\d+)\/?$/iu);
   // Restrict forwarding to Sentry's hosted ingest domains to prevent arbitrary DSNs becoming an SSRF proxy.
-  return match ? { host: match[1].toLowerCase(), projectId: match[2] } : null;
+  if (!match) return null;
+  return { host: match[2].toLowerCase(), projectId: match[3], publicKey: match[1]?.split(':')[0] || null };
 };
 
 const parseSentryEnvelopeDsn = (envelope) => {
