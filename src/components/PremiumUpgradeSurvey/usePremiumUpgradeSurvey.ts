@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -8,11 +8,7 @@ import {
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
 import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
-import {
-  useCheckoutSuccessGrace,
-  useGraceExpiryTick,
-  useUpgradeGraceWatcher,
-} from './premiumUpgradeSurveyGrace';
+import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
 
 interface UsePremiumUpgradeSurveyArgs {
   blocked: boolean;
@@ -45,9 +41,12 @@ export function usePremiumUpgradeSurvey({
   premiumActive,
   entitlementLoading,
 }: UsePremiumUpgradeSurveyArgs): PremiumUpgradeSurveyController | null {
-  useUpgradeGraceWatcher(userId, premiumActive, entitlementLoading);
-  useCheckoutSuccessGrace(userId, paidPremium);
-  useGraceExpiryTick(userId);
+  const graceEpoch = usePremiumUpgradeSurveyGrace(
+    userId,
+    premiumActive,
+    paidPremium,
+    entitlementLoading,
+  );
 
   const location = useLocation();
   const [resolved, setResolved] = useState(false);
@@ -64,14 +63,17 @@ export function usePremiumUpgradeSurvey({
     setError(null);
   }, [userId]);
 
-  const eligible = isPremiumUpgradeSurveyEligible({
-    resolved,
-    blocked,
-    entitlementLoading,
-    signedIn,
-    userId,
-    paidPremium,
-  });
+  const eligible = useMemo(
+    () => isPremiumUpgradeSurveyEligible({
+      resolved,
+      blocked,
+      entitlementLoading,
+      signedIn,
+      userId,
+      paidPremium,
+    }),
+    [blocked, entitlementLoading, graceEpoch, paidPremium, resolved, signedIn, userId],
+  );
 
   useEffect(() => {
     if (!eligible) {

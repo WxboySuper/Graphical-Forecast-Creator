@@ -6,51 +6,54 @@ import {
   startPremiumUpgradeSurveyGrace,
 } from '../../lib/premiumUpgradeSurveyState';
 
-/** Tracks in-session upgrades and opens a short grace window. */
-export function useUpgradeGraceWatcher(
+/**
+ * Watches upgrade/checkout flows, maintains post-upgrade grace in sessionStorage,
+ * and returns a bump counter so survey eligibility re-runs after grace is written.
+ */
+export function usePremiumUpgradeSurveyGrace(
   userId: string | undefined,
   premiumActive: boolean,
+  paidPremium: boolean,
   entitlementLoading: boolean,
-): void {
-  // skipcq: JS-W1042 -- explicit undefined means we have not observed premium status yet this session.
-  const previousPremium = useRef<boolean | undefined>(undefined);
+): number {
+  const location = useLocation();
+  const [graceEpoch, setGraceEpoch] = useState(0);
+  const tracked = useRef<{ userId?: string; premium?: boolean }>({});
 
   useEffect(() => {
     if (!userId || entitlementLoading) return;
-    const wasPremium = previousPremium.current;
-    previousPremium.current = premiumActive;
+    if (tracked.current.userId !== userId) {
+      tracked.current = { userId, premium: premiumActive };
+      return;
+    }
+    const wasPremium = tracked.current.premium;
+    tracked.current.premium = premiumActive;
     if (wasPremium === false && premiumActive) {
       startPremiumUpgradeSurveyGrace(userId, Date.now() + PREMIUM_UPGRADE_SURVEY_GRACE_MS);
+      setGraceEpoch((value) => value + 1);
     }
   }, [entitlementLoading, premiumActive, userId]);
-}
-
-/** After Stripe checkout redirect, premium may already be active before we can observe a transition. */
-export function useCheckoutSuccessGrace(userId: string | undefined, paidPremium: boolean): void {
-  const location = useLocation();
 
   useEffect(() => {
     if (!userId || !paidPremium) return;
     const checkout = new URLSearchParams(location.search).get('checkout');
     if (checkout !== 'success') return;
     startPremiumUpgradeSurveyGrace(userId, Date.now() + PREMIUM_UPGRADE_SURVEY_GRACE_MS);
+    setGraceEpoch((value) => value + 1);
   }, [location.search, paidPremium, userId]);
-}
-
-/** Re-render when a stored grace window ends so the survey can open without unrelated UI churn. */
-export function useGraceExpiryTick(userId: string | undefined): void {
-  const [, bump] = useState(0);
-  const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
 
   useEffect(() => {
+    const untilMs = readPremiumUpgradeSurveyGraceUntilMs(userId);
     if (untilMs === null) return undefined;
     const delay = untilMs - Date.now();
     if (delay <= 0) {
-      bump((value) => value + 1);
+      setGraceEpoch((value) => value + 1);
       return undefined;
     }
-    const timer = window.setTimeout(() => bump((value) => value + 1), delay);
+    const timer = window.setTimeout(() => setGraceEpoch((value) => value + 1), delay);
     // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => window.clearTimeout(timer);
-  }, [untilMs]);
+  }, [userId, graceEpoch]);
+
+  return graceEpoch;
 }

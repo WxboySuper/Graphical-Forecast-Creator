@@ -1,4 +1,4 @@
-const CATEGORIES = new Set(['bug', 'idea', 'praise', 'question', 'other', 'premium-upgrade-survey']);
+import { isFeedbackCategory } from './categories.mjs';
 const TARGETS = new Set(['beta', 'production']);
 const PLANS = new Set(['free', 'premium']);
 const CONTROL_CHARS = new RegExp(`[${String.fromCharCode(0)}-${String.fromCharCode(31)}${String.fromCharCode(127)}]`, 'g');
@@ -10,7 +10,7 @@ const hasLength = (value, min, max) => value.length >= min && value.length <= ma
 const SAFE_PAGE = /^\/(?!\/)[A-Za-z0-9\-._~!$&'()*+,;=:@%/]*$/;
 const cleanPage = (value) => clean(value.split(/[?#]/, 1)[0]);
 const fields = {
-  category: (value) => typeof value === 'string' && CATEGORIES.has(value),
+  category: (value) => isFeedbackCategory(value),
   message: (value) => isText(value) && hasLength(clean(value), 10, 4000),
   page: (value) => isText(value) && hasLength(cleanPage(value), 1, 200) && SAFE_PAGE.test(cleanPage(value)),
   appVersion: (value) => isText(value) && hasLength(clean(value), 1, 40),
@@ -57,5 +57,5 @@ export function validateCursor(value) {
   return Number.isSafeInteger(time) ? { time, id: value.slice(value.indexOf(':') + 1) } : null;
 }
 
-export const isCategory = (value) => CATEGORIES.has(value);
+export const isCategory = isFeedbackCategory;
 export const isTarget = (value) => TARGETS.has(value);
