@@ -68,6 +68,7 @@ test('standalone production Worker deployments plan before the approval and cons
 test('the approved plan pins source, release tag, watched paths, migrations, and deployment actions', () => {
   const planBuilder = readFileSync(new URL('../build-production-deployment-plan.mjs', import.meta.url), 'utf8');
   const planLibrary = readFileSync(new URL('./production-deployment-plan.mjs', import.meta.url), 'utf8');
+  const planVerifier = readFileSync(new URL('./production-deployment-plan-verifier.mjs', import.meta.url), 'utf8');
   const deployScript = readFileSync(new URL('../deploy-production-workers.mjs', import.meta.url), 'utf8');
   const selector = readFileSync(new URL('../select-cloudflare-workers.mjs', import.meta.url), 'utf8');
   const workers = JSON.parse(readFileSync(new URL('../../cloudflare/workers.json', import.meta.url), 'utf8'));
@@ -77,7 +78,7 @@ test('the approved plan pins source, release tag, watched paths, migrations, and
   assert.match(planLibrary, /migrationFiles/);
   assert.match(planLibrary, /releaseTag/);
   assert.match(planLibrary, /d1MigrationNote/);
-  assert.match(planLibrary, /verifyProductionDeploymentPlan/);
+  assert.match(planVerifier, /verifyProductionDeploymentPlan/);
   assert.match(deployScript, /verifyProductionDeploymentPlan/);
   assert.match(deployScript, /d1', 'migrations', 'apply'/);
   assert.match(deployScript, /r2', 'object', 'put'/);

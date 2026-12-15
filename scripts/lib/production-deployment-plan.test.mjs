@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildProductionDeploymentPlan, formatProductionDeploymentPlan, verifyProductionDeploymentPlan } from './production-deployment-plan.mjs';
+import { buildProductionDeploymentPlan, formatProductionDeploymentPlan } from './production-deployment-plan.mjs';
+import { verifyProductionDeploymentPlan } from './production-deployment-plan-verifier.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../../cloudflare/workers.json', import.meta.url), 'utf8'));
 const feedback = manifest.workers.find(({ name }) => name === 'gfc-feedback');

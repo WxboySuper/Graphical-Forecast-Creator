@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { verifyProductionDeploymentPlan } from './lib/production-deployment-plan.mjs';
+import { verifyProductionDeploymentPlan } from './lib/production-deployment-plan-verifier.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../cloudflare/workers.json', import.meta.url), 'utf8'));
 const plan = JSON.parse(readFileSync(process.env.PRODUCTION_PLAN_PATH || 'production-plan/plan.json', 'utf8'));
