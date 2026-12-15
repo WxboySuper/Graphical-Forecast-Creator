@@ -1,0 +1,31 @@
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_7df5f878aefea7 400,403-421,470-471
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_5a9902089c8312 22-33
+  s_c14f99ca5c6f31::t_8944ecfbaed064 34-38,40-41
+  s_c14f99ca5c6f31::t_19049ff017343b 39
+.github/workflows/deploy-main-to-vps.yml
+  s_c14f99ca5c6f31::t_efe46b1c650c4b 275-276
+  s_c14f99ca5c6f31::t_537de082660acc 262,272,280-281
+scripts/select-cloudflare-workers.mjs
+  s_c14f99ca5c6f31::t_3ebf7ff8f4452f 28-31
+  s_c14f99ca5c6f31::t_a73dea5d3bd734 26-27,32-34
+scripts/select-cloudflare-workers.test.mjs
+  s_c14f99ca5c6f31::t_ee0f604541173b 30-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "536986ac41180ec57e1c18e35364dd8f33cf8ae0",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
