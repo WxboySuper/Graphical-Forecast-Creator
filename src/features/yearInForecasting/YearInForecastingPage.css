@@ -12,6 +12,7 @@
   --yif-ink: #211a13;
   --yif-ink-soft: #4a4034;
   --yif-rust: #b44a2a;
+  --yif-rust-deep: #9a3e22;
   --yif-moss: #66713f;
   --yif-sand: #c8a15c;
   --yif-paper-dim: rgba(233, 223, 198, 0.75);
@@ -82,29 +83,23 @@
   flex-wrap: wrap;
 }
 
-.yif-counter {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--yif-paper-dim);
-  font-variant-numeric: tabular-nums;
-}
-
 .yif-toggle-group {
   display: flex;
-  border: 1px solid rgba(233, 223, 198, 0.35);
-  border-radius: 3px;
-  overflow: hidden;
+  gap: 0.14rem;
+  padding: 0.14rem;
+  border: 1px solid rgba(233, 223, 198, 0.28);
+  border-radius: 999px;
+  background: rgba(233, 223, 198, 0.07);
 }
 
 .yif-toggle-group button {
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--yif-paper-dim);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 0.42rem 0.75rem;
+  padding: 0.36rem 0.7rem;
   cursor: pointer;
 }
 
@@ -114,14 +109,51 @@
 }
 
 .yif-skip-button {
-  border: 1px solid var(--yif-rust);
-  border-radius: 3px;
+  border: 0;
   background: transparent;
   color: var(--yif-paper);
   font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.42rem 0.8rem;
+  font-weight: 800;
+  padding: 0.42rem 0.3rem;
   cursor: pointer;
+}
+
+.yif-skip-button span {
+  margin-left: 0.2rem;
+  color: var(--yif-sand);
+}
+
+/* Thin progress bar under the header, counter at the right end. */
+.yif-progressbar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  background: var(--yif-ink);
+  padding: 0 1rem 0.55rem;
+  z-index: 5;
+}
+
+.yif-progressbar-track {
+  flex: 1;
+  height: 3px;
+  background: rgba(233, 223, 198, 0.18);
+  overflow: hidden;
+}
+
+.yif-progressbar-track span {
+  display: block;
+  height: 100%;
+  background: var(--yif-rust);
+  transition: width 450ms ease;
+}
+
+.yif-progressbar-counter {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--yif-paper-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Stage and scenes */
@@ -149,7 +181,6 @@
   background: repeating-linear-gradient(0deg, rgba(33, 26, 19, 0.05) 0 1px, transparent 1px 26px);
 }
 
-.yif-scene--cover::before,
 .yif-scene--card::before {
   background: repeating-linear-gradient(0deg, rgba(233, 223, 198, 0.05) 0 1px, transparent 1px 26px);
 }
@@ -159,8 +190,8 @@
 }
 
 .yif-scene--cover {
-  background: var(--yif-ink);
-  color: var(--yif-paper);
+  background: var(--yif-paper);
+  color: var(--yif-ink);
 }
 
 .yif-scene--volume,
@@ -221,15 +252,15 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--yif-rust);
+  color: var(--yif-rust-deep);
 }
 
-.yif-kicker--paper {
+.yif-kicker--sand {
   color: var(--yif-sand);
 }
 
-.yif-kicker--rust {
-  color: var(--yif-rust);
+.yif-kicker--cream {
+  color: var(--yif-paper);
 }
 
 .yif-heading {
@@ -346,7 +377,7 @@
   max-width: 46ch;
   font-size: clamp(1.02rem, 1.8vw, 1.25rem);
   line-height: 1.55;
-  color: var(--yif-paper-dim);
+  color: var(--yif-ink-dim);
 }
 
 .yif-cover-actions {
@@ -359,7 +390,7 @@
 .yif-cover-teaser {
   margin: 0;
   font-weight: 700;
-  color: var(--yif-paper);
+  color: var(--yif-ink);
   font-size: clamp(1rem, 1.8vw, 1.2rem);
 }
 
@@ -393,14 +424,7 @@
   margin-top: clamp(1.5rem, 6vh, 4rem);
 }
 
-.yif-big-num-wrap {
-  position: relative;
-  display: block;
-  width: fit-content;
-}
-
 .yif-big-num {
-  position: relative;
   font-size: clamp(7.5rem, 24vw, 19rem);
   font-weight: 850;
   line-height: 0.9;
@@ -409,29 +433,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.yif-big-num-ghost {
-  position: absolute;
-  left: 14px;
-  top: 12px;
-  font-size: clamp(7.5rem, 24vw, 19rem);
-  font-weight: 850;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
-  color: rgba(180, 74, 42, 0.45);
-  font-variant-numeric: tabular-nums;
-}
-
-.yif-big-num-wrap--small .yif-big-num,
-.yif-big-num-wrap--small .yif-big-num-ghost {
+.yif-big-num--small {
   font-size: clamp(4.5rem, 13vw, 10.5rem);
 }
 
 .yif-big-num--moss {
   color: var(--yif-moss);
-}
-
-.yif-big-num-ghost--moss {
-  color: rgba(180, 74, 42, 0.4);
 }
 
 .yif-streak-row {
@@ -562,15 +569,17 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--yif-rust);
+  color: var(--yif-rust-deep);
 }
 
 .yif-feedback {
   margin: 1.4rem 0 0;
   max-width: 64ch;
   line-height: 1.55;
-  color: var(--yif-paper);
-  background: var(--yif-ink);
+  color: var(--yif-ink);
+  background: rgba(180, 74, 42, 0.09);
+  border: 1px solid rgba(33, 26, 19, 0.18);
+  border-left: 5px solid var(--yif-rust);
   padding: 1rem 1.25rem;
   font-weight: 600;
 }
@@ -689,10 +698,10 @@
 .yif-window-note {
   margin: 0;
   align-self: stretch;
-  background: var(--yif-ink);
-  color: var(--yif-paper);
+  color: var(--yif-ink);
   font-weight: 700;
-  padding: 0.85rem 1.1rem;
+  border-top: 3px solid var(--yif-rust);
+  padding: 0.85rem 0.1rem 0;
 }
 
 /* Map scene: the map is the scene, type sits on solid blocks over it. */
@@ -702,10 +711,18 @@
   inset: 0;
 }
 
+.yif-focus-map-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #e7dfc9;
+}
+
 .yif-scene--map .yif-focus-map {
   width: 100%;
   height: 100%;
   border: 0;
+  background: #e7dfc9;
   filter: sepia(0.38) saturate(0.72) contrast(1.03);
 }
 
@@ -714,8 +731,31 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--yif-paper-dim);
-  background: var(--yif-ink);
+  color: var(--yif-ink-dim);
+  background:
+    repeating-linear-gradient(0deg, rgba(33, 26, 19, 0.06) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, rgba(33, 26, 19, 0.06) 0 1px, transparent 1px 26px),
+    #e7dfc9;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.yif-map-fallback {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  margin: 0;
+  max-width: 320px;
+  background: var(--yif-paper);
+  border-left: 5px solid var(--yif-rust);
+  color: var(--yif-ink);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .yif-map-label {
@@ -723,8 +763,9 @@
   top: clamp(1rem, 4vh, 2.2rem);
   right: clamp(1rem, 4vw, 3rem);
   max-width: 520px;
-  background: var(--yif-ink);
-  color: var(--yif-paper);
+  background: var(--yif-paper);
+  border-left: 6px solid var(--yif-rust);
+  color: var(--yif-ink);
   padding: 1.1rem 1.3rem;
 }
 
@@ -736,7 +777,7 @@
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.5;
-  color: var(--yif-paper-dim);
+  color: var(--yif-ink-dim);
 }
 
 .yif-map-strip {
@@ -782,30 +823,12 @@
   width: 100%;
 }
 
-.yif-best-grade-wrap {
-  position: relative;
-  display: block;
-  width: fit-content;
-}
-
 .yif-best-grade {
-  position: relative;
   font-size: clamp(9rem, 30vw, 24rem);
   font-weight: 850;
   line-height: 0.85;
   letter-spacing: -0.04em;
   color: var(--yif-paper);
-}
-
-.yif-best-grade-ghost {
-  position: absolute;
-  left: 16px;
-  top: 14px;
-  font-size: clamp(9rem, 30vw, 24rem);
-  font-weight: 850;
-  line-height: 0.85;
-  letter-spacing: -0.04em;
-  color: rgba(33, 26, 19, 0.35);
 }
 
 .yif-best-side {
@@ -829,8 +852,8 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--yif-paper);
-  background: var(--yif-ink);
+  color: var(--yif-ink);
+  background: var(--yif-paper);
   padding: 0.35rem 0.7rem;
 }
 
@@ -849,30 +872,12 @@
   gap: 0.4rem;
 }
 
-.yif-title-stack-wrap {
-  position: relative;
-  margin-bottom: 0.2rem;
-}
-
 .yif-title-stack {
-  position: relative;
   display: flex;
   flex-direction: column;
   line-height: 0.98;
-}
-
-.yif-title-stack--main {
-  position: relative;
-  z-index: 1;
   font-size: clamp(2.9rem, 7.5vw, 6rem);
-}
-
-.yif-title-stack--ghost {
-  position: absolute;
-  inset: 0;
-  font-size: clamp(2.9rem, 7.5vw, 6rem);
-  color: rgba(180, 74, 42, 0.45);
-  transform: translate(14px, 12px);
+  margin-bottom: 0.2rem;
 }
 
 .yif-title-line {
@@ -883,8 +888,17 @@
   overflow-wrap: anywhere;
 }
 
-.yif-title-stack--ghost .yif-title-line {
-  color: rgba(180, 74, 42, 0.45);
+/* Per-line slip offsets. The type itself is single and crisp. */
+.yif-title-line--1 {
+  margin-left: 54px;
+}
+
+.yif-title-line--2 {
+  margin-left: 18px;
+}
+
+.yif-title-line--3 {
+  margin-left: 38px;
 }
 
 .yif-title-lede {
@@ -980,60 +994,71 @@
   line-height: 1.5;
 }
 
-/* Footer */
+/* Footer: quiet round arrows flanking a labelled dot pill. */
 
 .yif-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 0.6rem 1rem;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0.55rem 1rem;
   background: var(--yif-ink);
   color: var(--yif-paper);
   z-index: 5;
 }
 
-.yif-nav-button {
+.yif-arrow-button {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
   border: 1px solid rgba(233, 223, 198, 0.4);
-  border-radius: 3px;
+  border-radius: 50%;
   background: transparent;
-  color: var(--yif-paper-dim);
-  font-weight: 700;
-  padding: 0.55rem 1.3rem;
+  color: var(--yif-paper);
+  font-size: 1.1rem;
+  line-height: 1;
   cursor: pointer;
-  min-width: 92px;
 }
 
-.yif-nav-button:disabled {
-  opacity: 0.35;
+.yif-arrow-button:hover:not(:disabled) {
+  border-color: var(--yif-rust);
+}
+
+.yif-arrow-button:disabled {
+  opacity: 0.3;
   cursor: default;
 }
 
-.yif-nav-button--primary {
-  background: var(--yif-rust);
+.yif-arrow-button--restart {
   border-color: var(--yif-rust);
-  color: var(--yif-paper);
+  color: var(--yif-sand);
 }
 
-.yif-progress {
+.yif-dots {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.32rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(233, 223, 198, 0.25);
+  border-radius: 999px;
 }
 
-.yif-progress-tick {
-  width: 20px;
-  height: 6px;
-  border: 0;
-  border-radius: 1px;
-  background: rgba(233, 223, 198, 0.25);
-  cursor: pointer;
+.yif-dots button {
+  width: 0.5rem;
+  height: 0.5rem;
   padding: 0;
-  transition: width 400ms ease, background 400ms ease;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(233, 223, 198, 0.35);
+  cursor: pointer;
+  transition: width 350ms ease, background 350ms ease;
 }
 
-.yif-progress-tick.is-current {
-  width: 38px;
+.yif-dots button[aria-current='step'] {
+  width: 1.15rem;
+  border-radius: 999px;
   background: var(--yif-rust);
 }
 
@@ -1043,7 +1068,8 @@
 .yif-reduced .yif-streak-tick,
 .yif-reduced .yif-guess-fill,
 .yif-reduced .yif-best,
-.yif-reduced .yif-progress-tick {
+.yif-reduced .yif-progressbar-track span,
+.yif-reduced .yif-dots button {
   transition: none !important;
 }
 
@@ -1085,18 +1111,15 @@
     height: min(48dvh, 400px);
   }
 
-  .yif-big-num,
-  .yif-big-num-ghost {
+  .yif-big-num {
     font-size: clamp(6rem, 20vw, 13rem);
   }
 
-  .yif-best-grade,
-  .yif-best-grade-ghost {
+  .yif-best-grade {
     font-size: clamp(7rem, 24vw, 16rem);
   }
 
-  .yif-title-stack--main,
-  .yif-title-stack--ghost {
+  .yif-title-stack {
     font-size: clamp(2.2rem, 6vw, 4.2rem);
   }
 
@@ -1163,9 +1186,20 @@
     transform: none;
   }
 
-  .yif-title-stack--main,
-  .yif-title-stack--ghost {
+  .yif-title-stack {
     font-size: clamp(2.2rem, 11vw, 3.4rem);
+  }
+
+  .yif-title-line--1 {
+    margin-left: 20px;
+  }
+
+  .yif-title-line--2 {
+    margin-left: 8px;
+  }
+
+  .yif-title-line--3 {
+    margin-left: 14px;
   }
 
   .yif-card-row {
@@ -1218,23 +1252,26 @@
 
   .yif-footer {
     padding: 0.5rem 0.7rem;
+    gap: 0.7rem;
   }
 
-  .yif-nav-button {
-    min-width: 62px;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.85rem;
+  .yif-arrow-button {
+    width: 2.15rem;
+    height: 2.15rem;
+    font-size: 1rem;
   }
 
-  .yif-progress {
-    gap: 5px;
+  .yif-dots {
+    gap: 0.26rem;
+    padding: 0.42rem 0.55rem;
   }
 
-  .yif-progress-tick {
-    width: 12px;
+  .yif-dots button {
+    width: 0.42rem;
+    height: 0.42rem;
   }
 
-  .yif-progress-tick.is-current {
-    width: 22px;
+  .yif-dots button[aria-current='step'] {
+    width: 0.95rem;
   }
 }

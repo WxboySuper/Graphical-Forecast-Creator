@@ -49,7 +49,7 @@ const SCENE_NAMES: Record<SceneId, string> = {
 const HAZARD_LABELS: Record<Hazard, string> = { hail: 'Hail', wind: 'Wind', tornado: 'Tornado' };
 const HAZARD_BAR_CLASS: Record<Hazard, string> = { hail: 'yif-bar--hail', wind: 'yif-bar--wind', tornado: 'yif-bar--tornado' };
 
-const PAPER = '#E9DFC6';
+const INK = '#211A13';
 const RUST = '#B44A2A';
 
 /** Counts up to value when start flips true. Reduced motion lands on the final number at once. */
@@ -308,27 +308,21 @@ export const YearInForecastingPage: React.FC = () => {
     );
   };
 
-  const renderTitleLines = (ghost: boolean) => {
-    const words = titleInfo.title.split(' ');
-    return words.map((word, index) => (
-      <span
-        key={`${word}-${index}`}
-        className={`yif-title-line${ghost ? ' is-ghost' : ''}`}
-        style={{ marginLeft: ghost ? undefined : `${[0, 54, 18, 38][index % 4]}px` }}
-      >
+  const renderTitleLines = () =>
+    titleInfo.title.split(' ').map((word, index) => (
+      <span key={`${word}-${index}`} className={`yif-title-line yif-title-line--${index % 4}`}>
         {word}
       </span>
     ));
-  };
 
   const renderScene = (): React.ReactNode => {
     switch (currentScene) {
       case 'cover':
         return (
           <div className="yif-cover">
-            <p className="yif-kicker yif-kicker--paper">{filled(sceneCopy.kicker)}</p>
+            <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
             <h2 className="yif-sr-only">{filled(sceneCopy.heading)}</h2>
-            <ShiftWordmark ink={PAPER} ghost={RUST} settled={settled} className="yif-cover-word" />
+            <ShiftWordmark ink={INK} ghost={RUST} settled={settled} className="yif-cover-word" />
             <FaultBand className="yif-cover-fault" />
             <div className="yif-cover-bottom">
               <p className="yif-cover-body">{filled(sceneCopy.body)}</p>
@@ -355,24 +349,14 @@ export const YearInForecastingPage: React.FC = () => {
             </div>
             <div className="yif-volume-grid">
               <div className="yif-big-stat yif-big-stat--forecasts">
-                <span className="yif-big-num-wrap">
-                  <span className="yif-big-num-ghost" aria-hidden="true">
-                    <CountUp value={data.forecasts} start={settled} reducedMotion={reducedMotion} />
-                  </span>
-                  <span className="yif-big-num">
-                    <CountUp value={data.forecasts} start={settled} reducedMotion={reducedMotion} />
-                  </span>
+                <span className="yif-big-num">
+                  <CountUp value={data.forecasts} start={settled} reducedMotion={reducedMotion} />
                 </span>
                 <span className="yif-stat-label">Forecasts made</span>
               </div>
               <div className="yif-big-stat yif-big-stat--days">
-                <span className="yif-big-num-wrap yif-big-num-wrap--small">
-                  <span className="yif-big-num-ghost yif-big-num-ghost--moss" aria-hidden="true">
-                    <CountUp value={data.forecastDays} start={settled} reducedMotion={reducedMotion} />
-                  </span>
-                  <span className="yif-big-num yif-big-num--moss">
-                    <CountUp value={data.forecastDays} start={settled} reducedMotion={reducedMotion} />
-                  </span>
+                <span className="yif-big-num yif-big-num--small yif-big-num--moss">
+                  <CountUp value={data.forecastDays} start={settled} reducedMotion={reducedMotion} />
                 </span>
                 <span className="yif-stat-label">Forecast days</span>
               </div>
@@ -432,8 +416,8 @@ export const YearInForecastingPage: React.FC = () => {
               ) : null}
             </div>
             <div className="yif-map-label">
-              <p className="yif-kicker yif-kicker--rust">{filled(sceneCopy.kicker)}</p>
-              <h2 className="yif-heading yif-heading--paper">{filled(sceneCopy.heading)}</h2>
+              <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
+              <h2 className="yif-heading">{filled(sceneCopy.heading)}</h2>
               <p className="yif-map-body">{filled(sceneCopy.body)}</p>
             </div>
             <div className="yif-map-strip">
@@ -446,14 +430,9 @@ export const YearInForecastingPage: React.FC = () => {
         return (
           <div className={`yif-best${settled ? ' is-open' : ''}`}>
             <h2 className="yif-sr-only">{filled(sceneCopy.heading)}</h2>
-            <p className="yif-kicker yif-kicker--paper">{filled(sceneCopy.kicker)}</p>
+            <p className="yif-kicker yif-kicker--cream">{filled(sceneCopy.kicker)}</p>
             <div className="yif-best-grid">
-              <span className="yif-best-grade-wrap">
-                <span className="yif-best-grade-ghost" aria-hidden="true">
-                  {data.bestGradedDay?.grade}
-                </span>
-                <span className="yif-best-grade">{data.bestGradedDay?.grade}</span>
-              </span>
+              <span className="yif-best-grade">{data.bestGradedDay?.grade}</span>
               <div className="yif-best-side">
                 <span className="yif-best-date">{data.bestGradedDay?.dateLabel}</span>
                 <span className="yif-best-hazard">
@@ -469,12 +448,7 @@ export const YearInForecastingPage: React.FC = () => {
           <div className="yif-title-scene">
             <p className="yif-kicker">{filled(sceneCopy.kicker)}</p>
             <h2 className="yif-sr-only">{titleInfo.title}</h2>
-            <div className="yif-title-stack-wrap">
-              <div className="yif-title-stack yif-title-stack--ghost" aria-hidden="true">
-                {renderTitleLines(true)}
-              </div>
-              <div className="yif-title-stack yif-title-stack--main">{renderTitleLines(false)}</div>
-            </div>
+            <div className="yif-title-stack">{renderTitleLines()}</div>
             <p className="yif-lede yif-title-lede">{filled(sceneCopy.body)}</p>
             <ul className="yif-rules">
               {titleInfo.rulesApplied.map((rule) => (
@@ -491,7 +465,7 @@ export const YearInForecastingPage: React.FC = () => {
         return (
           <div className="yif-card-scene">
             <div className="yif-card-head">
-              <p className="yif-kicker yif-kicker--rust">{filled(sceneCopy.kicker)}</p>
+              <p className="yif-kicker yif-kicker--sand">{filled(sceneCopy.kicker)}</p>
               <h2 className="yif-heading yif-heading--paper yif-heading--card">{filled(sceneCopy.heading)}</h2>
               <p className="yif-card-body">{filled(sceneCopy.body)}</p>
             </div>
@@ -532,9 +506,6 @@ export const YearInForecastingPage: React.FC = () => {
       <header className="yif-header">
         <BrandSection />
         <div className="yif-header-controls">
-          <span className="yif-counter" aria-label={`Scene ${sceneIndex + 1} of ${scenes.length}`}>
-            {counter}
-          </span>
           <div className="yif-toggle-group" role="group" aria-label="Voice">
             <button type="button" className={voice === 'discussion' ? 'is-active' : ''} aria-pressed={voice === 'discussion'} onClick={() => setVoiceParam('discussion')}>
               Discussion
@@ -552,10 +523,17 @@ export const YearInForecastingPage: React.FC = () => {
             </button>
           </div>
           <button type="button" className="yif-skip-button" onClick={() => goToScene(scenes.length - 1)}>
-            Skip to my card
+            Skip to my card <span aria-hidden="true">↘</span>
           </button>
         </div>
       </header>
+
+      <div className="yif-progressbar" aria-label={`Scene ${sceneIndex + 1} of ${scenes.length}`}>
+        <div className="yif-progressbar-track">
+          <span style={{ width: `${((sceneIndex + 1) / scenes.length) * 100}%` }} />
+        </div>
+        <span className="yif-progressbar-counter">{counter}</span>
+      </div>
 
       <main
         className="yif-stage"
@@ -574,29 +552,28 @@ export const YearInForecastingPage: React.FC = () => {
         </section>
       </main>
 
-      <nav className="yif-footer" aria-label="Story controls">
-        <button type="button" className="yif-nav-button" onClick={goPrev} disabled={sceneIndex === 0}>
-          Back
+      <nav className="yif-footer" aria-label="Story navigation">
+        <button type="button" className="yif-arrow-button" onClick={goPrev} disabled={sceneIndex === 0} aria-label="Previous scene">
+          ←
         </button>
-        <div className="yif-progress" role="group" aria-label="Scenes">
+        <div className="yif-dots" role="group" aria-label="Scenes">
           {scenes.map((scene, index) => (
             <button
               key={scene}
               type="button"
-              className={`yif-progress-tick${index === sceneIndex ? ' is-current' : ''}`}
-              aria-label={`Scene ${index + 1}: ${SCENE_NAMES[scene]}`}
+              aria-label={`Go to scene ${index + 1}: ${SCENE_NAMES[scene]}`}
               aria-current={index === sceneIndex ? 'step' : undefined}
               onClick={() => goToScene(index)}
             />
           ))}
         </div>
         {isLastScene ? (
-          <button type="button" className="yif-nav-button yif-nav-button--primary" onClick={() => goToScene(0)}>
-            Watch again
+          <button type="button" className="yif-arrow-button yif-arrow-button--restart" onClick={() => goToScene(0)} aria-label="Watch again from the start">
+            ↺
           </button>
         ) : (
-          <button type="button" className="yif-nav-button yif-nav-button--primary" onClick={goNext}>
-            Next
+          <button type="button" className="yif-arrow-button" onClick={goNext} aria-label="Next scene">
+            →
           </button>
         )}
       </nav>

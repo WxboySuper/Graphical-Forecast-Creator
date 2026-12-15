@@ -3,7 +3,7 @@
  * Mesoscale workspaces use. Points only: each marker is the coarse centre
  * of one month of forecast areas, joined in month order. No polygons.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import 'ol/ol.css';
 import OLMap from 'ol/Map';
 import View from 'ol/View';
@@ -22,8 +22,8 @@ interface FocusMapProps {
   reducedMotion: boolean;
 }
 
-const POINT_COLOR = '#0e7490';
-const LINE_COLOR = 'rgba(14,116,144,0.65)';
+const POINT_COLOR = '#b44a2a';
+const LINE_COLOR = 'rgba(180,74,42,0.65)';
 
 /** Frames every monthly centre with breathing room for labels. */
 const fitToCentres = (map: OLMap, centres: FocusCentre[]): void => {
@@ -52,7 +52,7 @@ const pointStyle = (label: string, index: number): Style =>
     text: new Text({
       text: label,
       font: '600 12px ui-monospace, monospace',
-      fill: new Fill({ color: '#164e63' }),
+      fill: new Fill({ color: '#211a13' }),
       stroke: new Stroke({ color: 'rgba(255,255,255,0.85)', width: 3 }),
       // Alternate sides so the clustered winter centres stay readable.
       offsetY: index % 2 === 0 ? -16 : 20,
@@ -60,6 +60,7 @@ const pointStyle = (label: string, index: number): Style =>
   });
 export const FocusMap: React.FC<FocusMapProps> = ({ centres, reducedMotion }) => {
   const targetRef = useRef<HTMLDivElement>(null);
+  const [basemapFailed, setBasemapFailed] = useState(false);
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
@@ -80,6 +81,7 @@ export const FocusMap: React.FC<FocusMapProps> = ({ centres, reducedMotion }) =>
         map.addLayer(referenceGroup);
       } catch (error) {
         console.warn('Year in Forecasting basemap unavailable', error);
+        if (!cancelled) setBasemapFailed(true);
       }
     })();
 
@@ -122,13 +124,20 @@ export const FocusMap: React.FC<FocusMapProps> = ({ centres, reducedMotion }) =>
   }, [centres, reducedMotion]);
 
   return (
-    <div
-      ref={targetRef}
-      className="yif-focus-map"
-      data-testid="yif-focus-map"
-      role="img"
-      aria-label={`Map of monthly focus centres from ${centres[0]?.monthLabel} to ${centres[centres.length - 1]?.monthLabel}`}
-    />
+    <div className="yif-focus-map-wrap">
+      <div
+        ref={targetRef}
+        className="yif-focus-map"
+        data-testid="yif-focus-map"
+        role="img"
+        aria-label={`Map of monthly focus centres from ${centres[0]?.monthLabel} to ${centres[centres.length - 1]?.monthLabel}`}
+      />
+      {basemapFailed ? (
+        <p className="yif-map-fallback" role="note">
+          Map tiles unavailable right now. The monthly centres still show.
+        </p>
+      ) : null}
+    </div>
   );
 };
 

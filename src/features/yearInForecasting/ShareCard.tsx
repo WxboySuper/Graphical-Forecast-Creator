@@ -227,10 +227,6 @@ export const drawShareCard = (
   ctx.font = `850 ${80 * u}px system-ui, sans-serif`;
   const titleLines = wrapLines(ctx, title, contentWidth - 60 * u);
   titleLines.forEach((line, index) => {
-    ctx.fillStyle = 'rgba(180, 74, 42, 0.4)';
-    ctx.fillText(line, margin + 12 * u, titleFirstBaseline + 12 * u + index * 90 * u);
-  });
-  titleLines.forEach((line, index) => {
     ctx.fillStyle = INK;
     ctx.fillText(line, margin, titleFirstBaseline + index * 90 * u);
   });

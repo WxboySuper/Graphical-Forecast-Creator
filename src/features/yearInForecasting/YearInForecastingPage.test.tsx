@@ -36,7 +36,7 @@ describe('YearInForecastingPage prototype', () => {
     await user.click(screen.getByRole('button', { name: 'Begin' }));
     expect(screen.getByRole('heading', { name: '48 FORECASTS ISSUED.' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next scene' }));
     expect(screen.getByRole('heading', { name: 'TOP HAZARD. CALL IT.' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Hail' }));
@@ -70,7 +70,7 @@ describe('YearInForecastingPage prototype', () => {
     const user = userEvent.setup();
     renderPage('/year-in-forecasting?data=sparse');
 
-    expect(screen.getAllByRole('button', { name: /^Scene \d:/ })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^Go to scene \d:/ })).toHaveLength(5);
     expect(screen.queryByRole('button', { name: /Best graded day/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Skip to my card' }));
