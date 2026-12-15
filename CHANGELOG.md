@@ -13,6 +13,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+<!-- Add stable-line changes here. -->
+
+## v2.4.0
+
 #### Fixed
 
 - **Error reporting:** A harmless browser console error from Google's sign-in helper is no longer reported as an app crash, so error reports stay focused on problems that affect the forecast workspace.
