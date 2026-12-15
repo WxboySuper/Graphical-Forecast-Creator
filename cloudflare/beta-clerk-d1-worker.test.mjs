@@ -1765,6 +1765,33 @@ test('beta Worker request failures are reported via waitUntil when a context is 
   assert.equal(payload.tags.source, 'request-failed');
 });
 
+test('beta Worker request failures still report and respond when waitUntil throws', async () => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
+    beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error('settings read failed');
+    return originalPrepare(sql);
+  };
+  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const ctx = { waitUntil: () => { throw new Error('context closed'); } };
+  let response;
+  try {
+    response = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken()}` },
+    }), env, ctx);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
+  assert.equal(recorder.calls.length, 1);
+  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.equal(payload.tags.source, 'request-failed');
+});
+
 test('unmapped beta Worker migration failures reach Sentry scrubbed and return the generic retry response', async () => {
   const db = { prepare: () => { throw new Error('migration exploded for user_999 test@example.com'); } };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
