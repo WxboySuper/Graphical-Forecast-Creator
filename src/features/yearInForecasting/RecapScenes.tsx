@@ -71,7 +71,7 @@ function drawFocusAtlas(
   if (!el || !ctx) return;
   el.width = MAP_VIEWBOX_WIDTH;
   el.height = MAP_VIEWBOX_HEIGHT;
-  drawTrajectoryMap(ctx, { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, pts, activeIdx);
+  drawTrajectoryMap(ctx, { bounds: { x: 0, y: 0, width: MAP_VIEWBOX_WIDTH, height: MAP_VIEWBOX_HEIGHT }, boundaries, centres: pts, activeIdx });
 }
 
 /** Renders a styled non-submitting button from `'cls1.cls2'` shorthand. */

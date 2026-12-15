@@ -50,7 +50,9 @@ function computeGeoBounds(pts: YearInForecastingData['monthlyCentres']): GeoBoun
 }
 
 function computeGradedShare(tot: number, grd: number, small: boolean): number | null {
-  if (small || !tot || grd <= 0) return null;
+  if (small) return null;
+  if (tot <= 0) return null;
+  if (grd <= 0) return null;
   return Math.round((grd / tot) * 100);
 }
 

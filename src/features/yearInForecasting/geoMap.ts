@@ -185,13 +185,17 @@ function drawTrajectoryDots(ctx: CanvasRenderingContext2D, pts: readonly Point2D
   });
 }
 
+export interface TrajectoryMapParams {
+  bounds: MapRect;
+  boundaries: ProjectedBoundaries | null;
+  centres: readonly MonthlyFocusPoint[];
+  activeIdx?: number;
+}
+
 /** Draws real bright-atlas boundaries and monthly centre trajectory onto a 2D canvas rectangle. */
 export function drawTrajectoryMap(
   ctx: CanvasRenderingContext2D,
-  bounds: MapRect,
-  boundaries: ProjectedBoundaries | null,
-  centres: readonly MonthlyFocusPoint[],
-  activeIdx?: number,
+  { bounds, boundaries, centres, activeIdx }: TrajectoryMapParams,
 ): void {
   const sc = Math.min(bounds.width / MAP_VIEWBOX_WIDTH, bounds.height / MAP_VIEWBOX_HEIGHT);
   const xf: Transform2D = {

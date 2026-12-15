@@ -157,7 +157,7 @@ function drawCenterSection(ctx: CanvasRenderingContext2D, params: ShareCardRende
   const pts = data.monthlyCentres;
   box(ctx, { x: 72, y: rect.y, w: 936, h: rect.h, r: 18, f: 3, s: 10 });
   if (pts && pts.length >= 2) {
-    drawTrajectoryMap(ctx, { x: 86, y: rect.y + 14, width: 908, height: rect.h - 64 }, boundaries, pts);
+    drawTrajectoryMap(ctx, { bounds: { x: 86, y: rect.y + 14, width: 908, height: rect.h - 64 }, boundaries, centres: pts });
     const label = metrics.latSpanDeg !== null
       ? `Moved ${formatDegreesPlain(metrics.latSpanDeg)} north (${metrics.latMin?.toFixed(1)}-${metrics.latMax?.toFixed(1)}°N)`
       : 'Trajectory';
@@ -193,23 +193,32 @@ const buildSeasonCardSpec = (params: ShareCardRenderParams, story: boolean, star
     : { x: 72, y: startY, w: 936, h: 156, l: 'MAR-JUN SEASON', v: sTxt, a: 4, sub: '<5 runs: no avg' };
 };
 
+function getLowerOffsets(params: ShareCardRenderParams, story: boolean, startY: number): { hazardY: number; bestY: number } {
+  const hasBest = params.data.gradedCount > 0 && Boolean(params.data.bestGradedDay);
+  const hazardY = startY + (story ? 180 : hasBest ? 188 : 0);
+  const hasHazard = Boolean(params.data.hazardMix) && !params.metrics.isSmallSample;
+  return { hazardY, bestY: hazardY + (hasHazard ? 200 : 0) };
+}
+
+function collectLowerCards(params: ShareCardRenderParams, story: boolean, startY: number, bestY: number): CardSpec[] {
+  const cards = [buildSeasonCardSpec(params, story, startY)];
+  const best = params.data.gradedCount > 0 ? params.data.bestGradedDay : null;
+  if (!best) return cards;
+  const label = `${params.data.gradedCount} GRADED`;
+  if (story) {
+    cards.push({ x: 72, y: bestY, w: 936, h: 164, l: label, v: `Best Day: ${best.monthLabel} ${best.day} (${best.letterGrade}, ${best.hazard})`, a: 6, sub: 'Ungraded != 0' });
+    return cards;
+  }
+  cards.push({ x: 550, y: startY, w: 458, h: 164, l: label, v: `${best.monthLabel} ${best.day} · ${best.letterGrade}`, a: 6, sub: `Best (${best.hazard})` });
+  return cards;
+}
+
 function drawLowerSections(ctx: CanvasRenderingContext2D, params: ShareCardRenderParams, startY: number): void {
   const story = params.format === 'story';
-  const { data, metrics } = params;
-  const best = data.gradedCount > 0 ? data.bestGradedDay : null;
-
-  drawCard(ctx, buildSeasonCardSpec(params, story, startY));
-  if (!story && best) {
-    drawCard(ctx, { x: 550, y: startY, w: 458, h: 164, l: `${data.gradedCount} GRADED`, v: `${best.monthLabel} ${best.day} · ${best.letterGrade}`, a: 6, sub: `Best (${best.hazard})` });
-  }
-
-  let curY = startY + (story ? 180 : best ? 188 : 0);
-  if (data.hazardMix && !metrics.isSmallSample) {
-    drawHazardPanel(ctx, data.hazardMix, { y: curY, h: story ? 172 : 154 });
-    curY += 200;
-  }
-  if (story && best) {
-    drawCard(ctx, { x: 72, y: curY, w: 936, h: 164, l: `${data.gradedCount} GRADED`, v: `Best Day: ${best.monthLabel} ${best.day} (${best.letterGrade}, ${best.hazard})`, a: 6, sub: 'Ungraded != 0' });
+  const { hazardY, bestY } = getLowerOffsets(params, story, startY);
+  collectLowerCards(params, story, startY, bestY).forEach((card) => drawCard(ctx, card));
+  if (params.data.hazardMix && !params.metrics.isSmallSample) {
+    drawHazardPanel(ctx, params.data.hazardMix, { y: hazardY, h: story ? 172 : 154 });
   }
 }
 
