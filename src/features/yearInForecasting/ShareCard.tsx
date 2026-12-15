@@ -72,10 +72,10 @@ const projectToWorld = (lon: number, lat: number, zoom: number): { x: number; y:
 const computeViewport = (centres: FocusCentre[], rectWidth: number, rectHeight: number): MapViewport => {
   const lons = centres.map((c) => c.lon);
   const lats = centres.map((c) => c.lat);
-  const minLon = Math.min(...lons) - 3.5;
-  const maxLon = Math.max(...lons) + 3.5;
-  const minLat = Math.min(...lats) - 2.5;
-  const maxLat = Math.max(...lats) + 2.5;
+  const minLon = Math.min(...lons) - 1.5;
+  const maxLon = Math.max(...lons) + 1.5;
+  const minLat = Math.min(...lats) - 1.6;
+  const maxLat = Math.max(...lats) + 1.6;
   let zoom = 4;
   while (zoom < 9) {
     const span = projectToWorld(maxLon, minLat, zoom).x - projectToWorld(minLon, minLat, zoom).x;
@@ -85,11 +85,15 @@ const computeViewport = (centres: FocusCentre[], rectWidth: number, rectHeight: 
   const sw = projectToWorld(minLon, minLat, zoom);
   const ne = projectToWorld(maxLon, maxLat, zoom);
   const worldWidth = ne.x - sw.x;
-  const scale = rectWidth / worldWidth;
+  const worldHeight = sw.y - ne.y;
+  // Fit both axes inside the rectangle. Fitting width alone crops the
+  // northernmost and southernmost centres out of the poster.
+  const scale = Math.min(rectWidth / worldWidth, rectHeight / worldHeight);
+  const sourceWidth = rectWidth / scale;
   const sourceHeight = rectHeight / scale;
   const centreX = (sw.x + ne.x) / 2;
   const centreY = (sw.y + ne.y) / 2;
-  return { zoom, scale, originX: centreX - worldWidth / 2, originY: centreY - sourceHeight / 2 };
+  return { zoom, scale, originX: centreX - sourceWidth / 2, originY: centreY - sourceHeight / 2 };
 };
 
 const projectPoint = (centre: FocusCentre, viewport: MapViewport, rectX: number, rectY: number): [number, number] => {
@@ -128,7 +132,7 @@ const loadMapTiles = async (centres: FocusCentre[], rectWidth: number, rectHeigh
         window.clearTimeout(timer);
         resolve(null);
       };
-      img.src = `https://basemaps.cartocdn.com/light_all/${viewport.zoom}/${tx}/${ty}.png`;
+      img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${viewport.zoom}/${ty}/${tx}`;
     });
 
   const jobs: Array<Promise<LoadedMapTile | null>> = [];
@@ -170,10 +174,10 @@ export const drawShareCard = (
   ctx.fillRect(0, 0, W, H);
 
   // Header band in warm ink, brand square holding the app cloud mark.
-  const headerH = 128 * u;
+  const headerH = 112 * u;
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, W, headerH);
-  const square = 84 * u;
+  const square = 72 * u;
   const squareX = margin;
   const squareY = (headerH - square) / 2;
   ctx.fillStyle = RUST;
@@ -201,11 +205,11 @@ export const drawShareCard = (
   ctx.textAlign = 'left';
 
   // Custom SHIFT strata wordmark with its misregistered rust layer.
-  const wordmarkY = 196 * u;
+  const wordmarkY = 176 * u;
   const wordmarkHeight = drawShiftWordmark(ctx, margin, wordmarkY, contentWidth, { ink: INK, ghost: RUST });
 
   // Fault channel. Empty by design: ticks and a hairline, no type in it.
-  const faultY = wordmarkY + wordmarkHeight + 46 * u;
+  const faultY = wordmarkY + wordmarkHeight + 36 * u;
   ctx.fillStyle = RUST;
   ctx.fillRect(0, faultY, W, 26 * u);
   ctx.fillStyle = 'rgba(33, 26, 19, 0.8)';
@@ -216,26 +220,27 @@ export const drawShareCard = (
   ctx.fillRect(0, faultY + 42 * u, W, 4 * u);
 
   // Forecaster title with a rust ghost offset behind the ink setting.
-  const titleFirstBaseline = faultY + 150 * u;
+  const titleFirstBaseline = faultY + 136 * u;
   ctx.font = `600 ${30 * u}px ui-monospace, monospace`;
   ctx.fillStyle = RUST;
-  ctx.fillText('2026 · YOUR FORECASTER TITLE', margin, titleFirstBaseline - 66 * u);
-  ctx.font = `850 ${84 * u}px system-ui, sans-serif`;
+  ctx.fillText('2026 · YOUR FORECASTER TITLE', margin, titleFirstBaseline - 60 * u);
+  ctx.font = `850 ${80 * u}px system-ui, sans-serif`;
   const titleLines = wrapLines(ctx, title, contentWidth - 60 * u);
   titleLines.forEach((line, index) => {
     ctx.fillStyle = 'rgba(180, 74, 42, 0.4)';
-    ctx.fillText(line, margin + 12 * u, titleFirstBaseline + 14 * u + index * 96 * u);
+    ctx.fillText(line, margin + 12 * u, titleFirstBaseline + 12 * u + index * 90 * u);
   });
   titleLines.forEach((line, index) => {
     ctx.fillStyle = INK;
-    ctx.fillText(line, margin, titleFirstBaseline + index * 96 * u);
+    ctx.fillText(line, margin, titleFirstBaseline + index * 90 * u);
   });
-  const titleBottom = titleFirstBaseline + (titleLines.length - 1) * 96 * u + 24 * u;
+  const titleBottom = titleFirstBaseline + (titleLines.length - 1) * 90 * u + 24 * u;
 
   // Map block: real tiles with the focus track, or strata bands when sparse.
-  const mapY = titleBottom + 64 * u;
-  const mapH = 400 * u;
-  const mapRect = { x: margin, y: mapY, w: contentWidth, h: mapH };
+  const mapY = titleBottom + 48 * u;
+  const mapH = 470 * u;
+  const mapW = Math.min(contentWidth, 620 * u);
+  const mapRect = { x: margin + (contentWidth - mapW) / 2, y: mapY, w: mapW, h: mapH };
   ctx.save();
   ctx.beginPath();
   ctx.rect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
@@ -282,7 +287,7 @@ export const drawShareCard = (
     ctx.font = `500 ${17 * u}px system-ui, sans-serif`;
     ctx.fillStyle = 'rgba(33, 26, 19, 0.65)';
     ctx.textAlign = 'right';
-    ctx.fillText('© OpenStreetMap contributors · © CARTO', mapRect.x + mapRect.w - 14 * u, mapRect.y + mapRect.h - 12 * u);
+    ctx.fillText('© Esri · © OpenStreetMap contributors', mapRect.x + mapRect.w - 14 * u, mapRect.y + 24 * u);
     ctx.textAlign = 'left';
   } else {
     ctx.fillStyle = INK;
@@ -308,17 +313,17 @@ export const drawShareCard = (
   ctx.lineWidth = 3 * u;
   ctx.strokeRect(mapRect.x, mapRect.y, mapRect.w, mapRect.h);
 
-  const captionY = mapY + mapH + 46 * u;
+  const captionY = mapY + mapH + 40 * u;
   ctx.font = `600 ${25 * u}px ui-monospace, monospace`;
   ctx.fillStyle = 'rgba(33, 26, 19, 0.7)';
   ctx.fillText(
     data.focusCentres ? 'MONTHLY FOCUS CENTRES, JOINED IN ORDER' : 'MONTHS WITH FORECASTS THIS YEAR',
-    margin,
+    mapRect.x,
     captionY
   );
 
   // Stats row under a rust rule.
-  const statsDividerY = captionY + 52 * u;
+  const statsDividerY = captionY + 44 * u;
   ctx.fillStyle = RUST;
   ctx.fillRect(margin, statsDividerY, contentWidth, 4 * u);
   const stats: Array<{ value: number; label: string }> = [
@@ -331,18 +336,18 @@ export const drawShareCard = (
     const x = margin + index * columnWidth;
     ctx.fillStyle = INK;
     ctx.font = `850 ${84 * u}px system-ui, sans-serif`;
-    ctx.fillText(String(stat.value), x, statsDividerY + 96 * u);
+    ctx.fillText(String(stat.value), x, statsDividerY + 88 * u);
     ctx.font = `600 ${24 * u}px ui-monospace, monospace`;
     ctx.fillStyle = 'rgba(33, 26, 19, 0.7)';
     wrapLines(ctx, stat.label.toUpperCase(), columnWidth - 28 * u).forEach((line, lineIndex) => {
-      ctx.fillText(line, x, statsDividerY + (140 + lineIndex * 34) * u);
+      ctx.fillText(line, x, statsDividerY + (130 + lineIndex * 34) * u);
     });
   });
-  let flowBottom = statsDividerY + 180 * u;
+  let flowBottom = statsDividerY + 168 * u;
 
   // Hazard mix as three flat strata swatches, label under each.
   if (data.hazardMix) {
-    const swatchY = flowBottom + 36 * u;
+    const swatchY = flowBottom + 26 * u;
     const swatchH = 30 * u;
     const colors: Record<string, string> = { hail: SAND, wind: MOSS, tornado: RUST };
     let cursor = margin;
@@ -353,23 +358,23 @@ export const drawShareCard = (
       ctx.font = `600 ${25 * u}px ui-monospace, monospace`;
       ctx.fillStyle = 'rgba(33, 26, 19, 0.8)';
       ctx.textAlign = 'center';
-      ctx.fillText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, swatchY + swatchH + 42 * u);
+      ctx.fillText(`${capitalize(entry.hazard)} ${Math.round(entry.share * 100)}%`, cursor + segmentWidth / 2, swatchY + swatchH + 38 * u);
       ctx.textAlign = 'left';
       cursor += segmentWidth;
     }
-    flowBottom = swatchY + swatchH + 58 * u;
+    flowBottom = swatchY + swatchH + 52 * u;
   }
 
   if (data.bestGradedDay) {
     const chipText = `BEST GRADED DAY · ${data.bestGradedDay.dateLabel.toUpperCase()} · ${data.bestGradedDay.grade} · ${capitalize(data.bestGradedDay.hazard).toUpperCase()}`;
     ctx.font = `700 ${30 * u}px ui-monospace, monospace`;
     const chipWidth = ctx.measureText(chipText).width + 64 * u;
-    const chipY = flowBottom + 30 * u;
+    const chipY = flowBottom + 22 * u;
     ctx.fillStyle = INK;
-    ctx.fillRect(margin, chipY, chipWidth, 72 * u);
+    ctx.fillRect(margin, chipY, chipWidth, 66 * u);
     ctx.fillStyle = PAPER;
-    ctx.fillText(chipText, margin + 32 * u, chipY + 47 * u);
-    flowBottom = chipY + 72 * u;
+    ctx.fillText(chipText, margin + 32 * u, chipY + 43 * u);
+    flowBottom = chipY + 66 * u;
   }
 
   // Footer strip anchored to the bottom edge.
@@ -397,7 +402,7 @@ export const ShareCardCanvas: React.FC<ShareCardCanvasProps> = ({ data, title, f
     if (data.focusCentres && data.focusCentres.length >= 2) {
       const { width, height } = CARD_DIMENSIONS[format];
       const u = height / 1920;
-      void loadMapTiles(data.focusCentres, width - 176, 400 * u).then((tiles) => {
+      void loadMapTiles(data.focusCentres, Math.min(width - 176, 620 * u), 470 * u).then((tiles) => {
         if (!cancelled) {
           drawShareCard(canvas, data, title, format, tiles);
         }
