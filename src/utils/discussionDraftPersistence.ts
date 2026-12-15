@@ -22,9 +22,6 @@ type DraftBaseFields = Record<string, unknown> & {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isOptionalString = (value: unknown): value is string | undefined =>
-  value === undefined || typeof value === 'string';
-
 /** Returns true when a stored draft carries its required base fields. */
 const isDraftBaseRecord = (value: unknown): value is DraftBaseFields => {
   if (!isRecord(value)) return false;
@@ -49,23 +46,19 @@ interface ParsedDraftContent {
   guidedContent?: GuidedDiscussionData;
 }
 
-/** Parses optional mode content without throwing away a valid draft. */
-const parseDraftContent = (record: Record<string, unknown>): ParsedDraftContent | null => {
-  if (!isOptionalString(record.diyContent)) return null;
-  if (record.guidedContent === undefined) {
-    return record.diyContent === undefined ? {} : { diyContent: record.diyContent };
+/** Returns the required mode content, ignoring fields that belong to the other mode. */
+const parseDraftContent = (record: Record<string, unknown>, mode: DiscussionMode): ParsedDraftContent | null => {
+  if (mode === 'diy') {
+    return typeof record.diyContent === 'string' ? { diyContent: record.diyContent } : null;
   }
   const guidedContent = parseGuidedContent(record.guidedContent);
-  if (!guidedContent) return null;
-  return record.diyContent === undefined
-    ? { guidedContent }
-    : { diyContent: record.diyContent, guidedContent };
+  return guidedContent ? { guidedContent } : null;
 };
 
 /** Returns a sanitized draft, or null when required fields are missing or malformed. */
 const parseDiscussionDraft = (value: unknown): DiscussionData | null => {
   if (!isDraftBaseRecord(value)) return null;
-  const content = parseDraftContent(value);
+  const content = parseDraftContent(value, value.mode);
   if (!content) return null;
   return {
     mode: value.mode,

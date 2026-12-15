@@ -117,6 +117,27 @@ describe('useDiscussionFormState', () => {
     expect(dirty.result.current.hasUnsavedChanges).toBe(true);
   });
 
+  test('does not overwrite a stashed scope draft when a late discussion arrives', () => {
+    const { result, rerender } = renderHook(
+      ({ discussionKey, existingDiscussion }: { discussionKey: string; existingDiscussion?: DiscussionData }) =>
+        useDiscussionFormState({
+          discussionKey,
+          existingDiscussion,
+          defaultForecasterName: 'Default forecaster',
+          dispatch: jest.fn(),
+        }),
+      { initialProps: { discussionKey: 'group-a', existingDiscussion: undefined as DiscussionData | undefined } },
+    );
+
+    act(() => result.current.handleDiy('Stashed draft text'));
+    rerender({ discussionKey: 'group-b', existingDiscussion: undefined });
+    rerender({ discussionKey: 'group-a', existingDiscussion: undefined });
+    expect(result.current.diyContent).toBe('Stashed draft text');
+
+    rerender({ discussionKey: 'group-a', existingDiscussion: loadedDiscussion });
+    expect(result.current.diyContent).toBe('Stashed draft text');
+  });
+
   test('new discussions default to local wall-clock times with a 24-hour window', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(2026, 6, 13, 9, 5));

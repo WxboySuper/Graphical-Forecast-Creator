@@ -19,6 +19,37 @@ describe('parseStoredDiscussionDrafts', () => {
     })).toEqual({ 'day-1': validDraft });
   });
 
+  test('drops diy drafts without text and guided drafts without guided content', () => {
+    const guidedContent = {
+      synopsis: 'Synopsis',
+      meteorologicalSetup: 'Setup',
+      severeWeatherExpectations: 'Expectations',
+      timing: 'Timing',
+      regionalBreakdown: 'Regional',
+      additionalConsiderations: 'Additional',
+    };
+    expect(parseStoredDiscussionDrafts({
+      'diy-empty': { ...validDraft, diyContent: undefined },
+      'guided-empty': { ...validDraft, mode: 'guided', guidedContent: undefined },
+      'guided-valid': { ...validDraft, mode: 'guided', diyContent: undefined, guidedContent },
+    })).toEqual({
+      'guided-valid': {
+        mode: 'guided',
+        validStart: validDraft.validStart,
+        validEnd: validDraft.validEnd,
+        forecasterName: validDraft.forecasterName,
+        lastModified: validDraft.lastModified,
+        guidedContent,
+      },
+    });
+  });
+
+  test('keeps a valid diy draft when irrelevant guidedContent is malformed', () => {
+    expect(parseStoredDiscussionDrafts({
+      'day-1': { ...validDraft, guidedContent: 'not guided content' },
+    })).toEqual({ 'day-1': validDraft });
+  });
+
   test('falls back to no drafts for a malformed container', () => {
     expect(parseStoredDiscussionDrafts('nope')).toEqual({});
     expect(parseStoredDiscussionDrafts(null)).toEqual({});

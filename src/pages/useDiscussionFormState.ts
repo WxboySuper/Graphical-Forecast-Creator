@@ -198,6 +198,7 @@ const useDiscussionScopeDrafts = (options: {
     // A restored draft can arrive after mount (for example after a workspace
     // switch), so refresh an untouched form when its scope receives content.
     if (!shouldRefreshFromExisting(previousExisting, existingDiscussion, hasUnsavedChanges)) return;
+    if (draftsRef.current.has(discussionKey)) return;
     applyFields(buildScopeDefaults(existingDiscussion, defaultForecasterName), false);
   }, [discussionKey, resetToken, existingDiscussion, defaultForecasterName, hasUnsavedChanges, fields, applyFields]);
 
