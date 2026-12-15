@@ -3,6 +3,7 @@ import { handleAdmin } from './telemetry/admin.mjs';
 import { handlePublic, publicServiceError } from './telemetry/public.mjs';
 import { purgeOldDedupe, utcDay } from './telemetry/daily-counts.mjs';
 import { DIGEST_CRON, DigestError, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+import { d1ProbeHealth } from './health-checks.mjs';
 
 export { ALLOWED_EVENTS, validateEvent } from './telemetry/events.mjs';
 export { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
@@ -17,13 +18,36 @@ function serviceError(request, url, env) {
   return json({ error: 'Telemetry service error' }, 500, { 'cache-control': 'no-store' });
 }
 
+/**
+ * Checks the telemetry D1 binding with a read and a zero-row delete probe.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {object} env The Worker environment holding the telemetry D1 binding.
+ * @returns {Promise<Response>} 200 when D1 answers, otherwise a named 503.
+ */
+const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
+
+/**
+ * Routes one telemetry request to its health, admin, or public handler.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment.
+ * @param {URL} url The parsed request URL.
+ * @param {number} now Current time in milliseconds.
+ * @returns {Promise<Response>} The handler response.
+ */
+function routeTelemetry(request, env, url, now) {
+  if (url.pathname === '/health' && request.method === 'GET') return healthResponse(request, env);
+  if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
+  if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
+  return handlePublic(request, url, env, now);
+}
+
 export async function fetchTelemetry(request, env) {
   const url = new URL(request.url);
   const now = env.NOW?.() ?? Date.now();
   try {
-    if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
-    if (url.pathname.startsWith('/admin/')) return await adminResponse(request, url, env, now);
-    return await handlePublic(request, url, env, now);
+    return await routeTelemetry(request, env, url, now);
   } catch (error) {
     // Only the error type is logged: request data and error messages could carry user-supplied values.
     console.error('Telemetry request failed', error?.name ?? 'Error');

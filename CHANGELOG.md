@@ -45,6 +45,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
+
 - **Beta sign-in layout:** Beta sign-in now pairs the heading and account details beside Clerk's card with a Sign in and Create account switch, stacking the form under the title on narrow screens.
 - **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
@@ -70,6 +72,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Discussion drafts across view changes:** Unpublished discussion text kept as a draft after switching scopes or leaving the Discussion view now survives closing or reloading the app.
+- **Signed-in cycle history:** Saving or deleting forecasts while signed in is no longer overwritten on reload by history imported from before signing in, and deleted forecasts stay deleted.
 - **Quick-exit autosave:** Forecast edits made just before closing or reloading are now saved and restored when you reopen the editor.
 - **Discussion text on exit:** Discussion text typed just before closing or reloading is now saved and restored when you reopen the editor.
 - **Firestore sleep recovery:** Returning to a visible tab only resumes Firestore after GFC paused its network, preventing duplicate write streams during sign-in and settings saves.
