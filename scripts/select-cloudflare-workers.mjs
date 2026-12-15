@@ -32,7 +32,7 @@ export function planWorkerDeployments(target, baselines, sourceSha, selection = 
     const baseline = baselines[worker.name];
     if (!baseline) return [{ worker, reason: 'no successful deployment baseline is recorded', changedPaths: [] }];
 
-    let changedPaths;
+    let changedPaths = [];
     try {
       changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
         encoding: 'utf8',
