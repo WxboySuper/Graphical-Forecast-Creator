@@ -91,6 +91,43 @@ describe('bundle budget chunk discovery', () => {
     }
   });
 
+  it('counts the background worker on root and excludes shared root chunks from fallback', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gfc-bundle-worker-fallback-'));
+    try {
+      const assetsDir = join(dir, 'assets');
+      mkdirSync(assetsDir);
+      const files = {
+        'index.js': "import './shared.js'; import('./autoCategoricalProcessing-task.js'); import('./ForecastPage-route.js'); import('./unrelated.js');",
+        'shared.js': 'export const shared = true;',
+        'autoCategorical.worker-build.js': 'self.onmessage = () => {};',
+        'autoCategoricalProcessing-task.js': "import './shared.js'; import './fallback-only.js';",
+        'fallback-only.js': 'export const fallback = true;',
+        'ForecastPage-route.js': 'export const forecast = true;',
+        'unrelated.js': 'export const unrelated = true;',
+      };
+      for (const [name, source] of Object.entries(files)) writeFileSync(join(assetsDir, name), source);
+
+      const analysis = analyzeBundle({
+        html: '<script type="module" src="/assets/index.js"></script>',
+        buildDir: dir,
+      });
+      const workerBytes = measureBytes(Buffer.from(files['autoCategorical.worker-build.js']));
+      const rootBytes = measureBytes(Buffer.from(files['index.js'])).raw +
+        measureBytes(Buffer.from(files['shared.js'])).raw + workerBytes.raw;
+      const fallback = analysis.routes.find(({ id }) => id === 'categoricalFallback');
+      const expectedFallbackBrotli = measureBytes(Buffer.from(files['autoCategoricalProcessing-task.js'])).brotli +
+        measureBytes(Buffer.from(files['fallback-only.js'])).brotli;
+
+      assert.equal(analysis.rootSize.raw, rootBytes);
+      assert.deepEqual(analysis.backgroundWorkerChunks, ['autoCategorical.worker-build.js']);
+      assert.equal(fallback.size.brotli, expectedFallbackBrotli);
+      assert.equal(fallback.incrementalChunks.includes('shared.js'), false);
+      assert.equal(analysis.routes.some(({ chunkPath }) => chunkPath.endsWith('unrelated.js')), false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('reports raw, gzip, and brotli byte counts for each file', () => {
     const source = Buffer.from('GFC bundle budget '.repeat(32));
     const sizes = measureBytes(source);

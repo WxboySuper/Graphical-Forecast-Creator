@@ -12,6 +12,12 @@ export const getEagerModuleImports = (source) => {
 export const getDynamicModuleImports = (source) => {
   const ast = parse(source, { sourceType: 'module' });
   const imports = [];
+  collectDynamicImports(ast, imports);
+  return [...new Set(imports)];
+};
+
+/** Collects literal dynamic imports from an AST in source order. */
+const collectDynamicImports = (ast, imports) => {
   const pending = [ast];
   const metadataKeys = new Set(['loc', 'start', 'end', 'tokens', 'comments', 'extra']);
   while (pending.length > 0) {
@@ -30,12 +36,11 @@ export const getDynamicModuleImports = (source) => {
       else if (value && typeof value === 'object') pending.push(value);
     }
   }
-  return [...new Set(imports)];
 };
 
 /** Returns the string value for a static import argument, or null when dynamic. */
-const literalImportValue = (node) => {
-  if (node?.type === 'StringLiteral') return node.value;
-  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
+export const literalImportValue = (node) => {
+  if (node?.type === 'StringLiteral' || node?.type === 'Literal') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
   return null;
 };

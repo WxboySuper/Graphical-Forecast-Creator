@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getDynamicModuleImports, getEagerModuleImports } from './bundle-imports.mjs';
+import { getDynamicModuleImports, getEagerModuleImports, literalImportValue } from './bundle-imports.mjs';
 
 test('finds static imports and re-exports, including side-effect imports', () => {
   const source = `
@@ -32,4 +32,10 @@ test('finds literal dynamic imports in string and template form', () => {
     const loadRuntimeRoute = (name) => import(name);
   `;
   assert.deepEqual(getDynamicModuleImports(source), ['./ForecastPage.js', './MonitorPage.js']);
+});
+
+test('reads Babel and ESTree string literals and ignores unresolved templates', () => {
+  assert.equal(literalImportValue({ type: 'StringLiteral', value: './babel.js' }), './babel.js');
+  assert.equal(literalImportValue({ type: 'Literal', value: './estree.js' }), './estree.js');
+  assert.equal(literalImportValue({ type: 'TemplateLiteral', expressions: [], quasis: [{ value: { cooked: null } }] }), null);
 });

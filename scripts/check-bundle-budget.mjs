@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,7 +147,9 @@ export const eagerChunkClosure = (startPath, assetsDir) => {
   const visit = (relativePath) => {
     if (chunks.has(relativePath)) return;
     chunks.add(relativePath);
-    const source = readFileSync(resolve(assetsDir, relativePath), 'utf8');
+    const absolutePath = resolve(assetsDir, relativePath);
+    if (!existsSync(absolutePath)) throw new Error(`Static import target ${relativePath} is missing from build/assets.`);
+    const source = readFileSync(absolutePath, 'utf8');
     for (const specifier of getEagerModuleImports(source)) {
       if (!specifier.startsWith('.')) continue;
       const importedPath = posix.normalize(posix.join(posix.dirname(relativePath), specifier));
@@ -220,21 +222,22 @@ export const analyzeBundle = ({ html, buildDir, base = '/' }) => {
   const backgroundWorkerChunks = allChunks.filter(isBackgroundWorker);
   const entryChunks = [...new Set([...staticEntryChunks, ...backgroundWorkerChunks])];
   const entryChunkSet = new Set(entryChunks);
-  const routeImports = getDynamicModuleImports(entrySource);
-  const routes = routeImports.map((specifier) => {
+  const routeImports = getDynamicModuleImports(entrySource).filter((specifier) => specifier.startsWith('./') || specifier.startsWith('../'));
+  const routes = routeImports.flatMap((specifier) => {
     const chunkPath = posix.normalize(posix.join(posix.dirname(entryAssetPath), specifier));
     const routeId = routeIdForChunk(chunkPath);
+    if (!routeId) return [];
     const routeOnlyChunks = getClosure(chunkPath);
     const isPageRoute = routeId !== 'categoricalFallback';
     const incrementalChunks = routeOnlyChunks.filter((chunk) => !entryChunkSet.has(chunk));
     const routeChunks = isPageRoute ? [...new Set([...entryChunks, ...routeOnlyChunks])] : incrementalChunks;
-    return {
+    return [{
       id: routeId,
       chunkPath,
       chunks: routeChunks,
       size: sumChunkSizes(routeChunks, sizeByChunk),
       incrementalChunks: isPageRoute ? incrementalChunks : routeChunks,
-    };
+    }];
   });
 
   return {
@@ -282,30 +285,25 @@ const budgetFailure = ({ name, actualBytes, budgetBytes, contributors }) => {
     `Largest contributing chunks: ${contributors}.`;
 };
 
-/** Checks that every generated lazy route has a configured budget and is within it. */
-const findRouteBudgetFailures = (routes, assetsDir) => {
-  const failures = [];
-  const routeIds = new Set();
-  for (const route of routes) {
-    if (!route.id) {
-      failures.push(`No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`);
-      continue;
-    }
-    routeIds.add(route.id);
-    const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
-    if (route.size.brotli <= budget) continue;
-    failures.push(budgetFailure({
-      name: `Lazy route ${routeDisplayName(route.id)}`,
-      actualBytes: route.size.brotli,
-      budgetBytes: budget,
-      contributors: largestChunks(route.incrementalChunks, assetsDir),
-    }));
-  }
+/** Describes a configured lazy-route budget failure, or returns null when within budget. */
+const routeBudgetFailure = (route, assetsDir) => {
+  if (!route.id) return `No lazy-route budget configured for ${route.chunkPath}. Add a measured route limit.`;
+  const budget = LAZY_ROUTE_BROTLI_BUDGETS[route.id];
+  if (route.size.brotli <= budget) return null;
+  return budgetFailure({
+    name: `Lazy route ${routeDisplayName(route.id)}`,
+    actualBytes: route.size.brotli,
+    budgetBytes: budget,
+    contributors: largestChunks(route.incrementalChunks, assetsDir),
+  });
+};
 
-  for (const routeId of Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)) {
-    if (!routeIds.has(routeId)) failures.push(`Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
-  }
-  return failures;
+/** Finds configured route budgets that no longer map to an entry import. */
+const missingRouteFailures = (routes) => {
+  const actualIds = new Set(routes.map(({ id }) => id));
+  return Object.keys(LAZY_ROUTE_BROTLI_BUDGETS)
+    .filter((routeId) => !actualIds.has(routeId))
+    .map((routeId) => `Expected lazy route ${routeDisplayName(routeId)} was not found in the entry chunk.`);
 };
 
 /** Validates all budgets and returns the errors for script and test callers. */
@@ -336,7 +334,8 @@ export const findBudgetFailures = (analysis, assetsDir) => {
     );
   }
 
-  failures.push(...findRouteBudgetFailures(analysis.routes, assetsDir));
+  failures.push(...analysis.routes.map((route) => routeBudgetFailure(route, assetsDir)).filter(Boolean));
+  failures.push(...missingRouteFailures(analysis.routes));
 
   if (analysis.totalSize.raw > TOTAL_JS_BUDGET_BYTES) {
     failures.push(
@@ -348,8 +347,8 @@ export const findBudgetFailures = (analysis, assetsDir) => {
   return failures;
 };
 
-/** Prints successful budget checks and reports any failures to stderr. */
-const printBudgetResults = (analysis, failures) => {
+/** Prints successful entry and first-load budget checks. */
+const printRootBudgetResults = (analysis) => {
   if (analysis.entrySize.raw <= ENTRY_CHUNK_BUDGET_BYTES) {
     console.log(`Entry chunk OK: ${analysis.entryPath} (${formatKiB(analysis.entrySize.raw)} raw / ${formatKiB(ENTRY_CHUNK_BUDGET_BYTES)} budget).`);
   }
@@ -359,15 +358,35 @@ const printBudgetResults = (analysis, failures) => {
   if (analysis.backgroundWorkerSize.brotli <= BACKGROUND_WORKER_BROTLI_BUDGET_BYTES) {
     console.log(`Background worker OK: ${formatKiB(analysis.backgroundWorkerSize.brotli)} Brotli (${formatKiB(BACKGROUND_WORKER_BROTLI_BUDGET_BYTES)} budget).`);
   }
-  for (const route of analysis.routes) {
+};
+
+/** Prints successful lazy-route budgets. */
+const printRouteBudgetResults = (routes) => {
+  for (const route of routes) {
     if (!route.id || route.size.brotli > LAZY_ROUTE_BROTLI_BUDGETS[route.id]) continue;
     console.log(`Lazy route OK: ${routeDisplayName(route.id)} (${formatKiB(route.size.brotli)} Brotli across ${route.chunks.length} chunks / ${formatKiB(LAZY_ROUTE_BROTLI_BUDGETS[route.id])} budget).`);
   }
+};
+
+/** Prints successful total-JS budget. */
+const printTotalBudgetResult = (analysis) => {
   if (analysis.totalSize.raw <= TOTAL_JS_BUDGET_BYTES) {
     console.log(`Total JS OK: ${formatKiB(analysis.totalSize.raw)} raw across ${analysis.allChunks.length} chunks (${formatKiB(TOTAL_JS_BUDGET_BYTES)} budget).`);
   }
+};
+
+/** Reports failures to stderr and sets a failing process status when needed. */
+const printFailures = (failures) => {
   for (const failure of failures) console.error(failure);
   if (failures.length > 0) process.exitCode = 1;
+};
+
+/** Prints successful budget checks and reports any failures. */
+const printBudgetResults = (analysis, failures) => {
+  printRootBudgetResults(analysis);
+  printRouteBudgetResults(analysis.routes);
+  printTotalBudgetResult(analysis);
+  printFailures(failures);
 };
 
 /** Runs the checker against the generated build directory. */
