@@ -1,0 +1,29 @@
+src/features/yearInForecasting/YearInForecastingPage.css
+  s_1c19134476c58f::t_67b1e7e1e13afb 1100
+  s_1c19134476c58f::t_2bc6c8a18f975b 1102-1104
+  s_960669521a9727::t_a677743cbdc79e 1101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "40772a6c3ad1ba7955888855b0ba527e0f91362b",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
