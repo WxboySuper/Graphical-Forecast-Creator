@@ -350,14 +350,14 @@ describe('cycleHistoryPersistence', () => {
 
   test('keeps signed-in snapshot history on reload instead of re-importing the signed-out snapshot', async () => {
     const mod = await import('./cycleHistoryPersistence');
-    const signedOutCycle = {
+    const signedOutCycle: import('../store/forecastSlice').SavedCycle = {
       id: 'signed-out',
       timestamp: 't1',
       cycleDate: 'd1',
       forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-04-20' },
       stats: { forecastDays: 1, totalOutlooks: 1, totalFeatures: 1 },
     };
-    const signedInCycle = {
+    const signedInCycle: import('../store/forecastSlice').SavedCycle = {
       ...signedOutCycle,
       id: 'signed-in',
       timestamp: 't2',
@@ -378,7 +378,7 @@ describe('cycleHistoryPersistence', () => {
 
   test('does not resurrect a deleted signed-in history on reload', async () => {
     const mod = await import('./cycleHistoryPersistence');
-    const signedOutCycle = {
+    const signedOutCycle: import('../store/forecastSlice').SavedCycle = {
       id: 'signed-out',
       timestamp: 't1',
       cycleDate: 'd1',
