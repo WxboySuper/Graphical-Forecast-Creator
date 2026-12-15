@@ -1,0 +1,60 @@
+src/features/yearInForecasting/YearInForecastingPage.css
+  s_1c19134476c58f::t_8bd69d57d34f63 88-92,97,100,102,112,116-117,121-156,380,717,734,739,741,780
+  s_1c19134476c58f::t_e62b3854ce75a8 157,719,744,880,891-901
+  s_1c19134476c58f::t_64324f3259b129 15,193-194,255,258,262-263,393,753,766,856
+  s_1c19134476c58f::t_1fd66a94523830 1071-1072
+  s_1c19134476c58f::t_8922deeadf5818 436,572,579-582,701,703-704,755,768,855
+  s_1c19134476c58f::t_4bda14ab738361 1255,1258-1261,1264-1266,1269-1271,1274-1275
+  s_1c19134476c58f::t_d9d0a7691aa0e0 997,1002-1004,1010-1015,1017,1019-1021,1025-1030,1034,1036,1039,1042-1045,1048-1051,1053-1054,1056,1059-1061
+  s_1c19134476c58f::t_d915f1cfb834d8 1122,1189,1193-1203
+  s_db4f9c9751b069::t_99e40b8fd6e2aa 158,714-716,718,720,725,735-738,740,742-743,745-752,754,756-758,767,1114,1118,1204
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_1c19134476c58f::t_df67eb10d06965 39
+  s_1c19134476c58f::t_32632a4b6d8db3 73
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_1c19134476c58f::t_564ffb2e570180 323,419-420
+  s_1c19134476c58f::t_29bf182ff4ccce 325,451
+  s_1c19134476c58f::t_2321316e9061a4 555-557,559,564,571-572,575-576
+  s_1c19134476c58f::t_b6091c30071487 52,352-353,358-359
+  s_1c19134476c58f::t_801e69a7d173a7 311-313
+  s_1c19134476c58f::t_6c152c9dbc0eca 433,435
+  s_1c19134476c58f::t_e10aaaa3825c00 526,531-536
+  s_77f04fa6017051::t_657ab24adaad20 468,537
+src/features/yearInForecasting/FocusMap.tsx
+  s_1c19134476c58f::t_7dae6f6bfc3aa1 55
+  s_1c19134476c58f::t_4ba56cc873e678 63
+  s_1c19134476c58f::t_db6462a7b673f5 6,84,127-140
+  s_1c19134476c58f::t_739a9cd8a4700d 25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f21f2edc8f00a33d9127cfcbe7bcb957b6a349a4",
+  "prompts": {},
+  "sessions": {
+    "s_1c19134476c58f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d43fcffewjd7smL1TPeSUO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_77f04fa6017051": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f4d7207-3fbc-4c38-9579-9f71c0288e2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_db4f9c9751b069": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8947caeaffeQhGyTaquHWx9SC",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
