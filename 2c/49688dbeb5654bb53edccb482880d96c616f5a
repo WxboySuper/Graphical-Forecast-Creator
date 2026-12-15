@@ -1,0 +1,19 @@
+src/features/yearInForecasting/README.md
+  s_6dda277e629d31::t_f3b3a6918b17ae 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2c49688dbeb5654bb53edccb482880d96c616f5a",
+  "prompts": {},
+  "sessions": {
+    "s_6dda277e629d31": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "e4f720d6-4e51-4354-8b3a-f1d5cd8d0973",
+        "model": "gemini-4-hydrogen-high"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
