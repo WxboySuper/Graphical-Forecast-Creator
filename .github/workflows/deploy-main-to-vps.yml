@@ -390,6 +390,9 @@ jobs:
           node-version: '24.x'
           cache: 'pnpm'
 
+      - name: Install production deployment dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Verify the approved Stage A plan
         id: plan_verify
         env:

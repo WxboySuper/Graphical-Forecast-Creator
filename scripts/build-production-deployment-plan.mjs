@@ -30,6 +30,7 @@ const plan = buildProductionDeploymentPlan({
   marketingAvailable: process.env.MARKETING_AVAILABLE === 'true',
   deployVpsFrontend: process.env.DEPLOY_VPS_FRONTEND === 'true',
   baselineState,
+  scope: process.env.PLAN_SCOPE || 'full',
 });
 
 mkdirSync(outputDirectory, { recursive: true });

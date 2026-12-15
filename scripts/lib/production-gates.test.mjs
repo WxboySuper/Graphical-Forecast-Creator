@@ -27,6 +27,7 @@ test('the production caller builds a public-safe plan before one approval gate',
   assert.match(stageC, /needs: \[preflight, production_approval\]/);
   assert.match(stageC, /Verify the approved Stage A plan/);
   assert.match(stageC, /deploy-production-workers\.mjs/);
+  assert.match(stageC, /Install production deployment dependencies[\s\S]*?pnpm install --frozen-lockfile/);
   assert.doesNotMatch(stageC, /select-cloudflare-workers\.mjs/);
   assert.doesNotMatch(stageC, /pnpm run build|pnpm run test:all|pnpm run typecheck/);
   assert.doesNotMatch(deploy, /uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
@@ -39,6 +40,7 @@ test('standalone production Worker deployments plan before the approval and cons
   const deploy = shared.split('\n  deploy_production:\n')[1];
 
   assert.match(planner, /Build and publish the Stage A deployment plan/);
+  assert.match(planner, /PLAN_SCOPE: workers-only/);
   assert.match(planner, /actions: read/);
   assert.match(planner, /build-production-deployment-plan\.mjs/);
   assert.match(planner, /actions\/upload-artifact@[0-9a-f]{40}/);
@@ -51,6 +53,8 @@ test('standalone production Worker deployments plan before the approval and cons
   assert.match(deploy, /deploy-production-workers\.mjs/);
   assert.doesNotMatch(deploy, /Find changed production Workers|select-cloudflare-workers\.mjs/);
   assert.match(deploy, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
+  assert.match(shared, /inputs\.target == 'production' && 'deploy-production'/);
+  assert.match(workflow('deploy-main-to-vps.yml'), /group: deploy-production/);
   assert.equal((shared.match(/environment: production-promote/g) ?? []).length, 1);
 });
 

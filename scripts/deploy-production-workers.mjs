@@ -14,6 +14,7 @@ const workers = verifyProductionDeploymentPlan({
   manifest,
   sourceSha,
   deployAction: process.env.DEPLOY_ACTION || plan.deployAction,
+  scope: process.env.PLAN_SCOPE || plan.scope,
 });
 assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceSha, 'Checked out source does not match approved plan');
 

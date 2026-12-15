@@ -79,3 +79,27 @@ test('non-live production actions cannot include production Worker deploys', () 
   assert.equal(plan.vps.action, 'stage');
   assert.deepEqual(verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'stage' }), []);
 });
+
+test('workers-only plans show only Worker and D1 changes', () => {
+  const plan = buildProductionDeploymentPlan({
+    manifest,
+    sourceRef: 'stable/2.x',
+    sourceSha,
+    appVersion: '2.1.0',
+    releaseTag: 'v2.1',
+    deployAction: 'live',
+    selectedDeployments: [{ worker: feedback, reason: 'operator selected gfc-feedback', changedPaths: [] }],
+    workerFrontendsEnabled: true,
+    marketingAvailable: true,
+    deployVpsFrontend: false,
+    baselineState: {},
+    scope: 'workers-only',
+  });
+
+  assert.equal(plan.scope, 'workers-only');
+  assert.deepEqual(plan.workerNames, ['gfc-feedback']);
+  assert.deepEqual(plan.vps, { deploy: false, action: 'none', deployFrontend: false });
+  assert.deepEqual(plan.sentrySourceMaps, { production: false, stagingPreview: false });
+  assert.deepEqual(verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'live', scope: 'workers-only' }), ['gfc-feedback']);
+  assert.throws(() => verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction: 'live', scope: 'full' }), /scope differs/);
+});

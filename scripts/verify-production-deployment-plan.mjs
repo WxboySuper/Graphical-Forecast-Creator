@@ -9,13 +9,8 @@ const workerNames = verifyProductionDeploymentPlan({
   manifest,
   sourceSha: process.env.SOURCE_SHA,
   deployAction: process.env.DEPLOY_ACTION,
+  scope: process.env.PLAN_SCOPE || 'full',
 });
-assert.equal(plan.vps.deploy, plan.deployAction !== 'none', 'VPS plan does not match the approved action');
-assert.equal(plan.vps.action, plan.deployAction, 'VPS action differs from the approved action');
-assert.deepEqual(plan.sentrySourceMaps, {
-  production: plan.deployAction !== 'none',
-  stagingPreview: plan.deployAction === 'stage',
-}, 'Sentry source map writes differ from the approved action');
 if (process.env.DEPLOY_VPS_FRONTEND !== undefined) {
   assert.equal(plan.vps.deployFrontend, process.env.DEPLOY_VPS_FRONTEND === 'true', 'VPS frontend selection differs from the approved plan');
 }

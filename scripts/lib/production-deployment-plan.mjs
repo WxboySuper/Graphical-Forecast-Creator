@@ -68,27 +68,33 @@ export function buildProductionDeploymentPlan({
   marketingAvailable,
   deployVpsFrontend,
   baselineState,
+  scope = 'full',
 }) {
   assert.ok(['live', 'stage', 'none'].includes(deployAction), `Unsupported production action: ${deployAction}`);
+  assert.ok(['full', 'workers-only'].includes(scope), `Unsupported production plan scope: ${scope}`);
   assert.match(sourceSha, /^[0-9a-f]{40}$/, 'sourceSha must be a full commit SHA');
   const workers = plannedWorkerDeployments(deployAction === 'live' ? selectedDeployments : []);
-  const frontendWorkers = plannedFrontendWorkers({ manifest, deployAction, workerFrontendsEnabled, marketingAvailable });
+  const frontendWorkers = scope === 'full'
+    ? plannedFrontendWorkers({ manifest, deployAction, workerFrontendsEnabled, marketingAvailable })
+    : [];
+  const vpsAction = scope === 'full' ? deployAction : 'none';
   const plan = {
     schemaVersion: 1,
     target: 'production',
+    scope,
     source: { ref: sourceRef, sha: sourceSha, version: appVersion, releaseTag },
     deployAction,
     workerNames: [...workers, ...frontendWorkers].map(({ name }) => name),
     workerDeployments: workers,
     frontendWorkers,
     vps: {
-      deploy: deployAction !== 'none',
-      action: deployAction,
-      deployFrontend: deployAction === 'live' && deployVpsFrontend,
+      deploy: vpsAction !== 'none',
+      action: vpsAction,
+      deployFrontend: scope === 'full' && deployAction === 'live' && deployVpsFrontend,
     },
     sentrySourceMaps: {
-      production: deployAction !== 'none',
-      stagingPreview: deployAction === 'stage',
+      production: scope === 'full' && deployAction !== 'none',
+      stagingPreview: scope === 'full' && deployAction === 'stage',
     },
     workerBaselines: baselineState,
     d1MigrationNote: 'The listed source migrations are checked against remote D1 history after approval; Wrangler applies only migrations still pending there.',
@@ -97,9 +103,10 @@ export function buildProductionDeploymentPlan({
 }
 
 /** Rejects drift between the approved plan and the source or manifest used for deployment. */
-export function verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction }) {
+export function verifyProductionDeploymentPlan({ plan, manifest, sourceSha, deployAction, scope = 'full' }) {
   assert.equal(plan.schemaVersion, 1, 'Unsupported production plan version');
   assert.equal(plan.target, 'production', 'Plan target must be production');
+  assert.equal(plan.scope, scope, 'Plan scope differs from the expected deployment scope');
   assert.equal(plan.source.sha, sourceSha, 'Plan source SHA differs from the checked out source');
   assert.equal(plan.deployAction, deployAction, 'Plan action differs from the validated deploy action');
   const plannedNames = plan.workerDeployments.map(({ name }) => name);
@@ -123,9 +130,19 @@ export function verifyProductionDeploymentPlan({ plan, manifest, sourceSha, depl
     assert.deepEqual(planned.watchPaths, current.watchPaths, `${planned.name} watchPaths differ from the approved plan`);
     assert.ok(existsSync(planned.config), `${planned.name} config is missing from the selected source`);
   }
+  if (scope === 'workers-only') {
+    assert.deepEqual(plan.frontendWorkers, [], 'Workers-only plans cannot include frontend Workers');
+  }
   if (plan.deployAction !== 'live') {
     assert.deepEqual(plan.workerNames, [], 'Non-live actions cannot include Worker deployments');
   }
+  const vpsAction = scope === 'full' ? deployAction : 'none';
+  assert.equal(plan.vps.deploy, vpsAction !== 'none', 'VPS plan does not match the deployment scope and action');
+  assert.equal(plan.vps.action, vpsAction, 'VPS action differs from the deployment scope and action');
+  assert.deepEqual(plan.sentrySourceMaps, {
+    production: scope === 'full' && deployAction !== 'none',
+    stagingPreview: scope === 'full' && deployAction === 'stage',
+  }, 'Sentry source map writes differ from the deployment scope and action');
   return plannedNames;
 }
 

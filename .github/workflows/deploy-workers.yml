@@ -94,7 +94,7 @@ permissions:
 
 concurrency:
   # A called run must not queue behind its caller's own group.
-  group: ${{ inputs.called_from_release && 'beta-release-deploy' || (inputs.target == 'production' && 'production-worker-deploy' || 'beta-release') }}
+  group: ${{ inputs.called_from_release && 'beta-release-deploy' || (inputs.target == 'production' && 'deploy-production' || 'beta-release') }}
   cancel-in-progress: false
 
 jobs:
@@ -527,6 +527,7 @@ jobs:
           DEPLOY_VPS_FRONTEND: 'false'
           BASELINE_STATE_FILE: production-plan/worker-state.json
           PLAN_OUTPUT_DIR: production-plan
+          PLAN_SCOPE: workers-only
         run: node .worker-tools/scripts/build-production-deployment-plan.mjs
       - name: Upload plan for approval and deployment
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -581,6 +582,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ needs.validate_production_source.outputs.source_sha }}
           DEPLOY_ACTION: live
+          PLAN_SCOPE: workers-only
         run: node .worker-tools/scripts/verify-production-deployment-plan.mjs
       - name: Set up pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
