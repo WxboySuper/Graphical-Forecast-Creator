@@ -23,16 +23,15 @@ export function selectWorkersSince(target, baselines, sourceSha) {
   return eligible.filter((worker) => {
     const baseline = baselines[worker.name];
     if (!baseline) return true;
-    let changedPaths;
     try {
-      changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
+      const changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
       }).split(/\r?\n/).filter(Boolean);
+      return changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
     } catch {
       return true;
     }
-    return changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
   });
 }
 
