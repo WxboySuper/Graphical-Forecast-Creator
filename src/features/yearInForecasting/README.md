@@ -49,9 +49,9 @@ Fresh on the Map (3 forecasts across 2 months).
 
 | File | Role |
 |------|------|
-| `YearInForecastingPage.tsx` | Route shell: state, URL sync, and composition |
+| `YearInForecastingPage.tsx`, `urlSettings.ts`, `YearExperienceView.tsx` | Route state, query-string switches, and the stage view composition |
 | `ChromeBar.tsx`, `SceneFooter.tsx`, `SceneStage.tsx`, `sceneView.ts` | Chrome, scene navigation, scene picker, and map-mode/frame mapping |
-| `keyboardNavigation.ts`, `gestureMath.ts`, `useSceneGestures.ts` | Arrow key intents and one-gesture-per-scene wheel/swipe handling |
+| `keyboardNavigation.ts`, `gestureMath.ts`, `useSceneGestures.ts`, `useSceneKeyboard.ts`, `useJourneyState.ts`, `useExperienceAssets.ts` | One-step navigation, journey playback state, and asset loading |
 | `MapWorld.tsx`, `mapCamera.ts`, `trailDom.ts`, `MapTile.tsx`, `mapProjection.ts` | Continuous SVG map, camera math, trail DOM writes, split-scene tiles, Albers projection, vendored geodata loading |
 | `InfoScenes.tsx`, `GuessScenes.tsx`, `MapScenes.tsx`, `CardScene.tsx` | Scene views |
 | `shareCard.ts`, `shareCardModel.ts`, `shareCardPaint.ts`, `shareCardTile.ts`, `shareCardBlocks.ts` | Canvas share card (story 1080x1920, post 1080x1350), layout blocks, and synchronous PNG export |
