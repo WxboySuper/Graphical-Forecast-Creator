@@ -1,0 +1,27 @@
+.github/workflows/deploy-workers.yml
+  s_c14f99ca5c6f31::t_6803c3ed4b2ad7 483,563
+scripts/lib/production-gates.test.mjs
+  s_c14f99ca5c6f31::t_a3cfd93c00ae3a 44,53
+scripts/select-cloudflare-workers.test.mjs
+  s_c14f99ca5c6f31::t_a3cfd93c00ae3a 14
+  s_c14f99ca5c6f31::t_de5fb076880680 3,15
+scripts/select-cloudflare-workers.mjs
+  s_c14f99ca5c6f31::t_a3cfd93c00ae3a 16-20
+  s_c14f99ca5c6f31::t_6803c3ed4b2ad7 32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd6dbb22835475c9bec5c4278eb81b03a9d79316",
+  "prompts": {},
+  "sessions": {
+    "s_c14f99ca5c6f31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27a88-e5c2-7623-9dba-2c549c17505f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
