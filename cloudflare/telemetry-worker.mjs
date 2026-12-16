@@ -37,7 +37,11 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
  * @returns {Promise<Response>} The handler response.
  */
 function routeTelemetry(request, env, url, now) {
-  if (url.pathname === '/health' && request.method === 'GET') return healthResponse(request, env);
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/health') {
+    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+    return healthResponse(request, env);
+  }
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
   return handlePublic(request, url, env, now);
