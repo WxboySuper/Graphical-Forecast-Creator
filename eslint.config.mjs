@@ -19,6 +19,7 @@ export default [
       '**/coverage/**',
       '**/test-results/**',
       '**/playwright-report/**',
+      '.worker-tools/**',
     ],
   },
   js.configs.recommended,
