@@ -1,0 +1,40 @@
+cloudflare/telemetry/admin.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 3,7-13,40,44,48,51,60-65
+cloudflare/telemetry/admin-page.test.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 11-16
+cloudflare/telemetry/events.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 7-9
+cloudflare/telemetry-worker.test.mjs
+  s_c336634486abff::t_3a67edfa056cd6 653
+  s_c336634486abff::t_b051d666eec5cf 5-6,46-48,135-169,182-187,285-286,443-652
+cloudflare/telemetry/daily-counts.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 3-4
+cloudflare/telemetry/admin-page.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 65
+cloudflare/telemetry/counts.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 25,55
+cloudflare/wrangler.telemetry.jsonc
+  s_c336634486abff::t_f2eda97beaa0e1 9,12,14,16-18
+cloudflare/telemetry-worker.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 5,40,58-84,87-93
+cloudflare/telemetry/digest.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 1-163
+cloudflare/telemetry/http.mjs
+  s_c336634486abff::t_f2eda97beaa0e1 18-20,22-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d3d3f65444f576636bacc69b473efb6fc1bc11fa",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
