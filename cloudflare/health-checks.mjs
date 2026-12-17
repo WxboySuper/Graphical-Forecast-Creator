@@ -1,3 +1,5 @@
+import { readHtmlBodyWithinLimit, scanHtmlForHealth } from './health-checks-html.mjs';
+
 /**
  * Resolves the public cache lifetime for one health response.
  *
@@ -152,16 +154,12 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
  * @returns {Promise<string|null>} The root HTML, or null when it cannot be served as HTML.
  */
 const MAX_HTML_LENGTH = 500_000;
-const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(5000) }));
     if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) return null;
-    const declaredLength = Number(response.headers.get('content-length'));
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_HTML_LENGTH) return null;
-    const html = await response.text();
-    return html.length > MAX_HTML_LENGTH ? null : html;
+    return await readHtmlBodyWithinLimit(response, MAX_HTML_LENGTH);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -201,14 +199,14 @@ const attributeValue = (tag, name) => {
 /**
  * Checks fetched HTML for the root mount element with an exact id value.
  *
- * @param {string} html The fetched root HTML.
+ * @param {string[]} startTags The parsed start tags from the fetched root HTML.
  * @param {string} rootId The required mount element id.
  * @returns {boolean} True when the mount element is present.
  */
-const hasRootMount = (html, rootId) => {
+const hasRootMount = (startTags, rootId) => {
   const expected = rootId ?? 'root';
-  for (const match of html.matchAll(new RegExp(START_TAG_PATTERN.source, 'gi'))) {
-    if (attributeValue(match[0], 'id') === expected) return true;
+  for (const tag of startTags) {
+    if (attributeValue(tag, 'id') === expected) return true;
   }
   return false;
 };
@@ -217,17 +215,18 @@ const hasRootMount = (html, rootId) => {
  * Finds missing product text and, for app shells, the root mount element.
  *
  * @param {string} html The fetched root HTML.
+ * @param {string[]} startTags The parsed start tags from the fetched root HTML.
  * @param {object} expectations The marker and mount expectations for this shell.
  * @param {string} expectations.marker The marker text the shell must contain.
  * @param {boolean} expectations.requireRoot Whether the root mount element is required.
  * @param {string} expectations.rootId The required mount element id.
  * @returns {string[]} The named HTML failures, empty when the markers are present.
  */
-const appHtmlFailures = (html, { marker, requireRoot, rootId }) => {
+const appHtmlFailures = (html, startTags, { marker, requireRoot, rootId }) => {
   const failing = [];
   if (!hasMarker(html, marker)) failing.push('app.html_marker');
   if (requireRoot) {
-    if (!hasRootMount(html, rootId)) failing.push('app.root_mount');
+    if (!hasRootMount(startTags, rootId)) failing.push('app.root_mount');
   }
   return failing;
 };
@@ -259,31 +258,14 @@ const preloadSourceOf = (tag) => {
 };
 
 /**
- * Removes HTML comments repeatedly until no comment opener remains.
- *
- * Repeating matters because stripping one comment can join surrounding text into a new opener.
- * An opener with no closer hides the rest of the document, so its tail is removed too.
- *
- * @param {string} html The fetched root HTML.
- * @returns {string} The markup with comments and any unterminated comment tail removed.
- */
-const stripHtmlComments = (html) => {
-  let markup = html;
-  while (markup.includes('<!--')) {
-    markup = markup.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-  }
-  return markup;
-};
-
-/**
  * Selects every same-origin script and module-preload bundle under the app asset directory.
  *
- * @param {string} visibleHtml The fetched root HTML with comments already removed.
+ * @param {string[]} startTags The parsed start tags from the fetched root HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
-const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
+const findAppBundles = (startTags, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const addBundle = (source) => {
@@ -295,8 +277,7 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
-  for (const match of visibleHtml.matchAll(new RegExp(START_TAG_PATTERN.source, 'gi'))) {
-    const tag = match[0];
+  for (const tag of startTags) {
     if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(tag));
     else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(tag));
   }
@@ -383,9 +364,9 @@ export async function inspectAppAssets(request, env, options) {
     const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
     const html = await fetchHtml(assets, rootUrl);
     if (html === null) return ['app.html_unavailable'];
-    const visibleHtml = stripHtmlComments(html);
-    const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
-    const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
+    const { visibleHtml, startTags } = scanHtmlForHealth(html);
+    const failing = appHtmlFailures(visibleHtml, startTags, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(startTags, rootUrl, assetPrefix);
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;
@@ -393,3 +374,4 @@ export async function inspectAppAssets(request, env, options) {
     return ['app.check_failed'];
   }
 }
+

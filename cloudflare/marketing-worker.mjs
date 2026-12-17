@@ -54,7 +54,7 @@ const healthResponse = async (request, url, env) => {
   normalizedUrl.pathname = pathname;
   const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
   const response = await edgeCachedHealth(normalizedRequest, async () => {
-    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false });
+    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false, marker: 'graphical forecast creator' });
     return healthJson(failing.length === 0, failing);
   }, 'marketing-assets');
   return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;

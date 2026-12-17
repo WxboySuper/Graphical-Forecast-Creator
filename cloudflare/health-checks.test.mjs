@@ -74,6 +74,25 @@ test('every referenced first-party bundle must load, not only the first', async 
   await assertBundleHealth(html, '/assets/second.js');
 });
 
+test('markup-like strings in raw-text elements are ignored by mount and bundle scans', async () => {
+  const html = '<title>Graphical Forecast Creator</title>'
+    + '<script src="/assets/app.js"></script>'
+    + '<script>const sample = \'<div id="root"><link rel="modulepreload" href="/assets/missing.js">\';</script>'
+    + '<style>.sample::after { content: "<div id=root>"; }</style>'
+    + '<textarea><div id="root"><link rel="modulepreload" href="/assets/missing.js"></textarea>';
+  const fetched = [];
+  const env = { ASSETS: { fetch: (request) => {
+    const { pathname } = new URL(request.url);
+    fetched.push(pathname);
+    return Promise.resolve(pathname === '/'
+      ? new Response(html, { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+  } } };
+  const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { marker: 'graphical forecast creator' });
+  assert.deepEqual(failing, ['app.root_mount']);
+  assert.deepEqual(fetched, ['/', '/assets/app.js']);
+});
+
 test('a broken module-preload bundle fails health even when the entry script loads', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script type="module" src="/assets/index.js"></script>'
@@ -240,9 +259,21 @@ test('mismatched quote marks and data-src attributes do not satisfy the shell ch
 });
 
 test('an oversized declared HTML response is treated as unavailable', async () => {
-  const env = { ASSETS: { fetch: () => new Response('<title>Graphical Forecast Creator</title>', { headers: { 'content-type': 'text/html', 'content-length': '500001' } }) } };
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1)); }, cancel() { cancelled = true; } });
+  const env = { ASSETS: { fetch: () => new Response(body, { headers: { 'content-type': 'text/html', 'content-length': '500001' } }) } };
   const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env);
   assert.deepEqual(failing, ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+});
+
+test('an oversized streamed HTML body is cancelled before the whole response is buffered', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(500_001)); }, cancel() { cancelled = true; } });
+  const env = { ASSETS: { fetch: () => new Response(body, { headers: { 'content-type': 'text/html' } }) } };
+  const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+  assert.deepEqual(failing, ['app.html_unavailable']);
+  assert.equal(cancelled, true);
 });
 
 test('an asset inspection exception reports a named app failure', async () => {
@@ -269,4 +300,14 @@ test('an unclosed HTML comment hides all following markers and mount elements', 
     { marker: 'graphical forecast creator', rootId: 'root' },
   );
   assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
+});
+
+test('comment openers in quoted attributes and raw-text strings do not hide real shell markup', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div title="<!--"></div><div id="root"></div>'
+    + '<script src="/assets/app.js"></script><script>const comment = \'<!--\';</script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
 });
