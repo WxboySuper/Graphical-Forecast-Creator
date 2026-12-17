@@ -27,7 +27,7 @@ function serviceError(request, url, env) {
  */
 const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
 
-const routeHealth = async (request, env, url) => {
+const routeHealth = async (request, url, env) => {
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   if (pathname !== '/health') return null;
   const isHead = request.method === 'HEAD';
@@ -48,7 +48,7 @@ const routeHealth = async (request, env, url) => {
  * @returns {Promise<Response>} The handler response.
  */
 async function routeTelemetry(request, env, url, now) {
-  const health = await routeHealth(request, env, url);
+  const health = await routeHealth(request, url, env);
   if (health) return health;
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);

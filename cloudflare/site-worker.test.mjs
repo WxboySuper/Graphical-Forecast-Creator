@@ -65,8 +65,12 @@ test('production API health probes the origin without client credentials or a qu
     assert.equal(proxiedRequest.method, 'GET');
     assert.equal(proxiedRequest.headers.get('authorization'), null);
     assert.equal(proxiedRequest.headers.get('cookie'), null);
-    assert.ok(proxiedRequest.signal instanceof AbortSignal);
-    assert.equal(proxiedRequest.signal.aborted, false);
+    globalThis.fetch = () => Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+    const failedProbe = await worker.fetch(new Request('https://app.gfcweather.com/api/health'), {
+      API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi,
+    });
+    assert.equal(failedProbe.status, 503);
+    assert.deepEqual(await failedProbe.json(), { ok: false, failing: ['production.api'] });
   } finally {
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;

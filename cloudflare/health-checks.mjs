@@ -146,6 +146,10 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   }
 }, `${component}:${writeSql}`);
 
+// Allows a full app shell while limiting Worker memory used by health probes.
+const MAX_HTML_LENGTH = 500_000;
+const ASSET_FETCH_TIMEOUT_MS = 5000;
+
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
  *
@@ -153,12 +157,13 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
  * @param {URL} rootUrl The same-origin root URL to fetch.
  * @returns {Promise<string|null>} The root HTML, or null when it cannot be served as HTML.
  */
-const MAX_HTML_LENGTH = 500_000;
-
 const fetchHtml = async (assets, rootUrl) => {
   try {
-    const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(5000) }));
-    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) return null;
+    const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
+      await response.body?.cancel();
+      return null;
+    }
     return await readHtmlBodyWithinLimit(response, MAX_HTML_LENGTH);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
@@ -177,36 +182,37 @@ const hasMarker = (html, marker) => {
 };
 
 /**
- * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
+ * Parses a start tag's attributes once, handling quoted and unquoted forms.
  *
  * @param {string} tag The start tag text.
- * @param {string} name The case-insensitive attribute name.
- * @returns {string} The attribute value, or an empty string when the attribute is absent.
+ * @returns {Map<string, string>} The lower-case attribute names and their first values.
  */
-const attributeValue = (tag, name) => {
+const attributesOf = (tag) => {
+  const attributes = new Map();
   const tagName = /^<[A-Za-z][^\s/>]*/.exec(tag);
-  if (!tagName) return '';
+  if (!tagName) return attributes;
   const pattern = /(?:\s+|(?<=["']))([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
   pattern.lastIndex = tagName[0].length;
   let match = pattern.exec(tag);
   while (match) {
-    if (match[1].toLowerCase() === name.toLowerCase()) return match[2] ?? match[3] ?? match[4] ?? '';
+    const name = match[1].toLowerCase();
+    if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? '');
     match = pattern.exec(tag);
   }
-  return '';
+  return attributes;
 };
 
 /**
  * Checks fetched HTML for the root mount element with an exact id value.
  *
- * @param {string[]} startTags The parsed start tags from the fetched root HTML.
+ * @param {Array<{attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {string} rootId The required mount element id.
  * @returns {boolean} True when the mount element is present.
  */
-const hasRootMount = (startTags, rootId) => {
+const hasRootMount = (parsedTags, rootId) => {
   const expected = rootId ?? 'root';
-  for (const tag of startTags) {
-    if (attributeValue(tag, 'id') === expected) return true;
+  for (const { attributes } of parsedTags) {
+    if (attributes.get('id') === expected) return true;
   }
   return false;
 };
@@ -215,18 +221,18 @@ const hasRootMount = (startTags, rootId) => {
  * Finds missing product text and, for app shells, the root mount element.
  *
  * @param {string} html The fetched root HTML.
- * @param {string[]} startTags The parsed start tags from the fetched root HTML.
+ * @param {Array<{attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {object} expectations The marker and mount expectations for this shell.
  * @param {string} expectations.marker The marker text the shell must contain.
  * @param {boolean} expectations.requireRoot Whether the root mount element is required.
  * @param {string} expectations.rootId The required mount element id.
  * @returns {string[]} The named HTML failures, empty when the markers are present.
  */
-const appHtmlFailures = (html, startTags, { marker, requireRoot, rootId }) => {
+const appHtmlFailures = (html, parsedTags, { marker, requireRoot, rootId }) => {
   const failing = [];
   if (!hasMarker(html, marker)) failing.push('app.html_marker');
   if (requireRoot) {
-    if (!hasRootMount(startTags, rootId)) failing.push('app.root_mount');
+    if (!hasRootMount(parsedTags, rootId)) failing.push('app.root_mount');
   }
   return failing;
 };
@@ -248,24 +254,24 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   } catch { return null; }
 };
 
-const scriptSourceOf = (tag) => attributeValue(tag, 'src').trim();
+const scriptSourceOf = (attributes) => (attributes.get('src') ?? '').trim();
 
-const preloadSourceOf = (tag) => {
-  const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-  const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
+const preloadSourceOf = (attributes) => {
+  const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
+  const isScriptPreload = rel.includes('preload') && (attributes.get('as') ?? '').toLowerCase() === 'script';
   if (!rel.includes('modulepreload') && !isScriptPreload) return '';
-  return attributeValue(tag, 'href').trim();
+  return (attributes.get('href') ?? '').trim();
 };
 
 /**
  * Selects every same-origin script and module-preload bundle under the app asset directory.
  *
- * @param {string[]} startTags The parsed start tags from the fetched root HTML.
+ * @param {Array<{tag: string, attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
-const findAppBundles = (startTags, rootUrl, assetPrefix) => {
+const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const addBundle = (source) => {
@@ -277,9 +283,9 @@ const findAppBundles = (startTags, rootUrl, assetPrefix) => {
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
-  for (const tag of startTags) {
-    if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(tag));
-    else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(tag));
+  for (const { tag, attributes } of parsedTags) {
+    if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(attributes));
+    else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(attributes));
   }
   return bundles;
 };
@@ -293,7 +299,7 @@ const findAppBundles = (startTags, rootUrl, assetPrefix) => {
  */
 const bundleIsAvailable = async (assets, scriptUrl) => {
   try {
-    const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(5000) }));
+    const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
     if (!response.ok) return false;
     const contentType = response.headers.get('content-type')?.toLowerCase();
     if (!contentType) return false;
@@ -365,8 +371,9 @@ export async function inspectAppAssets(request, env, options) {
     const html = await fetchHtml(assets, rootUrl);
     if (html === null) return ['app.html_unavailable'];
     const { visibleHtml, startTags } = scanHtmlForHealth(html);
-    const failing = appHtmlFailures(visibleHtml, startTags, { marker, requireRoot, rootId });
-    const bundles = findAppBundles(startTags, rootUrl, assetPrefix);
+    const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag) }));
+    const failing = appHtmlFailures(visibleHtml, parsedTags, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(parsedTags, rootUrl, assetPrefix);
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;

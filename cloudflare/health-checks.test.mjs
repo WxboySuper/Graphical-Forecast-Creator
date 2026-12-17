@@ -277,6 +277,15 @@ test('an oversized declared HTML response is treated as unavailable', async () =
   assert.equal(cancelled, true);
 });
 
+test('a non-HTML health response body is cancelled', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1)); }, cancel() { cancelled = true; } });
+  const env = { ASSETS: { fetch: () => new Response(body, { status: 503, headers: { 'content-type': 'text/plain' } }) } };
+  const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+  assert.deepEqual(failing, ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+});
+
 test('an oversized streamed HTML body is cancelled before the whole response is buffered', async () => {
   let cancelled = false;
   const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(500_001)); }, cancel() { cancelled = true; } });
