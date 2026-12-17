@@ -45,12 +45,12 @@ const fragmentAt = (html, tagStart, tagPattern) => {
   };
 };
 
-const scanStepAt = (html, cursor, tagStart, tagPattern, commentPattern) => {
+const scanStepAt = (html, cursor, tagStart, patterns) => {
   if (tagStart < 0) return { visible: html.slice(cursor), startTags: [], cursor: html.length, done: true };
   const precedingText = html.slice(cursor, tagStart);
-  const commentEnd = commentEndAt(html, tagStart, commentPattern);
+  const commentEnd = commentEndAt(html, tagStart, patterns.commentPattern);
   if (commentEnd !== null) return { visible: precedingText, startTags: [], cursor: commentEnd, done: false };
-  const fragment = fragmentAt(html, tagStart, tagPattern);
+  const fragment = fragmentAt(html, tagStart, patterns.tagPattern);
   return {
     visible: precedingText + fragment.visible,
     startTags: fragment.startTags,
@@ -63,12 +63,13 @@ const scanStepAt = (html, cursor, tagStart, tagPattern, commentPattern) => {
 export const scanHtmlForHealth = (html) => {
   const tagPattern = new RegExp(TAG_PATTERN_SOURCE, 'gy');
   const commentPattern = new RegExp(COMMENT_PATTERN_SOURCE, 'y');
+  const patterns = { tagPattern, commentPattern };
   const startTags = [];
   let visibleHtml = '';
   let cursor = 0;
   while (cursor < html.length) {
     const tagStart = html.indexOf('<', cursor);
-    const step = scanStepAt(html, cursor, tagStart, tagPattern, commentPattern);
+    const step = scanStepAt(html, cursor, tagStart, patterns);
     visibleHtml += step.visible;
     startTags.push(...step.startTags);
     cursor = step.cursor;
