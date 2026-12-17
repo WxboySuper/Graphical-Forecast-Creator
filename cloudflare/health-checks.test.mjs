@@ -93,6 +93,18 @@ test('markup-like strings in raw-text elements are ignored by mount and bundle s
   assert.deepEqual(fetched, ['/', '/assets/app.js']);
 });
 
+test('legacy raw-text elements cannot satisfy the mount or bundle checks', async () => {
+  const request = new Request('https://service.example/api/app-health');
+  for (const element of ['noscript', 'iframe', 'xmp', 'noembed', 'noframes']) {
+    const html = `<title>Graphical Forecast Creator</title><${element}><div id="root"></div>`
+      + '<script src="/assets/fake.js"></script></' + element + '>';
+    assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null)), ['app.root_mount', 'app.bundle_missing']);
+  }
+  const plaintext = '<title>Graphical Forecast Creator</title><plaintext><div id="root"></div>'
+    + '<script src="/assets/fake.js"></script>';
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(plaintext, null)), ['app.root_mount', 'app.bundle_missing']);
+});
+
 test('a broken module-preload bundle fails health even when the entry script loads', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script type="module" src="/assets/index.js"></script>'
@@ -283,6 +295,17 @@ test('a non-HTML health response body is cancelled', async () => {
   const env = { ASSETS: { fetch: () => new Response(body, { status: 503, headers: { 'content-type': 'text/plain' } }) } };
   const failing = await inspectAppAssets(new Request('https://service.example/api/app-health'), env);
   assert.deepEqual(failing, ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+});
+
+test('an unavailable bundle response body is cancelled', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1)); }, cancel() { cancelled = true; } });
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>';
+  const env = { ASSETS: { fetch: (request) => new URL(request.url).pathname === '/'
+    ? Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }))
+    : Promise.resolve(new Response(body, { status: 404 })) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_unavailable']);
   assert.equal(cancelled, true);
 });
 

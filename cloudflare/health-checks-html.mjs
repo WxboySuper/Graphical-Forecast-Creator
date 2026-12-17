@@ -1,7 +1,7 @@
 const TAG_PATTERN_SOURCE = '<\\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:-->|$))';
 const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
-const RAW_TEXT_TAG = /^<(script|style|textarea|title)\b/i;
+const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
 
 const rawTextEnd = (html, name, from) => {
   const closingTag = new RegExp(`</${name}\\s*>`, 'ig');
@@ -22,6 +22,7 @@ const tagAt = (html, start, tagPattern) => {
 
 const rawTextAfter = (html, tag, from) => {
   const name = RAW_TEXT_TAG.exec(tag)?.[1]?.toLowerCase() ?? '';
+  if (name === 'plaintext') return { titleText: '', cursor: html.length, unclosed: true };
   const closingTag = name ? rawTextEnd(html, name, from) : null;
   return {
     titleText: name === 'title' && closingTag ? html.slice(from, closingTag.index) : '',
