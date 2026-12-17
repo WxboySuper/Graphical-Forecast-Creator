@@ -28,9 +28,11 @@ export const getAvailableYears = (
   const years = new Set<number>();
   ledger.forEach((entry) => {
     const year = Number(entry.date.slice(0, 4));
-    if (/^\d{4}-\d{2}-\d{2}$/.test(entry.date) && Number.isInteger(year)) years.add(year);
+    const retained = isWithinHistoryRetention(entry.savedAt);
+    if (retained && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && Number.isInteger(year)) years.add(year);
   });
   gradeCards.forEach((card) => {
+    if (card.grade === null || !card.letter) return;
     const date = getCardDate(card);
     if (date) years.add(Number(date.slice(0, 4)));
   });

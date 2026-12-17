@@ -89,7 +89,7 @@ const centerOf = (points: LedgerPoint[]): LonLat | null => points.length
 
 const bestProduct = (card: GradeCard): { hazard: HazardKey; score: number } | null => {
   const candidates = HAZARDS.flatMap((hazard) => {
-    const score = card.productGrades[hazard];
+    const score = card.productGrades?.[hazard];
     return typeof score === 'number' && Number.isFinite(score) ? [{ hazard, score }] : [];
   });
   return candidates.sort((a, b) => b.score - a.score || HAZARDS.indexOf(a.hazard) - HAZARDS.indexOf(b.hazard))[0] ?? null;
