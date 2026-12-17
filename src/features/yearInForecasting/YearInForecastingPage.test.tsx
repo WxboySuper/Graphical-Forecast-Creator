@@ -1,4 +1,4 @@
-/** Signed-out and dev-only Review boundaries for the Year in Forecasting page. */
+/** Signed-out, auth-gate, and dev-only Review boundaries for the Year in Forecasting page. */
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
@@ -24,6 +24,13 @@ jest.mock('./YearExperienceView', () => ({
 
 const mockUseAuth = useAuth as jest.Mock;
 
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <YearInForecastingPage />
+    </MemoryRouter>,
+  );
+
 describe('YearInForecastingPage', () => {
   afterEach(() => {
     mockUseAuth.mockReset();
@@ -32,12 +39,7 @@ describe('YearInForecastingPage', () => {
 
   test('shows the friendly sign-in prompt for a signed-out visitor', () => {
     mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
-
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
+    renderPage();
 
     expect(screen.getByTestId('yif-gate')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Sign in to see your forecast year' })).toBeInTheDocument();
@@ -45,44 +47,31 @@ describe('YearInForecastingPage', () => {
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
   });
 
-  test('shows a retryable auth error gate instead of sending the visitor to sign in again', () => {
-    mockUseAuth.mockReturnValue({ status: 'error', user: null });
+  test.each([
+    {
+      status: 'error',
+      heading: 'We could not check your account',
+      control: { role: 'button', name: 'Try again', href: null },
+    },
+    {
+      status: 'disabled',
+      heading: 'Sign-in is not available in this build',
+      control: { role: 'link', name: 'Open forecast', href: '/forecast' },
+    },
+  ])('shows the $status auth gate with a recovery path', ({ status, heading, control }) => {
+    mockUseAuth.mockReturnValue({ status, user: null });
+    renderPage();
 
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('heading', { name: 'We could not check your account' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
-  });
-
-  test('explains that sign-in is unavailable when hosted auth is disabled', () => {
-    mockUseAuth.mockReturnValue({ status: 'disabled', user: null });
-
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('heading', { name: 'Sign-in is not available in this build' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open forecast' })).toHaveAttribute('href', '/forecast');
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    const action = screen.getByRole(control.role, { name: control.name });
+    if (control.href) expect(action).toHaveAttribute('href', control.href);
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
   });
 
   test('shows a loading gate instead of the recap while auth resolves', () => {
     mockUseAuth.mockReturnValue({ status: 'loading', user: null });
-
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
+    renderPage();
 
     expect(screen.getByRole('heading', { name: 'Putting your recap together' })).toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
@@ -90,12 +79,7 @@ describe('YearInForecastingPage', () => {
 
   test('opens the recap for a signed-in user', () => {
     mockUseAuth.mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
-
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
+    renderPage();
 
     expect(screen.getByTestId('yif-view')).toBeInTheDocument();
     expect(screen.queryByTestId('yif-gate')).not.toBeInTheDocument();
@@ -105,21 +89,13 @@ describe('YearInForecastingPage', () => {
     mockUseAuth.mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
     globalThis.__GFC_DEV_MODE__ = true;
 
-    const first = render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
+    const first = renderPage();
     expect(screen.getByTestId('yif-view')).toHaveAttribute('data-show-review', 'true');
     expect(screen.getByTestId('yif-view')).toHaveAttribute('data-review-open', 'false');
     first.unmount();
 
     globalThis.__GFC_DEV_MODE__ = false;
-    render(
-      <MemoryRouter>
-        <YearInForecastingPage />
-      </MemoryRouter>,
-    );
+    renderPage();
     expect(screen.getByTestId('yif-view')).toHaveAttribute('data-show-review', 'false');
   });
 });
