@@ -249,6 +249,15 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   } catch { return null; }
 };
 
+const scriptSourceOf = (tag) => attributeValue(tag, 'src').trim();
+
+const preloadSourceOf = (tag) => {
+  const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
+  const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
+  if (!rel.includes('modulepreload') && !isScriptPreload) return '';
+  return attributeValue(tag, 'href').trim();
+};
+
 /**
  * Removes HTML comments repeatedly until no comment opener remains.
  *
@@ -278,7 +287,9 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const addBundle = (source) => {
-    const bundleUrl = bundleUrlFor(source.trim(), rootUrl, assetPrefix);
+    const trimmedSource = source.trim();
+    if (!trimmedSource) return;
+    const bundleUrl = bundleUrlFor(trimmedSource, rootUrl, assetPrefix);
     if (!bundleUrl) return;
     if (seen.has(bundleUrl.href)) return;
     seen.add(bundleUrl.href);
@@ -286,18 +297,8 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
   };
   for (const match of visibleHtml.matchAll(new RegExp(START_TAG_PATTERN.source, 'gi'))) {
     const tag = match[0];
-    if (/^<script\b/i.test(tag)) {
-      const src = attributeValue(tag, 'src');
-      if (src.trim()) addBundle(src);
-      continue;
-    }
-    if (!/^<link\b/i.test(tag)) continue;
-    const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-    const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
-    if (!rel.includes('modulepreload') && !isScriptPreload) continue;
-    const href = attributeValue(tag, 'href').trim();
-    if (!href) continue;
-    addBundle(href);
+    if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(tag));
+    else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(tag));
   }
   return bundles;
 };

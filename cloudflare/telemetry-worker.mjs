@@ -27,6 +27,17 @@ function serviceError(request, url, env) {
  */
 const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
 
+const routeHealth = async (request, env, url) => {
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname !== '/health') return null;
+  const isHead = request.method === 'HEAD';
+  if (request.method !== 'GET' && !isHead) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+  const healthUrl = new URL(url);
+  healthUrl.pathname = pathname;
+  const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
+  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
+};
+
 /**
  * Routes one telemetry request to its health, admin, or public handler.
  *
@@ -37,15 +48,8 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
  * @returns {Promise<Response>} The handler response.
  */
 async function routeTelemetry(request, env, url, now) {
-  const pathname = url.pathname.replace(/\/+$/, '') || '/';
-  if (pathname === '/health') {
-    const isHead = request.method === 'HEAD';
-    if (request.method !== 'GET' && !isHead) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
-    const healthUrl = new URL(url);
-    healthUrl.pathname = pathname;
-    const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
-    return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
-  }
+  const health = await routeHealth(request, env, url);
+  if (health) return health;
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
   return handlePublic(request, url, env, now);

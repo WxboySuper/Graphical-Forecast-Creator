@@ -43,26 +43,30 @@ const validateEnvironment = (env) => {
   return { appOrigin };
 };
 
+const healthResponse = async (request, url, env) => {
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname !== '/health') return null;
+  const isHead = request.method === 'HEAD';
+  if (request.method !== 'GET' && !isHead) {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+  }
+  const normalizedUrl = new URL(url);
+  normalizedUrl.pathname = pathname;
+  const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
+  const response = await edgeCachedHealth(normalizedRequest, async () => {
+    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false });
+    return healthJson(failing.length === 0, failing);
+  }, 'marketing-assets');
+  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
+};
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     // Health runs before environment validation so a missing binding reports the structured contract.
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
-    const pathname = url.pathname.replace(/\/+$/, '') || '/';
-    if (pathname === '/health') {
-      const isHead = request.method === 'HEAD';
-      if (request.method !== 'GET' && !isHead) {
-        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
-      }
-      const normalizedUrl = new URL(url);
-      normalizedUrl.pathname = pathname;
-      const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
-      const response = await edgeCachedHealth(normalizedRequest, async () => {
-        const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false });
-        return healthJson(failing.length === 0, failing);
-      }, 'marketing-assets');
-      return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
-    }
+    const health = await healthResponse(request, url, env);
+    if (health) return health;
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
