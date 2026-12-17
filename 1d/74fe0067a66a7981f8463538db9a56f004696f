@@ -1,0 +1,24 @@
+cloudflare/telemetry-worker.mjs
+  s_d62392755be204::t_4d6fc88e113d28 30-40,51-52
+cloudflare/health-checks.mjs
+  s_d62392755be204::t_40db027535cf79 290-292
+  s_d62392755be204::t_af4f01d9e24366 252-260,300-301
+cloudflare/marketing-worker.mjs
+  s_d62392755be204::t_80e2ca041b0fa1 46-62,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d74fe0067a66a7981f8463538db9a56f004696f",
+  "prompts": {},
+  "sessions": {
+    "s_d62392755be204": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28598-f44d-7d63-aebb-a12e63cb7434",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
