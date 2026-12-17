@@ -55,10 +55,11 @@ Transfer budgets use Brotli quality 11 per JS file. The total ceiling uses raw b
 | `/cloud` | 501.6 KiB Brotli | 555 KiB | 10.6% |
 | `/custom-products` | 498.0 KiB Brotli | 550 KiB | 10.4% |
 | `/admin` | 492.5 KiB Brotli | 545 KiB | 10.7% |
+| `/year-in-forecasting` | 523.2 KiB Brotli | 575 KiB | 9.9% |
 | `/tropical` and `/collaborate` | 490.1 KiB Brotli | 540 KiB | 10.2% |
 | Auto-categorical fallback, incremental | 75.7 KiB Brotli | 84 KiB | 11.0% |
 | Auto-categorical worker, background | 19.4 KiB Brotli | 21.5 KiB | 10.7% |
-| All emitted JS, raw | 3,627.3 KiB | 4,000 KiB | 10.3% |
+| All emitted JS, raw | 3,804.1 KiB | 4,000 KiB | 5.2% |
 
 Assume slow 4G at 1.6 Mbps. The 870 KiB forecast-workspace limit takes about 4.45 seconds to transfer (`870 * 1,024 * 8 / 1,600,000`). That is the JS transfer budget only. It leaves out connection setup, HTML, CSS, and JavaScript parsing. A bare `/` at its 540 KiB limit takes about 2.76 seconds on the same link.
 

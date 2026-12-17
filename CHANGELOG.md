@@ -58,6 +58,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
 - **Winter workspace (beta):** Winter forecasting opens on beta with a map-first sidebar layout. Name your own period or event time windows, add snow or ice layers with custom categories and thresholds, draw and edit areas with undo/redo, add linked storm timeline entries, write the inline discussion, and export JSON or PNG/SVG map images with a legend and an unofficial forecast notice. Autosaves on this device. Cloud save remains a local preview in this stage.
 - **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
 
