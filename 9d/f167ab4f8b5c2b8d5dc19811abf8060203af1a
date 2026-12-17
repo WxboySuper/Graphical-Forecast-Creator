@@ -1,0 +1,19 @@
+cloudflare/telemetry-worker.mjs
+  s_d62392755be204::t_a7f44e27d2303b 30-34,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9df167ab4f8b5c2b8d5dc19811abf8060203af1a",
+  "prompts": {},
+  "sessions": {
+    "s_d62392755be204": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28598-f44d-7d63-aebb-a12e63cb7434",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
