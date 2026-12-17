@@ -30,6 +30,20 @@ const rawTextAfter = (html, tag, from) => {
   };
 };
 
+const fragmentAt = (html, tagStart) => {
+  const tagMatch = tagAt(html, tagStart);
+  if (!tagMatch) return { visible: '<', startTags: [], cursor: tagStart + 1, unclosed: false };
+  const tag = tagMatch[0];
+  const name = START_TAG_NAME.exec(tag)?.[1]?.toLowerCase();
+  const rawText = rawTextAfter(html, tag, TAG_PATTERN.lastIndex);
+  return {
+    visible: tag + (rawText?.titleText ?? ''),
+    startTags: name ? [tag] : [],
+    cursor: rawText?.cursor ?? TAG_PATTERN.lastIndex,
+    unclosed: rawText?.unclosed ?? false,
+  };
+};
+
 /** Scans visible HTML while ignoring comments and markup-like text in raw-text elements. */
 export const scanHtmlForHealth = (html) => {
   const startTags = [];
@@ -47,22 +61,11 @@ export const scanHtmlForHealth = (html) => {
       cursor = commentEnd;
       continue;
     }
-    const tagMatch = tagAt(html, tagStart);
-    if (!tagMatch) {
-      visibleHtml += '<';
-      cursor = tagStart + 1;
-      continue;
-    }
-    const tag = tagMatch[0];
-    const name = START_TAG_NAME.exec(tag)?.[1]?.toLowerCase();
-    visibleHtml += tag;
-    if (name) startTags.push(tag);
-    cursor = TAG_PATTERN.lastIndex;
-    const rawText = rawTextAfter(html, tag, cursor);
-    if (!rawText) continue;
-    visibleHtml += rawText.titleText;
-    cursor = rawText.cursor;
-    if (rawText.unclosed) break;
+    const fragment = fragmentAt(html, tagStart);
+    visibleHtml += fragment.visible;
+    startTags.push(...fragment.startTags);
+    cursor = fragment.cursor;
+    if (fragment.unclosed) break;
   }
   return { visibleHtml, startTags };
 };
