@@ -1,8 +1,8 @@
 import type { GradeCard } from '../../../types/forecastGrade';
-import type { ForecastLedgerEntry } from '../../../utils/forecastLedger';
+import type { ForecastLedgerEntry, LedgerDay } from '../../../utils/forecastLedger';
 import { buildYearData, CONVECTIVE_SEASON_MONTHS } from './buildYearData';
 
-const entry = (date: string, hazards: ForecastLedgerEntry['days'][number]['hazards'] = {}): ForecastLedgerEntry => ({
+const entry = (date: string, hazards: LedgerDay['hazards'] = {}): ForecastLedgerEntry => ({
   date,
   workspaceId: 'severe',
   savedAt: `${date}T18:00:00.000Z`,
