@@ -10,6 +10,7 @@ import type { FocusStop } from './derive';
 import { MONTH_SHORT } from './format';
 import {
   buildViewport,
+  cameraHasSettled,
   clampValue,
   easeCamera,
   notifyJourney,
@@ -164,8 +165,14 @@ export const MapWorld: React.FC<MapWorldProps> = ({
     let frameId = 0;
     let previousTime = performance.now();
 
+    /** Schedules one frame unless one is already queued. */
+    const schedule = () => {
+      if (frameId === 0) frameId = requestAnimationFrame(tick);
+    };
+
     /** One animation frame: resolve the camera, paint it, and update the trail DOM. */
     const tick = (now: number) => {
+      frameId = 0;
       const scene = sceneRef.current;
       const clock = clockRef.current;
       const dt = clampValue({ value: now - previousTime, min: 0, max: 80 });
@@ -178,13 +185,15 @@ export const MapWorld: React.FC<MapWorldProps> = ({
         frame: scene.frame,
       };
       const resolved = resolveMapFrame({ scene: sceneInput, view, clock, points: pointsOf({ stops: scene.stops }), now });
-      const camera = easeCamera({
+      const eased = easeCamera({
         current: cameraRef.current,
         target: resolved.target,
         dtSeconds: dt / 1000,
         tau: resolved.tau,
         instant: scene.reducedMotion,
       });
+      const settled = cameraHasSettled({ camera: eased, target: resolved.target });
+      const camera = settled ? { ...resolved.target } : eased;
       cameraRef.current = camera;
       paintCamera({
         camera,
@@ -205,13 +214,25 @@ export const MapWorld: React.FC<MapWorldProps> = ({
         scale: view.fitScale * camera.zoom,
       });
       notifyJourney({ resolved, clock, onMonth: scene.onJourneyMonth, onDone: scene.onJourneyDone });
-      frameId = requestAnimationFrame(tick);
+      const journeyStillRunning = resolved.journeyPlaying && !resolved.done;
+      if (journeyStillRunning || !settled) schedule();
     };
 
-    cameraRef.current = null;
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [viewport.width, viewport.height]);
+    schedule();
+    return () => {
+      if (frameId !== 0) cancelAnimationFrame(frameId);
+    };
+  }, [
+    viewport.width,
+    viewport.height,
+    mode,
+    stops,
+    reducedMotion,
+    active,
+    journeyKey,
+    highlightMonths,
+    frame,
+  ]);
 
   const style = {
     '--yif-map-stop-count': Math.max(1, stops.length),

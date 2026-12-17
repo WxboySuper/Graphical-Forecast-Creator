@@ -29,6 +29,7 @@ export interface SceneStageProps {
   reducedMotion: boolean;
   map: BaseMapPaths | null;
   fontsReady: boolean;
+  mapFailed: boolean;
   journeyStep: number;
   journeyDone: boolean;
   onReplayJourney: () => void;
@@ -61,7 +62,15 @@ const pickScene = ({
   }
   if (sceneId === 'split') return <SplitScene {...sceneProps} map={props.map} />;
   if (sceneId === 'hazards') return <HazardScene {...sceneProps} />;
-  return <CardScene {...sceneProps} map={props.map} fontsReady={props.fontsReady} onReplay={props.onReplayAll} />;
+  return (
+    <CardScene
+      {...sceneProps}
+      map={props.map}
+      fontsReady={props.fontsReady}
+      mapFailed={props.mapFailed}
+      onReplay={props.onReplayAll}
+    />
+  );
 };
 
 /** Keyed scene section wrapper around the picked scene view. */

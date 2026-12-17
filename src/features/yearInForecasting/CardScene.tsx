@@ -20,6 +20,8 @@ export interface CardSceneProps extends SceneProps {
   map: BaseMapPaths | null;
   /** Flips once the GFC fonts finish loading so the canvas redraws with them. */
   fontsReady: boolean;
+  /** True when map boundaries failed to load; export then proceeds without map tiles. */
+  mapFailed: boolean;
   onReplay: () => void;
 }
 
@@ -32,6 +34,7 @@ export const CardScene: React.FC<CardSceneProps> = ({
   copy,
   map,
   fontsReady,
+  mapFailed,
   onReplay,
 }) => {
   const [format, setFormat] = useState<CardFormat>('story');
@@ -39,6 +42,15 @@ export const CardScene: React.FC<CardSceneProps> = ({
   const [lastExport, setLastExport] = useState<CardFormat | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const model = useMemo(() => buildShareCardModel(data, derived), [data, derived]);
+  const assetsSettled = fontsReady && (map !== null || mapFailed);
+  const waitingMessage = !fontsReady
+    ? 'Waiting for fonts before export.'
+    : map === null && !mapFailed
+      ? 'Waiting for map boundaries before export.'
+      : null;
+  const mapFallbackMessage = mapFailed && map === null
+    ? 'Map boundaries did not load, so the saved card will leave out the map tiles.'
+    : null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -48,6 +60,7 @@ export const CardScene: React.FC<CardSceneProps> = ({
 
   /** Renders the chosen card size to a PNG blob and triggers a browser download. */
   const handleDownload = async (target: CardFormat) => {
+    if (!assetsSettled) return;
     setExportState('working');
     try {
       const blob = await exportShareCardPng(model, target, map);
@@ -117,7 +130,7 @@ export const CardScene: React.FC<CardSceneProps> = ({
             onClick={() => {
               handleDownload(format);
             }}
-            disabled={exportState === 'working'}
+            disabled={exportState === 'working' || !assetsSettled}
           >
             <Download size={18} aria-hidden="true" />
             {copy.card.download(format)}
@@ -134,7 +147,11 @@ export const CardScene: React.FC<CardSceneProps> = ({
               ? 'The PNG could not be created in this browser. Try the other size or reload.'
               : exportState === 'working'
                 ? 'Preparing PNG...'
-                : `Ready to export at ${size.width} × ${size.height}.`}
+                : waitingMessage
+                  ? waitingMessage
+                  : mapFallbackMessage
+                    ? `${mapFallbackMessage} Ready to export at ${size.width} × ${size.height}.`
+                    : `Ready to export at ${size.width} × ${size.height}.`}
         </p>
         <p className="yif-footnote">{copy.card.footnote}</p>
       </div>

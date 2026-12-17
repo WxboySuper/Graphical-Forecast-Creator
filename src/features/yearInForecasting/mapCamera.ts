@@ -141,12 +141,21 @@ export const coverFrameTarget = ({
   return { x: point.x, y: point.y, zoom: (base.zoom ?? 1.06) * mobileLift };
 };
 
-/** Slow ambient drift applied to the cover camera. */
-const coverDriftTarget = ({ target, now }: { target: MapCamera; now: number }): MapCamera => ({
-  x: target.x + Math.sin(now / 7200) * 4.5,
-  y: target.y + Math.cos(now / 9600) * 2.6,
-  zoom: target.zoom * (1 + Math.sin(now / 8600) * 0.012),
-});
+/** True once the eased camera is close enough to its target that repainting is wasted work. */
+export const cameraHasSettled = ({
+  camera,
+  target,
+}: {
+  camera: MapCamera;
+  target: MapCamera;
+}): boolean =>
+  Math.abs(camera.x - target.x) < 0.05 &&
+  Math.abs(camera.y - target.y) < 0.05 &&
+  Math.abs(camera.zoom - target.zoom) < 0.0005;
+
+/** Camera target for cover, ambient, and highlight scenes. */
+const ambientTargetFor = ({ scene, view }: { scene: MapSceneInput; view: MapViewport }): MapCamera =>
+  coverFrameTarget({ viewport: view, frame: scene.frame });
 
 /** Zoom level used while the camera follows the trail. */
 const followZoomFor = ({ narrow }: { narrow: boolean }): number => (narrow ? 2.75 : 2.15);
@@ -243,20 +252,12 @@ const isJourneyScene = ({ scene }: { scene: MapSceneInput }): boolean => {
   return scene.stops.length >= 2;
 };
 
-/** Camera target for cover, ambient, and highlight scenes. */
-const ambientTargetFor = ({ scene, view, now }: { scene: MapSceneInput; view: MapViewport; now: number }): MapCamera => {
-  const base = coverFrameTarget({ viewport: view, frame: scene.frame });
-  if (scene.mode !== 'cover') return base;
-  if (scene.reducedMotion) return base;
-  return coverDriftTarget({ target: base, now });
-};
-
 /** Resolves the camera target and journey state for the current animation frame. */
 export const resolveMapFrame = ({ scene, view, clock, points, now }: ResolveFrameOptions): ResolvedFrame => {
   if (isJourneyScene({ scene })) {
     return resolveJourneyFrame({ clock, scene, view, points, now });
   }
-  const target = ambientTargetFor({ scene, view, now });
+  const target = ambientTargetFor({ scene, view });
   return { target, progress: scene.stops.length, journeyPlaying: false, tau: 0.85, activeMonth: null, done: false };
 };
 
