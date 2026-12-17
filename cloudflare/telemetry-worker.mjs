@@ -27,6 +27,11 @@ function serviceError(request, url, env) {
  */
 const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB, 'telemetry', 'DELETE FROM telemetry_dedupe WHERE 0');
 
+const bodylessHealthResponse = (response) => {
+  void response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, headers: response.headers });
+};
+
 const routeHealth = async (request, url, env) => {
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   if (pathname !== '/health') return null;
@@ -35,9 +40,7 @@ const routeHealth = async (request, url, env) => {
   const healthUrl = new URL(url);
   healthUrl.pathname = pathname;
   const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
-  if (!isHead) return response;
-  void response.body?.cancel().catch(() => {});
-  return new Response(null, { status: response.status, headers: response.headers });
+  return isHead ? bodylessHealthResponse(response) : response;
 };
 
 /**
