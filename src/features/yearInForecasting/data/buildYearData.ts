@@ -1,0 +1,190 @@
+import type { GradeCard } from '../../../types/forecastGrade';
+import type { ForecastLedgerEntry, LedgerPoint } from '../../../utils/forecastLedger';
+import { getLocalCalendarDate } from '../../../utils/localDate';
+
+export type HazardKey = 'hail' | 'wind' | 'tornado';
+
+export interface LonLat {
+  lat: number;
+  lon: number;
+}
+
+export interface MonthlyFocus {
+  /** Zero-based month index, where 0 is January. */
+  month: number;
+  forecasts: number;
+  /** Mean of the recorded coarse hazard centres, or null when none were recorded. */
+  focusCentre: LonLat | null;
+}
+
+export interface BestGradedDay {
+  /** Zero-based month index. */
+  month: number;
+  day: number;
+  grade: string;
+  hazard: HazardKey;
+}
+
+export interface YearInForecastingData {
+  year: number;
+  forecastCount: number;
+  forecastDays: number;
+  longestStreakDays: number;
+  /** Percent of recorded severe hazard-day work by hazard. Null when none exists. */
+  hazardMix: Record<HazardKey, number> | null;
+  gradedForecasts: number;
+  bestGradedDay: BestGradedDay | null;
+  months: MonthlyFocus[];
+}
+
+/**
+ * April through July covers the April through June tornado peak and hail/wind season into July.
+ * GFC history also only became reliable in April.
+ */
+export const CONVECTIVE_SEASON_MONTHS = [3, 4, 5, 6] as const;
+
+const HAZARDS: readonly HazardKey[] = ['hail', 'wind', 'tornado'];
+type DatedEntry = { entry: ForecastLedgerEntry; parts: { year: number; month: number; day: number } };
+
+const localDateParts = (value: string): { year: number; month: number; day: number } | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? { year, month: month - 1, day }
+    : null;
+};
+
+const localCardDate = (card: GradeCard): string | null => {
+  if (card.reportDate && localDateParts(card.reportDate)) return card.reportDate;
+  const timestamp = Date.parse(card.createdAt);
+  return Number.isFinite(timestamp) ? getLocalCalendarDate(new Date(timestamp)) : null;
+};
+
+const wholePercentages = (counts: Record<HazardKey, number>, total: number): Record<HazardKey, number> => {
+  const shares = HAZARDS.map((hazard) => {
+    const exact = (counts[hazard] / total) * 100;
+    return { hazard, value: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  let remaining = 100 - shares.reduce((sum, share) => sum + share.value, 0);
+  shares.slice().sort((a, b) => b.remainder - a.remainder || HAZARDS.indexOf(a.hazard) - HAZARDS.indexOf(b.hazard))
+    .slice(0, remaining)
+    .forEach(({ hazard }) => {
+      const share = shares.find((item) => item.hazard === hazard);
+      if (share) share.value += 1;
+      remaining -= 1;
+    });
+  return Object.fromEntries(shares.map(({ hazard, value }) => [hazard, value])) as Record<HazardKey, number>;
+};
+
+const centerOf = (points: LedgerPoint[]): LonLat | null => points.length
+  ? {
+    lon: points.reduce((sum, point) => sum + point[0], 0) / points.length,
+    lat: points.reduce((sum, point) => sum + point[1], 0) / points.length,
+  }
+  : null;
+
+const bestProduct = (card: GradeCard): { hazard: HazardKey; score: number } | null => {
+  const candidates = HAZARDS.flatMap((hazard) => {
+    const score = card.productGrades?.[hazard];
+    return typeof score === 'number' && Number.isFinite(score) ? [{ hazard, score }] : [];
+  });
+  return candidates.sort((a, b) => b.score - a.score || HAZARDS.indexOf(a.hazard) - HAZARDS.indexOf(b.hazard))[0] ?? null;
+};
+
+const entriesForYear = (ledger: ForecastLedgerEntry[], year: number): DatedEntry[] => ledger.flatMap((entry) => {
+  const parts = localDateParts(entry.date);
+  return parts?.year === year ? [{ entry, parts }] : [];
+});
+
+const longestStreak = (entries: DatedEntry[]): number => {
+  const dates = Array.from(new Set(entries.map(({ entry }) => entry.date))).sort();
+  let currentStreak = 0;
+  let maximum = 0;
+  let previous: number | null = null;
+  dates.forEach((date) => {
+    const current = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+    currentStreak = previous !== null && current - previous === 86_400_000 ? currentStreak + 1 : 1;
+    maximum = Math.max(maximum, currentStreak);
+    previous = current;
+  });
+  return maximum;
+};
+
+const hazardSummary = (entries: DatedEntry[]): { forecastDays: number; hazardMix: Record<HazardKey, number> | null } => {
+  const counts: Record<HazardKey, number> = { hail: 0, wind: 0, tornado: 0 };
+  let forecastDays = 0;
+  entries.forEach(({ entry }) => {
+    const days = Object.values(entry.days);
+    forecastDays += days.length;
+    days.forEach((day) => HAZARDS.forEach((hazard) => {
+      if (Object.prototype.hasOwnProperty.call(day?.hazards ?? {}, hazard)) counts[hazard] += 1;
+    }));
+  });
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  return { forecastDays, hazardMix: total ? wholePercentages(counts, total) : null };
+};
+
+const focusCentre = (entries: DatedEntry[]): LonLat | null => {
+  const points = entries.flatMap(({ entry }) => Object.values(entry.days).flatMap((day) =>
+    HAZARDS.flatMap((hazard) => {
+      const point = day?.hazards?.[hazard];
+      return point ? [point] : [];
+    }),
+  ));
+  return centerOf(points);
+};
+
+const buildMonths = (entries: DatedEntry[]): MonthlyFocus[] => Array.from({ length: 12 }, (_, month) => {
+  const monthEntries = entries.filter(({ parts }) => parts.month === month);
+  return {
+    month,
+    forecasts: monthEntries.length,
+    focusCentre: focusCentre(monthEntries),
+  };
+});
+
+const gradedCardsForYear = (cards: GradeCard[], year: number) => cards.flatMap((card) => {
+  const date = localCardDate(card);
+  const parts = date ? localDateParts(date) : null;
+  return parts?.year === year && card.grade !== null && card.letter
+    ? [{ card, date: date as string, parts, product: bestProduct(card) }]
+    : [];
+});
+
+const bestGradedDay = (cards: GradeCard[], year: number): BestGradedDay | null => {
+  const best = gradedCardsForYear(cards, year)
+    .filter((item): item is typeof item & { product: NonNullable<typeof item.product> } => item.product !== null)
+    .sort((a, b) => (b.card.grade as number) - (a.card.grade as number) || a.date.localeCompare(b.date))[0];
+  return best ? {
+    month: best.parts.month,
+    day: best.parts.day,
+    grade: best.card.letter as string,
+    hazard: best.product.hazard,
+  } : null;
+};
+
+/** Builds a report from retained local ledger entries and grade cards for one calendar year. */
+export const buildYearData = (
+  ledger: ForecastLedgerEntry[],
+  gradeCards: GradeCard[],
+  year: number,
+): YearInForecastingData => {
+  const entries = entriesForYear(ledger, year);
+  const { forecastDays, hazardMix } = hazardSummary(entries);
+  const gradedForecasts = gradedCardsForYear(gradeCards, year).length;
+
+  return {
+    year,
+    forecastCount: entries.length,
+    forecastDays,
+    longestStreakDays: longestStreak(entries),
+    hazardMix,
+    gradedForecasts,
+    bestGradedDay: bestGradedDay(gradeCards, year),
+    months: buildMonths(entries),
+  };
+};
