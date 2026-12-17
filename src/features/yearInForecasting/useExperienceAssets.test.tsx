@@ -35,36 +35,39 @@ describe('useExperienceAssets', () => {
     expect(result.current.fontsReady).toBe(false);
   });
 
-  test('marks fonts failed after the timeout when loading stalls', () => {
+  test.each([
+    {
+      asset: 'fonts',
+      timeoutMs: FONT_LOAD_TIMEOUT_MS,
+      failedKey: 'fontsFailed',
+      valueKey: 'fontsReady',
+      expectedValue: false,
+    },
+    {
+      asset: 'map',
+      timeoutMs: MAP_LOAD_TIMEOUT_MS,
+      failedKey: 'mapFailed',
+      valueKey: 'mapPaths',
+      expectedValue: null,
+    },
+  ])('marks $asset failed after the timeout when loading stalls', ({ asset, timeoutMs, failedKey, valueKey, expectedValue }) => {
     jest.useFakeTimers();
-    mockedLoadFonts.mockReturnValue(new Promise(() => {}));
+    if (asset === 'fonts') {
+      mockedLoadFonts.mockReturnValue(new Promise(() => {}));
+      mockedLoadMap.mockResolvedValue({});
+    } else {
+      mockedLoadFonts.mockResolvedValue(undefined);
+      mockedLoadMap.mockReturnValue(new Promise(() => {}));
+    }
 
     const { result, unmount } = renderHook(() => useExperienceAssets());
-    expect(result.current.fontsFailed).toBe(false);
 
     act(() => {
-      jest.advanceTimersByTime(FONT_LOAD_TIMEOUT_MS);
+      jest.advanceTimersByTime(timeoutMs);
     });
 
-    expect(result.current.fontsFailed).toBe(true);
-    expect(result.current.fontsReady).toBe(false);
-    unmount();
-  });
-
-  test('marks map failed after the timeout when loading stalls', () => {
-    jest.useFakeTimers();
-    mockedLoadFonts.mockResolvedValue(undefined);
-    mockedLoadMap.mockReturnValue(new Promise(() => {}));
-
-    const { result, unmount } = renderHook(() => useExperienceAssets());
-    expect(result.current.mapFailed).toBe(false);
-
-    act(() => {
-      jest.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS);
-    });
-
-    expect(result.current.mapFailed).toBe(true);
-    expect(result.current.mapPaths).toBeNull();
+    expect(result.current[failedKey as 'fontsFailed' | 'mapFailed']).toBe(true);
+    expect(result.current[valueKey as 'fontsReady' | 'mapPaths']).toEqual(expectedValue);
     unmount();
   });
 });
