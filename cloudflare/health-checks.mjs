@@ -148,6 +148,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 
 /** Maximum root HTML body accepted for health inspection, in bytes. */
 const MAX_ROOT_HTML_BYTES = 500_000;
+const MAX_BUNDLE_PROBES = 32;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
 
 /**
@@ -269,17 +270,22 @@ const preloadSourceOf = (attributes) => {
  * @param {Array<{tag: string, attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
- * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
+ * @returns {{bundles: URL[], exceedsLimit: boolean}} The distinct first-party bundle URLs and whether the probe cap was exceeded.
  */
 const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
+  let exceedsLimit = false;
   const addBundle = (source) => {
     const trimmedSource = source.trim();
     if (!trimmedSource) return;
     const bundleUrl = bundleUrlFor(trimmedSource, rootUrl, assetPrefix);
     if (!bundleUrl) return;
     if (seen.has(bundleUrl.href)) return;
+    if (bundles.length === MAX_BUNDLE_PROBES) {
+      exceedsLimit = true;
+      return;
+    }
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
@@ -287,8 +293,10 @@ const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
     if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(attributes));
     else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(attributes));
   }
-  return bundles;
+  return { bundles, exceedsLimit };
 };
+
+const isJavaScriptContentType = (contentType) => ['javascript', 'ecmascript'].some((type) => contentType.includes(type));
 
 /**
  * Confirms a referenced JavaScript asset loads with a JavaScript content type when one is served.
@@ -300,15 +308,9 @@ const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
 const bundleIsAvailable = async (assets, scriptUrl) => {
   try {
     const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
-    if (!response.ok) {
-      await response.body?.cancel();
-      return false;
-    }
     const contentType = response.headers.get('content-type')?.toLowerCase();
-    if (contentType?.includes('javascript')) return true;
-    if (contentType?.includes('ecmascript')) return true;
     await response.body?.cancel();
-    return false;
+    return response.ok && isJavaScriptContentType(contentType ?? '');
   } catch { return false; }
 };
 
@@ -378,7 +380,8 @@ export async function inspectAppAssets(request, env, options) {
     const { visibleHtml, startTags } = scanHtmlForHealth(html);
     const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag) }));
     const failing = appHtmlFailures(visibleHtml, parsedTags, { marker, requireRoot, rootId });
-    const bundles = findAppBundles(parsedTags, rootUrl, assetPrefix);
+    const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, assetPrefix);
+    if (exceedsLimit) return [...failing, 'app.bundle_limit'];
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;

@@ -74,6 +74,21 @@ test('every referenced first-party bundle must load, not only the first', async 
   await assertBundleHealth(html, '/assets/second.js');
 });
 
+test('the health probe caps unique bundle subrequests', async () => {
+  const scriptTags = Array.from({ length: 33 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
+  const fetched = [];
+  const html = `<title>Graphical Forecast Creator</title><div id="root"></div>${scriptTags}`;
+  const env = { ASSETS: { fetch: (request) => {
+    const { pathname } = new URL(request.url);
+    fetched.push(pathname);
+    return Promise.resolve(pathname === '/'
+      ? new Response(html, { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+  } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_limit']);
+  assert.deepEqual(fetched, ['/']);
+});
+
 test('markup-like strings in raw-text elements are ignored by mount and bundle scans', async () => {
   const html = '<title>Graphical Forecast Creator</title>'
     + '<script src="/assets/app.js"></script>'
@@ -307,6 +322,22 @@ test('an unavailable bundle response body is cancelled', async () => {
     : Promise.resolve(new Response(body, { status: 404 })) } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_unavailable']);
   assert.equal(cancelled, true);
+});
+
+test('a healthy bundle response body is cancelled after its headers are checked', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1)); }, cancel() { cancelled = true; } });
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>';
+  const env = { ASSETS: { fetch: (request) => new URL(request.url).pathname === '/'
+    ? Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }))
+    : Promise.resolve(new Response(body, { headers: { 'content-type': 'application/javascript' } })) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.equal(cancelled, true);
+});
+
+test('an HTML response with no body is unavailable', async () => {
+  const env = { ASSETS: { fetch: () => Promise.resolve(new Response(null, { headers: { 'content-type': 'text/html' } })) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
 });
 
 test('an oversized streamed HTML body is cancelled before the whole response is buffered', async () => {
