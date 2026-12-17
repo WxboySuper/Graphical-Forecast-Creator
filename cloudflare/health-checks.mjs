@@ -305,11 +305,10 @@ const bundleIsAvailable = async (assets, scriptUrl) => {
       return false;
     }
     const contentType = response.headers.get('content-type')?.toLowerCase();
-    if (!contentType || (!contentType.includes('javascript') && !contentType.includes('ecmascript'))) {
-      await response.body?.cancel();
-      return false;
-    }
-    return true;
+    if (contentType?.includes('javascript')) return true;
+    if (contentType?.includes('ecmascript')) return true;
+    await response.body?.cancel();
+    return false;
   } catch { return false; }
 };
 
