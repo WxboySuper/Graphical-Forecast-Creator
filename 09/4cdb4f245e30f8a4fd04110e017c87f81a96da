@@ -1,0 +1,22 @@
+cloudflare/site-worker.test.mjs
+  s_d62392755be204::t_e920a1744e3c80 104-123,126-133
+  s_d62392755be204::t_620bac44b24ac8 124-125
+cloudflare/site-worker.mjs
+  s_d62392755be204::t_e920a1744e3c80 65-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "094cdb4f245e30f8a4fd04110e017c87f81a96da",
+  "prompts": {},
+  "sessions": {
+    "s_d62392755be204": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28598-f44d-7d63-aebb-a12e63cb7434",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
