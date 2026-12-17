@@ -344,6 +344,8 @@ const bundlesAreAvailable = async (assets, bundles) => {
   return true;
 };
 
+const nonEmptyStringOr = (value, fallback) => typeof value === 'string' && value ? value : fallback;
+
 /**
  * Normalizes caller-provided shell expectations, falling back safely for missing or mistyped values.
  *
@@ -355,8 +357,8 @@ const normalizeShellOptions = (options) => {
   return {
     requireRoot: opts.requireRoot !== false,
     marker: typeof opts.marker === 'string' ? opts.marker : 'graphical forecast creator',
-    rootId: typeof opts.rootId === 'string' && opts.rootId ? opts.rootId : 'root',
-    assetPrefix: typeof opts.assetPrefix === 'string' && opts.assetPrefix ? opts.assetPrefix : '/assets/',
+    rootId: nonEmptyStringOr(opts.rootId, 'root'),
+    assetPrefix: nonEmptyStringOr(opts.assetPrefix, '/assets/'),
   };
 };
 
