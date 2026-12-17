@@ -1,0 +1,84 @@
+import type { GradeCard } from '../../../types/forecastGrade';
+import type { ForecastLedgerEntry } from '../../../utils/forecastLedger';
+import { buildYearData, CONVECTIVE_SEASON_MONTHS } from './buildYearData';
+
+const entry = (date: string, hazards: ForecastLedgerEntry['days'][number]['hazards'] = {}): ForecastLedgerEntry => ({
+  date,
+  workspaceId: 'severe',
+  savedAt: `${date}T18:00:00.000Z`,
+  days: { 1: { outlooks: Object.keys(hazards).length, hazards } },
+});
+
+const card = (overrides: Partial<GradeCard> = {}): GradeCard => ({
+  id: 'grade-1',
+  createdAt: '2026-05-19T20:00:00.000Z',
+  reportDate: '2026-05-19',
+  formulaVersion: 'v1',
+  grade: 82,
+  letter: 'B',
+  dataQuality: 'Good',
+  productGrades: { hail: 82, wind: 72, tornado: 68 },
+  sourceLabel: 'SPC',
+  hasSnapshot: false,
+  ...overrides,
+});
+
+describe('buildYearData', () => {
+  test('builds monthly counts, hazard mix, focus centres and grade summary from dense history', () => {
+    const result = buildYearData([
+      entry('2026-04-30', { hail: [ -97, 35 ], wind: [ -95, 37 ] }),
+      entry('2026-05-01', { tornado: [ -99, 39 ] }),
+      entry('2026-05-02', { hail: [ -93, 33 ] }),
+    ], [card()], 2026);
+
+    expect(result.forecastCount).toBe(3);
+    expect(result.forecastDays).toBe(3);
+    expect(result.longestStreakDays).toBe(3);
+    expect(result.hazardMix).toEqual({ hail: 50, wind: 25, tornado: 25 });
+    expect(result.months[3]).toEqual({ month: 3, forecasts: 1, focusCentre: { lat: 36, lon: -96 } });
+    expect(result.months[4].forecasts).toBe(2);
+    expect(result.gradedForecasts).toBe(1);
+    expect(result.bestGradedDay).toEqual({ month: 4, day: 19, grade: 'B', hazard: 'hail' });
+    expect(CONVECTIVE_SEASON_MONTHS).toEqual([3, 4, 5, 6]);
+  });
+
+  test('preserves nulls for sparse history and empty months', () => {
+    const result = buildYearData([entry('2026-03-02', {})], [], 2026);
+    expect(result.hazardMix).toBeNull();
+    expect(result.bestGradedDay).toBeNull();
+    expect(result.months[2]).toEqual({ month: 2, forecasts: 1, focusCentre: null });
+    expect(result.months[0].focusCentre).toBeNull();
+    expect(result.gradedForecasts).toBe(0);
+  });
+
+  test('returns a fully empty year and does not cross the calendar-year boundary', () => {
+    const empty = buildYearData([], [], 2026);
+    expect(empty.forecastCount).toBe(0);
+    expect(empty.forecastDays).toBe(0);
+    expect(empty.longestStreakDays).toBe(0);
+    expect(empty.hazardMix).toBeNull();
+    expect(empty.months).toHaveLength(12);
+    expect(buildYearData([entry('2025-12-31'), entry('2027-01-01')], [], 2026).forecastCount).toBe(0);
+  });
+
+  test('counts forecast dates beyond the saved-cycle display limit and joins streaks across month ends', () => {
+    const dates = Array.from({ length: 55 }, (_, index) => {
+      const date = new Date(2026, 0, 1 + index);
+      const local = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return entry(local);
+    });
+    const report = buildYearData(dates, [], 2026);
+    expect(report.forecastCount).toBe(55);
+    expect(report.longestStreakDays).toBe(55);
+    expect(report.months[0].forecasts).toBe(31);
+    expect(report.months[1].forecasts).toBe(24);
+  });
+
+  test('uses the earliest date when the best grade score is tied', () => {
+    const report = buildYearData([], [
+      card({ id: 'later', reportDate: '2026-09-12', grade: 91, letter: 'A' }),
+      card({ id: 'earlier', reportDate: '2026-02-03', grade: 91, letter: 'A', productGrades: { wind: 91 } }),
+    ], 2026);
+    expect(report.bestGradedDay).toEqual({ month: 1, day: 3, grade: 'A', hazard: 'wind' });
+  });
+});
