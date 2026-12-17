@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { useAuth } from '../../../auth/AuthProvider';
+import type { RootState } from '../../../store';
 import { accountScope, loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
 import { loadForecastLedger } from '../../../utils/forecastLedger';
 import { isWithinHistoryRetention } from '../../../utils/historyRetention';
@@ -38,17 +39,18 @@ export const getAvailableYears = (
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
   const userId = status === 'signed_in' ? user?.uid : null;
-  const data = useMemo(() => {
-    if (!userId) return null;
-    const ledger = loadForecastLedger(userId).filter((entry) => isWithinHistoryRetention(entry.savedAt));
-    const scope = accountScope('free', userId);
-    const cards = loadGradeCards(scope);
-    const report = buildYearData(ledger, cards, year);
-    return { report, hasForecasts: report.forecastCount > 0 };
-  }, [userId, year]);
+  // Saved-cycle changes trigger a fresh read after save, delete, or startup ledger backfill.
+  const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
+  void savedCycles;
 
-  if (!userId || !data) return { status: 'signed-out', data: null };
-  return data.hasForecasts
-    ? { status: 'ready', data: data.report }
-    : { status: 'empty', data: data.report };
+  if (!userId) return { status: 'signed-out', data: null };
+  const ledger = loadForecastLedger(userId).filter((entry) => isWithinHistoryRetention(entry.savedAt));
+  const scope = accountScope('free', userId);
+  const cards = loadGradeCards(scope);
+  const report = buildYearData(ledger, cards, year);
+  const hasHistory = report.forecastCount > 0 || report.gradedForecasts > 0;
+
+  return hasHistory
+    ? { status: 'ready', data: report }
+    : { status: 'empty', data: report };
 };

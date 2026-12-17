@@ -51,6 +51,14 @@ describe('buildYearData', () => {
     expect(result.gradedForecasts).toBe(0);
   });
 
+  test('counts hazards with a recorded null centre but excludes them from monthly focus', () => {
+    const result = buildYearData([
+      entry('2026-04-01', { hail: null, wind: [-95, 37] }),
+    ], [], 2026);
+    expect(result.hazardMix).toEqual({ hail: 50, wind: 50, tornado: 0 });
+    expect(result.months[3].focusCentre).toEqual({ lat: 37, lon: -95 });
+  });
+
   test('returns a fully empty year and does not cross the calendar-year boundary', () => {
     const empty = buildYearData([], [], 2026);
     expect(empty.forecastCount).toBe(0);
