@@ -273,9 +273,7 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
 const stripHtmlComments = (html) => {
   let markup = html;
   while (markup.includes('<!--')) {
-    const stripped = markup.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
-    if (stripped === markup) break;
-    markup = stripped;
+    markup = markup.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
   }
   return markup;
 };
