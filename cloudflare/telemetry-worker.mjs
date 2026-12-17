@@ -35,7 +35,9 @@ const routeHealth = async (request, url, env) => {
   const healthUrl = new URL(url);
   healthUrl.pathname = pathname;
   const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
-  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  if (!isHead) return response;
+  void response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, headers: response.headers });
 };
 
 /**

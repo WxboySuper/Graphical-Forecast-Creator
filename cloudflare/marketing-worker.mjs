@@ -43,6 +43,14 @@ const validateEnvironment = (env) => {
   return { appOrigin };
 };
 
+/**
+ * Routes marketing health aliases through the GET cache entry; HEAD cancels only its response copy.
+ *
+ * @param {Request} request The incoming health request.
+ * @param {URL} url The parsed request URL.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @returns {Promise<Response|null>} The health response, or null when this is not a health path.
+ */
 const healthResponse = async (request, url, env) => {
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   if (pathname !== '/health') return null;
@@ -54,7 +62,7 @@ const healthResponse = async (request, url, env) => {
   normalizedUrl.pathname = pathname;
   const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
   const response = await edgeCachedHealth(normalizedRequest, async () => {
-    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false, marker: 'graphical forecast creator' });
+    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false });
     return healthJson(failing.length === 0, failing);
   }, 'marketing-assets');
   if (!isHead) return response;

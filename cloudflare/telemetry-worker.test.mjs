@@ -128,11 +128,11 @@ test('telemetry health canonicalizes slash aliases and serves HEAD without a bod
     },
   };
   try {
-    const get = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), testEnv);
     const head = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/', { method: 'HEAD' }), testEnv);
-    assert.equal(get.status, 200);
+    const get = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), testEnv);
     assert.equal(head.status, get.status);
     assert.equal(head.body, null);
+    assert.deepEqual(await get.json(), { ok: true });
     assert.equal(probeStatements, 2);
     assert.equal(store.size, 1);
     assert.equal(new URL([...store.keys()][0]).pathname, '/health');
