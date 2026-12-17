@@ -62,8 +62,11 @@ const routeHealthCheck = (request, requestUrl, env) => {
   if (request.method !== 'GET') {
     return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
   }
-  if (pathname === '/api/app-health') return appAssetsHealth(request, env);
-  return productionApiHealth(request, requestUrl, env);
+  const normalizedUrl = new URL(requestUrl);
+  normalizedUrl.pathname = pathname;
+  const normalizedRequest = new Request(normalizedUrl, request);
+  if (pathname === '/api/app-health') return appAssetsHealth(normalizedRequest, env);
+  return productionApiHealth(normalizedRequest, normalizedUrl, env);
 };
 
 /**

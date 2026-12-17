@@ -101,6 +101,36 @@ test('production API health caches by normalized path across query strings', asy
   }
 });
 
+test('production API health normalizes trailing slashes for cache keys and origin probes', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  const cacheKeys = [];
+  const probeUrls = [];
+  let probes = 0;
+  globalThis.caches = {
+    default: {
+      match(key) { cacheKeys.push(key.url); return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  globalThis.fetch = (request) => { probes += 1; probeUrls.push(request.url); return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    await worker.fetch(new Request('https://app.gfcweather.com/api/health'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    await worker.fetch(new Request('https://app.gfcweather.com/api/health/'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(probes, 1);
+    assert.deepEqual(probeUrls, ['https://api.example.test/api/health']);
+    assert.deepEqual(cacheKeys, [
+      'https://app.gfcweather.com/api/health?__probe=production-api',
+      'https://app.gfcweather.com/api/health?__probe=production-api',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('health paths reject non-GET requests without proxying or reading assets', async () => {
   const originalFetch = globalThis.fetch;
   let proxied = false;
