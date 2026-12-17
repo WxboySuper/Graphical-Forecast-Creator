@@ -191,9 +191,28 @@ test('root mount parsing keeps greater-than signs inside quoted attributes', asy
   ), []);
 });
 
+test('attribute values cannot satisfy a different root mount attribute', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div title=" id=root"></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), ['app.root_mount']);
+});
+
+test('script and preload tags keep greater-than signs inside quoted attributes', async () => {
+  const scriptHtml = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script data-x="a>b" src="/assets/app.js"></script>';
+  await assertBundleHealth(scriptHtml, '/assets/app.js');
+
+  const preloadHtml = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script src="/assets/app.js"></script><link rel="modulepreload" data-x="a>b" href="/assets/vendor.js">';
+  await assertBundleHealth(preloadHtml, '/assets/vendor.js');
+});
+
 test('missing or empty module preload hrefs do not resolve to the app root', async () => {
-  for (const href of ['', null]) {
-    const preload = href === null ? '<link rel="modulepreload">' : '<link rel="modulepreload" href="">';
+  for (const href of ['', ' ', null]) {
+    const preload = href === null ? '<link rel="modulepreload">' : `<link rel="modulepreload" href="${href}">`;
     const html = `<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>${preload}`;
     const fetched = [];
     const env = { ASSETS: { fetch: (request) => {

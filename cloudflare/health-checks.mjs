@@ -152,6 +152,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
  * @returns {Promise<string|null>} The root HTML, or null when it cannot be served as HTML.
  */
 const MAX_HTML_LENGTH = 500_000;
+const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 
 const fetchHtml = async (assets, rootUrl) => {
   try {
@@ -178,14 +179,6 @@ const hasMarker = (html, marker) => {
 };
 
 /**
- * Escapes regular expression metacharacters in literal text.
- *
- * @param {string} value The literal text to escape.
- * @returns {string} The text safe to interpolate into a regular expression pattern.
- */
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
  * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
  *
  * @param {string} tag The start tag text.
@@ -193,9 +186,16 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @returns {string} The attribute value, or an empty string when the attribute is absent.
  */
 const attributeValue = (tag, name) => {
-  const pattern = new RegExp(`(?:^|\\s)${escapeRegExp(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
-  const match = pattern.exec(tag);
-  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+  const tagName = /^<[A-Za-z][^\s/>]*/.exec(tag);
+  if (!tagName) return '';
+  const pattern = /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
+  pattern.lastIndex = tagName[0].length;
+  let match = pattern.exec(tag);
+  while (match) {
+    if (match[1].toLowerCase() === name.toLowerCase()) return match[2] ?? match[3] ?? match[4] ?? '';
+    match = pattern.exec(tag);
+  }
+  return '';
 };
 
 /**
@@ -207,7 +207,7 @@ const attributeValue = (tag, name) => {
  */
 const hasRootMount = (html, rootId) => {
   const expected = rootId ?? 'root';
-  for (const match of html.matchAll(/<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
+  for (const match of html.matchAll(new RegExp(START_TAG_PATTERN.source, 'gi'))) {
     if (attributeValue(match[0], 'id') === expected) return true;
   }
   return false;
@@ -230,18 +230,6 @@ const appHtmlFailures = (html, { marker, requireRoot, rootId }) => {
     if (!hasRootMount(html, rootId)) failing.push('app.root_mount');
   }
   return failing;
-};
-
-/**
- * Extracts the script source from one script tag match.
- *
- * @param {RegExpMatchArray} match A script tag match with quoted or unquoted source groups.
- * @returns {string} The script source text, or an empty string when no group matched.
- */
-const scriptSourceOf = (match) => {
-  if (match[1]) return match[1];
-  if (match[2]) return match[2];
-  return match[3] ?? '';
 };
 
 /**
@@ -290,21 +278,24 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const addBundle = (source) => {
-    const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
+    const bundleUrl = bundleUrlFor(source.trim(), rootUrl, assetPrefix);
     if (!bundleUrl) return;
     if (seen.has(bundleUrl.href)) return;
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
-  for (const match of visibleHtml.matchAll(/<script\b[^>]*\s+src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
-    addBundle(scriptSourceOf(match));
-  }
-  for (const match of visibleHtml.matchAll(/<link\b[^>]*>/gi)) {
+  for (const match of visibleHtml.matchAll(new RegExp(START_TAG_PATTERN.source, 'gi'))) {
     const tag = match[0];
+    if (/^<script\b/i.test(tag)) {
+      const src = attributeValue(tag, 'src');
+      if (src.trim()) addBundle(src);
+      continue;
+    }
+    if (!/^<link\b/i.test(tag)) continue;
     const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
     const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
     if (!rel.includes('modulepreload') && !isScriptPreload) continue;
-    const href = attributeValue(tag, 'href');
+    const href = attributeValue(tag, 'href').trim();
     if (!href) continue;
     addBundle(href);
   }
