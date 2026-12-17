@@ -52,6 +52,7 @@ test('production app health checks the app shell and its deployed JavaScript bun
 test('production API health probes the origin without client credentials or a query string', async () => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
+  const originalTimeout = AbortSignal.timeout;
   delete globalThis.caches;
   let proxiedRequest = null;
   globalThis.fetch = (forwardedRequest) => { proxiedRequest = forwardedRequest; return Promise.resolve(Response.json({ ok: true })); };
@@ -65,14 +66,33 @@ test('production API health probes the origin without client credentials or a qu
     assert.equal(proxiedRequest.method, 'GET');
     assert.equal(proxiedRequest.headers.get('authorization'), null);
     assert.equal(proxiedRequest.headers.get('cookie'), null);
-    globalThis.fetch = () => Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+    let timeoutMs = null;
+    AbortSignal.timeout = (milliseconds) => {
+      timeoutMs = milliseconds;
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('The probe timed out.', 'TimeoutError')), 5);
+      return controller.signal;
+    };
+    globalThis.fetch = (request) => {
+      proxiedRequest = request;
+      return new Promise((resolve, reject) => {
+        const fallback = setTimeout(() => resolve(Response.json({ ok: true })), 50);
+        request.signal.addEventListener('abort', () => {
+          clearTimeout(fallback);
+          reject(request.signal.reason);
+        }, { once: true });
+      });
+    };
     const failedProbe = await worker.fetch(new Request('https://app.gfcweather.com/api/health'), {
       API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi,
     });
     assert.equal(failedProbe.status, 503);
     assert.deepEqual(await failedProbe.json(), { ok: false, failing: ['production.api'] });
+    assert.equal(timeoutMs, 5000);
+    assert.equal(proxiedRequest.signal.aborted, true);
   } finally {
     globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
   }
