@@ -97,6 +97,7 @@ export const YearExperienceView: React.FC<YearExperienceViewProps> = (props) => 
         reducedMotion={reducedMotion}
         map={assets.mapPaths}
         fontsReady={assets.fontsReady}
+        fontsFailed={assets.fontsFailed}
         mapFailed={assets.mapFailed}
         journeyStep={journey.journeyStep}
         journeyDone={journey.journeyDone}

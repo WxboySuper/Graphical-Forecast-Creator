@@ -29,6 +29,7 @@ export interface SceneStageProps {
   reducedMotion: boolean;
   map: BaseMapPaths | null;
   fontsReady: boolean;
+  fontsFailed: boolean;
   mapFailed: boolean;
   journeyStep: number;
   journeyDone: boolean;
@@ -67,6 +68,7 @@ const pickScene = ({
       {...sceneProps}
       map={props.map}
       fontsReady={props.fontsReady}
+      fontsFailed={props.fontsFailed}
       mapFailed={props.mapFailed}
       onReplay={props.onReplayAll}
     />

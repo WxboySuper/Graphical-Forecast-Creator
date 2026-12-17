@@ -21,6 +21,8 @@ export interface CardSceneProps extends SceneProps {
   map: BaseMapPaths | null;
   /** Flips once the GFC fonts finish loading so the canvas redraws with them. */
   fontsReady: boolean;
+  /** True when fonts failed or timed out; export proceeds with available fallback fonts. */
+  fontsFailed: boolean;
   /** True when map boundaries failed to load; export then proceeds without map tiles. */
   mapFailed: boolean;
   onReplay: () => void;
@@ -34,30 +36,39 @@ const CARD_FORMATS: readonly CardFormat[] = ['story', 'post'];
 interface CardAssetReadiness {
   assetsSettled: boolean;
   waitingMessage: string | null;
-  mapFallbackMessage: string | null;
+  fallbackMessage: string | null;
 }
 
 /** Resolves whether export can run now, or which asset is still pending or failed. */
 export const getCardAssetReadiness = ({
   fontsReady,
+  fontsFailed,
   map,
   mapFailed,
 }: {
   fontsReady: boolean;
+  fontsFailed: boolean;
   map: BaseMapPaths | null;
   mapFailed: boolean;
 }): CardAssetReadiness => {
-  const waitingMessage = !fontsReady
+  const fontsSettled = fontsReady || fontsFailed;
+  const waitingMessage = !fontsSettled
     ? 'Waiting for fonts before export.'
     : map === null && !mapFailed
       ? 'Waiting for map boundaries before export.'
       : null;
+  const fallbackNotes = [
+    fontsFailed && !fontsReady
+      ? 'Fonts did not finish loading, so the saved card will use available fallback fonts.'
+      : null,
+    mapFailed && map === null
+      ? 'Map boundaries did not load, so the saved card will leave out the map tiles.'
+      : null,
+  ].filter((note): note is string => note !== null);
   return {
     assetsSettled: waitingMessage === null,
     waitingMessage,
-    mapFallbackMessage: mapFailed && map === null
-      ? 'Map boundaries did not load, so the saved card will leave out the map tiles.'
-      : null,
+    fallbackMessage: fallbackNotes.length ? fallbackNotes.join(' ') : null,
   };
 };
 
@@ -127,7 +138,7 @@ interface CardStatusOptions {
   copy: YearCopy;
   size: CardSize;
   waitingMessage: string | null;
-  mapFallbackMessage: string | null;
+  fallbackMessage: string | null;
 }
 
 /** Human status line shown under the card controls. */
@@ -137,7 +148,7 @@ const cardStatusMessage = ({
   copy,
   size,
   waitingMessage,
-  mapFallbackMessage,
+  fallbackMessage,
 }: CardStatusOptions): string => {
   if (exportState === 'done' && lastExport) {
     const savedSize = CARD_SIZES[lastExport];
@@ -149,7 +160,7 @@ const cardStatusMessage = ({
   if (exportState === 'working') return 'Preparing PNG...';
   if (waitingMessage) return waitingMessage;
   const ready = `Ready to export at ${size.width} × ${size.height}.`;
-  return mapFallbackMessage ? `${mapFallbackMessage} ${ready}` : ready;
+  return fallbackMessage ? `${fallbackMessage} ${ready}` : ready;
 };
 
 interface CardHeadingProps {
@@ -287,6 +298,7 @@ interface CardSceneControllerOptions {
   copy: CardSceneProps['copy'];
   map: CardSceneProps['map'];
   fontsReady: CardSceneProps['fontsReady'];
+  fontsFailed: CardSceneProps['fontsFailed'];
   mapFailed: CardSceneProps['mapFailed'];
 }
 
@@ -297,12 +309,13 @@ const useCardSceneController = ({
   copy,
   map,
   fontsReady,
+  fontsFailed,
   mapFailed,
 }: CardSceneControllerOptions) => {
   const [format, setFormat] = useState<CardFormat>('story');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const model = useMemo(() => buildShareCardModel(data, derived), [data, derived]);
-  const readiness = getCardAssetReadiness({ fontsReady, map, mapFailed });
+  const readiness = getCardAssetReadiness({ fontsReady, fontsFailed, map, mapFailed });
   const { exportState, lastExport, handleDownload, resetExport } = useCardExport({
     model,
     map,
@@ -330,7 +343,7 @@ const useCardSceneController = ({
     copy,
     size: CARD_SIZES[format],
     waitingMessage: readiness.waitingMessage,
-    mapFallbackMessage: readiness.mapFallbackMessage,
+    fallbackMessage: readiness.fallbackMessage,
   });
   return { format, canvasRef, exportState, assetsSettled: readiness.assetsSettled, status, selectFormat, download };
 };
@@ -342,10 +355,11 @@ export const CardScene: React.FC<CardSceneProps> = ({
   copy,
   map,
   fontsReady,
+  fontsFailed,
   mapFailed,
   onReplay,
 }) => {
-  const controller = useCardSceneController({ data, derived, copy, map, fontsReady, mapFailed });
+  const controller = useCardSceneController({ data, derived, copy, map, fontsReady, fontsFailed, mapFailed });
 
   return (
     <div className="yif-card-scene">

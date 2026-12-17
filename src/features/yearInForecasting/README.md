@@ -143,6 +143,8 @@ switch stays available in compact form beside Review and Skip to my card.
   graded scenes when their input is missing (sparse plays 6 scenes instead of 10).
 - Convective season uses April to July as a labelled placeholder window (`CONVECTIVE_WINDOW_MONTHS`,
   months 3 through 6 zero-based).
+- When a year has no busiest month yet (`peak` is null), the rhythm scene reveals the monthly
+  chart immediately without a guess, highlight, or feedback, so the scene never becomes a dead end.
 - Focus dots are coarse monthly centres, not forecast outlines and not location names.
 
 ## Title rules (first match wins)
@@ -190,6 +192,9 @@ Fresh on the Map (3 forecasts across 2 months).
 - Reduced motion (system or `?motion=reduce`) snaps the camera, skips the journey playback, shows
   the split layers already separated with the gauge visible, and reveals bars without transitions.
   Export draws from the current model, never from an animation.
+- Card export waits for fonts and map boundaries. A font load failure or four-second timeout and a
+  map failure both settle with a visible status warning so export can proceed with fallback fonts
+  or without map tiles rather than staying disabled.
 - Each scene uses its own composition: cover poster (sliced wordmark + outlined year + ticket
   strip), totals ledger columns, full-width monthly seismograph chart, map-block journey with ink
   timeline rail, SHIFT split with side-by-side plates and fault gauge, square hazard choice plates

@@ -2,8 +2,9 @@
  * The two guess-and-reveal scenes: busiest month and top hazard.
  *
  * Both hold their answer back until the visitor makes a call (or skips the guess), then
- * reveal with calm bar growth. Under reduced motion the answer appears at once with no
- * growth animation. Nothing is revealed automatically, so the interaction stays real.
+ * reveal with calm bar growth. When a year has no busiest month yet, the rhythm chart reveals
+ * immediately without a guess, highlight, or feedback so the scene never becomes a dead end.
+ * Under reduced motion the answer appears at once with no growth animation.
  */
 import { useEffect, useState, type ElementType } from 'react';
 import { CloudHail, Tornado, Wind } from 'lucide-react';
@@ -126,6 +127,7 @@ const RhythmResult: React.FC<RhythmResultProps> = ({ revealed, copy, feedback, f
       </div>
     );
   }
+  if (!feedback && !callTag) return null;
   return (
     <p className={`yif-feedback${feedbackClass}`} role="status">
       {callTag ? (
@@ -143,6 +145,7 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
   const [guess, setGuess] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const { peak } = derived;
+  const chartRevealed = peak === null || revealed;
   const max = Math.max(1, ...data.months.map((month) => month.forecasts));
 
   /** Locks a month guess (or skips) and reveals the chart. */
@@ -162,16 +165,16 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
             {copy.rhythm.heading}
           </h1>
         </div>
-        <p className="yif-lede">{revealed ? copy.rhythm.promptAfter : copy.rhythm.prompt}</p>
+        <p className="yif-lede">{chartRevealed ? copy.rhythm.promptAfter : copy.rhythm.prompt}</p>
       </div>
 
-      <div className={`yif-chart${revealed ? ' is-revealed' : ''}`} role="group" aria-label={copy.rhythm.countsCaption}>
+      <div className={`yif-chart${chartRevealed ? ' is-revealed' : ''}`} role="group" aria-label={copy.rhythm.countsCaption}>
         {data.months.map((month) => (
           <RhythmColumn
             key={month.month}
             month={month}
             max={max}
-            revealed={revealed}
+            revealed={chartRevealed}
             peakMonth={peak?.peak.month ?? null}
             guessedMonth={guess}
             onPick={lockGuess}
@@ -180,9 +183,9 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
       </div>
 
       <RhythmResult
-        revealed={revealed}
+        revealed={chartRevealed}
         copy={copy}
-        feedback={rhythmFeedbackFor({ revealed, peak, voice, guess })}
+        feedback={rhythmFeedbackFor({ revealed: chartRevealed, peak, voice, guess })}
         feedbackClass={rhythmClassFor({ guess, peak })}
         callTag={callTagFor({ guess })}
         onSkip={() => lockGuess(null)}

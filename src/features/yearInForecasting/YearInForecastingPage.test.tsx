@@ -9,7 +9,7 @@ jest.mock('../../auth/AuthProvider', () => ({
 }));
 
 jest.mock('./useExperienceAssets', () => ({
-  useExperienceAssets: () => ({ fontsReady: true, mapPaths: null, mapFailed: false }),
+  useExperienceAssets: () => ({ fontsReady: true, fontsFailed: false, mapPaths: null, mapFailed: false }),
 }));
 
 jest.mock('./YearExperienceView', () => ({

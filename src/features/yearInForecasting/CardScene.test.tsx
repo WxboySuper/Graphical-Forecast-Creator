@@ -1,4 +1,4 @@
-/** Share card export waits for fonts and map boundaries, with a clear map fallback. */
+/** Share card export waits for fonts and map boundaries, with explicit font and map fallbacks. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { buildCopy } from './copy';
 import { CardScene, type CardSceneProps } from './CardScene';
@@ -29,6 +29,7 @@ const baseProps: CardSceneProps = {
   active: true,
   map: null,
   fontsReady: true,
+  fontsFailed: false,
   mapFailed: false,
   onReplay: jest.fn(),
 };
@@ -58,6 +59,16 @@ describe('CardScene export readiness', () => {
     const button = screen.getByRole('button', { name: 'Download story PNG' });
     expect(button).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('Map boundaries did not load');
+    fireEvent.click(button);
+    await waitFor(() => expect(mockedExport).toHaveBeenCalledWith(expect.any(Object), 'story', null));
+  });
+
+  test('allows export with a warning when fonts fail to settle', async () => {
+    renderScene({ fontsReady: false, fontsFailed: true, map: null, mapFailed: false });
+    const button = screen.getByRole('button', { name: 'Download story PNG' });
+    expect(button).toBeEnabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Fonts did not finish loading');
+    expect(screen.getByRole('status')).toHaveTextContent('Ready to export at 1080 × 1920.');
     fireEvent.click(button);
     await waitFor(() => expect(mockedExport).toHaveBeenCalledWith(expect.any(Object), 'story', null));
   });
