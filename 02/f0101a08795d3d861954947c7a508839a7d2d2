@@ -1,0 +1,35 @@
+src/features/yearInForecasting/README.md
+  s_3f05a8a08ab0de::t_010624456580ef 138-139
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_3f05a8a08ab0de::t_14f55398520546 90-121
+src/features/yearInForecasting/useSceneGestures.ts
+  s_3f05a8a08ab0de::t_34a8e5f9abef6d 3-10,65-66,103-108
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_3f05a8a08ab0de::t_9b435d71c35a7d 33-76
+src/features/yearInForecasting/gestureMath.ts
+  s_3f05a8a08ab0de::t_029ebb419555a3 8,30-44,47,61
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_3f05a8a08ab0de::t_3588e80e2dc2dd 25-26,161-162
+src/features/yearInForecasting/gestureMath.test.ts
+  s_3f05a8a08ab0de::t_57681360853a08 1-23
+src/features/yearInForecasting/sceneHooks.ts
+  s_3f05a8a08ab0de::t_d6aaa7fb9a26e9 93-96,105,108,113
+src/features/yearInForecasting/sceneHooks.test.tsx
+  s_3f05a8a08ab0de::t_7085cd3c4150c8 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02f0101a08795d3d861954947c7a508839a7d2d2",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
