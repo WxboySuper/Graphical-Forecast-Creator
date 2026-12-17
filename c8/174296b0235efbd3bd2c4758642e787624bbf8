@@ -1,0 +1,33 @@
+cloudflare/telemetry-worker.mjs
+  s_d62392755be204::t_9aa5cd3bc01a88 30,51
+cloudflare/site-worker.test.mjs
+  s_d62392755be204::t_a2913b89ea21f6 68-73
+cloudflare/health-checks.test.mjs
+  s_d62392755be204::t_7ff5be5cc3e8ac 280-288
+cloudflare/health-checks.mjs
+  s_d62392755be204::t_43feedac37a0c1 149
+  s_d62392755be204::t_18eaa8d1396fde 150-152,162-166,190-191,193,198-199,202,257,259-261,263,287-288,302
+  s_d62392755be204::t_3a590643c4fdc3 208,224,269
+  s_d62392755be204::t_d2e7aa0d3e86cd 215,374-376
+  s_d62392755be204::t_c60f58aac4fdcb 185,188,212,214,231,235,274,286
+cloudflare/health-checks-html.mjs
+  s_d62392755be204::t_eb0ef8ab7e4be5 1,18-20,33-34,53,64
+  s_d62392755be204::t_25def58afa53d0 38-39,43
+  s_d62392755be204::t_c1e1b5a6159ea2 2,12-15,24-25,28-29,48,51,65,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8174296b0235efbd3bd2c4758642e787624bbf8",
+  "prompts": {},
+  "sessions": {
+    "s_d62392755be204": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28598-f44d-7d63-aebb-a12e63cb7434",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
