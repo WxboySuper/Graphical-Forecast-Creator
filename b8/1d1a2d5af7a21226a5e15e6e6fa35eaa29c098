@@ -1,0 +1,19 @@
+src/features/yearInForecasting/useExperienceAssets.test.tsx
+  s_3f05a8a08ab0de::t_82ed7daf254bb9 38-53,55-61,66,69-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b81d1a2d5af7a21226a5e15e6e6fa35eaa29c098",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
