@@ -1,10 +1,10 @@
 const TAG_PATTERN_SOURCE = '<\\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
-const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:-->|$))';
+const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:--!?>|$))';
 const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
 const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
 
 const rawTextEnd = (html, name, from) => {
-  const closingTag = new RegExp(`</${name}\\s*>`, 'ig');
+  const closingTag = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'ig');
   closingTag.lastIndex = from;
   return closingTag.exec(html);
 };

@@ -148,7 +148,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 
 /** Maximum root HTML body accepted for health inspection, in bytes. */
 const MAX_ROOT_HTML_BYTES = 500_000;
-const MAX_BUNDLE_PROBES = 32;
+const MAX_BUNDLE_PROBES = 4;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
 
 /**

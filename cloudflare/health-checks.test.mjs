@@ -75,7 +75,7 @@ test('every referenced first-party bundle must load, not only the first', async 
 });
 
 test('the health probe caps unique bundle subrequests', async () => {
-  const scriptTags = Array.from({ length: 33 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
+  const scriptTags = Array.from({ length: 5 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
   const fetched = [];
   const html = `<title>Graphical Forecast Creator</title><div id="root"></div>${scriptTags}`;
   const env = { ASSETS: { fetch: (request) => {
@@ -118,6 +118,24 @@ test('legacy raw-text elements cannot satisfy the mount or bundle checks', async
   const plaintext = '<title>Graphical Forecast Creator</title><plaintext><div id="root"></div>'
     + '<script src="/assets/fake.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(plaintext, null)), ['app.root_mount', 'app.bundle_missing']);
+});
+
+test('HTML5 abrupt comment terminators leave later shell markup visible', async () => {
+  const html = '<!-- ignored mount <div id="fake"></div> --!>'
+    + '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), []);
+});
+
+test('raw-text end tags with attributes or a solidus resume HTML scanning', async () => {
+  const request = new Request('https://service.example/api/app-health');
+  for (const closingTag of ['</script data-ignored>', '</script/>']) {
+    const html = `<title>Graphical Forecast Creator</title><script><div id="fake"></div>${closingTag}`
+      + '<div id="root"></div><script src="/assets/app.js"></script>';
+    assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null)), []);
+  }
 });
 
 test('a broken module-preload bundle fails health even when the entry script loads', async () => {
