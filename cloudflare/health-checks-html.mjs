@@ -8,6 +8,28 @@ const rawTextEnd = (html, name, from) => {
   return closingTag.exec(html);
 };
 
+const commentEndAt = (html, start) => {
+  if (!html.startsWith('<!--', start)) return null;
+  const end = html.indexOf('-->', start + 4);
+  return end < 0 ? html.length : end + 3;
+};
+
+const tagAt = (html, start) => {
+  TAG_PATTERN.lastIndex = start;
+  return TAG_PATTERN.exec(html);
+};
+
+const rawTextAfter = (html, tag, from) => {
+  const name = RAW_TEXT_TAG.exec(tag)?.[1]?.toLowerCase();
+  if (!name) return null;
+  const closingTag = rawTextEnd(html, name, from);
+  return {
+    titleText: name === 'title' && closingTag ? html.slice(from, closingTag.index) : '',
+    cursor: closingTag?.index ?? html.length,
+    unclosed: !closingTag,
+  };
+};
+
 /** Scans visible HTML while ignoring comments and markup-like text in raw-text elements. */
 export const scanHtmlForHealth = (html) => {
   const startTags = [];
@@ -20,14 +42,12 @@ export const scanHtmlForHealth = (html) => {
       break;
     }
     visibleHtml += html.slice(cursor, tagStart);
-    if (html.startsWith('<!--', tagStart)) {
-      const commentEnd = html.indexOf('-->', tagStart + 4);
-      if (commentEnd < 0) break;
-      cursor = commentEnd + 3;
+    const commentEnd = commentEndAt(html, tagStart);
+    if (commentEnd !== null) {
+      cursor = commentEnd;
       continue;
     }
-    TAG_PATTERN.lastIndex = tagStart;
-    const tagMatch = TAG_PATTERN.exec(html);
+    const tagMatch = tagAt(html, tagStart);
     if (!tagMatch) {
       visibleHtml += '<';
       cursor = tagStart + 1;
@@ -38,12 +58,11 @@ export const scanHtmlForHealth = (html) => {
     visibleHtml += tag;
     if (name) startTags.push(tag);
     cursor = TAG_PATTERN.lastIndex;
-    const rawTag = RAW_TEXT_TAG.exec(tag)?.[1]?.toLowerCase();
-    if (!rawTag) continue;
-    const closingTag = rawTextEnd(html, rawTag, cursor);
-    if (!closingTag) break;
-    if (rawTag === 'title') visibleHtml += html.slice(cursor, closingTag.index);
-    cursor = closingTag.index;
+    const rawText = rawTextAfter(html, tag, cursor);
+    if (!rawText) continue;
+    visibleHtml += rawText.titleText;
+    cursor = rawText.cursor;
+    if (rawText.unclosed) break;
   }
   return { visibleHtml, startTags };
 };
