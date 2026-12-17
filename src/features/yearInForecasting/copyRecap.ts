@@ -158,9 +158,9 @@ const TITLE_INPUT_LABELS = {
 };
 
 /** Discussion-voice labels for the forecaster type scene. */
-const discussionTitleCopy = (): YearCopy['title'] => ({
+const discussionTitleCopy = ({ data }: { data: YearInForecastingData }): YearCopy['title'] => ({
   eyebrow: '.FORECASTER TYPE...',
-  kicker: 'Issued for 2026',
+  kicker: `Issued for ${data.year}`,
   basisPrefix: 'Basis',
   note: 'A type describes how you forecast, not how well. GFC does not score skill from these numbers.',
   rulesHeading: 'How the type is picked',
@@ -182,8 +182,8 @@ const playfulTitleCopy = (): YearCopy['title'] => ({
 });
 
 /** Forecaster type labels for the selected voice. */
-export const buildTitleCopy = ({ voice }: { voice: Voice }): YearCopy['title'] =>
-  voice === 'discussion' ? discussionTitleCopy() : playfulTitleCopy();
+export const buildTitleCopy = ({ voice, data }: { voice: Voice; data: YearInForecastingData }): YearCopy['title'] =>
+  voice === 'discussion' ? discussionTitleCopy({ data }) : playfulTitleCopy();
 
 /** Button label for downloading one card size. */
 const downloadLabel = ({ format }: { format: CardFormat }): string => `Download ${format} PNG`;

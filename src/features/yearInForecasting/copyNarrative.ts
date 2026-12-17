@@ -12,10 +12,10 @@ import {
 import type { CopyContext, StatCopy, Voice, YearCopy } from './copyTypes';
 
 /** Discussion-voice cover lede for a year with or without a focus trail. */
-const coverDiscussionLede = ({ hasTrail }: { hasTrail: boolean }): string =>
+const coverDiscussionLede = ({ hasTrail, year }: { hasTrail: boolean; year: number }): string =>
   hasTrail
-    ? 'Area forecast discussion for 2026. Outlooks drawn, forecast days covered, and a focus that would not sit still. Three numbers stay off the board until the next panel.'
-    : 'Area forecast discussion for 2026. Outlooks drawn, forecast days covered, and the start of a record. Three numbers stay off the board until the next panel.';
+    ? `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and a focus that would not sit still. Three numbers stay off the board until the next panel.`
+    : `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and the start of a record. Three numbers stay off the board until the next panel.`;
 
 /** Playful cover lede for a year with or without a focus trail. */
 const coverPlayfulLede = ({ hasTrail }: { hasTrail: boolean }): string =>
@@ -37,7 +37,7 @@ export const buildCoverCopy = ({ voice, data, derived }: CopyContext): YearCopy[
     eyebrow: discussion ? '.SYNOPSIS...' : 'Year in Forecasting',
     year: String(data.year),
     title: 'A year in forecasting',
-    lede: discussion ? coverDiscussionLede({ hasTrail }) : coverPlayfulLede({ hasTrail }),
+    lede: discussion ? coverDiscussionLede({ hasTrail, year: data.year }) : coverPlayfulLede({ hasTrail }),
     teaseLabel: discussion ? 'Held back until the next panel' : 'Waiting behind the map',
     teases: COVER_TEASES,
     cta: discussion ? 'Begin' : 'Start',
@@ -177,14 +177,20 @@ const JOURNEY_SHARED = {
 };
 
 /** Discussion-voice copy for the focus journey. */
-const discussionJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey'] => ({
+const discussionJourneyCopy = ({
+  caption,
+  stops,
+}: {
+  caption: string;
+  stops: ReadonlyArray<FocusStop>;
+}): YearCopy['journey'] => ({
   ...JOURNEY_SHARED,
   eyebrow: '.FOCUS...',
   heading: 'Where the focus moved',
   caption,
   footnote:
     "Dots mark the coarse centre of each month's forecast areas, not forecast outlines. The camera follows the centres in calendar order.",
-  done: 'Twelve centres, one loop.',
+  done: `${plural({ count: stops.length, singular: 'centre' })}, one loop.`,
 });
 
 /** Playful copy for the focus journey. */
@@ -201,7 +207,9 @@ const playfulJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey
 /** Focus journey copy for the selected voice. */
 export const buildJourneyCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['journey'] => {
   const caption = journeyCaptionFor({ voice, derived });
-  return voice === 'discussion' ? discussionJourneyCopy({ caption }) : playfulJourneyCopy({ caption });
+  return voice === 'discussion'
+    ? discussionJourneyCopy({ caption, stops: derived.stops })
+    : playfulJourneyCopy({ caption });
 };
 
 /** Blank split copy used when there is no shift to show. */

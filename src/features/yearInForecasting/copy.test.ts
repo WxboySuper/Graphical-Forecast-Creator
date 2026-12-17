@@ -172,6 +172,25 @@ describe('voice-specific structure', () => {
     expect(playful.convective.heading).toBe('2 of 3 forecasts landed in the April to July window');
     expect(playful.volume.heading).toBe('3 forecasts. 5 forecast days. A 1-day streak.');
   });
+
+  test('year and partial focus-centre counts flow through discussion copy', () => {
+    const priorYear = { ...dense, year: 2025 };
+    const priorCopy = copyFor({ voice: 'discussion', data: priorYear });
+    expect(priorCopy.cover.year).toBe('2025');
+    expect(priorCopy.cover.lede).toContain('Area forecast discussion for 2025.');
+    expect(priorCopy.title.kicker).toBe('Issued for 2025');
+
+    const partial = {
+      ...dense,
+      months: dense.months.map((month, index) => ({
+        ...month,
+        forecasts: index < 3 ? month.forecasts : 0,
+        focusCentre: index < 3 ? month.focusCentre : null,
+      })),
+    };
+    const partialCopy = copyFor({ voice: 'discussion', data: partial });
+    expect(partialCopy.journey.done).toBe('3 centres, one loop.');
+  });
 });
 
 const DENSE_PEAK = deriveYear(dense).peak;

@@ -212,6 +212,9 @@ describe('display formatters', () => {
   test('formats miles, degrees, and coordinates', () => {
     expect(formatMiles({ miles: 1108 })).toBe('1,110');
     expect(formatMiles({ miles: 137 })).toBe('140');
+    expect(formatMiles({ miles: 0 })).toBe('0');
+    expect(formatMiles({ miles: 4 })).toBe('0');
+    expect(formatMiles({ miles: 5 })).toBe('10');
     expect(formatDegrees({ value: 14 })).toBe('14°');
     expect(formatDegrees({ value: 12.5 })).toBe('12.5°');
     expect(formatLat({ lat: 35.5 })).toBe('35.5°N');

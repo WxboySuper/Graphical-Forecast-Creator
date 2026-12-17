@@ -40,9 +40,9 @@ export interface PluralOptions {
 export const plural = ({ count, singular, pluralForm }: PluralOptions): string =>
   `${count} ${count === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
 
-/** Rounds to the nearest ten and adds thousands separators: 1108 -> `1,110`. */
+/** Rounds to the nearest ten and adds thousands separators: 1108 -> `1,110`, 0 -> `0`. */
 export const formatMiles = ({ miles }: { miles: number }): string =>
-  Math.max(10, Math.round(miles / 10) * 10).toLocaleString('en-US');
+  (Math.round(miles / 10) * 10).toLocaleString('en-US');
 
 /** Trims trailing `.0` so 45 stays `45` and 35.5 stays `35.5`. */
 export const trimNumber = ({ value, digits = 1 }: { value: number; digits?: number }): string =>
