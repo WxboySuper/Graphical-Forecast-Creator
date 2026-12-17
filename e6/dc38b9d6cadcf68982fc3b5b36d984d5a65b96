@@ -1,0 +1,50 @@
+src/features/yearInForecasting/GuessScenes.test.tsx
+  s_3f05a8a08ab0de::t_b7b456a5f6966b 1-63
+src/features/yearInForecasting/README.md
+  s_3f05a8a08ab0de::t_9cc67898486f5d 146-147,195-197
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_3f05a8a08ab0de::t_f54d7f68127f8a 12
+src/features/yearInForecasting/CardScene.tsx
+  s_3f05a8a08ab0de::t_0c52622a8c5b1e 24-25,50,163
+  s_3f05a8a08ab0de::t_4f68665cd9e3a8 301,312,318
+  s_3f05a8a08ab0de::t_d3a3a92b95475a 39,141,151
+  s_3f05a8a08ab0de::t_03ab6247b93f05 45,346,358,362
+  s_3f05a8a08ab0de::t_c3183fd5f48360 54-55,60-67,71
+src/features/yearInForecasting/YearExperienceView.tsx
+  s_3f05a8a08ab0de::t_d6de59e0963b89 100
+src/features/yearInForecasting/useExperienceAssets.ts
+  s_3f05a8a08ab0de::t_61c93c68a6f1c8 6-8,11,19,25-40,50,54
+src/features/yearInForecasting/SceneStage.tsx
+  s_3f05a8a08ab0de::t_95ea5d2997ce34 32,71
+src/features/yearInForecasting/CardScene.test.tsx
+  s_3f05a8a08ab0de::t_467353b74a39f3 65-74
+  s_3f05a8a08ab0de::t_38a401e0d7b791 1
+  s_820ed191bc5d6e::t_2e348d0b8f083b 32
+src/features/yearInForecasting/GuessScenes.tsx
+  s_3f05a8a08ab0de::t_b6f086cad5f103 130
+  s_3f05a8a08ab0de::t_157d2dc549d8ae 5-7,148,168,171,177,186,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6dc38b9d6cadcf68982fc3b5b36d984d5a65b96",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_820ed191bc5d6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285ac-1587-7c72-8ccb-0d525d58e563",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
