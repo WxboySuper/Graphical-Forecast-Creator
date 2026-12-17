@@ -87,3 +87,35 @@ export const RecapErrorPrompt: React.FC = () => (
     </Link>
   </YearRecapGate>
 );
+
+/** Shown when the account session cannot be checked, with a retry instead of a sign-in loop. */
+export const AuthErrorPrompt: React.FC = () => (
+  <YearRecapGate
+    eyebrow="Account check failed"
+    title="We could not check your account"
+    body="The recap needs a quick account check before it opens. Try again, or come back in a moment."
+  >
+    <button type="button" className="yif-btn yif-btn--primary" onClick={() => window.location.reload()}>
+      Try again
+    </button>
+    <Link className="yif-btn yif-btn--ghost" to="/">
+      Back to home
+    </Link>
+  </YearRecapGate>
+);
+
+/** Shown when this build has no hosted sign-in path, so a sign-in link would be a dead end. */
+export const AuthDisabledPrompt: React.FC = () => (
+  <YearRecapGate
+    eyebrow="Accounts are off"
+    title="Sign-in is not available in this build"
+    body="The recap opens for signed-in accounts. This build runs without hosted sign-in, so open a forecast instead."
+  >
+    <Link className="yif-btn yif-btn--primary" to="/forecast">
+      Open forecast
+    </Link>
+    <Link className="yif-btn yif-btn--ghost" to="/">
+      Back to home
+    </Link>
+  </YearRecapGate>
+);

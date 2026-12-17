@@ -90,8 +90,10 @@ const canAnimateCount = ({ active, reducedMotion }: { active: boolean; reducedMo
   active && !reducedMotion && typeof requestAnimationFrame === 'function';
 
 /**
- * Purely visual count from zero to `target`. Reduced motion (and a missing rAF) returns the
- * target immediately, and the real value is always present for assistive tech elsewhere.
+ * Purely visual count from zero to `target`. Reduced motion, a missing rAF, or an inactive
+ * scene returns the target immediately; the stored value stays at zero while inactive so the
+ * first active paint starts at zero instead of flashing the target before counting up. The
+ * real value is always present for assistive tech elsewhere.
  */
 export const useCountUp = ({
   target,
@@ -100,16 +102,13 @@ export const useCountUp = ({
   delayMs = 0,
   durationMs = 700,
 }: CountUpOptions): number => {
-  const [value, setValue] = useState<number>(reducedMotion ? target : 0);
+  const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (!canAnimateCount({ active, reducedMotion })) {
-      setValue(target);
-      return undefined;
-    }
+    if (!canAnimateCount({ active, reducedMotion })) return undefined;
     setValue(0);
     return startCountUp({ target, delayMs, durationMs, onValue: setValue });
   }, [target, active, reducedMotion, delayMs, durationMs]);
 
-  return reducedMotion ? target : value;
+  return canAnimateCount({ active, reducedMotion }) ? value : target;
 };

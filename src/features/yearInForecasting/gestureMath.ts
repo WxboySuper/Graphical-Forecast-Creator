@@ -5,6 +5,7 @@ export type GestureDirection = -1 | 0 | 1;
 const WHEEL_THRESHOLD = 32;
 const WHEEL_LOCK_MS = 1150;
 const WHEEL_QUIET_MS = 240;
+const WHEEL_LINE_PX = 16;
 const SWIPE_MIN_PX = 56;
 const SWIPE_MAX_MS = 950;
 
@@ -26,9 +27,24 @@ export interface SwipeEnd {
   time: number;
 }
 
+/** Normalizes wheel deltas to pixels for pixel, line, and page delta modes. */
+export const normalizeWheelDelta = ({
+  deltaY,
+  deltaMode,
+  pageHeight,
+}: {
+  deltaY: number;
+  deltaMode: number;
+  pageHeight: number;
+}): number => {
+  if (deltaMode === 1) return deltaY * WHEEL_LINE_PX;
+  if (deltaMode === 2) return deltaY * pageHeight;
+  return deltaY;
+};
+
 /**
  * Advances the wheel accumulator and returns a direction once per notch or gesture.
- * A lock after each step keeps trackpad momentum from skipping scenes.
+ * The lock slides with momentum events and re-arms only after a quiet gap.
  */
 export const wheelDirection = ({
   state,
@@ -42,6 +58,7 @@ export const wheelDirection = ({
   if (now < state.lockUntil) {
     state.accum = 0;
     state.lastTime = now;
+    state.lockUntil = Math.max(state.lockUntil, now + WHEEL_QUIET_MS);
     return 0;
   }
   if (now - state.lastTime > WHEEL_QUIET_MS) state.accum = 0;

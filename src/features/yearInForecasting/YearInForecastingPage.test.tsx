@@ -30,23 +30,50 @@ describe('YearInForecastingPage', () => {
     globalThis.__GFC_DEV_MODE__ = false;
   });
 
-  test.each(['signed_out', 'disabled', 'error'] as const)(
-    'shows the friendly sign-in prompt instead of the recap for %s auth',
-    (status) => {
-      mockUseAuth.mockReturnValue({ status, user: null });
+  test('shows the friendly sign-in prompt for a signed-out visitor', () => {
+    mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
 
-      render(
-        <MemoryRouter>
-          <YearInForecastingPage />
-        </MemoryRouter>,
-      );
+    render(
+      <MemoryRouter>
+        <YearInForecastingPage />
+      </MemoryRouter>,
+    );
 
-      expect(screen.getByTestId('yif-gate')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Sign in to see your forecast year' })).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
-      expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
-    },
-  );
+    expect(screen.getByTestId('yif-gate')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in to see your forecast year' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
+    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+  });
+
+  test('shows a retryable auth error gate instead of sending the visitor to sign in again', () => {
+    mockUseAuth.mockReturnValue({ status: 'error', user: null });
+
+    render(
+      <MemoryRouter>
+        <YearInForecastingPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'We could not check your account' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+  });
+
+  test('explains that sign-in is unavailable when hosted auth is disabled', () => {
+    mockUseAuth.mockReturnValue({ status: 'disabled', user: null });
+
+    render(
+      <MemoryRouter>
+        <YearInForecastingPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Sign-in is not available in this build' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open forecast' })).toHaveAttribute('href', '/forecast');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+  });
 
   test('shows a loading gate instead of the recap while auth resolves', () => {
     mockUseAuth.mockReturnValue({ status: 'loading', user: null });

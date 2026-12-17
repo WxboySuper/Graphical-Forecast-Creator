@@ -1,6 +1,13 @@
 /** Wires wheel and pointer gestures on the stage root to next/previous scene actions. */
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { swipeDirection, wheelDirection, type GestureDirection, type SwipeStart, type WheelState } from './gestureMath';
+import {
+  normalizeWheelDelta,
+  swipeDirection,
+  wheelDirection,
+  type GestureDirection,
+  type SwipeStart,
+  type WheelState,
+} from './gestureMath';
 
 export interface SceneGestureOptions {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -55,6 +62,8 @@ const beginSwipe = ({
   if (event.button !== 0) return null;
   const target = event.target as HTMLElement | null;
   if (target?.closest(NON_SWIPE_SELECTOR)) return null;
+  const scene = target?.closest('.yif-scene') as HTMLElement | null;
+  if (scene && hasScrollableAncestorWithinScene(target, scene)) return null;
   return { x: event.clientX, y: event.clientY, time: performance.now() };
 };
 
@@ -91,7 +100,12 @@ const attachWheelNavigation = ({
   const handleWheel = (event: WheelEvent) => {
     const target = event.target as HTMLElement | null;
     if (wheelIsBlocked({ target, reviewOpen })) return;
-    const direction = wheelDirection({ state: wheelRef.current, deltaY: event.deltaY, now: performance.now() });
+    const deltaY = normalizeWheelDelta({
+      deltaY: event.deltaY,
+      deltaMode: event.deltaMode,
+      pageHeight: node.clientHeight,
+    });
+    const direction = wheelDirection({ state: wheelRef.current, deltaY, now: performance.now() });
     moveByDirection({ direction, goNext, goPrev });
   };
   node.addEventListener('wheel', handleWheel, { passive: true });

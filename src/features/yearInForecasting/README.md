@@ -135,7 +135,8 @@ switch stays available in compact form beside Review and Skip to my card.
   `fixtures.ts`; swapping to the real account history hook under `./data/` only replaces that
   hook body while the page keeps its loading, empty, error, and ready gates.
 - `YearInForecastingPage.tsx` reads `useAuth` before mounting the recap. Signed-out visitors see a
-  friendly sign-in prompt; the map, assets, and recap data stay unmounted.
+  friendly sign-in prompt, auth-check failures offer a retry, and disabled hosted auth explains
+  that no sign-in path exists. The map, assets, and recap data stay unmounted in every gate.
 - `derive.ts`, `model.ts`, and `forecasterType.ts` only sum counts, find maxima, and measure
   distances between recorded values. There are no averages, hit rates, or scores.
 - A missing value stays `null` or `0` as recorded, never zero-filled: sparse data has no hazard

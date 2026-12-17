@@ -22,6 +22,8 @@ import { useSceneGestures } from './useSceneGestures';
 import { useSceneKeyboard } from './useSceneKeyboard';
 import { useYearRecapData } from './useYearRecapData';
 import {
+  AuthDisabledPrompt,
+  AuthErrorPrompt,
   RecapEmptyPrompt,
   RecapErrorPrompt,
   RecapLoadingPrompt,
@@ -156,6 +158,8 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
 const YearInForecastingPage: React.FC = () => {
   const { status, user } = useAuth();
   if (status === 'loading') return <RecapLoadingPrompt />;
+  if (status === 'error') return <AuthErrorPrompt />;
+  if (status === 'disabled') return <AuthDisabledPrompt />;
   if (status !== 'signed_in' || !user) return <SignedOutPrompt />;
   return <YearRecapExperience userId={user.uid} />;
 };
