@@ -1,0 +1,36 @@
+src/features/yearInForecasting/mapCamera.test.ts
+  s_3f05a8a08ab0de::t_e9c97fbf261f6f 1-17,20-30
+  s_3f05a8a08ab0de::t_2ae753eb2e6bdb 18-19,31-32
+src/features/yearInForecasting/mapCamera.ts
+  s_3f05a8a08ab0de::t_4d0b3996cc965f 260
+  s_3f05a8a08ab0de::t_2eacc50aa42dcf 144-158
+src/features/yearInForecasting/YearExperienceView.tsx
+  s_3f05a8a08ab0de::t_5c13708fd7f290 100
+src/features/yearInForecasting/CardScene.tsx
+  s_3f05a8a08ab0de::t_7f5d8e1fb12618 133
+  s_3f05a8a08ab0de::t_e14ed451995caf 150-154
+  s_3f05a8a08ab0de::t_66d46141557936 23-24,37,45-53,63
+src/features/yearInForecasting/SceneStage.tsx
+  s_3f05a8a08ab0de::t_20774d12f556f9 32,65-73
+src/features/yearInForecasting/MapWorld.tsx
+  s_3f05a8a08ab0de::t_357b6a14ca7cd6 13,168-172,175,188,195-196,217-218,221-235
+src/features/yearInForecasting/CardScene.test.tsx
+  s_3f05a8a08ab0de::t_a1ccf035874b14 3,5-6,17-20,22,24-30,32-33,38-39,47,49,53-55,60,63-64
+  s_3f05a8a08ab0de::t_53d59e4665c26f 1-2,4,7-16,21,23,31,34-37,40-46,48,50-52,56-59,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d4eece0c9e51c9fd45207de4d2eaa379a065fd0",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
