@@ -7,6 +7,12 @@ const API_PREFIX = '/api';
 const ASSET_MOUNT = '/assets';
 const HEALTH_PROBE_TIMEOUT_MS = 5000;
 
+const healthRequestMethod = (method) => {
+  if (method === 'HEAD') return 'HEAD';
+  if (method === 'GET') return 'GET';
+  return null;
+};
+
 /** Matches the asset mount itself and all paths beneath it. */
 const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWith(`${ASSET_MOUNT}/`);
 /** Matches the API mount itself and all paths beneath it. */
@@ -60,10 +66,11 @@ const routeHealthCheck = async (request, requestUrl, env) => {
   const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
   const isHealthPath = pathname === '/api/app-health' || pathname === '/api/health';
   if (!isHealthPath) return null;
-  const isHead = request.method === 'HEAD';
-  if (request.method !== 'GET' && !isHead) {
+  const method = healthRequestMethod(request.method);
+  if (!method) {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   }
+  const isHead = method === 'HEAD';
   const normalizedUrl = new URL(requestUrl);
   normalizedUrl.pathname = pathname;
   const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
