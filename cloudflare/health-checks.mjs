@@ -186,7 +186,7 @@ const hasMarker = (html, marker) => {
 const attributeValue = (tag, name) => {
   const tagName = /^<[A-Za-z][^\s/>]*/.exec(tag);
   if (!tagName) return '';
-  const pattern = /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
+  const pattern = /(?:\s+|(?<=["']))([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
   pattern.lastIndex = tagName[0].length;
   let match = pattern.exec(tag);
   while (match) {

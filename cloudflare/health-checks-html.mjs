@@ -10,6 +10,8 @@ const rawTextEnd = (html, name, from) => {
 
 const commentEndAt = (html, start) => {
   if (!html.startsWith('<!--', start)) return null;
+  if (html.startsWith('<!-->', start)) return start + 5;
+  if (html.startsWith('<!--->', start)) return start + 6;
   const end = html.indexOf('-->', start + 4);
   return end < 0 ? html.length : end + 3;
 };

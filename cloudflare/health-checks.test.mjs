@@ -219,6 +219,16 @@ test('attribute values cannot satisfy a different root mount attribute', async (
   ), ['app.root_mount']);
 });
 
+test('a quoted attribute can be followed immediately by another attribute', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div class="app"id="root"></div>'
+    + '<script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
+});
+
 test('script and preload tags keep greater-than signs inside quoted attributes', async () => {
   const scriptHtml = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script data-x="a>b" src="/assets/app.js"></script>';
@@ -305,6 +315,16 @@ test('an unclosed HTML comment hides all following markers and mount elements', 
 test('comment openers in quoted attributes and raw-text strings do not hide real shell markup', async () => {
   const html = '<title>Graphical Forecast Creator</title><div title="<!--"></div><div id="root"></div>'
     + '<script src="/assets/app.js"></script><script>const comment = \'<!--\';</script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
+});
+
+test('abruptly closed HTML comments leave later shell markup visible', async () => {
+  const html = '<!--><title>Graphical Forecast Creator</title><div id="root"></div><!--->'
+    + '<script src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(
     new Request('https://service.example/api/app-health'),
     assetsEnv(html, null),
