@@ -1,0 +1,19 @@
+THIRD_PARTY_NOTICES.md
+  s_c7f37dc8077347::t_a7eed87d1a5319 81,83-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70812997ceb671615ec9da304ab36ff9a0e7f0e4",
+  "prompts": {},
+  "sessions": {
+    "s_c7f37dc8077347": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285a4-50df-7010-8d9a-72c88b9383b4",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
