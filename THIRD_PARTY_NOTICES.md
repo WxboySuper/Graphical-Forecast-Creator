@@ -78,11 +78,11 @@ to each.
 - **uuid** ^14.0.3 (root (pnpm)) — MIT — allowed
 - **vite** ^8.4.1 (root (pnpm)) — MIT — allowed
 - **yaml** 2.9.1 (root (pnpm)) — ISC — allowed
-- **@sentry/node** ^11.23.0 (server (npm)) — MIT — allowed
+- **@sentry/node** ^11.27.0 (server (npm)) — MIT — allowed
 - **express** ^5.3.0 (server (npm)) — MIT — allowed
-- **express-rate-limit** ^8.7.5 (server (npm)) — MIT — allowed
-- **firebase-admin** ^14.5.1 (server (npm)) — Apache-2.0 — allowed
-- **stripe** ^23.2.0 (server (npm)) — MIT — allowed
+- **express-rate-limit** ^8.7.6 (server (npm)) — MIT — allowed
+- **firebase-admin** ^14.6.0 (server (npm)) — Apache-2.0 — allowed
+- **stripe** ^23.3.0 (server (npm)) — MIT — allowed
 - **cfgrib** 0.9.15.1 (server (python)) — Apache-2.0 — allowed
 - **eccodes** 2.41.0 (server (python)) — Apache-2.0 — allowed
 - **numpy** 2.4.1 (server (python)) — BSD-3-Clause — allowed
