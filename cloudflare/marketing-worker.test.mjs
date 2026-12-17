@@ -49,12 +49,41 @@ test('marketing health checks the deployed page marker and its first-party scrip
     assert.equal(trailing.status, 200);
     const rejected = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'POST' }), env({ ASSETS: assets }));
     assert.equal(rejected.status, 405);
-    assert.equal(rejected.headers.get('allow'), 'GET');
+    assert.equal(rejected.headers.get('allow'), 'GET, HEAD');
 
     const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
     assert.equal(broken.status, 503);
     assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
     assert.equal(broken.headers.get('cache-control'), 'public, max-age=5');
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('marketing health canonicalizes slash aliases and serves HEAD without a body', async () => {
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let assetFetches = 0;
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  const assets = { fetch: (request) => {
+    assetFetches += 1;
+    return new URL(request.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><script src="/assets/app.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } });
+  } };
+  try {
+    const get = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
+    const head = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'HEAD' }), env({ ASSETS: assets }));
+    assert.equal(get.status, 200);
+    assert.equal(head.status, get.status);
+    assert.equal(head.body, null);
+    assert.equal(assetFetches, 2);
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;

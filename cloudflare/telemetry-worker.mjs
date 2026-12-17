@@ -36,11 +36,15 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
  * @param {number} now Current time in milliseconds.
  * @returns {Promise<Response>} The handler response.
  */
-function routeTelemetry(request, env, url, now) {
+async function routeTelemetry(request, env, url, now) {
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
   if (pathname === '/health') {
-    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
-    return healthResponse(request, env);
+    const isHead = request.method === 'HEAD';
+    if (request.method !== 'GET' && !isHead) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+    const healthUrl = new URL(url);
+    healthUrl.pathname = pathname;
+    const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
+    return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
   }
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);

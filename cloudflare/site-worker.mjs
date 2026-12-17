@@ -5,6 +5,7 @@ import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.
 
 const API_PREFIX = '/api';
 const ASSET_MOUNT = '/assets';
+const HEALTH_PROBE_TIMEOUT_MS = 5000;
 
 /** Matches the asset mount itself and all paths beneath it. */
 const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWith(`${ASSET_MOUNT}/`);
@@ -37,7 +38,7 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
     const probeUrl = new URL(requestUrl);
     probeUrl.search = '';
     probeUrl.hash = '';
-    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(HEALTH_PROBE_TIMEOUT_MS) });
     const response = await proxySiteApi(probeRequest, probeUrl, env);
     if (!response.ok) return healthJson(false, ['production.api']);
     const payload = await response.json().catch(() => null);
@@ -55,18 +56,21 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
  * behind the production API probe. Other methods on these paths return 405 instead of
  * proxying to the origin.
  */
-const routeHealthCheck = (request, requestUrl, env) => {
+const routeHealthCheck = async (request, requestUrl, env) => {
   const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
   const isHealthPath = pathname === '/api/app-health' || pathname === '/api/health';
   if (!isHealthPath) return null;
-  if (request.method !== 'GET') {
-    return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+  const isHead = request.method === 'HEAD';
+  if (request.method !== 'GET' && !isHead) {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   }
   const normalizedUrl = new URL(requestUrl);
   normalizedUrl.pathname = pathname;
-  const normalizedRequest = new Request(normalizedUrl, request);
-  if (pathname === '/api/app-health') return appAssetsHealth(normalizedRequest, env);
-  return productionApiHealth(normalizedRequest, normalizedUrl, env);
+  const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
+  const response = pathname === '/api/app-health'
+    ? await appAssetsHealth(normalizedRequest, env)
+    : await productionApiHealth(normalizedRequest, normalizedUrl, env);
+  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
 };
 
 /**

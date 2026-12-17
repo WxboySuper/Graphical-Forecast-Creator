@@ -108,7 +108,36 @@ test('health checks telemetry D1 and returns a short cacheable status', async ()
   assert.equal(trailing.status, 200);
   const rejected = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/', { method: 'POST' }), baseEnv());
   assert.equal(rejected.status, 405);
-  assert.equal(rejected.headers.get('allow'), 'GET');
+  assert.equal(rejected.headers.get('allow'), 'GET, HEAD');
+});
+
+test('telemetry health canonicalizes slash aliases and serves HEAD without a body', async () => {
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let probeStatements = 0;
+  const testEnv = baseEnv();
+  const prepare = testEnv.TELEMETRY_DB.prepare.bind(testEnv.TELEMETRY_DB);
+  testEnv.TELEMETRY_DB.prepare = (sql) => {
+    if (sql === 'SELECT 1' || sql === 'DELETE FROM telemetry_dedupe WHERE 0') probeStatements += 1;
+    return prepare(sql);
+  };
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  try {
+    const get = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), testEnv);
+    const head = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/', { method: 'HEAD' }), testEnv);
+    assert.equal(get.status, 200);
+    assert.equal(head.status, get.status);
+    assert.equal(head.body, null);
+    assert.equal(probeStatements, 2);
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
 });
 
 test('dedupe increments a daily count once and purge removes prior-day hashes', async () => {

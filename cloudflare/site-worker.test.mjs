@@ -131,6 +131,34 @@ test('production API health normalizes trailing slashes for cache keys and origi
   }
 });
 
+test('production health endpoints treat HEAD as GET and omit the response body', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  let apiProbes = 0;
+  globalThis.fetch = () => { apiProbes += 1; return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    const appResponse = await worker.fetch(new Request('https://app.gfcweather.com/api/app-health/', { method: 'HEAD' }), {
+      ASSETS: { fetch: (request) => new URL(request.url).pathname === '/'
+        ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>', { headers: { 'content-type': 'text/html' } })
+        : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) },
+    });
+    assert.equal(appResponse.status, 200);
+    assert.equal(appResponse.body, null);
+
+    const apiResponse = await worker.fetch(new Request('https://app.gfcweather.com/api/health/', { method: 'HEAD' }), {
+      API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi,
+    });
+    assert.equal(apiResponse.status, 200);
+    assert.equal(apiResponse.body, null);
+    assert.equal(apiProbes, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('health paths reject non-GET requests without proxying or reading assets', async () => {
   const originalFetch = globalThis.fetch;
   let proxied = false;
@@ -138,13 +166,13 @@ test('health paths reject non-GET requests without proxying or reading assets', 
   const noAssets = { fetch: () => assert.fail('health methods must not fall through to assets') };
   try {
     for (const path of ['/api/health', '/api/health/', '/api/app-health', '/api/app-health/']) {
-      for (const method of ['POST', 'HEAD', 'PUT']) {
+      for (const method of ['POST', 'PUT']) {
         const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method }), {
           API_ORIGIN: 'https://api.example.test',
           ASSETS: noAssets,
         });
         assert.equal(response.status, 405, `${method} ${path}`);
-        assert.equal(response.headers.get('allow'), 'GET');
+        assert.equal(response.headers.get('allow'), 'GET, HEAD');
         assert.equal(response.headers.get('cache-control'), 'no-store');
       }
     }
