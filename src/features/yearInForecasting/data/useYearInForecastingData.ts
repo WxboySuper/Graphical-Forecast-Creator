@@ -20,6 +20,18 @@ const getCardDate = (card: GradeCard): string | null => {
   return null;
 };
 
+const getLedgerYear = (entry: ForecastLedgerEntry): number | null => {
+  if (!isWithinHistoryRetention(entry.savedAt)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) return null;
+  return Number(entry.date.slice(0, 4));
+};
+
+const getGradedCardYear = (card: GradeCard): number | null => {
+  if (card.grade === null || !card.letter) return null;
+  const date = getCardDate(card);
+  return date ? Number(date.slice(0, 4)) : null;
+};
+
 /** Returns calendar years represented by either retained local history source, newest first. */
 export const getAvailableYears = (
   ledger: ForecastLedgerEntry[],
@@ -27,14 +39,12 @@ export const getAvailableYears = (
 ): number[] => {
   const years = new Set<number>();
   ledger.forEach((entry) => {
-    const year = Number(entry.date.slice(0, 4));
-    const retained = isWithinHistoryRetention(entry.savedAt);
-    if (retained && /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && Number.isInteger(year)) years.add(year);
+    const year = getLedgerYear(entry);
+    if (year !== null) years.add(year);
   });
   gradeCards.forEach((card) => {
-    if (card.grade === null || !card.letter) return;
-    const date = getCardDate(card);
-    if (date) years.add(Number(date.slice(0, 4)));
+    const year = getGradedCardYear(card);
+    if (year !== null) years.add(year);
   });
   return Array.from(years).sort((a, b) => b - a);
 };
