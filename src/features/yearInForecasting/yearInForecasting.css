@@ -462,6 +462,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  justify-content: safe center;
   width: 100%;
   max-width: 1320px;
   min-height: 0;
@@ -482,6 +483,7 @@
 
 .yif-scene--card {
   justify-content: center;
+  justify-content: safe center;
 }
 
 .yif[data-motion="reduce"] .yif-scene {
@@ -2560,7 +2562,9 @@
 .yif-gate {
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
+  justify-content: safe center;
   padding: clamp(24px, 5vw, 64px);
   overflow-y: auto;
 }
@@ -2726,6 +2730,7 @@
 
   .yif-scene {
     justify-content: center;
+    justify-content: safe center;
     padding-top: 4px;
   }
 
