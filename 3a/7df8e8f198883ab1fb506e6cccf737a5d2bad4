@@ -1,0 +1,29 @@
+cloudflare/health-checks.test.mjs
+  s_d62392755be204::t_54674e6668deb5 77-95,262-273,276,304-313
+cloudflare/marketing-worker.test.mjs
+  s_d62392755be204::t_dbb485abf595db 58-63
+cloudflare/health-checks-html.mjs
+  s_d62392755be204::t_18cc52ec0b7c12 1-79
+cloudflare/marketing-worker.mjs
+  s_d62392755be204::t_9cce4e033f2ebd 57
+cloudflare/health-checks.mjs
+  s_d62392755be204::t_98c45edc9621d5 1-2,263,268,280
+  s_d62392755be204::t_1bc8670e37ca11 162,206,208-209,225,229,367-369,377
+  s_d62392755be204::t_00541ed0fd48a4 202,218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a7df8e8f198883ab1fb506e6cccf737a5d2bad4",
+  "prompts": {},
+  "sessions": {
+    "s_d62392755be204": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28598-f44d-7d63-aebb-a12e63cb7434",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
