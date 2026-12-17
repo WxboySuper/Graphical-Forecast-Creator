@@ -23,21 +23,24 @@ export const useExperienceAssets = (): ExperienceAssets => {
   useEffect(() => {
     let alive = true;
     let fontsSettled = false;
-    let fontTimer: number | undefined;
 
     /** Settles fonts once, either as loaded or as failed/timed out. */
     const finishFonts = ({ failed }: { failed: boolean }) => {
       if (!alive || fontsSettled) return;
       fontsSettled = true;
-      if (fontTimer !== undefined) window.clearTimeout(fontTimer);
       if (failed) setFontsFailed(true);
       else setFontsReady(true);
     };
 
-    fontTimer = window.setTimeout(() => finishFonts({ failed: true }), FONT_LOAD_TIMEOUT_MS);
+    const fontTimer = window.setTimeout(() => finishFonts({ failed: true }), FONT_LOAD_TIMEOUT_MS);
+    /** Clears the timeout and records the font promise outcome once. */
+    const settleFromLoad = ({ failed }: { failed: boolean }) => {
+      window.clearTimeout(fontTimer);
+      finishFonts({ failed });
+    };
     loadExperienceFonts()
-      .then(() => finishFonts({ failed: false }))
-      .catch(() => finishFonts({ failed: true }));
+      .then(() => settleFromLoad({ failed: false }))
+      .catch(() => settleFromLoad({ failed: true }));
     loadBaseMapPaths()
       .then((paths) => {
         if (alive) setMapPaths(paths);
@@ -47,7 +50,7 @@ export const useExperienceAssets = (): ExperienceAssets => {
       });
     return () => {
       alive = false;
-      if (fontTimer !== undefined) window.clearTimeout(fontTimer);
+      window.clearTimeout(fontTimer);
     };
   }, []);
 
