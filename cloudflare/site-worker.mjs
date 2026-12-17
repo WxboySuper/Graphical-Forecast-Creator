@@ -70,7 +70,9 @@ const routeHealthCheck = async (request, requestUrl, env) => {
   const response = pathname === '/api/app-health'
     ? await appAssetsHealth(normalizedRequest, env)
     : await productionApiHealth(normalizedRequest, normalizedUrl, env);
-  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  if (!isHead) return response;
+  await response.body?.cancel();
+  return new Response(null, { status: response.status, headers: response.headers });
 };
 
 /**

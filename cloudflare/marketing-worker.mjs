@@ -57,7 +57,9 @@ const healthResponse = async (request, url, env) => {
     const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false, marker: 'graphical forecast creator' });
     return healthJson(failing.length === 0, failing);
   }, 'marketing-assets');
-  return isHead ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  if (!isHead) return response;
+  await response.body?.cancel();
+  return new Response(null, { status: response.status, headers: response.headers });
 };
 
 export default {

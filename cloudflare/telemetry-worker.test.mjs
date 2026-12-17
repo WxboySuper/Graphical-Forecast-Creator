@@ -134,6 +134,8 @@ test('telemetry health canonicalizes slash aliases and serves HEAD without a bod
     assert.equal(head.status, get.status);
     assert.equal(head.body, null);
     assert.equal(probeStatements, 2);
+    assert.equal(store.size, 1);
+    assert.equal(new URL([...store.keys()][0]).pathname, '/health');
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;

@@ -146,8 +146,8 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   }
 }, `${component}:${writeSql}`);
 
-// Allows a full app shell while limiting Worker memory used by health probes.
-const MAX_HTML_LENGTH = 500_000;
+/** Maximum root HTML body accepted for health inspection, in bytes. */
+const MAX_ROOT_HTML_BYTES = 500_000;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
 
 /**
@@ -164,7 +164,7 @@ const fetchHtml = async (assets, rootUrl) => {
       await response.body?.cancel();
       return null;
     }
-    return await readHtmlBodyWithinLimit(response, MAX_HTML_LENGTH);
+    return await readHtmlBodyWithinLimit(response, MAX_ROOT_HTML_BYTES);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -300,10 +300,16 @@ const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
 const bundleIsAvailable = async (assets, scriptUrl) => {
   try {
     const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
-    if (!response.ok) return false;
+    if (!response.ok) {
+      await response.body?.cancel();
+      return false;
+    }
     const contentType = response.headers.get('content-type')?.toLowerCase();
-    if (!contentType) return false;
-    return contentType.includes('javascript') || contentType.includes('ecmascript');
+    if (!contentType || (!contentType.includes('javascript') && !contentType.includes('ecmascript'))) {
+      await response.body?.cancel();
+      return false;
+    }
+    return true;
   } catch { return false; }
 };
 
