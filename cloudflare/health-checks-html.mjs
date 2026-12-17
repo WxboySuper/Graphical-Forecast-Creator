@@ -39,10 +39,11 @@ const fragmentAt = (html, tagStart, tagPattern) => {
   const tagEnd = tagMatch.index + tag.length;
   const rawText = rawTextAfter(html, tag, tagEnd);
   return {
-    visible: tag + (rawText?.titleText ?? ''),
+    // Keep title text for the product marker while ignoring raw-text content as markup.
+    visible: tag + rawText.titleText,
     startTags: name ? [tag] : [],
-    cursor: rawText?.cursor ?? tagEnd,
-    unclosed: rawText?.unclosed ?? false,
+    cursor: rawText.cursor,
+    unclosed: rawText.unclosed,
   };
 };
 
@@ -116,7 +117,7 @@ export const readHtmlBodyWithinLimit = async (response, maxBytes) => {
     await response.body?.cancel();
     return null;
   }
-  if (!response.body) return '';
+  if (!response.body) return null;
   const content = await readChunksWithinLimit(response.body, maxBytes);
   if (!content) return null;
   return decodeHtmlChunks(content.chunks, content.byteLength);
