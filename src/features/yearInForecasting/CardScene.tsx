@@ -39,6 +39,54 @@ interface CardAssetReadiness {
   fallbackMessage: string | null;
 }
 
+/** Pending warning while bundled fonts still have not settled. */
+const fontWaitingMessage = ({
+  fontsReady,
+  fontsFailed,
+}: {
+  fontsReady: boolean;
+  fontsFailed: boolean;
+}): string | null => {
+  if (fontsReady || fontsFailed) return null;
+  return 'Waiting for fonts before export.';
+};
+
+/** Pending warning while map boundaries still have not settled. */
+const mapWaitingMessage = ({
+  map,
+  mapFailed,
+}: {
+  map: BaseMapPaths | null;
+  mapFailed: boolean;
+}): string | null => {
+  if (map !== null || mapFailed) return null;
+  return 'Waiting for map boundaries before export.';
+};
+
+/** Warning shown when fonts timed out or failed and export falls back. */
+const fontFallbackNote = ({
+  fontsReady,
+  fontsFailed,
+}: {
+  fontsReady: boolean;
+  fontsFailed: boolean;
+}): string | null => {
+  if (!fontsFailed || fontsReady) return null;
+  return 'Fonts did not finish loading, so the saved card will use available fallback fonts.';
+};
+
+/** Warning shown when map boundaries failed and export omits map tiles. */
+const mapFallbackNote = ({
+  map,
+  mapFailed,
+}: {
+  map: BaseMapPaths | null;
+  mapFailed: boolean;
+}): string | null => {
+  if (!mapFailed || map !== null) return null;
+  return 'Map boundaries did not load, so the saved card will leave out the map tiles.';
+};
+
 /** Resolves whether export can run now, or which asset is still pending or failed. */
 export const getCardAssetReadiness = ({
   fontsReady,
@@ -51,19 +99,11 @@ export const getCardAssetReadiness = ({
   map: BaseMapPaths | null;
   mapFailed: boolean;
 }): CardAssetReadiness => {
-  const fontsSettled = fontsReady || fontsFailed;
-  const waitingMessage = !fontsSettled
-    ? 'Waiting for fonts before export.'
-    : map === null && !mapFailed
-      ? 'Waiting for map boundaries before export.'
-      : null;
+  const waitingMessage = fontWaitingMessage({ fontsReady, fontsFailed })
+    ?? mapWaitingMessage({ map, mapFailed });
   const fallbackNotes = [
-    fontsFailed && !fontsReady
-      ? 'Fonts did not finish loading, so the saved card will use available fallback fonts.'
-      : null,
-    mapFailed && map === null
-      ? 'Map boundaries did not load, so the saved card will leave out the map tiles.'
-      : null,
+    fontFallbackNote({ fontsReady, fontsFailed }),
+    mapFallbackNote({ map, mapFailed }),
   ].filter((note): note is string => note !== null);
   return {
     assetsSettled: waitingMessage === null,
