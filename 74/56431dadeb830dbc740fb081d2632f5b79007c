@@ -1,0 +1,19 @@
+src/features/yearInForecasting/CardScene.tsx
+  s_3f05a8a08ab0de::t_026f595370c2f2 42-89,102-103,105-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7456431dadeb830dbc740fb081d2632f5b79007c",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
