@@ -1,0 +1,30 @@
+src/features/yearInForecasting/SceneFooter.test.tsx
+  s_3f05a8a08ab0de::t_7f704c7ab9d864 1-39
+src/features/yearInForecasting/fonts.ts
+  s_3f05a8a08ab0de::t_16870d9324eda3 27,36-39
+src/features/yearInForecasting/useExperienceAssets.test.tsx
+  s_3f05a8a08ab0de::t_2d0aa9008aa3fa 1-53
+src/features/yearInForecasting/copyTypes.ts
+  s_3f05a8a08ab0de::t_603148f0d38ee1 40-41
+src/features/yearInForecasting/SceneFooter.tsx
+  s_3f05a8a08ab0de::t_366da84515be04 72
+  s_3f05a8a08ab0de::t_8d9cc27b806d17 54,77,83,93-94
+src/features/yearInForecasting/copyRecap.ts
+  s_3f05a8a08ab0de::t_8ccadefae1c09f 235-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b9befb001c27ac4d016095ef17715ed2f36d681",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
