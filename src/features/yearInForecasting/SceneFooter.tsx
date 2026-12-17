@@ -38,12 +38,6 @@ const SceneDot: React.FC<SceneDotProps> = ({ index, active, label, onGoTo }) => 
 /** Zero-pads a scene step number for the compact counter. */
 const twoDigit = (value: number): string => String(value).padStart(2, '0');
 
-/** Accessible label for the round next button. */
-const nextStepLabel = ({ copy, sceneIndex, total }: { copy: YearCopy; sceneIndex: number; total: number }): string => {
-  const label = nextButtonLabel({ copy, index: sceneIndex, total });
-  return label === copy.chrome.next ? 'Next scene' : label;
-};
-
 /** Top progress rail with hint and counter, plus a centred dot rail and round arrows. */
 export const SceneFooter: React.FC<SceneFooterProps> = ({
   copy,
@@ -57,6 +51,7 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
   const atStart = sceneIndex === 0;
   const atEnd = sceneIndex === total - 1;
   const progress = `${((sceneIndex + 1) / total) * 100}%`;
+  const nextLabel = nextButtonLabel({ copy, index: sceneIndex, total });
   return (
     <div className="yif__footer-shell">
       <div className="yif__progress-row">
@@ -74,18 +69,18 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
           className="yif-navbtn yif-navbtn--ghost"
           onClick={onPrev}
           disabled={atStart}
-          aria-label="Previous scene"
+          aria-label={copy.chrome.prev}
           title={copy.chrome.prev}
         >
           <ArrowLeft size={17} aria-hidden="true" />
         </button>
-        <div className="yif__dots" role="group" aria-label="Scenes">
+        <div className="yif__dots" role="group" aria-label={copy.chrome.scenesLabel}>
           {scenes.map((id, index) => (
             <SceneDot
               key={id}
               index={index}
               active={index === sceneIndex}
-              label={`Go to scene ${index + 1}: ${copy.sceneTitles[id]}`}
+              label={`${copy.chrome.goToScene} ${index + 1}: ${copy.sceneTitles[id]}`}
               onGoTo={onGoTo}
             />
           ))}
@@ -95,8 +90,8 @@ export const SceneFooter: React.FC<SceneFooterProps> = ({
           className="yif-navbtn yif-navbtn--primary"
           onClick={onNext}
           disabled={atEnd}
-          aria-label={nextStepLabel({ copy, sceneIndex, total })}
-          title={nextButtonLabel({ copy, index: sceneIndex, total })}
+          aria-label={nextLabel}
+          title={nextLabel}
         >
           <ArrowRight size={17} aria-hidden="true" />
         </button>

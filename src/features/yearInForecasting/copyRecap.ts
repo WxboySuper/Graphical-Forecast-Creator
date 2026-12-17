@@ -232,6 +232,8 @@ export const buildChromeCopy = ({ data }: { data: YearInForecastingData }): Year
   prev: 'Back',
   next: 'Next',
   end: 'End',
+  scenesLabel: 'Scenes',
+  goToScene: 'Go to scene',
   replay: 'Replay',
   navHint: 'Scroll, swipe, or use the arrow keys',
 });

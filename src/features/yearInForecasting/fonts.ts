@@ -24,7 +24,7 @@ const registerFace = async (
   document.fonts.add(face);
 };
 
-/** Loads both families once. Resolves quietly when the browser lacks FontFace support. */
+/** Loads both families once and rejects if a face fails to load. Resolves quietly without FontFace support. */
 export const loadExperienceFonts = (): Promise<void> => {
   if (fontPromise) return fontPromise;
   fontPromise = Promise.all([
@@ -33,7 +33,10 @@ export const loadExperienceFonts = (): Promise<void> => {
     registerFace('IBM Plex Mono', plexMono600Url, { weight: '600', display: 'swap' }),
   ])
     .then(() => undefined)
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      fontPromise = null;
+      throw error;
+    });
   return fontPromise;
 };
 

@@ -37,6 +37,8 @@ export interface YearCopy {
     prev: string;
     next: string;
     end: string;
+    scenesLabel: string;
+    goToScene: string;
     replay: string;
     navHint: string;
   };
