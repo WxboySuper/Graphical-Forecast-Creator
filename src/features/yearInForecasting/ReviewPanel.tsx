@@ -2,7 +2,8 @@
  * Review drawer for comparing voices and data sets, jumping between scenes, and checking
  * the title rules and data notes without leaving the experience.
  */
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { useModalFocusTrap } from '../../hooks/useModalFocusTrap';
 import type { Voice } from './copy';
 import type { DataSetId } from './fixtures';
 import type { DerivedYear } from './model';
@@ -48,15 +49,11 @@ const DATA_OPTIONS: ReadonlyArray<SegmentOption<DataSetId>> = [
 export const ReviewPanel: React.FC<ReviewPanelProps> = (props) => {
   const { voice, onChangeVoice, dataSet, onChangeDataSet, scenes, currentScene, derived, onJump, onClose } = props;
   const closeRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
+  const { setModalRef } = useModalFocusTrap({ active: true, onClose });
 
   return (
     <div className="yif-review-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className="yif-review" role="dialog" aria-modal="true" aria-label="Review controls" ref={panelRef}>
+      <aside className="yif-review" role="dialog" aria-modal="true" aria-label="Review controls" ref={setModalRef}>
         <ReviewHeader closeRef={closeRef} onClose={onClose} />
         <div className="yif-review__body">
           <ReviewSection title="Voice">

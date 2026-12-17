@@ -125,8 +125,9 @@ All motion is one-time or user-triggered, and reduced motion (`prefers-reduced-m
 | Hover/focus feedback | Pointer/focus | 0.15 s colour/border only; no movement | Colour only |
 
 Removed the looping 2.4 s active-stop halo pulse from round 2. No infinite CSS animations remain;
-the journey rAF loop ends and the map loop only paints state changes/camera easing with no
-visible loop when settled.
+the journey rAF loop ends and the map loop stops once the camera settles, restarting only when a
+scene, viewport, stop, or reduced-motion input changes. On narrow screens the Playful/Discussion
+switch stays available in compact form beside Review and Skip to my card.
 
 ## Data rules
 
@@ -180,8 +181,8 @@ Fresh on the Map (3 forecasts across 2 months).
   `GEO_BOUNDARY_SOURCES`; fonts are the two packages already in devDependencies (Bricolage
   Grotesque and IBM Plex Mono, loaded only on this route).
 - Lazy feature output on a local build: about 96.3 kB JS (30.3 kB gzip) and 50.4 kB CSS
-  (9.7 kB gzip), plus the two font families. The total JS budget check reports 3,804.1 kB raw
-  across 84 chunks against the 4,000 kB limit, and `/year-in-forecasting` has its own 575 KiB
+  (9.7 kB gzip), plus the two font families. The total JS budget check reports 3,805.0 kB raw
+  across 85 chunks against the 4,000 kB limit, and `/year-in-forecasting` has its own 575 KiB
   Brotli route budget.
 - The SVG map and the share card share the same projection and boundary paths, the SHIFT
   letterform geometry (`shiftLettering.ts` feeds both `ShiftWordmark.tsx` and

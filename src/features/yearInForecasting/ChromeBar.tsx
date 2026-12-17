@@ -53,6 +53,7 @@ export const ChromeBar: React.FC<ChromeBarProps> = ({
           type="button"
           className="yif-chip-btn"
           onClick={onOpenReview}
+          aria-label={copy.chrome.review}
           aria-expanded={reviewOpen}
           aria-haspopup="dialog"
         >
@@ -60,7 +61,7 @@ export const ChromeBar: React.FC<ChromeBarProps> = ({
           <span>{copy.chrome.review}</span>
         </button>
       ) : null}
-      <button type="button" className="yif-skip-btn" onClick={onSkipToCard}>
+      <button type="button" className="yif-skip-btn" onClick={onSkipToCard} aria-label={copy.chrome.skipToCard}>
         <span>{copy.chrome.skipToCard}</span>
         <ArrowRight size={15} aria-hidden="true" />
       </button>

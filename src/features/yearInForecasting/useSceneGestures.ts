@@ -10,13 +10,31 @@ export interface SceneGestureOptions {
 }
 
 const NON_SWIPE_SELECTOR = 'button, a, input, [data-no-swipe], .yif-review';
+const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
+
+/** True when an element has its own vertical overflow that can consume wheel input. */
+const elementCanScrollVertically = (element: HTMLElement): boolean => {
+  const style = window.getComputedStyle(element);
+  return SCROLLABLE_OVERFLOW.test(style.overflowY) && element.scrollHeight > element.clientHeight + 4;
+};
+
+/** True when the target or a closer ancestor within the scene has a vertical scroll area. */
+export const hasScrollableAncestorWithinScene = (target: HTMLElement | null, scene: HTMLElement): boolean => {
+  let node: HTMLElement | null = target;
+  while (node) {
+    if (elementCanScrollVertically(node)) return true;
+    if (node === scene) return false;
+    node = node.parentElement;
+  }
+  return false;
+};
 
 /** True when a wheel event should scroll or be ignored instead of changing scenes. */
-const wheelIsBlocked = ({ target, reviewOpen }: { target: HTMLElement | null; reviewOpen: boolean }): boolean => {
+export const wheelIsBlocked = ({ target, reviewOpen }: { target: HTMLElement | null; reviewOpen: boolean }): boolean => {
   if (reviewOpen) return true;
   if (target?.closest('.yif-review')) return true;
   const scene = target?.closest('.yif-scene') as HTMLElement | null;
-  return Boolean(scene && scene.scrollHeight > scene.clientHeight + 4);
+  return scene ? hasScrollableAncestorWithinScene(target, scene) : false;
 };
 
 /** Moves to the next or previous scene for a gesture direction. */

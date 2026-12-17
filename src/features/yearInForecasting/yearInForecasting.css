@@ -2647,12 +2647,24 @@
 
 @media (max-width: 900px) {
   .yif-voice-switch {
-    display: none;
+    height: 30px;
+  }
+
+  .yif .yif-voice-switch button {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 10.5px !important;
   }
 
   .yif-card-scene {
     grid-template-columns: minmax(0, 320px) minmax(0, auto);
     column-gap: 24px;
+  }
+}
+
+@media (max-width: 520px) {
+  .yif__brand-copy {
+    display: none;
   }
 }
 
@@ -3396,8 +3408,15 @@
     width: calc(100% - 24px);
   }
 
-  .yif-brand-copy {
+  .yif .yif-skip-btn span {
     display: none;
+  }
+
+  .yif .yif-skip-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
   }
 
   .yif-split__mark {
