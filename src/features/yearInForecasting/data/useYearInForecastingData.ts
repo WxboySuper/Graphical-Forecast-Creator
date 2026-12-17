@@ -14,6 +14,12 @@ export type YearInForecastingDataState =
   | { status: 'empty'; data: YearInForecastingData }
   | { status: 'ready'; data: YearInForecastingData };
 
+const getCardDate = (card: GradeCard): string | null => {
+  if (card.reportDate && /^\d{4}-\d{2}-\d{2}$/.test(card.reportDate)) return card.reportDate;
+  if (Number.isFinite(Date.parse(card.createdAt))) return getLocalCalendarDate(new Date(card.createdAt));
+  return null;
+};
+
 /** Returns calendar years represented by either retained local history source, newest first. */
 export const getAvailableYears = (
   ledger: ForecastLedgerEntry[],
@@ -25,11 +31,7 @@ export const getAvailableYears = (
     if (/^\d{4}-\d{2}-\d{2}$/.test(entry.date) && Number.isInteger(year)) years.add(year);
   });
   gradeCards.forEach((card) => {
-    const date = card.reportDate && /^\d{4}-\d{2}-\d{2}$/.test(card.reportDate)
-      ? card.reportDate
-      : Number.isFinite(Date.parse(card.createdAt))
-        ? getLocalCalendarDate(new Date(card.createdAt))
-        : null;
+    const date = getCardDate(card);
     if (date) years.add(Number(date.slice(0, 4)));
   });
   return Array.from(years).sort((a, b) => b - a);
