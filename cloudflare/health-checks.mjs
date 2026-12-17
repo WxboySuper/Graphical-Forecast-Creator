@@ -207,7 +207,7 @@ const attributeValue = (tag, name) => {
  */
 const hasRootMount = (html, rootId) => {
   const expected = rootId ?? 'root';
-  for (const match of html.matchAll(/<[A-Za-z][^>]*>/gi)) {
+  for (const match of html.matchAll(/<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
     if (attributeValue(match[0], 'id') === expected) return true;
   }
   return false;
@@ -265,15 +265,15 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
  * Removes HTML comments repeatedly until no comment opener remains.
  *
  * Repeating matters because stripping one comment can join surrounding text into a new opener.
- * An opener with no closer stops the loop with the markup unchanged from that pass.
+ * An opener with no closer hides the rest of the document, so its tail is removed too.
  *
  * @param {string} html The fetched root HTML.
- * @returns {string} The markup with every complete HTML comment removed.
+ * @returns {string} The markup with comments and any unterminated comment tail removed.
  */
 const stripHtmlComments = (html) => {
   let markup = html;
   while (markup.includes('<!--')) {
-    const stripped = markup.replace(/<!--[\s\S]*?-->/g, '');
+    const stripped = markup.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
     if (stripped === markup) break;
     markup = stripped;
   }
@@ -306,7 +306,9 @@ const findAppBundles = (visibleHtml, rootUrl, assetPrefix) => {
     const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
     const isScriptPreload = rel.includes('preload') && attributeValue(tag, 'as').toLowerCase() === 'script';
     if (!rel.includes('modulepreload') && !isScriptPreload) continue;
-    addBundle(attributeValue(tag, 'href'));
+    const href = attributeValue(tag, 'href');
+    if (!href) continue;
+    addBundle(href);
   }
   return bundles;
 };

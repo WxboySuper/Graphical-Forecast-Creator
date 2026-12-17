@@ -174,6 +174,40 @@ test('an unquoted root mount id satisfies the shell check', async () => {
   ), []);
 });
 
+test('unquoted root mount IDs must end at an HTML attribute boundary', async () => {
+  const request = new Request('https://service.example/api/app-health');
+  for (const id of ['root.other', 'root/']) {
+    const html = `<title>Graphical Forecast Creator</title><div id=${id}></div><script src="/assets/app.js"></script>`;
+    assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  }
+});
+
+test('root mount parsing keeps greater-than signs inside quoted attributes', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div title="a>b" id="root"></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  ), []);
+});
+
+test('missing or empty module preload hrefs do not resolve to the app root', async () => {
+  for (const href of ['', null]) {
+    const preload = href === null ? '<link rel="modulepreload">' : '<link rel="modulepreload" href="">';
+    const html = `<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>${preload}`;
+    const fetched = [];
+    const env = { ASSETS: { fetch: (request) => {
+      const { pathname } = new URL(request.url);
+      fetched.push(pathname);
+      return pathname === '/'
+        ? Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }))
+        : Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+    } } };
+    assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { assetPrefix: '/' }), []);
+    assert.deepEqual(fetched, ['/', '/assets/app.js']);
+  }
+});
+
 test('mismatched quote marks and data-src attributes do not satisfy the shell check', async () => {
   const request = new Request('https://service.example/api/app-health');
   const mismatched = '<title>Graphical Forecast Creator</title><div id="root\'></div><script src="/assets/app.js"></script>';
@@ -200,6 +234,16 @@ test('an asset inspection exception reports a named app failure', async () => {
 test('commented-out markers and mount elements do not satisfy the shell check', async () => {
   const html = '<!-- <title>Graphical Forecast Creator</title><div id="root"></div> -->'
     + '<title>Other</title><div id="app"></div><script src="/assets/app.js"></script>';
+  const failing = await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { marker: 'graphical forecast creator', rootId: 'root' },
+  );
+  assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
+});
+
+test('an unclosed HTML comment hides all following markers and mount elements', async () => {
+  const html = '<script src="/assets/app.js"></script><!-- <title>Graphical Forecast Creator</title><div id="root"></div>';
   const failing = await inspectAppAssets(
     new Request('https://service.example/api/app-health'),
     assetsEnv(html, null),
