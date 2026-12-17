@@ -1,0 +1,29 @@
+src/features/yearInForecasting/copyNarrative.ts
+  s_3f05a8a08ab0de::t_6c6fae4bb2a162 180-186,193,210-212
+  s_3f05a8a08ab0de::t_f532dc32b871df 15,17-18
+  s_3f05a8a08ab0de::t_6bb72ab32d89f4 40
+src/features/yearInForecasting/derive.test.ts
+  s_3f05a8a08ab0de::t_9634d0da9b9549 215-217
+src/features/yearInForecasting/copyRecap.ts
+  s_3f05a8a08ab0de::t_663d48668d3ccd 161,163,185-186
+src/features/yearInForecasting/format.ts
+  s_3f05a8a08ab0de::t_294f651744f6f6 43,45
+src/features/yearInForecasting/copy.test.ts
+  s_3f05a8a08ab0de::t_c035466f39ce50 175-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01579a3505b9848316b53411e6eb4b610a4d8d56",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
