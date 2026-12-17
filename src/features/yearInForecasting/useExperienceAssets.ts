@@ -6,6 +6,9 @@ import { loadBaseMapPaths, type BaseMapPaths } from './mapProjection';
 /** Longest wait for the bundled fonts before the scene continues and export can proceed. */
 export const FONT_LOAD_TIMEOUT_MS = 4000;
 
+/** Longest wait for vendored map boundaries before the scene continues without them. */
+export const MAP_LOAD_TIMEOUT_MS = 4000;
+
 export interface ExperienceAssets {
   fontsReady: boolean;
   fontsFailed: boolean;
@@ -13,46 +16,61 @@ export interface ExperienceAssets {
   mapFailed: boolean;
 }
 
-/** Loads fonts and vendored boundaries once and reports their state. */
-export const useExperienceAssets = (): ExperienceAssets => {
-  const [fontsReady, setFontsReady] = useState(false);
-  const [fontsFailed, setFontsFailed] = useState(false);
-  const [mapPaths, setMapPaths] = useState<BaseMapPaths | null>(null);
-  const [mapFailed, setMapFailed] = useState(false);
+interface TimedAssetOptions<T> {
+  load: () => Promise<T>;
+  timeoutMs: number;
+}
+
+/** Resolves one asset once on success, rejection, or timeout. */
+const useTimedAsset = <T,>({ load, timeoutMs }: TimedAssetOptions<T>) => {
+  const [value, setValue] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    let fontsSettled = false;
+    let settled = false;
 
-    /** Settles fonts once, either as loaded or as failed/timed out. */
-    const finishFonts = ({ failed }: { failed: boolean }) => {
-      if (!alive || fontsSettled) return;
-      fontsSettled = true;
-      if (failed) setFontsFailed(true);
-      else setFontsReady(true);
+    /** Records a timeout once while the component is still mounted. */
+    const failOnTimeout = () => {
+      if (!alive || settled) return;
+      settled = true;
+      setFailed(true);
     };
-
-    const fontTimer = window.setTimeout(() => finishFonts({ failed: true }), FONT_LOAD_TIMEOUT_MS);
-    /** Clears the timeout and records the font promise outcome once. */
-    const settleFromLoad = ({ failed }: { failed: boolean }) => {
-      window.clearTimeout(fontTimer);
-      finishFonts({ failed });
+    const timer = window.setTimeout(failOnTimeout, timeoutMs);
+    /** Records the asset promise outcome once and clears its timeout. */
+    const settleFromLoad = ({ nextValue, didFail }: { nextValue: T | null; didFail: boolean }) => {
+      if (!alive || settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (didFail || nextValue === null) setFailed(true);
+      else setValue(nextValue);
     };
-    loadExperienceFonts()
-      .then(() => settleFromLoad({ failed: false }))
-      .catch(() => settleFromLoad({ failed: true }));
-    loadBaseMapPaths()
-      .then((paths) => {
-        if (alive) setMapPaths(paths);
-      })
-      .catch(() => {
-        if (alive) setMapFailed(true);
-      });
+    load()
+      .then((nextValue) => settleFromLoad({ nextValue, didFail: false }))
+      .catch(() => settleFromLoad({ nextValue: null, didFail: true }));
     return () => {
       alive = false;
-      window.clearTimeout(fontTimer);
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [load, timeoutMs]);
 
-  return { fontsReady, fontsFailed, mapPaths, mapFailed };
+  return { value, failed };
+};
+
+/** Wraps the font loader with a settled value the shared asset hook can store. */
+const loadFontsWithMarker = async (): Promise<true> => {
+  await loadExperienceFonts();
+  return true;
+};
+
+/** Loads fonts and vendored boundaries once and reports their state. */
+export const useExperienceAssets = (): ExperienceAssets => {
+  const fonts = useTimedAsset({ load: loadFontsWithMarker, timeoutMs: FONT_LOAD_TIMEOUT_MS });
+  const map = useTimedAsset<BaseMapPaths>({ load: loadBaseMapPaths, timeoutMs: MAP_LOAD_TIMEOUT_MS });
+  return {
+    fontsReady: fonts.value !== null,
+    fontsFailed: fonts.failed,
+    mapPaths: map.value,
+    mapFailed: map.failed,
+  };
 };

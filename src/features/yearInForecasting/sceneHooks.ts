@@ -105,7 +105,10 @@ export const useCountUp = ({
   const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (!canAnimateCount({ active, reducedMotion })) return undefined;
+    if (!canAnimateCount({ active, reducedMotion })) {
+      setValue(0);
+      return undefined;
+    }
     setValue(0);
     return startCountUp({ target, delayMs, durationMs, onValue: setValue });
   }, [target, active, reducedMotion, delayMs, durationMs]);

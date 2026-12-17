@@ -64,12 +64,21 @@ describe('CardScene export readiness', () => {
   });
 
   test('allows export with a warning when fonts fail to settle', async () => {
-    renderScene({ fontsReady: false, fontsFailed: true, map: null, mapFailed: false });
+    renderScene({
+      fontsReady: false,
+      fontsFailed: true,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
     const button = screen.getByRole('button', { name: 'Download story PNG' });
     expect(button).toBeEnabled();
     expect(screen.getByRole('status')).toHaveTextContent('Fonts did not finish loading');
     expect(screen.getByRole('status')).toHaveTextContent('Ready to export at 1080 × 1920.');
     fireEvent.click(button);
-    await waitFor(() => expect(mockedExport).toHaveBeenCalledWith(expect.any(Object), 'story', null));
+    await waitFor(() => expect(mockedExport).toHaveBeenCalledWith(expect.any(Object), 'story', {
+      countries: '',
+      states: '',
+      lakes: '',
+    }));
   });
 });

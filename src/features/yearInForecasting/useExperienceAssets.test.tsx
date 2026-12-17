@@ -2,7 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { loadExperienceFonts } from './fonts';
 import { loadBaseMapPaths } from './mapProjection';
-import { FONT_LOAD_TIMEOUT_MS, useExperienceAssets } from './useExperienceAssets';
+import { FONT_LOAD_TIMEOUT_MS, MAP_LOAD_TIMEOUT_MS, useExperienceAssets } from './useExperienceAssets';
 
 jest.mock('./fonts', () => ({
   loadExperienceFonts: jest.fn(),
@@ -48,6 +48,23 @@ describe('useExperienceAssets', () => {
 
     expect(result.current.fontsFailed).toBe(true);
     expect(result.current.fontsReady).toBe(false);
+    unmount();
+  });
+
+  test('marks map failed after the timeout when loading stalls', () => {
+    jest.useFakeTimers();
+    mockedLoadFonts.mockResolvedValue(undefined);
+    mockedLoadMap.mockReturnValue(new Promise(() => {}));
+
+    const { result, unmount } = renderHook(() => useExperienceAssets());
+    expect(result.current.mapFailed).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS);
+    });
+
+    expect(result.current.mapFailed).toBe(true);
+    expect(result.current.mapPaths).toBeNull();
     unmount();
   });
 });

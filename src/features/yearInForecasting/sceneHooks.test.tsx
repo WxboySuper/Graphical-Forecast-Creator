@@ -43,6 +43,11 @@ describe('useCountUp', () => {
     });
 
     expect(result.current).toBe(10);
+
+    rerender({ active: false });
+    expect(result.current).toBe(10);
+    rerender({ active: true });
+    expect(result.current).toBe(0);
     unmount();
   });
 });
