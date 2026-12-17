@@ -26,7 +26,7 @@ jobs:
     concurrency:
       group: stable-promotion
       cancel-in-progress: false
-    environment: production-promote
+    environment: stable-branch-admin
     env:
       SOURCE_REF: ${{ inputs.source_ref }}
       TARGET_VERSION: ${{ inputs.version }}
@@ -81,7 +81,7 @@ jobs:
 
       - name: Commit and push promotion branch
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GH_PAT: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
         run: |
           set -euo pipefail
           git add package.json deploy/production-release.json CHANGELOG.md
@@ -92,8 +92,8 @@ jobs:
 
       - name: Open draft promotion PR
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          GH_PAT: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
+          GH_TOKEN: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
           PROMOTION_BRANCH: ${{ steps.branch.outputs.branch }}
         run: |
           set -euo pipefail

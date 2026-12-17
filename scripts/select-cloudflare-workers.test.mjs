@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectWorkers, selectWorkersSince } from './select-cloudflare-workers.mjs';
+import { planWorkerDeployments, selectWorkers, selectWorkersSince } from './select-cloudflare-workers.mjs';
 
 test('production selection includes a Worker only when its watched files changed', () => {
   assert.deepEqual(selectWorkers('production', ['cloudflare/feedback/store.mjs']).map(({ name }) => name), ['gfc-feedback']);
@@ -11,6 +11,8 @@ test('production selection includes a Worker only when its watched files changed
 test('manual redeploy selection can name one Worker or all shared Workers', () => {
   assert.deepEqual(selectWorkers('production', [], 'feedback').map(({ name }) => name), ['gfc-feedback']);
   assert.deepEqual(selectWorkers('production', [], 'all').map(({ name }) => name), ['gfc-feedback', 'gfc-telemetry']);
+  assert.throws(() => selectWorkers('production', [], 'telemtry'), /Unknown Worker selection/);
+  assert.throws(() => planWorkerDeployments('production', {}, 'HEAD', 'telemtry'), /Unknown Worker selection/);
 });
 
 test('undeployed gfc-tstm config is not selected', () => {

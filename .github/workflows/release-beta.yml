@@ -343,8 +343,8 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && !inputs.dry_run }}
     permissions:
       contents: read
-      # deploy-workers.yml's production job asks for actions: read; a caller must grant every permission any job in the called workflow requests, or the run fails at startup.
-      actions: read
+      # Production jobs in the called workflow upload plan/state artifacts. The beta job itself stays actions: read.
+      actions: write
     # The one beta Worker deploy path, shared with the emergency redeploy.
     uses: ./.github/workflows/deploy-workers.yml
     with:

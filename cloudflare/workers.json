@@ -52,6 +52,7 @@
       "config": "cloudflare/wrangler.feedback.jsonc",
       "d1Database": "gfc-feedback",
       "migrateBeforeDeploy": true,
+      "migrationsDir": "cloudflare/feedback/migrations",
       "targets": ["production"],
       "deployPath": "deploy-workers",
       "watchPaths": ["cloudflare/feedback/**", "cloudflare/feedback-worker.mjs", "cloudflare/discord-ping.mjs", "cloudflare/wrangler.feedback.jsonc", "cloudflare/workers.json"]
@@ -61,6 +62,7 @@
       "config": "cloudflare/wrangler.telemetry.jsonc",
       "d1Database": "gfc-telemetry",
       "migrateBeforeDeploy": true,
+      "migrationsDir": "cloudflare/telemetry/migrations",
       "targets": ["production"],
       "deployPath": "deploy-workers",
       "watchPaths": ["cloudflare/telemetry/**", "cloudflare/feedback/auth.mjs", "cloudflare/feedback/access.mjs", "cloudflare/feedback/response.mjs", "cloudflare/telemetry-worker.mjs", "cloudflare/discord-ping.mjs", "cloudflare/wrangler.telemetry.jsonc", "cloudflare/workers.json"]

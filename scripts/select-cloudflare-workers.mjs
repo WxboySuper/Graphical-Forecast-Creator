@@ -13,27 +13,50 @@ export function selectWorkers(target, changedPaths, selection = 'changed') {
   assert.ok(['beta', 'production'].includes(target), `Unsupported target: ${target}`);
   const eligible = manifest.workers.filter((worker) => worker.targets.includes(target) && worker.deployPath === 'deploy-workers');
   if (selection === 'all') return eligible;
-  if (selection !== 'changed') return eligible.filter((worker) => worker.name === `gfc-${selection}` || worker.name === selection);
+  if (selection !== 'changed') {
+    const selected = eligible.find((worker) => worker.name === `gfc-${selection}` || worker.name === selection);
+    assert.ok(selected, `Unknown Worker selection: ${selection}`);
+    return [selected];
+  }
   return eligible.filter((worker) => changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path))));
+}
+
+/** Returns deploy selections with the watched paths that triggered each Worker. */
+export function planWorkerDeployments(target, baselines, sourceSha, selection = 'changed') {
+  assert.ok(['beta', 'production'].includes(target), `Unsupported target: ${target}`);
+  const eligible = manifest.workers.filter((worker) => worker.targets.includes(target) && worker.deployPath === 'deploy-workers');
+  if (selection === 'disabled') return [];
+  if (selection === 'all') return eligible.map((worker) => ({ worker, reason: 'operator selected all eligible Workers', changedPaths: [] }));
+  if (selection !== 'changed') {
+    const worker = eligible.find(({ name }) => name === `gfc-${selection}` || name === selection);
+    assert.ok(worker, `Unknown Worker selection: ${selection}`);
+    return [{ worker, reason: `operator selected ${worker.name}`, changedPaths: [] }];
+  }
+
+  return eligible.flatMap((worker) => {
+    const baseline = baselines[worker.name];
+    if (!baseline) return [{ worker, reason: 'no successful deployment baseline is recorded', changedPaths: [] }];
+
+    let changedPaths = [];
+    try {
+      changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).split(/\r?\n/).filter(Boolean);
+    } catch {
+      return [{ worker, reason: 'the previous deployment baseline is unavailable', changedPaths: [] }];
+    }
+
+    const matchedPaths = changedPaths.filter((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
+    return matchedPaths.length
+      ? [{ worker, reason: `watchPaths matched: ${matchedPaths.join(', ')}`, changedPaths: matchedPaths }]
+      : [];
+  });
 }
 
 /** Selects Workers against each one's last successfully deployed source commit. */
 export function selectWorkersSince(target, baselines, sourceSha) {
-  assert.ok(['beta', 'production'].includes(target), `Unsupported target: ${target}`);
-  const eligible = manifest.workers.filter((worker) => worker.targets.includes(target) && worker.deployPath === 'deploy-workers');
-  return eligible.filter((worker) => {
-    const baseline = baselines[worker.name];
-    if (!baseline) return true;
-    try {
-      const changedPaths = execFileSync('git', ['diff', '--name-only', `${baseline}...${sourceSha}`], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).split(/\r?\n/).filter(Boolean);
-      return changedPaths.some((path) => worker.watchPaths.some((pattern) => globRegex(pattern).test(path)));
-    } catch {
-      return true;
-    }
-  });
+  return planWorkerDeployments(target, baselines, sourceSha).map(({ worker }) => worker);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
