@@ -46,6 +46,20 @@ const fragmentAt = (html, tagStart) => {
   };
 };
 
+const scanStepAt = (html, cursor, tagStart) => {
+  if (tagStart < 0) return { visible: html.slice(cursor), startTags: [], cursor: html.length, done: true };
+  const precedingText = html.slice(cursor, tagStart);
+  const commentEnd = commentEndAt(html, tagStart);
+  if (commentEnd !== null) return { visible: precedingText, startTags: [], cursor: commentEnd, done: false };
+  const fragment = fragmentAt(html, tagStart);
+  return {
+    visible: precedingText + fragment.visible,
+    startTags: fragment.startTags,
+    cursor: fragment.cursor,
+    done: fragment.unclosed,
+  };
+};
+
 /** Scans visible HTML while ignoring comments and markup-like text in raw-text elements. */
 export const scanHtmlForHealth = (html) => {
   const startTags = [];
@@ -53,21 +67,11 @@ export const scanHtmlForHealth = (html) => {
   let cursor = 0;
   while (cursor < html.length) {
     const tagStart = html.indexOf('<', cursor);
-    if (tagStart < 0) {
-      visibleHtml += html.slice(cursor);
-      break;
-    }
-    visibleHtml += html.slice(cursor, tagStart);
-    const commentEnd = commentEndAt(html, tagStart);
-    if (commentEnd !== null) {
-      cursor = commentEnd;
-      continue;
-    }
-    const fragment = fragmentAt(html, tagStart);
-    visibleHtml += fragment.visible;
-    startTags.push(...fragment.startTags);
-    cursor = fragment.cursor;
-    if (fragment.unclosed) break;
+    const step = scanStepAt(html, cursor, tagStart);
+    visibleHtml += step.visible;
+    startTags.push(...step.startTags);
+    cursor = step.cursor;
+    if (step.done) break;
   }
   return { visibleHtml, startTags };
 };
