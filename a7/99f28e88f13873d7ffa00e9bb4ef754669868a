@@ -1,0 +1,184 @@
+src/features/yearInForecasting/shareCard.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-221
+src/features/yearInForecasting/sceneView.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-58
+src/features/yearInForecasting/derive.test.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-170,175-180,184-188,192-193,195-230
+  s_3f05a8a08ab0de::t_d02cfc7899aefc 171-174,181-183,189-191,194
+src/features/yearInForecasting/useSceneKeyboard.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-40
+src/features/yearInForecasting/copy.test.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-146,152-156,159-164,166,171,173-215
+  s_3f05a8a08ab0de::t_ae65360be0d604 147-151,157-158,165,167-170,172
+src/features/yearInForecasting/copyFeedback.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-119
+src/features/yearInForecasting/sceneTypes.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-13
+src/features/yearInForecasting/forecasterType.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-143
+src/features/yearInForecasting/yearInForecasting.css
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-657,659-2557,2619-2663,2673-3429
+  s_3f05a8a08ab0de::t_7840b96cd7c8b0 2664-2672
+  s_3f05a8a08ab0de::t_f90bc4fd9cfe05 2558-2618
+  s_3f05a8a08ab0de::t_3a1bc69b7b3375 658
+src/features/yearInForecasting/useYearRecapData.ts
+  s_3f05a8a08ab0de::t_624fb11efebd37 1-26
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_3f05a8a08ab0de::t_4905d3e36c9217 1-98
+src/features/yearInForecasting/mapProjection.test.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-102
+src/features/yearInForecasting/reviewTools.ts
+  s_3f05a8a08ab0de::t_3428c847ddd0eb 1-2
+src/features/yearInForecasting/keyboardNavigation.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-51
+src/features/yearInForecasting/ChromeBar.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-10,12-21,23-50,52-69
+  s_3f05a8a08ab0de::t_4a83616d6a10b4 11,22
+  s_3f05a8a08ab0de::t_0c8f3549e9cb39 51
+src/features/yearInForecasting/YearExperienceView.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-36,38-53,55-84,86-119,121-138
+  s_3f05a8a08ab0de::t_727b2fc7ea54d9 37,85
+  s_3f05a8a08ab0de::t_c8f8015b3fb77e 54,120
+src/features/yearInForecasting/MapScenes.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-195
+src/features/yearInForecasting/useSceneGestures.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-107
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_3f05a8a08ab0de::t_01d7eccfe0afd3 1-135,137-164
+  s_3f05a8a08ab0de::t_39b4fef54b685a 136
+src/features/yearInForecasting/copyTypes.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-150
+src/features/yearInForecasting/derive.ts
+  s_3f05a8a08ab0de::t_c1ea78bf37621d 168
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-60,63-167,169-189
+  s_3f05a8a08ab0de::t_29d631a70348ff 61-62
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-948
+src/features/yearInForecasting/sceneHooks.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-115
+src/features/yearInForecasting/scenes.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-56
+src/features/README.md
+  s_3f05a8a08ab0de::t_0f3c33f670154e 10-12
+src/features/yearInForecasting/copy.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-49
+src/features/yearInForecasting/GuessScenes.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-352
+src/features/yearInForecasting/model.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-44
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_3f05a8a08ab0de::t_3f47d0b831ccf8 1-89
+src/features/yearInForecasting/useJourneyState.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-51
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_3f05a8a08ab0de::t_de47bc0e1e2797 55,65-78
+  s_c336634486abff::t_50e2067ac567a1 24-28,79
+src/features/yearInForecasting/forecasterType.test.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-141
+src/features/yearInForecasting/copyRecap.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-106,108-109,112,114-122,124-132,134-139,141-143,145-146,148,150-251
+  s_3f05a8a08ab0de::t_9eb28d270e3186 107,110-111,113,123,133,140,144,147,149
+src/features/yearInForecasting/MapTile.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-81
+src/features/yearInForecasting/mapCamera.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-306
+src/features/yearInForecasting/shareCardTile.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-214
+scripts/check-bundle-budget.mjs
+  s_3f05a8a08ab0de::t_5c5960edfe120a 35,57
+src/features/yearInForecasting/scenes.test.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-74
+src/features/yearInForecasting/CardScene.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-145
+src/features/yearInForecasting/ShiftWordmark.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-109
+src/features/yearInForecasting/fonts.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-48
+src/features/yearInForecasting/brand.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-57
+server/flags.json
+  s_3f05a8a08ab0de::t_a4defae7568552 26-27
+src/features/yearInForecasting/ReviewPanelParts.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-15,17-28,30-153
+  s_3f05a8a08ab0de::t_ab6eecb875d0e6 29
+  s_3f05a8a08ab0de::t_87b15f2805f052 16
+src/features/yearInForecasting/mapProjection.ts
+  s_3f05a8a08ab0de::t_7850ab3c8032cf 2
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1,3-205
+src/features/yearInForecasting/shareCardShift.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-112
+src/features/yearInForecasting/shiftLettering.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-86
+CHANGELOG.md
+  s_3f05a8a08ab0de::t_efe9020dc1b703 61
+src/features/yearInForecasting/useExperienceAssets.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-36
+src/features/yearInForecasting/InfoScenes.tsx
+  s_3f05a8a08ab0de::t_e33d4a657c91a0 193
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-192,194-293
+src/features/yearInForecasting/ReviewPanel.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-90
+src/features/yearInForecasting/fixtures.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1,3,7-108
+  s_3f05a8a08ab0de::t_cfaffcbcfe2a30 2,4-6
+src/features/yearInForecasting/MapWorld.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-271
+src/features/yearInForecasting/SceneStage.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-78
+src/features/yearInForecasting/urlSettings.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-58
+src/features/yearInForecasting/useYearRecapData.test.ts
+  s_3f05a8a08ab0de::t_038af614c32e04 1-2,4-13
+  s_3f05a8a08ab0de::t_4ce8989175aff9 3
+docs/agents/ci-and-gotchas.md
+  s_3f05a8a08ab0de::t_9060e6580fbdbb 58,62
+src/features/yearInForecasting/gestureMath.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-66
+src/features/yearInForecasting/format.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-72
+src/features/yearInForecasting/reviewTools.test.ts
+  s_3f05a8a08ab0de::t_e5ef1f13895c1a 1-15
+src/features/yearInForecasting/shareCardModel.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-74
+src/features/yearInForecasting/copyNarrative.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-266
+src/features/yearInForecasting/shareCardPaint.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-256
+src/routing/buildFeatureGatedRoutes.tsx
+  s_3f05a8a08ab0de::t_6d4e28806fab1b 19
+src/features/yearInForecasting/ChromeBar.test.tsx
+  s_3f05a8a08ab0de::t_f2a3b019774b74 1-34
+src/features/yearInForecasting/SceneFooter.tsx
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-106
+src/features/yearInForecasting/trailDom.ts
+  s_3f05a8a08ab0de::t_38c795a3a5b443 1-196
+src/features/yearInForecasting/README.md
+  s_3f05a8a08ab0de::t_2891b9fe6c30db 182-185
+  s_3f05a8a08ab0de::t_38c795a3a5b443 2,7-9,13,17-132,138-142,145-164,167-174,176-181,186-196
+  s_3f05a8a08ab0de::t_c6f982af3ac563 165-166,175
+  s_3f05a8a08ab0de::t_0e4b729d6a25d9 1,3-6,10-12,14-16,133-137,143-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a799f28e88f13873d7ffa00e9bb4ef754669868a",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
