@@ -71,7 +71,7 @@ const routeHealthCheck = async (request, requestUrl, env) => {
     ? await appAssetsHealth(normalizedRequest, env)
     : await productionApiHealth(normalizedRequest, normalizedUrl, env);
   if (!isHead) return response;
-  await response.body?.cancel();
+  void response.body?.cancel().catch(() => {});
   return new Response(null, { status: response.status, headers: response.headers });
 };
 

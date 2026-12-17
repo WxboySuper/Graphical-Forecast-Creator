@@ -58,7 +58,7 @@ const healthResponse = async (request, url, env) => {
     return healthJson(failing.length === 0, failing);
   }, 'marketing-assets');
   if (!isHead) return response;
-  await response.body?.cancel();
+  void response.body?.cancel().catch(() => {});
   return new Response(null, { status: response.status, headers: response.headers });
 };
 
