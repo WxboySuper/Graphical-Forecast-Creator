@@ -38,6 +38,15 @@ export interface SceneStageProps {
   onHighlight: (months: number[] | null) => void;
 }
 
+/** Checks whether a scene's required data is available before creating its stage. */
+const hasSceneData = ({ sceneId, data, derived }: SceneStageProps): boolean => {
+  const availability: Partial<Record<SceneId, boolean>> = {
+    graded: data.gradedForecasts > 0 && data.bestGradedDay !== null,
+    hazards: derived.hazards !== null,
+  };
+  return availability[sceneId] ?? true;
+};
+
 /** Returns the view element for the active scene. */
 const pickScene = ({
   sceneId,
@@ -79,6 +88,7 @@ const pickScene = ({
 /** Keyed scene section wrapper around the picked scene view. */
 export const SceneStage: React.FC<SceneStageProps> = (props) => {
   const { sceneId, dataSet, data, derived, copy, voice, reducedMotion } = props;
+  if (!hasSceneData(props)) return null;
   const sceneProps: SceneProps = { data, derived, copy, voice, reducedMotion, active: true };
   return (
     <div className="yif__stage">

@@ -116,6 +116,9 @@ const convectiveHeading = ({ voice, data, derived }: CopyContext): string => {
 /** Discussion-voice body for the placeholder window. */
 const discussionWindowBody = ({ data, derived }: ConvectiveInput): string => {
   const { total, sharePercent } = derived.convective;
+  if (total === 0) {
+    return `Using ${windowRange({ derived })} as a placeholder window, 0 of ${data.forecastCount} forecasts (0 percent) fell inside it.`;
+  }
   const count =
     total === data.forecastCount
       ? `all ${plural({ count: total, singular: 'forecast' })}`
@@ -126,6 +129,9 @@ const discussionWindowBody = ({ data, derived }: ConvectiveInput): string => {
 /** Playful body for the placeholder window. */
 const playfulWindowBody = ({ data, derived }: ConvectiveInput): string => {
   const { total } = derived.convective;
+  if (total === 0) {
+    return `${windowRange({ derived })} is standing in for convective season. That window held 0 of your ${data.forecastCount} forecasts.`;
+  }
   const intro =
     total === data.forecastCount
       ? `All ${plural({ count: total, singular: 'forecast' })} landed inside it`

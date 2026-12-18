@@ -174,6 +174,18 @@ describe('voice-specific structure', () => {
     expect(playful.volume.heading).toBe('3 forecasts. 5 forecast days. A 1-day streak.');
   });
 
+  test.each(VOICES)('%s convective copy stays complete when the window has no forecasts', (voice) => {
+    const outsideWindow = {
+      ...dense,
+      months: dense.months.map((month) =>
+        month.month >= 3 && month.month <= 6 ? { ...month, forecasts: 0, focusCentre: null } : month,
+      ),
+    };
+    const copy = copyFor({ voice, data: outsideWindow });
+    expect(copy.convective.body).not.toMatch(/:\s*\./);
+    expect(copy.convective.body).toMatch(/0 (?:of your 48|of 48) forecasts/);
+  });
+
   test('year and partial focus-centre counts flow through discussion copy', () => {
     const priorYear = { ...dense, year: 2025 };
     const priorCopy = copyFor({ voice: 'discussion', data: priorYear });
