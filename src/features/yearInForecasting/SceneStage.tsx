@@ -79,6 +79,8 @@ const pickScene = ({
 /** Keyed scene section wrapper around the picked scene view. */
 export const SceneStage: React.FC<SceneStageProps> = (props) => {
   const { sceneId, dataSet, data, derived, copy, voice, reducedMotion } = props;
+  if (sceneId === 'graded' && (data.gradedForecasts === 0 || data.bestGradedDay === null)) return null;
+  if (sceneId === 'hazards' && derived.hazards === null) return null;
   const sceneProps: SceneProps = { data, derived, copy, voice, reducedMotion, active: true };
   return (
     <div className="yif__stage">
