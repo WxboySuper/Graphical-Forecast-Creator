@@ -240,6 +240,15 @@ test('attribute parsing continues after a stray slash separator', async () => {
   await assertBundleHealth(html, '/assets/app.js');
 });
 
+test('attribute scanning skips long malformed whitespace runs', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div class="a" /'
+    + ' '.repeat(25_000) + '></div><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), ['app.root_mount']);
+});
+
 test('a malformed unclosed quoted tag stops scanning without rescanning its tail', async () => {
   const html = '<title>Graphical Forecast Creator</title><div title="unclosed '
     + '<div id="root"><script src="/assets/fake.js"></script>';

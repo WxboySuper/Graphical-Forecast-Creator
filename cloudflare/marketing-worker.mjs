@@ -11,6 +11,14 @@ const isMarketingHost = (value) => isHostname(value ?? '');
 const hasMarketingHosts = (env) => isMarketingHost(env?.CANONICAL_HOST) && isMarketingHost(env?.WWW_HOST);
 const isConfiguredAppOrigin = (origin) => Boolean(origin);
 
+const bodylessHealthResponse = (response) => {
+  void response.body?.cancel().catch(() => {});
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  return new Response(null, { status: response.status, headers });
+};
+
 const redirect = (url, hostname) => {
   const target = new URL(url);
   target.protocol = 'https:';
@@ -60,14 +68,15 @@ const healthResponse = async (request, url, env) => {
   }
   const normalizedUrl = new URL(url);
   normalizedUrl.pathname = pathname;
+  normalizedUrl.search = '';
+  normalizedUrl.hash = '';
   const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
   const response = await edgeCachedHealth(normalizedRequest, async () => {
-    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false });
+    const failing = await inspectAppAssets(normalizedRequest, env, { requireRoot: false, marker: 'graphical forecast creator' });
     return healthJson(failing.length === 0, failing);
   }, 'marketing-assets');
   if (!isHead) return response;
-  void response.body?.cancel().catch(() => {});
-  return new Response(null, { status: response.status, headers: response.headers });
+  return bodylessHealthResponse(response);
 };
 
 export default {

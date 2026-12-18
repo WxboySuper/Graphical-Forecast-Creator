@@ -84,7 +84,7 @@ test('marketing health canonicalizes slash aliases and serves HEAD without a bod
       : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } });
   } };
   try {
-    const head = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'HEAD' }), env({ ASSETS: assets }));
+    const head = await worker.fetch(new Request('https://gfcweather.com/health/?cachebust=1', { method: 'HEAD' }), env({ ASSETS: assets }));
     const assetFetchesAfterHead = assetFetches;
     const get = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
     assert.equal(head.body, null);
@@ -94,6 +94,30 @@ test('marketing health canonicalizes slash aliases and serves HEAD without a bod
     assert.ok(assetFetchesAfterHead > 0);
     assert.equal(assetFetches, assetFetchesAfterHead);
     assert.deepEqual([...store.keys()].map((key) => new URL(key).pathname), ['/health']);
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('marketing health HEAD removes body-specific headers from a cached response', async () => {
+  const originalCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      match: () => Promise.resolve(new Response('healthy', { headers: {
+        'cache-control': 'public, max-age=60',
+        'content-encoding': 'gzip',
+        'content-length': '7',
+      } })),
+      put: () => Promise.resolve(),
+    },
+  };
+  try {
+    const response = await worker.fetch(new Request('https://gfcweather.com/health', { method: 'HEAD' }), env());
+    assert.equal(response.body, null);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(response.headers.has('content-length'), false);
+    assert.equal(response.headers.has('content-encoding'), false);
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;

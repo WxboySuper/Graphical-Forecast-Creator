@@ -4,7 +4,7 @@ const DECLARATION_PATTERN_SOURCE = '(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
 const TAG_PREFIX = /^<\/?[A-Za-z]/;
 const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
-const RAW_TEXT_END_PATTERN_SOURCE = '</(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)(?=[\\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+const RAW_TEXT_END_PATTERN_SOURCE = '</(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes)(?=[\\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
 const rawTextEnd = (html, name, from, pattern) => {
   pattern.lastIndex = from;

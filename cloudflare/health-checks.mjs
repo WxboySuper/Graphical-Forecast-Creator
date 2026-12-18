@@ -213,7 +213,9 @@ const attributesOf = (tag, attributePattern) => {
     attributePattern.lastIndex = cursor;
     const match = attributePattern.exec(tag);
     if (!match) {
+      const repeatedCharacter = tag[cursor];
       cursor += 1;
+      while (cursor < tag.length - 1 && tag[cursor] === repeatedCharacter) cursor += 1;
       continue;
     }
     const name = match[1].toLowerCase();
