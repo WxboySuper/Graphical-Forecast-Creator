@@ -5,7 +5,7 @@ import { buildCopy } from './copy';
 import { CardScene, type CardSceneProps } from './CardScene';
 import { YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
 import { deriveYear } from './model';
-import { exportShareCardPng } from './shareCard';
+import { exportShareCardPng, renderShareCardToCanvas } from './shareCard';
 
 jest.mock('../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 
@@ -22,6 +22,7 @@ const data = YEAR_IN_FORECASTING_FIXTURES.dense;
 const derived = deriveYear(data);
 const copy = buildCopy({ voice: 'playful', data, derived });
 const mockedExport = exportShareCardPng as jest.Mock;
+const mockedPreview = renderShareCardToCanvas as jest.Mock;
 
 const baseProps: CardSceneProps = {
   data,
@@ -37,12 +38,21 @@ const baseProps: CardSceneProps = {
   onReplay: jest.fn(),
 };
 
+const mapPaths = { countries: '', states: '', lakes: '' };
+
 const renderScene = (overrides: Partial<CardSceneProps> = {}) =>
   render(<CardScene {...baseProps} {...overrides} />);
+
+const stubDownload = () => {
+  Object.defineProperty(URL, 'createObjectURL', { value: jest.fn(() => 'blob:mock'), configurable: true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: jest.fn(), configurable: true });
+  return jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+};
 
 describe('CardScene export readiness', () => {
   beforeEach(() => {
     mockedExport.mockClear();
+    mockedPreview.mockReset().mockReturnValue(true);
     jest.mocked(trackEvent).mockClear();
   });
 
@@ -87,15 +97,13 @@ describe('CardScene export readiness', () => {
   });
 
   test('counts successful story and post downloads by size only', async () => {
-    Object.defineProperty(URL, 'createObjectURL', { value: jest.fn(() => 'blob:mock'), configurable: true });
-    Object.defineProperty(URL, 'revokeObjectURL', { value: jest.fn(), configurable: true });
-    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const clickSpy = stubDownload();
     mockedExport
       .mockResolvedValueOnce(new Blob(['story'], { type: 'image/png' }))
       .mockResolvedValueOnce(new Blob(['post'], { type: 'image/png' }));
     renderScene({
       fontsReady: true,
-      map: { countries: '', states: '', lakes: '' },
+      map: mapPaths,
       mapFailed: false,
     });
 
@@ -123,6 +131,49 @@ describe('CardScene export readiness', () => {
       expect(screen.getByRole('status')).toHaveTextContent('The PNG could not be created'),
     );
     expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a false return', () => mockedPreview.mockReturnValue(false)],
+    [
+      'a thrown drawing error',
+      () =>
+        mockedPreview.mockImplementation(() => {
+          throw new Error('2D context unavailable');
+        }),
+    ],
+  ])('reports preview failure on %s instead of a ready status and disables export', (_label, arrangeFailure) => {
+    arrangeFailure();
+    renderScene({
+      fontsReady: true,
+      map: mapPaths,
+      mapFailed: false,
+    });
+    expect(screen.getByRole('status')).not.toHaveTextContent('Ready to export');
+    expect(screen.getByRole('status')).toHaveTextContent(/preview could not be drawn/i);
+    expect(screen.getByRole('button', { name: 'Download story PNG' })).toBeDisabled();
+  });
+
+  test('clears preview failure and re-enables export after a successful redraw', async () => {
+    const clickSpy = stubDownload();
+    mockedPreview.mockReturnValueOnce(false).mockReturnValue(true);
+    mockedExport.mockResolvedValueOnce(new Blob(['post'], { type: 'image/png' }));
+    renderScene({
+      fontsReady: true,
+      map: mapPaths,
+      mapFailed: false,
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/preview could not be drawn/i);
+    expect(screen.getByRole('button', { name: 'Download story PNG' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Post/ }));
+    expect(screen.getByRole('status')).not.toHaveTextContent(/preview could not be drawn/i);
+    expect(screen.getByRole('status')).toHaveTextContent('Ready to export at 1080 × 1350.');
+    const download = screen.getByRole('button', { name: 'Download post PNG' });
+    expect(download).toBeEnabled();
+    fireEvent.click(download);
+    await waitFor(() => expect(mockedExport).toHaveBeenCalledWith(expect.any(Object), 'post', mapPaths));
+    clickSpy.mockRestore();
   });
 
   test('locks the size switch while an export is running', () => {
