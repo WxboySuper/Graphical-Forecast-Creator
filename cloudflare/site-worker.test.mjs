@@ -136,7 +136,7 @@ test('production API health shares cache and origin probe across trailing-slash 
   }
 });
 
-test('health paths reject non-GET requests without proxying or reading assets', async () => {
+test('health paths reject unsupported methods without proxying or reading assets', async () => {
   const originalFetch = globalThis.fetch;
   let proxied = false;
   globalThis.fetch = () => { proxied = true; return Promise.resolve(new Response('unexpected')); };
