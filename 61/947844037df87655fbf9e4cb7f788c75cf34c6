@@ -1,0 +1,19 @@
+cloudflare/site-worker.test.mjs
+  s_8722103cc1e52d::t_d50f2f154d078c 96-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61947844037df87655fbf9e4cb7f788c75cf34c6",
+  "prompts": {},
+  "sessions": {
+    "s_8722103cc1e52d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a17-5731-7623-a20a-84659ab49b49",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
