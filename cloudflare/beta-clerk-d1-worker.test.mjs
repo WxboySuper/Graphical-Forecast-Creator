@@ -1978,6 +1978,21 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   );
 });
 
+test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
+  let retentionRuns = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: '99 99 * * *' }, env);
+  } finally {
+    recorder.restore();
+  }
+  assert.equal(retentionRuns, 2);
+  assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
+});
+
 test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
   let retentionRuns = 0;
   const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };

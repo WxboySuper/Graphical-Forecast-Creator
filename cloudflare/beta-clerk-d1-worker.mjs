@@ -1566,7 +1566,7 @@ export default {
     const cron = controller?.cron;
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
       console.error('[beta-worker] unknown scheduled cron', cron);
-      return;
+      await reportWorkerError(ctx, env, new Error(`unknown scheduled cron: ${cron}`), 'scheduled-unknown-cron');
     }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {

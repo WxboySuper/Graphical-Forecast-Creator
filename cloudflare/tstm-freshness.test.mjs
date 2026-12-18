@@ -73,6 +73,13 @@ test('Day 1 18Z cycle deadline boundary uses 2h40 plus grace', () => {
 
 test('invalid Day 1 run timestamps count as late', () => {
   assert.equal(isDay1RunLate(Number.NaN, ms('2026-06-15T15:00:00Z')), true);
+  assert.equal(isDay1RunLate(ms('2026-06-15T12:00:00Z'), Number.NaN), true);
+});
+
+test('Day 1 treats future run timestamps beyond clock skew as late', () => {
+  const now = ms('2026-06-15T15:00:00Z');
+  assert.equal(isDay1RunLate(now + 6 * 60 * 1000, now), true);
+  assert.equal(isDay1RunLate(now + 4 * 60 * 1000, now), false);
 });
 
 test('invalid Day 2 ingestedAt timestamps count as late', () => {

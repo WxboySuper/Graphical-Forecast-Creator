@@ -148,6 +148,8 @@ The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only
 
 API-created Better Stack status reports and updates intentionally set `notify_subscribers: false` so subscriber e-mail is not duplicated while operators still receive the internal v8 incident e-mail for late data.
 
+Do not treat the late-only **200** health contract as fully live in operations until all five Better Stack secrets above are set on `gfc-beta` and deployed. Until then the scheduled sync skips Better Stack mutations, so operators only see lateness in `/api/tstm/health` JSON without the degraded public report or internal e-mail incident.
+
 `GET /api/tstm/status` returns a public-safe summary:
 
 - `ingestionEnabled` — whether `TSTM_INGESTION_ENABLED=true` on this process

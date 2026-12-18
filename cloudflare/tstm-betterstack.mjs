@@ -194,11 +194,36 @@ export const resolveInternalIncident = async ({
  * @param {object} options
  * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
  */
+/**
+ * @param {unknown} body
+ * @param {Array<unknown>} rows
+ */
+const incidentListHasNextPage = (body, rows) => {
+  const pagination = body?.pagination ?? body?.meta?.pagination;
+  if (pagination && typeof pagination === 'object') {
+    if (pagination.next_page != null) return true;
+    if (pagination.next != null) return true;
+    if (
+      typeof pagination.page === 'number'
+      && typeof pagination.total_pages === 'number'
+      && pagination.page < pagination.total_pages
+    ) return true;
+    if (
+      typeof pagination.current_page === 'number'
+      && typeof pagination.total_pages === 'number'
+      && pagination.current_page < pagination.total_pages
+    ) return true;
+    return false;
+  }
+  return rows.length > 0;
+};
+
 export const listOpenMonitorIncidents = async ({
   token, monitorId,
 }, fetchImpl = fetch) => {
   const monitorFilter = monitorId ? String(monitorId) : '';
   const incidents = [];
+  let rowsWithId = 0;
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
@@ -209,18 +234,32 @@ export const listOpenMonitorIncidents = async ({
     const body = await parseJson(response);
     if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body);
     const rows = Array.isArray(body?.data) ? body.data : [];
+    if (rows.length === 0) break;
     for (const row of rows) {
       const id = row?.id;
       if (id === undefined || id === null) continue;
+      rowsWithId += 1;
       const relationshipId = row.relationships?.monitor?.data?.id;
-      if (relationshipId && monitorFilter && String(relationshipId) !== monitorFilter) continue;
+      if (monitorFilter) {
+        if (!relationshipId) {
+          console.error('[tstm-bs] skipping open incident without monitor linkage', { id: String(id) });
+          continue;
+        }
+        if (String(relationshipId) !== monitorFilter) continue;
+      }
       incidents.push({
         id: String(id),
         cause: row.attributes?.cause ?? null,
-        monitorId: relationshipId ? String(relationshipId) : (monitorFilter || null),
+        monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (rows.length < INCIDENTS_PER_PAGE) break;
+    if (!incidentListHasNextPage(body, rows)) break;
+    if (page === INCIDENTS_MAX_PAGES) {
+      console.error('[tstm-bs] open incident list reached max page cap', { pages: INCIDENTS_MAX_PAGES });
+    }
+  }
+  if (monitorFilter && rowsWithId > 0 && incidents.length === 0) {
+    throw apiError('Better Stack incident list had no monitor-linked rows', 200, { unlinked: true });
   }
   return incidents;
 };

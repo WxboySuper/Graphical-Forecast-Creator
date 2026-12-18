@@ -110,7 +110,7 @@ const handleLatest = async (url, bucket, now) => {
   if (period !== STORED_PERIOD) return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
 
   const entry = await readStored(bucket, day);
-  if (entry.state === 'storage_error' || entry.state === 'unavailable') {
+  if (entry.state === 'storage_error') {
     return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
   }
   if (entry.state === 'miss') return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
@@ -123,7 +123,6 @@ const handleLatest = async (url, bucket, now) => {
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
   if (entry.state === 'storage_error') return { available: false, reason: 'storage_error' };
-  if (entry.state === 'unavailable') return { available: false, reason: 'unavailable' };
   if (entry.state === 'miss') return { available: false, reason: 'cache_miss' };
   if (entry.state === 'corrupt') return { available: false, reason: 'cache_corrupt' };
   const { run, ingestedAt, effectiveEnd } = entry.data;

@@ -32,7 +32,7 @@ test('terminal status update detection does not treat 422 as terminal', () => {
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Was resolved'] }), true);
 });
 
-test('listOpenMonitorIncidents paginates and keeps rows with missing monitor linkage', async () => {
+test('listOpenMonitorIncidents paginates until an empty page when metadata is absent', async () => {
   let page = 0;
   const fetchImpl = async (url) => {
     page += 1;
@@ -46,14 +46,30 @@ test('listOpenMonitorIncidents paginates and keeps rows with missing monitor lin
         })),
       }), { status: 200 });
     }
-    return new Response(JSON.stringify({
-      data: [{ id: 'keep-me', attributes: { cause: '503' } }],
-    }), { status: 200 });
+    if (pageParam === '2') {
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'keep-me',
+          attributes: { cause: '503' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        }],
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
   };
   const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
-  assert.equal(page, 2);
+  assert.equal(page, 3);
   assert.ok(incidents.some((row) => row.id === 'keep-me'));
-  assert.equal(incidents.find((row) => row.id === 'keep-me')?.monitorId, 'mon-7');
+});
+
+test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'orphan', attributes: { cause: '503' } }],
+  }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /no monitor-linked rows/,
+  );
 });
 
 test('Better Stack client requests use the shared timeout budget', () => {
