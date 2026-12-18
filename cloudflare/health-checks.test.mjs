@@ -101,16 +101,25 @@ test('bundle requests share one overall timeout signal', async () => {
   };
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/one.js"></script><script src="/assets/two.js"></script><script src="/assets/three.js"></script>';
+  let markAllStarted;
+  const allStarted = new Promise((resolve) => { markAllStarted = resolve; });
+  const bundleResolvers = [];
   const env = { ASSETS: { fetch: (request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
     bundleSignals.push(request.signal);
-    return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+    return new Promise((resolve) => {
+      bundleResolvers.push(resolve);
+      if (bundleResolvers.length === 3) markAllStarted();
+    });
   } } };
   try {
-    assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+    const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+    await allStarted;
     assert.equal(timeoutControllers.length, 2);
     assert.equal(bundleSignals.length, 3);
+    for (const resolve of bundleResolvers) resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+    assert.deepEqual(await result, []);
     timeoutControllers[1].abort();
     assert.deepEqual(bundleSignals.map((signal) => signal.aborted), [true, true, true]);
   } finally {
@@ -165,6 +174,29 @@ test('raw-text end tags with attributes or a solidus resume HTML scanning', asyn
       + '<div id="root"></div><script src="/assets/app.js"></script>';
     assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null)), []);
   }
+});
+
+test('declarations and inline SVG CDATA cannot satisfy shell checks', async () => {
+  const html = '<!DOCTYPE html PUBLIC "Graphical Forecast Creator" "urn:example">'
+    + '<title>Other</title><svg><![CDATA[<div id="root"></div>'
+    + '<script src="/assets/fake.js"></script>Graphical Forecast Creator]]></svg>'
+    + '<div id="root"></div><script src="/assets/app.js"></script>';
+  const fetched = [];
+  const env = { ASSETS: { fetch: (request) => {
+    const { pathname } = new URL(request.url);
+    fetched.push(pathname);
+    return Promise.resolve(pathname === '/'
+      ? new Response(html, { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+  } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_marker']);
+  assert.deepEqual(fetched, ['/', '/assets/app.js']);
+});
+
+test('attribute parsing continues after a stray slash separator', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div class="a" / id="root"></div>'
+    + '<script type="module" / src="/assets/app.js"></script>';
+  await assertBundleHealth(html, '/assets/app.js');
 });
 
 test('a malformed unclosed quoted tag stops scanning without rescanning its tail', async () => {

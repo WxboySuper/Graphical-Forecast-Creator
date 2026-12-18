@@ -148,6 +148,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 
 /** Maximum root HTML body accepted for health inspection, in bytes. */
 const MAX_ROOT_HTML_BYTES = 500_000;
+// Keep bundle fan-out bounded; overflow fails closed because unprobed assets cannot be verified healthy.
 const MAX_BUNDLE_PROBES = 16;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
 
@@ -194,11 +195,17 @@ const attributesOf = (tag) => {
   if (!tagName) return attributes;
   const pattern = /(?:\s+|(?<=["']))([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
   pattern.lastIndex = tagName[0].length;
-  let match = pattern.exec(tag);
-  while (match) {
+  let cursor = pattern.lastIndex;
+  while (cursor < tag.length - 1) {
+    pattern.lastIndex = cursor;
+    const match = pattern.exec(tag);
+    if (!match) {
+      cursor += 1;
+      continue;
+    }
     const name = match[1].toLowerCase();
     if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? '');
-    match = pattern.exec(tag);
+    cursor = pattern.lastIndex;
   }
   return attributes;
 };
@@ -326,7 +333,7 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks every referenced bundle loads, fetching sequentially so asset markup cannot fan out unbounded.
+ * Checks every referenced bundle concurrently under one shared deadline; the caller bounds fan-out.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
@@ -334,10 +341,8 @@ const rootUrlFor = (request) => {
  */
 const bundlesAreAvailable = async (assets, bundles) => {
   const signal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
-  for (const scriptUrl of bundles) {
-    if (!await bundleIsAvailable(assets, scriptUrl, signal)) return false;
-  }
-  return true;
+  const results = await Promise.all(bundles.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl, signal)));
+  return results.every(Boolean);
 };
 
 const nonEmptyStringOr = (value, fallback) => typeof value === 'string' && value ? value : fallback;

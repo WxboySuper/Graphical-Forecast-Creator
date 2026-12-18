@@ -91,8 +91,9 @@ test('marketing health canonicalizes slash aliases and serves HEAD without a bod
     assert.equal(get.status, 200);
     assert.deepEqual(await get.json(), { ok: true });
     assert.equal(head.status, get.status);
-    assert.equal(assetFetchesAfterHead > 0, true);
+    assert.ok(assetFetchesAfterHead > 0);
     assert.equal(assetFetches, assetFetchesAfterHead);
+    assert.deepEqual([...store.keys()].map((key) => new URL(key).pathname), ['/health']);
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
