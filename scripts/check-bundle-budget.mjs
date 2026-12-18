@@ -32,6 +32,7 @@ export const LAZY_ROUTE_BROTLI_BUDGETS = Object.freeze({
   monitor: 740 * KIB,
   cloudLibrary: 555 * KIB,
   admin: 545 * KIB,
+  yearInForecasting: 575 * KIB,
 });
 
 /** The App starts this worker in the background, so it can compete for bandwidth on first load. */
@@ -53,6 +54,7 @@ const ROUTE_CHUNK_PATTERNS = Object.freeze([
   ['monitor', /(?:^|\/)MonitorPage-[^/]+\.js$/],
   ['cloudLibrary', /(?:^|\/)CloudLibraryPage-[^/]+\.js$/],
   ['admin', /(?:^|\/)AdminPage-[^/]+\.js$/],
+  ['yearInForecasting', /(?:^|\/)YearInForecastingPage-[^/]+\.js$/],
 ]);
 
 const SCRIPT_TAG_PATTERN = /<script\b([^>]*)>/gi;
