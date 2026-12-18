@@ -16,6 +16,7 @@ import type { JourneyState } from './useJourneyState';
 export interface ViewGestureHandlers {
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: () => void;
 }
 
 export interface YearExperienceViewProps {
@@ -64,6 +65,7 @@ export const YearExperienceView: React.FC<YearExperienceViewProps> = (props) => 
       data-testid="yif-root"
       onPointerDown={gestures.onPointerDown}
       onPointerUp={gestures.onPointerUp}
+      onPointerCancel={gestures.onPointerCancel}
     >
       <MapWorld
         mode={mapModeForScene(sceneState)}
