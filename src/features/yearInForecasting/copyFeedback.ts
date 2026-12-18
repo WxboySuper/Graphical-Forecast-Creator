@@ -112,7 +112,6 @@ const hazardDiscussionBase = ({ slices }: { slices: ReadonlyArray<HazardSlice> }
 
 /** Full discussion-style feedback for the hazard guess. */
 const discussionHazardFeedback = ({ slices, guessed }: { slices: ReadonlyArray<HazardSlice>; guessed: string | null }): string => {
-  const top = slices[0];
   const base = hazardDiscussionBase({ slices });
   const guess = findHazardGuess({ slices, guessed });
   if (guess === null) return base;
