@@ -1,9 +1,12 @@
 src/features/yearInForecasting/data/buildYearData.ts
   s_1c4beeb2453511::t_757cb7d83c686a 30,32
+  s_1c4beeb2453511::t_224fa75b7d9872 30,32
 src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
   s_1c4beeb2453511::t_ab7dc6e4996dcd 36-43
+  s_1c4beeb2453511::t_43e7b71c7fe7cc 36-43
 src/features/yearInForecasting/data/useYearInForecastingData.ts
   s_1c4beeb2453511::t_f3dba3736f0e0a 13,61
+  s_1c4beeb2453511::t_291079083a7acf 13,61
 src/features/yearInForecasting/useYearRecapData.test.ts
   s_1c4beeb2453511::t_c77d5fe9730c59 30-39
 src/features/yearInForecasting/useYearRecapData.ts
