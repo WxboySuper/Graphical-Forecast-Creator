@@ -113,5 +113,6 @@ describe('Guess scenes', () => {
     renderHazard({ data: tiedData });
     fireEvent.click(screen.getByRole('button', { name: 'Wind' }));
     expect(screen.getByRole('status')).toHaveClass('is-correct');
+    expect(screen.getByRole('status')).toHaveTextContent(/called it.*shared the top spot/i);
   });
 });
