@@ -1,0 +1,23 @@
+src/features/yearInForecasting/yearInForecasting.css
+  s_94b52e01b72f06::t_4e305c64a0e3c8 31
+src/features/yearInForecasting/YearExperienceView.tsx
+  s_94b52e01b72f06::t_88e115bccd9179 19,68
+src/features/yearInForecasting/useSceneGestures.ts
+  s_94b52e01b72f06::t_f94bb34e7d8ca8 138-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "295d6045724df2e94ad7c8d082870234c24e0d69",
+  "prompts": {},
+  "sessions": {
+    "s_94b52e01b72f06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d759e1936ffe5jEM6XefkBdYk3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
