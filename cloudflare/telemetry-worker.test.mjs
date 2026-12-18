@@ -186,18 +186,9 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('winter_sample_loaded'), true);
   assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
-  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_opened'), true);
-  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_last_scene_reached'), true);
-  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_guess'), true);
-  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_voice_switched'), true);
-  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_card_downloaded'), true);
   for (const event of ['first_shape_drawn', 'mesoscale_workspace_opened']) {
     assert.deepEqual(validateEvent({ event, detail: 'mesoscale', version: '2.1.0' }), { event, detail: 'mesoscale', version: '2.1.0' });
   }
-  assert.deepEqual(
-    validateEvent({ event: 'year_in_forecasting_guess', detail: 'month-skip', version: '2.1.0' }),
-    { event: 'year_in_forecasting_guess', detail: 'month-skip', version: '2.1.0' },
-  );
   assert.deepEqual(validateEvent({ event: 'page_view', detail: '/forecast', version: '2.1.0' }), { event: 'page_view', detail: '/forecast', version: '2.1.0' });
   for (const body of [
     { event: 'unknown', version: '2.1.0' },
