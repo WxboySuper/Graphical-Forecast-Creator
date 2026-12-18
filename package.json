@@ -85,6 +85,8 @@
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "test:server": "npm test --prefix server",
     "test:beta-worker": "node --test cloudflare/beta-clerk-d1-worker.test.mjs",
+    "test:migration-rehearsal": "node --test cloudflare/migration-rehearsal/rehearsal.test.mjs",
+    "rehearsal:firestore-d1": "node cloudflare/migration-rehearsal/rehearse.mjs",
     "test:coverage": "jest --coverage",
     "perf": "cross-env GFC_PERF=1 jest --runInBand src/performance",
     "test:firestore-rules": "pnpm exec firebase emulators:exec --only firestore --project gfc-rules-test \"node --test tests/firestore.rules.test.mjs\"",
@@ -150,12 +152,13 @@
     "jest-environment-jsdom": "^30.5.2",
     "maplibre-gl": "6.21.0",
     "marked": "18.4.0",
+    "miniflare": "4.20260730.0",
     "postcss": "8.5.34",
     "tailwindcss": "^4.3.5",
+    "terser": "^5.51.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
-    "yaml": "2.9.1",
-    "terser": "^5.51.3"
+    "yaml": "2.9.1"
   }
 }

@@ -1,0 +1,378 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../beta-clerk-d1-worker.mjs';
+import {
+  createLocalD1, createRehearsalKeys, createRehearsalToken, createRehearsalEnv,
+  installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllTables,
+  verifyPerson, splitSqlStatements,
+} from './rehearse.mjs';
+import { generateSyntheticPeople, simulateExporterExport, emailHash } from './synthetic-users.mjs';
+
+const ORIGIN = 'https://beta.gfcweather.com';
+
+function makePerson({ clerkId, email, legacyUid, stripeIntent = null, betaAccess = false }) {
+  return {
+    clerkId,
+    clerkEmail: email,
+    legacyUid,
+    firstName: 'Synthetic',
+    lastName: clerkId,
+    betaAccess,
+    stripeIntent,
+    signIn: true,
+    signInHold: null,
+    profileKind: 'legacy',
+    exportStatus: 'included',
+    rejectReason: null,
+    afterMigration: null,
+  };
+}
+
+function premiumIntent(clerkId, status = 'active') {
+  return {
+    customerId: `cus_${clerkId}`,
+    subscriptionId: `sub_${clerkId}`,
+    status,
+    interval: 'month',
+    cancelAtPeriodEnd: false,
+    currentPeriodEndSeconds: 1_800_000_000,
+  };
+}
+
+function makeSnapshot(person, { cycles = [], products = [], workflow = [], entitlement } = {}) {
+  const resolvedEntitlement = entitlement ?? {
+    uid: person.legacyUid,
+    premiumActive: false,
+    billingStatus: 'inactive',
+    betaOverrideActive: person.betaAccess === true,
+    stripeCustomerId: person.stripeIntent?.customerId ?? null,
+    stripeSubscriptionId: person.stripeIntent?.subscriptionId ?? null,
+    planInterval: 'monthly',
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: null,
+  };
+  return {
+    uid: person.legacyUid,
+    email: person.clerkEmail,
+    userProfile: { email: person.clerkEmail, betaAccess: person.betaAccess === true },
+    userSettings: { theme: 'dark', cloudCycles: { stale: 'legacy-value' } },
+    userEntitlement: resolvedEntitlement,
+    userMetrics: { uid: person.legacyUid, cyclesCreated: cycles.length },
+    cloudCycles: cycles,
+    workflowAwareness: workflow,
+    customProducts: products,
+  };
+}
+
+function makeCycle(id) {
+  return {
+    id,
+    label: `Cycle ${id}`,
+    cycleDate: '2026-11-20',
+    metadata: { id, userId: 'legacy-placeholder', label: `Cycle ${id}`, cycleDate: '2026-11-20' },
+    payloadJson: '{"synthetic":true}',
+    payloadBytes: 18,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+}
+
+function subscriptionEvent(person, { id, type = 'customer.subscription.updated', created = 2_000_000_000, status = 'active', metadata } = {}) {
+  return {
+    id,
+    type,
+    created,
+    data: {
+      object: {
+        id: person.stripeIntent.subscriptionId,
+        customer: person.stripeIntent.customerId,
+        status,
+        cancel_at_period_end: false,
+        current_period_end: 1_800_000_000,
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+        metadata: metadata ?? { clerkId: person.clerkId, legacyUid: person.legacyUid },
+      },
+    },
+  };
+}
+
+test('synthetic generation is deterministic and export classification is stable', () => {
+  const first = generateSyntheticPeople(1234);
+  const second = generateSyntheticPeople(1234);
+  assert.equal(first.length, 500);
+  assert.deepEqual(
+    first.map((person) => [person.legacyUid, person.clerkEmail, person.cohort]),
+    second.map((person) => [person.legacyUid, person.clerkEmail, person.cohort]),
+  );
+  const snapshots = simulateExporterExport(first);
+  assert.equal(first.filter((person) => person.exportStatus === 'duplicate-email').length, 6);
+  assert.equal(first.filter((person) => person.exportStatus === 'missing-email').length, 8);
+  assert.equal(first.filter((person) => person.exportStatus === 'account-failure').length, 6);
+  assert.equal(snapshots.size, 465);
+});
+
+test('SQL splitter keeps trigger bodies and quoted semicolons together', () => {
+  const sql = `
+    CREATE TABLE t (id TEXT);
+    -- a comment; with semicolons
+    CREATE TRIGGER trg BEFORE INSERT ON t BEGIN
+      SELECT RAISE(ABORT, 'has;semicolon');
+    END;
+    INSERT INTO t VALUES ('x;y');
+  `;
+  const statements = splitSqlStatements(sql);
+  assert.equal(statements.length, 3);
+  assert.match(statements[1], /CREATE TRIGGER[\s\S]*END$/i);
+  assert.match(statements[2], /x;y/);
+});
+
+let mf;
+let db;
+let people;
+let env;
+let privateKey;
+let jwtKey;
+let restoreFetch;
+const snapshotsByHash = new Map();
+
+const register = (person, snapshot) => {
+  people.push(person);
+  if (snapshot) snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  return person;
+};
+
+before(async () => {
+  ({ mf, db } = await createLocalD1());
+  ({ privateKey, jwtKey } = createRehearsalKeys());
+  people = [];
+  env = createRehearsalEnv({ db, snapshotsByHash: new Map(), jwtKey });
+  env.FIRESTORE_SNAPSHOT = {
+    get: async (key) => {
+      const hash = key.replace(/^by-email\//, '').replace(/\.json$/, '');
+      const snapshot = snapshotsByHash.get(hash);
+      return snapshot ? { json: async () => snapshot } : null;
+    },
+  };
+  restoreFetch = installExternalStubs(people);
+  // installExternalStubs captured the array reference, so register() pushes
+  // stay visible to the stub for later scenarios.
+});
+
+after(async () => {
+  if (restoreFetch) restoreFetch();
+  if (mf) await mf.dispose();
+});
+
+test('first sign-in migrates a snapshot exactly, including legacy settings cleanup', async () => {
+  const person = register(
+    makePerson({ clerkId: 'user_test_exact', email: 'exact@example.com', legacyUid: 'legacy_exact' }),
+    null,
+  );
+  const snapshot = makeSnapshot(person, {
+    cycles: [makeCycle('cycle-a')],
+    workflow: [{ id: 'wf-1', data: { metadata: { cycleId: 'wf-1' } } }],
+    products: [{ id: 'doc-1', data: { id: 'prod-1', name: 'Synthetic', version: 9 } }],
+  });
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  person.snapshot = snapshot;
+
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 200);
+
+  const rows = await readAllTables(db);
+  const result = verifyPerson(person, rows, { snapshotsByHash });
+  assert.equal(result.outcome, 'migrated-exact');
+  assert.deepEqual(result.mismatches, []);
+  assert.equal(rows.settings.get(person.clerkId).data_json.includes('cloudCycles'), false);
+});
+
+test('snapshot above the 300 cycle migration limit fails the whole account with no child rows', async () => {
+  const person = register(
+    makePerson({ clerkId: 'user_test_301', email: 'big@example.com', legacyUid: 'legacy_big' }),
+    null,
+  );
+  person.rejectReason = 'SNAPSHOT_CYCLE_QUOTA_EXCEEDED';
+  const snapshot = makeSnapshot(person, {
+    cycles: Array.from({ length: 301 }, (_, i) => makeCycle(`cycle-${i}`)),
+  });
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  person.snapshot = snapshot;
+
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 409);
+  const rows = await readAllTables(db);
+  assert.equal(rows.users.get(person.clerkId).migration_status, 'failed');
+  assert.equal([...rows.cloudCycles.values()].filter((row) => row.user_id === person.clerkId).length, 0);
+});
+
+test('duplicate email second sign-in is rejected after the first account claims the snapshot', async () => {
+  const first = register(
+    makePerson({ clerkId: 'user_test_dup_first', email: 'shared@example.com', legacyUid: 'legacy_dup_first' }),
+    null,
+  );
+  const firstSnapshot = makeSnapshot(first);
+  snapshotsByHash.set(emailHash(first.clerkEmail), firstSnapshot);
+  first.snapshot = firstSnapshot;
+  await callBootstrap(env, first, privateKey);
+  assert.equal(first.httpStatus, 200);
+
+  const second = register(
+    makePerson({ clerkId: 'user_test_dup_second', email: 'shared@example.com', legacyUid: 'legacy_dup_second' }),
+    null,
+  );
+  second.exportStatus = 'duplicate-email';
+  await callBootstrap(env, second, privateKey);
+  assert.equal(second.httpStatus, 409);
+  assert.match(second.httpBody.error, /already linked/);
+  const rows = await readAllTables(db);
+  const result = verifyPerson(second, rows, { snapshotsByHash });
+  assert.equal(result.outcome, 'rejected-duplicate-email');
+  assert.deepEqual(result.mismatches, []);
+});
+
+test('characterization: a snapshot filed under the wrong email hash migrates to that account unchecked', async () => {
+  const owner = register(
+    makePerson({ clerkId: 'user_test_wrong_owner', email: 'owner@example.com', legacyUid: 'legacy_wrong_owner' }),
+    null,
+  );
+  const recipient = register(
+    makePerson({ clerkId: 'user_test_wrong_recipient', email: 'recipient@example.com', legacyUid: 'legacy_wrong_recipient' }),
+    null,
+  );
+  const ownerSnapshot = makeSnapshot(owner, { cycles: [makeCycle('owner-cycle')] });
+  owner.snapshot = ownerSnapshot;
+  snapshotsByHash.set(emailHash(recipient.clerkEmail), ownerSnapshot);
+
+  await callBootstrap(env, recipient, privateKey);
+  assert.equal(recipient.httpStatus, 200);
+  const rows = await readAllTables(db);
+  assert.equal(rows.users.get(recipient.clerkId).legacy_uid, 'legacy_wrong_owner');
+  assert.equal([...rows.cloudCycles.values()].filter((row) => row.user_id === recipient.clerkId).length, 1);
+});
+
+test('webhook before migration is held, then applies after sign-in and claim ageing', async () => {
+  const person = register(
+    makePerson({
+      clerkId: 'user_test_early_webhook',
+      email: 'early@example.com',
+      legacyUid: 'legacy_early',
+      stripeIntent: premiumIntent('user_test_early_webhook', 'missing'),
+    }),
+    null,
+  );
+  const snapshot = makeSnapshot(person);
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  person.snapshot = snapshot;
+
+  const event = subscriptionEvent(person, { id: 'evt_test_early' });
+  let response = await postStripeEvent(env, event);
+  assert.equal(response.status, 503);
+  response = await postStripeEvent(env, event);
+  assert.equal(response.status, 503);
+
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 200);
+
+  await db.prepare('UPDATE stripe_events SET processed_at = ? WHERE event_id = ?')
+    .bind(new Date(Date.now() - 11 * 60 * 1000).toISOString(), event.id).run();
+  response = await postStripeEvent(env, event);
+  assert.equal(response.status, 200);
+  const entitlement = await entitlementFor(db, person.clerkId);
+  assert.equal(entitlement.premiumActive, true);
+  // Characterization: the snapshot pending flag survives the webhook write.
+  assert.equal(entitlement.pendingStripeSync, true);
+});
+
+test('out of order Stripe events do not resurrect a deleted subscription', async () => {
+  const person = register(
+    makePerson({
+      clerkId: 'user_test_ooo',
+      email: 'ooo@example.com',
+      legacyUid: 'legacy_ooo',
+      stripeIntent: premiumIntent('user_test_ooo', 'active'),
+    }),
+    null,
+  );
+  const snapshot = makeSnapshot(person);
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  person.snapshot = snapshot;
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 200);
+  assert.equal((await entitlementFor(db, person.clerkId)).premiumActive, true);
+
+  let response = await postStripeEvent(env, subscriptionEvent(person, {
+    id: 'evt_test_deleted',
+    type: 'customer.subscription.deleted',
+    created: 2_000_001_000,
+    status: 'canceled',
+  }));
+  assert.equal(response.status, 200);
+  response = await postStripeEvent(env, subscriptionEvent(person, {
+    id: 'evt_test_older_active',
+    created: 2_000_000_900,
+    status: 'active',
+  }));
+  assert.equal(response.status, 200);
+  const entitlement = await entitlementFor(db, person.clerkId);
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_test_deleted');
+});
+
+test('unknown customer event with no account metadata is parked as completed', async () => {
+  const event = {
+    id: 'evt_test_unknown',
+    type: 'customer.subscription.updated',
+    created: 2_000_002_000,
+    data: { object: { id: 'sub_unknown_test', customer: 'cus_unknown_test', status: 'active', metadata: {} } },
+  };
+  const response = await postStripeEvent(env, event);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).ignored, 'missing-account-metadata');
+  const claim = await db.prepare('SELECT status FROM stripe_events WHERE event_id = ?').bind(event.id).first();
+  assert.equal(claim.status, 'completed');
+});
+
+test('characterization: migrated products above the new-account limit do not block new creates', async () => {
+  const person = register(
+    makePerson({
+      clerkId: 'user_test_products20',
+      email: 'products20@example.com',
+      legacyUid: 'legacy_products20',
+      stripeIntent: premiumIntent('user_test_products20', 'canceled'),
+      betaAccess: true,
+    }),
+    null,
+  );
+  const products = Array.from({ length: 20 }, (_, i) => ({
+    id: `doc-${i}`,
+    data: { id: `migrated-product-${i}`, version: 1 },
+  }));
+  const snapshot = makeSnapshot(person, {
+    products,
+    entitlement: {
+      uid: person.legacyUid,
+      premiumActive: true,
+      billingStatus: 'canceled',
+      betaOverrideActive: true,
+      stripeCustomerId: person.stripeIntent.customerId,
+      stripeSubscriptionId: person.stripeIntent.subscriptionId,
+      planInterval: 'monthly',
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: null,
+    },
+  });
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  person.snapshot = snapshot;
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 200);
+
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/custom-products`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${createRehearsalToken(person.clerkId, privateKey, 'probe-products')}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ product: { id: 'brand-new-product', userId: person.clerkId, version: 1 } }),
+  }), env);
+  assert.equal(response.status, 200);
+});
