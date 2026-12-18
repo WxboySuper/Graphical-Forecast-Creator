@@ -79,6 +79,11 @@ describe('Guess scenes', () => {
     expect(trackEvent).not.toHaveBeenCalled();
   });
 
+  test('month columns are disabled when the chart has no peak', () => {
+    renderRhythm({ data: emptyData });
+    expect(screen.getByRole('button', { name: 'January: 0 forecasts' })).toBeDisabled();
+  });
+
   test('skip reveals the chart, highlights the busiest month, and counts the skip', () => {
     const { derived, onHighlight } = renderRhythm({ data: dense });
     expect(derived.peak).not.toBeNull();
@@ -101,5 +106,12 @@ describe('Guess scenes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hail' }));
     expect(screen.getByText('Share of hazard mix')).toBeInTheDocument();
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_guess', 'hazard-guess');
+  });
+
+  test('accepts a guess tied for the highest hazard share', () => {
+    const tiedData = { ...dense, hazardMix: { hail: 50, wind: 50, tornado: 0 } };
+    renderHazard({ data: tiedData });
+    fireEvent.click(screen.getByRole('button', { name: 'Wind' }));
+    expect(screen.getByRole('status')).toHaveClass('is-correct');
   });
 });
