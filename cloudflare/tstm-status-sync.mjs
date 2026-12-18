@@ -80,6 +80,17 @@ export const saveOpsState = async (bucket, state) => {
  * @param {object} env
  * @returns {object|null}
  */
+/**
+ * @param {unknown} error
+ */
+const isTerminalBetterStackStateError = (error) => {
+  const message = String(error instanceof Error ? error.message : error).toLowerCase();
+  return message.includes('http 404')
+    || message.includes('http 409')
+    || message.includes('http 422')
+    || message.includes('already resolved');
+};
+
 export const readBetterStackConfig = (env) => {
   const token = env?.BETTERSTACK_API_TOKEN;
   if (!token) return null;
@@ -157,23 +168,33 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       : (hasOutage && isLate
         ? LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE
         : LATE_SUPERSEDED_BY_OUTAGE_MESSAGE);
-    await createStatusUpdate({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      reportId: state.lateDegradedReportId,
-      message: closeMessage,
-      resourceStatus: 'resolved',
-    }, fetchImpl);
+    try {
+      await createStatusUpdate({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        reportId: state.lateDegradedReportId,
+        message: closeMessage,
+        resourceStatus: 'resolved',
+      }, fetchImpl);
+    } catch (error) {
+      if (!isTerminalBetterStackStateError(error)) throw error;
+      console.error('[tstm-status] late degraded report already closed in Better Stack; clearing tracked id', error);
+    }
     state.lateDegradedReportId = null;
     await persist();
   }
   if (isFresh && state.lateInternalIncidentId) {
-    await resolveInternalIncident({
-      token: api.token,
-      incidentId: state.lateInternalIncidentId,
-      resolvedBy: api.requesterEmail,
-    }, fetchImpl);
+    try {
+      await resolveInternalIncident({
+        token: api.token,
+        incidentId: state.lateInternalIncidentId,
+        resolvedBy: api.requesterEmail,
+      }, fetchImpl);
+    } catch (error) {
+      if (!isTerminalBetterStackStateError(error)) throw error;
+      console.error('[tstm-status] late internal incident already closed in Better Stack; clearing tracked id', error);
+    }
     state.lateInternalIncidentId = null;
     await persist();
   }
@@ -198,14 +219,19 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
   }
 
   if (!activeMonitor && state.monitorOutageReportId) {
-    await createStatusUpdate({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      reportId: state.monitorOutageReportId,
-      message: MONITOR_RECOVERY_MESSAGE,
-      resourceStatus: 'resolved',
-    }, fetchImpl);
+    try {
+      await createStatusUpdate({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        reportId: state.monitorOutageReportId,
+        message: MONITOR_RECOVERY_MESSAGE,
+        resourceStatus: 'resolved',
+      }, fetchImpl);
+    } catch (error) {
+      if (!isTerminalBetterStackStateError(error)) throw error;
+      console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', error);
+    }
     state.monitorOutageReportId = null;
     state.trackedMonitorIncidentId = null;
     await persist();

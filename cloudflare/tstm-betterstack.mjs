@@ -78,7 +78,9 @@ export const createStatusUpdate = async ({
       }),
     },
   );
-  if (!response.ok) throw new Error(`Better Stack status update failed: HTTP ${response.status}`);
+  if (response.ok) return;
+  const body = await parseJson(response);
+  throw new Error(`Better Stack status update failed: HTTP ${response.status} ${JSON.stringify(body?.errors ?? body ?? '')}`);
 };
 
 /**
@@ -122,7 +124,8 @@ export const resolveInternalIncident = async ({
   });
   if (response.ok) return;
   const body = await parseJson(response);
-  const message = JSON.stringify(body?.errors ?? body ?? '');
+  const message = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
+  if (response.status === 404) return;
   if (response.status === 409 && message.includes('already resolved')) return;
   throw new Error(`Better Stack incident resolve failed: HTTP ${response.status}`);
 };
