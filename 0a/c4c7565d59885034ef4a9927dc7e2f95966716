@@ -1,0 +1,19 @@
+src/features/yearInForecasting/GuessScenes.test.tsx
+  s_bc32cf00e0872d::t_6be3efda6798c1 84-85,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ac4c7565d59885034ef4a9927dc7e2f95966716",
+  "prompts": {},
+  "sessions": {
+    "s_bc32cf00e0872d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a61-c611-7bc2-91f6-8c2025a078fd",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
