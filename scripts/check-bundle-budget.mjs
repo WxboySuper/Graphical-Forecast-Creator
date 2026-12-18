@@ -9,55 +9,8 @@ const BUILD_DIR = resolve(ROOT, 'build', 'assets');
 /** Maximum accepted size (in bytes) for the initial entry chunk. */
 const ENTRY_CHUNK_BUDGET_BYTES = 450 * 1024; // 450 kB
 
-<<<<<<< HEAD
 /** Maximum accepted total (in bytes) for all JS chunks. */
 const TOTAL_JS_BUDGET_BYTES = 3.5 * 1024 * 1024; // 3.5 MB
-=======
-/** Maximum accepted Brotli size for JS needed to open `/`. */
-export const ROOT_FIRST_LOAD_BROTLI_BUDGET_BYTES = 540 * KIB;
-
-/**
- * Maximum accepted Brotli size for each direct lazy page load, including the
- * entry's eager dependencies. Budgets leave roughly 8-12% over the current
- * local build so a workspace can grow without changing `/`'s limit.
- */
-export const LAZY_ROUTE_BROTLI_BUDGETS = Object.freeze({
-  tropical: 540 * KIB,
-  collaborate: 540 * KIB,
-  categoricalFallback: 84 * KIB,
-  customProducts: 550 * KIB,
-  forecast: 870 * KIB,
-  mesoscale: 740 * KIB,
-  winter: 545 * KIB,
-  verification: 805 * KIB,
-  monitor: 740 * KIB,
-  cloudLibrary: 555 * KIB,
-  admin: 545 * KIB,
-  yearInForecasting: 575 * KIB,
-});
-
-/** The App starts this worker in the background, so it can compete for bandwidth on first load. */
-export const BACKGROUND_WORKER_BROTLI_BUDGET_BYTES = 21.5 * KIB;
-
-/** Maximum accepted raw size for all emitted JS, including workers. */
-export const TOTAL_JS_BUDGET_BYTES = 4000 * KIB;
-
-/** Stable unhashed chunk stems map to explicit budget policy keys. */
-const ROUTE_CHUNK_PATTERNS = Object.freeze([
-  ['tropical', /(?:^|\/)TropicalWorkspacePage-[^/]+\.js$/],
-  ['collaborate', /(?:^|\/)CollaborationRoomPage-[^/]+\.js$/],
-  ['categoricalFallback', /(?:^|\/)autoCategoricalProcessing-[^/]+\.js$/],
-  ['customProducts', /(?:^|\/)CustomProductsPage-[^/]+\.js$/],
-  ['forecast', /(?:^|\/)ForecastPage-[^/]+\.js$/],
-  ['mesoscale', /(?:^|\/)MesoscalePage-[^/]+\.js$/],
-  ['winter', /(?:^|\/)WinterPage-[^/]+\.js$/],
-  ['verification', /(?:^|\/)VerificationPage-[^/]+\.js$/],
-  ['monitor', /(?:^|\/)MonitorPage-[^/]+\.js$/],
-  ['cloudLibrary', /(?:^|\/)CloudLibraryPage-[^/]+\.js$/],
-  ['admin', /(?:^|\/)AdminPage-[^/]+\.js$/],
-  ['yearInForecasting', /(?:^|\/)YearInForecastingPage-[^/]+\.js$/],
-]);
->>>>>>> 71ea58a7 (Merge pull request #2119 from WxboySuper/t3/year-in-forecasting-slice-two)
 
 const SCRIPT_TAG_PATTERN = /<script\b([^>]*)>/gi;
 const SRC_ATTRIBUTE_PATTERN = /\bsrc\s*=\s*"([^"]+)"/i;
