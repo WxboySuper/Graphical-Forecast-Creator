@@ -139,7 +139,7 @@ test('Dependabot preparation only sets the impact declaration; OpenCode remains 
   const workflow = readWorkflow('opencode-changelog-pr.yml');
   const generator = workflow.jobs['generate-changelog'];
   assert.match(generator.if, /github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'/);
-  assert.match(generator.steps.find((step) => step.name === 'Run read-only OpenCode changelog generation').env.OPENCODE_MODEL, /muse-spark/);
+  assert.match(generator.steps.find((step) => step.name === 'Run read-only OpenCode changelog generation').env.OPENCODE_MODEL, /deepseek-v4.1-flash/);
 });
 
 test('manual changelog audits pass an optional bounded baseline through the trusted workflow', () => {
