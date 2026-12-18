@@ -148,10 +148,11 @@ interface CardExportOptions {
   map: BaseMapPaths | null;
   year: number;
   assetsSettled: boolean;
+  previewFailed: boolean;
 }
 
 /** Owns PNG export state and the download action for the share card. */
-const useCardExport = ({ model, map, year, assetsSettled }: CardExportOptions) => {
+const useCardExport = ({ model, map, year, assetsSettled, previewFailed }: CardExportOptions) => {
   const [exportState, setExportState] = useState<ExportState>('idle');
   const [lastExport, setLastExport] = useState<CardFormat | null>(null);
 
@@ -159,7 +160,7 @@ const useCardExport = ({ model, map, year, assetsSettled }: CardExportOptions) =
 
   /** Renders the chosen card size to a PNG and triggers a browser download. */
   const handleDownload = async (target: CardFormat) => {
-    if (!assetsSettled) return;
+    if (!assetsSettled || previewFailed) return;
     setExportState('working');
     try {
       await saveShareCardPng({ model, format: target, map, year });
@@ -179,6 +180,7 @@ interface CardStatusOptions {
   lastExport: CardFormat | null;
   copy: YearCopy;
   size: CardSize;
+  previewFailed: boolean;
   waitingMessage: string | null;
   fallbackMessage: string | null;
 }
@@ -189,9 +191,13 @@ const cardStatusMessage = ({
   lastExport,
   copy,
   size,
+  previewFailed,
   waitingMessage,
   fallbackMessage,
 }: CardStatusOptions): string => {
+  if (previewFailed) {
+    return 'The card preview could not be drawn in this browser, so export is unavailable.';
+  }
   if (exportState === 'done' && lastExport) {
     const savedSize = CARD_SIZES[lastExport];
     return `Saved ${copy.card.formats[lastExport].label.toLowerCase()} PNG at ${savedSize.width} × ${savedSize.height}.`;
@@ -269,6 +275,7 @@ interface CardActionButtonsProps {
   format: CardFormat;
   exportState: ExportState;
   assetsSettled: boolean;
+  previewFailed: boolean;
   onDownload: () => void;
   onReplay: () => void;
 }
@@ -278,6 +285,7 @@ const CardActionButtons: React.FC<CardActionButtonsProps> = ({
   format,
   exportState,
   assetsSettled,
+  previewFailed,
   onDownload,
   onReplay,
 }) => (
@@ -286,7 +294,7 @@ const CardActionButtons: React.FC<CardActionButtonsProps> = ({
       type="button"
       className="yif-btn yif-btn--primary"
       onClick={onDownload}
-      disabled={exportState === 'working' || !assetsSettled}
+      disabled={exportState === 'working' || !assetsSettled || previewFailed}
     >
       <Download size={18} aria-hidden="true" />
       {copy.card.download(format)}
@@ -303,6 +311,7 @@ interface CardControlsProps {
   format: CardFormat;
   exportState: ExportState;
   assetsSettled: boolean;
+  previewFailed: boolean;
   status: string;
   onFormatChange: (format: CardFormat) => void;
   onDownload: () => void;
@@ -314,6 +323,7 @@ const CardControls: React.FC<CardControlsProps> = ({
   format,
   exportState,
   assetsSettled,
+  previewFailed,
   status,
   onFormatChange,
   onDownload,
@@ -331,6 +341,7 @@ const CardControls: React.FC<CardControlsProps> = ({
       format={format}
       exportState={exportState}
       assetsSettled={assetsSettled}
+      previewFailed={previewFailed}
       onDownload={onDownload}
       onReplay={onReplay}
     />
@@ -362,6 +373,7 @@ const useCardSceneController = ({
   mapFailed,
 }: CardSceneControllerOptions) => {
   const [format, setFormat] = useState<CardFormat>('story');
+  const [previewFailed, setPreviewFailed] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const model = useMemo(() => buildShareCardModel(data, derived), [data, derived]);
   const readiness = getCardAssetReadiness({ fontsReady, fontsFailed, map, mapFailed });
@@ -370,12 +382,19 @@ const useCardSceneController = ({
     map,
     year: data.year,
     assetsSettled: readiness.assetsSettled,
+    previewFailed,
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    renderShareCardToCanvas(canvas, model, format, map);
+    let drawn = false;
+    try {
+      drawn = renderShareCardToCanvas(canvas, model, format, map);
+    } catch {
+      drawn = false;
+    }
+    setPreviewFailed(!drawn);
   }, [model, format, map, fontsReady]);
 
   /** Switches preview size and clears the previous export status while idle. */
@@ -392,10 +411,20 @@ const useCardSceneController = ({
     lastExport,
     copy,
     size: CARD_SIZES[format],
+    previewFailed,
     waitingMessage: readiness.waitingMessage,
     fallbackMessage: readiness.fallbackMessage,
   });
-  return { format, canvasRef, exportState, assetsSettled: readiness.assetsSettled, status, selectFormat, download };
+  return {
+    format,
+    canvasRef,
+    exportState,
+    assetsSettled: readiness.assetsSettled,
+    previewFailed,
+    status,
+    selectFormat,
+    download,
+  };
 };
 
 /** Share-card scene with live preview, size switch, and PNG download. */
@@ -420,6 +449,7 @@ export const CardScene: React.FC<CardSceneProps> = ({
         format={controller.format}
         exportState={controller.exportState}
         assetsSettled={controller.assetsSettled}
+        previewFailed={controller.previewFailed}
         status={controller.status}
         onFormatChange={controller.selectFormat}
         onDownload={controller.download}
