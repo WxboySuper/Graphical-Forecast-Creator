@@ -101,7 +101,7 @@ describe("createDerivationController", () => {
       const { workers, factory } = makeFactory();
       const controller = createDerivationController(factory);
       for (let i = 0; i < 40; i += 1) failLatest(workers);
-      expect(factory.mock.calls.length).toBeLessThanOrEqual(5);
+      expect(factory.mock.calls.length).toBe(4);
       controller.dispose();
     });
 
