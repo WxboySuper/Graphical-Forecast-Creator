@@ -16,6 +16,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Auto-categorical worker loop:** If the background script that derives categorical risks cannot load, GFC now stops retrying after a few attempts instead of requesting it endlessly. This removes the runaway request traffic some browsers produced.
+- **Missing app files:** Requests for missing app asset files now return a 404 error instead of the app's HTML page.
 
 <!-- Add stable-line changes here. -->
 
