@@ -1,0 +1,19 @@
+src/features/yearInForecasting/MapWorld.tsx
+  s_3f05a8a08ab0de::t_dd56e1cb787182 68,156-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a9ade5c0c95d0762b7f10a9535ada02f6cfe104",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
