@@ -1,0 +1,21 @@
+src/features/yearInForecasting/README.md
+  s_1c4beeb2453511::t_93ce4815be1a99 4
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_1c4beeb2453511::t_93ce4815be1a99 34,36,66,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40ff679567a349c3e01919ff868f53c865ee66e0",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
