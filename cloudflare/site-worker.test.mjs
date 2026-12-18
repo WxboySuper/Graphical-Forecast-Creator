@@ -93,7 +93,19 @@ test('production API health returns a named failure when the origin probe times 
       API_ORIGIN: 'https://api.example.test',
       ASSETS: noAssetsForApi,
     });
-    const originSignal = await forwardedSignal;
+    let signalWaitTimer;
+    let originSignal;
+    try {
+      originSignal = await Promise.race([
+        forwardedSignal,
+        pendingResponse.then(() => { throw new Error('health response completed before the origin fetch'); }),
+        new Promise((_, reject) => {
+          signalWaitTimer = setTimeout(() => reject(new Error('origin fetch was not called within 1 second')), 1000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(signalWaitTimer);
+    }
     controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
     assert.equal(timeoutMs, 5000);
     assert.equal(originSignal.aborted, true);
