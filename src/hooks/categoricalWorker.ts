@@ -27,6 +27,8 @@ const DERIVATION_TIMEOUT_MS = 15_000;
  * that errors before ever answering is replaced at most this many times, so a
  * script that cannot load (for example an HTML response for a missing asset)
  * cannot refetch itself forever. One successful response resets the count.
+ * Once the limit is hit the worker stays stopped for the rest of the session on
+ * purpose; recovery with backoff is tracked in #2159.
  */
 const MAX_CONSECUTIVE_WORKER_FAILURES = 3;
 
