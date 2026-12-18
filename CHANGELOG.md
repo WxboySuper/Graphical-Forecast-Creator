@@ -13,6 +13,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+<!-- Add stable-line changes here. -->
+
+## v2.5.0
+
 #### Fixed
 
 - **Auto-categorical worker loop:** If the background script that derives categorical risks cannot load, GFC now stops retrying after a few attempts instead of requesting it endlessly. This removes the runaway request traffic some browsers produced.
