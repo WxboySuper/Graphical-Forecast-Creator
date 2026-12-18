@@ -1,0 +1,23 @@
+src/features/yearInForecasting/data/buildYearData.ts
+  s_1c4beeb2453511::t_224fa75b7d9872 30,32
+src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
+  s_1c4beeb2453511::t_43e7b71c7fe7cc 36-43
+src/features/yearInForecasting/data/useYearInForecastingData.ts
+  s_1c4beeb2453511::t_291079083a7acf 13,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "05fec86d26d123f72f4593d56aa372c75695e736",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
