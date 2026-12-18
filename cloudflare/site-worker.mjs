@@ -85,6 +85,8 @@ export default {
       return serviceUnavailable('The static assets are unavailable.');
     }
     const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    // Known limits, tracked in #2158: this only rewrites 200-class HTML shells,
+    // and the guard has not yet been wired into the beta Worker config.
     if (isAssetPath(requestUrl.pathname) && contentType === 'text/html') {
       return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
