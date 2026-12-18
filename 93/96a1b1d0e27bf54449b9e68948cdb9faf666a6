@@ -1,0 +1,28 @@
+docs/workflow-analytics.md
+  s_16d802418b4568::t_979c088e21a9e3 7
+docs/agents/reference.md
+  s_16d802418b4568::t_29440ef1d7d9e3 60
+CHANGELOG.md
+  s_16d802418b4568::t_1fd8b4471ee94c 67
+src/features/yearInForecasting/data/README.md
+  s_16d802418b4568::t_84522e904d9958 3
+src/features/yearInForecasting/README.md
+  s_16d802418b4568::t_4effb3132dca01 13-16,194
+  s_16d802418b4568::t_8ef2aa43fcac6e 132-134,138-143,147-148,159-163,184-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9396a1b1d0e27bf54449b9e68948cdb9faf666a6",
+  "prompts": {},
+  "sessions": {
+    "s_16d802418b4568": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d796bab67ffe1iS9TAkOKIcxJq",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
