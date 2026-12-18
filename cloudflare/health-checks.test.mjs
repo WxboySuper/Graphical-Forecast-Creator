@@ -213,6 +213,15 @@ test('quoted attribute values cannot impersonate attributes or truncate tags', a
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(quotedGreaterThan, null)), []);
 });
 
+test('attributes remain discoverable without whitespace after quoted values', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div title="ignored"id="root"></div>'
+    + '<script defer="defer"src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), []);
+});
+
 test('modulepreload attributes are read after greater-than signs inside quoted values', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/app.js"></script><link rel="modulepreload" data-note="a>b" href="/assets/vendor.js">';
@@ -243,4 +252,19 @@ test('commented-out markers and mount elements do not satisfy the shell check', 
     { marker: 'graphical forecast creator', rootId: 'root' },
   );
   assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
+});
+
+test('commented-out bundles are not fetched', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script src="/assets/app.js"></script><!-- <script src="/assets/ghost.js"></script> -->';
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => {
+    const { pathname } = new URL(request.url);
+    requests.push(pathname);
+    if (pathname === '/') return new Response(html, { headers: { 'content-type': 'text/html' } });
+    if (pathname === '/assets/ghost.js') return new Response('missing', { status: 404 });
+    return new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } });
+  } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
 });

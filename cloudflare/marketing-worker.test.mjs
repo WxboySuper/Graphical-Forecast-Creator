@@ -90,6 +90,7 @@ test('marketing health treats HEAD and the trailing-slash alias as the same cach
     const unsupported = await worker.fetch(new Request('https://gfcweather.com/health', { method: 'POST' }), env({ ASSETS: assets }));
     assert.equal(unsupported.status, 405);
     assert.equal(unsupported.headers.get('allow'), 'GET, HEAD');
+    assert.equal(assetReads, 2, 'unsupported methods do not run the health probe');
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
