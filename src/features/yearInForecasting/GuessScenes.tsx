@@ -66,6 +66,7 @@ const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
       type="button"
       className={columnClass(props)}
       onClick={() => onPick(month.month)}
+      aria-disabled={revealed}
       tabIndex={revealed ? -1 : 0}
       aria-label={columnLabel({ month, revealed, isPeak })}
       aria-pressed={revealed ? undefined : guessedMonth === month.month}
@@ -301,7 +302,8 @@ interface HazardResultsProps {
 /** Hazard mix bars and verdict shown after a guess. */
 const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, grown, feedback }) => {
   const top = hazards[0];
-  const verdict = guess === top.key ? ' is-correct' : ' is-wrong';
+  const highestShare = Math.max(...hazards.map((hazard) => hazard.share));
+  const verdict = hazards.find((hazard) => hazard.key === guess)?.share === highestShare ? ' is-correct' : ' is-wrong';
   return (
     <div className="yif-hazard-results">
       <p className="yif-hazard-results__caption">{copy.hazards.mixLabel}</p>

@@ -7,6 +7,7 @@ import {
   type Voice,
   type YearCopy,
 } from './copy';
+import type { HazardSlice } from './derive';
 import { YEAR_IN_FORECASTING_FIXTURES, type YearInForecastingData } from './fixtures';
 import { deriveYear } from './model';
 import { getScenes } from './scenes';
@@ -230,5 +231,17 @@ describe('guess feedback', () => {
   ] as Array<[Voice, string | null, string]>)('hazard feedback (%s, guess %s)', (voice, guessed, expected) => {
     if (!HAZARD_SLICES) throw new Error('dense fixture must have hazard slices');
     expect(buildHazardFeedback({ voice, slices: HAZARD_SLICES, guessed })).toBe(expected);
+  });
+
+  test('tied top hazards share the lead in both voices and accept either guess', () => {
+    const tiedSlices: HazardSlice[] = [
+      { key: 'hail', share: 50 },
+      { key: 'wind', share: 50 },
+      { key: 'tornado', share: 0 },
+    ];
+    const playful = buildHazardFeedback({ voice: 'playful', slices: tiedSlices, guessed: 'wind' });
+    const discussion = buildHazardFeedback({ voice: 'discussion', slices: tiedSlices, guessed: 'wind' });
+    expect(playful).toMatch(/called it.*hail and wind.*50%/i);
+    expect(discussion).toMatch(/hail and wind shared the lead.*your call was right/i);
   });
 });
