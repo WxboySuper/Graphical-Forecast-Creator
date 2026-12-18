@@ -15,6 +15,12 @@ const healthRequestMethod = (method) => {
   return null;
 };
 
+const bodylessHealthResponse = (response) => {
+  // The cache stores its own clone; cancel this response branch to release the streaming body.
+  void response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, headers: response.headers });
+};
+
 /** Matches the asset mount itself and all paths beneath it. */
 const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWith(`${ASSET_MOUNT}/`);
 /** Matches the API mount itself and all paths beneath it. */
@@ -80,8 +86,7 @@ const routeHealthCheck = async (request, requestUrl, env) => {
     ? await appAssetsHealth(normalizedRequest, env)
     : await productionApiHealth(normalizedRequest, normalizedUrl, env);
   if (!isHead) return response;
-  void response.body?.cancel().catch(() => {});
-  return new Response(null, { status: response.status, headers: response.headers });
+  return bodylessHealthResponse(response);
 };
 
 /**

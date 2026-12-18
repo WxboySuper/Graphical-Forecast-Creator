@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { d1ProbeHealth, edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
+import { readHtmlBodyWithinLimit } from './health-checks-html.mjs';
 
 test('health cache ignores query parameters', async () => {
   const originalCaches = globalThis.caches;
@@ -384,6 +385,24 @@ test('attribute values cannot satisfy a different root mount attribute', async (
   ), ['app.root_mount']);
 });
 
+test('underscore tag names contribute mount and bundle attributes', async () => {
+  const html = '<title>Graphical Forecast Creator</title><my_widget id="root"></my_widget>'
+    + '<script_loader data-x="1"></script_loader><script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), []);
+});
+
+test('attribute values cannot satisfy the visible product marker', async () => {
+  const html = '<title>Other product</title><div data-marker="Graphical Forecast Creator" id="root"></div>'
+    + '<script src="/assets/app.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), ['app.html_marker']);
+});
+
 test('a quoted attribute can be followed immediately by another attribute', async () => {
   const html = '<title>Graphical Forecast Creator</title><div class="app"id="root"></div>'
     + '<script src="/assets/app.js"></script>';
@@ -491,6 +510,28 @@ test('a failed HTML stream is released and reported unavailable', async () => {
   const env = { ASSETS: { fetch: () => Promise.resolve(response) } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
   assert.equal(response.body.locked, false);
+});
+
+test('the shared deadline cancels a stalled HTML body reader', async () => {
+  const controller = new AbortController();
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(stream) { stream.enqueue(new Uint8Array([65])); },
+    cancel() { cancelled = true; },
+  });
+  const reading = readHtmlBodyWithinLimit(new Response(body), 500, controller.signal);
+  controller.abort();
+  assert.equal(await reading, null);
+  assert.equal(cancelled, true);
+});
+
+test('a pre-aborted deadline skips HTML body reading', async () => {
+  const controller = new AbortController();
+  let cancelled = false;
+  const response = new Response(new ReadableStream({ cancel() { cancelled = true; } }));
+  controller.abort();
+  assert.equal(await readHtmlBodyWithinLimit(response, 500, controller.signal), null);
+  assert.equal(cancelled, true);
 });
 
 test('an oversized streamed HTML body is cancelled before the whole response is buffered', async () => {

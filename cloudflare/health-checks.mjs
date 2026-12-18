@@ -151,7 +151,6 @@ const MAX_ROOT_HTML_BYTES = 500_000;
 // Keep bundle fan-out bounded; overflow fails closed because unprobed assets cannot be verified healthy.
 const MAX_BUNDLE_PROBES = 16;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
-const TAG_NAME_PATTERN = /^<[A-Za-z][^\s/>]*/;
 const ATTRIBUTE_PATTERN_SOURCE = '(?:\\s+|(?<=["\']))([^\\s=/>]+)(?:\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>]+)))?';
 
 const awaitBeforeAbort = (operation, signal) => {
@@ -180,7 +179,7 @@ const fetchHtml = async (assets, rootUrl, signal) => {
       await response.body?.cancel();
       return null;
     }
-    return await awaitBeforeAbort(readHtmlBodyWithinLimit(response, MAX_ROOT_HTML_BYTES), signal);
+    return await awaitBeforeAbort(readHtmlBodyWithinLimit(response, MAX_ROOT_HTML_BYTES, signal), signal);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -203,11 +202,9 @@ const hasMarker = (html, marker) => {
  * @param {string} tag The start tag text.
  * @returns {Map<string, string>} The lower-case attribute names and their first values.
  */
-const attributesOf = (tag, attributePattern) => {
+const attributesOf = (tag, tagName, attributePattern) => {
   const attributes = new Map();
-  const tagName = TAG_NAME_PATTERN.exec(tag);
-  if (!tagName) return attributes;
-  attributePattern.lastIndex = tagName[0].length;
+  attributePattern.lastIndex = tagName.length + 1;
   let cursor = attributePattern.lastIndex;
   while (cursor < tag.length - 1) {
     attributePattern.lastIndex = cursor;
@@ -392,7 +389,7 @@ const inspectFetchedShell = async (assets, rootUrl, expectations) => {
   if (html === null) return ['app.html_unavailable'];
   const { visibleHtml, startTags } = scanHtmlForHealth(html);
   const attributePattern = new RegExp(ATTRIBUTE_PATTERN_SOURCE, 'gy');
-  const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag, attributePattern) }));
+  const parsedTags = startTags.map(({ tag, name }) => ({ tag, attributes: attributesOf(tag, name, attributePattern) }));
   const failing = appHtmlFailures(visibleHtml, parsedTags, expectations);
   const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, expectations.assetPrefix);
   if (exceedsLimit) return [...failing, 'app.bundle_limit'];

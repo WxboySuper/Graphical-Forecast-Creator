@@ -1,7 +1,7 @@
 const TAG_PATTERN_SOURCE = '<\\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:--!?>|$))';
 const DECLARATION_PATTERN_SOURCE = '(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
-const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
+const START_TAG_NAME = /^<([A-Za-z][^\s/>]*)/;
 const TAG_PREFIX = /^<\/?[A-Za-z]/;
 const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
 const RAW_TEXT_END_PATTERN_SOURCE = '</(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes)(?=[\\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
@@ -58,8 +58,8 @@ const fragmentAt = (html, tagStart, patterns) => {
   const rawText = rawTextAfter(html, tag, tagEnd, patterns.rawTextEndPattern);
   return {
     // Keep title text for the product marker while ignoring raw-text content as markup.
-    visible: tag + rawText.titleText,
-    startTags: name ? [tag] : [],
+    visible: (name ? tag.slice(0, name.length + 1) : '') + rawText.titleText,
+    startTags: name ? [{ tag, name }] : [],
     cursor: rawText.cursor,
     unclosed: rawText.unclosed,
   };

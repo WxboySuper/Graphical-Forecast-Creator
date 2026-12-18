@@ -39,6 +39,8 @@ const routeHealth = async (request, url, env) => {
   if (request.method !== 'GET' && !isHead) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   const healthUrl = new URL(url);
   healthUrl.pathname = pathname;
+  healthUrl.search = '';
+  healthUrl.hash = '';
   const response = await healthResponse(new Request(healthUrl, { method: 'GET' }), env);
   return isHead ? bodylessHealthResponse(response) : response;
 };
