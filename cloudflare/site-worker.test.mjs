@@ -8,6 +8,11 @@ const apiRequest = (path = '/api/capabilities/status', options = {}) =>
 
 const noAssetsForApi = { fetch: () => assert.fail('API paths must not fall through to assets') };
 
+/** Parse a Wrangler config, dropping the comments and trailing commas JSONC allows. */
+const parseJsonc = (source) => JSON.parse(source
+  .replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  .replace(/,\s*([}\]])/g, '$1'));
+
 test('serves application paths from the SPA asset binding on the canonical host', async () => {
   const request = new Request('https://gfcweather.com/forecast/workspace');
   const expected = new Response('app shell');
@@ -145,6 +150,42 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
   assert.match(headers, /\/alert-banner\.json\s+Cache-Control: no-store/);
   const nginx = readFileSync(new URL('../server/nginx-legacy-redirect.conf', import.meta.url), 'utf8');
   assert.match(nginx, /return 308 https:\/\/app\.gfcweather\.com\$request_uri;/);
+  const productionConfig = parseJsonc(readFileSync(new URL('./wrangler.production.jsonc', import.meta.url), 'utf8'));
+  assert.ok(productionConfig.assets.run_worker_first.includes('/assets'));
+  assert.ok(productionConfig.assets.run_worker_first.includes('/assets/*'));
+});
+
+test('a missing app asset never receives the SPA HTML fallback', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('the exact assets mount never receives the SPA HTML fallback', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('only HTML under the assets mount is turned into a 404', async () => {
+  const serve = (path, contentType) => worker.fetch(new Request(`https://app.gfcweather.com${path}`), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('body', { headers: { 'content-type': contentType } })) },
+  });
+  assert.equal((await serve('/forecast', 'text/html')).status, 200);
+  assert.equal((await serve('/assets-guide', 'text/html')).status, 200);
+  assert.equal((await serve('/assets/app.js', 'application/javascript')).status, 200);
+});
+
+test('a failing asset binding answers 503 without caching', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.reject(new Error('binding failed')) },
+  });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
 test('redirects www to the canonical host with a method-preserving permanent redirect', async () => {

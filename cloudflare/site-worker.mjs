@@ -4,7 +4,11 @@ import { proxySiteApi } from './site-worker-api.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 const API_PREFIX = '/api';
+const ASSET_MOUNT = '/assets';
 
+/** Matches the asset mount itself and all paths beneath it. */
+const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWith(`${ASSET_MOUNT}/`);
+/** Matches the API mount itself and all paths beneath it. */
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
 
 /**
@@ -74,6 +78,18 @@ export default {
     if (typeof env?.ASSETS?.fetch !== 'function') {
       return serviceUnavailable('The static assets binding is missing.');
     }
-    return env.ASSETS.fetch(request);
+    let assetResponse;
+    try {
+      assetResponse = await env.ASSETS.fetch(request);
+    } catch {
+      return serviceUnavailable('The static assets are unavailable.');
+    }
+    const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+    // Known limits, tracked in #2158: this rewrites any HTML response on an asset path,
+    // including non-2xx ones, and the guard has not yet been wired into the beta Worker config.
+    if (isAssetPath(requestUrl.pathname) && contentType === 'text/html') {
+      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
+    return assetResponse;
   },
 };
