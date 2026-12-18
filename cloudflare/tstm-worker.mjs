@@ -31,7 +31,6 @@ const EXPIRATION_HOURS = 6;
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
 // Successful health JSON uses this TTL; degraded-late and outage paths use classifyTstmHealth.
-const HEALTH_TTL_SECONDS = 60;
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -79,7 +78,7 @@ const loadObjectText = async (bucket, day) => {
     if (object.size > MAX_OBJECT_BYTES) return { state: 'corrupt' };
     return { state: 'text', text: await object.text() };
   } catch {
-    return { state: 'unavailable' };
+    return { state: 'storage_error' };
   }
 };
 
@@ -94,7 +93,7 @@ const parseJson = (text) => {
 
 /**
  * Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported as a state.
- * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
+ * A failing R2 read (outage, timeout, binding error) is reported as `storage_error`, never thrown.
  */
 const readStored = async (bucket, day) => {
   const loaded = await loadObjectText(bucket, day);
@@ -111,7 +110,9 @@ const handleLatest = async (url, bucket, now) => {
   if (period !== STORED_PERIOD) return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
 
   const entry = await readStored(bucket, day);
-  if (entry.state === 'unavailable') return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
+  if (entry.state === 'storage_error' || entry.state === 'unavailable') {
+    return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
+  }
   if (entry.state === 'miss') return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
   if (entry.state === 'corrupt') return apiError(404, 'Cached TSTM data is unavailable.', 'cache_corrupt', MISS_CACHE);
   if (isExpired(entry.data, now)) return apiError(404, 'Cached TSTM data has expired.', 'cache_stale', MISS_CACHE);
@@ -121,6 +122,7 @@ const handleLatest = async (url, bucket, now) => {
 /** Health of the stored `full` period for one day. */
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
+  if (entry.state === 'storage_error') return { available: false, reason: 'storage_error' };
   if (entry.state === 'unavailable') return { available: false, reason: 'unavailable' };
   if (entry.state === 'miss') return { available: false, reason: 'cache_miss' };
   if (entry.state === 'corrupt') return { available: false, reason: 'cache_corrupt' };
@@ -162,7 +164,7 @@ export const collectTstmHealthEntries = async (bucket, now) => Promise.all(
 const handleHealth = async (bucket, now) => {
   const entries = await collectTstmHealthEntries(bucket, now);
   const classification = classifyTstmHealth(entries, now);
-  const ttl = classification.healthy ? HEALTH_TTL_SECONDS : healthCacheTtlSeconds(classification);
+  const ttl = healthCacheTtlSeconds(classification);
   return json(healthJsonBody(classification), healthHttpStatus(classification), { 'Cache-Control': `public, max-age=${ttl}` });
 };
 
@@ -235,18 +237,14 @@ const cachedRoute = async (request, env, ctx, now) => {
 
 export default {
   async scheduled(_controller, env) {
-    try {
-      const bucket = env?.TSTM_BUCKET;
-      if (!bucket || typeof bucket.get !== 'function') {
-        console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
-        return;
-      }
-      const now = Date.now();
-      const entries = await collectTstmHealthEntries(bucket, now);
-      await runTstmStatusSync({ env, now, entries });
-    } catch (error) {
-      console.error('[tstm-worker] scheduled status sync failed', error);
+    const bucket = env?.TSTM_BUCKET;
+    if (!bucket || typeof bucket.get !== 'function') {
+      console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
+      return;
     }
+    const now = Date.now();
+    const entries = await collectTstmHealthEntries(bucket, now);
+    await runTstmStatusSync({ env, now, entries });
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

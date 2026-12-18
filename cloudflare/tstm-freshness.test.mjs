@@ -57,6 +57,28 @@ test('Day 1 uses shorter offsets for 06Z and 12Z cycles', () => {
   assert.equal(offset06, m(175));
 });
 
+test('Day 1 12Z cycle deadline boundary uses 2h10 plus grace', () => {
+  const before = ms('2026-06-15T14:54:59Z');
+  assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-15T06:00:00Z'));
+  const after = ms('2026-06-15T14:55:00Z');
+  assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T12:00:00Z'));
+});
+
+test('Day 1 18Z cycle deadline boundary uses 2h40 plus grace', () => {
+  const before = ms('2026-06-15T21:24:59Z');
+  assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-15T12:00:00Z'));
+  const after = ms('2026-06-15T21:25:00Z');
+  assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T18:00:00Z'));
+});
+
+test('invalid Day 1 run timestamps count as late', () => {
+  assert.equal(isDay1RunLate(Number.NaN, ms('2026-06-15T15:00:00Z')), true);
+});
+
+test('invalid Day 2 ingestedAt timestamps count as late', () => {
+  assert.equal(isDay2IngestionLate(Number.NaN, ms('2026-06-15T15:00:00Z')), true);
+});
+
 test('Day 1 due-cycle lookup crosses UTC midnight', () => {
   const now = ms('2026-06-16T01:00:00Z');
   assert.equal(newestDueDay1CycleStartMs(now), ms('2026-06-15T18:00:00Z'));
