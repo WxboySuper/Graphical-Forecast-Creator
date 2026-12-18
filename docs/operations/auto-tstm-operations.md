@@ -122,6 +122,12 @@ Responses never include filesystem paths, Python stderr, stack traces, or other 
 
 ## Operational health
 
+`GET /api/tstm/health` (beta) checks both stored days. Availability problems (missing, corrupt, expired window, R2 errors) return **503**. When the only issue is late REFS guidance, the endpoint returns **200** with `{ ok: true, stale: true, late: [...] }` so Better Stack HTTP monitors stay green while operators still see lateness in the JSON body.
+
+Day 1 lateness compares the stored `run` time to the newest REFS cycle whose usual write deadline has passed: writes land about **2h40** after **00Z/18Z** and **2h10** after **06Z/12Z**, with **45 minutes** of grace after that usual write time. Day 2 lateness still uses a flat **25-hour** limit on `ingestedAt`.
+
+The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` scheduled sync (`3,33 * * * *` UTC) to post a **degraded** public Better Stack status report and an **internal** e-mail incident when guidance is late-only, and to mirror Auto-TSTM monitor outages as a single **downtime** public report per outage. State lives in R2 at `tstm/v1/ops/betterstack-state.json`. Configure `BETTERSTACK_API_TOKEN` (secret) plus `BETTERSTACK_STATUS_PAGE_ID`, `BETTERSTACK_TSTM_RESOURCE_ID`, `BETTERSTACK_TSTM_MONITOR_ID`, and `BETTERSTACK_REQUESTER_EMAIL` on `gfc-beta`.
+
 `GET /api/tstm/status` returns a public-safe summary:
 
 - `ingestionEnabled` — whether `TSTM_INGESTION_ENABLED=true` on this process
