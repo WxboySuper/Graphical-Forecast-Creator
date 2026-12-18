@@ -1,0 +1,31 @@
+.github/workflows/ocr-review.yml
+  s_c336634486abff::t_533b6870ed7fdb 191
+.github/workflows/opencode-changelog-audit.yml
+  s_c336634486abff::t_24b0eaaac2617f 198
+.github/workflows/opencode-changelog-pr.yml
+  s_c336634486abff::t_aa259a951868e5 200
+.github/workflows/opencode-issue-triage.yml
+  s_c336634486abff::t_b38f0ae18e2a9b 76
+.github/workflows/opencode.yml
+  s_c336634486abff::t_7e4a2f414cd208 108,171
+scripts/lib/ocr-review-workflow.test.mjs
+  s_c336634486abff::t_e44bd295767520 143
+scripts/lib/opencode-changelog-trust.test.mjs
+  s_c336634486abff::t_86f481a0227b8d 142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f6ed12e61157b9c030302d39db2eefe7a8ad398",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
