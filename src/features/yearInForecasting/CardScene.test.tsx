@@ -1,10 +1,13 @@
 /** Share card export waits for fonts and map boundaries, with explicit font and map fallbacks. */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { trackEvent } from '../../lib/telemetry/events';
 import { buildCopy } from './copy';
 import { CardScene, type CardSceneProps } from './CardScene';
 import { YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
 import { deriveYear } from './model';
 import { exportShareCardPng } from './shareCard';
+
+jest.mock('../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 
 jest.mock('./shareCard', () => {
   const actual = jest.requireActual('./shareCard');
@@ -40,6 +43,7 @@ const renderScene = (overrides: Partial<CardSceneProps> = {}) =>
 describe('CardScene export readiness', () => {
   beforeEach(() => {
     mockedExport.mockClear();
+    jest.mocked(trackEvent).mockClear();
   });
 
   test('disables export while fonts are loading', () => {
@@ -80,6 +84,45 @@ describe('CardScene export readiness', () => {
       states: '',
       lakes: '',
     }));
+  });
+
+  test('counts successful story and post downloads by size only', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { value: jest.fn(() => 'blob:mock'), configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: jest.fn(), configurable: true });
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    mockedExport
+      .mockResolvedValueOnce(new Blob(['story'], { type: 'image/png' }))
+      .mockResolvedValueOnce(new Blob(['post'], { type: 'image/png' }));
+    renderScene({
+      fontsReady: true,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download story PNG' }));
+    await waitFor(() =>
+      expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_card_downloaded', 'story'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Post/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download post PNG' }));
+    await waitFor(() =>
+      expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_card_downloaded', 'post'),
+    );
+    clickSpy.mockRestore();
+  });
+
+  test('does not count a failed download', async () => {
+    renderScene({
+      fontsReady: true,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Download story PNG' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('The PNG could not be created'),
+    );
+    expect(trackEvent).not.toHaveBeenCalled();
   });
 
   test('locks the size switch while an export is running', () => {

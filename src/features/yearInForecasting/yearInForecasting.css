@@ -3429,6 +3429,15 @@
     justify-content: center;
   }
 
+  .yif .yif-voice-switch {
+    height: 28px;
+  }
+
+  .yif .yif-voice-switch button {
+    padding: 0 6px;
+    font-size: 9.5px !important;
+  }
+
   .yif-split__mark {
     width: 148px;
   }

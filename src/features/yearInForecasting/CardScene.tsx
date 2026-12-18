@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
+import { trackEvent } from '../../lib/telemetry/events';
 import type { CardFormat, YearCopy } from './copy';
 import type { BaseMapPaths } from './mapProjection';
 import type { SceneProps } from './sceneTypes';
@@ -162,6 +163,7 @@ const useCardExport = ({ model, map, year, assetsSettled }: CardExportOptions) =
     setExportState('working');
     try {
       await saveShareCardPng({ model, format: target, map, year });
+      trackEvent('year_in_forecasting_card_downloaded', target);
       setLastExport(target);
       setExportState('done');
     } catch {
