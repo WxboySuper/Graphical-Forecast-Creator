@@ -1,0 +1,29 @@
+SECURITY.md
+  s_c336634486abff::t_fc39042e0c69c4 1-61
+marketing/src/data/site.json
+  s_c336634486abff::t_80fc89f035a8ce 7
+marketing/src/pages/contact.html
+  s_c336634486abff::t_234becb71578f7 19
+scripts/marketing/build.mjs
+  s_c336634486abff::t_495deefffa925d 197-212,244-245
+scripts/marketing/build.test.mjs
+  s_c336634486abff::t_54052d5e213db0 175-185
+scripts/smoke-test-marketing-site.mjs
+  s_c336634486abff::t_4508095b620112 12-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd40ea79b9e29c855b0dfc078133de1b5d98584f",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
