@@ -10,6 +10,9 @@ import {
   INTERNAL_LATE_SUMMARY,
   LATE_DEGRADED_MESSAGE,
   LATE_DEGRADED_TITLE,
+  LATE_RECOVERY_MESSAGE,
+  LATE_SUPERSEDED_BY_OUTAGE_MESSAGE,
+  LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE,
   listOpenMonitorIncidents,
   MONITOR_DOWN_MESSAGE,
   MONITOR_DOWN_TITLE,
@@ -39,19 +42,29 @@ const normalizeState = (parsed) => ({
 
 /**
  * @param {object} bucket
+ * @returns {Promise<{ ok: true, state: object } | { ok: false }>}
+ */
+export const tryLoadOpsState = async (bucket) => {
+  if (!bucket?.get) return { ok: true, state: emptyState() };
+  try {
+    const object = await bucket.get(TSTM_OPS_STATE_KEY);
+    if (!object) return { ok: true, state: emptyState() };
+    const parsed = JSON.parse(await object.text());
+    return { ok: true, state: normalizeState(parsed) };
+  } catch (error) {
+    console.error('[tstm-status] failed to read ops state', error);
+    return { ok: false };
+  }
+};
+
+/**
+ * @param {object} bucket
  * @returns {Promise<object>}
  */
 export const loadOpsState = async (bucket) => {
-  if (!bucket?.get) return emptyState();
-  try {
-    const object = await bucket.get(TSTM_OPS_STATE_KEY);
-    if (!object) return emptyState();
-    const parsed = JSON.parse(await object.text());
-    return normalizeState(parsed);
-  } catch (error) {
-    console.error('[tstm-status] failed to read ops state', error);
-    return emptyState();
-  }
+  const loaded = await tryLoadOpsState(bucket);
+  if (!loaded.ok) throw new Error('[tstm-status] ops state read failed');
+  return loaded.state;
 };
 
 /**
@@ -99,14 +112,24 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
     return;
   }
 
+  const loaded = await tryLoadOpsState(bucket);
+  if (!loaded.ok) {
+    console.error('[tstm-status] ops state unreadable; skipping sync without mutating Better Stack');
+    return;
+  }
+
   const classification = classifyTstmHealth(entries, now);
-  let state = await loadOpsState(bucket);
+  /** @type {ReturnType<typeof emptyState>} */
+  let state = loaded.state;
   const api = { ...config, fetchImpl };
+  const persist = async () => { await saveOpsState(bucket, state); };
 
   const isLate = classification.lateFailures.length > 0;
   const hasOutage = classification.outageFailures.length > 0;
+  const isFresh = classification.healthy;
+  const lateOnly = isLate && !hasOutage;
 
-  if (isLate && !hasOutage && !state.lateDegradedReportId) {
+  if (lateOnly && !state.lateDegradedReportId) {
     state.lateDegradedReportId = await createStatusReport({
       token: api.token,
       statusPageId: api.statusPageId,
@@ -115,6 +138,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       message: LATE_DEGRADED_MESSAGE,
       resourceStatus: 'degraded',
     }, fetchImpl);
+    await persist();
   }
 
   if (isLate && !state.lateInternalIncidentId) {
@@ -124,28 +148,34 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       summary: INTERNAL_LATE_SUMMARY,
       description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
     }, fetchImpl);
+    await persist();
   }
 
-  if ((!isLate || hasOutage) && state.lateDegradedReportId) {
+  if (state.lateDegradedReportId && !lateOnly) {
+    const closeMessage = isFresh
+      ? LATE_RECOVERY_MESSAGE
+      : (hasOutage && isLate
+        ? LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE
+        : LATE_SUPERSEDED_BY_OUTAGE_MESSAGE);
     await createStatusUpdate({
       token: api.token,
       statusPageId: api.statusPageId,
       resourceId: api.resourceId,
       reportId: state.lateDegradedReportId,
-      message: hasOutage && isLate
-        ? 'Auto-TSTM availability is also degraded; this late-data notice is superseded by the outage report.'
-        : 'Auto-TSTM guidance is fresh again for all tracked days.',
+      message: closeMessage,
       resourceStatus: 'resolved',
     }, fetchImpl);
     state.lateDegradedReportId = null;
+    await persist();
   }
-  if (!isLate && state.lateInternalIncidentId) {
+  if (isFresh && state.lateInternalIncidentId) {
     await resolveInternalIncident({
       token: api.token,
       incidentId: state.lateInternalIncidentId,
       resolvedBy: api.requesterEmail,
     }, fetchImpl);
     state.lateInternalIncidentId = null;
+    await persist();
   }
 
   const openMonitorIncidents = await listOpenMonitorIncidents({
@@ -164,6 +194,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       resourceStatus: 'downtime',
     }, fetchImpl);
     state.trackedMonitorIncidentId = activeMonitor.id;
+    await persist();
   }
 
   if (!activeMonitor && state.monitorOutageReportId) {
@@ -177,8 +208,10 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
     }, fetchImpl);
     state.monitorOutageReportId = null;
     state.trackedMonitorIncidentId = null;
+    await persist();
   } else if (activeMonitor && state.trackedMonitorIncidentId && activeMonitor.id !== state.trackedMonitorIncidentId) {
     state.trackedMonitorIncidentId = activeMonitor.id;
+    await persist();
   }
 
   if (hasOutage && isLate) {
@@ -187,6 +220,4 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       late: classification.lateFailures,
     });
   }
-
-  await saveOpsState(bucket, state);
 };

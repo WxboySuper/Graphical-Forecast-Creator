@@ -8,7 +8,13 @@ import {
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
-import { loadOpsState, runTstmStatusSync, saveOpsState, TSTM_OPS_STATE_KEY } from './tstm-status-sync.mjs';
+import {
+  loadOpsState,
+  runTstmStatusSync,
+  saveOpsState,
+  tryLoadOpsState,
+  TSTM_OPS_STATE_KEY,
+} from './tstm-status-sync.mjs';
 import worker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
 const NOW = Date.parse('2026-06-15T15:00:00Z');
@@ -314,4 +320,136 @@ test('ops state round-trips through R2', async () => {
     monitorOutageReportId: null,
     trackedMonitorIncidentId: null,
   });
+});
+
+test('ops state read or parse errors abort sync without Better Stack calls', async () => {
+  let fetchCalls = 0;
+  const bucket = {
+    get: async () => { throw new Error('R2 read failed'); },
+    put: async () => { throw new Error('should not write state'); },
+  };
+  await runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: NOW,
+    entries: [[1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }]],
+    fetchImpl: async () => { fetchCalls += 1; return new Response('{}'); },
+  });
+  assert.equal(fetchCalls, 0);
+  const corrupt = bucketWith({ [TSTM_OPS_STATE_KEY]: 'not-json' });
+  fetchCalls = 0;
+  await runTstmStatusSync({
+    env: baseEnv(corrupt),
+    now: NOW,
+    entries: [],
+    fetchImpl: async () => { fetchCalls += 1; return new Response('{}'); },
+  });
+  assert.equal(fetchCalls, 0);
+  assert.equal((await tryLoadOpsState(corrupt)).ok, false);
+});
+
+test('persisted state survives a later Better Stack failure', async () => {
+  let listCalls = 0;
+  const fetchImpl = async (url, init) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
+      return new Response(JSON.stringify({ data: { id: 'report-late' } }), { status: 201 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v8/incidents') && !key.includes('/resolve')) {
+      return new Response(JSON.stringify({ data: { id: 'inc-late' } }), { status: 201 });
+    }
+    if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
+      listCalls += 1;
+      throw new Error('incident list exploded');
+    }
+    throw new Error(`unmocked fetch: ${key}`);
+  };
+  const bucket = bucketWith({});
+  const lateEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateEntries,
+    fetchImpl,
+  }));
+  assert.equal(listCalls, 1);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateDegradedReportId, 'report-late');
+  assert.equal(state.lateInternalIncidentId, 'inc-late');
+  let reportCreates = 0;
+  const fetchImpl2 = async (url, init) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
+      reportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'duplicate' } }), { status: 201 });
+    }
+    if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    throw new Error(`unmocked fetch: ${key}`);
+  };
+  await runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:05:00Z'),
+    entries: lateEntries,
+    fetchImpl: fetchImpl2,
+  });
+  assert.equal(reportCreates, 0);
+});
+
+test('lateness becoming an outage closes degraded without fresh recovery and keeps internal incident open', async () => {
+  let updateBody;
+  let resolveCount = 0;
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async (_url, init) => {
+      updateBody = JSON.parse(init.body);
+      return new Response('{}', { status: 201 });
+    }],
+    ['POST https://incidents.betterstack.com/api/v8/incidents/late-inc/resolve', async () => {
+      resolveCount += 1;
+      return new Response('{}', { status: 200 });
+    }],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open', lateInternalIncidentId: 'late-inc' }),
+  });
+  const outageEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+    [2, { available: false, reason: 'unavailable' }],
+  ];
+  await runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: outageEntries, fetchImpl });
+  assert.ok(updateBody);
+  assert.match(updateBody.message, /without a recovery announcement|superseded/);
+  assert.ok(!updateBody.message.includes('fresh again'));
+  assert.equal(resolveCount, 0);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateInternalIncidentId, 'late-inc');
+  assert.equal(state.lateDegradedReportId, null);
+});
+
+test('createStatusReport rejects a missing id in the API response', async () => {
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp/status-reports', async () => new Response('{}', { status: 201 })],
+  ]);
+  await assert.rejects(
+    () => createStatusReport({
+      token: 't', statusPageId: 'sp', resourceId: 'res', title: 't', message: 'm', resourceStatus: 'degraded',
+    }, fetchImpl),
+    /returned no id/,
+  );
+});
+
+test('createInternalIncident rejects a missing id in the API response', async () => {
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response('{}', { status: 201 })],
+  ]);
+  await assert.rejects(
+    () => createInternalIncident({
+      token: 't', requesterEmail: 'a@b.com', summary: 's', description: 'd',
+    }, fetchImpl),
+    /returned no id/,
+  );
 });
