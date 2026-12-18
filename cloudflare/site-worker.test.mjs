@@ -76,6 +76,8 @@ test('production API health returns a named failure when the origin probe times 
   const originalTimeout = AbortSignal.timeout;
   const originalCaches = globalThis.caches;
   const controller = new AbortController();
+  let signalForwarded;
+  const forwardedSignal = new Promise((resolve) => { signalForwarded = resolve; });
   let timeoutMs;
   delete globalThis.caches;
   AbortSignal.timeout = (milliseconds) => {
@@ -84,19 +86,22 @@ test('production API health returns a named failure when the origin probe times 
   };
   globalThis.fetch = (request) => new Promise((resolve, reject) => {
     request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
+    signalForwarded(request.signal);
   });
   try {
     const pendingResponse = worker.fetch(apiRequest('/health'), {
       API_ORIGIN: 'https://api.example.test',
       ASSETS: noAssetsForApi,
     });
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(timeoutMs, 5000);
+    const originSignal = await forwardedSignal;
     controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
+    assert.equal(timeoutMs, 5000);
+    assert.equal(originSignal.aborted, true);
     const response = await pendingResponse;
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { ok: false, failing: ['production.api'] });
   } finally {
+    controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
     AbortSignal.timeout = originalTimeout;
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;

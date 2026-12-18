@@ -109,9 +109,18 @@ test('health checks telemetry D1 and returns a short cacheable status', async ()
 test('telemetry health serves bodyless HEAD from the canonical cached GET path', async () => {
   const originalCaches = globalThis.caches;
   const store = new Map();
+  let nextCacheHit = null;
+  let cachedHeadBodyCancelled = false;
   globalThis.caches = {
     default: {
-      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      match(key) {
+        if (nextCacheHit) {
+          const hit = nextCacheHit;
+          nextCacheHit = null;
+          return Promise.resolve(hit);
+        }
+        return Promise.resolve(store.get(key.url)?.clone() ?? null);
+      },
       put(key, response) { store.set(key.url, response); return Promise.resolve(); },
     },
   };
@@ -123,10 +132,17 @@ test('telemetry health serves bodyless HEAD from the canonical cached GET path',
     const get = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), env);
     assert.equal(get.status, 200);
     assert.deepEqual(await get.json(), { ok: true });
+    nextCacheHit = new Response(new ReadableStream({ cancel() { cachedHeadBodyCancelled = true; } }), {
+      status: 200,
+      headers: { 'cache-control': 'public, max-age=60' },
+    });
     const head = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health', { method: 'HEAD' }), env);
     assert.equal(head.status, 200);
     assert.equal(head.headers.get('cache-control'), 'public, max-age=60');
     assert.equal(await head.text(), '');
+    assert.equal(cachedHeadBodyCancelled, true);
+    const afterHead = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), env);
+    assert.deepEqual(await afterHead.json(), { ok: true });
     assert.equal(probes, 2, 'only the GET runs the read and write probe');
     const unsupported = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health', { method: 'POST' }), env);
     assert.equal(unsupported.status, 405);

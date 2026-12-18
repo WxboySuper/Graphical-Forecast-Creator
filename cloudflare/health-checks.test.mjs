@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { d1ProbeHealth, edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
+import { d1ProbeHealth, edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAppAssets } from './health-checks.mjs';
+
+test('canonical health GET requests omit the caller headers', () => {
+  const request = new Request('https://service.example/health/?noise=1', {
+    headers: { authorization: 'Bearer example', cookie: 'session=example' },
+  });
+  const canonical = healthGetRequest(request, '/health');
+  assert.equal(canonical.url, 'https://service.example/health?noise=1');
+  assert.equal(canonical.method, 'GET');
+  assert.equal(canonical.headers.get('authorization'), null);
+  assert.equal(canonical.headers.get('cookie'), null);
+});
+
+test('HEAD conversion cancels the unused response body', async () => {
+  let cancelled = false;
+  const response = new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 503 });
+  const head = headResponse(response, 'HEAD');
+  assert.equal(head.status, 503);
+  assert.equal(head.body, null);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(cancelled, true);
+});
 
 test('health cache ignores query parameters', async () => {
   const originalCaches = globalThis.caches;
@@ -196,6 +217,16 @@ test('modulepreload attributes are read after greater-than signs inside quoted v
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/app.js"></script><link rel="modulepreload" data-note="a>b" href="/assets/vendor.js">';
   await assertBundleHealth(html, '/assets/vendor.js');
+});
+
+test('empty modulepreload href is not treated as a root bundle', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><link rel="modulepreload">';
+  const failures = await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+    { assetPrefix: '/' },
+  );
+  assert.deepEqual(failures, ['app.bundle_missing']);
 });
 
 test('an asset inspection exception reports a named app failure', async () => {

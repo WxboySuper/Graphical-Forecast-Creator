@@ -37,7 +37,7 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
  * @returns {Promise<Response>} The handler response.
  */
 async function routeTelemetry(request, env, url, now) {
-  const healthPath = url.pathname.replace(/\/+$/, '') || '/';
+  const healthPath = url.pathname.startsWith('/health') ? url.pathname.replace(/\/+$/, '') : '';
   if (healthPath === '/health') {
     if (!['GET', 'HEAD'].includes(request.method)) {
       return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });

@@ -32,13 +32,15 @@ export const healthJson = (ok, failing, ttl) => {
 export const healthGetRequest = (request, pathname) => {
   const url = new URL(request.url);
   url.pathname = pathname;
-  return new Request(url, { method: 'GET', headers: request.headers });
+  return new Request(url, { method: 'GET' });
 };
 
-/** Keeps GET responses intact and removes the body from HEAD responses. */
-export const headResponse = (response, method) => method === 'HEAD'
-  ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
-  : response;
+/** Keeps GET responses intact and cancels the unused body when converting HEAD responses. */
+export const headResponse = (response, method) => {
+  if (method !== 'HEAD') return response;
+  response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers });
+};
 
 /**
  * Converts unexpected probe exceptions into a sanitized 503 response.
@@ -182,14 +184,6 @@ const hasMarker = (html, marker) => {
   return html.toLowerCase().includes(marker.toLowerCase());
 };
 
-/**
- * Escapes regular expression metacharacters in literal text.
- *
- * @param {string} value The literal text to escape.
- * @returns {string} The text safe to interpolate into a regular expression pattern.
- */
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 const ATTRIBUTE_PATTERN = /(?:^|\s)([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
 
@@ -235,9 +229,9 @@ const appHtmlFailures = (html, { marker, requireRoot, rootId }) => {
  * @returns {string} The attribute value, or an empty string when the attribute is absent.
  */
 const attributeValue = (tag, name) => {
-  const expectedName = new RegExp('^' + escapeRegExp(name) + '$', 'i');
+  const expectedName = name.toLowerCase();
   for (const match of tag.matchAll(ATTRIBUTE_PATTERN)) {
-    if (expectedName.test(match[1])) return match[2] ?? match[3] ?? match[4] ?? '';
+    if (match[1].toLowerCase() === expectedName) return match[2] ?? match[3] ?? match[4] ?? '';
   }
   return '';
 };
@@ -278,26 +272,25 @@ const stripHtmlComments = (html) => {
   return markup;
 };
 
-/**
- * Selects every same-origin script and module-preload bundle under the app asset directory.
- *
- * @param {string} html The fetched root HTML.
- * @param {URL} rootUrl The same-origin root URL references resolve against.
- * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
- * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
- */
 const bundleSourceOf = (tag) => {
   if (/^<script\b/i.test(tag)) return attributeValue(tag, 'src') || null;
   if (!/^<link\b/i.test(tag)) return null;
   const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-  return rel.includes('modulepreload') ? attributeValue(tag, 'href') : null;
+  return rel.includes('modulepreload') ? attributeValue(tag, 'href') || null : null;
 };
 
+/**
+ * Selects bundles from HTML after comments have been stripped.
+ *
+ * @param {string} html The visible app HTML.
+ * @param {URL} rootUrl The same-origin root URL references resolve against.
+ * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
+ * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
+ */
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  const visibleHtml = stripHtmlComments(html);
-  for (const match of visibleHtml.matchAll(START_TAG_PATTERN)) {
+  for (const match of html.matchAll(START_TAG_PATTERN)) {
     const source = bundleSourceOf(match[0]);
     if (source === null) continue;
     const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
