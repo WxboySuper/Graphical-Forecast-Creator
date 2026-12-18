@@ -5,10 +5,11 @@
  * Signed-out visitors get a friendly sign-in prompt before any recap data loads. Signed-in
  * visitors get the stage experience from `useYearRecapData`, which is the single data-source
  * seam. Assets, journey state, keyboard, gestures, and the view live in focused sibling modules.
- * Query switches: `?voice=discussion|playful`, `?data=sparse`, `?motion=reduce`.
+ * Query switches: `?voice=discussion|playful`, `?motion=reduce`; development builds also read `?data=`.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
+import { trackEvent } from '../../lib/telemetry/events';
 import { buildCopy, type Voice } from './copy';
 import type { DataSetId, YearInForecastingData } from './fixtures';
 import { deriveYear } from './model';
@@ -46,6 +47,7 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
   const [sceneIndex, setSceneIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const lastSceneTrackedRef = useRef(false);
   const showReview = isReviewDrawerEnabled();
 
   const assets = useExperienceAssets();
@@ -60,6 +62,16 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
   const total = scenes.length;
   const journey = useJourneyState({ sceneId, dataSet });
 
+  useEffect(() => {
+    trackEvent('year_in_forecasting_opened');
+  }, []);
+
+  useEffect(() => {
+    if (safeIndex !== total - 1 || lastSceneTrackedRef.current) return;
+    lastSceneTrackedRef.current = true;
+    trackEvent('year_in_forecasting_last_scene_reached');
+  }, [safeIndex, total]);
+
   const goToScene = useCallback(
     (index: number) => setSceneIndex(Math.max(0, Math.min(total - 1, index))),
     [total],
@@ -73,8 +85,10 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
   }, [showReview]);
   const closeReview = useCallback(() => setReviewOpen(false), []);
 
-  /** Switches the copy voice and mirrors it in the query string. */
+  /** Switches the copy voice, records the switch, and mirrors it in the query string. */
   const changeVoice = (next: Voice) => {
+    if (next === voice) return;
+    trackEvent('year_in_forecasting_voice_switched', next);
     setVoice(next);
     syncUrl({ voice: next, dataSet, motion: motionForced });
   };
@@ -142,6 +156,7 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   const source = useYearRecapData({ userId, dataSet });
 
   if (source.status === 'loading') return <RecapLoadingPrompt />;
+  if (source.status === 'signed-out') return <SignedOutPrompt />;
   if (source.status === 'empty') return <RecapEmptyPrompt />;
   if (source.status === 'error') return <RecapErrorPrompt />;
   return (

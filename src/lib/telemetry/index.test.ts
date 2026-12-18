@@ -36,6 +36,11 @@ test('keeps opt-in events silent until consent is granted', () => {
 test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('first_shape_drawn')).toBe(true);
   expect(isAllowedTelemetryEvent('mesoscale_workspace_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_last_scene_reached')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_guess')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_voice_switched')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_card_downloaded')).toBe(true);
   setTelemetryConsent('granted');
   trackEvent('first_shape_drawn');
   trackEvent('mesoscale_workspace_opened', 'mesoscale');

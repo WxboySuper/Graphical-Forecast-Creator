@@ -8,6 +8,7 @@
  */
 import { useEffect, useState, type ElementType } from 'react';
 import { CloudHail, Tornado, Wind } from 'lucide-react';
+import { trackEvent } from '../../lib/telemetry/events';
 import { buildHazardFeedback, buildRhythmFeedback, type Voice, type YearCopy } from './copy';
 import type { HazardKey, MonthlyFocus } from './fixtures';
 import type { HazardSlice, PeakMonthSummary } from './derive';
@@ -151,6 +152,7 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
   /** Locks a month guess (or skips) and reveals the chart. */
   const lockGuess = (month: number | null) => {
     if (revealed || !peak) return;
+    trackEvent('year_in_forecasting_guess', month === null ? 'month-skip' : 'month-guess');
     setGuess(month);
     setRevealed(true);
     onHighlight([peak.peak.month]);
@@ -329,6 +331,12 @@ export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reduce
   const hazards = derived.hazards ?? [];
   if (hazards.length === 0) return null;
 
+  /** Records a top-hazard guess before revealing the mix. */
+  const pickHazard = (hazard: HazardKey) => {
+    trackEvent('year_in_forecasting_guess', 'hazard-guess');
+    setGuess(hazard);
+  };
+
   return (
     <div className="yif-hazards">
       <div className="yif-hazards__head">
@@ -339,7 +347,7 @@ export const HazardScene: React.FC<SceneProps> = ({ derived, copy, voice, reduce
         <p className="yif-lede">{guess === null ? copy.hazards.prompt : copy.hazards.promptAfter}</p>
       </div>
       {guess === null ? (
-        <HazardChoices copy={copy} onPick={setGuess} />
+        <HazardChoices copy={copy} onPick={pickHazard} />
       ) : (
         <HazardResults
           copy={copy}
