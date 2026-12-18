@@ -13,6 +13,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Auto-categorical worker loop:** If the background worker that derives the categorical outlook failed to start, the app kept recreating it and refetching its script, which could send hundreds of thousands of requests from one browser. It now retries a few times and then stays stopped, keeping the previous categorical outlook.
 - **Error reporting:** A harmless browser console error from Google's sign-in helper is no longer reported as an app crash, so error reports stay focused on problems that affect the forecast workspace.
 - **Premium survey dialog on narrow screens:** The survey footer buttons no longer overflow the dialog edge on very narrow windows or at high zoom; they wrap inside the dialog instead.
 - **Beta billing after account deletion:** Paid Checkouts completed after account deletion are now refunded automatically, while subscriptions created during a deletion race are canceled immediately and failed refunds remain retryable.
