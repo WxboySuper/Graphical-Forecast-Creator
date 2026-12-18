@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Year in Forecasting recap:** A signed-in recap of your forecasting year behind a feature flag, with a sign-in prompt for signed-out visitors, story and post share cards, and both voices. It stays hidden until release.
+
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 
 <!-- Add stable-line changes here. -->
