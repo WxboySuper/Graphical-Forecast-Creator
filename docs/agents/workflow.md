@@ -88,6 +88,13 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 - Push back on architecture you think is wrong. Product value and users come first.
 - If a rule seems off, ask the owner rather than inventing a rule.
 
+## Issues
+
+- Start every new issue from a template in `.github/ISSUE_TEMPLATE/`: Bug report, Feature request or Task (deferred review findings use Task). Blank issues are disabled. From the CLI: `gh issue create --template "Task"` fills the template; replace its placeholders, do not delete the sections.
+- Every issue gets a scope (in and out), acceptance, and the final `Authored by: <model ID> via <harness>` line.
+- After filing, fill the repo fields through `gh api graphql`: native type (Bug, Feature, Task, Tracker), native status, an `area:` label, the milestone (`v3` for v3 work), and the tracker or parent link. See the issue-field IDs in `repository.issueTypes` and `repository.planningStatuses`.
+- Report security problems privately through the security advisory link, never in a public issue.
+
 ## Handoff
 
 Summarise what changed and which docs/changelog were updated. Merging: Claude agents may merge a PR once its checks are green and review comments are resolved. Other agents merge only when the owner asks. Delegated workers do not merge unless their brief says to.
