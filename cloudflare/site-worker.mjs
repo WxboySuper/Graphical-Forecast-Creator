@@ -18,7 +18,10 @@ const healthRequestMethod = (method) => {
 const bodylessHealthResponse = (response) => {
   // The cache stores its own clone; cancel this response branch to release the streaming body.
   void response.body?.cancel().catch(() => {});
-  return new Response(null, { status: response.status, headers: response.headers });
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  return new Response(null, { status: response.status, headers });
 };
 
 /** Matches the asset mount itself and all paths beneath it. */

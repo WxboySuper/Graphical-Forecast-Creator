@@ -57,8 +57,8 @@ const fragmentAt = (html, tagStart, patterns) => {
   const tagEnd = tagMatch.index + tag.length;
   const rawText = rawTextAfter(html, tag, tagEnd, patterns.rawTextEndPattern);
   return {
-    // Keep title text for the product marker while ignoring raw-text content as markup.
-    visible: (name ? tag.slice(0, name.length + 1) : '') + rawText.titleText,
+    // Only title text contributes visible content; tag names and attributes are markup.
+    visible: rawText.titleText,
     startTags: name ? [{ tag, name }] : [],
     cursor: rawText.cursor,
     unclosed: rawText.unclosed,

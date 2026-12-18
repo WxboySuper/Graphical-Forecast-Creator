@@ -5,6 +5,7 @@ const declaredLengthExceedsLimit = (headers, maxBytes) => {
 
 const cancelReader = (reader) => { void reader.cancel().catch(() => {}); };
 const cancelBody = (body) => { void body?.cancel().catch(() => {}); };
+const cancelBodyAndWait = async (body) => { try { await body?.cancel(); } catch { /* Best-effort cleanup. */ } };
 const canReadBody = (response, maxBytes, signal) => !signal.aborted
   && !declaredLengthExceedsLimit(response.headers, maxBytes)
   && Boolean(response.body);
@@ -26,7 +27,7 @@ const readChunksWithinLimit = async (body, maxBytes, signal) => {
       if (done) return { chunks, byteLength };
       byteLength += value.byteLength;
       if (byteLength > maxBytes) {
-        cancelReader(reader);
+        try { await reader.cancel(); } catch { /* Best-effort cleanup. */ }
         return null;
       }
       chunks.push(value);
@@ -54,7 +55,8 @@ const decodeHtmlChunks = (chunks, byteLength) => {
 export const readHtmlBodyWithinLimit = async (response, maxBytes, signal) => {
   const deadline = signal ?? new AbortController().signal;
   if (!canReadBody(response, maxBytes, deadline)) {
-    cancelBody(response.body);
+    if (deadline.aborted) cancelBody(response.body);
+    else await cancelBodyAndWait(response.body);
     return null;
   }
   const content = await readChunksWithinLimit(response.body, maxBytes, deadline);

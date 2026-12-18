@@ -183,6 +183,32 @@ test('production health endpoints treat HEAD as GET and omit the response body',
   }
 });
 
+test('site health HEAD removes headers that describe the cached response body', async () => {
+  const originalCaches = globalThis.caches;
+  globalThis.caches = {
+    default: {
+      match: () => Promise.resolve(new Response('healthy', { headers: {
+        'cache-control': 'public, max-age=60',
+        'content-encoding': 'gzip',
+        'content-length': '7',
+      } })),
+      put: () => Promise.resolve(),
+    },
+  };
+  try {
+    const response = await worker.fetch(new Request('https://app.gfcweather.com/api/health', { method: 'HEAD' }), {
+      API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi,
+    });
+    assert.equal(response.body, null);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(response.headers.has('content-length'), false);
+    assert.equal(response.headers.has('content-encoding'), false);
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('health paths reject non-GET requests without proxying or reading assets', async () => {
   const originalFetch = globalThis.fetch;
   let proxied = false;

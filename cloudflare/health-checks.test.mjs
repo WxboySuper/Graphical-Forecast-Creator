@@ -75,22 +75,28 @@ test('every referenced first-party bundle must load, not only the first', async 
   await assertBundleHealth(html, '/assets/second.js');
 });
 
-test('the health probe caps unique bundle subrequests', async () => {
+test('the health probe checks more than one batch of bundles without exceeding the fan-out limit', async () => {
   const scriptTags = Array.from({ length: 17 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
   const fetched = [];
+  let activeBundleFetches = 0;
+  let maxActiveBundleFetches = 0;
   const html = `<title>Graphical Forecast Creator</title><div id="root"></div>${scriptTags}`;
-  const env = { ASSETS: { fetch: (request) => {
+  const env = { ASSETS: { fetch: async (request) => {
     const { pathname } = new URL(request.url);
     fetched.push(pathname);
-    return Promise.resolve(pathname === '/'
-      ? new Response(html, { headers: { 'content-type': 'text/html' } })
-      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+    if (pathname === '/') return new Response(html, { headers: { 'content-type': 'text/html' } });
+    activeBundleFetches += 1;
+    maxActiveBundleFetches = Math.max(maxActiveBundleFetches, activeBundleFetches);
+    await Promise.resolve();
+    activeBundleFetches -= 1;
+    return new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } });
   } } };
-  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_limit']);
-  assert.deepEqual(fetched, ['/']);
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.equal(fetched.length, 18);
+  assert.ok(maxActiveBundleFetches <= 16);
 });
 
-test('bundle requests share one overall timeout signal', async () => {
+test('bundle requests share a phase deadline independent of the HTML fetch', async () => {
   const originalTimeout = AbortSignal.timeout;
   const timeoutControllers = [];
   const bundleSignals = [];
@@ -121,19 +127,21 @@ test('bundle requests share one overall timeout signal', async () => {
   try {
     const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
     await allStarted;
-    assert.equal(timeoutControllers.length, 1);
+    assert.equal(timeoutControllers.length, 2);
     assert.equal(bundleSignals.length, 3);
     for (const resolve of bundleResolvers) resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
     assert.deepEqual(await result, []);
+    timeoutControllers[1].abort();
+    assert.deepEqual(bundleSignals.map((signal) => signal.aborted), [true, true, true]);
+    assert.equal(rootSignal.aborted, false);
     timeoutControllers[0].abort();
     assert.equal(rootSignal.aborted, true);
-    assert.deepEqual(bundleSignals.map((signal) => signal.aborted), [true, true, true]);
   } finally {
     AbortSignal.timeout = originalTimeout;
   }
 });
 
-test('the shared probe deadline settles when the assets binding ignores abort', async () => {
+test('the root fetch deadline settles when the assets binding ignores abort', async () => {
   const originalTimeout = AbortSignal.timeout;
   const controller = new AbortController();
   AbortSignal.timeout = () => controller.signal;
@@ -147,7 +155,7 @@ test('the shared probe deadline settles when the assets binding ignores abort', 
   }
 });
 
-test('the shared deadline settles the bundle phase when asset fetch ignores abort', async () => {
+test('the bundle phase deadline settles when asset fetch ignores abort', async () => {
   const originalTimeout = AbortSignal.timeout;
   const controller = new AbortController();
   let markBundleStarted;
@@ -164,6 +172,58 @@ test('the shared deadline settles the bundle phase when asset fetch ignores abor
     await bundleStarted;
     controller.abort();
     assert.deepEqual(await result, ['app.bundle_unavailable']);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});
+
+test('a late root response is cancelled after the deadline returns', async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const controller = new AbortController();
+  let resolveRoot;
+  let bodyCancelled = false;
+  AbortSignal.timeout = () => controller.signal;
+  const env = { ASSETS: { fetch: () => new Promise((resolve) => { resolveRoot = resolve; }) } };
+  try {
+    const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+    controller.abort();
+    assert.deepEqual(await result, ['app.html_unavailable']);
+    const body = new ReadableStream({ cancel() { bodyCancelled = true; } });
+    resolveRoot(new Response(body, { headers: { 'content-type': 'text/html' } }));
+    await new Promise(setImmediate);
+    assert.equal(bodyCancelled, true);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});
+
+test('a late bundle response is cancelled after the deadline returns', async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const controllers = [];
+  let resolveBundle;
+  let markBundleStarted;
+  let bodyCancelled = false;
+  const bundleStarted = new Promise((resolve) => { markBundleStarted = resolve; });
+  AbortSignal.timeout = () => {
+    const controller = new AbortController();
+    controllers.push(controller);
+    return controller.signal;
+  };
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>';
+  const env = { ASSETS: { fetch: (request) => {
+    if (new URL(request.url).pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+    markBundleStarted();
+    return new Promise((resolve) => { resolveBundle = resolve; });
+  } } };
+  try {
+    const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+    await bundleStarted;
+    controllers[1].abort();
+    assert.deepEqual(await result, ['app.bundle_unavailable']);
+    const body = new ReadableStream({ cancel() { bodyCancelled = true; } });
+    resolveBundle(new Response(body, { headers: { 'content-type': 'application/javascript' } }));
+    await new Promise(setImmediate);
+    assert.equal(bodyCancelled, true);
   } finally {
     AbortSignal.timeout = originalTimeout;
   }
@@ -241,9 +301,10 @@ test('attribute parsing continues after a stray slash separator', async () => {
   await assertBundleHealth(html, '/assets/app.js');
 });
 
-test('attribute scanning skips long malformed whitespace runs', async () => {
+test('attribute scanning skips long mixed malformed whitespace runs', async () => {
   const html = '<title>Graphical Forecast Creator</title><div class="a" /'
-    + ' '.repeat(25_000) + '></div><script src="/assets/app.js"></script>';
+    + Array.from({ length: 12_500 }, (_, index) => index % 2 === 0 ? ' ' : '\t').join('')
+    + '></div><script src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(
     new Request('https://service.example/api/app-health'),
     assetsEnv(html, null),

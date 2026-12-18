@@ -29,7 +29,10 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
 
 const bodylessHealthResponse = (response) => {
   void response.body?.cancel().catch(() => {});
-  return new Response(null, { status: response.status, headers: response.headers });
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  return new Response(null, { status: response.status, headers });
 };
 
 const routeHealth = async (request, url, env) => {

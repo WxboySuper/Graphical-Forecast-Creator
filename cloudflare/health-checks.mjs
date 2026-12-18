@@ -148,9 +148,10 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 
 /** Maximum root HTML body accepted for health inspection, in bytes. */
 const MAX_ROOT_HTML_BYTES = 500_000;
-// Keep bundle fan-out bounded; overflow fails closed because unprobed assets cannot be verified healthy.
-const MAX_BUNDLE_PROBES = 16;
+// Bound simultaneous bundle subrequests without rejecting larger valid shells.
+const MAX_CONCURRENT_BUNDLE_PROBES = 16;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
+const WHITESPACE_PATTERN = /\s/;
 const ATTRIBUTE_PATTERN_SOURCE = '(?:\\s+|(?<=["\']))([^\\s=/>]+)(?:\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>]+)))?';
 
 const awaitBeforeAbort = (operation, signal) => {
@@ -163,6 +164,8 @@ const awaitBeforeAbort = (operation, signal) => {
   return Promise.race([operation, deadline]).finally(() => signal.removeEventListener('abort', onAbort));
 };
 
+const cancelResponseBody = (response) => { void response.body?.cancel().catch(() => {}); };
+
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
  *
@@ -173,7 +176,11 @@ const awaitBeforeAbort = (operation, signal) => {
  */
 const fetchHtml = async (assets, rootUrl, signal) => {
   try {
-    const response = await awaitBeforeAbort(assets.fetch(new Request(rootUrl, { signal })), signal);
+    const responsePromise = Promise.resolve(assets.fetch(new Request(rootUrl, { signal }))).then((response) => {
+      if (signal.aborted) cancelResponseBody(response);
+      return response;
+    });
+    const response = await awaitBeforeAbort(responsePromise, signal);
     if (!response) return null;
     if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
       await response.body?.cancel();
@@ -211,8 +218,10 @@ const attributesOf = (tag, tagName, attributePattern) => {
     const match = attributePattern.exec(tag);
     if (!match) {
       const repeatedCharacter = tag[cursor];
+      const whitespaceRun = WHITESPACE_PATTERN.test(repeatedCharacter);
       cursor += 1;
-      while (cursor < tag.length - 1 && tag[cursor] === repeatedCharacter) cursor += 1;
+      while (cursor < tag.length - 1 && (tag[cursor] === repeatedCharacter
+        || (whitespaceRun && WHITESPACE_PATTERN.test(tag[cursor])))) cursor += 1;
       continue;
     }
     const name = match[1].toLowerCase();
@@ -289,22 +298,17 @@ const preloadSourceOf = (attributes) => {
  * @param {Array<{tag: string, attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
- * @returns {{bundles: URL[], exceedsLimit: boolean}} The distinct first-party bundle URLs and whether the probe cap was exceeded.
+ * @returns {URL[]} The distinct first-party bundle URLs.
  */
 const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  let exceedsLimit = false;
   const addBundle = (source) => {
     const trimmedSource = source.trim();
     if (!trimmedSource) return;
     const bundleUrl = bundleUrlFor(trimmedSource, rootUrl, assetPrefix);
     if (!bundleUrl) return;
     if (seen.has(bundleUrl.href)) return;
-    if (bundles.length === MAX_BUNDLE_PROBES) {
-      exceedsLimit = true;
-      return;
-    }
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   };
@@ -312,7 +316,7 @@ const findAppBundles = (parsedTags, rootUrl, assetPrefix) => {
     if (/^<script\b/i.test(tag)) addBundle(scriptSourceOf(attributes));
     else if (/^<link\b/i.test(tag)) addBundle(preloadSourceOf(attributes));
   }
-  return { bundles, exceedsLimit };
+  return bundles;
 };
 
 const isJavaScriptContentType = (contentType) => ['javascript', 'ecmascript'].some((type) => contentType.includes(type));
@@ -328,6 +332,10 @@ const isJavaScriptContentType = (contentType) => ['javascript', 'ecmascript'].so
 const bundleIsAvailable = async (assets, scriptUrl, signal) => {
   try {
     const response = await assets.fetch(new Request(scriptUrl, { signal }));
+    if (signal.aborted) {
+      cancelResponseBody(response);
+      return false;
+    }
     const contentType = response.headers.get('content-type')?.toLowerCase();
     await response.body?.cancel();
     return response.ok && isJavaScriptContentType(contentType ?? '');
@@ -345,7 +353,7 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks every referenced bundle concurrently under the shell inspection deadline; the caller bounds fan-out.
+ * Checks every bundle in bounded concurrent batches under one phase deadline.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
@@ -353,8 +361,12 @@ const rootUrlFor = (request) => {
  * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
  */
 const bundlesAreAvailable = async (assets, bundles, signal) => {
-  const results = await awaitBeforeAbort(Promise.all(bundles.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl, signal))), signal);
-  return Boolean(results?.every(Boolean));
+  for (let offset = 0; offset < bundles.length; offset += MAX_CONCURRENT_BUNDLE_PROBES) {
+    const batch = bundles.slice(offset, offset + MAX_CONCURRENT_BUNDLE_PROBES);
+    const results = await awaitBeforeAbort(Promise.all(batch.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl, signal))), signal);
+    if (!results?.every(Boolean)) return false;
+  }
+  return true;
 };
 
 const nonEmptyStringOr = (value, fallback) => typeof value === 'string' && value ? value : fallback;
@@ -384,17 +396,17 @@ const normalizeShellOptions = (options) => {
  * @returns {Promise<string[]>} The named health failures, empty when the shell is healthy.
  */
 const inspectFetchedShell = async (assets, rootUrl, expectations) => {
-  const signal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
-  const html = await fetchHtml(assets, rootUrl, signal);
+  const htmlSignal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
+  const html = await fetchHtml(assets, rootUrl, htmlSignal);
   if (html === null) return ['app.html_unavailable'];
   const { visibleHtml, startTags } = scanHtmlForHealth(html);
   const attributePattern = new RegExp(ATTRIBUTE_PATTERN_SOURCE, 'gy');
   const parsedTags = startTags.map(({ tag, name }) => ({ tag, attributes: attributesOf(tag, name, attributePattern) }));
   const failing = appHtmlFailures(visibleHtml, parsedTags, expectations);
-  const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, expectations.assetPrefix);
-  if (exceedsLimit) return [...failing, 'app.bundle_limit'];
+  const bundles = findAppBundles(parsedTags, rootUrl, expectations.assetPrefix);
   if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  if (!await bundlesAreAvailable(assets, bundles, signal)) failing.push('app.bundle_unavailable');
+  const bundleSignal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
+  if (!await bundlesAreAvailable(assets, bundles, bundleSignal)) failing.push('app.bundle_unavailable');
   return failing;
 };
 
