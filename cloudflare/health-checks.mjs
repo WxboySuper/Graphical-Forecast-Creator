@@ -148,7 +148,7 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 
 /** Maximum root HTML body accepted for health inspection, in bytes. */
 const MAX_ROOT_HTML_BYTES = 500_000;
-const MAX_BUNDLE_PROBES = 4;
+const MAX_BUNDLE_PROBES = 16;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
 
 /**
@@ -303,11 +303,12 @@ const isJavaScriptContentType = (contentType) => ['javascript', 'ecmascript'].so
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL} scriptUrl The bundle URL to fetch.
+ * @param {AbortSignal} signal Shared deadline for the bundle probe phase.
  * @returns {Promise<boolean>} True when the bundle loads successfully as JavaScript.
  */
-const bundleIsAvailable = async (assets, scriptUrl) => {
+const bundleIsAvailable = async (assets, scriptUrl, signal) => {
   try {
-    const response = await assets.fetch(new Request(scriptUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
+    const response = await assets.fetch(new Request(scriptUrl, { signal }));
     const contentType = response.headers.get('content-type')?.toLowerCase();
     await response.body?.cancel();
     return response.ok && isJavaScriptContentType(contentType ?? '');
@@ -332,8 +333,9 @@ const rootUrlFor = (request) => {
  * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
  */
 const bundlesAreAvailable = async (assets, bundles) => {
+  const signal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
   for (const scriptUrl of bundles) {
-    if (!await bundleIsAvailable(assets, scriptUrl)) return false;
+    if (!await bundleIsAvailable(assets, scriptUrl, signal)) return false;
   }
   return true;
 };
@@ -385,7 +387,8 @@ export async function inspectAppAssets(request, env, options) {
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;
-  } catch {
+  } catch (error) {
+    console.error('Health app asset inspection failed', error?.name ?? 'Error');
     return ['app.check_failed'];
   }
 }

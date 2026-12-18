@@ -75,7 +75,7 @@ test('every referenced first-party bundle must load, not only the first', async 
 });
 
 test('the health probe caps unique bundle subrequests', async () => {
-  const scriptTags = Array.from({ length: 5 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
+  const scriptTags = Array.from({ length: 17 }, (_, index) => `<script src="/assets/${index}.js"></script>`).join('');
   const fetched = [];
   const html = `<title>Graphical Forecast Creator</title><div id="root"></div>${scriptTags}`;
   const env = { ASSETS: { fetch: (request) => {
@@ -87,6 +87,35 @@ test('the health probe caps unique bundle subrequests', async () => {
   } } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_limit']);
   assert.deepEqual(fetched, ['/']);
+});
+
+test('bundle requests share one overall timeout signal', async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const timeoutControllers = [];
+  const bundleSignals = [];
+  AbortSignal.timeout = (milliseconds) => {
+    assert.equal(milliseconds, 5000);
+    const controller = new AbortController();
+    timeoutControllers.push(controller);
+    return controller.signal;
+  };
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script src="/assets/one.js"></script><script src="/assets/two.js"></script><script src="/assets/three.js"></script>';
+  const env = { ASSETS: { fetch: (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+    bundleSignals.push(request.signal);
+    return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
+  } } };
+  try {
+    assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+    assert.equal(timeoutControllers.length, 2);
+    assert.equal(bundleSignals.length, 3);
+    timeoutControllers[1].abort();
+    assert.deepEqual(bundleSignals.map((signal) => signal.aborted), [true, true, true]);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
 });
 
 test('markup-like strings in raw-text elements are ignored by mount and bundle scans', async () => {
@@ -393,7 +422,15 @@ test('an oversized streamed HTML body is cancelled before the whole response is 
 
 test('an asset inspection exception reports a named app failure', async () => {
   const env = { get ASSETS() { throw new Error('binding unavailable'); } };
-  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.check_failed']);
+  const originalError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args);
+  try {
+    assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.check_failed']);
+  } finally {
+    console.error = originalError;
+  }
+  assert.deepEqual(logged, [['Health app asset inspection failed', 'Error']]);
 });
 
 test('commented-out markers and mount elements do not satisfy the shell check', async () => {
