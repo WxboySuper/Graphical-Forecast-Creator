@@ -1,5 +1,7 @@
 /** Wheel navigation yields to scrollable content inside the active scene. */
-import { hasScrollableAncestorWithinScene } from './useSceneGestures';
+import { createRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { hasScrollableAncestorWithinScene, useSceneGestures } from './useSceneGestures';
 
 const defineScrollable = (element: HTMLElement, { overflowY, scrollHeight, clientHeight }: { overflowY: string; scrollHeight: number; clientHeight: number }) => {
   element.style.overflowY = overflowY;
@@ -31,5 +33,36 @@ describe('hasScrollableAncestorWithinScene', () => {
 
     expect(hasScrollableAncestorWithinScene(target, scene)).toBe(false);
     expect(hasScrollableAncestorWithinScene(null, scene)).toBe(false);
+  });
+});
+
+const pointerEvent = ({
+  clientX,
+  clientY,
+  target,
+}: {
+  clientX: number;
+  clientY: number;
+  target: HTMLElement;
+}): ReactPointerEvent<HTMLDivElement> =>
+  ({ button: 0, clientX, clientY, target }) as unknown as ReactPointerEvent<HTMLDivElement>;
+
+describe('useSceneGestures pointer cancel', () => {
+  test('clears a pending swipe when the pointer is cancelled', () => {
+    const goNext = jest.fn();
+    const goPrev = jest.fn();
+    const rootRef = createRef<HTMLDivElement>();
+    const { result } = renderHook(() => useSceneGestures({ rootRef, reviewOpen: false, goNext, goPrev }));
+    const target = document.createElement('div');
+
+    expect(typeof result.current.onPointerCancel).toBe('function');
+    act(() => {
+      result.current.onPointerDown(pointerEvent({ clientX: 260, clientY: 120, target }));
+      result.current.onPointerCancel();
+      result.current.onPointerUp(pointerEvent({ clientX: 80, clientY: 120, target }));
+    });
+
+    expect(goNext).not.toHaveBeenCalled();
+    expect(goPrev).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,16 @@ import {
   sceneIntentForKey,
   type SceneIntentActions,
 } from './keyboardNavigation';
+import { hasScrollableAncestorWithinScene } from './useSceneGestures';
+
+const SCROLL_KEYS = new Set(['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp']);
+
+/** True when a vertical scroll key should scroll scene content instead of changing scenes. */
+const scrollKeyIsBlocked = ({ key, target }: { key: string; target: HTMLElement | null }): boolean => {
+  if (!SCROLL_KEYS.has(key)) return false;
+  const scene = target?.closest('.yif-scene') as HTMLElement | null;
+  return scene ? hasScrollableAncestorWithinScene(target, scene) : false;
+};
 
 export interface SceneKeyboardOptions {
   reviewOpen: boolean;
@@ -29,6 +39,7 @@ export const useSceneKeyboard = ({ reviewOpen, onCloseReview, actions }: SceneKe
       }
       const target = event.target as HTMLElement | null;
       if (isEditableTarget({ target })) return;
+      if (scrollKeyIsBlocked({ key: event.key, target })) return;
       const intent = sceneIntentForKey({ key: event.key, target });
       if (!intent) return;
       event.preventDefault();

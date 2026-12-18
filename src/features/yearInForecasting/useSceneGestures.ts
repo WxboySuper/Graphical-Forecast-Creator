@@ -135,5 +135,10 @@ export const useSceneGestures = ({ rootRef, reviewOpen, goNext, goPrev }: SceneG
     moveByDirection({ direction, goNext, goPrev });
   };
 
-  return { onPointerDown, onPointerUp };
+  /** Drops a swipe the browser cancelled (for example after taking over a touch drag). */
+  const onPointerCancel = () => {
+    swipeRef.current = null;
+  };
+
+  return { onPointerDown, onPointerUp, onPointerCancel };
 };
