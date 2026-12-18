@@ -85,12 +85,14 @@ test('marketing health canonicalizes slash aliases and serves HEAD without a bod
   } };
   try {
     const head = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'HEAD' }), env({ ASSETS: assets }));
+    const assetFetchesAfterHead = assetFetches;
     const get = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
     assert.equal(head.body, null);
     assert.equal(get.status, 200);
     assert.deepEqual(await get.json(), { ok: true });
     assert.equal(head.status, get.status);
-    assert.equal(assetFetches, 2);
+    assert.equal(assetFetchesAfterHead > 0, true);
+    assert.equal(assetFetches, assetFetchesAfterHead);
   } finally {
     if (originalCaches === undefined) delete globalThis.caches;
     else globalThis.caches = originalCaches;
