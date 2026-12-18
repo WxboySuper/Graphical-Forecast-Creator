@@ -1,7 +1,7 @@
 # Year in Forecasting (theme: SHIFT 2026)
 
 A Wrapped-style recap of a user's forecasting year at `/year-in-forecasting`, for issue #1858. It
-is behind the local-only dev flag `yearInForecasting` (`server/flags.json`, default false),
+is behind the dev flag `yearInForecasting` (`server/flags.json`, default false; on for the local and beta targets only),
 registered in `src/routing/buildFeatureGatedRoutes.tsx`, and lazy-loaded so no other route pays
 for its chunk.
 

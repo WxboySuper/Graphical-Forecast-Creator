@@ -31,9 +31,9 @@ describe('buildFeatureGatedRoutes', () => {
     jest.restoreAllMocks();
   });
 
-  test('registers the release-approved custom products route while other gated routes remain disabled', () => {
+  test('registers the release-approved custom products route and the beta-only recap route while other gated routes remain disabled', () => {
     runWithBuildTarget('beta', () => {
-      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products']);
+      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/year-in-forecasting']);
     });
   });
 
@@ -63,9 +63,10 @@ describe('buildFeatureGatedRoutes', () => {
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
   });
 
-  test('registers the year in forecasting route only on local', async () => {
+  test('registers the year in forecasting route on local and beta only', async () => {
     expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
-    for (const target of ['beta', 'staging', 'production'] as const) {
+    expect(getExposedGatedRoutePaths('beta')).toContain('/year-in-forecasting');
+    for (const target of ['staging', 'production'] as const) {
       expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
     }
 
