@@ -1,0 +1,27 @@
+src/features/yearInForecasting/CardScene.tsx
+  s_3f05a8a08ab0de::t_9daef7d8abc9ff 243,247,255,321-326,379,381
+src/features/yearInForecasting/MapScenes.tsx
+  s_3f05a8a08ab0de::t_1ead2f72a8785c 21-22
+src/features/yearInForecasting/yearInForecasting.css
+  s_3f05a8a08ab0de::t_58ad85ce6bd106 2205-2209
+src/features/yearInForecasting/CardScene.test.tsx
+  s_3f05a8a08ab0de::t_2d655aeb5e908d 84-98
+src/features/yearInForecasting/SceneStage.tsx
+  s_3f05a8a08ab0de::t_aab8bf84778744 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7af2e8e448f6a5b8b62714c6ec334765354eb5f1",
+  "prompts": {},
+  "sessions": {
+    "s_3f05a8a08ab0de": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7a5a8042ffeqL4a5zpZRJoB71",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
