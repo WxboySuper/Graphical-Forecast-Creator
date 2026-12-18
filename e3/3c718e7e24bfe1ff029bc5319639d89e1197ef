@@ -1,0 +1,25 @@
+.github/PULL_REQUEST_TEMPLATE.md
+  s_c336634486abff::t_abe0d92bccba56 1,3,5,9-38,49,53,62,66,69,74,76-78
+.github/PULL_REQUEST_TEMPLATE/stable_hotfix.md
+  s_c336634486abff::t_60881b10984902 3-4
+  s_c336634486abff::t_ad1df3565d1b6c 15-16
+docs/agents/workflow.md
+  s_c336634486abff::t_8be4c58470939f 58-59
+  s_c336634486abff::t_c3639cda1d88f5 76-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e33c718e7e24bfe1ff029bc5319639d89e1197ef",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
