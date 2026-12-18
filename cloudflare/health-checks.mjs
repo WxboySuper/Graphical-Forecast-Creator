@@ -151,22 +151,36 @@ const MAX_ROOT_HTML_BYTES = 500_000;
 // Keep bundle fan-out bounded; overflow fails closed because unprobed assets cannot be verified healthy.
 const MAX_BUNDLE_PROBES = 16;
 const ASSET_FETCH_TIMEOUT_MS = 5000;
+const TAG_NAME_PATTERN = /^<[A-Za-z][^\s/>]*/;
+const ATTRIBUTE_PATTERN_SOURCE = '(?:\\s+|(?<=["\']))([^\\s=/>]+)(?:\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>]+)))?';
+
+const awaitBeforeAbort = (operation, signal) => {
+  if (signal.aborted) return Promise.resolve(null);
+  let onAbort;
+  const deadline = new Promise((resolve) => {
+    onAbort = () => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return Promise.race([operation, deadline]).finally(() => signal.removeEventListener('abort', onAbort));
+};
 
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL} rootUrl The same-origin root URL to fetch.
+ * @param {AbortSignal} signal The overall deadline for fetching and inspecting the shell.
  * @returns {Promise<string|null>} The root HTML, or null when it cannot be served as HTML.
  */
-const fetchHtml = async (assets, rootUrl) => {
+const fetchHtml = async (assets, rootUrl, signal) => {
   try {
-    const response = await assets.fetch(new Request(rootUrl, { signal: AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS) }));
+    const response = await awaitBeforeAbort(assets.fetch(new Request(rootUrl, { signal })), signal);
+    if (!response) return null;
     if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) {
       await response.body?.cancel();
       return null;
     }
-    return await readHtmlBodyWithinLimit(response, MAX_ROOT_HTML_BYTES);
+    return await awaitBeforeAbort(readHtmlBodyWithinLimit(response, MAX_ROOT_HTML_BYTES), signal);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -174,7 +188,7 @@ const fetchHtml = async (assets, rootUrl) => {
 /**
  * Checks fetched HTML for the expected product marker text.
  *
- * @param {string} html The fetched root HTML.
+ * @param {string} html The visible shell text, with comments and raw-text bodies removed.
  * @param {string} marker The marker text the shell must contain, or empty to skip the check.
  * @returns {boolean} True when the marker is present or no marker is required.
  */
@@ -189,23 +203,22 @@ const hasMarker = (html, marker) => {
  * @param {string} tag The start tag text.
  * @returns {Map<string, string>} The lower-case attribute names and their first values.
  */
-const attributesOf = (tag) => {
+const attributesOf = (tag, attributePattern) => {
   const attributes = new Map();
-  const tagName = /^<[A-Za-z][^\s/>]*/.exec(tag);
+  const tagName = TAG_NAME_PATTERN.exec(tag);
   if (!tagName) return attributes;
-  const pattern = /(?:\s+|(?<=["']))([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/gy;
-  pattern.lastIndex = tagName[0].length;
-  let cursor = pattern.lastIndex;
+  attributePattern.lastIndex = tagName[0].length;
+  let cursor = attributePattern.lastIndex;
   while (cursor < tag.length - 1) {
-    pattern.lastIndex = cursor;
-    const match = pattern.exec(tag);
+    attributePattern.lastIndex = cursor;
+    const match = attributePattern.exec(tag);
     if (!match) {
       cursor += 1;
       continue;
     }
     const name = match[1].toLowerCase();
     if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? '');
-    cursor = pattern.lastIndex;
+    cursor = attributePattern.lastIndex;
   }
   return attributes;
 };
@@ -228,7 +241,7 @@ const hasRootMount = (parsedTags, rootId) => {
 /**
  * Finds missing product text and, for app shells, the root mount element.
  *
- * @param {string} html The fetched root HTML.
+ * @param {string} html The visible shell text, with comments and raw-text bodies removed.
  * @param {Array<{attributes: Map<string, string>}>} parsedTags Parsed start tags from the fetched root HTML.
  * @param {object} expectations The marker and mount expectations for this shell.
  * @param {string} expectations.marker The marker text the shell must contain.
@@ -333,16 +346,16 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks every referenced bundle concurrently under one shared deadline; the caller bounds fan-out.
+ * Checks every referenced bundle concurrently under the shell inspection deadline; the caller bounds fan-out.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
+ * @param {AbortSignal} signal The overall deadline for fetching and inspecting the shell.
  * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
  */
-const bundlesAreAvailable = async (assets, bundles) => {
-  const signal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
-  const results = await Promise.all(bundles.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl, signal)));
-  return results.every(Boolean);
+const bundlesAreAvailable = async (assets, bundles, signal) => {
+  const results = await awaitBeforeAbort(Promise.all(bundles.map((scriptUrl) => bundleIsAvailable(assets, scriptUrl, signal))), signal);
+  return Boolean(results?.every(Boolean));
 };
 
 const nonEmptyStringOr = (value, fallback) => typeof value === 'string' && value ? value : fallback;
@@ -372,15 +385,17 @@ const normalizeShellOptions = (options) => {
  * @returns {Promise<string[]>} The named health failures, empty when the shell is healthy.
  */
 const inspectFetchedShell = async (assets, rootUrl, expectations) => {
-  const html = await fetchHtml(assets, rootUrl);
+  const signal = AbortSignal.timeout(ASSET_FETCH_TIMEOUT_MS);
+  const html = await fetchHtml(assets, rootUrl, signal);
   if (html === null) return ['app.html_unavailable'];
   const { visibleHtml, startTags } = scanHtmlForHealth(html);
-  const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag) }));
+  const attributePattern = new RegExp(ATTRIBUTE_PATTERN_SOURCE, 'gy');
+  const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag, attributePattern) }));
   const failing = appHtmlFailures(visibleHtml, parsedTags, expectations);
   const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, expectations.assetPrefix);
   if (exceedsLimit) return [...failing, 'app.bundle_limit'];
   if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
+  if (!await bundlesAreAvailable(assets, bundles, signal)) failing.push('app.bundle_unavailable');
   return failing;
 };
 

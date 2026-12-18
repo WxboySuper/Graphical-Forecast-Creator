@@ -117,9 +117,9 @@ test('telemetry health canonicalizes slash aliases and serves HEAD without a bod
   let probeStatements = 0;
   const testEnv = baseEnv();
   const prepare = testEnv.TELEMETRY_DB.prepare.bind(testEnv.TELEMETRY_DB);
-  testEnv.TELEMETRY_DB.prepare = (sql) => {
-    if (sql === 'SELECT 1' || sql === 'DELETE FROM telemetry_dedupe WHERE 0') probeStatements += 1;
-    return prepare(sql);
+  testEnv.TELEMETRY_DB.prepare = (...args) => {
+    probeStatements += 1;
+    return prepare(...args);
   };
   globalThis.caches = {
     default: {

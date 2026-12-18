@@ -5,6 +5,8 @@ import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.
 
 const API_PREFIX = '/api';
 const ASSET_MOUNT = '/assets';
+const APP_HEALTH_PATH = '/api/app-health';
+const API_HEALTH_PATH = '/api/health';
 const HEALTH_PROBE_TIMEOUT_MS = 5000;
 
 const healthRequestMethod = (method) => {
@@ -64,7 +66,7 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
  */
 const routeHealthCheck = async (request, requestUrl, env) => {
   const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
-  const isHealthPath = pathname === '/api/app-health' || pathname === '/api/health';
+  const isHealthPath = pathname === APP_HEALTH_PATH || pathname === API_HEALTH_PATH;
   if (!isHealthPath) return null;
   const method = healthRequestMethod(request.method);
   if (!method) {
@@ -74,7 +76,7 @@ const routeHealthCheck = async (request, requestUrl, env) => {
   const normalizedUrl = new URL(requestUrl);
   normalizedUrl.pathname = pathname;
   const normalizedRequest = new Request(normalizedUrl, { method: 'GET' });
-  const response = pathname === '/api/app-health'
+  const response = pathname === APP_HEALTH_PATH
     ? await appAssetsHealth(normalizedRequest, env)
     : await productionApiHealth(normalizedRequest, normalizedUrl, env);
   if (!isHead) return response;

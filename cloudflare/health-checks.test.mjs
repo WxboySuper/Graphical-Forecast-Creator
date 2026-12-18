@@ -93,6 +93,7 @@ test('bundle requests share one overall timeout signal', async () => {
   const originalTimeout = AbortSignal.timeout;
   const timeoutControllers = [];
   const bundleSignals = [];
+  let rootSignal;
   AbortSignal.timeout = (milliseconds) => {
     assert.equal(milliseconds, 5000);
     const controller = new AbortController();
@@ -106,7 +107,10 @@ test('bundle requests share one overall timeout signal', async () => {
   const bundleResolvers = [];
   const env = { ASSETS: { fetch: (request) => {
     const { pathname } = new URL(request.url);
-    if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+    if (pathname === '/') {
+      rootSignal = request.signal;
+      return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+    }
     bundleSignals.push(request.signal);
     return new Promise((resolve) => {
       bundleResolvers.push(resolve);
@@ -116,12 +120,49 @@ test('bundle requests share one overall timeout signal', async () => {
   try {
     const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
     await allStarted;
-    assert.equal(timeoutControllers.length, 2);
+    assert.equal(timeoutControllers.length, 1);
     assert.equal(bundleSignals.length, 3);
     for (const resolve of bundleResolvers) resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
     assert.deepEqual(await result, []);
-    timeoutControllers[1].abort();
+    timeoutControllers[0].abort();
+    assert.equal(rootSignal.aborted, true);
     assert.deepEqual(bundleSignals.map((signal) => signal.aborted), [true, true, true]);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});
+
+test('the shared probe deadline settles when the assets binding ignores abort', async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const controller = new AbortController();
+  AbortSignal.timeout = () => controller.signal;
+  const env = { ASSETS: { fetch: () => new Promise(() => {}) } };
+  try {
+    const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+    controller.abort();
+    assert.deepEqual(await result, ['app.html_unavailable']);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});
+
+test('the shared deadline settles the bundle phase when asset fetch ignores abort', async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const controller = new AbortController();
+  let markBundleStarted;
+  const bundleStarted = new Promise((resolve) => { markBundleStarted = resolve; });
+  AbortSignal.timeout = () => controller.signal;
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>';
+  const env = { ASSETS: { fetch: (request) => {
+    if (new URL(request.url).pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
+    markBundleStarted();
+    return new Promise(() => {});
+  } } };
+  try {
+    const result = inspectAppAssets(new Request('https://service.example/api/app-health'), env);
+    await bundleStarted;
+    controller.abort();
+    assert.deepEqual(await result, ['app.bundle_unavailable']);
   } finally {
     AbortSignal.timeout = originalTimeout;
   }
