@@ -35,7 +35,15 @@ export const useYearRecapData = ({
     return { status: 'ready', data: YEAR_IN_FORECASTING_FIXTURES[dataSet], error: null };
   }
 
-  if (source.status === 'ready') return { status: 'ready', data: source.data, error: null };
-  if (source.status === 'empty') return { status: 'empty', data: null, error: null };
-  return { status: 'signed-out', data: null, error: null };
+  switch (source.status) {
+    case 'ready':
+      return { status: 'ready', data: source.data, error: null };
+    case 'empty':
+      return { status: 'empty', data: null, error: null };
+    case 'signed-out':
+      return { status: 'signed-out', data: null, error: null };
+    default:
+      // A new source state must be mapped on purpose; show the error gate instead of a sign-in prompt.
+      return { status: 'error', data: null, error: 'Your forecast history could not be read.' };
+  }
 };
