@@ -1,0 +1,19 @@
+src/features/yearInForecasting/MapScenes.tsx
+  s_94b52e01b72f06::t_6d6199ede4bf2f 30-105,120-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9c3d4adfd8dbe8353ab5364810ef72bab70230d",
+  "prompts": {},
+  "sessions": {
+    "s_94b52e01b72f06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d759e1936ffe5jEM6XefkBdYk3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
