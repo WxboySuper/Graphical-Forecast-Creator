@@ -261,7 +261,7 @@ export const runLateDataSync = async ({
  * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
  */
 export const runMonitorOutageSync = async ({
-  api, state, persist, bucket, openMonitorIncidents,
+  api, state, persist, openMonitorIncidents,
 }) => {
   if (openMonitorIncidents === null) {
     console.error('[tstm-status] monitor incident list unavailable; skipping monitor-outage reconciliation');
@@ -382,7 +382,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
 
   try {
     await runMonitorOutageSync({
-      api, state, persist, bucket, openMonitorIncidents,
+      api, state, persist, openMonitorIncidents,
     });
   } catch (error) {
     syncErrors.push(error);
