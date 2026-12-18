@@ -185,7 +185,7 @@ const hasMarker = (html, marker) => {
 };
 
 const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
-const ATTRIBUTE_PATTERN = /(?:^|\s)([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
+const ATTRIBUTE_PATTERN = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
 
 /**
  * Checks fetched HTML for the root mount element.
