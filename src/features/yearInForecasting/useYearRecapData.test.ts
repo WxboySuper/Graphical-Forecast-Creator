@@ -27,6 +27,16 @@ describe('useYearRecapData', () => {
     globalThis.__GFC_DEV_MODE__ = false;
   });
 
+  test('maps the loading source state to the loading gate', () => {
+    mockedData.mockReturnValue({ status: 'loading', data: null });
+
+    const { result } = renderHook(() =>
+      useYearRecapData({ userId: 'user-1', dataSet: 'sparse' }),
+    );
+
+    expect(result.current).toEqual({ status: 'loading', data: null, error: null });
+  });
+
   test('uses the real account hook with the current calendar year in production', () => {
     const data = YEAR_IN_FORECASTING_FIXTURES.dense;
     mockedData.mockReturnValue({ status: 'ready', data });

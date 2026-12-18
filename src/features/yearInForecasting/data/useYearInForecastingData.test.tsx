@@ -33,6 +33,14 @@ describe('useYearInForecastingData', () => {
     (useAuth as jest.Mock).mockReturnValue({ status: 'signed_out', user: null });
   });
 
+  test('returns loading, not signed-out, while auth is still resolving', () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'loading', user: null });
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+
+    expect(result.current).toEqual({ status: 'loading', data: null });
+  });
+
   test('returns signed-out without reading either account history source', () => {
     const { wrapper } = createWrapper();
     const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
