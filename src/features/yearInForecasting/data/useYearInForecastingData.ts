@@ -10,6 +10,7 @@ import type { ForecastLedgerEntry } from '../../../utils/forecastLedger';
 import type { GradeCard } from '../../../types/forecastGrade';
 
 export type YearInForecastingDataState =
+  | { status: 'loading'; data: null }
   | { status: 'signed-out'; data: null }
   | { status: 'empty'; data: YearInForecastingData }
   | { status: 'ready'; data: YearInForecastingData };
@@ -57,6 +58,7 @@ export const useYearInForecastingData = (year: number): YearInForecastingDataSta
   const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
   void savedCycles;
 
+  if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
   const ledger = loadForecastLedger(userId).filter((entry) => isWithinHistoryRetention(entry.savedAt));
   const scope = accountScope('free', userId);

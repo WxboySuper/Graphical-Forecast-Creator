@@ -2,7 +2,7 @@
  * Data source seam for the Year in Forecasting recap.
  *
  * Production reads the signed-in account's retained history through `useYearInForecastingData`
- * for the current calendar year and maps its `signed-out`, `empty`, and `ready` states to the
+ * for the current calendar year and maps its `loading`, `signed-out`, `empty`, and `ready` states to the
  * page gates. Development builds keep the dense/sparse sample fixtures selectable for review.
  */
 import { useYearInForecastingData } from './data/useYearInForecastingData';
@@ -36,6 +36,8 @@ export const useYearRecapData = ({
   }
 
   switch (source.status) {
+    case 'loading':
+      return { status: 'loading', data: null, error: null };
     case 'ready':
       return { status: 'ready', data: source.data, error: null };
     case 'empty':

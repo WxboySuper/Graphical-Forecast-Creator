@@ -27,7 +27,9 @@ export interface BestGradedDay {
 
 export interface YearInForecastingData {
   year: number;
+  /** Saved forecasts for the year, one per workspace and forecast date. */
   forecastCount: number;
+  /** Forecast days covered: each outlook day a saved forecast covers counts once, so it can exceed `forecastCount`. */
   forecastDays: number;
   longestStreakDays: number;
   /** Percent of recorded severe hazard-day work by hazard. Null when none exists. */
