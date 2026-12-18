@@ -1,0 +1,29 @@
+cloudflare/telemetry/admin-page.mjs
+  s_1c4beeb2453511::t_18bfbee9604766 65
+docs/agents/reference.md
+  s_1c4beeb2453511::t_0279cee8eaa4bb 58
+docs/workflow-analytics.md
+  s_1c4beeb2453511::t_53a031ae5d5dbb 7
+server/flags.json
+  s_1c4beeb2453511::t_11a2f7ee098adb 25
+src/features/yearInForecasting/data/README.md
+  s_1c4beeb2453511::t_9d46dad9c7dd77 3
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_1c4beeb2453511::t_227415da6fc213 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "559f114759ce6e46a255a19c95212a43437724dc",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
