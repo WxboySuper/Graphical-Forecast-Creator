@@ -79,11 +79,18 @@ describe('Guess scenes', () => {
     expect(trackEvent).not.toHaveBeenCalled();
   });
 
+  test('month columns are disabled when the chart has no peak', () => {
+    renderRhythm({ data: emptyData });
+    expect(screen.getByRole('button', { name: 'January: 0 forecasts' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'January: 0 forecasts' })).toHaveAttribute('tabindex', '-1');
+  });
+
   test('skip reveals the chart, highlights the busiest month, and counts the skip', () => {
     const { derived, onHighlight } = renderRhythm({ data: dense });
     expect(derived.peak).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Skip the guess' }));
     expect(screen.getByRole('group', { name: 'Forecasts per month' })).toHaveClass('is-revealed');
+    expect(screen.getByRole('button', { name: /January:/ })).toHaveAttribute('aria-disabled', 'true');
     expect(onHighlight).toHaveBeenCalledWith([derived.peak?.peak.month]);
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_guess', 'month-skip');
   });
@@ -101,5 +108,13 @@ describe('Guess scenes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hail' }));
     expect(screen.getByText('Share of hazard mix')).toBeInTheDocument();
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_guess', 'hazard-guess');
+  });
+
+  test('accepts a guess tied for the highest hazard share', () => {
+    const tiedData = { ...dense, hazardMix: { hail: 50, wind: 50, tornado: 0 } };
+    renderHazard({ data: tiedData });
+    fireEvent.click(screen.getByRole('button', { name: 'Wind' }));
+    expect(screen.getByRole('status')).toHaveClass('is-correct');
+    expect(screen.getByRole('status')).toHaveTextContent(/called it.*shared the top spot/i);
   });
 });

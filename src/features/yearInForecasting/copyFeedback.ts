@@ -1,6 +1,6 @@
 /** Feedback lines shown after the busiest-month and top-hazard guesses are locked in. */
 import type { HazardSlice, PeakMonthSummary } from './derive';
-import { MONTH_NAMES, capitalize, plural } from './format';
+import { MONTH_NAMES, capitalize, joinWithAnd, plural } from './format';
 import type { Voice } from './copyTypes';
 
 export interface RhythmFeedbackOptions {
@@ -80,9 +80,28 @@ const percentWord = ({ voice, share }: { voice: Voice; share: number }): string 
 const findHazardGuess = ({ slices, guessed }: { slices: ReadonlyArray<HazardSlice>; guessed: string | null }): HazardSlice | null =>
   slices.find((slice) => slice.key === guessed) ?? null;
 
+/** Hazards sharing the highest recorded percentage. */
+const topHazards = ({ slices }: { slices: ReadonlyArray<HazardSlice> }): HazardSlice[] => {
+  const highestShare = slices[0]?.share;
+  return slices.filter((slice) => slice.share === highestShare);
+};
+
+/** Natural-language names for tied top hazards. */
+const topHazardNames = ({ leaders }: { leaders: ReadonlyArray<HazardSlice> }): string =>
+  joinWithAnd(leaders.map((slice) => capitalize({ value: slice.key })));
+
 /** Discussion sentence describing the hazard mix ranking. */
 const hazardDiscussionBase = ({ slices }: { slices: ReadonlyArray<HazardSlice> }): string => {
   const top = slices[0];
+  const leaders = topHazards({ slices });
+  if (leaders.length > 1) {
+    const rest = slices
+      .filter((slice) => slice.share < top.share)
+      .map((slice) => `${slice.key} at ${percentWord({ voice: 'discussion', share: slice.share })}`)
+      .join(' and ');
+    const following = rest ? `, followed by ${rest}` : '';
+    return `${topHazardNames({ leaders })} shared the lead at ${percentWord({ voice: 'discussion', share: top.share })} each${following}.`;
+  }
   const rest = slices
     .slice(1)
     .map((slice) => `${slice.key} at ${percentWord({ voice: 'discussion', share: slice.share })}`)
@@ -93,11 +112,10 @@ const hazardDiscussionBase = ({ slices }: { slices: ReadonlyArray<HazardSlice> }
 
 /** Full discussion-style feedback for the hazard guess. */
 const discussionHazardFeedback = ({ slices, guessed }: { slices: ReadonlyArray<HazardSlice>; guessed: string | null }): string => {
-  const top = slices[0];
   const base = hazardDiscussionBase({ slices });
   const guess = findHazardGuess({ slices, guessed });
   if (guess === null) return base;
-  const call = guess.key === top.key ? 'Your call was right.' : `Your call was ${guess.key}.`;
+  const call = topHazards({ slices }).some((leader) => leader.key === guess.key) ? 'Your call was right.' : `Your call was ${guess.key}.`;
   return `${base} ${call}`;
 };
 
@@ -105,10 +123,14 @@ const discussionHazardFeedback = ({ slices, guessed }: { slices: ReadonlyArray<H
 const playfulHazardFeedback = ({ slices, guessed }: { slices: ReadonlyArray<HazardSlice>; guessed: string | null }): string => {
   const top = slices[0];
   const guess = findHazardGuess({ slices, guessed });
+  const leaders = topHazards({ slices });
+  const tied = leaders.length > 1;
   const leader = capitalize({ value: top.key });
-  const lead = `${leader} led your hazard mix with ${top.share}%.`;
+  const names = topHazardNames({ leaders });
+  const lead = tied ? `${names} shared the top spot with ${top.share}% each.` : `${leader} led your hazard mix with ${top.share}%.`;
   if (guess === null) return lead;
-  if (guess.key === top.key) return `Called it. ${lead}`;
+  if (leaders.some((slice) => slice.key === guess.key)) return `Called it. ${lead}`;
+  if (tied) return `Good guess. ${capitalize({ value: guess.key })} showed up at ${guess.share}%, but ${lead}`;
   return `Good guess. ${capitalize({ value: guess.key })} showed up at ${guess.share}%, but ${top.key} led the pack with ${top.share}%.`;
 };
 
