@@ -65,7 +65,7 @@ const segmentPath = ({ from, to }: { from: FocusStop; to: FocusStop }): string =
 const emptyClock = (): JourneyClock => ({
   startTime: null,
   progress: 0,
-  lastMonth: 0,
+  lastMonth: -1,
   doneNotified: false,
   totalMs: 0,
 });
@@ -153,7 +153,22 @@ export const MapWorld: React.FC<MapWorldProps> = ({
     onJourneyMonth,
     onJourneyDone,
   });
-  sceneRef.current = { mode, stops, map, reducedMotion, active, journeyKey, highlightMonths, frame, onJourneyMonth, onJourneyDone };
+
+  // Only committed props reach the animation loop, even if React discards a render.
+  useEffect(() => {
+    sceneRef.current = {
+      mode,
+      stops,
+      map,
+      reducedMotion,
+      active,
+      journeyKey,
+      highlightMonths,
+      frame,
+      onJourneyMonth,
+      onJourneyDone,
+    };
+  }, [mode, stops, map, reducedMotion, active, journeyKey, highlightMonths, frame, onJourneyMonth, onJourneyDone]);
 
   useEffect(() => {
     clockRef.current = emptyClock();
