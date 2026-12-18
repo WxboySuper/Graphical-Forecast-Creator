@@ -359,6 +359,27 @@ const normalizeShellOptions = (options) => {
 };
 
 /**
+ * Inspects fetched shell HTML and probes its first-party bundles.
+ *
+ * @param {object} assets The Workers static assets binding.
+ * @param {URL} rootUrl The same-origin root URL.
+ * @param {object} expectations Normalized shell expectations.
+ * @returns {Promise<string[]>} The named health failures, empty when the shell is healthy.
+ */
+const inspectFetchedShell = async (assets, rootUrl, expectations) => {
+  const html = await fetchHtml(assets, rootUrl);
+  if (html === null) return ['app.html_unavailable'];
+  const { visibleHtml, startTags } = scanHtmlForHealth(html);
+  const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag) }));
+  const failing = appHtmlFailures(visibleHtml, parsedTags, expectations);
+  const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, expectations.assetPrefix);
+  if (exceedsLimit) return [...failing, 'app.bundle_limit'];
+  if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
+  if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
+  return failing;
+};
+
+/**
  * Checks app or marketing HTML markers and confirms that every referenced first-party script and module-preload bundle loads.
  *
  * @param {Request} request The incoming health request.
@@ -376,17 +397,7 @@ export async function inspectAppAssets(request, env, options) {
     if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
     const rootUrl = rootUrlFor(request);
     if (!rootUrl) return ['app.invalid_request'];
-    const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
-    const html = await fetchHtml(assets, rootUrl);
-    if (html === null) return ['app.html_unavailable'];
-    const { visibleHtml, startTags } = scanHtmlForHealth(html);
-    const parsedTags = startTags.map((tag) => ({ tag, attributes: attributesOf(tag) }));
-    const failing = appHtmlFailures(visibleHtml, parsedTags, { marker, requireRoot, rootId });
-    const { bundles, exceedsLimit } = findAppBundles(parsedTags, rootUrl, assetPrefix);
-    if (exceedsLimit) return [...failing, 'app.bundle_limit'];
-    if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-    if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
-    return failing;
+    return await inspectFetchedShell(assets, rootUrl, normalizeShellOptions(options));
   } catch (error) {
     console.error('Health app asset inspection failed', error?.name ?? 'Error');
     return ['app.check_failed'];
