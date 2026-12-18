@@ -58,7 +58,7 @@ describe('useSceneGestures pointer cancel', () => {
     expect(typeof result.current.onPointerCancel).toBe('function');
     act(() => {
       result.current.onPointerDown(pointerEvent({ clientX: 260, clientY: 120, target }));
-      result.current.onPointerCancel(pointerEvent({ clientX: 260, clientY: 120, target }));
+      result.current.onPointerCancel();
       result.current.onPointerUp(pointerEvent({ clientX: 80, clientY: 120, target }));
     });
 
