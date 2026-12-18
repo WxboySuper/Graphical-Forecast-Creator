@@ -84,6 +84,40 @@ export const saveOpsState = async (bucket, state) => {
 };
 
 /**
+ * @param {object} bucket
+ * @param {object} state
+ */
+export const persistOpsStateWithRetry = async (bucket, state) => {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await saveOpsState(bucket, state);
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+};
+
+/**
+ * @param {() => Promise<void>} persist
+ * @param {() => Promise<void>} rollback
+ */
+const persistStateOrRollback = async (persist, rollback) => {
+  try {
+    await persist();
+  } catch (error) {
+    try {
+      await rollback();
+    } catch (rollbackError) {
+      console.error('[tstm-status] rollback after persist failure failed', rollbackError);
+    }
+    throw error;
+  }
+};
+
+/**
  * @param {object} env
  * @returns {object|null}
  */
@@ -139,16 +173,10 @@ export const runLateDataSync = async ({
   const hasOutage = classification.outageFailures.length > 0;
   const isFresh = classification.healthy;
   const lateOnly = isLate && !hasOutage;
-  const monitorOutageOpen = Boolean(activeMonitor || state.monitorOutageReportId);
+  const monitorOutageLive = Boolean(activeMonitor);
 
-  if (monitorOutageOpen && state.lateDegradedReportId) {
-    await resolveTrackedLateDegradedReport(
-      api, state, persist, state.lateDegradedReportId, LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
-    );
-  }
-
-  if (lateOnly && !state.lateDegradedReportId && !monitorOutageOpen) {
-    state.lateDegradedReportId = await createStatusReport({
+  if (lateOnly && !state.lateDegradedReportId && !monitorOutageLive) {
+    const reportId = await createStatusReport({
       token: api.token,
       statusPageId: api.statusPageId,
       resourceId: api.resourceId,
@@ -156,20 +184,47 @@ export const runLateDataSync = async ({
       message: LATE_DEGRADED_MESSAGE,
       resourceStatus: 'degraded',
     }, api.fetchImpl);
-    await persist();
+    state.lateDegradedReportId = reportId;
+    await persistStateOrRollback(persist, async () => {
+      state.lateDegradedReportId = null;
+      try {
+        await createStatusUpdate({
+          token: api.token,
+          statusPageId: api.statusPageId,
+          resourceId: api.resourceId,
+          reportId,
+          message: LATE_RECOVERY_MESSAGE,
+          resourceStatus: 'resolved',
+        }, api.fetchImpl);
+      } catch (rollbackError) {
+        if (!isTerminalBetterStackStateError(rollbackError)) throw rollbackError;
+      }
+    });
   }
 
   if (isLate && !state.lateInternalIncidentId) {
-    state.lateInternalIncidentId = await createInternalIncident({
+    const incidentId = await createInternalIncident({
       token: api.token,
       requesterEmail: api.requesterEmail,
       summary: INTERNAL_LATE_SUMMARY,
       description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
     }, api.fetchImpl);
-    await persist();
+    state.lateInternalIncidentId = incidentId;
+    await persistStateOrRollback(persist, async () => {
+      state.lateInternalIncidentId = null;
+      try {
+        await resolveInternalIncident({
+          token: api.token,
+          incidentId,
+          resolvedBy: api.requesterEmail,
+        }, api.fetchImpl);
+      } catch (resolveError) {
+        if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
+      }
+    });
   }
 
-  if (state.lateDegradedReportId && !lateOnly && !monitorOutageOpen) {
+  if (state.lateDegradedReportId && !lateOnly && !monitorOutageLive) {
     const closeMessage = isFresh
       ? LATE_RECOVERY_MESSAGE
       : (hasOutage && isLate
@@ -206,7 +261,7 @@ export const runLateDataSync = async ({
  * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
  */
 export const runMonitorOutageSync = async ({
-  api, state, persist, openMonitorIncidents,
+  api, state, persist, bucket, openMonitorIncidents,
 }) => {
   if (openMonitorIncidents === null) {
     console.error('[tstm-status] monitor incident list unavailable; skipping monitor-outage reconciliation');
@@ -222,7 +277,7 @@ export const runMonitorOutageSync = async ({
   }
 
   if (activeMonitor && !state.monitorOutageReportId) {
-    state.monitorOutageReportId = await createStatusReport({
+    const reportId = await createStatusReport({
       token: api.token,
       statusPageId: api.statusPageId,
       resourceId: api.resourceId,
@@ -230,8 +285,25 @@ export const runMonitorOutageSync = async ({
       message: MONITOR_DOWN_MESSAGE,
       resourceStatus: 'downtime',
     }, api.fetchImpl);
-    state.trackedMonitorIncidentId = activeMonitor.id;
-    await persist();
+    const trackedIncidentId = activeMonitor.id;
+    state.monitorOutageReportId = reportId;
+    state.trackedMonitorIncidentId = trackedIncidentId;
+    await persistStateOrRollback(persist, async () => {
+      state.monitorOutageReportId = null;
+      state.trackedMonitorIncidentId = null;
+      try {
+        await createStatusUpdate({
+          token: api.token,
+          statusPageId: api.statusPageId,
+          resourceId: api.resourceId,
+          reportId,
+          message: MONITOR_RECOVERY_MESSAGE,
+          resourceStatus: 'resolved',
+        }, api.fetchImpl);
+      } catch (resolveError) {
+        if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
+      }
+    });
   }
 
   if (!activeMonitor && state.monitorOutageReportId) {
@@ -292,7 +364,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
   /** @type {ReturnType<typeof emptyState>} */
   let state = loaded.state;
   const api = { ...config, fetchImpl };
-  const persist = async () => { await saveOpsState(bucket, state); };
+  const persist = async () => { await persistOpsStateWithRetry(bucket, state); };
 
   let openMonitorIncidents = null;
   try {
@@ -309,19 +381,21 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
   const syncErrors = [];
 
   try {
+    await runMonitorOutageSync({
+      api, state, persist, bucket, openMonitorIncidents,
+    });
+  } catch (error) {
+    syncErrors.push(error);
+    console.error('[tstm-status] monitor-outage sync failed', error);
+  }
+
+  try {
     await runLateDataSync({
       api, state, persist, now, entries, activeMonitor,
     });
   } catch (error) {
     syncErrors.push(error);
     console.error('[tstm-status] late-data sync failed', error);
-  }
-
-  try {
-    await runMonitorOutageSync({ api, state, persist, openMonitorIncidents });
-  } catch (error) {
-    syncErrors.push(error);
-    console.error('[tstm-status] monitor-outage sync failed', error);
   }
 
   if (syncErrors.length === 1) throw syncErrors[0];

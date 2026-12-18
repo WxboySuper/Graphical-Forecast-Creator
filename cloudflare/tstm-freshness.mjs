@@ -56,6 +56,7 @@ const cycleStartOnDay = (dayMidnightMs, hourUtc) => dayMidnightMs + hourUtc * HO
  * @returns {number|null} Cycle start time in milliseconds.
  */
 export const newestDueDay1CycleStartMs = (nowMs) => {
+  if (!Number.isFinite(nowMs)) return null;
   const todayMidnight = utcMidnightMs(nowMs);
   let newest = null;
   for (let dayOffset = -2; dayOffset <= 0; dayOffset += 1) {
@@ -75,7 +76,8 @@ export const newestDueDay1CycleStartMs = (nowMs) => {
  * @returns {boolean}
  */
 export const isDay1RunLate = (runMs, nowMs) => {
-  if (!Number.isFinite(runMs)) return true;
+  if (!Number.isFinite(runMs) || !Number.isFinite(nowMs)) return true;
+  if (runMs > nowMs + CLOCK_SKEW_MS) return true;
   const dueCycle = newestDueDay1CycleStartMs(nowMs);
   if (dueCycle === null) return false;
   return runMs < dueCycle;
@@ -87,7 +89,7 @@ export const isDay1RunLate = (runMs, nowMs) => {
  * @returns {boolean}
  */
 export const isDay2IngestionLate = (ingestedAtMs, nowMs) => {
-  if (!Number.isFinite(ingestedAtMs)) return true;
+  if (!Number.isFinite(ingestedAtMs) || !Number.isFinite(nowMs)) return true;
   if (ingestedAtMs > nowMs + CLOCK_SKEW_MS) return true;
   return nowMs - ingestedAtMs > DAY2_MAX_INGEST_AGE_MS;
 };
