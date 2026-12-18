@@ -58,7 +58,7 @@ export default {
         const failing = await inspectAppAssets(canonicalRequest, env, { requireRoot: false });
         return healthJson(failing.length === 0, failing);
       }, 'marketing-assets');
-      return request.method === 'HEAD' ? headResponse(response) : response;
+      return headResponse(response, request.method);
     }
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;

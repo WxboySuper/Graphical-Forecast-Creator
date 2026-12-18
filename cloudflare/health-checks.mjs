@@ -35,12 +35,10 @@ export const healthGetRequest = (request, pathname) => {
   return new Request(url, { method: 'GET', headers: request.headers });
 };
 
-/** Returns the same health status and headers without a response body for HEAD. */
-export const headResponse = (response) => new Response(null, {
-  status: response.status,
-  statusText: response.statusText,
-  headers: response.headers,
-});
+/** Keeps GET responses intact and removes the body from HEAD responses. */
+export const headResponse = (response, method) => method === 'HEAD'
+  ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers })
+  : response;
 
 /**
  * Converts unexpected probe exceptions into a sanitized 503 response.
@@ -193,6 +191,7 @@ const hasMarker = (html, marker) => {
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const ATTRIBUTE_PATTERN = /(?:^|\s)([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
 
 /**
  * Checks fetched HTML for the root mount element.
@@ -237,28 +236,8 @@ const appHtmlFailures = (html, { marker, requireRoot, rootId }) => {
  */
 const attributeValue = (tag, name) => {
   const expectedName = new RegExp('^' + escapeRegExp(name) + '$', 'i');
-  let index = tag.search(/\s/);
-  if (index < 0) return '';
-  while (index < tag.length) {
-    while (/\s/.test(tag[index] ?? '')) index += 1;
-    if (tag[index] === '>' || tag[index] === '/' || index >= tag.length) break;
-    const start = index;
-    while (index < tag.length && !/[\s=/>]/.test(tag[index])) index += 1;
-    const attributeName = tag.slice(start, index);
-    while (/\s/.test(tag[index] ?? '')) index += 1;
-    if (tag[index] !== '=') continue;
-    index += 1;
-    while (/\s/.test(tag[index] ?? '')) index += 1;
-    const quote = tag[index] === '"' || tag[index] === "'" ? tag[index++] : null;
-    const valueStart = index;
-    if (quote) {
-      while (index < tag.length && tag[index] !== quote) index += 1;
-    } else {
-      while (index < tag.length && !/[\s>]/.test(tag[index])) index += 1;
-    }
-    const value = tag.slice(valueStart, index);
-    if (quote && tag[index] === quote) index += 1;
-    if (expectedName.test(attributeName)) return value;
+  for (const match of tag.matchAll(ATTRIBUTE_PATTERN)) {
+    if (expectedName.test(match[1])) return match[2] ?? match[3] ?? match[4] ?? '';
   }
   return '';
 };
@@ -307,27 +286,24 @@ const stripHtmlComments = (html) => {
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
+const bundleSourceOf = (tag) => {
+  if (/^<script\b/i.test(tag)) return attributeValue(tag, 'src') || null;
+  if (!/^<link\b/i.test(tag)) return null;
+  const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
+  return rel.includes('modulepreload') ? attributeValue(tag, 'href') : null;
+};
+
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
   const visibleHtml = stripHtmlComments(html);
-  const addBundle = (source) => {
+  for (const match of visibleHtml.matchAll(START_TAG_PATTERN)) {
+    const source = bundleSourceOf(match[0]);
+    if (source === null) continue;
     const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
-    if (!bundleUrl) return;
-    if (seen.has(bundleUrl.href)) return;
+    if (!bundleUrl || seen.has(bundleUrl.href)) continue;
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
-  };
-  for (const match of visibleHtml.matchAll(START_TAG_PATTERN)) {
-    const tag = match[0];
-    if (/^<script\b/i.test(tag)) {
-      addBundle(attributeValue(tag, 'src'));
-      continue;
-    }
-    if (/^<link\b/i.test(tag)) {
-      const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-      if (rel.includes('modulepreload')) addBundle(attributeValue(tag, 'href'));
-    }
   }
   return bundles;
 };

@@ -67,7 +67,7 @@ const routeHealthCheck = async (request, requestUrl, env) => {
   const response = pathname === '/api/app-health'
     ? await appAssetsHealth(canonicalRequest, env)
     : await productionApiHealth(canonicalRequest, canonicalUrl, env);
-  return request.method === 'HEAD' ? headResponse(response) : response;
+  return headResponse(response, request.method);
 };
 
 /**

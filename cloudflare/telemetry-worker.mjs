@@ -43,7 +43,7 @@ async function routeTelemetry(request, env, url, now) {
       return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
     }
     const response = await healthResponse(healthGetRequest(request, healthPath), env);
-    return request.method === 'HEAD' ? headResponse(response) : response;
+    return headResponse(response, request.method);
   }
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
