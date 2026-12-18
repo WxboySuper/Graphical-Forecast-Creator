@@ -27,6 +27,82 @@ export interface JourneySceneProps extends SceneProps {
   onReplay: () => void;
 }
 
+const JourneyCopy: React.FC<{ copy: SceneProps['copy'] }> = ({ copy }) => (
+  <div className="yif-copy yif-journey__copy">
+    <p className="yif-eyebrow">{copy.journey.eyebrow}</p>
+    <h1 id="yif-heading-journey" className="yif-title">
+      {copy.journey.heading}
+    </h1>
+    <p className="yif-lede">{copy.journey.caption}</p>
+    <p className="yif-footnote">{copy.journey.footnote}</p>
+  </div>
+);
+
+interface JourneyStopProps {
+  stop: FocusStop;
+  index: number;
+  activeIndex: number;
+  allDone: boolean;
+}
+
+const JourneyStop: React.FC<JourneyStopProps> = ({ stop, index, activeIndex, allDone }) => {
+  const isDone = allDone || index < activeIndex;
+  const isActive = !allDone && index === activeIndex;
+  return (
+    <li
+      className={`yif-timeline__tick${isDone ? ' is-done' : ''}${isActive ? ' is-active' : ''}`}
+      aria-current={isActive ? 'step' : undefined}
+    >
+      <span className="yif-timeline__dot" aria-hidden="true" />
+      <span className="yif-timeline__month">{MONTH_SHORT[stop.month]}</span>
+      <span className="yif-timeline__count">{stop.count}</span>
+    </li>
+  );
+};
+
+interface JourneyRailProps {
+  copy: SceneProps['copy'];
+  stops: FocusStop[];
+  reducedMotion: boolean;
+  allDone: boolean;
+  activeIndex: number;
+  onReplay: () => void;
+}
+
+const JourneyRail: React.FC<JourneyRailProps> = ({
+  copy,
+  stops,
+  reducedMotion,
+  allDone,
+  activeIndex,
+  onReplay,
+}) => (
+  <div className="yif-journey__rail">
+    <div className="yif-journey__rail-head">
+      <span className="yif-journey__legend">
+        <span className="yif-journey__legend-dot" aria-hidden="true" />
+        {copy.journey.legend}
+      </span>
+      {reducedMotion ? null : (
+        <button type="button" className="yif-btn yif-btn--tiny" onClick={onReplay}>
+          <RotateCcw size={14} aria-hidden="true" />
+          {copy.journey.replay}
+        </button>
+      )}
+    </div>
+    <ol className="yif-timeline" aria-label={copy.journey.timelineLabel}>
+      {stops.map((stop, index) => (
+        <JourneyStop key={stop.month} stop={stop} index={index} activeIndex={activeIndex} allDone={allDone} />
+      ))}
+    </ol>
+    <p className="yif-journey__status" role="status">
+      {allDone
+        ? copy.journey.done
+        : `${MONTH_SHORT[stops[activeIndex]?.month ?? 0]} · ${copy.journey.legend}`}
+    </p>
+  </div>
+);
+
 /** Caption, month timeline, and replay control over the travelling camera. */
 export const JourneyScene: React.FC<JourneySceneProps> = ({
   derived,
@@ -41,51 +117,15 @@ export const JourneyScene: React.FC<JourneySceneProps> = ({
 
   return (
     <div className="yif-journey">
-      <div className="yif-copy yif-journey__copy">
-        <p className="yif-eyebrow">{copy.journey.eyebrow}</p>
-        <h1 id="yif-heading-journey" className="yif-title">
-          {copy.journey.heading}
-        </h1>
-        <p className="yif-lede">{copy.journey.caption}</p>
-        <p className="yif-footnote">{copy.journey.footnote}</p>
-      </div>
-
-      <div className="yif-journey__rail">
-        <div className="yif-journey__rail-head">
-          <span className="yif-journey__legend">
-            <span className="yif-journey__legend-dot" aria-hidden="true" />
-            {copy.journey.legend}
-          </span>
-          {reducedMotion ? null : (
-            <button type="button" className="yif-btn yif-btn--tiny" onClick={onReplay}>
-              <RotateCcw size={14} aria-hidden="true" />
-              {copy.journey.replay}
-            </button>
-          )}
-        </div>
-        <ol className="yif-timeline" aria-label={copy.journey.timelineLabel}>
-          {derived.stops.map((stop, index) => {
-            const isDone = allDone || index < activeIndex;
-            const isActive = !allDone && index === activeIndex;
-            return (
-              <li
-                key={stop.month}
-                className={`yif-timeline__tick${isDone ? ' is-done' : ''}${isActive ? ' is-active' : ''}`}
-                aria-current={isActive ? 'step' : undefined}
-              >
-                <span className="yif-timeline__dot" aria-hidden="true" />
-                <span className="yif-timeline__month">{MONTH_SHORT[stop.month]}</span>
-                <span className="yif-timeline__count">{stop.count}</span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="yif-journey__status" role="status">
-          {allDone
-            ? copy.journey.done
-            : `${MONTH_SHORT[derived.stops[activeIndex]?.month ?? 0]} · ${copy.journey.legend}`}
-        </p>
-      </div>
+      <JourneyCopy copy={copy} />
+      <JourneyRail
+        copy={copy}
+        stops={derived.stops}
+        reducedMotion={reducedMotion}
+        allDone={allDone}
+        activeIndex={activeIndex}
+        onReplay={onReplay}
+      />
     </div>
   );
 };
