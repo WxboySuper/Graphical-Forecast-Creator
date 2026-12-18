@@ -31,6 +31,10 @@ describe('backport PR', () => {
     assert.doesNotMatch(clean, /Conflicts to resolve/);
     assert.equal(clean.match(/^Changelog-Impact:/gm).length, 1);
     assert.match(clean, /Backport of #7/);
+    assert.match(clean, /^## .*Scope/m);
+    assert.match(clean, /Out of scope for this PR, tracked in #N/);
+    assert.match(clean.trimEnd().split('\n').pop(), /^Authored by: .+ via .+/);
+    assert.doesNotMatch(clean, /Generated with/);
 
     const conflicted = backportBody({ sourcePr: 7, sourceUrl: 'u', line: '2.x', sourceBody: '', conflicts: ['src/a.ts', 'server/flags.json'] });
     assert.match(conflicted, /- `src\/a\.ts`/);
