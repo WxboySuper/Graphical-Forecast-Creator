@@ -240,10 +240,11 @@ const CardPreview: React.FC<CardPreviewProps> = ({ copy, format, canvasRef }) =>
 interface CardFormatPickerProps {
   copy: YearCopy;
   format: CardFormat;
+  disabled: boolean;
   onSelect: (format: CardFormat) => void;
 }
 
-const CardFormatPicker: React.FC<CardFormatPickerProps> = ({ copy, format, onSelect }) => (
+const CardFormatPicker: React.FC<CardFormatPickerProps> = ({ copy, format, disabled, onSelect }) => (
   <div className="yif-card__formats" role="group" aria-label="Card size">
     {CARD_FORMATS.map((option) => (
       <button
@@ -251,6 +252,7 @@ const CardFormatPicker: React.FC<CardFormatPickerProps> = ({ copy, format, onSel
         type="button"
         className={`yif-format${format === option ? ' is-active' : ''}`}
         aria-pressed={format === option}
+        disabled={disabled}
         onClick={() => onSelect(option)}
       >
         <strong>{copy.card.formats[option].label}</strong>
@@ -316,7 +318,12 @@ const CardControls: React.FC<CardControlsProps> = ({
   onReplay,
 }) => (
   <div className="yif-card-controls">
-    <CardFormatPicker copy={copy} format={format} onSelect={onFormatChange} />
+    <CardFormatPicker
+      copy={copy}
+      format={format}
+      disabled={exportState === 'working'}
+      onSelect={onFormatChange}
+    />
     <CardActionButtons
       copy={copy}
       format={format}
@@ -369,8 +376,9 @@ const useCardSceneController = ({
     renderShareCardToCanvas(canvas, model, format, map);
   }, [model, format, map, fontsReady]);
 
-  /** Switches preview size and clears the previous export status. */
+  /** Switches preview size and clears the previous export status while idle. */
   const selectFormat = (next: CardFormat) => {
+    if (exportState === 'working') return;
     setFormat(next);
     resetExport();
   };

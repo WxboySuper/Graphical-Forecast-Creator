@@ -18,6 +18,8 @@ import type { SceneProps } from './sceneTypes';
 import ShiftWordmark from './ShiftWordmark';
 
 export interface JourneySceneProps extends SceneProps {
+  /** Map boundary paths, forwarded for parity with the other map-led scenes. */
+  map?: BaseMapPaths | null;
   /** Stop index the camera is currently on or travelling toward. */
   stepIndex: number;
   /** True once the camera has finished the loop (or immediately under reduced motion). */

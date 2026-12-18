@@ -81,4 +81,19 @@ describe('CardScene export readiness', () => {
       lakes: '',
     }));
   });
+
+  test('locks the size switch while an export is running', () => {
+    mockedExport.mockReturnValueOnce(new Promise(() => {}));
+    renderScene({
+      fontsReady: true,
+      fontsFailed: false,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download story PNG' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing PNG...');
+    expect(screen.getByRole('button', { name: /Story/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Post/ })).toBeDisabled();
+  });
 });

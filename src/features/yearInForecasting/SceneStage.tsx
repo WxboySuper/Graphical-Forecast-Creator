@@ -55,6 +55,7 @@ const pickScene = ({
     return (
       <JourneyScene
         {...sceneProps}
+        map={props.map}
         stepIndex={props.journeyStep}
         done={props.journeyDone}
         onReplay={props.onReplayJourney}

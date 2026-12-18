@@ -2202,6 +2202,11 @@
   color: var(--yif-ink) !important;
 }
 
+.yif .yif-format:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .yif-card__actions {
   display: flex;
   flex-wrap: wrap;
