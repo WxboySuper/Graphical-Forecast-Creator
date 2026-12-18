@@ -3,7 +3,7 @@ import { handleAdmin } from './telemetry/admin.mjs';
 import { handlePublic, publicServiceError } from './telemetry/public.mjs';
 import { purgeOldDedupe, utcDay } from './telemetry/daily-counts.mjs';
 import { DIGEST_CRON, DigestError, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
-import { d1ProbeHealth } from './health-checks.mjs';
+import { d1ProbeHealth, headResponse, healthGetRequest } from './health-checks.mjs';
 
 export { ALLOWED_EVENTS, validateEvent } from './telemetry/events.mjs';
 export { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
@@ -36,8 +36,15 @@ const healthResponse = (request, env) => d1ProbeHealth(request, env.TELEMETRY_DB
  * @param {number} now Current time in milliseconds.
  * @returns {Promise<Response>} The handler response.
  */
-function routeTelemetry(request, env, url, now) {
-  if (url.pathname === '/health' && request.method === 'GET') return healthResponse(request, env);
+async function routeTelemetry(request, env, url, now) {
+  const healthPath = url.pathname.replace(/\/+$/, '') || '/';
+  if (healthPath === '/health') {
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+    }
+    const response = await healthResponse(healthGetRequest(request, healthPath), env);
+    return request.method === 'HEAD' ? headResponse(response) : response;
+  }
   if (url.pathname === '/admin') return Response.redirect(new URL(`/admin/${url.search}`, url).href, 308);
   if (url.pathname.startsWith('/admin/')) return adminResponse(request, url, env, now);
   return handlePublic(request, url, env, now);

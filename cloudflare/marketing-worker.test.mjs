@@ -62,6 +62,40 @@ test('marketing health returns structured failures when the environment is missi
   assert.deepEqual(await response.json(), { ok: false, failing: ['app.assets_binding'] });
 });
 
+test('marketing health treats HEAD and the trailing-slash alias as the same cached probe', async () => {
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  let assetReads = 0;
+  const assets = { fetch: (request) => {
+    assetReads += 1;
+    return new URL(request.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><script src="/assets/site.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.site=true', { headers: { 'content-type': 'application/javascript' } });
+  } };
+  try {
+    const get = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: assets }));
+    assert.equal(get.status, 200);
+    assert.deepEqual(await get.json(), { ok: true });
+    const head = await worker.fetch(new Request('https://gfcweather.com/health/', { method: 'HEAD' }), env({ ASSETS: assets }));
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(await head.text(), '');
+    assert.equal(assetReads, 2, 'the alias and HEAD request reuse the GET probe');
+    const unsupported = await worker.fetch(new Request('https://gfcweather.com/health', { method: 'POST' }), env({ ASSETS: assets }));
+    assert.equal(unsupported.status, 405);
+    assert.equal(unsupported.headers.get('allow'), 'GET, HEAD');
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('returns a no-store 503 when the assets binding rejects', async () => {
   const response = await worker.fetch(new Request('https://gfcweather.com/'), env({ ASSETS: { fetch: () => { throw new Error('offline'); } } }));
   assert.equal(response.status, 503);
