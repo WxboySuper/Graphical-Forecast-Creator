@@ -1,0 +1,21 @@
+cloudflare/marketing-worker.test.mjs
+  s_8722103cc1e52d::t_3f38804069b064 93
+cloudflare/health-checks.test.mjs
+  s_8722103cc1e52d::t_3f38804069b064 216-224,256-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81ab75f3a2fe749979a27def3d00fbbdf593adf6",
+  "prompts": {},
+  "sessions": {
+    "s_8722103cc1e52d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a17-5731-7623-a20a-84659ab49b49",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
