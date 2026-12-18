@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  BETTERSTACK_REQUEST_TIMEOUT_MS,
+  isAlreadyResolvedOrClosed,
+  isTerminalStatusUpdateFailure,
+  listOpenMonitorIncidents,
+  resolveInternalIncident,
+} from './tstm-betterstack.mjs';
+
+test('resolveInternalIncident accepts 404 and varied already-resolved 409 bodies', async () => {
+  const cases = [
+    async () => new Response('{}', { status: 404 }),
+    async () => new Response(JSON.stringify({ errors: ['Incident has already been resolved'] }), { status: 409 }),
+    async () => new Response(JSON.stringify({ errors: ['already closed'] }), { status: 409 }),
+  ];
+  for (const handler of cases) {
+    const fetchImpl = async () => handler();
+    await resolveInternalIncident({ token: 't', incidentId: 'inc-1' }, fetchImpl);
+  }
+});
+
+test('resolveInternalIncident rejects unrelated 409 conflicts', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ errors: ['concurrent edit'] }), { status: 409 });
+  await assert.rejects(() => resolveInternalIncident({ token: 't', incidentId: 'inc-1' }, fetchImpl), /resolve failed/);
+});
+
+test('terminal status update detection does not treat 422 as terminal', () => {
+  assert.equal(isTerminalStatusUpdateFailure(404, {}), true);
+  assert.equal(isTerminalStatusUpdateFailure(422, { errors: ['bad field'] }), false);
+  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['report is resolved'] }), true);
+  assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Was resolved'] }), true);
+});
+
+test('listOpenMonitorIncidents paginates until an empty page when metadata is absent', async () => {
+  let page = 0;
+  const fetchImpl = async (url) => {
+    page += 1;
+    const pageParam = new URL(url).searchParams.get('page');
+    if (pageParam === '1') {
+      return new Response(JSON.stringify({
+        data: Array.from({ length: 50 }, (_, index) => ({
+          id: `old-${index}`,
+          attributes: { cause: 'x' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        })),
+      }), { status: 200 });
+    }
+    if (pageParam === '2') {
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'keep-me',
+          attributes: { cause: '503' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        }],
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(page, 3);
+  assert.ok(incidents.some((row) => row.id === 'keep-me'));
+});
+
+test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'orphan', attributes: { cause: '503' } }],
+  }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /no monitor-linked rows/,
+  );
+});
+
+test('Better Stack client requests use the shared timeout budget', () => {
+  assert.equal(BETTERSTACK_REQUEST_TIMEOUT_MS, 8_000);
+});

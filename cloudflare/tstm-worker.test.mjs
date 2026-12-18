@@ -155,7 +155,7 @@ test('status reports each day with full as the only available period', async () 
   assert.equal(body.cache.day2.full.reason, 'cache_miss');
 });
 
-test('health is 200 only when day 1 and day 2 are fresh and recently ingested', async () => {
+test('health returns 200 for late-only day 2 and 503 for real availability failures', async () => {
   const objects = {
     'tstm/v1/day1/full.json': stored(),
     'tstm/v1/day2/full.json': stored({ day: 2 }),
@@ -175,8 +175,8 @@ test('health is 200 only when day 1 and day 2 are fresh and recently ingested', 
     ...objects,
     'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-14T12:59:59Z' }),
   })));
-  assert.equal(stale.status, 503);
-  assert.deepEqual(await stale.json(), { ok: false, failing: ['tstm.day2.ingestion_stale'] });
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), { ok: true, stale: true, late: ['tstm.day2.ingestion_stale'] });
 
   const missingDay = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({ 'tstm/v1/day1/full.json': stored() })));
   assert.equal(missingDay.status, 503);
@@ -260,7 +260,7 @@ test('status reports an R2 read failure as unavailable for that period, still an
   const response = await serve('/api/tstm/status', failingBucket());
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'unavailable' });
+  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'storage_error' });
 });
 
 test('unknown paths under the Worker are 404, not routed to status by default', async () => {
@@ -291,6 +291,12 @@ test('query parameters the handlers ignore do not split the edge cache', async (
   } finally {
     delete globalThis.caches;
   }
+});
+
+test('scheduled handler propagates status sync failures to the caller', () => {
+  const src = readFileSync(new URL('./tstm-worker.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /scheduled status sync failed/);
+  assert.match(src, /await runTstmStatusSync/);
 });
 
 test('the byte cap matches the publisher, so the Worker never refuses an object the publisher can write', () => {

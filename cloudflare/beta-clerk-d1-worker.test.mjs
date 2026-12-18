@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
+import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS, STRIPE_CLEANUP_CRON } from './beta-clerk-d1-worker.mjs';
+import { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
@@ -1798,7 +1799,7 @@ test('Stripe cleanup queue failures reach Sentry without the customer id and sti
     return Promise.resolve(new Response(null, { status: 404 }));
   });
   try {
-    await worker.scheduled({}, env);
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assert.equal(recorder.calls.length, 1);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
@@ -1829,13 +1830,82 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
   assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
 });
 
+test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
+  let dbTouched = false;
+  const db = {
+    prepare: () => {
+      dbTouched = true;
+      return { run: async () => { throw new Error('retention should not run'); } };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    TSTM_BUCKET: { get: async () => null, put: async () => {} },
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env);
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(dbTouched, false);
+  assert.ok(
+    errors.some((line) => line.includes('[tstm-status]') || line.includes('[tstm-worker]')),
+    'TSTM scheduled sync must be dispatched',
+  );
+});
+
+test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
+  let retentionRuns = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: '99 99 * * *' }, env);
+  } finally {
+    recorder.restore();
+  }
+  assert.equal(retentionRuns, 2);
+  assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
+});
+
+test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
+  let retentionRuns = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = { ...createEnv(db) };
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({}, env);
+  assert.equal(retentionRuns, 2);
+});
+
+test('daily cleanup cron still runs retention and not TSTM sync', async () => {
+  let retentionRuns = 0;
+  const db = {
+    prepare: () => ({
+      run: async () => { retentionRuns += 1; },
+    }),
+  };
+  const env = { ...createEnv(db) };
+  delete env.STRIPE_SECRET_KEY;
+  assert.equal(STRIPE_CLEANUP_CRON, '0 4 * * *');
+  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  assert.ok(config.includes(`"${STRIPE_CLEANUP_CRON}"`));
+  assert.ok(config.includes(`"${TSTM_STATUS_SYNC_CRON}"`));
+  await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  assert.equal(retentionRuns, 2);
+});
+
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
   delete env.STRIPE_SECRET_KEY;
   const recorder = recordSentryPosts();
   try {
-    await worker.scheduled({}, env);
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });

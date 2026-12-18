@@ -5,7 +5,10 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
-import tstmWorker from './tstm-worker.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
+
+/** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
+export const STRIPE_CLEANUP_CRON = '0 4 * * *';
 
 const API_PREFIX = '/api';
 const MAX_CLOUD_CYCLES = 100;
@@ -1545,7 +1548,20 @@ export default {
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
     return handleBetaApiRequest(request, env, url, ctx);
   },
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
+      try { await tstmWorker.scheduled(controller, env); }
+      catch (error) {
+        console.error('[beta-worker] TSTM status sync failed', error);
+        await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');
+      }
+      return;
+    }
+    const cron = controller?.cron;
+    if (cron && cron !== STRIPE_CLEANUP_CRON) {
+      console.error('[beta-worker] unknown scheduled cron', cron);
+      await reportWorkerError(ctx, env, new Error(`unknown scheduled cron: ${cron}`), 'scheduled-unknown-cron');
+    }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
       console.error('[beta-worker] Stripe cleanup queue failed', error);
