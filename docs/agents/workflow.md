@@ -55,7 +55,8 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 
 ## PR requirements
 
-- Fill `.github/PULL_REQUEST_TEMPLATE.md` (exposure checkbox, temporary-feature checkbox, testing).
+- Fill `.github/PULL_REQUEST_TEMPLATE.md`: scope first (in and out), then summary, what changed and why, testing, follow-ups, changelog decision, exposure and temporary-feature checkboxes. Key result first, short headed sections, lists and tables where they help, plain wording.
+- Merge with a merge commit (`gh pr merge --merge`), never squash or rebase.
 - Exactly one `Changelog-Impact:` line, enforced by CI:
 
 | Value | Required companion |
@@ -72,6 +73,18 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 ## Scope discipline
 
 - Issue-driven PR: change only what that issue needs plus focused regression tests. File a separate issue for adjacent features, UI polish, broad refactors, hardening, and link it in the review response. Exception: when the fix cannot be correct without it.
+- Every PR states its scope (in and out) in the `🎯 Scope` section of the description before work starts. Out-of-scope work goes in a separate PR or a GitHub issue, never in the current PR.
+- Check every review comment (OCR, Greptile, CodeScene, humans) against that scope. Do not let a comment widen the PR.
+
+| Comment is | Action |
+|------------|--------|
+| In scope and valid | Fix it, reply, resolve the thread |
+| In scope and not valid | Reply with why, resolve the thread |
+| Out of scope and valid | Open a GitHub issue through the GraphQL API (`gh api graphql`) with every field filled the way the repo organizes issues (labels, type, status, project, milestone, tracker link). Reply "Out of scope for this PR, tracked in #N", then resolve |
+| Out of scope and not valid | Reply with why, resolve the thread |
+
+- If `ocr-review` stays red after every thread is handled this way, stop and ask the owner how to clear it. Do not widen the PR or push unrelated fixes to make the check pass.
+- OCR runs are expensive and share OpenCode usage with other work: batch fixes into one push per review round, and keep review rounds to about two.
 - Push back on architecture you think is wrong. Product value and users come first.
 - If a rule seems off, ask the owner rather than inventing a rule.
 
