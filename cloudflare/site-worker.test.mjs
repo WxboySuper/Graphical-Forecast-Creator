@@ -71,6 +71,39 @@ test('production API health probes the origin without client credentials or a qu
   }
 });
 
+test('production API health returns a named failure when the origin probe times out', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
+  const originalCaches = globalThis.caches;
+  const controller = new AbortController();
+  let timeoutMs;
+  delete globalThis.caches;
+  AbortSignal.timeout = (milliseconds) => {
+    timeoutMs = milliseconds;
+    return controller.signal;
+  };
+  globalThis.fetch = (request) => new Promise((resolve, reject) => {
+    request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
+  });
+  try {
+    const pendingResponse = worker.fetch(apiRequest('/health'), {
+      API_ORIGIN: 'https://api.example.test',
+      ASSETS: noAssetsForApi,
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(timeoutMs, 5000);
+    controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
+    const response = await pendingResponse;
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { ok: false, failing: ['production.api'] });
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
 test('production API health shares cache and origin probe across trailing-slash aliases', async () => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
