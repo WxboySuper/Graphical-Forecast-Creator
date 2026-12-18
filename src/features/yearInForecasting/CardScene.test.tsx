@@ -5,7 +5,7 @@ import { buildCopy } from './copy';
 import { CardScene, type CardSceneProps } from './CardScene';
 import { YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
 import { deriveYear } from './model';
-import { exportShareCardPng } from './shareCard';
+import { exportShareCardPng, renderShareCardToCanvas } from './shareCard';
 
 jest.mock('../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 
@@ -22,6 +22,7 @@ const data = YEAR_IN_FORECASTING_FIXTURES.dense;
 const derived = deriveYear(data);
 const copy = buildCopy({ voice: 'playful', data, derived });
 const mockedExport = exportShareCardPng as jest.Mock;
+const mockedPreview = renderShareCardToCanvas as jest.Mock;
 
 const baseProps: CardSceneProps = {
   data,
@@ -43,6 +44,7 @@ const renderScene = (overrides: Partial<CardSceneProps> = {}) =>
 describe('CardScene export readiness', () => {
   beforeEach(() => {
     mockedExport.mockClear();
+    mockedPreview.mockReset().mockReturnValue(true);
     jest.mocked(trackEvent).mockClear();
   });
 
@@ -123,6 +125,32 @@ describe('CardScene export readiness', () => {
       expect(screen.getByRole('status')).toHaveTextContent('The PNG could not be created'),
     );
     expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  test('reports preview failure instead of a ready status and disables export', () => {
+    mockedPreview.mockReturnValue(false);
+    renderScene({
+      fontsReady: true,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
+    expect(screen.getByRole('status')).not.toHaveTextContent('Ready to export');
+    expect(screen.getByRole('status')).toHaveTextContent(/preview could not be drawn/i);
+    expect(screen.getByRole('button', { name: 'Download story PNG' })).toBeDisabled();
+  });
+
+  test('handles a thrown preview drawing error and disables export', () => {
+    mockedPreview.mockImplementation(() => {
+      throw new Error('2D context unavailable');
+    });
+    renderScene({
+      fontsReady: true,
+      map: { countries: '', states: '', lakes: '' },
+      mapFailed: false,
+    });
+    expect(screen.getByRole('status')).not.toHaveTextContent('Ready to export');
+    expect(screen.getByRole('status')).toHaveTextContent(/preview could not be drawn/i);
+    expect(screen.getByRole('button', { name: 'Download story PNG' })).toBeDisabled();
   });
 
   test('locks the size switch while an export is running', () => {
