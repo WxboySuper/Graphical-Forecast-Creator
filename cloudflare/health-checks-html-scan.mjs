@@ -1,5 +1,6 @@
 const TAG_PATTERN_SOURCE = '<\\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:--!?>|$))';
+const DECLARATION_PATTERN_SOURCE = '(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
 const TAG_PREFIX = /^<\/?[A-Za-z]/;
 const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
@@ -12,20 +13,15 @@ const rawTextEnd = (html, name, from, pattern) => {
   return match;
 };
 
-const declarationEnd = (html, start) => {
-  if (html.startsWith('<![CDATA[', start)) {
-    const end = html.indexOf(']]>', start + 9);
-    return end < 0 ? html.length : end + 3;
-  }
-  let quote = '';
-  for (let cursor = start + 2; cursor < html.length; cursor += 1) {
-    const character = html[cursor];
-    if (quote) {
-      if (character === quote) quote = '';
-    } else if (character === '"' || character === "'") quote = character;
-    else if (character === '>') return cursor + 1;
-  }
-  return html.length;
+const cdataEnd = (html, start) => {
+  const end = html.indexOf(']]>', start + 9);
+  return end < 0 ? html.length : end + 3;
+};
+
+const declarationEnd = (html, start, pattern) => {
+  if (html.startsWith('<![CDATA[', start)) return cdataEnd(html, start);
+  pattern.lastIndex = start + 2;
+  return pattern.exec(html) ? pattern.lastIndex : html.length;
 };
 
 const commentEndAt = (html, start, pattern) => {
@@ -75,7 +71,7 @@ const scanStepAt = (html, cursor, tagStart, patterns) => {
   const commentEnd = commentEndAt(html, tagStart, patterns.commentPattern);
   if (commentEnd !== null) return { visible: precedingText, startTags: [], cursor: commentEnd, done: false };
   if (html.startsWith('<!', tagStart) || html.startsWith('<?', tagStart)) {
-    return { visible: precedingText, startTags: [], cursor: declarationEnd(html, tagStart), done: false };
+    return { visible: precedingText, startTags: [], cursor: declarationEnd(html, tagStart, patterns.declarationPattern), done: false };
   }
   const fragment = fragmentAt(html, tagStart, patterns);
   return {
@@ -90,8 +86,9 @@ const scanStepAt = (html, cursor, tagStart, patterns) => {
 export const scanHtmlForHealth = (html) => {
   const tagPattern = new RegExp(TAG_PATTERN_SOURCE, 'gy');
   const commentPattern = new RegExp(COMMENT_PATTERN_SOURCE, 'y');
+  const declarationPattern = new RegExp(DECLARATION_PATTERN_SOURCE, 'y');
   const rawTextEndPattern = new RegExp(RAW_TEXT_END_PATTERN_SOURCE, 'ig');
-  const patterns = { tagPattern, commentPattern, rawTextEndPattern };
+  const patterns = { tagPattern, commentPattern, declarationPattern, rawTextEndPattern };
   const startTags = [];
   let visibleHtml = '';
   let cursor = 0;
