@@ -46,6 +46,12 @@ test('marketing health checks the deployed page marker and its first-party scrip
     assert.deepEqual(await response.json(), { ok: true });
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
 
+    const wrongMarker = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: (request) => new URL(request.url).pathname === '/'
+      ? new Response('<title>Weather toolkit</title><script src="/assets/site.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.site = true', { headers: { 'content-type': 'application/javascript' } }) } }));
+    assert.equal(wrongMarker.status, 503);
+    assert.deepEqual(await wrongMarker.json(), { ok: false, failing: ['app.html_marker'] });
+
     const broken = await worker.fetch(new Request('https://gfcweather.com/health'), env({ ASSETS: { fetch: () => new Response('offline', { status: 503 }) } }));
     assert.equal(broken.status, 503);
     assert.deepEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
