@@ -442,6 +442,23 @@ test('createStatusReport rejects a missing id in the API response', async () => 
   );
 });
 
+test('terminal Better Stack close errors still clear tracked late report id', async () => {
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async () => new Response('{}', { status: 404 })],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open', lateInternalIncidentId: null }),
+  });
+  const entries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries, fetchImpl });
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateDegradedReportId, null);
+});
+
 test('createInternalIncident rejects a missing id in the API response', async () => {
   const fetchImpl = mockFetch([
     ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response('{}', { status: 201 })],

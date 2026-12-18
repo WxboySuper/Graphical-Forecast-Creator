@@ -1550,7 +1550,11 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
-      await tstmWorker.scheduled(controller, env);
+      try { await tstmWorker.scheduled(controller, env); }
+      catch (error) {
+        console.error('[beta-worker] TSTM status sync failed', error);
+        await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');
+      }
       return;
     }
     if (controller?.cron !== STRIPE_CLEANUP_CRON) {
