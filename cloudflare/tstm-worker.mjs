@@ -8,7 +8,7 @@
  *
  * Only the `full` period is ever stored (the ingestion writes nothing else), so 4hr and 1hr are cache misses.
  * Responses are cached per colo for EDGE_TTL_SECONDS, so R2 is read on a cache miss only. The Worker holds
- * BETTERSTACK_API_TOKEN and related IDs are optional: the scheduled sync skips safely when absent.
+ * Better Stack sync needs BETTERSTACK_API_TOKEN and related Worker secrets (see docs/operations/auto-tstm-operations.md); the cron skips safely when absent.
  */
 
 import {

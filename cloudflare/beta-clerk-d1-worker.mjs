@@ -8,6 +8,9 @@ import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handle
 import { guardAssetResponse } from './asset-guard.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
+/** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
+export const STRIPE_CLEANUP_CRON = '0 4 * * *';
+
 const API_PREFIX = '/api';
 const MAX_CLOUD_CYCLES = 100;
 const MAX_CUSTOM_PRODUCTS = 16;
@@ -1554,6 +1557,10 @@ export default {
   async scheduled(controller, env, ctx) {
     if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
       await tstmWorker.scheduled(controller, env);
+      return;
+    }
+    if (controller?.cron !== STRIPE_CLEANUP_CRON) {
+      console.error('[beta-worker] unknown scheduled cron', controller?.cron);
       return;
     }
     try { await flushStripeCleanupQueue(env, ctx); }

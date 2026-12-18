@@ -52,7 +52,9 @@ export const createStatusReport = async ({
   );
   const body = await parseJson(response);
   if (!response.ok) throw new Error(`Better Stack status report create failed: HTTP ${response.status}`);
-  return String(body?.data?.id ?? body?.id ?? '');
+  const id = String(body?.data?.id ?? body?.id ?? '').trim();
+  if (!id) throw new Error('Better Stack status report create returned no id');
+  return id;
 };
 
 /**
@@ -102,7 +104,9 @@ export const createInternalIncident = async ({
   });
   const body = await parseJson(response);
   if (!response.ok) throw new Error(`Better Stack internal incident create failed: HTTP ${response.status}`);
-  return String(body?.data?.id ?? '');
+  const id = String(body?.data?.id ?? '').trim();
+  if (!id) throw new Error('Better Stack internal incident create returned no id');
+  return id;
 };
 
 /**
@@ -147,6 +151,9 @@ export const listOpenMonitorIncidents = async ({
 
 export const LATE_DEGRADED_TITLE = 'Auto-TSTM guidance is running late';
 export const LATE_DEGRADED_MESSAGE = 'Cached Auto-TSTM Day 1 or Day 2 guidance is older than expected for its REFS publish cycle. The service remains available; fresh guidance will return after the next successful publish.';
+export const LATE_RECOVERY_MESSAGE = 'Auto-TSTM guidance is fresh again for all tracked days.';
+export const LATE_SUPERSEDED_BY_OUTAGE_MESSAGE = 'Auto-TSTM availability is degraded; this late-data notice is closed without a recovery announcement.';
+export const LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE = 'Auto-TSTM availability is also degraded; this late-data notice is superseded by the outage report.';
 
 export const MONITOR_DOWN_TITLE = 'Auto-TSTM health check failing';
 export const MONITOR_DOWN_MESSAGE = 'Monitoring detected that Auto-TSTM stopped responding on beta. The issue is being investigated and updates will follow.';
