@@ -209,6 +209,18 @@ const hasMarker = (html, marker) => {
  * @param {string} tag The start tag text.
  * @returns {Map<string, string>} The lower-case attribute names and their first values.
  */
+const skipMalformedAttributeRun = (tag, cursor) => {
+  const firstCharacter = tag[cursor];
+  const isWhitespaceRun = WHITESPACE_PATTERN.test(firstCharacter);
+  cursor += 1;
+  while (cursor < tag.length - 1) {
+    const nextCharacter = tag[cursor];
+    if (isWhitespaceRun ? !WHITESPACE_PATTERN.test(nextCharacter) : nextCharacter !== firstCharacter) break;
+    cursor += 1;
+  }
+  return cursor;
+};
+
 const attributesOf = (tag, tagName, attributePattern) => {
   const attributes = new Map();
   attributePattern.lastIndex = tagName.length + 1;
@@ -217,11 +229,7 @@ const attributesOf = (tag, tagName, attributePattern) => {
     attributePattern.lastIndex = cursor;
     const match = attributePattern.exec(tag);
     if (!match) {
-      const repeatedCharacter = tag[cursor];
-      const whitespaceRun = WHITESPACE_PATTERN.test(repeatedCharacter);
-      cursor += 1;
-      while (cursor < tag.length - 1 && (tag[cursor] === repeatedCharacter
-        || (whitespaceRun && WHITESPACE_PATTERN.test(tag[cursor])))) cursor += 1;
+      cursor = skipMalformedAttributeRun(tag, cursor);
       continue;
     }
     const name = match[1].toLowerCase();
