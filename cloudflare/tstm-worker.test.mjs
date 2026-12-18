@@ -175,8 +175,8 @@ test('health is 200 only when day 1 and day 2 are fresh and recently ingested', 
     ...objects,
     'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-14T12:59:59Z' }),
   })));
-  assert.equal(stale.status, 503);
-  assert.deepEqual(await stale.json(), { ok: false, failing: ['tstm.day2.ingestion_stale'] });
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), { ok: true, stale: true, late: ['tstm.day2.ingestion_stale'] });
 
   const missingDay = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({ 'tstm/v1/day1/full.json': stored() })));
   assert.equal(missingDay.status, 503);

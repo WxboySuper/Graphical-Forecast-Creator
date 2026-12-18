@@ -5,7 +5,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
-import tstmWorker from './tstm-worker.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
 const MAX_CLOUD_CYCLES = 100;
@@ -1545,7 +1545,11 @@ export default {
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
     return handleBetaApiRequest(request, env, url, ctx);
   },
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
+      await tstmWorker.scheduled(controller, env);
+      return;
+    }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
       console.error('[beta-worker] Stripe cleanup queue failed', error);
