@@ -17,6 +17,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 
+#### Fixed
+
+- **Auto-categorical worker loop:** If the background script that derives categorical risks cannot load, GFC now stops retrying after a few attempts instead of requesting it endlessly. This removes the runaway request traffic some browsers produced.
+
 <!-- Add stable-line changes here. -->
 
 ## v2.4.0
