@@ -144,7 +144,9 @@ printf '%s' "$BETTERSTACK_STATUS_PAGE_ID" | pnpm dlx wrangler@4 secret put BETTE
 # …repeat for BETTERSTACK_TSTM_RESOURCE_ID, BETTERSTACK_TSTM_MONITOR_ID, BETTERSTACK_REQUESTER_EMAIL
 ```
 
-The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only `3,33 * * * *` runs the TSTM status sync.
+The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only `3,33 * * * *` runs the TSTM status sync. A scheduled invocation with no `cron` field still runs the daily Stripe cleanup and retention path (legacy test/dev behavior).
+
+API-created Better Stack status reports and updates intentionally set `notify_subscribers: false` so subscriber e-mail is not duplicated while operators still receive the internal v8 incident e-mail for late data.
 
 `GET /api/tstm/status` returns a public-safe summary:
 

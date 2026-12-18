@@ -1858,6 +1858,15 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   );
 });
 
+test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
+  let retentionRuns = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = { ...createEnv(db) };
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({}, env);
+  assert.equal(retentionRuns, 2);
+});
+
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   let retentionRuns = 0;
   const db = {
