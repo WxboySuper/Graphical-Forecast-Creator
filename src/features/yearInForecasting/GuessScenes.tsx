@@ -66,7 +66,7 @@ const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
       type="button"
       className={columnClass(props)}
       onClick={() => onPick(month.month)}
-      disabled={revealed}
+      aria-disabled={revealed}
       tabIndex={revealed ? -1 : 0}
       aria-label={columnLabel({ month, revealed, isPeak })}
       aria-pressed={revealed ? undefined : guessedMonth === month.month}
