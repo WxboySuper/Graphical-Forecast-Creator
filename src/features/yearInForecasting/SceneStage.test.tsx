@@ -32,6 +32,8 @@ const renderStage = (sceneId: 'graded' | 'hazards') => {
 describe('SceneStage', () => {
   test.each(['graded', 'hazards'] as const)('omits the %s stage when its data is missing', (sceneId) => {
     const { container } = renderStage(sceneId);
+    // The regression is an empty section with no accessible role or name to query.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     expect(container.querySelector('.yif-scene')).not.toBeInTheDocument();
   });
 });
