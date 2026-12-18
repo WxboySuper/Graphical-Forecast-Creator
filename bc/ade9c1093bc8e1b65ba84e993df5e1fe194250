@@ -1,0 +1,19 @@
+src/hooks/categoricalWorker.test.ts
+  s_50fd159534cedd::t_9c6b41805fc3ad 4-6,9,12-20,22,32-33,37,46,48-52,57,64,68,75-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bcade9c1093bc8e1b65ba84e993df5e1fe194250",
+  "prompts": {},
+  "sessions": {
+    "s_50fd159534cedd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a7f-b2b3-7e93-b7d5-83f1a75e4c90",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
