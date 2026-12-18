@@ -1,10 +1,11 @@
 const TAG_PATTERN_SOURCE = '<\\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 const COMMENT_PATTERN_SOURCE = '<!--(?:>|->|[\\s\\S]*?(?:--!?>|$))';
 const START_TAG_NAME = /^<([A-Za-z][A-Za-z0-9:-]*)\b/;
+const TAG_PREFIX = /^<\/?[A-Za-z]/;
 const RAW_TEXT_TAG = /^<(script|style|textarea|title|noscript|iframe|xmp|noembed|noframes|plaintext)\b/i;
 
 const rawTextEnd = (html, name, from) => {
-  const closingTag = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, 'ig');
+  const closingTag = new RegExp(`</${name}(?=[\\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>`, 'ig');
   closingTag.lastIndex = from;
   return closingTag.exec(html);
 };
@@ -33,7 +34,10 @@ const rawTextAfter = (html, tag, from) => {
 
 const fragmentAt = (html, tagStart, tagPattern) => {
   const tagMatch = tagAt(html, tagStart, tagPattern);
-  if (!tagMatch) return { visible: '<', startTags: [], cursor: tagStart + 1, unclosed: false };
+  if (!tagMatch) {
+    const unclosedTag = TAG_PREFIX.test(html.slice(tagStart));
+    return { visible: '<', startTags: [], cursor: unclosedTag ? html.length : tagStart + 1, unclosed: unclosedTag };
+  }
   const tag = tagMatch[0];
   const name = START_TAG_NAME.exec(tag)?.[1]?.toLowerCase();
   const tagEnd = tagMatch.index + tag.length;
@@ -89,15 +93,22 @@ const readChunksWithinLimit = async (body, maxBytes) => {
   const reader = body.getReader();
   const chunks = [];
   let byteLength = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) return { chunks, byteLength };
-    byteLength += value.byteLength;
-    if (byteLength > maxBytes) {
-      await reader.cancel();
-      return null;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return { chunks, byteLength };
+      byteLength += value.byteLength;
+      if (byteLength > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch {
+    await reader.cancel().catch(() => {});
+    return null;
+  } finally {
+    reader.releaseLock();
   }
 };
 
@@ -119,6 +130,6 @@ export const readHtmlBodyWithinLimit = async (response, maxBytes) => {
   }
   if (!response.body) return null;
   const content = await readChunksWithinLimit(response.body, maxBytes);
-  if (!content) return null;
+  if (!content?.byteLength) return null;
   return decodeHtmlChunks(content.chunks, content.byteLength);
 };

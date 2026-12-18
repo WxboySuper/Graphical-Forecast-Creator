@@ -131,11 +131,20 @@ test('HTML5 abrupt comment terminators leave later shell markup visible', async 
 
 test('raw-text end tags with attributes or a solidus resume HTML scanning', async () => {
   const request = new Request('https://service.example/api/app-health');
-  for (const closingTag of ['</script data-ignored>', '</script/>']) {
+  for (const closingTag of ['</script data-ignored>', '</script/>', '</script data-x="a>b">']) {
     const html = `<title>Graphical Forecast Creator</title><script><div id="fake"></div>${closingTag}`
       + '<div id="root"></div><script src="/assets/app.js"></script>';
     assert.deepEqual(await inspectAppAssets(request, assetsEnv(html, null)), []);
   }
+});
+
+test('a malformed unclosed quoted tag stops scanning without rescanning its tail', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div title="unclosed '
+    + '<div id="root"><script src="/assets/fake.js"></script>';
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null),
+  ), ['app.root_mount', 'app.bundle_missing']);
 });
 
 test('a broken module-preload bundle fails health even when the entry script loads', async () => {
@@ -304,7 +313,7 @@ test('missing or empty module preload hrefs do not resolve to the app root', asy
 test('mismatched quote marks and data-src attributes do not satisfy the shell check', async () => {
   const request = new Request('https://service.example/api/app-health');
   const mismatched = '<title>Graphical Forecast Creator</title><div id="root\'></div><script src="/assets/app.js"></script>';
-  assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
+  assert.deepEqual(await inspectAppAssets(request, assetsEnv(mismatched, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount', 'app.bundle_missing']);
   const prose = '<title>Graphical Forecast Creator</title><div></div><p>id=root</p><script src="/assets/app.js"></script>';
   assert.deepEqual(await inspectAppAssets(request, assetsEnv(prose, null), { marker: 'graphical forecast creator', rootId: 'root' }), ['app.root_mount']);
   const upper = '<title>Graphical Forecast Creator</title><div id="ROOT"></div><script src="/assets/app.js"></script>';
@@ -356,6 +365,21 @@ test('a healthy bundle response body is cancelled after its headers are checked'
 test('an HTML response with no body is unavailable', async () => {
   const env = { ASSETS: { fetch: () => Promise.resolve(new Response(null, { headers: { 'content-type': 'text/html' } })) } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+});
+
+test('an empty streamed HTML response is unavailable', async () => {
+  const response = new Response('', { headers: { 'content-type': 'text/html' } });
+  const env = { ASSETS: { fetch: () => Promise.resolve(response) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+});
+
+test('a failed HTML stream is released and reported unavailable', async () => {
+  const response = new Response(new ReadableStream({ start(controller) { controller.error(new Error('stream failed')); } }), {
+    headers: { 'content-type': 'text/html' },
+  });
+  const env = { ASSETS: { fetch: () => Promise.resolve(response) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+  assert.equal(response.body.locked, false);
 });
 
 test('an oversized streamed HTML body is cancelled before the whole response is buffered', async () => {
