@@ -1830,7 +1830,7 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
   assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
 });
 
-test('TSTM status cron does not run Stripe or retention cleanup', async () => {
+test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
   let dbTouched = false;
   const db = {
     prepare: () => {
@@ -1838,10 +1838,24 @@ test('TSTM status cron does not run Stripe or retention cleanup', async () => {
       return { run: async () => { throw new Error('retention should not run'); } };
     },
   };
-  const env = { ...createEnv(db) };
+  const env = {
+    ...createEnv(db),
+    TSTM_BUCKET: { get: async () => null, put: async () => {} },
+  };
   delete env.STRIPE_SECRET_KEY;
-  await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env);
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env);
+  } finally {
+    console.error = originalError;
+  }
   assert.equal(dbTouched, false);
+  assert.ok(
+    errors.some((line) => line.includes('[tstm-status]') || line.includes('[tstm-worker]')),
+    'TSTM scheduled sync must be dispatched',
+  );
 });
 
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
@@ -1854,6 +1868,9 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   const env = { ...createEnv(db) };
   delete env.STRIPE_SECRET_KEY;
   assert.equal(STRIPE_CLEANUP_CRON, '0 4 * * *');
+  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  assert.ok(config.includes(`"${STRIPE_CLEANUP_CRON}"`));
+  assert.ok(config.includes(`"${TSTM_STATUS_SYNC_CRON}"`));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   assert.equal(retentionRuns, 2);
 });
