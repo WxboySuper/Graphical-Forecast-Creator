@@ -10,7 +10,10 @@ for its chunk.
 - `pnpm run dev -- --port 3104`, then `/year-in-forecasting?localBetaBypass=true&localTestAccount=free`
   for a local signed-in fixture, or `/year-in-forecasting?localBetaBypass=true` to see the
   signed-out sign-in prompt. Signed-out visitors never mount the recap or load its map data.
-- Query switches: `?voice=playful` (default) or `?voice=discussion`; `?data=sparse`; `?motion=reduce`.
+  Development builds use the sample fixtures for review; production reads the signed-in
+  account's retained history for the current calendar year and ignores `?data=`.
+- Query switches: `?voice=playful` (default) or `?voice=discussion`; `?motion=reduce`. In
+  development builds only, `?data=sparse` selects the sparse sample fixture (dense is default).
 - In development only, the **Review** button flips voice, data set, forced reduced motion, jumps
   between scenes, and lists the title rules. Production builds hide the button and never render
   the drawer.
@@ -126,17 +129,23 @@ All motion is one-time or user-triggered, and reduced motion (`prefers-reduced-m
 
 Removed the looping 2.4 s active-stop halo pulse from round 2. No infinite CSS animations remain;
 the journey rAF loop ends and the map loop stops once the camera settles, restarting only when a
-scene, viewport, stop, or reduced-motion input changes. On narrow screens the Playful/Discussion
-switch stays available in compact form beside Review and Skip to my card.
+scene, viewport, stop, or reduced-motion input changes. On phones the Playful/Discussion switch
+stays available as a compact segmented control with visible Playful and Discussion names beside
+Review and Skip to my card.
 
 ## Data rules
 
-- `useYearRecapData.ts` is the single data-source seam. It currently returns the sample sets in
-  `fixtures.ts`; swapping to the real account history hook under `./data/` only replaces that
-  hook body while the page keeps its loading, empty, error, and ready gates.
+- `useYearRecapData.ts` is the single data-source seam. Production calls
+  `useYearInForecastingData(year)` (year defaults to the current calendar year) and maps its
+  `signed-out`, `empty`, and `ready` states to the page's existing gates. Development builds guard
+  the dense/sparse fixtures in `fixtures.ts` and the `?data=` setting with
+  `isFixtureDataEnabled()` (`__GFC_DEV_MODE__`), so fixture selection never ships as a user-visible
+  option.
 - `YearInForecastingPage.tsx` reads `useAuth` before mounting the recap. Signed-out visitors see a
   friendly sign-in prompt, auth-check failures offer a retry, and disabled hosted auth explains
   that no sign-in path exists. The map, assets, and recap data stay unmounted in every gate.
+- A user with no forecasts or grades this year sees the friendly empty gate with links to start
+  forecasting or go home instead of a dead end.
 - `derive.ts`, `model.ts`, and `forecasterType.ts` only sum counts, find maxima, and measure
   distances between recorded values. There are no averages, hit rates, or scores.
 - A missing value stays `null` or `0` as recorded, never zero-filled: sparse data has no hazard
@@ -147,6 +156,11 @@ switch stays available in compact form beside Review and Skip to my card.
 - When a year has no busiest month yet (`peak` is null), the rhythm scene reveals the monthly
   chart immediately without a guess, highlight, or feedback, so the scene never becomes a dead end.
 - Focus dots are coarse monthly centres, not forecast outlines and not location names.
+- Optional usage events go through `trackEvent`: `year_in_forecasting_opened`,
+  `year_in_forecasting_last_scene_reached`, `year_in_forecasting_guess` (`month-guess`,
+  `month-skip`, `hazard-guess`), `year_in_forecasting_voice_switched` (`playful`, `discussion`),
+  and `year_in_forecasting_card_downloaded` (`story`, `post`). Details are names only: no personal
+  data, chosen month or hazard, forecast content, or account identity.
 
 ## Title rules (first match wins)
 
@@ -167,7 +181,8 @@ Fresh on the Map (3 forecasts across 2 months).
 | File | Role |
 |------|------|
 | `YearInForecastingPage.tsx`, `urlSettings.ts`, `YearExperienceView.tsx`, `YearRecapGate.tsx` | Auth gate, query-string switches, gate states, and the stage view composition |
-| `useYearRecapData.ts` | Single data-source seam (fixtures until the account history hook lands) |
+| `useYearRecapData.ts` | Single data-source seam (real account history in production, dev-only fixtures for review) |
+| `data/buildYearData.ts`, `data/useYearInForecastingData.ts` | Real account-history aggregation and hook |
 | `ChromeBar.tsx`, `SceneFooter.tsx`, `SceneStage.tsx`, `sceneView.ts` | Chrome (lucide `Cloud` brand mark), scene navigation, scene picker, map-mode/frame mapping |
 | `shiftLettering.ts`, `ShiftWordmark.tsx`, `shareCardShift.ts` | Custom SHIFT letterform geometry, SVG wordmark with slipped plates and ghost impressions, and the matching canvas renderer |
 | `keyboardNavigation.ts`, `gestureMath.ts`, `useSceneGestures.ts`, `useSceneKeyboard.ts`, `useJourneyState.ts`, `useExperienceAssets.ts` | One-step navigation, journey playback state, and asset loading |
@@ -176,7 +191,7 @@ Fresh on the Map (3 forecasts across 2 months).
 | `shareCard.ts`, `shareCardModel.ts`, `shareCardPaint.ts`, `shareCardTile.ts`, `shareCardBlocks.ts` | Canvas share card (story 1080x1920, post 1080x1350), distributed poster layout, blocks, and synchronous PNG export |
 | `copy.ts`, `copyTypes.ts`, `copyNarrative.ts`, `copyRecap.ts`, `copyFeedback.ts` | Both voices, every number derived from the fixture |
 | `fixtures.ts`, `derive.ts`, `forecasterType.ts`, `model.ts`, `scenes.ts`, `format.ts` | Pure data layer |
-| `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `reviewTools.ts`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Dev-only review drawer, palette + lucide mark geometry, font loading, motion hooks, styles |
+| `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `reviewTools.ts`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Dev-only review drawer and dev gates, palette + lucide mark geometry, font loading, motion hooks, styles |
 
 ## Constraints and bundle impact
 

@@ -1,6 +1,7 @@
 /** Reads and writes the `?voice`, `?data`, and `?motion` review switches in the address bar. */
 import { resolveVoice, type Voice } from './copyTypes';
 import { resolveDataSetId, type DataSetId } from './fixtures';
+import { isFixtureDataEnabled } from './reviewTools';
 
 export interface InitialParams {
   voice: Voice;
@@ -22,7 +23,7 @@ export const readInitialParams = (): InitialParams => {
   const params = new URLSearchParams(window.location.search);
   return {
     voice: resolveVoice(params.get('voice')),
-    dataSet: resolveDataSetId(params.get('data')),
+    dataSet: isFixtureDataEnabled() ? resolveDataSetId(params.get('data')) : 'dense',
     motionForced: params.get('motion') === 'reduce',
   };
 };
@@ -33,9 +34,9 @@ const applyVoiceParam = ({ params, voice }: { params: URLSearchParams; voice: Vo
   else params.set('voice', voice);
 };
 
-/** Writes or removes the data query parameter. */
+/** Writes or removes the dev-only data query parameter. */
 const applyDataParam = ({ params, dataSet }: { params: URLSearchParams; dataSet: DataSetId }): void => {
-  if (dataSet === 'sparse') params.set('data', 'sparse');
+  if (isFixtureDataEnabled() && dataSet === 'sparse') params.set('data', 'sparse');
   else params.delete('data');
 };
 

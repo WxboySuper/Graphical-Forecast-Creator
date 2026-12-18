@@ -1,26 +1,49 @@
 /**
  * Data source seam for the Year in Forecasting recap.
  *
- * Fixtures are the only source for now. Slice 1 adds the real account history hook under
- * `./data/`; swapping sources only replaces this hook body while the page keeps handling the
- * `loading`, `empty`, `error`, and `ready` states below.
+ * Production reads the signed-in account's retained history through `useYearInForecastingData`
+ * for the current calendar year and maps its `signed-out`, `empty`, and `ready` states to the
+ * page gates. Development builds keep the dense/sparse sample fixtures selectable for review.
  */
+import { useYearInForecastingData } from './data/useYearInForecastingData';
 import { YEAR_IN_FORECASTING_FIXTURES, type DataSetId, type YearInForecastingData } from './fixtures';
+import { isFixtureDataEnabled } from './reviewTools';
 
 export interface YearRecapDataRequest {
   userId: string;
   dataSet: DataSetId;
+  year?: number;
 }
 
 export type YearRecapDataState =
   | { status: 'loading'; data: null; error: null }
+  | { status: 'signed-out'; data: null; error: null }
   | { status: 'empty'; data: null; error: null }
   | { status: 'error'; data: null; error: string }
   | { status: 'ready'; data: YearInForecastingData; error: null };
 
-/** Resolves the recap data for the signed-in account. */
-export const useYearRecapData = ({ dataSet }: YearRecapDataRequest): YearRecapDataState => ({
-  status: 'ready',
-  data: YEAR_IN_FORECASTING_FIXTURES[dataSet],
-  error: null,
-});
+const currentCalendarYear = (): number => new Date().getFullYear();
+
+/** Resolves the recap data for the signed-in account and requested calendar year. */
+export const useYearRecapData = ({
+  dataSet,
+  year = currentCalendarYear(),
+}: YearRecapDataRequest): YearRecapDataState => {
+  const source = useYearInForecastingData(year);
+
+  if (isFixtureDataEnabled()) {
+    return { status: 'ready', data: YEAR_IN_FORECASTING_FIXTURES[dataSet], error: null };
+  }
+
+  switch (source.status) {
+    case 'ready':
+      return { status: 'ready', data: source.data, error: null };
+    case 'empty':
+      return { status: 'empty', data: null, error: null };
+    case 'signed-out':
+      return { status: 'signed-out', data: null, error: null };
+    default:
+      // A new source state must be mapped on purpose; show the error gate instead of a sign-in prompt.
+      return { status: 'error', data: null, error: 'Your forecast history could not be read.' };
+  }
+};
