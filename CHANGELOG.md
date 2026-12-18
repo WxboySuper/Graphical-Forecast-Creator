@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
+
 <!-- Add stable-line changes here. -->
 
 ## v2.4.0

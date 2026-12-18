@@ -55,6 +55,8 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 Local history retention: saved cycles keep the latest 50. The forecast ledger (`src/utils/forecastLedger.ts`) keeps one small record per workspace and forecast date after a cycle is evicted, and drops it when the user deletes that forecast. Grade cards keep about 13 months and never fewer than the latest 25; the UI shows 25 and only those keep premium snapshots. The window lives in `src/utils/historyRetention.ts`.
 
+Year in Forecasting reads the account-scoped ledger and grade cards through `src/features/yearInForecasting/data/`. `buildYearData` groups ledger records by local forecast calendar date, counts ledger day slots as forecast days, and uses recorded hail, wind, and tornado hazard-day entries for whole-percent shares. It computes monthly focus from the ledger's coarse hazard centres only; missing centres and months without forecasts stay `null`. Grade cards use their SPC report date when present, otherwise their local creation date. The hook filters the ledger with the shared retention window and returns no data while signed out. The report has a calendar-year view; its convective season constant covers April through July, when GFC's history is reliable and tornado, hail, and wind activity overlap.
+
 ## Environment variables (names only)
 
 Client (build-time, `VITE_*`): `VITE_BUILD_TARGET`, `VITE_FEEDBACK_API_URL`, `VITE_TELEMETRY_BASE_URL`, `VITE_MESOSCALE_WORKER_URL` or `VITE_MESOSCALE_WORKER_URL_{LOCAL,BETA,STAGING,PRODUCTION}`, `VITE_MESOSCALE_FIXTURES`, `VITE_MESOSCALE_DEMO` (local only), `VITE_FIREBASE_{API_KEY,AUTH_DOMAIN,PROJECT_ID,APP_ID}`, `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT`. Anything `VITE_*` ships to the browser: never put secrets there.
