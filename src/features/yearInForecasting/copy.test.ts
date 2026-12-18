@@ -7,6 +7,7 @@ import {
   type Voice,
   type YearCopy,
 } from './copy';
+import type { HazardSlice } from './derive';
 import { YEAR_IN_FORECASTING_FIXTURES, type YearInForecastingData } from './fixtures';
 import { deriveYear } from './model';
 import { getScenes } from './scenes';
@@ -233,7 +234,7 @@ describe('guess feedback', () => {
   });
 
   test('tied top hazards share the lead in both voices and accept either guess', () => {
-    const tiedSlices = [
+    const tiedSlices: HazardSlice[] = [
       { key: 'hail', share: 50 },
       { key: 'wind', share: 50 },
       { key: 'tornado', share: 0 },
