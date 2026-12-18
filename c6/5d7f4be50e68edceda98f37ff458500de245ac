@@ -1,0 +1,21 @@
+src/features/yearInForecasting/useSceneKeyboard.test.ts
+  s_94b52e01b72f06::t_64811bc2af2fab 1-92
+src/features/yearInForecasting/useSceneGestures.test.ts
+  s_94b52e01b72f06::t_a50a0a0f26974d 2-4,38-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c65d7f4be50e68edceda98f37ff458500de245ac",
+  "prompts": {},
+  "sessions": {
+    "s_94b52e01b72f06": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d759e1936ffe5jEM6XefkBdYk3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
