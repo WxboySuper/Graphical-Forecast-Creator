@@ -1,0 +1,20 @@
+src/features/yearInForecasting/copy.test.ts
+  s_bc32cf00e0872d::t_0a97a7b34a9278 184
+  s_bc32cf00e0872d::t_90c0f3d3fb62d3 176-183,185-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42405baf130b28488a582cb42b18e73ebab36c6e",
+  "prompts": {},
+  "sessions": {
+    "s_bc32cf00e0872d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a61-c611-7bc2-91f6-8c2025a078fd",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
