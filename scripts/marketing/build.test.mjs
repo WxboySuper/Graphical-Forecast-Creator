@@ -172,6 +172,17 @@ describe('marketing site build', () => {
     assert.match(read('robots.txt'), /Sitemap: https:\/\/gfcweather\.com\/sitemap\.xml/);
   });
 
+  it('publishes an RFC 9116 security.txt with both contacts and a future expiry', () => {
+    const txt = read('.well-known/security.txt');
+    assert.match(txt, /^Contact: mailto:security@gfcweather\.com$/m);
+    assert.match(txt, /^Contact: https:\/\/github\.com\/WxboySuper\/Graphical-Forecast-Creator\/security\/advisories\/new$/m);
+    assert.match(txt, /^Policy: .*SECURITY\.md$/m);
+    assert.match(txt, /^Canonical: https:\/\/gfcweather\.com\/\.well-known\/security\.txt$/m);
+    const expires = /^Expires: (.+)$/m.exec(txt)?.[1];
+    assert.ok(expires && Date.parse(expires) > Date.now() + 300 * 24 * 60 * 60 * 1000, 'Expires must be about a year out');
+    assert.match(read('contact/index.html'), /security@gfcweather\.com/);
+  });
+
   it('fingerprints CSS and scripts under /assets/h/', () => {
     assert.match(read('index.html'), /href="\/assets\/h\/site\.[0-9a-f]{10}\.css"/);
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);

@@ -319,6 +319,7 @@ jobs:
             production-banner-phase-live-pre.json
             production-plan/
             production-artifacts.sha256
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
 
