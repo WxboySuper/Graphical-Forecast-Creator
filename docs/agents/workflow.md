@@ -83,6 +83,7 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 | Out of scope and valid | Open a GitHub issue through the GraphQL API (`gh api graphql`) with every field filled the way the repo organizes issues (labels, type, status, project, milestone, tracker link). Reply "Out of scope for this PR, tracked in #N", then resolve |
 | Out of scope and not valid | Reply with why, resolve the thread |
 
+- If `ocr-review` stays red after every thread is handled this way, stop and ask the owner how to clear it. Do not widen the PR or push unrelated fixes to make the check pass.
 - OCR runs are expensive and share OpenCode usage with other work: batch fixes into one push per review round, and keep review rounds to about two.
 - Push back on architecture you think is wrong. Product value and users come first.
 - If a rule seems off, ask the owner rather than inventing a rule.
