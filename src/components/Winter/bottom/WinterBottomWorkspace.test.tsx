@@ -104,7 +104,7 @@ describe('WinterBottomWorkspace', () => {
   it('marks failed local saves with the error status class', () => {
     jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, saveStatus: 'error' } as unknown as ReturnType<typeof useWinterForecast>);
     render(<WinterBottomWorkspace />);
-    expect(screen.getByRole('status')).toHaveClass('is-error');
+    expect(screen.getByText('Save failed').closest('[role="status"]')).toHaveClass('is-error');
   });
 
   it('reduces map and dock minimums in short landscape viewports', () => {
