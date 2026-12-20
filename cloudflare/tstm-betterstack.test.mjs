@@ -153,6 +153,33 @@ test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by mo
   );
 });
 
+test('listOpenMonitorIncidents rejects an all-unlinked page after a linked page', async () => {
+  const fetchImpl = async (url) => {
+    const pageParam = new URL(url).searchParams.get('page');
+    if (pageParam === '1') {
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'linked',
+          attributes: { cause: '503' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        }],
+        pagination: { page: 1, total_pages: 3 },
+      }), { status: 200 });
+    }
+    if (pageParam === '2') {
+      return new Response(JSON.stringify({
+        data: [{ id: 'orphan', attributes: { cause: '503' } }],
+        pagination: { page: 2, total_pages: 3 },
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ data: [], pagination: { page: 3, total_pages: 3 } }), { status: 200 });
+  };
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /missing monitor linkage/,
+  );
+});
+
 test('listOpenMonitorIncidents skips unlinked rows on a mixed page when filtering by monitor', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [
