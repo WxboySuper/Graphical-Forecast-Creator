@@ -1,0 +1,19 @@
+src/components/Winter/bottom/WinterBottomWorkspace.css.test.ts
+  s_0e8221a96404b3::t_30813e30cd5706 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "755ff0c13651b883cf0ea108dbe7ced66df5c749",
+  "prompts": {},
+  "sessions": {
+    "s_0e8221a96404b3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6baaa81affegHOJt4JfLjcSgg",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
