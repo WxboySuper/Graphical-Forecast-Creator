@@ -696,6 +696,18 @@ test('an empty dashboard URL env falls back to the default dashboard URL', async
   assert.equal(posts[0].embeds[0].url, DEFAULT_DASHBOARD_URL);
 });
 
+test('a whitespace-only dashboard URL env falls back to the default dashboard URL', async () => {
+  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: '  \n' } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.equal(posts[0].embeds[0].url, DEFAULT_DASHBOARD_URL);
+});
+
+test('a dashboard URL env with surrounding whitespace is trimmed', async () => {
+  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: ' https://example.test/admin/\n' } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.equal(posts[0].embeds[0].url, 'https://example.test/admin/');
+});
+
 test('the Wrangler cron triggers match the crons the scheduled handler routes', async () => {
   const config = JSON.parse(await readFile(new URL('./wrangler.telemetry.jsonc', import.meta.url), 'utf8'));
   assert.deepStrictEqual([...config.triggers.crons].sort(), [PURGE_CRON, DIGEST_CRON].sort());
