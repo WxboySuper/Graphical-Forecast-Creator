@@ -1,0 +1,29 @@
+src/components/Winter/WinterStage3Controls.test.tsx
+  s_e96c470d666108::t_e456fd44ca60c8 58
+  s_e96c470d666108::t_31c2c089aebf13 55
+src/components/Winter/core/useWinterForecast.ts
+  s_e96c470d666108::t_f8f4c8d7f15a36 122,125
+src/pages/WinterPage.tsx
+  s_e96c470d666108::t_f8f4c8d7f15a36 31
+src/components/Winter/WinterStage3Controls.tsx
+  s_e96c470d666108::t_31c2c089aebf13 129
+  s_e96c470d666108::t_f8f4c8d7f15a36 47-50
+src/tailwind.generated.css
+  s_e96c470d666108::t_ac1c54dea4c28d 360-362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b266d9699921dd927f19052eb7f3978f675b5a4d",
+  "prompts": {},
+  "sessions": {
+    "s_e96c470d666108": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a294e7-0fbe-70d1-9670-bb6e5176ee70",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
