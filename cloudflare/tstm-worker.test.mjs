@@ -339,6 +339,27 @@ test('scheduled handler runs the Better Stack status sync on the TSTM cron', asy
   assert.equal(calls[0].init.headers.Authorization, 'Bearer token-test');
 });
 
+test('scheduled handler ignores a missing cron without reading R2', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+    }),
+    put: async () => {},
+  };
+  const originalFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = async () => {
+    fetches += 1;
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({}, tstmSyncEnv(bucket));
+  } finally { globalThis.fetch = originalFetch; }
+  assert.deepEqual(bucket.reads, []);
+  assert.equal(fetches, 0);
+});
+
 test('scheduled handler skips before reading R2 when Better Stack config is missing', async () => {
   const bucket = {
     ...bucketWith({ 'tstm/v1/day1/full.json': stored() }),

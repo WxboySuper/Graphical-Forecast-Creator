@@ -2010,8 +2010,9 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    calls.push(`${init?.method ?? 'GET'} ${input}`);
-    if (String(input).includes('/status-updates')) return new Response('{}', { status: 201 });
+    const url = new URL(String(input));
+    calls.push({ method: init?.method ?? 'GET', host: url.hostname, path: url.pathname });
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
     return Response.json({ data: [] });
   };
   try {
@@ -2019,8 +2020,14 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   } finally { globalThis.fetch = originalFetch; }
   assert.equal(dbTouched, false);
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
-  assert.ok(calls.some((call) => call.includes('https://incidents.betterstack.com/api/v8/incidents')), 'TSTM sync must list Better Stack incidents');
-  assert.ok(calls.some((call) => call.includes('/status-updates')), 'TSTM sync must reconcile the tracked monitor outage report');
+  assert.ok(
+    calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
+    'TSTM sync must list Better Stack incidents',
+  );
+  assert.ok(
+    calls.some((call) => call.method === 'POST' && call.path.endsWith('/status-updates')),
+    'TSTM sync must reconcile the tracked monitor outage report',
+  );
 });
 
 test('TSTM status sync failures reach Sentry with the scheduled source tag', async () => {
