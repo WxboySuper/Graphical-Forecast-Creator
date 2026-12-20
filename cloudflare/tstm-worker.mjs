@@ -235,7 +235,7 @@ const cachedRoute = async (request, env, ctx, now) => {
 };
 
 export default {
-  async scheduled(_controller, env, _ctx) {
+  async scheduled(_controller, env) {
     const bucket = env?.TSTM_BUCKET;
     if (!bucket || typeof bucket.get !== 'function') {
       console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
