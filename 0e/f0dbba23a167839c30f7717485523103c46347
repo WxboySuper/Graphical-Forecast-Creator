@@ -1,0 +1,33 @@
+cloudflare/migration-rehearsal/README.md
+  s_12f9c1f5d36da8::t_39d526e6074950 17,54-58,88,98-100,108-110,121-134
+docs/agents/testing.md
+  s_12f9c1f5d36da8::t_69b2e3c93d6bc9 45-53
+docs/research/beta-clerk-auth-migration.md
+  s_12f9c1f5d36da8::t_9861615d27b805 79
+package.json
+  s_959190278f839e::t_4efed28ec95d9c 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ef0dbba23a167839c30f7717485523103c46347",
+  "prompts": {},
+  "sessions": {
+    "s_12f9c1f5d36da8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c59c54ab-02d1-4ca0-b6d5-6d5e0214b697",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_959190278f839e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8a3e04f7ffeR55yHC3LfCvguX",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
