@@ -5,7 +5,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useNavigate, useSearchParams } from 'react-router';
 import { getWinterLayout, WinterPage } from './WinterPage';
-import { trackEvent } from '../lib/telemetry/events';
 
 jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
   WinterSidebarWorkspace: () => <div>Winter workspace mock</div>,
@@ -14,7 +13,6 @@ jest.mock('../components/Winter/bottom/WinterBottomWorkspace', () => ({
   WinterBottomWorkspace: () => <div>Winter bottom workspace mock</div>,
 }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
-jest.mock('../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 
 const NavigateToDefault = () => {
   const navigate = useNavigate();
@@ -67,8 +65,6 @@ describe('WinterPage', () => {
     await waitFor(() => expect(screen.getByTestId('winter-query')).toHaveTextContent('bottom'));
     expect(window.localStorage.getItem('gfc-winter-layout')).toBe('bottom');
     expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'bottom');
-    expect(trackEvent).toHaveBeenCalledWith('winter_layout_used', 'bottom');
-    expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
   it('reacts when router navigation removes the layout query parameter', async () => {

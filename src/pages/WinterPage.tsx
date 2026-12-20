@@ -11,7 +11,6 @@ import { WinterSidebarWorkspace } from '../components/Winter/sidebar/WinterSideb
 import { WinterBottomWorkspace } from '../components/Winter/bottom/WinterBottomWorkspace';
 import { WinterStage3Controls } from '../components/Winter/WinterStage3Controls';
 import { readWinterLayoutPreference, writeWinterLayoutPreference } from '../components/Winter/winterLayoutPreference';
-import { trackEvent } from '../lib/telemetry/events';
 
 export type WinterLayout = 'sidebar' | 'bottom';
 
@@ -29,7 +28,7 @@ export const WinterPage: FC = () => {
   const layout = getWinterLayout(explicitLayout, readWinterLayoutPreference());
   const setLayout = (next: WinterLayout) => {
     writeWinterLayoutPreference(next);
-    if (next !== layout) trackEvent('winter_layout_used', next);
+    if (next !== layout) window.dispatchEvent(new Event('winter-layout-switch'));
     setSearchParams((current) => {
       const updated = new URLSearchParams(current);
       updated.set('winterLayout', next);

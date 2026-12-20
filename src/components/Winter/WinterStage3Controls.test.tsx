@@ -52,9 +52,9 @@ describe('WinterStage3Controls', () => {
 
   it('keeps the switch clear of the bottom layout header actions', () => {
     const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
-    const controls = screen.getByRole('group', { name: 'Winter layout' }).parentElement;
+    const controls = screen.getByTestId('winter-layout-controls');
     expect(controls).toHaveClass('top-[4.25rem]');
     rerender(<WinterStage3Controls layout="bottom" onLayoutChange={jest.fn()} user={null} />);
-    expect(controls).toHaveClass('bottom-[40vh]');
+    expect(controls).toHaveClass('bottom-[55vh]');
   });
 });

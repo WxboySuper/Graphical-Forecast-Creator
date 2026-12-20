@@ -44,8 +44,10 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
   const dismissedInMemory = useRef(false);
 
   useEffect(() => {
-    if (!user) return;
-    if (!isFeedbackEnabled()) return;
+    if (!user || !isFeedbackEnabled()) {
+      setShowPrompt(false);
+      return;
+    }
     if (hasSeenPrompt()) return;
     if (dismissedInMemory.current) return;
     setShowPrompt(true);
@@ -124,7 +126,7 @@ export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterSta
   const feedback = useWinterLayoutFeedback(user);
 
   return (
-    <div className="fixed right-3 top-[4.25rem] z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2">
+    <div data-testid="winter-layout-controls" className={`fixed right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 ${layout === 'bottom' ? 'bottom-[55vh]' : 'top-[4.25rem]'}`}>
       <WinterLayoutSwitch layout={layout} onLayoutChange={onLayoutChange} />
       {feedback.showPrompt ? (
         <WinterLayoutFeedbackPrompt sending={feedback.sending} error={feedback.error} onDismiss={feedback.dismiss} onPreference={(preferred) => { void feedback.sendPreference(preferred); }} />
