@@ -820,6 +820,9 @@ function buildStripeEntitlement({ ownerId, prior, subscription, object, event })
     premiumActive: betaOverrideActive || active, effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
     cancelAtPeriodEnd: hasCancelAtPeriodEnd(subscription), currentPeriodEnd: stripePeriodEnd(subscription),
     planInterval: stripePlanInterval(subscription, prior.planInterval),
+    // The webhook already carries authoritative Stripe state, so a migrated
+    // pending marker must not trigger a redundant lookup on the next sign-in.
+    pendingStripeSync: false, stripeSyncAttemptAt: undefined,
     lastStripeEventId: event.id, lastStripeEventType: event.type, lastStripeEventCreated: Number(event.created) || 0,
     updatedAt: new Date().toISOString(),
   };

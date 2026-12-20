@@ -123,6 +123,15 @@ describe('WinterBottomWorkspace', () => {
     const styles = readFileSync(join(__dirname, 'WinterBottomWorkspace.css'), 'utf8').replace(/\r\n/g, '\n');
     expect(styles).toContain('@media (max-height: 480px)');
     expect(styles).toContain('.winter-bottom__map {\n    min-height: 72px;');
-    expect(styles).toContain('.winter-bottom__dock {\n    min-height: 108px;');
+    expect(styles).toContain('.winter-bottom__dock {\n    max-height: 50vh;');
+  });
+
+  it('sizes the dock to its content so the map keeps the space', () => {
+    const styles = readFileSync(join(__dirname, 'WinterBottomWorkspace.css'), 'utf8').replace(/\r\n/g, '\n');
+    const dockRules = styles.match(/\.winter-bottom__dock \{[^}]*\}/g) ?? [];
+    expect(dockRules.length).toBeGreaterThan(0);
+    dockRules.forEach((rule) => {
+      expect(rule).not.toMatch(/flex-basis|min-height|flex: 0 0 \d/);
+    });
   });
 });
