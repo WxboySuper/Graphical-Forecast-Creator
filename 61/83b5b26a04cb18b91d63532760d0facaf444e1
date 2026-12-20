@@ -1,0 +1,23 @@
+cloudflare/tstm-worker.test.mjs
+  s_06f71fb2ffd2d2::t_8229100a4e5dec 4,263,296-370
+cloudflare/tstm-status.test.mjs
+  s_06f71fb2ffd2d2::t_3408104d3e62d1 687,690,701-704,707,725,727-860
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_06f71fb2ffd2d2::t_7add1f622081d3 2001-2037
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6183b5b26a04cb18b91d63532760d0facaf444e1",
+  "prompts": {},
+  "sessions": {
+    "s_06f71fb2ffd2d2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ad5083effeaPlNqyGUeBVxSI",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
