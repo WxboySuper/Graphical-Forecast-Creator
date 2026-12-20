@@ -9,19 +9,36 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { WinterSidebarWorkspace } from '../components/Winter/sidebar/WinterSidebarWorkspace';
 import { WinterBottomWorkspace } from '../components/Winter/bottom/WinterBottomWorkspace';
+import { WinterStage3Controls } from '../components/Winter/WinterStage3Controls';
+import { readWinterLayoutPreference, writeWinterLayoutPreference } from '../components/Winter/winterLayoutPreference';
+import { trackEvent } from '../lib/telemetry/events';
 
 export type WinterLayout = 'sidebar' | 'bottom';
 
-/** The one layout rule: only `?winterLayout=bottom` selects the bottom layout. */
-export const getWinterLayout = (value: string | null): WinterLayout => (value === 'bottom' ? 'bottom' : 'sidebar');
+/** URL choice wins; an absent choice uses this device's preference, then sidebar. */
+export const getWinterLayout = (value: string | null, stored: WinterLayout | null = null): WinterLayout => {
+  if (value === 'bottom' || value === 'sidebar') return value;
+  return value === null ? stored ?? 'sidebar' : 'sidebar';
+};
 
 /** Renders the Winter sidebar layout inside the full-height page frame. */
 export const WinterPage: FC = () => {
   const { user, status } = useAuth();
-  const [searchParams] = useSearchParams();
-  const layout = getWinterLayout(searchParams.get('winterLayout'));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const explicitLayout = searchParams.get('winterLayout');
+  const layout = getWinterLayout(explicitLayout, readWinterLayoutPreference());
+  const setLayout = (next: WinterLayout) => {
+    writeWinterLayoutPreference(next);
+    if (next !== layout) trackEvent('winter_layout_used', next);
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current);
+      updated.set('winterLayout', next);
+      return updated;
+    });
+  };
   return (
     <div className="winter-page" data-testid="winter-page" data-winter-layout={layout}>
+      <WinterStage3Controls layout={layout} onLayoutChange={setLayout} user={user} />
       {layout === 'bottom' ? (
         <WinterBottomWorkspace userId={user?.uid ?? null} authReady={status !== 'loading'} />
       ) : (
