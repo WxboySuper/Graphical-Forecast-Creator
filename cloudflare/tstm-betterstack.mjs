@@ -37,9 +37,13 @@ export const betterStackFetch = (fetchImpl, url, init = {}) => {
  * @param {unknown} body
  */
 export const isAlreadyResolvedOrClosed = (status, body) => {
-  if (status === 404) return true;
-  if (status !== 409) return false;
   const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
+  if (status === 404) {
+    if (/invalid|unauthorized|forbidden|permission|bearer|token|route|method/.test(text)) return false;
+    if (!text || text === '""' || text === '{}' || text === 'null' || text === '[]') return true;
+    return /not\s*found|unknown|does\s*not\s*exist|resolved|closed|no\s*longer/.test(text);
+  }
+  if (status !== 409) return false;
   return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+(resolved|closed)|report\s+is\s+(resolved|closed)/.test(text);
 };
 
