@@ -178,6 +178,18 @@ test('listOpenMonitorIncidents rejects an all-unlinked page after a linked page'
   );
 });
 
+test('listOpenMonitorIncidents ignores a tracked internal incident without monitor linkage', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'internal-late', attributes: { cause: 'late guidance' } }],
+  }), { status: 200 });
+  const incidents = await listOpenMonitorIncidents({
+    token: 't',
+    monitorId: 'mon-7',
+    ignoreIncidentIds: ['internal-late'],
+  }, fetchImpl);
+  assert.deepEqual(incidents, []);
+});
+
 test('listOpenMonitorIncidents skips unlinked rows on a mixed page when filtering by monitor', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [

@@ -440,6 +440,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
     openMonitorIncidents = await listOpenMonitorIncidents({
       token: api.token,
       monitorId: api.monitorId,
+      ignoreIncidentIds: state.lateInternalIncidentId ? [state.lateInternalIncidentId] : [],
     }, fetchImpl);
   } catch (error) {
     console.error('[tstm-status] failed to list open monitor incidents', error);

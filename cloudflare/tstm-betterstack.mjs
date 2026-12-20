@@ -197,12 +197,14 @@ const incidentListHasNextPage = (body, rows) => {
  * @param {object} options
  * @param {string} options.token
  * @param {string} [options.monitorId]
+ * @param {string[]} [options.ignoreIncidentIds] Open internal incidents without monitor linkage.
  * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
  */
 export const listOpenMonitorIncidents = async ({
-  token, monitorId,
+  token, monitorId, ignoreIncidentIds = [],
 }, fetchImpl = fetch) => {
   const monitorFilter = monitorId ? String(monitorId) : '';
+  const skipIncidentIds = new Set(ignoreIncidentIds.map((id) => String(id)).filter(Boolean));
   const incidents = [];
   const seenIds = new Set();
   const seenRowIds = new Set();
@@ -248,7 +250,16 @@ export const listOpenMonitorIncidents = async ({
       });
     }
     if (monitorFilter && !pageHasMonitorLinkage) {
-      throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
+      const onlyIgnoredUnlinked = rows.length > 0 && rows.every((row) => {
+        const relationshipId = row?.relationships?.monitor?.data?.id;
+        if (relationshipId) return false;
+        const rowId = row?.id;
+        if (rowId === undefined || rowId === null) return false;
+        return skipIncidentIds.has(String(rowId));
+      });
+      if (!onlyIgnoredUnlinked) {
+        throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
+      }
     }
     const hasNext = incidentListHasNextPage(body, rows);
     if (!hasNext || !pageHasNewRows) break;
