@@ -74,6 +74,16 @@ test('listOpenMonitorIncidents returns empty when rows link to other monitors', 
   assert.deepEqual(incidents, []);
 });
 
+test('listOpenMonitorIncidents rejects rows that lack an id', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ attributes: { cause: '503' } }],
+  }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /rows had no id/,
+  );
+});
+
 test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [{ id: 'orphan', attributes: { cause: '503' } }],

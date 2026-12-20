@@ -118,6 +118,20 @@ const persistStateOrRollback = async (persist, rollback) => {
 };
 
 /**
+ * @param {(object) => Promise<void>} persist
+ * @param {() => void} applyLocal
+ * @param {() => void} clearLocal
+ * @param {() => Promise<void>} rollbackRemote
+ */
+const trackRemoteStateAfterCreate = async (persist, applyLocal, clearLocal, rollbackRemote) => {
+  applyLocal();
+  await persistStateOrRollback(persist, async () => {
+    clearLocal();
+    await rollbackRemote();
+  });
+};
+
+/**
  * @param {object} env
  * @returns {object|null}
  */
@@ -191,22 +205,25 @@ export const runLateDataSync = async ({
       message: LATE_DEGRADED_MESSAGE,
       resourceStatus: 'degraded',
     }, api.fetchImpl);
-    state.lateDegradedReportId = reportId;
-    await persistStateOrRollback(persist, async () => {
-      state.lateDegradedReportId = null;
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId,
-          message: LATE_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (rollbackError) {
-        if (!isTerminalBetterStackStateError(rollbackError)) throw rollbackError;
-      }
-    });
+    await trackRemoteStateAfterCreate(
+      persist,
+      () => { state.lateDegradedReportId = reportId; },
+      () => { state.lateDegradedReportId = null; },
+      async () => {
+        try {
+          await createStatusUpdate({
+            token: api.token,
+            statusPageId: api.statusPageId,
+            resourceId: api.resourceId,
+            reportId,
+            message: LATE_RECOVERY_MESSAGE,
+            resourceStatus: 'resolved',
+          }, api.fetchImpl);
+        } catch (rollbackError) {
+          if (!isTerminalBetterStackStateError(rollbackError)) throw rollbackError;
+        }
+      },
+    );
   }
 
   if (isLate && !state.lateInternalIncidentId) {
@@ -216,19 +233,22 @@ export const runLateDataSync = async ({
       summary: INTERNAL_LATE_SUMMARY,
       description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
     }, api.fetchImpl);
-    state.lateInternalIncidentId = incidentId;
-    await persistStateOrRollback(persist, async () => {
-      state.lateInternalIncidentId = null;
-      try {
-        await resolveInternalIncident({
-          token: api.token,
-          incidentId,
-          resolvedBy: api.requesterEmail,
-        }, api.fetchImpl);
-      } catch (resolveError) {
-        if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
-      }
-    });
+    await trackRemoteStateAfterCreate(
+      persist,
+      () => { state.lateInternalIncidentId = incidentId; },
+      () => { state.lateInternalIncidentId = null; },
+      async () => {
+        try {
+          await resolveInternalIncident({
+            token: api.token,
+            incidentId,
+            resolvedBy: api.requesterEmail,
+          }, api.fetchImpl);
+        } catch (resolveError) {
+          if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
+        }
+      },
+    );
   }
 
   if (state.lateDegradedReportId && !lateOnly && !monitorOutageLive) {
@@ -291,24 +311,31 @@ export const runMonitorOutageSync = async ({
       resourceStatus: 'downtime',
     }, api.fetchImpl);
     const trackedIncidentId = activeMonitor.id;
-    state.monitorOutageReportId = reportId;
-    state.trackedMonitorIncidentId = trackedIncidentId;
-    await persistStateOrRollback(persist, async () => {
-      state.monitorOutageReportId = null;
-      state.trackedMonitorIncidentId = null;
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId,
-          message: MONITOR_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (resolveError) {
-        if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
-      }
-    });
+    await trackRemoteStateAfterCreate(
+      persist,
+      () => {
+        state.monitorOutageReportId = reportId;
+        state.trackedMonitorIncidentId = trackedIncidentId;
+      },
+      () => {
+        state.monitorOutageReportId = null;
+        state.trackedMonitorIncidentId = null;
+      },
+      async () => {
+        try {
+          await createStatusUpdate({
+            token: api.token,
+            statusPageId: api.statusPageId,
+            resourceId: api.resourceId,
+            reportId,
+            message: MONITOR_RECOVERY_MESSAGE,
+            resourceStatus: 'resolved',
+          }, api.fetchImpl);
+        } catch (resolveError) {
+          if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
+        }
+      },
+    );
   }
 
   if (!activeMonitor && state.monitorOutageReportId) {

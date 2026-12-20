@@ -226,6 +226,7 @@ export const listOpenMonitorIncidents = async ({
   const seenIds = new Set();
   let rowsWithId = 0;
   let rowsMissingLinkage = 0;
+  let totalRowsSeen = 0;
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
@@ -236,6 +237,7 @@ export const listOpenMonitorIncidents = async ({
     const body = await parseJson(response);
     if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body);
     const rows = Array.isArray(body?.data) ? body.data : [];
+    totalRowsSeen += rows.length;
     if (rows.length === 0) break;
     for (const row of rows) {
       const id = row?.id;
@@ -267,6 +269,9 @@ export const listOpenMonitorIncidents = async ({
         pages: INCIDENTS_MAX_PAGES,
       });
     }
+  }
+  if (monitorFilter && rowsWithId === 0 && totalRowsSeen > 0) {
+    throw apiError('Better Stack incident list rows had no id', 200, { invalidRows: true });
   }
   if (monitorFilter && rowsWithId > 0 && rowsMissingLinkage === rowsWithId) {
     throw apiError('Better Stack incident list had no monitor-linked rows', 200, { unlinked: true });

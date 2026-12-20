@@ -111,6 +111,23 @@ test('late plus an availability failure still returns 503', async () => {
   }
 });
 
+test('omitted stale on an available entry is not treated as an outage', () => {
+  const at = Date.parse('2026-06-15T12:00:00Z');
+  const result = classifyTstmHealth([
+    [1, { available: true, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+  ], at);
+  assert.deepEqual(result.outageFailures, []);
+});
+
+test('invalid run timestamps are availability failures, not late guidance', () => {
+  const at = Date.parse('2026-06-15T12:00:00Z');
+  const result = classifyTstmHealth([
+    [1, { available: true, stale: false, run: 'not-a-date', ingestedAt: '2026-06-15T14:00:00Z' }],
+  ], at);
+  assert.deepEqual(result.outageFailures, ['tstm.day1.invalid_run']);
+  assert.deepEqual(result.lateFailures, []);
+});
+
 test('classifyTstmHealth separates outage and late failures', () => {
   const entries = [
     [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],

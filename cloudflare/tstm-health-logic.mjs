@@ -11,13 +11,31 @@ import { isDay1RunLate, isDay2IngestionLate } from './tstm-freshness.mjs';
 const entryReason = (entry) => (entry.reason ? entry.reason : 'unavailable');
 
 /**
+ * @param {unknown} value
+ * @returns {number}
+ */
+const parseIsoTimestampMs = (value) => {
+  if (typeof value !== 'string' || !value.trim()) return Number.NaN;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : Number.NaN;
+};
+
+/**
  * @param {number} day
  * @param {object} entry
  * @returns {string|null}
  */
 export const availabilityFailure = (day, entry) => {
   if (!entry.available) return `tstm.day${day}.${entryReason(entry)}`;
-  if (entry.stale !== false) return `tstm.day${day}.${entryReason(entry)}`;
+  if (entry.stale !== false) return null;
+  if (day === 1) {
+    const runMs = parseIsoTimestampMs(entry.run);
+    if (!Number.isFinite(runMs)) return `tstm.day${day}.invalid_run`;
+  }
+  if (day === 2) {
+    const ingestedMs = parseIsoTimestampMs(entry.ingestedAt);
+    if (!Number.isFinite(ingestedMs)) return `tstm.day${day}.invalid_ingested_at`;
+  }
   return null;
 };
 
@@ -30,14 +48,16 @@ export const availabilityFailure = (day, entry) => {
 export const ingestionLateFailure = (day, entry, now) => {
   if (!entry.available || entry.stale !== false) return null;
   if (day === 1) {
-    const runMs = Date.parse(entry.run);
+    const runMs = parseIsoTimestampMs(entry.run);
+    if (!Number.isFinite(runMs)) return null;
     if (!isDay1RunLate(runMs, now)) return null;
-    return `tstm.day1.ingestion_stale`;
+    return 'tstm.day1.ingestion_stale';
   }
   if (day === 2) {
-    const ingestedAt = Date.parse(entry.ingestedAt);
-    if (!isDay2IngestionLate(ingestedAt, now)) return null;
-    return `tstm.day2.ingestion_stale`;
+    const ingestedAtMs = parseIsoTimestampMs(entry.ingestedAt);
+    if (!Number.isFinite(ingestedAtMs)) return null;
+    if (!isDay2IngestionLate(ingestedAtMs, now)) return null;
+    return 'tstm.day2.ingestion_stale';
   }
   return null;
 };

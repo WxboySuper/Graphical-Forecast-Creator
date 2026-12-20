@@ -1950,6 +1950,24 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
   assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
 });
 
+test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment', async () => {
+  let bucketReads = 0;
+  const env = {
+    ...createEnv({ prepare: () => ({ run: async () => {} }) }),
+    TSTM_BUCKET: {
+      get: async () => {
+        bucketReads += 1;
+        return null;
+      },
+      put: async () => {},
+    },
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  assert.equal(bucketReads, 0);
+});
+
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
   let dbTouched = false;
   const db = {
@@ -1961,6 +1979,7 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   let bucketReads = 0;
   const env = {
     ...createEnv(db),
+    TSTM_GENERATION_ENABLED: 'true',
     TSTM_BUCKET: {
       get: async () => {
         bucketReads += 1;
