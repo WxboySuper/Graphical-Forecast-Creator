@@ -90,8 +90,9 @@ export function expectedEntitlement(person, snapshot) {
   if (!base.pendingStripeSync || !person.stripeIntent) return base;
   if (person.stripeIntent.status === 'missing') {
     // The refresh writes a stripeSyncAttemptAt marker, fails against Stripe,
-    // and leaves the pending snapshot entitlement in place.
-    return { ...base, stripeSyncAttemptAt: '<any ISO timestamp>' };
+    // and leaves the pending snapshot entitlement in place. The timestamp is
+    // volatile and excluded from hashing by withoutVolatileKeys.
+    return base;
   }
   return expectedRefreshedEntitlement(entitlement, person);
 }
@@ -167,28 +168,38 @@ export function expectedChecksums(person, snapshot) {
 }
 
 export function actualChecksums(rows, clerkId) {
-  const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
+  const parseErrors = [];
+  const parse = (text, label) => {
+    try { return JSON.parse(text); } catch {
+      parseErrors.push(label);
+      return { __parseError: String(text) };
+    }
+  };
   const settingsRow = rows.settings.get(clerkId);
   const metricsRow = rows.metrics.get(clerkId);
   const entitlementRow = rows.entitlements.get(clerkId);
   const cycles = [...rows.cloudCycles.values()].filter((row) => row.user_id === clerkId);
   const workflow = [...rows.workflowAwareness.values()].filter((row) => row.user_id === clerkId);
   const products = [...rows.customProducts.values()].filter((row) => row.user_id === clerkId);
-  const entitlement = entitlementRow ? withoutVolatileKeys(parse(entitlementRow.data_json)) : null;
+  const entitlement = entitlementRow ? withoutVolatileKeys(parse(entitlementRow.data_json, 'user_entitlements.data_json')) : null;
   return {
-    settingsHash: settingsRow ? sha256(canonicalJson(parse(settingsRow.data_json))) : null,
-    metricsHash: metricsRow ? sha256(canonicalJson(parse(metricsRow.data_json))) : null,
+    settingsHash: settingsRow ? sha256(canonicalJson(parse(settingsRow.data_json, 'user_settings.data_json'))) : null,
+    metricsHash: metricsRow ? sha256(canonicalJson(parse(metricsRow.data_json, 'user_metrics.data_json'))) : null,
     entitlementHash: entitlement ? sha256(canonicalJson(entitlement)) : null,
     entitlement,
     cyclesHash: checksumFor(cycles.map((row) => [
-      row.id, row.label, row.cycle_date, canonicalJson(parse(row.metadata_json)), row.payload_json,
+      row.id, row.label, row.cycle_date,
+      canonicalJson(parse(row.metadata_json, `cloud_cycles(${row.id}).metadata_json`)), row.payload_json,
     ])),
-    workflowHash: checksumFor(workflow.map((row) => [row.cycle_id, canonicalJson(parse(row.data_json))])),
+    workflowHash: checksumFor(workflow.map((row) => [
+      row.cycle_id, canonicalJson(parse(row.data_json, `workflow_awareness(${row.cycle_id}).data_json`)),
+    ])),
     productsHash: checksumFor(products.map((row) => {
-      const data = parse(row.data_json);
+      const data = parse(row.data_json, `custom_products(${row.product_id}).data_json`);
       return [row.product_id, canonicalJson(data)];
     })),
     counts: { cycles: cycles.length, workflow: workflow.length, products: products.length },
+    parseErrors,
   };
 }
 

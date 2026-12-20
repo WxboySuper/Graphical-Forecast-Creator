@@ -53,8 +53,12 @@ function paddedPayload(rng, minBytes, maxBytes) {
 
 /** A valid JSON payload string of exactly byteTarget UTF-8 bytes (ASCII fill). */
 export function exactPayload(byteTarget) {
+  if (!Number.isInteger(byteTarget) || byteTarget < 2) {
+    throw new Error('exactPayload requires an integer byte target of at least 2.');
+  }
   const prefix = '{"d":"';
   const suffix = '"}';
+  if (byteTarget < prefix.length + suffix.length) return `[${' '.repeat(byteTarget - 2)}]`;
   return `${prefix}${'x'.repeat(byteTarget - prefix.length - suffix.length)}${suffix}`;
 }
 

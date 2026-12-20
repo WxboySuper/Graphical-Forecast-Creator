@@ -9,6 +9,7 @@ import { guardAssetResponse } from './asset-guard.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
+export const STRIPE_PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
 const MAX_CLOUD_CYCLES = 100;
 const MAX_CUSTOM_PRODUCTS = 16;
 const MAX_USER_RECORDS = 200;
@@ -779,7 +780,7 @@ const stripeInProgressResponse = () => json({ received: false, error: 'Webhook d
 async function recoverStripeEventClaim(db, eventId, prior) {
   if (prior?.status === 'completed') return json({ received: true, duplicate: true });
   const age = Date.now() - Date.parse(prior?.processed_at || '');
-  if (prior?.status !== 'processing' || age <= 10 * 60 * 1000) return stripeInProgressResponse();
+  if (prior?.status !== 'processing' || age <= STRIPE_PROCESSING_CLAIM_WINDOW_MS) return stripeInProgressResponse();
   const refreshed = await db.prepare(`UPDATE stripe_events SET processed_at = ? WHERE event_id = ? AND status = ? AND processed_at = ?`)
     .bind(new Date().toISOString(), eventId, 'processing', prior.processed_at).run();
   return refreshed.meta.changes ? null : stripeInProgressResponse();

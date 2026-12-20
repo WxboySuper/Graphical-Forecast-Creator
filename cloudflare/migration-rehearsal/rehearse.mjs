@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
-import worker, { __test } from '../beta-clerk-d1-worker.mjs';
+import worker, { __test, STRIPE_PROCESSING_CLAIM_WINDOW_MS } from '../beta-clerk-d1-worker.mjs';
 import {
   buildSnapshotManifest, generateSyntheticPeople, simulateExporterExport, emailHash, normalizeEmail,
 } from './synthetic-users.mjs';
@@ -15,9 +15,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'https://beta.gfcweather.com';
 const STRIPE_WEBHOOK_SECRET = 'whsec_rehearsal_test_secret';
 const STRIPE_SECRET_KEY = 'sk_test_rehearsal';
-const PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
-/** Must stay beyond the Worker's 10-minute processing-claim window. */
-export const STALE_PROCESSING_CLAIM_AGE_MS = PROCESSING_CLAIM_WINDOW_MS + 60 * 1000;
+/** Must stay beyond the Worker's processing-claim window. */
+export const STALE_PROCESSING_CLAIM_AGE_MS = STRIPE_PROCESSING_CLAIM_WINDOW_MS + 60 * 1000;
 const TRIGGER_START = /^\s*create\s+(?:temp\s+|temporary\s+)?trigger\b/i;
 
 function skipLineComment(sql, dashIndex) {
@@ -374,6 +373,7 @@ export function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement =
 
   const expected = expectedChecksums(person, snapshot);
   const actual = actualChecksums(rows, clerkId);
+  for (const label of actual.parseErrors) mismatches.push(`stored JSON is corrupt in ${label}`);
   for (const key of ['settingsHash', 'metricsHash', 'cyclesHash', 'workflowHash', 'productsHash']) {
     if (expected[key] !== actual[key]) mismatches.push(`${key} mismatch (expected ${expected[key]}, got ${actual[key]})`);
   }
@@ -439,6 +439,11 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   const byCohort = (cohort) => {
     const person = people.find((entry) => entry.cohort === cohort);
     if (!person) throw new Error(`Missing synthetic cohort: ${cohort}`);
+    return person;
+  };
+  const nthOfCohort = (cohort, index) => {
+    const person = people.filter((entry) => entry.cohort === cohort)[index];
+    if (!person) throw new Error(`Missing synthetic cohort member: ${cohort}[${index}]`);
     return person;
   };
 
@@ -534,7 +539,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   response = await postStripeEvent(env, unknownLegacy);
   record('unknown legacy uid is refused with 503 so Stripe retries', response.status === 503, `status ${response.status}`);
 
-  const deletedPerson = people.find((person) => person.cohort === 'deleted-after-migration');
+  const deletedPerson = byCohort('deleted-after-migration');
   const deletedEvent = {
     id: 'evt_after_account_deleted',
     type: 'customer.subscription.updated',
@@ -546,7 +551,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   record('event for a deleted Clerk account is acknowledged as ignored', response.status === 200 && deletedBody?.ignored === 'deleted-account', `status ${response.status}, body ${JSON.stringify(deletedBody)}`);
 
   // Out of order delivery against a migrated premium user.
-  const oooPerson = people.find((person) => person.cohort === 'premium-pending-active');
+  const oooPerson = nthOfCohort('premium-pending-active', 0);
   const deletedNewer = {
     id: 'evt_ooo_deleted_newer',
     type: 'customer.subscription.deleted',
@@ -576,7 +581,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   record('equal-timestamp active event loses the tie-break to subscription.deleted', response.status === 200 && entitlement?.premiumActive === false && entitlement?.lastStripeEventId === deletedNewer.id, `status ${response.status}, premiumActive ${entitlement?.premiumActive}, last event ${entitlement?.lastStripeEventId}`);
 
   // In-order downgrade to past_due.
-  const downgradePerson = people.filter((person) => person.cohort === 'premium-pending-active')[1];
+  const downgradePerson = nthOfCohort('premium-pending-active', 1);
   const pastDue = {
     id: 'evt_downgrade_past_due',
     type: 'customer.subscription.updated',
@@ -600,7 +605,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   record('correctly signed but stale event (over 300 seconds old) is rejected', response.status === 400, `status ${response.status}; a genuinely delayed Stripe redelivery is re-signed by Stripe, but a replayed capture is not`);
 
   // Checkout event for a live account whose Stripe API read fails.
-  const liveCheckoutPerson = people.find((person) => person.cohort === 'standard-free');
+  const liveCheckoutPerson = byCohort('standard-free');
   const ghostCheckout = {
     id: 'evt_checkout_stripe_read_fails',
     type: 'checkout.session.completed',
@@ -744,11 +749,13 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     await Promise.all(workers);
     for (const person of deferred) await callBootstrap(env, person, privateKey);
 
-    // The migration contract is that a failed attempt can retry on the next
-    // sign-in. Concurrent sign-ins against the local D1 facade can fail a
-    // batch, so retry 5xx responses sequentially and record the attempts.
-    // A person who still fails after retries keeps the mismatch.
+    // Concurrent sign-ins can expose contention on the local Miniflare D1
+    // facade. Preserve the original failure, make a sequential retry only for
+    // diagnosis, and fail the run through retriedPeople if any retry happens,
+    // so a real 5xx regression cannot hide behind a successful second attempt.
     for (const person of people.filter((entry) => selected.has(entry) && entry.signIn && entry.httpStatus >= 500)) {
+      person.initialHttpStatus = person.httpStatus;
+      person.initialHttpError = person.httpBody?.error ?? null;
       person.bootstrapAttempts = (person.bootstrapAttempts ?? 1) + 1;
       await callBootstrap(env, person, privateKey);
       if (person.httpStatus >= 500) {
@@ -780,6 +787,8 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
         index: person.index, cohort: person.cohort, outcome: result.outcome, mismatches: result.mismatches,
         httpStatus: person.httpStatus ?? null,
         httpError: person.httpBody?.error ?? null,
+        initialHttpStatus: person.initialHttpStatus ?? null,
+        initialHttpError: person.initialHttpError ?? null,
         bootstrapAttempts: person.bootstrapAttempts ?? (person.httpStatus ? 1 : 0),
       });
     }
@@ -832,7 +841,11 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
       if (dropped.length) droppedFields[person.cohort] = dropped;
     }
     const retriedPeople = personResults.filter((result) => result.bootstrapAttempts > 1)
-      .map((result) => ({ index: result.index, cohort: result.cohort, attempts: result.bootstrapAttempts }));
+      .map((result) => ({
+        index: result.index, cohort: result.cohort, attempts: result.bootstrapAttempts,
+        initialHttpStatus: result.initialHttpStatus ?? null,
+        initialHttpError: result.initialHttpError ?? null,
+      }));
 
     const report = {
       seed,

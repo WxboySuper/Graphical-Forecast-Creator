@@ -7,8 +7,9 @@ import {
   verifyPerson, splitSqlStatements, parseArgs, STALE_PROCESSING_CLAIM_AGE_MS,
 } from './rehearse.mjs';
 import {
-  buildSnapshotManifest, generateSyntheticPeople, simulateExporterExport, emailHash,
+  buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash,
 } from './synthetic-users.mjs';
+import { actualChecksums } from './expected-state.mjs';
 
 const ORIGIN = 'https://beta.gfcweather.com';
 
@@ -173,6 +174,28 @@ test('CLI argument parsing validates integer seed and limit values', () => {
   assert.throws(() => parseArgs(['--limit', 'abc']), /--limit/);
   assert.throws(() => parseArgs(['--limit', '-1']), /--limit/);
   assert.throws(() => parseArgs(['--out']), /--out/);
+});
+
+test('exactPayload validates targets and keeps exact lengths for small targets', () => {
+  assert.equal(exactPayload(2), '[]');
+  assert.equal(exactPayload(7).length, 7);
+  assert.doesNotThrow(() => JSON.parse(exactPayload(7)));
+  assert.equal(exactPayload(100).length, 100);
+  assert.throws(() => exactPayload(1), /at least 2/);
+  assert.throws(() => exactPayload(9.5), /at least 2/);
+});
+
+test('actualChecksums names corrupt stored JSON rows', () => {
+  const rows = {
+    settings: new Map([['user_corrupt', { data_json: '{' }]]),
+    metrics: new Map(),
+    entitlements: new Map(),
+    cloudCycles: new Map(),
+    workflowAwareness: new Map(),
+    customProducts: new Map(),
+  };
+  const actual = actualChecksums(rows, 'user_corrupt');
+  assert.deepEqual(actual.parseErrors, ['user_settings.data_json']);
 });
 
 let mf;
