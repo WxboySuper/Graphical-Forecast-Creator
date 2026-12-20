@@ -29,15 +29,26 @@ interface WinterStage3ControlsProps {
   user: AuthBackendUser | null;
 }
 
-/** Small fixed controls stay above the Winter canvas without taking map focus. */
-export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterStage3ControlsProps) => {
+interface WinterLayoutFeedbackState {
+  showPrompt: boolean;
+  sending: boolean;
+  error: string | null;
+  dismiss: () => void;
+  sendPreference: (preferred: WinterLayout) => Promise<void>;
+}
+
+const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeedbackState => {
   const [showPrompt, setShowPrompt] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dismissedInMemory = useRef(false);
 
   useEffect(() => {
-    if (user && isFeedbackEnabled() && !hasSeenPrompt() && !dismissedInMemory.current) setShowPrompt(true);
+    if (!user) return;
+    if (!isFeedbackEnabled()) return;
+    if (hasSeenPrompt()) return;
+    if (dismissedInMemory.current) return;
+    setShowPrompt(true);
   }, [user]);
 
   const dismiss = () => {
@@ -65,31 +76,58 @@ export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterSta
     }
   };
 
+  return { showPrompt, sending, error, dismiss, sendPreference };
+};
+
+interface WinterLayoutSwitchProps {
+  layout: WinterLayout;
+  onLayoutChange: (layout: WinterLayout) => void;
+}
+
+const WinterLayoutSwitch = ({ layout, onLayoutChange }: WinterLayoutSwitchProps) => (
+  <div role="group" aria-label="Winter layout" className="flex rounded-md border border-border bg-background/95 p-1 shadow-md backdrop-blur">
+    <Button type="button" size="sm" variant={layout === 'sidebar' ? 'default' : 'ghost'} aria-label="Use sidebar layout" aria-pressed={layout === 'sidebar'} onClick={() => onLayoutChange('sidebar')}>
+      Sidebar
+    </Button>
+    <Button type="button" size="sm" variant={layout === 'bottom' ? 'default' : 'ghost'} aria-label="Use bottom tabs layout" aria-pressed={layout === 'bottom'} onClick={() => onLayoutChange('bottom')}>
+      Bottom tabs
+    </Button>
+  </div>
+);
+
+interface WinterLayoutFeedbackPromptProps {
+  sending: boolean;
+  error: string | null;
+  onDismiss: () => void;
+  onPreference: (layout: WinterLayout) => void;
+}
+
+const WinterLayoutFeedbackPrompt = ({ sending, error, onDismiss, onPreference }: WinterLayoutFeedbackPromptProps) => (
+  <section aria-labelledby="winter-layout-feedback-title" className="w-[min(20rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-background p-3 text-foreground shadow-lg">
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <h2 id="winter-layout-feedback-title" className="text-sm font-semibold">Which Winter layout do you prefer?</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Your choice goes to the GFC team through the feedback service.</p>
+      </div>
+      <button type="button" aria-label="Dismiss layout feedback" className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2" onClick={onDismiss}>×</button>
+    </div>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" disabled={sending} onClick={() => onPreference('sidebar')}>Prefer sidebar</Button>
+      <Button size="sm" variant="outline" disabled={sending} onClick={() => onPreference('bottom')}>Prefer bottom tabs</Button>
+    </div>
+    {error ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
+  </section>
+);
+
+/** Small fixed controls stay above the Winter canvas without taking map focus. */
+export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterStage3ControlsProps) => {
+  const feedback = useWinterLayoutFeedback(user);
+
   return (
     <div className="fixed right-3 top-[4.25rem] z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2">
-      <div role="group" aria-label="Winter layout" className="flex rounded-md border border-border bg-background/95 p-1 shadow-md backdrop-blur">
-        <Button type="button" size="sm" variant={layout === 'sidebar' ? 'default' : 'ghost'} aria-label="Use sidebar layout" aria-pressed={layout === 'sidebar'} onClick={() => onLayoutChange('sidebar')}>
-          Sidebar
-        </Button>
-        <Button type="button" size="sm" variant={layout === 'bottom' ? 'default' : 'ghost'} aria-label="Use bottom tabs layout" aria-pressed={layout === 'bottom'} onClick={() => onLayoutChange('bottom')}>
-          Bottom tabs
-        </Button>
-      </div>
-      {showPrompt ? (
-        <section aria-labelledby="winter-layout-feedback-title" className="w-[min(20rem,calc(100vw-1.5rem))] rounded-lg border border-border bg-background p-3 text-foreground shadow-lg">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 id="winter-layout-feedback-title" className="text-sm font-semibold">Which Winter layout do you prefer?</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Your choice goes to the GFC team through the feedback service.</p>
-            </div>
-            <button type="button" aria-label="Dismiss layout feedback" className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2" onClick={dismiss}>×</button>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={sending} onClick={() => void sendPreference('sidebar')}>Prefer sidebar</Button>
-            <Button size="sm" variant="outline" disabled={sending} onClick={() => void sendPreference('bottom')}>Prefer bottom tabs</Button>
-          </div>
-          {error ? <p role="alert" className="mt-2 text-xs text-destructive">{error}</p> : null}
-        </section>
+      <WinterLayoutSwitch layout={layout} onLayoutChange={onLayoutChange} />
+      {feedback.showPrompt ? (
+        <WinterLayoutFeedbackPrompt sending={feedback.sending} error={feedback.error} onDismiss={feedback.dismiss} onPreference={(preferred) => { void feedback.sendPreference(preferred); }} />
       ) : null}
     </div>
   );
