@@ -168,6 +168,7 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<Args, 'c
 /** Sample/blank docs, JSON import/export and the simulated cloud copy. */
 function useDocActions({ controller, notify, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen }: Omit<Args, 'map'>) {
   const { doc, replaceDoc } = controller;
+  // Known limit, tracked in #2175: this simulated cloud copy matches the sidebar layout until the real cloud contract lands.
   const [cloudState, setCloudState] = useState<WinterCloudState>({ plan: 'active', lastCloudSave: 'Today, 2:10 PM', copyExists: true });
   const [cloudSnapshot, setCloudSnapshot] = useState<WinterForecastDoc>(() => createExampleDoc());
 
