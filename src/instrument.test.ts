@@ -183,6 +183,7 @@ describe('instrument', () => {
       type?: string;
       mechanismType?: string;
       frameFilename?: string;
+      frameFilenames?: string[];
       breadcrumbs?: Array<{ category?: string; message?: string }>;
     } = {},
   ) => ({
@@ -195,9 +196,11 @@ describe('instrument', () => {
             type: options.mechanismType ?? 'auto.browser.global_handlers.onunhandledrejection',
             handled: false,
           },
-          stacktrace: options.frameFilename
-            ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
-            : undefined,
+          stacktrace: options.frameFilenames
+            ? { frames: options.frameFilenames.map((filename) => ({ filename, function: 'error' })) }
+            : options.frameFilename
+              ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
+              : undefined,
         },
       ],
     },
@@ -455,6 +458,17 @@ describe('instrument', () => {
     expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
       type: 'Error',
       breadcrumbs: [{ category: 'console', message: 'Error thrown when reading from IndexedDB.' }],
+    }));
+  });
+
+  it('drops the cleared-site-data rejection when its only frames are library code (GFC-WEB-1P)', () => {
+    expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: [
+        '../../node_modules/.pnpm/@sentry+browser@11.12.0/node_modules/@sentry/browser/build/npm/esm/prod/helpers.js',
+        '../../node_modules/.pnpm/idb@7.1.1/node_modules/idb/build/wrap-idb-value.js',
+      ],
+      breadcrumbs: [{ category: 'console', message: '@firebase/app: Firebase: Error thrown when opening IndexedDB.' }],
     }));
   });
 
