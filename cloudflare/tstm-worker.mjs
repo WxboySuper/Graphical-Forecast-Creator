@@ -262,7 +262,7 @@ export default {
       const entries = await collectTstmHealthEntries(bucket, now);
       await runTstmStatusSync({ env, now, entries });
     } catch (error) {
-      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : error));
+      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
       throw error;
     }
   },

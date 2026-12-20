@@ -27,7 +27,7 @@ import { classifyTstmHealth } from './tstm-health-logic.mjs';
 import { scrubLogText } from './log-scrub.mjs';
 
 /** Scrubs an error message before logging it. */
-const errorLogText = (error) => scrubLogText(error instanceof Error ? error.message : error);
+const errorLogText = (error) => scrubLogText(error instanceof Error ? error.message : String(error));
 
 export const TSTM_OPS_STATE_KEY = 'tstm/v1/ops/betterstack-state.json';
 
