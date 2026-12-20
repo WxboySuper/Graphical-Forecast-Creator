@@ -1953,8 +1953,15 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
 
 test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment', async () => {
   let bucketReads = 0;
+  let dbTouched = false;
+  const db = {
+    prepare: () => {
+      dbTouched = true;
+      return { run: async () => {} };
+    },
+  };
   const env = {
-    ...createEnv({ prepare: () => ({ run: async () => {} }) }),
+    ...createEnv(db),
     TSTM_BUCKET: {
       get: async () => {
         bucketReads += 1;
@@ -1967,6 +1974,7 @@ test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment',
   delete env.STRIPE_SECRET_KEY;
   await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   assert.equal(bucketReads, 0);
+  assert.equal(dbTouched, false);
 });
 
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
@@ -2110,9 +2118,9 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   };
   delete env.STRIPE_SECRET_KEY;
   assert.equal(STRIPE_CLEANUP_CRON, '0 4 * * *');
-  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
-  assert.ok(config.includes(`"${STRIPE_CLEANUP_CRON}"`));
-  assert.ok(config.includes(`"${TSTM_STATUS_SYNC_CRON}"`));
+  const config = parseJsonc(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  assert.ok(config.triggers.crons.includes(STRIPE_CLEANUP_CRON));
+  assert.ok(config.triggers.crons.includes(TSTM_STATUS_SYNC_CRON));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   assert.equal(retentionRuns, 2);
   assert.equal(bucketReads, 0);

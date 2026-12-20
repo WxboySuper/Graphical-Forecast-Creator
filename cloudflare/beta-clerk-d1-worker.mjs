@@ -1523,6 +1523,16 @@ function reportWorkerError(ctx, env, error, source) {
   }
 }
 
+/** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
+async function reportScheduledFailure(ctx, env, source, message, error) {
+  console.error(message, scrubBetaWorkerText(error instanceof Error ? error.message : error));
+  try {
+    await reportWorkerError(ctx, env, error, source);
+  } catch (reportError) {
+    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportError instanceof Error ? reportError.message : reportError));
+  }
+}
+
 async function workerErrorResponse(error, env, ctx) {
   console.error('[beta-worker] request failed', error);
   await reportWorkerError(ctx, env, error, 'request-failed');
@@ -1555,7 +1565,8 @@ export default {
     return handleBetaApiRequest(request, env, url, ctx);
   },
   async scheduled(controller, env, ctx) {
-    if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
+    const cron = controller?.cron;
+    if (cron === TSTM_STATUS_SYNC_CRON) {
       try {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
@@ -1564,29 +1575,24 @@ export default {
         }
         await tstmWorker.scheduled(controller, env, ctx);
       } catch (error) {
-        console.error('[beta-worker] TSTM status sync failed', scrubBetaWorkerText(error instanceof Error ? error.message : error));
-        await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');
+        await reportScheduledFailure(ctx, env, 'scheduled-tstm-status-sync-failed', '[beta-worker] TSTM status sync failed', error);
       }
       return;
     }
-    const cron = controller?.cron;
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
-      console.error('[beta-worker] unknown scheduled cron', cron);
-      await reportWorkerError(ctx, env, new Error(`unknown scheduled cron: ${cron}`), 'scheduled-unknown-cron');
+      await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
       return;
     }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
-      console.error('[beta-worker] Stripe cleanup queue failed', error);
-      await reportWorkerError(ctx, env, error, 'scheduled-stripe-cleanup-failed');
+      await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
     }
     if (!env.DB) return;
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
     } catch (error) {
-      console.error('[beta-worker] retention cleanup failed', error);
-      await reportWorkerError(ctx, env, error, 'scheduled-retention-cleanup-failed');
+      await reportScheduledFailure(ctx, env, 'scheduled-retention-cleanup-failed', '[beta-worker] retention cleanup failed', error);
     }
   },
 };

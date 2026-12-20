@@ -17,7 +17,6 @@ import {
   healthHttpStatus,
   healthJsonBody,
 } from './tstm-health-logic.mjs';
-import { scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { readBetterStackConfig, runTstmStatusSync } from './tstm-status-sync.mjs';
 import { scrubLogText } from './log-scrub.mjs';
 
