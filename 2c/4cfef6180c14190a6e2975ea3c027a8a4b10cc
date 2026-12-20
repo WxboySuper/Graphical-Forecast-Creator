@@ -1,0 +1,25 @@
+cloudflare/tstm-worker.test.mjs
+  s_06f71fb2ffd2d2::t_58e4c0a15fcc2c 342-356
+cloudflare/tstm-betterstack.test.mjs
+  s_06f71fb2ffd2d2::t_5eaef7a6e69373 239,250-269,271-272
+cloudflare/tstm-status.test.mjs
+  s_06f71fb2ffd2d2::t_37027f43d2a770 435-436,442-445,459,461-464,466,468-470,473,475-496,500-506,515-516
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_06f71fb2ffd2d2::t_53a3945641202f 1991-1995,1998-2002
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c4cfef6180c14190a6e2975ea3c027a8a4b10cc",
+  "prompts": {},
+  "sessions": {
+    "s_06f71fb2ffd2d2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ad5083effeaPlNqyGUeBVxSI",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
