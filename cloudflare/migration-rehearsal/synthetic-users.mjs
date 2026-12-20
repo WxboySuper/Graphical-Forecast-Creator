@@ -22,7 +22,6 @@ export const LIMITS = {
   maxSnapshotWorkflowRecords: 200,
   maxSnapshotCustomProducts: 48,
   maxCycleBytes: 750_000,
-  maxMigrationBytes: 20_000_000,
 };
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -571,13 +570,14 @@ export function generateSyntheticPeople(seed = 20261214) {
 function convertLegacyCycles(person) {
   const settings = person.raw?.settings;
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return [];
-  const legacy = settings.cloudCycles;
+  let legacy = settings.cloudCycles;
   if (legacy === undefined || legacy === null) return [];
   if (typeof legacy === 'string') {
-    // The real exporter throws on unparseable legacy cycles. The caller
-    // records that before reaching this conversion.
-    return [];
+    // The real exporter parses valid JSON strings; unparseable ones are
+    // recorded as export failures before conversion runs.
+    try { legacy = JSON.parse(legacy); } catch { return []; }
   }
+  if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) return [];
   return Object.entries(legacy).map(([id, raw]) => {
     const metadata = raw?.metadata ?? raw;
     const payloadJson = typeof (raw?.payloadJson ?? raw?.payload) === 'string'

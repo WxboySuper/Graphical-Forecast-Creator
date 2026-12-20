@@ -53,4 +53,4 @@ The full run applies the real `cloudflare/migrations` files to a local Miniflare
 
 ## Combined local test command
 
-`pnpm test` runs Jest only, so `pnpm test --runInBand <path>` stays a focused run. `pnpm run test:all` runs every unit suite CI runs: Jest, the Cloudflare Worker tests, the repository script tests and the analytics server tests. Install the server package first with `npm ci --prefix server` (it has its own `package-lock.json`). Run `pnpm run test:all` before opening a PR that touches `scripts/`, `server/` or `cloudflare/`.
+`pnpm test` runs Jest only, so `pnpm test --runInBand <path>` stays a focused run. `pnpm run test:all` runs every unit suite CI runs plus the migration rehearsal: Jest, the Cloudflare Worker tests, the migration rehearsal, the repository script tests and the analytics server tests. Install the server package first with `npm ci --prefix server` (it has its own `package-lock.json`). Run `pnpm run test:all` before opening a PR that touches `scripts/`, `server/` or `cloudflare/`.

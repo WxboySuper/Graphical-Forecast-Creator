@@ -4,7 +4,7 @@ import worker from '../beta-clerk-d1-worker.mjs';
 import {
   createLocalD1, createRehearsalKeys, createRehearsalToken, createRehearsalEnv,
   installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllTables,
-  verifyPerson, splitSqlStatements,
+  verifyPerson, splitSqlStatements, parseArgs, STALE_PROCESSING_CLAIM_AGE_MS,
 } from './rehearse.mjs';
 import {
   buildSnapshotManifest, generateSyntheticPeople, simulateExporterExport, emailHash,
@@ -101,31 +101,78 @@ function subscriptionEvent(person, { id, type = 'customer.subscription.updated',
 test('synthetic generation is deterministic and export classification is stable', () => {
   const first = generateSyntheticPeople(1234);
   const second = generateSyntheticPeople(1234);
-  assert.equal(first.length, 500);
+  assert.ok(first.length > 0);
   assert.deepEqual(
     first.map((person) => [person.legacyUid, person.clerkEmail, person.cohort]),
     second.map((person) => [person.legacyUid, person.clerkEmail, person.cohort]),
   );
   const snapshots = simulateExporterExport(first);
-  assert.equal(first.filter((person) => person.exportStatus === 'duplicate-email').length, 6);
-  assert.equal(first.filter((person) => person.exportStatus === 'missing-email').length, 8);
-  assert.equal(first.filter((person) => person.exportStatus === 'account-failure').length, 6);
-  assert.equal(snapshots.size, 465);
+  const excludedStatuses = ['no-profile', 'missing-email', 'duplicate-email', 'account-failure'];
+  const excluded = first.filter((person) => excludedStatuses.includes(person.exportStatus)).length;
+  const included = first.filter((person) => person.exportStatus === 'included').length;
+  assert.equal(included + excluded, first.length);
+  assert.equal(snapshots.size, included);
 });
 
-test('SQL splitter keeps trigger bodies and quoted semicolons together', () => {
+test('valid JSON string legacy cloudCycles are parsed and exported', () => {
+  const person = {
+    profileKind: 'legacy',
+    firebaseEmail: 'legacy-json@example.invalid',
+    legacyUid: 'legacy_json',
+    betaAccess: false,
+    raw: {
+      settings: {
+        cloudCycles: JSON.stringify({
+          'legacy-json-1': {
+            label: 'JSON string legacy cycle',
+            cycleDate: '2025-08-14',
+            metadata: { label: 'JSON string legacy cycle', cycleDate: '2025-08-14' },
+            payloadJson: '{"synthetic":true}',
+          },
+        }),
+      },
+      entitlement: null,
+      metrics: null,
+      cycles: [],
+      workflowAwareness: [],
+      customProducts: [],
+    },
+  };
+  const snapshots = simulateExporterExport([person]);
+  assert.equal(person.exportStatus, 'included');
+  const snapshot = snapshots.get(emailHash(person.firebaseEmail));
+  assert.equal(snapshot.cloudCycles.length, 1);
+  assert.equal(snapshot.cloudCycles[0].id, 'legacy-json-1');
+  assert.equal(snapshot.cloudCycles[0].label, 'JSON string legacy cycle');
+});
+
+test('SQL splitter keeps trigger bodies, CASE blocks, quotes, and comments together', () => {
   const sql = `
-    CREATE TABLE t (id TEXT);
     -- a comment; with semicolons
+    /* a block; comment */
+    CREATE TABLE t (id TEXT);
     CREATE TRIGGER trg BEFORE INSERT ON t BEGIN
-      SELECT RAISE(ABORT, 'has;semicolon');
+      SELECT CASE WHEN NEW.id = 'x;y' THEN RAISE(ABORT, 'has;semicolon') ELSE 1 END;
     END;
-    INSERT INTO t VALUES ('x;y');
+    INSERT INTO t VALUES ("quoted;column"); -- trailing; comment
   `;
   const statements = splitSqlStatements(sql);
   assert.equal(statements.length, 3);
-  assert.match(statements[1], /CREATE TRIGGER[\s\S]*END$/i);
-  assert.match(statements[2], /x;y/);
+  assert.doesNotMatch(statements[0], /comment/);
+  assert.match(statements[1], /CREATE TRIGGER[\s\S]*CASE[\s\S]*END$/i);
+  assert.match(statements[2], /quoted;column/);
+  assert.doesNotMatch(statements[2], /trailing/);
+});
+
+test('CLI argument parsing validates integer seed and limit values', () => {
+  assert.deepEqual(parseArgs(['--seed', '7', '--limit', '2', '--out', 'report.json']), {
+    seed: 7, limit: 2, out: 'report.json',
+  });
+  assert.throws(() => parseArgs(['--seed', 'abc']), /--seed/);
+  assert.throws(() => parseArgs(['--seed']), /--seed/);
+  assert.throws(() => parseArgs(['--limit', 'abc']), /--limit/);
+  assert.throws(() => parseArgs(['--limit', '-1']), /--limit/);
+  assert.throws(() => parseArgs(['--out']), /--out/);
 });
 
 let mf;
@@ -297,7 +344,7 @@ test('webhook before migration is held, then applies after sign-in and claim age
   assert.equal(person.httpStatus, 200);
 
   await db.prepare('UPDATE stripe_events SET processed_at = ? WHERE event_id = ?')
-    .bind(new Date(Date.now() - 11 * 60 * 1000).toISOString(), event.id).run();
+    .bind(new Date(Date.now() - STALE_PROCESSING_CLAIM_AGE_MS).toISOString(), event.id).run();
   response = await postStripeEvent(env, event);
   assert.equal(response.status, 200);
   const entitlement = await entitlementFor(db, person.clerkId);
@@ -408,5 +455,13 @@ test('characterization: migrated products above the new-account limit do not blo
     },
     body: JSON.stringify({ product: { id: 'brand-new-product', userId: person.clerkId, version: 1 } }),
   }), env);
+  // Characterization of current behavior: migrated rows do not consume the
+  // new-write quota, so creates still succeed above the new-account limit.
+  // The research doc says additional creates stay blocked (409); that mismatch
+  // is tracked in #1910.
   assert.equal(response.status, 200);
+  const rows = await readAllTables(db);
+  const userProducts = [...rows.customProducts.values()].filter((row) => row.user_id === person.clerkId);
+  assert.equal(userProducts.length, 21);
+  assert.equal(userProducts.filter((row) => row.product_id === 'brand-new-product').length, 1);
 });

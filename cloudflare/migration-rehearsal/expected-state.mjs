@@ -141,23 +141,27 @@ export function checksumFor(records) {
 
 export function expectedChecksums(person, snapshot) {
   const clerkId = person.clerkId;
+  const settings = expectedSettings(snapshot);
+  const metrics = expectedMetrics(snapshot, clerkId);
+  const entitlement = expectedEntitlement(person, snapshot);
+  const cycles = expectedCycles(snapshot, clerkId);
+  const workflow = expectedWorkflow(snapshot);
+  const products = expectedProducts(snapshot, clerkId);
   return {
-    settingsHash: expectedSettings(snapshot) ? sha256(canonicalJson(expectedSettings(snapshot))) : null,
-    metricsHash: expectedMetrics(snapshot, clerkId) ? sha256(canonicalJson(expectedMetrics(snapshot, clerkId))) : null,
-    entitlementHash: expectedEntitlement(person, snapshot)
-      ? sha256(canonicalJson(withoutVolatileKeys(expectedEntitlement(person, snapshot))))
-      : null,
-    cyclesHash: checksumFor(expectedCycles(snapshot, clerkId).map((cycle) => [
+    settingsHash: settings ? sha256(canonicalJson(settings)) : null,
+    metricsHash: metrics ? sha256(canonicalJson(metrics)) : null,
+    entitlementHash: entitlement ? sha256(canonicalJson(withoutVolatileKeys(entitlement))) : null,
+    cyclesHash: checksumFor(cycles.map((cycle) => [
       cycle.id, cycle.label, cycle.cycleDate, canonicalJson(cycle.metadata), cycle.payloadJson,
     ])),
-    workflowHash: checksumFor(expectedWorkflow(snapshot).map((record) => [record.id, canonicalJson(record.data)])),
-    productsHash: checksumFor(expectedProducts(snapshot, clerkId).map((product) => [
+    workflowHash: checksumFor(workflow.map((record) => [record.id, canonicalJson(record.data)])),
+    productsHash: checksumFor(products.map((product) => [
       product.id, canonicalJson(product),
     ])),
     counts: {
-      cycles: expectedCycles(snapshot, clerkId).length,
-      workflow: expectedWorkflow(snapshot).length,
-      products: expectedProducts(snapshot, clerkId).length,
+      cycles: cycles.length,
+      workflow: workflow.length,
+      products: products.length,
     },
   };
 }
@@ -191,10 +195,6 @@ export function actualChecksums(rows, clerkId) {
 export function droppedEntitlementFields(snapshot) {
   const entitlement = snapshot?.userEntitlement;
   if (!isObject(entitlement)) return [];
-  const kept = new Set([
-    'uid', 'premiumActive', 'betaOverrideActive', 'billingStatus', 'effectiveSource',
-    'stripeCustomerId', 'stripeSubscriptionId', 'planInterval', 'cancelAtPeriodEnd',
-    'currentPeriodEnd', 'pendingStripeSync', 'migratedFromSnapshot',
-  ]);
+  const kept = new Set(Object.keys(expectedSnapshotEntitlement(entitlement, 'uid_placeholder')));
   return Object.keys(entitlement).filter((key) => !kept.has(key)).sort();
 }

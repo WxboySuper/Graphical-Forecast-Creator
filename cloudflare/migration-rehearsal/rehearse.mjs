@@ -15,49 +15,84 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ORIGIN = 'https://beta.gfcweather.com';
 const STRIPE_WEBHOOK_SECRET = 'whsec_rehearsal_test_secret';
 const STRIPE_SECRET_KEY = 'sk_test_rehearsal';
+const PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
+/** Must stay beyond the Worker's 10-minute processing-claim window. */
+export const STALE_PROCESSING_CLAIM_AGE_MS = PROCESSING_CLAIM_WINDOW_MS + 60 * 1000;
+const TRIGGER_START = /^\s*create\s+(?:temp\s+|temporary\s+)?trigger\b/i;
+
+function skipLineComment(sql, dashIndex) {
+  const newline = sql.indexOf('\n', dashIndex + 2);
+  return newline === -1 ? sql.length : newline;
+}
+
+function skipBlockComment(sql, startIndex) {
+  const end = sql.indexOf('*/', startIndex + 2);
+  return end === -1 ? sql.length : end + 1;
+}
 
 /**
  * Splits a migration file into single statements for D1 prepare(). The
  * Miniflare D1 exec() helper only accepts one statement per line, so it
- * cannot apply these files directly. Semicolons inside single-quoted
- * strings are ignored, and a CREATE TRIGGER body stays together until its
- * closing END because trigger bodies contain their own semicolons.
+ * cannot apply these files directly. Semicolons inside quoted strings,
+ * comments, and CREATE TRIGGER bodies are ignored; trigger bodies keep
+ * BEGIN/CASE/END depth so nested blocks are not split early.
  */
 export function splitSqlStatements(sql) {
-  const withoutComments = sql.split('\n')
-    .filter((line) => !line.trim().startsWith('--'))
-    .join('\n');
-  const fragments = [];
+  const statements = [];
   let current = '';
-  let inString = false;
-  for (let i = 0; i < withoutComments.length; i += 1) {
-    const char = withoutComments[i];
-    if (char === "'") {
-      if (inString && withoutComments[i + 1] === "'") { current += "''"; i += 1; continue; }
-      inString = !inString;
+  let quote = '';
+  let triggerDepth = 0;
+  const flush = () => {
+    const statement = current.trim();
+    if (statement) statements.push(statement);
+    current = '';
+    triggerDepth = 0;
+  };
+  for (let i = 0; i < sql.length; i += 1) {
+    const char = sql[i];
+    const next = sql[i + 1];
+    if (quote) {
+      current += char;
+      if (char === quote) {
+        if (next === quote) { current += next; i += 1; } else quote = '';
+      }
+      continue;
+    }
+    if (char === '-' && next === '-') {
+      i = skipLineComment(sql, i);
+      current += ' ';
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      i = skipBlockComment(sql, i);
+      current += ' ';
+      continue;
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
       current += char;
       continue;
     }
-    if (char === ';' && !inString) {
-      fragments.push(current);
-      current = '';
+    if (/[A-Za-z_]/.test(char)) {
+      let end = i + 1;
+      while (end < sql.length && /[A-Za-z0-9_]/.test(sql[end])) end += 1;
+      const word = sql.slice(i, end);
+      const upper = word.toUpperCase();
+      current += word;
+      if (TRIGGER_START.test(current)) {
+        if (upper === 'BEGIN' || upper === 'CASE') triggerDepth += 1;
+        else if (upper === 'END' && triggerDepth > 0) triggerDepth -= 1;
+      }
+      i = end - 1;
+      continue;
+    }
+    if (char === ';' && !(TRIGGER_START.test(current) && triggerDepth > 0)) {
+      flush();
       continue;
     }
     current += char;
   }
-  if (current.trim()) fragments.push(current);
-
-  const statements = [];
-  let pending = '';
-  for (const fragment of fragments) {
-    pending = pending ? `${pending};${fragment}` : fragment;
-    const trimmed = pending.trim();
-    if (!trimmed) { pending = ''; continue; }
-    if (/create\s+trigger/i.test(trimmed) && !/\bend$/i.test(trimmed)) continue;
-    statements.push(trimmed);
-    pending = '';
-  }
-  if (pending.trim()) statements.push(pending.trim());
+  flush();
   return statements;
 }
 
@@ -328,6 +363,14 @@ export function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement =
   }
   if (userRow.migration_status !== 'complete') mismatches.push(`expected migration_status complete, got ${userRow.migration_status}`);
   if (userRow.legacy_uid !== snapshot.uid) mismatches.push(`legacy_uid ${userRow.legacy_uid} does not match snapshot uid ${snapshot.uid}`);
+  if (userRow.email !== normalizeEmail(person.clerkEmail)) {
+    mismatches.push(`email ${userRow.email} does not match normalized Clerk email ${normalizeEmail(person.clerkEmail)}`);
+  }
+  if (userRow.email_verified !== 1) mismatches.push(`expected email_verified 1, got ${userRow.email_verified}`);
+  const expectedBetaAccess = person.betaAccess === true ? 1 : 0;
+  if (userRow.beta_access !== expectedBetaAccess) {
+    mismatches.push(`expected beta_access ${expectedBetaAccess}, got ${userRow.beta_access}`);
+  }
 
   const expected = expectedChecksums(person, snapshot);
   const actual = actualChecksums(rows, clerkId);
@@ -411,7 +454,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   await callBootstrap(env, beforeClerk, privateKey);
   record('held subject migrates on first sign-in', beforeClerk.httpStatus === 200, `bootstrap status ${beforeClerk.httpStatus}`);
   await db.prepare('UPDATE stripe_events SET processed_at = ? WHERE event_id = ?')
-    .bind(new Date(Date.now() - 11 * 60 * 1000).toISOString(), beforeClerkEvent.id).run();
+    .bind(new Date(Date.now() - STALE_PROCESSING_CLAIM_AGE_MS).toISOString(), beforeClerkEvent.id).run();
   response = await postStripeEvent(env, beforeClerkEvent);
   const afterReplay = await entitlementFor(db, beforeClerk.clerkId);
   record('redelivery after the claim ages out applies the entitlement', response.status === 200 && afterReplay?.premiumActive === true, `status ${response.status}, premiumActive ${afterReplay?.premiumActive}`);
@@ -437,7 +480,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   record('webhook before migration (legacy metadata only) is refused with 503', response.status === 503, `status ${response.status}`);
   await callBootstrap(env, beforeLegacy, privateKey);
   await db.prepare('UPDATE stripe_events SET processed_at = ? WHERE event_id = ?')
-    .bind(new Date(Date.now() - 11 * 60 * 1000).toISOString(), beforeLegacyEvent.id).run();
+    .bind(new Date(Date.now() - STALE_PROCESSING_CLAIM_AGE_MS).toISOString(), beforeLegacyEvent.id).run();
   response = await postStripeEvent(env, beforeLegacyEvent);
   const legacyReplay = await entitlementFor(db, beforeLegacy.clerkId);
   record('legacy-metadata redelivery resolves the owner by legacy_uid after migration', response.status === 200 && legacyReplay?.premiumActive === true, `status ${response.status}, premiumActive ${legacyReplay?.premiumActive}`);
@@ -517,7 +560,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   };
   response = await postStripeEvent(env, activeOlder);
   entitlement = await entitlementFor(db, oooPerson.clerkId);
-  record('older active event arriving after deletion does not resurrect premium', entitlement?.premiumActive === false && entitlement?.lastStripeEventId === deletedNewer.id, `premiumActive ${entitlement?.premiumActive}, last event ${entitlement?.lastStripeEventId}`);
+  record('older active event arriving after deletion does not resurrect premium', response.status === 200 && entitlement?.premiumActive === false && entitlement?.lastStripeEventId === deletedNewer.id, `status ${response.status}, premiumActive ${entitlement?.premiumActive}, last event ${entitlement?.lastStripeEventId}`);
   const activeEqual = {
     id: 'evt_ooo_active_equal',
     type: 'customer.subscription.updated',
@@ -526,7 +569,7 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   };
   response = await postStripeEvent(env, activeEqual);
   entitlement = await entitlementFor(db, oooPerson.clerkId);
-  record('equal-timestamp active event loses the tie-break to subscription.deleted', entitlement?.premiumActive === false && entitlement?.lastStripeEventId === deletedNewer.id, `premiumActive ${entitlement?.premiumActive}, last event ${entitlement?.lastStripeEventId}`);
+  record('equal-timestamp active event loses the tie-break to subscription.deleted', response.status === 200 && entitlement?.premiumActive === false && entitlement?.lastStripeEventId === deletedNewer.id, `status ${response.status}, premiumActive ${entitlement?.premiumActive}, last event ${entitlement?.lastStripeEventId}`);
 
   // In-order downgrade to past_due.
   const downgradePerson = people.filter((person) => person.cohort === 'premium-pending-active')[1];
@@ -579,6 +622,16 @@ async function runQuotaProbes({ env, people, privateKey }) {
   const probes = [];
   const byCohort = (cohort) => people.find((person) => person.cohort === cohort);
   const token = (person) => createRehearsalToken(person.clerkId, privateKey, `probe-${person.clerkId}`);
+  const addProbe = (name, status, schemaExpectation) => probes.push({
+    name,
+    status,
+    expectedStatus: 200,
+    pass: status === 200,
+    documentedStatus: 409,
+    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409)',
+    schemaExpectation,
+    divergentFromDocumented: status !== 409,
+  });
 
   const cyclesPerson = byCohort('cycles-101');
   let response = await worker.fetch(new Request(`${ORIGIN}/api/cloud-cycles`, {
@@ -586,12 +639,11 @@ async function runQuotaProbes({ env, people, privateKey }) {
     headers: { Authorization: `Bearer ${token(cyclesPerson)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: 'probe-new-cycle', label: 'Probe cycle', cycleDate: '2026-11-20', metadata: {}, payloadJson: '{}' }),
   }), env);
-  probes.push({
-    name: 'create a new cloud cycle on an account with 101 migrated cycles (new-account limit is 100)',
-    status: response.status,
-    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409)',
-    schemaExpectation: 'migration_import rows do not consume the new-write quota, so the create succeeds (200) and the account reaches 102 cycles',
-  });
+  addProbe(
+    'create a new cloud cycle on an account with 101 migrated cycles (new-account limit is 100)',
+    response.status,
+    'migration_import rows do not consume the new-write quota, so the create succeeds (200) and the account reaches 102 cycles',
+  );
 
   const productsPerson = byCohort('products-20');
   response = await worker.fetch(new Request(`${ORIGIN}/api/custom-products`, {
@@ -599,12 +651,11 @@ async function runQuotaProbes({ env, people, privateKey }) {
     headers: { Authorization: `Bearer ${token(productsPerson)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ product: { id: 'probe-product', userId: productsPerson.clerkId, version: 1, name: 'Probe product' } }),
   }), env);
-  probes.push({
-    name: 'create a new custom product on an account with 20 migrated products (new-account limit is 16)',
-    status: response.status,
-    documentedExpectation: 'additional creates stay blocked until the account is below quota (409)',
-    schemaExpectation: 'migration_import rows do not consume the new-write quota, so the create succeeds (200) in a legacy slot',
-  });
+  addProbe(
+    'create a new custom product on an account with 20 migrated products (new-account limit is 16)',
+    response.status,
+    'migration_import rows do not consume the new-write quota, so the create succeeds (200) in a legacy slot',
+  );
 
   const workflowPerson = byCohort('workflow-200');
   response = await worker.fetch(new Request(`${ORIGIN}/api/workflow-awareness`, {
@@ -612,12 +663,11 @@ async function runQuotaProbes({ env, people, privateKey }) {
     headers: { Authorization: `Bearer ${token(workflowPerson)}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ record: { metadata: { cycleId: 'probe-workflow-cycle' }, note: 'probe' } }),
   }), env);
-  probes.push({
-    name: 'create a new workflow record on an account with 200 migrated records (new-account limit is 200)',
-    status: response.status,
-    documentedExpectation: 'additional creates stay blocked until the account is below quota (409)',
-    schemaExpectation: 'migration_import rows do not consume the new-write quota, so the create succeeds (200)',
-  });
+  addProbe(
+    'create a new workflow record on an account with 200 migrated records (new-account limit is 200)',
+    response.status,
+    'migration_import rows do not consume the new-write quota, so the create succeeds (200)',
+  );
 
   return probes;
 }
@@ -710,7 +760,12 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
         personResults.push({ index: person.index, cohort: person.cohort, outcome: 'skipped-limit', mismatches: [] });
         continue;
       }
-      if (person.signInHold) continue;
+      if (person.signInHold) {
+        if (limit > 0) {
+          personResults.push({ index: person.index, cohort: person.cohort, outcome: 'skipped-limit', mismatches: [] });
+        }
+        continue;
+      }
       const result = verifyPerson(person, rows, { snapshotsByHash });
       personResults.push({
         index: person.index, cohort: person.cohort, outcome: result.outcome, mismatches: result.mismatches,
@@ -748,6 +803,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     const unexpectedMismatches = personResults.flatMap((result) =>
       result.mismatches.map((mismatch) => ({ index: result.index, cohort: result.cohort, mismatch })));
     const webhookFailures = webhookResults.filter((result) => !result.pass);
+    const quotaFailures = quotaProbes.filter((probe) => !probe.pass);
 
     const stranded = { users: 0, cycles: 0, workflow: 0, products: 0, bytes: 0 };
     for (const person of people) {
@@ -781,6 +837,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
       webhookResults,
       webhookFailures: webhookFailures.map((result) => result.name),
       quotaProbes,
+      quotaFailures: quotaFailures.map((probe) => probe.name),
       strandedLegacyData: stranded,
       droppedEntitlementFieldExamples: droppedFields,
       exportSummary: {
@@ -800,13 +857,24 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
   }
 }
 
-function parseArgs(argv) {
+function parseIntegerArgument(value, flag, { minimum = Number.NEGATIVE_INFINITY } = {}) {
+  const parsed = Number(value);
+  if (value === undefined || value === '' || !Number.isInteger(parsed) || parsed < minimum) {
+    throw new Error(`${flag} requires an integer${minimum === 0 ? ' of 0 or more' : ''}.`);
+  }
+  return parsed;
+}
+
+export function parseArgs(argv) {
   const options = { seed: 20261214, limit: 0, out: '' };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--seed') options.seed = Number(argv[++i]);
-    else if (argv[i] === '--limit') options.limit = Number(argv[++i]);
-    else if (argv[i] === '--out') options.out = argv[++i];
-    else throw new Error(`Unknown argument ${argv[i]}. Usage: node cloudflare/migration-rehearsal/rehearse.mjs [--seed N] [--limit N] [--out path]`);
+    if (argv[i] === '--seed') options.seed = parseIntegerArgument(argv[++i], '--seed');
+    else if (argv[i] === '--limit') options.limit = parseIntegerArgument(argv[++i], '--limit', { minimum: 0 });
+    else if (argv[i] === '--out') {
+      const value = argv[++i];
+      if (!value) throw new Error('--out requires a path.');
+      options.out = value;
+    } else throw new Error(`Unknown argument ${argv[i]}. Usage: node cloudflare/migration-rehearsal/rehearse.mjs [--seed N] [--limit N] [--out path]`);
   }
   return options;
 }
@@ -820,14 +888,17 @@ async function main() {
     byOutcome: report.byOutcome,
     unexpectedMismatchCount: report.unexpectedMismatches.length,
     webhookFailures: report.webhookFailures,
-    quotaProbes: report.quotaProbes.map((probe) => ({ name: probe.name, status: probe.status })),
+    quotaProbes: report.quotaProbes.map((probe) => ({
+      name: probe.name, status: probe.status, pass: probe.pass, divergentFromDocumented: probe.divergentFromDocumented,
+    })),
+    quotaFailures: report.quotaFailures,
     strandedLegacyData: report.strandedLegacyData,
     exportSummary: report.exportSummary,
   };
   console.log(JSON.stringify(summary, null, 2));
   if (options.out) await writeFile(options.out, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  if (report.unexpectedMismatches.length || report.webhookFailures.length) {
-    console.error('Rehearsal found unexpected mismatches. See the report for detail.');
+  if (report.unexpectedMismatches.length || report.webhookFailures.length || report.quotaFailures.length) {
+    console.error('Rehearsal found unexpected mismatches or failed checks. See the report for detail.');
     process.exitCode = 1;
   }
 }
