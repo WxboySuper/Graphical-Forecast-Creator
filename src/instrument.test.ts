@@ -458,6 +458,36 @@ describe('instrument', () => {
     }));
   });
 
+<<<<<<< HEAD
+=======
+  const bundledFrames = [
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+  ];
+
+  it('drops the cleared-site-data rejection with bundled frames when Firebase logged the IndexedDB failure (GFC-WEB-1P)', () => {
+    expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [
+        { category: 'redux.action' },
+        {
+          category: 'console',
+          message: '[2026-12-19T20:49:49.080Z]  @firebase/app: Firebase: Error thrown when opening IndexedDB. Original error: The operation failed for reasons unrelated to the database itself.',
+        },
+      ],
+    }));
+  });
+
+  it('keeps the deleted-database rejection with bundled frames and no Firebase IndexedDB breadcrumb', () => {
+    expectBeforeSendToKeep(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [{ category: 'redux.action' }],
+    }));
+  });
+
+>>>>>>> 56bc55f2 (Merge pull request #2169 from WxboySuper/fix/sentry-deleted-db-bundle-frames)
   it.each([
     ['has a stack frame', deletedDatabaseMessage, { frameFilename: 'src/App.tsx' }],
     ['was not an unhandled rejection', deletedDatabaseMessage, { mechanismType: 'generic' }],
