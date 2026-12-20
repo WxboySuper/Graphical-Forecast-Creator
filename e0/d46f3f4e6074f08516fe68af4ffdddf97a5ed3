@@ -1,0 +1,22 @@
+cloudflare/jsonc-test-helper.test.mjs
+  s_06f71fb2ffd2d2::t_bf465c461573d6 21-41
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_06f71fb2ffd2d2::t_a7643d565f7391 1985,1987-1990
+  s_06f71fb2ffd2d2::t_1d57f35f255397 2002,2004-2008,2014-2015,2062-2064
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0d46f3f4e6074f08516fe68af4ffdddf97a5ed3",
+  "prompts": {},
+  "sessions": {
+    "s_06f71fb2ffd2d2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ad5083effeaPlNqyGUeBVxSI",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
