@@ -1527,12 +1527,7 @@ function reportWorkerError(ctx, env, error, source) {
 async function reportScheduledFailure(ctx, env, source, message, error) {
   const errorText = error instanceof Error ? error.message : String(error);
   console.error(message, scrubBetaWorkerText(errorText));
-  try {
-    await reportWorkerError(ctx, env, error, source);
-  } catch (reportError) {
-    const reportText = reportError instanceof Error ? reportError.message : String(reportError);
-    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportText));
-  }
+  await reportWorkerError(ctx, env, error, source);
 }
 
 async function workerErrorResponse(error, env, ctx) {

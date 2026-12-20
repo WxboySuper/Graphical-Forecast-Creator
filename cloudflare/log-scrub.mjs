@@ -4,8 +4,11 @@ export const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
 const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 
-/** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from log text. */
-export function scrubLogText(value) {
+/**
+ * Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from log text.
+ * Collapses whitespace and truncates to `maxLength` characters (default 512).
+ */
+export function scrubLogText(value, maxLength = 512) {
   return String(value ?? '')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(SECRET_ID_PATTERN, REDACTED)
@@ -17,5 +20,5 @@ export function scrubLogText(value) {
     })
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 512);
+    .slice(0, maxLength);
 }
