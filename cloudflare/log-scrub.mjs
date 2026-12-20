@@ -6,9 +6,10 @@ const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) 
 
 /**
  * Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from log text.
- * Collapses whitespace and truncates to `maxLength` characters (default 512).
+ * Collapses whitespace and truncates to `maxLength` characters (default 512), matching the Sentry payload cap.
  */
 export function scrubLogText(value, maxLength = 512) {
+  const limit = Number.isFinite(maxLength) && maxLength > 0 ? maxLength : 512;
   return String(value ?? '')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(SECRET_ID_PATTERN, REDACTED)
@@ -20,5 +21,5 @@ export function scrubLogText(value, maxLength = 512) {
     })
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, maxLength);
+    .slice(0, limit);
 }
