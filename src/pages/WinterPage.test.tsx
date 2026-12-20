@@ -66,6 +66,7 @@ describe('WinterPage', () => {
     };
     render(<MemoryRouter initialEntries={['/forecast/winter?winterLayout=sidebar']}><WinterPage /><Location /></MemoryRouter>);
     expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'sidebar');
+    window.localStorage.removeItem('gfc-winter-layout');
     fireEvent.click(screen.getByRole('button', { name: 'Use bottom tabs layout' }));
     await waitFor(() => expect(screen.getByTestId('winter-query')).toHaveTextContent('bottom'));
     expect(window.localStorage.getItem('gfc-winter-layout')).toBe('bottom');

@@ -67,4 +67,15 @@ describe('WinterStage3Controls', () => {
     resolveSubmission('feedback-id');
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument());
   });
+
+  it('clears a prior submission error when another account becomes eligible', async () => {
+    const otherUser = { uid: 'other-user', getIdToken: jest.fn() } as unknown as AuthBackendUser;
+    jest.mocked(submitFeedback).mockRejectedValueOnce(new Error('first account failed'));
+    const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not send feedback. Try again.'));
+    rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
+    rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={otherUser} />);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
 });
