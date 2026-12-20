@@ -1240,6 +1240,54 @@ test('Stripe webhook applies an unknown-customer event after the customer is pro
   assert.equal(JSON.parse(db.entitlements.get('user_late')).billingStatus, 'active');
 });
 
+test('a webhook-applied entitlement stops the next sign-in from re-verifying Stripe', async () => {
+  const db = new D1Mock();
+  const snapshot = {
+    uid: 'firebase_old_uid', email: 'test@example.com', userProfile: { email: 'test@example.com' },
+    userSettings: {},
+    userEntitlement: {
+      uid: 'firebase_old_uid', premiumActive: true, billingStatus: 'active',
+      stripeCustomerId: 'cus_beta_test', stripeSubscriptionId: 'sub_beta_test',
+    },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  };
+  await withClerkFetch(async () => {
+    const signIn = await call('/api/me/bootstrap', { ...createEnv(db, snapshot), STRIPE_SECRET_KEY: undefined });
+    assert.equal(signIn.status, 200, await signIn.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).pendingStripeSync, true);
+  });
+
+  const webhookResponse = await sendSignedStripeEvent(createEnv(db, snapshot), {
+    id: 'evt_beta_subscription_deleted', type: 'customer.subscription.deleted', created: 1_800_000_100,
+    data: { object: {
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'canceled', current_period_end: 1_800_000_000,
+      metadata: { clerkId: 'user_beta_test' },
+    } },
+  });
+  assert.equal(webhookResponse.status, 200, await webhookResponse.clone().text());
+  assert.equal((await webhookResponse.json()).received, true);
+  const applied = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(applied.pendingStripeSync, false);
+  assert.equal(applied.billingStatus, 'canceled');
+
+  let stripeLookups = 0;
+  await withClerkFetch(async () => {
+    const nextSignIn = await call('/api/me/bootstrap', createEnv(db, snapshot));
+    assert.equal(nextSignIn.status, 200, await nextSignIn.clone().text());
+  }, async () => {
+    stripeLookups += 1;
+    return Response.json({
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'active', current_period_end: 1_800_000_000,
+    });
+  });
+  const entitlement = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(stripeLookups, 0);
+  assert.equal(entitlement.pendingStripeSync, false);
+  assert.equal(entitlement.billingStatus, 'canceled');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_beta_subscription_deleted');
+});
+
 test('Stripe webhook retries when Clerk rejects a temporary or misconfigured lookup', async () => {
   const env = { ...createEnv(new D1Mock()), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
   const raw = JSON.stringify({ id: 'evt_clerk_denied', type: 'customer.subscription.updated', data: { object: {
