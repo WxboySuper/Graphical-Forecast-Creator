@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import worker from './tstm-worker.mjs';
+import worker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
 const ORIGIN = 'https://app.gfcweather.com';
 const env = { CORS_ALLOWED_ORIGINS: `${ORIGIN},http://localhost:3002` };
@@ -260,7 +260,7 @@ test('status reports an R2 read failure as unavailable for that period, still an
   const response = await serve('/api/tstm/status', failingBucket());
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'unavailable', storageReadError: true });
+  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'unavailable' });
 });
 
 test('unknown paths under the Worker are 404, not routed to status by default', async () => {
@@ -293,10 +293,81 @@ test('query parameters the handlers ignore do not split the edge cache', async (
   }
 });
 
-test('scheduled handler propagates status sync failures to the caller', () => {
-  const src = readFileSync(new URL('./tstm-worker.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /scheduled status sync failed/);
-  assert.match(src, /await runTstmStatusSync/);
+const tstmSyncEnv = (bucket) => ({
+  TSTM_BUCKET: bucket,
+  BETTERSTACK_API_TOKEN: 'token-test',
+  BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+  BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+  BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+  BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+});
+
+test('scheduled handler ignores a mismatched cron without reading R2', async () => {
+  const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored() });
+  await worker.scheduled({ cron: '0 4 * * *' }, { TSTM_BUCKET: bucket });
+  assert.deepEqual(bucket.reads, []);
+});
+
+test('scheduled handler returns without reading R2 when TSTM_BUCKET is missing', async () => {
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, {});
+  } finally { console.error = originalError; }
+  assert.ok(errors.some((line) => line.includes('TSTM_BUCKET missing')));
+});
+
+test('scheduled handler runs the Better Stack status sync on the TSTM cron', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+    }),
+    put: async () => {},
+  };
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+  try {
+    await withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket)));
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(calls.some(({ url }) => url.startsWith('https://incidents.betterstack.com/api/v8/incidents')));
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer token-test');
+});
+
+test('scheduled handler logs and propagates Better Stack sync failures', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+      'tstm/v1/ops/betterstack-state.json': { monitorOutageReportId: 'down-open' },
+    }),
+    put: async () => {},
+  };
+  const errors = [];
+  const originalError = console.error;
+  const originalFetch = globalThis.fetch;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  globalThis.fetch = async (input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ errors: ['invalid'] }), { status: 422 });
+  };
+  try {
+    await assert.rejects(
+      () => withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket))),
+      /status update failed/i,
+    );
+  } finally {
+    console.error = originalError;
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(errors.some((line) => line.includes('[tstm-worker] status sync error')));
 });
 
 test('the byte cap matches the publisher, so the Worker never refuses an object the publisher can write', () => {

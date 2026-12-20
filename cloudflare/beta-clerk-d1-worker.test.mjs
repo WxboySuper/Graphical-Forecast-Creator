@@ -1998,6 +1998,43 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
 });
 
+test('TSTM status sync failures reach Sentry with the scheduled source tag', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  let statusUpdates = 0;
+  const recorder = recordSentryPosts((input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return Promise.resolve(Response.json({ data: [] }));
+    }
+    if (String(input).includes('/status-updates')) {
+      statusUpdates += 1;
+      return Promise.resolve(Response.json({ errors: ['invalid'] }, { status: 422 }));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  const waits = [];
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+  } finally { recorder.restore(); }
+  assert.equal(statusUpdates, 1);
+  assertSentryReport(recorder.calls, 'scheduled-tstm-status-sync-failed', ['token-test']);
+});
+
 test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
   let retentionRuns = 0;
   let bucketReads = 0;

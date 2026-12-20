@@ -684,9 +684,10 @@ test('monitor recovery in the same tick keeps an open late degraded report when 
   assert.equal(state.monitorOutageReportId, null);
 });
 
-test('failed ops-state persist after create resolves the new report so the next run does not duplicate', async () => {
+test('failed ops-state persist resolves the new report so the next sync does not leave duplicate open reports', async () => {
   let putAttempts = 0;
   let rollbackResolves = 0;
+  const openReports = new Set();
   const inner = bucketWith({});
   const bucket = {
     ...inner,
@@ -697,9 +698,13 @@ test('failed ops-state persist after create resolves the new report so the next 
     },
   };
   const fetchImpl = mockFetch([
-    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async () => new Response(JSON.stringify({ data: { id: 'report-new' } }), { status: 201 })],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async () => {
+      openReports.add('report-new');
+      return new Response(JSON.stringify({ data: { id: 'report-new' } }), { status: 201 });
+    }],
     ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/report-new/status-updates', async () => {
       rollbackResolves += 1;
+      openReports.delete('report-new');
       return new Response('{}', { status: 201 });
     }],
     ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: { id: 'inc-new' } }), { status: 201 })],
@@ -717,7 +722,142 @@ test('failed ops-state persist after create resolves the new report so the next 
   }));
   assert.ok(putAttempts >= 2);
   assert.equal(rollbackResolves, 1);
+  assert.equal(openReports.size, 0, 'the rollback closed the report before the sync failed');
   assert.equal((await loadOpsState(bucket)).lateDegradedReportId, null);
+
+  let secondReportCreates = 0;
+  const fetchImpl2 = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async () => {
+      secondReportCreates += 1;
+      openReports.add('report-second');
+      return new Response(JSON.stringify({ data: { id: 'report-second' } }), { status: 201 });
+    }],
+    ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: { id: 'inc-second' } }), { status: 201 })],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  await runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:05:00Z'),
+    entries: lateEntries,
+    fetchImpl: fetchImpl2,
+  });
+  assert.equal(secondReportCreates, 1);
+  assert.deepEqual([...openReports], ['report-second']);
+});
+
+test('failing internal incident create still closes the degraded report during an outage', async () => {
+  let updateBody;
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ errors: ['boom'] }), { status: 500 })],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async (_url, init) => {
+      updateBody = JSON.parse(init.body);
+      return new Response('{}', { status: 201 });
+    }],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  const lateAndOutage = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: false, reason: 'unavailable' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateAndOutage,
+    fetchImpl,
+  }));
+  assert.ok(updateBody);
+  assert.equal(updateBody.affected_resources[0].status, 'resolved');
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateDegradedReportId, null);
+  assert.equal(state.lateInternalIncidentId, null);
+});
+
+test('failing degraded report close still resolves the internal late incident when fresh', async () => {
+  let resolveCalls = 0;
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async () => new Response(JSON.stringify({ errors: ['invalid'] }), { status: 422 })],
+    ['POST https://incidents.betterstack.com/api/v8/incidents/late-inc/resolve', async () => {
+      resolveCalls += 1;
+      return new Response('{}', { status: 200 });
+    }],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open', lateInternalIncidentId: 'late-inc' }),
+  });
+  const freshEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket), now: NOW, entries: freshEntries, fetchImpl,
+  }));
+  assert.equal(resolveCalls, 1);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateInternalIncidentId, null);
+  assert.equal(state.lateDegradedReportId, 'late-open');
+});
+
+test('failing close of a late report still opens the downtime report for an active monitor incident', async () => {
+  let downtimeCreates = 0;
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async () => new Response(JSON.stringify({ errors: ['invalid'] }), { status: 422 })],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async (_url, init) => {
+      downtimeCreates += 1;
+      assert.equal(JSON.parse(init.body).affected_resources[0].status, 'downtime');
+      return new Response(JSON.stringify({ data: { id: 'report-down' } }), { status: 201 });
+    }],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({
+      data: [{ id: 'mi-9', relationships: { monitor: { data: { id: 'mon-7' } } } }],
+    }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  const freshEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket), now: NOW, entries: freshEntries, fetchImpl,
+  }));
+  assert.equal(downtimeCreates, 1);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.monitorOutageReportId, 'report-down');
+  assert.equal(state.lateDegradedReportId, 'late-open');
+});
+
+test('failed monitor recovery does not let late-only guidance open a degraded report while downtime is tracked', async () => {
+  let reportCreates = 0;
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/down-open/status-updates', async () => new Response(JSON.stringify({ errors: ['invalid'] }), { status: 422 })],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async () => {
+      reportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'degraded-wrong' } }), { status: 201 });
+    }],
+    ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: { id: 'inc-late' } }), { status: 201 })],
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  const lateEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateEntries,
+    fetchImpl,
+  }));
+  assert.equal(reportCreates, 0);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.monitorOutageReportId, 'down-open');
+  assert.equal(state.lateDegradedReportId, null);
 });
 
 test('createInternalIncident rejects a missing id in the API response', async () => {
