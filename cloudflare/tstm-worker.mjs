@@ -18,6 +18,7 @@ import {
   healthJsonBody,
 } from './tstm-health-logic.mjs';
 import { readBetterStackConfig, runTstmStatusSync } from './tstm-status-sync.mjs';
+import { scrubLogText } from './log-scrub.mjs';
 
 /** Cloudflare cron for Better Stack status sync (also registered on gfc-beta). */
 export const TSTM_STATUS_SYNC_CRON = '3,33 * * * *';
@@ -261,7 +262,7 @@ export default {
       const entries = await collectTstmHealthEntries(bucket, now);
       await runTstmStatusSync({ env, now, entries });
     } catch (error) {
-      console.error('[tstm-worker] status sync error', error);
+      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : error));
       throw error;
     }
   },

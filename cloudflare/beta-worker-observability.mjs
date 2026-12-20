@@ -1,6 +1,7 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
+import { scrubLogText } from './log-scrub.mjs';
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
@@ -75,27 +76,11 @@ function sentryForwardError(error) {
 const SENTRY_CLIENT_NAME = 'gfc-beta-worker';
 const SENTRY_CLIENT_VERSION = '1.0.0';
 const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
-const REDACTED = '[redacted]';
 const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
 const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
-const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
-const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 
 /** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from error text. */
-function scrubSentryText(value) {
-  return String(value ?? '')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
-    .replace(SECRET_ID_PATTERN, REDACTED)
-    .replace(UNSAFE_ID_PATTERN, REDACTED)
-    .replace(/\b((?:clerk|user|legacy|stripe|customer|subscription|account)(?:_?id)?\s*[:=]\s*)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`)
-    .replace(/\bBearer\s+\S+/gi, `Bearer ${REDACTED}`)
-    .replace(/https?:\/\/[^\s"']+/g, (url) => {
-      try { return new URL(url).origin; } catch { return REDACTED; }
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 512);
-}
+const scrubSentryText = scrubLogText;
 
 /** Scrubs secrets and identifiers from text before it is logged or reported. */
 export function scrubBetaWorkerText(value) {

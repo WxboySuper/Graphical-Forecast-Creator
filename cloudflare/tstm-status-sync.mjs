@@ -24,6 +24,10 @@ import {
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
+import { scrubLogText } from './log-scrub.mjs';
+
+/** Scrubs an error message before logging it. */
+const errorLogText = (error) => scrubLogText(error instanceof Error ? error.message : error);
 
 export const TSTM_OPS_STATE_KEY = 'tstm/v1/ops/betterstack-state.json';
 
@@ -61,7 +65,7 @@ export const tryLoadOpsState = async (bucket) => {
     const parsed = JSON.parse(await object.text());
     return { ok: true, state: normalizeState(parsed) };
   } catch (error) {
-    console.error('[tstm-status] failed to read ops state', error);
+    console.error('[tstm-status] failed to read ops state', errorLogText(error));
     return { ok: false };
   }
 };
@@ -113,7 +117,7 @@ const persistStateOrRollback = async (persist, rollback) => {
     try {
       await rollback();
     } catch (rollbackError) {
-      console.error('[tstm-status] rollback after persist failure failed', rollbackError);
+      console.error('[tstm-status] rollback after persist failure failed', errorLogText(rollbackError));
     }
     throw error;
   }
@@ -167,7 +171,7 @@ const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, m
     }, api.fetchImpl);
   } catch (error) {
     if (!isTerminalBetterStackStateError(error)) throw error;
-    console.error('[tstm-status] late degraded report already closed in Better Stack; clearing tracked id', error);
+    console.error('[tstm-status] late degraded report already closed in Better Stack; clearing tracked id', errorLogText(error));
   }
   state.lateDegradedReportId = null;
   await persist();
@@ -185,7 +189,7 @@ const runSyncStep = async (errors, label, step) => {
     await step();
   } catch (error) {
     errors.push(error);
-    console.error(`[tstm-status] ${label} failed`, error);
+    console.error(`[tstm-status] ${label} failed`, errorLogText(error));
   }
 };
 
@@ -390,7 +394,7 @@ export const runMonitorOutageSync = async ({
         }, api.fetchImpl);
       } catch (error) {
         if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', error);
+        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
       }
       state.monitorOutageReportId = null;
       state.trackedMonitorIncidentId = null;
@@ -450,7 +454,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       ignoreIncidentIds: state.lateInternalIncidentId ? [state.lateInternalIncidentId] : [],
     }, fetchImpl);
   } catch (error) {
-    console.error('[tstm-status] failed to list open monitor incidents', error);
+    console.error('[tstm-status] failed to list open monitor incidents', errorLogText(error));
     syncErrors.push(error);
     openMonitorIncidents = null;
   }
@@ -463,7 +467,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
     });
   } catch (error) {
     syncErrors.push(error);
-    console.error('[tstm-status] monitor-outage sync failed', error);
+    console.error('[tstm-status] monitor-outage sync failed', errorLogText(error));
   }
 
   try {
@@ -478,7 +482,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
     });
   } catch (error) {
     syncErrors.push(error);
-    console.error('[tstm-status] late-data sync failed', error);
+    console.error('[tstm-status] late-data sync failed', errorLogText(error));
   }
 
   if (syncErrors.length === 1) throw syncErrors[0];
