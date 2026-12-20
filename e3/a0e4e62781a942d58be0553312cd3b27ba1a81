@@ -1,0 +1,30 @@
+cloudflare/tstm-betterstack.mjs
+  s_06f71fb2ffd2d2::t_c85218873d746c 261
+  s_06f71fb2ffd2d2::t_af9e7864d50b6a 200-207
+  s_06f71fb2ffd2d2::t_4f08c80c259559 46-53,62
+cloudflare/beta-worker-observability.mjs
+  s_06f71fb2ffd2d2::t_ecb8b2a61a4729 80
+  s_06f71fb2ffd2d2::t_11dafee054d047 102
+  s_06f71fb2ffd2d2::t_d8790d94c62b25 113
+  s_06f71fb2ffd2d2::t_8af8350a65a73b 4
+cloudflare/log-scrub.mjs
+  s_06f71fb2ffd2d2::t_c1f5a364549248 2-3
+cloudflare/jsonc-test-helper.mjs
+  s_06f71fb2ffd2d2::t_8ed88eb4d4d649 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3a0e4e62781a942d58be0553312cd3b27ba1a81",
+  "prompts": {},
+  "sessions": {
+    "s_06f71fb2ffd2d2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ad5083effeaPlNqyGUeBVxSI",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
