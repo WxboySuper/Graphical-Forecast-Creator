@@ -247,7 +247,7 @@ const cachedRoute = async (request, env, ctx, now) => {
 
 export default {
   async scheduled(controller, env) {
-    if (controller?.cron && controller.cron !== TSTM_STATUS_SYNC_CRON) return;
+    if (controller?.cron !== TSTM_STATUS_SYNC_CRON) return;
     const bucket = env?.TSTM_BUCKET;
     if (!bucket || typeof bucket.get !== 'function') {
       console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
@@ -262,7 +262,7 @@ export default {
       const entries = await collectTstmHealthEntries(bucket, now);
       await runTstmStatusSync({ env, now, entries });
     } catch (error) {
-      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : error));
+      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
       throw error;
     }
   },

@@ -1525,11 +1525,11 @@ function reportWorkerError(ctx, env, error, source) {
 
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
-  console.error(message, scrubBetaWorkerText(error instanceof Error ? error.message : error));
+  console.error(message, scrubBetaWorkerText(error instanceof Error ? error.message : String(error)));
   try {
     await reportWorkerError(ctx, env, error, source);
   } catch (reportError) {
-    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportError instanceof Error ? reportError.message : reportError));
+    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportError instanceof Error ? reportError.message : String(reportError)));
   }
 }
 
