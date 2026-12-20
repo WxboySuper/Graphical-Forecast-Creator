@@ -183,6 +183,7 @@ describe('instrument', () => {
       type?: string;
       mechanismType?: string;
       frameFilename?: string;
+      frameFilenames?: string[];
       breadcrumbs?: Array<{ category?: string; message?: string }>;
     } = {},
   ) => ({
@@ -195,9 +196,11 @@ describe('instrument', () => {
             type: options.mechanismType ?? 'auto.browser.global_handlers.onunhandledrejection',
             handled: false,
           },
-          stacktrace: options.frameFilename
-            ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
-            : undefined,
+          stacktrace: options.frameFilenames
+            ? { frames: options.frameFilenames.map((filename) => ({ filename, function: 'error' })) }
+            : options.frameFilename
+              ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
+              : undefined,
         },
       ],
     },
@@ -458,8 +461,6 @@ describe('instrument', () => {
     }));
   });
 
-<<<<<<< HEAD
-=======
   const bundledFrames = [
     'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
     'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
@@ -487,7 +488,6 @@ describe('instrument', () => {
     }));
   });
 
->>>>>>> 56bc55f2 (Merge pull request #2169 from WxboySuper/fix/sentry-deleted-db-bundle-frames)
   it.each([
     ['has a stack frame', deletedDatabaseMessage, { frameFilename: 'src/App.tsx' }],
     ['was not an unhandled rejection', deletedDatabaseMessage, { mechanismType: 'generic' }],

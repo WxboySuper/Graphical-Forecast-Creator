@@ -97,11 +97,6 @@ function hasFirebaseIndexedDbBreadcrumb(event: Sentry.Event): boolean {
 }
 
 /**
-<<<<<<< HEAD
- * True for the stackless rejection raised when someone clears site data while
- * Firebase's heartbeat store is writing to IndexedDB (GFC-WEB-14). GFC keeps no
- * user data of its own in IndexedDB, so there is nothing to recover or fix.
-=======
  * True for the rejection raised when someone clears site data while Firebase's
  * heartbeat store is writing to IndexedDB (GFC-WEB-14, GFC-WEB-1P). GFC keeps no
  * user data of its own in IndexedDB, so there is nothing to recover or fix.
@@ -110,17 +105,12 @@ function hasFirebaseIndexedDbBreadcrumb(event: Sentry.Event): boolean {
  * browser only sees bundled asset URLs there (source maps are applied later, in
  * Sentry), so frames cannot tell library code from GFC code. The Firebase
  * console warning that precedes the failure is the signal instead.
->>>>>>> 56bc55f2 (Merge pull request #2169 from WxboySuper/fix/sentry-deleted-db-bundle-frames)
  */
 function isDeletedDatabaseRejection(value: SentryExceptionValue, event: Sentry.Event): boolean {
   return (
     DELETED_DATABASE_MESSAGE.test(value.value ?? '') &&
     hasUnhandledRejectionMechanism(value) &&
-<<<<<<< HEAD
-    (value.stacktrace?.frames?.length ?? 0) === 0
-=======
     ((value.stacktrace?.frames?.length ?? 0) === 0 || hasFirebaseIndexedDbBreadcrumb(event))
->>>>>>> 56bc55f2 (Merge pull request #2169 from WxboySuper/fix/sentry-deleted-db-bundle-frames)
   );
 }
 
