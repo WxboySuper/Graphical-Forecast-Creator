@@ -98,7 +98,7 @@ export const createStatusReport = async ({
   token, statusPageId, resourceId, title, message, resourceStatus,
 }, fetchImpl = fetch) => {
   const response = await betterStackFetch(fetchImpl,
-    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${statusPageId}/status-reports`,
+    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`,
     {
       method: 'POST',
       headers: authHeaders(token),
@@ -128,7 +128,7 @@ export const createStatusUpdate = async ({
   token, statusPageId, resourceId, reportId, message, resourceStatus,
 }, fetchImpl = fetch) => {
   const response = await betterStackFetch(fetchImpl,
-    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${statusPageId}/status-reports/${reportId}/status-updates`,
+    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports/${encodeURIComponent(reportId)}/status-updates`,
     {
       method: 'POST',
       headers: authHeaders(token),
@@ -178,7 +178,7 @@ export const createInternalIncident = async ({
 export const resolveInternalIncident = async ({
   token, incidentId, resolvedBy = 'API',
 }, fetchImpl = fetch) => {
-  const response = await betterStackFetch(fetchImpl, `${INCIDENTS_ORIGIN}/api/v8/incidents/${incidentId}/resolve`, {
+  const response = await betterStackFetch(fetchImpl, `${INCIDENTS_ORIGIN}/api/v8/incidents/${encodeURIComponent(incidentId)}/resolve`, {
     method: 'POST',
     headers: authHeaders(token),
     body: JSON.stringify({ resolved_by: resolvedBy }),
@@ -237,9 +237,7 @@ export const listOpenMonitorIncidents = async ({
       }
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
-        if (!relationshipId) {
-          throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
-        }
+        if (!relationshipId) continue;
         if (String(relationshipId) !== monitorFilter) continue;
       }
       const incidentId = String(id);
