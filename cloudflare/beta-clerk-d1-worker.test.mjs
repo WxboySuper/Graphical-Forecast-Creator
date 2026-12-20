@@ -235,9 +235,10 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
 });
 
 test('the beta wrangler config routes asset paths through the Worker', async () => {
-  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
-  assert.match(config, /"run_worker_first":\s*\[[\s\S]*"\/assets",/);
-  assert.match(config, /"\/assets\/\*"/);
+  const configText = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  const config = JSON.parse(configText.replace(/^\s*\/\/.*$/gm, ''));
+  assert.ok(config.assets.run_worker_first.includes('/assets'));
+  assert.ok(config.assets.run_worker_first.includes('/assets/*'));
 });
 
 test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
@@ -1994,7 +1995,7 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
 });
 
-test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
+test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
   let retentionRuns = 0;
   let bucketReads = 0;
   const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
@@ -2011,7 +2012,7 @@ test('unknown scheduled cron is reported to Sentry and still runs retention clea
   } finally {
     recorder.restore();
   }
-  assert.equal(retentionRuns, 2);
+  assert.equal(retentionRuns, 0);
   assert.equal(bucketReads, 0);
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
