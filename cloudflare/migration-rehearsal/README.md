@@ -14,7 +14,7 @@ disagree, the rehearsal reports the disagreement.
 
 ```powershell
 pnpm run test:migration-rehearsal
-pnpm run rehearsal:firestore-d1 -- --seed 20261214 --out .\migration-rehearsal-report.json
+pnpm run rehearse:migration -- --seed 20261214 --out .\migration-rehearsal-report.json
 ```
 
 Options: `--seed N` changes the generated accounts, `--limit N` sign-in
@@ -51,7 +51,11 @@ against a handful of hand-built accounts in well under a minute.
    is not imported because it needs the `server` package dependencies
    (firebase-admin) installed beside its own package.json.
 3. Snapshots are keyed by the sha256 email hash the Worker uses for R2
-   (`by-email/<hash>.json`).
+   (`by-email/<hash>.json`). The R2 fixture also serves a `manifest.json`
+   listing every exported snapshot hash with `complete: true`, modeling the
+   upload after a clean export of those files. The focused tests separately
+   prove that a missing, incomplete, or unlisted manifest is refused with 409
+   and imports nothing.
 4. A local Miniflare D1 database is created and the real files in
    `cloudflare/migrations` are applied statement by statement. The
    Miniflare D1 `exec` helper only accepts one statement per line, so
@@ -81,7 +85,7 @@ every person and webhook scenario. Predicted rejections and predicted
 losses are still reported as outcomes and findings. Exit code 1 means
 something unexpected happened.
 
-## Breakage this rehearsal is designed to surface
+## Characteristics and breakage this rehearsal covers
 
 - Whole-account cliffs. One oversized cycle, a total over 20 MB, or one
   malformed record fails the entire account migration. Nothing is
@@ -91,11 +95,9 @@ something unexpected happened.
   email, and accounts over a snapshot limit never produce a per-user
   snapshot. Their data stays only in the full snapshot, which first-login
   migration never reads, so a changed or missing email means a silent
-  empty account.
-- The Worker trusts the R2 key. It does not check the snapshot manifest
-  and does not cross-check the snapshot profile email or uid against the
-  Clerk identity beyond the email hash used to fetch the object. A
-  snapshot filed under the wrong hash migrates into the wrong account.
+  empty account. Because the real exporter marks such an export
+  incomplete, those profiles also block upload of a complete manifest
+  until they are resolved or excluded.
 - Pending premium can be lost or stuck. A migrated premium user whose
   Stripe subscription lookup fails stays in pending verification, with
   retries throttled to one attempt per 15 minutes per sign-in sequence.
@@ -103,11 +105,9 @@ something unexpected happened.
   and removes premium.
 - Webhook timing. An event that arrives before the user is provisioned
   gets a 503, but its claim row stays in processing, so redeliveries
-  inside 10 minutes are turned away as already in progress. An event for
-  an unknown customer with no account metadata is acknowledged and marked
-  completed, which loses it permanently. A webhook-applied entitlement
-  keeps the snapshot `pendingStripeSync` flag, so the next sign-in
-  re-verifies against Stripe.
+  inside 10 minutes are turned away as already in progress. A Checkout
+  event whose Stripe subscription read fails returns 500 and deletes its
+  claim row, so immediate retry works there.
 - Quota documentation mismatch. The schema deliberately does not count
   migrated rows against new-write quotas, so accounts over the
   new-account limits can still create new records. The migration research
@@ -117,6 +117,20 @@ something unexpected happened.
   dropped silently. Typed Firestore values inside settings, metrics, or
   workflow data (the exporter's geoPoint, documentReference, and bytes
   tags) migrate verbatim as tag objects.
+
+## Bugs found here and now asserted as regressions
+
+- Snapshot owner and manifest validation (#2121, fixed in #2172). A
+  snapshot filed under another account's email hash is refused with 409
+  and imports no rows; a missing or incomplete manifest is refused the
+  same way. The focused test and the full run assert the refusal.
+- Pending Stripe sync after a webhook (#2122, fixed in #2176). A
+  webhook-applied entitlement clears the snapshot `pendingStripeSync`
+  flag, and the next sign-in adds no Stripe lookup and keeps the webhook
+  result. Both paths are asserted.
+- Unknown-customer event loss (#2054). A subscription event with no
+  account metadata and no known customer returns 503 instead of being
+  acknowledged as completed, so the event stays retryable.
 
 ## Gaps a production migration still needs
 

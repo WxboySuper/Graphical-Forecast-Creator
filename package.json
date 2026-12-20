@@ -86,7 +86,7 @@
     "test:server": "npm test --prefix server",
     "test:beta-worker": "node --test cloudflare/beta-clerk-d1-worker.test.mjs",
     "test:migration-rehearsal": "node --test cloudflare/migration-rehearsal/rehearsal.test.mjs",
-    "rehearsal:firestore-d1": "node cloudflare/migration-rehearsal/rehearse.mjs",
+    "rehearse:migration": "node cloudflare/migration-rehearsal/rehearse.mjs",
     "test:coverage": "jest --coverage",
     "perf": "cross-env GFC_PERF=1 jest --runInBand src/performance",
     "test:firestore-rules": "pnpm exec firebase emulators:exec --only firestore --project gfc-rules-test \"node --test tests/firestore.rules.test.mjs\"",
