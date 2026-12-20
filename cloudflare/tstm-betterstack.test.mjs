@@ -114,12 +114,29 @@ test('listOpenMonitorIncidents rejects rows that lack an id', async () => {
   );
 });
 
-test('listOpenMonitorIncidents skips unlinked rows when filtering by monitor', async () => {
+test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [{ id: 'orphan', attributes: { cause: '503' } }],
   }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /missing monitor linkage/,
+  );
+});
+
+test('listOpenMonitorIncidents skips unlinked rows on a mixed page when filtering by monitor', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [
+      { id: 'orphan', attributes: { cause: '503' } },
+      {
+        id: 'live',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      },
+    ],
+  }), { status: 200 });
   const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
-  assert.deepEqual(incidents, []);
+  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
 });
 
 test('listOpenMonitorIncidents rejects non-array data payloads', async () => {

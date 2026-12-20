@@ -230,6 +230,7 @@ export const listOpenMonitorIncidents = async ({
     }
     const rows = body.data;
     if (rows.length === 0) break;
+    let pageHasMonitorLinkage = false;
     for (const row of rows) {
       const id = row?.id;
       if (id === undefined || id === null) {
@@ -237,6 +238,7 @@ export const listOpenMonitorIncidents = async ({
       }
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
+        if (relationshipId) pageHasMonitorLinkage = true;
         if (!relationshipId) continue;
         if (String(relationshipId) !== monitorFilter) continue;
       }
@@ -248,6 +250,9 @@ export const listOpenMonitorIncidents = async ({
         cause: row.attributes?.cause ?? null,
         monitorId: relationshipId ? String(relationshipId) : null,
       });
+    }
+    if (monitorFilter && rows.length > 0 && !pageHasMonitorLinkage && incidents.length === 0) {
+      throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const hasNext = incidentListHasNextPage(body, rows);
     if (!hasNext) break;
