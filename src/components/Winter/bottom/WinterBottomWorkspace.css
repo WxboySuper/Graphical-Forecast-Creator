@@ -1,0 +1,374 @@
+.winter-bottom {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-primary);
+}
+
+.winter-bottom__header {
+  z-index: 3;
+  display: flex;
+  min-height: 56px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+}
+
+.winter-bottom__brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.winter-bottom__mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.winter-bottom__surfaces {
+  display: flex;
+  min-width: 0;
+  align-self: stretch;
+  gap: 3px;
+  margin-left: 8px;
+}
+
+.winter-bottom__surfaces button,
+.winter-bottom__tabs button {
+  display: inline-flex;
+  min-width: 72px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.winter-bottom__surfaces button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.winter-bottom__surfaces button:hover,
+.winter-bottom__tabs button:hover {
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+}
+
+.winter-bottom__surfaces button[aria-selected='true'] {
+  border-bottom-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.winter-bottom__save-state {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.winter-bottom__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.winter-bottom__actions svg {
+  width: 15px;
+  height: 15px;
+}
+
+.winter-bottom__main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.winter-bottom__map {
+  position: relative;
+  min-height: 180px;
+  flex: 1 1 auto;
+  overflow: hidden;
+  background: #dfe9f2;
+}
+
+.dark-mode .winter-bottom__map {
+  background: #132033;
+}
+
+.winter-bottom__dock {
+  z-index: 2;
+  display: flex;
+  min-height: 174px;
+  max-height: min(34vh, 300px);
+  flex: 0 0 224px;
+  flex-direction: column;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  box-shadow: 0 -4px 18px rgb(0 0 0 / 8%);
+}
+
+.winter-bottom__tabs {
+  display: flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+
+.winter-bottom__tabs button {
+  min-width: 80px;
+}
+
+.winter-bottom__tabs button[aria-selected='true'] {
+  border-bottom-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.winter-bottom__panel {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 12px 16px 14px;
+  overflow: auto;
+}
+
+.winter-bottom__panel .winter-rail__sections {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.winter-bottom__panel .winter-section {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.winter-bottom__draw-panel {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  gap: 16px;
+}
+
+.winter-bottom__draw-panel > div:first-child {
+  min-width: 190px;
+  margin-right: auto;
+}
+
+.winter-bottom__draw-panel .winter-section__title {
+  margin: 0 0 4px;
+}
+
+.winter-bottom__draw-panel .winter-field {
+  width: min(220px, 23vw);
+}
+
+.winter-bottom__draw-hint {
+  max-width: 200px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.winter-bottom__surface-panel {
+  width: min(100%, 1000px);
+  min-height: 0;
+  flex: 1 1 auto;
+  align-self: center;
+  padding: clamp(14px, 3vw, 32px);
+  overflow: auto;
+}
+
+.winter-bottom__surface-panel .winter-section {
+  gap: 14px;
+}
+
+@media (max-width: 760px) {
+  .winter-bottom__header {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 7px 9px;
+  }
+
+  .winter-bottom__brand {
+    min-width: 70px;
+  }
+
+  .winter-bottom__surfaces {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .winter-bottom__surfaces button {
+    min-width: 62px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .winter-bottom__surfaces button svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .winter-bottom__save-state {
+    order: 3;
+    flex: 1 1 80px;
+    justify-content: flex-start;
+    padding-left: 2px;
+    font-size: 10px;
+  }
+
+  .winter-bottom__actions {
+    order: 4;
+    margin-left: auto;
+  }
+
+  .winter-bottom__actions button {
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .winter-bottom__dock {
+    min-height: 210px;
+    max-height: 38vh;
+    flex-basis: 238px;
+  }
+
+  .winter-bottom__tabs {
+    padding: 0 5px;
+  }
+
+  .winter-bottom__tabs button {
+    min-width: 74px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .winter-bottom__panel {
+    padding: 10px;
+  }
+
+  .winter-bottom__panel .winter-section__head {
+    align-items: center;
+  }
+
+  .winter-bottom__panel .winter-section__actions {
+    justify-content: flex-start;
+  }
+
+  .winter-bottom__draw-panel {
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .winter-bottom__draw-panel > div:first-child {
+    width: 100%;
+  }
+
+  .winter-bottom__draw-panel .winter-field {
+    width: calc(50% - 4px);
+    flex: 1 1 120px;
+  }
+
+  .winter-bottom__draw-hint {
+    display: none;
+  }
+
+  .winter-bottom__panel .winter-rail__sections {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .winter-bottom__panel .winter-section {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .winter-bottom__header {
+    gap: 4px;
+  }
+
+  .winter-bottom__brand {
+    min-width: 56px;
+    gap: 5px;
+    font-size: 13px;
+  }
+
+  .winter-bottom__mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .winter-bottom__surfaces button {
+    min-width: 52px;
+    gap: 4px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+
+  .winter-bottom__actions button span {
+    display: none;
+  }
+
+  .winter-bottom__actions button {
+    width: 32px;
+    padding: 0;
+  }
+}
+
+@media (max-height: 480px) {
+  .winter-bottom__header {
+    min-height: 42px;
+    padding-block: 3px;
+  }
+
+  .winter-bottom__map {
+    min-height: 72px;
+  }
+
+  .winter-bottom__dock {
+    min-height: 108px;
+    max-height: 50vh;
+    flex-basis: 120px;
+  }
+
+  .winter-bottom__tabs {
+    min-height: 34px;
+  }
+}
+
+/* Author display rules would otherwise override the UA [hidden] rule for kept-mounted regions. */
+.winter-bottom [hidden] {
+  display: none !important;
+}

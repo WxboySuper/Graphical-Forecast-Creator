@@ -1,0 +1,128 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createExampleDoc } from '../core/winterModel';
+import { useWinterForecast } from '../core/useWinterForecast';
+import type { WinterArea } from '../core/winterTypes';
+import { WinterBottomWorkspace } from './WinterBottomWorkspace';
+
+const drawnPolygon = { type: 'Polygon', coordinates: [[[-100, 42], [-99, 42], [-99, 43], [-100, 42]]] } as const;
+const mockController = {
+  doc: createExampleDoc(),
+  updateDoc: jest.fn(),
+  commitAreas: jest.fn((_updater: (areas: WinterArea[]) => WinterArea[]) => true),
+  replaceDoc: jest.fn(),
+  undo: jest.fn(),
+  redo: jest.fn(),
+  canUndo: true,
+  canRedo: true,
+  tool: 'select',
+  setTool: jest.fn(),
+  selectedAreaId: null,
+  selectArea: jest.fn(),
+  setActiveWindowId: jest.fn(),
+  setActiveLayerId: jest.fn((_id: string | null) => undefined),
+  saveStatus: 'saved',
+  lastSaved: null,
+  discussionResetKey: 0,
+};
+
+jest.mock('../core/useWinterForecast', () => ({ useWinterForecast: jest.fn() }));
+jest.mock('../../Layout', () => ({ useAppLayout: () => ({ addToast: jest.fn() }) }));
+jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../../Map/UnofficialBadge', () => () => <div>Unofficial forecast</div>);
+jest.mock('../core/WinterMap', () => ({
+  WinterMap: ({ onAreaDrawn }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void }) => (
+    <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
+  ),
+}));
+
+describe('WinterBottomWorkspace', () => {
+  beforeEach(() => {
+    jest.mocked(useWinterForecast).mockReturnValue(mockController as unknown as ReturnType<typeof useWinterForecast>);
+  });
+
+  it('renders the workspace and switches map controls and surfaces', async () => {
+    render(<WinterBottomWorkspace />);
+
+    expect(await screen.findByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    expect(screen.getByRole('region', { name: 'Time windows' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    expect(screen.getByRole('region', { name: 'Layers' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Categories' }));
+    expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Discussion' }));
+    expect(screen.getByRole('textbox', { name: 'Forecast discussion' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
+    expect(screen.getByRole('region', { name: 'Storm timeline' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Map' }));
+    expect(screen.getByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
+  });
+
+  it('hands completed map drawings into the shared forecast history hook', async () => {
+    render(<WinterBottomWorkspace />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish map drawing' }));
+    await waitFor(() => expect(mockController.commitAreas).toHaveBeenCalledWith(expect.any(Function)));
+    const updateAreas = mockController.commitAreas.mock.calls.at(-1)?.[0];
+    expect(updateAreas?.(mockController.doc.areas)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ windowId: mockController.doc.activeWindowId, geometry: drawnPolygon }),
+    ]));
+  });
+
+  it('keeps the map and unfinished window form mounted while tabs change', async () => {
+    render(<WinterBottomWorkspace />);
+    const windowsTab = screen.getByRole('tab', { name: 'Windows' });
+    fireEvent.click(windowsTab);
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Late snow band' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    fireEvent.click(windowsTab);
+    expect(screen.getByLabelText('Name')).toHaveValue('Late snow band');
+    expect(screen.getByRole('button', { name: 'Finish map drawing', hidden: true })).toBeInTheDocument();
+  });
+
+  it('provides named compact actions and linked, keyboard-operable tabs', () => {
+    render(<WinterBottomWorkspace />);
+    expect(screen.getByRole('button', { name: 'Save / JSON' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    const mapTab = screen.getByRole('tab', { name: 'Map' });
+    expect(mapTab).toHaveAttribute('aria-controls', 'winter-surface-panel-map');
+    fireEvent.keyDown(mapTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Discussion' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Discussion' }), { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Timeline' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('passes null when the drawing layer placeholder is selected', () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.change(screen.getByLabelText('Drawing layer'), { target: { value: '' } });
+    expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
+  });
+
+  it('returns to the select tool when side-by-side compare opens and exits', () => {
+    jest.mocked(mockController.setTool).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side' }));
+    expect(mockController.setTool).toHaveBeenCalledWith('select');
+    jest.mocked(mockController.setTool).mockClear();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Exit side by side' })[0]);
+    expect(mockController.setTool).toHaveBeenCalledWith('select');
+  });
+
+  it('marks failed local saves with the error status class', () => {
+    jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, saveStatus: 'error' } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    const saveStatus = screen.getAllByRole('status').find((element) => element.textContent?.includes('Save failed'));
+    expect(saveStatus).toHaveClass('is-error');
+  });
+
+  it('reduces map and dock minimums in short landscape viewports', () => {
+    const styles = readFileSync(join(__dirname, 'WinterBottomWorkspace.css'), 'utf8').replace(/\r\n/g, '\n');
+    expect(styles).toContain('@media (max-height: 480px)');
+    expect(styles).toContain('.winter-bottom__map {\n    min-height: 72px;');
+    expect(styles).toContain('.winter-bottom__dock {\n    min-height: 108px;');
+  });
+});
