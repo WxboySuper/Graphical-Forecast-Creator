@@ -371,7 +371,7 @@ test('scheduled handler logs and propagates Better Stack sync failures', async (
     if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
-    return new Response(JSON.stringify({ errors: ['invalid'] }), { status: 422 });
+    return new Response(JSON.stringify({ errors: ['invalid Bearer token-test'] }), { status: 422 });
   };
   try {
     await assert.rejects(
@@ -383,6 +383,9 @@ test('scheduled handler logs and propagates Better Stack sync failures', async (
     globalThis.fetch = originalFetch;
   }
   assert.ok(errors.some((line) => line.includes('[tstm-worker] status sync error')));
+  for (const line of errors) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
+  }
 });
 
 test('the byte cap matches the publisher, so the Worker never refuses an object the publisher can write', () => {

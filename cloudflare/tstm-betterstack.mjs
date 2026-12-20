@@ -60,7 +60,7 @@ export const isTerminalBetterStackStateError = (error) => {
  * @param {unknown} body
  */
 const apiError = (label, status, body) => {
-  const error = new Error(`${label}: HTTP ${status} ${JSON.stringify(body?.errors ?? body ?? '')}`);
+  const error = new Error(`${label}: HTTP ${status}`);
   error.httpStatus = status;
   error.responseBody = body;
   return error;

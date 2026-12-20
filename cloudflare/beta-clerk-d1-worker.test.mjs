@@ -2058,7 +2058,7 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
   assertSentryReport(recorder.calls, 'scheduled-tstm-status-sync-failed', ['token-test']);
   const betaError = logs.find((line) => line.includes('[beta-worker] TSTM status sync failed'));
   assert.ok(betaError, 'beta worker logs the TSTM sync failure');
-  assert.match(betaError, /\[redacted\]/);
+  assert.match(betaError, /HTTP 422/);
   for (const line of logs) {
     assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
   }
