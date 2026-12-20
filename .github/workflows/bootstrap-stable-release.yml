@@ -26,7 +26,7 @@ jobs:
     concurrency:
       group: stable-bootstrap
       cancel-in-progress: false
-    environment: production-promote
+    environment: stable-branch-admin
     env:
       SOURCE_REF: ${{ inputs.source_ref }}
       TARGET_VERSION: ${{ inputs.version }}
@@ -91,7 +91,7 @@ jobs:
         env:
           STABLE_BRANCH: ${{ steps.validate.outputs.stable_branch }}
           SOURCE_SHA: ${{ steps.validate.outputs.source_sha }}
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GH_PAT: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
         run: |
           set -euo pipefail
           GIT_AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_PAT" | base64 -w0)"
@@ -104,7 +104,7 @@ jobs:
         id: next_major
         env:
           STABLE_MAJOR: ${{ steps.validate.outputs.stable_branch }}
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GH_PAT: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
         run: |
           set -euo pipefail
           GIT_AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_PAT" | base64 -w0)"
@@ -132,8 +132,8 @@ jobs:
 
       - name: Open next-major version PR
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
-          GH_PAT: ${{ secrets.GH_PAT }}
+          GH_TOKEN: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
+          GH_PAT: ${{ secrets.STABLE_BRANCH_ADMIN_PAT }}
           NEXT_VERSION: ${{ steps.next_major.outputs.version }}
         run: |
           echo "::add-mask::$GH_PAT"

@@ -1,4 +1,4 @@
-/** Opens the Auto-TSTM preview from the Tools tab, closes it on Cancel with the map still showing, and shows the button disabled on day 3. */
+/** Opens the Auto-TSTM preview from the Tools tab, fetches cached guidance for the active day, and closes it on Cancel. */
 import { test, expect } from '@playwright/test';
 
 const bypassLocalBeta = async (page: import('@playwright/test').Page) => {
@@ -18,10 +18,30 @@ const acceptAgreementsIfPresent = async (page: import('@playwright/test').Page) 
   }
 };
 
-// Auto-TSTM is temporarily disabled client-side while the SPC HREF source is
-// decommissioned (REFS / REFSCT replacement planned for v2). The client must not
-// hit /api/tstm/* in normal use and the entry point must stay visibly disabled.
-test.describe('Auto-TSTM disabled (HREF decommission)', () => {
+const cachedGuidance = {
+  features: [{
+    type: 'Feature',
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]],
+    },
+    properties: { probability: 'TSTM' },
+  }],
+  run: '2026-06-15T12:00:00Z',
+  domain: 'conus',
+  forecastHours: [24],
+  effectiveStart: '2026-06-15T12:00:00Z',
+  effectiveEnd: '2026-06-16T12:00:00Z',
+  warnings: [],
+  thresholds: { calibratedThunderCoreProbability: 0.3, calibratedThunderSupportProbability: 0.1 },
+  sources: {},
+  generatedAt: '2026-06-15T14:30:00Z',
+};
+
+// Auto-TSTM is enabled on beta. The client kill switch is off, so the Tools
+// entry point stays enabled when capabilities report it available, and
+// opening the panel fetches /api/tstm/latest for the active day.
+test.describe('Auto-TSTM enabled', () => {
   test.beforeEach(async ({ page }) => {
     await bypassLocalBeta(page);
     // These tests measure the toolbar, so keep a live site-wide alert banner from shifting the layout.
@@ -37,32 +57,35 @@ test.describe('Auto-TSTM disabled (HREF decommission)', () => {
     });
   });
 
-  test('shows the disabled banner and keeps the entry point disabled without fetching', async ({ page }) => {
-    let tstmRequestCount = 0;
+  test('shows the entry point enabled, fetches day 1 guidance, and previews it', async ({ page }) => {
+    const requestedUrls: string[] = [];
     await page.route('**/api/tstm/**', async (route) => {
-      tstmRequestCount += 1;
+      requestedUrls.push(route.request().url());
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({}),
+        body: JSON.stringify(cachedGuidance),
       });
     });
 
     await page.goto('/forecast?localBetaBypass=true');
     await acceptAgreementsIfPresent(page);
     await expect(page.locator('.map-container')).toBeVisible({ timeout: 10000 });
-
-    await expect(page.getByTestId('auto-tstm-disabled-banner')).toContainText(
-      /temporarily disabled while the SPC HREF source/i,
-    );
-    await expect(page.getByTestId('auto-tstm-disabled-banner')).toContainText(/REFSCT.*v2/i);
+    await expect(page.getByTestId('auto-tstm-disabled-banner')).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Tools' }).click();
-    await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeDisabled();
-    await page.getByRole('group', { name: /Auto-TSTM unavailable/ }).focus();
-    await expect(page.getByRole('tooltip')).toContainText(/temporarily disabled while the SPC HREF source/i);
+    await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Auto-TSTM' }).click();
 
-    expect(tstmRequestCount).toBe(0);
+    await expect(page.getByRole('dialog')).toContainText('Auto-TSTM Preview');
+    await expect(page.getByText('Polygons')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply TSTM' })).toBeEnabled();
+
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0]).toContain('/api/tstm/latest?day=1&period=full');
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
   });
 
   test('keeps the toolbar visible on a short phone viewport', async ({ page }) => {
@@ -77,6 +100,6 @@ test.describe('Auto-TSTM disabled (HREF decommission)', () => {
     }
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(601);
     await page.getByRole('tab', { name: 'Tools' }).click();
-    await expect(page.getByRole('button', { name: /Auto-TSTM/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeEnabled();
   });
 });

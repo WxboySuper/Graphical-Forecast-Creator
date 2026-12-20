@@ -6,7 +6,7 @@
 import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
-import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace } from '../store/forecastSlice';
+import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, updateDiscussionDraft } from '../store/forecastSlice';
 import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
@@ -15,8 +15,8 @@ jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
 }));
 
-const Harness = ({ workspaceId = 'severe', userId }: { workspaceId?: 'severe' | 'custom'; userId?: string }) => {
-  useAutoSave(userId, workspaceId);
+const Harness = ({ workspaceId = 'severe', userId, enabled = true }: { workspaceId?: 'severe' | 'custom' | 'winter'; userId?: string; enabled?: boolean }) => {
+  useAutoSave(userId, workspaceId, enabled);
   return null;
 };
 
@@ -232,6 +232,36 @@ describe('useAutoSave', () => {
     expect(localStorage.getItem('forecastData')).toBe(JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } }));
   });
 
+  test('persists unpublished discussion drafts with the autosave snapshot', async () => {
+    const store = createStore();
+    const draft = {
+      mode: 'diy' as const,
+      validStart: '2026-07-13T00:00',
+      validEnd: '2026-07-14T00:00',
+      forecasterName: 'Draft author',
+      diyContent: 'Unpublished draft text',
+      lastModified: '2026-07-13T00:00:00.000Z',
+    };
+    render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(updateDiscussionDraft({ scopeId: 'day-1', draft }));
+    });
+    await waitFor(() => expect(serializeForecast).not.toHaveBeenCalled());
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(JSON.parse(localStorage.getItem('forecastData') ?? '{}')).toMatchObject({
+      discussionDraftsByScope: { 'day-1': draft },
+    });
+  });
+
   test('flushes the latest pending edit synchronously on pagehide', async () => {
     const store = createStore();
     const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
@@ -354,6 +384,29 @@ describe('useAutoSave', () => {
       workspaceId: 'severe',
       forecast: { serialized: true, cycleDate: '2026-04-26' },
     });
+  });
+
+  test('writes nothing to a disabled workspace slot', async () => {
+    const store = createStore();
+
+    render(
+      <Provider store={store}>
+        <Harness userId="user-1" workspaceId="winter" enabled={false} />
+      </Provider>
+    );
+
+    act(() => {
+      store.dispatch(setCycleDate('2026-12-12'));
+    });
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(serializeForecast).not.toHaveBeenCalled();
+    expect(localStorage.getItem(getAutoSaveStorageKey('user-1', 'winter'))).toBeNull();
   });
 
   test('clears pending saves and silently ignores serialization failures', async () => {

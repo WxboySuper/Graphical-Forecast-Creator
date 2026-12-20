@@ -3,8 +3,11 @@ import { postTelemetry } from './network';
 
 export const TELEMETRY_EVENTS = [
   'page_view', 'forecast_created', 'first_shape_drawn', 'forecast_exported', 'forecast_shared',
-  'forecast_saved_cloud', 'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'verification_used',
-  'map_layer_changed', 'premium_feature_used', 'error_shown',
+  'forecast_saved_cloud', 'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'winter_workspace_opened',
+  'winter_window_created', 'winter_area_drawn', 'winter_exported', 'winter_sample_loaded', 'winter_layout_used',
+  'verification_used', 'map_layer_changed', 'premium_feature_used', 'error_shown',
+  'year_in_forecasting_opened', 'year_in_forecasting_last_scene_reached', 'year_in_forecasting_guess',
+  'year_in_forecasting_voice_switched', 'year_in_forecasting_card_downloaded',
 ] as const;
 
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number];

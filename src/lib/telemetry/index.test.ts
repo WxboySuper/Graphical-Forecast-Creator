@@ -36,6 +36,17 @@ test('keeps opt-in events silent until consent is granted', () => {
 test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('first_shape_drawn')).toBe(true);
   expect(isAllowedTelemetryEvent('mesoscale_workspace_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_workspace_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_window_created')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_area_drawn')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_exported')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_sample_loaded')).toBe(true);
+  expect(isAllowedTelemetryEvent('winter_layout_used')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_last_scene_reached')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_guess')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_voice_switched')).toBe(true);
+  expect(isAllowedTelemetryEvent('year_in_forecasting_card_downloaded')).toBe(true);
   setTelemetryConsent('granted');
   trackEvent('first_shape_drawn');
   trackEvent('mesoscale_workspace_opened', 'mesoscale');
@@ -62,6 +73,12 @@ test('syncs consent changes from another tab', () => {
   localStorage.setItem(TELEMETRY_CONSENT_KEY, 'granted');
   act(() => window.dispatchEvent(new StorageEvent('storage', { key: TELEMETRY_CONSENT_KEY })));
   expect(result.current[0]).toBe('granted');
+});
+
+test('syncs consent changes in the same tab when another component updates storage', () => {
+  const { result } = renderHook(() => useTelemetryConsent());
+  act(() => setTelemetryConsent('denied'));
+  expect(result.current[0]).toBe('denied');
 });
 
 test('sends only allowlisted event, short safe detail and app version', () => {

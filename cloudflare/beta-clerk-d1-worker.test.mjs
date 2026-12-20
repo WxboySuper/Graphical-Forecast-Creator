@@ -1,11 +1,14 @@
+// @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
+import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
+import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -21,14 +24,32 @@ const createToken = (sessionId = 'sess_beta_test') => {
   return `${content}.${sign('RSA-SHA256', Buffer.from(content), privateKey).toString('base64url')}`;
 };
 
-const createEnv = (db = new D1Mock(), snapshot = null) => ({
-  DB: db,
+const emailHash = (email) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+const snapshotManifest = (overrides = {}) => ({
+  projectId: 'beta-project',
+  fullSnapshotCount: 2,
+  userSnapshotCount: 1,
+  userSnapshotEmailHashes: [emailHash('test@example.com')],
+  skippedNoEmailCount: 0,
+  malformedLegacyCycleCount: 0,
+  accountFailures: [],
+  complete: true,
+  ...overrides,
+});
+
+const createEnv = (db = new D1Mock(), snapshot = null, manifest = snapshot ? snapshotManifest() : null) => ({
+  ...createWebhookEnv(db),
   PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
-  CLERK_SECRET_KEY: 'sk_test_worker',
   ASSETS: { fetch: () => new Response('assets') },
-  FIRESTORE_SNAPSHOT: { get: () => snapshot ? ({ json: () => snapshot }) : null },
+  FIRESTORE_SNAPSHOT: {
+    get: (key) => {
+      if (key === 'manifest.json') return manifest ? { json: () => manifest } : null;
+      if (key === `by-email/${emailHash('test@example.com')}.json`) return snapshot ? { json: () => snapshot } : null;
+      return null;
+    },
+  },
 });
 
 const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
@@ -36,6 +57,42 @@ const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Requ
   headers: { Authorization: `Bearer ${createToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
+
+/** A stored Auto-TSTM object that is fresh at the real clock, as the publish workflow writes it. */
+const storedTstm = (overrides = {}) => ({
+  run: new Date().toISOString(),
+  day: 1,
+  period: 'full',
+  features: [{ type: 'Feature', properties: {}, geometry: null }],
+  effectiveStart: new Date().toISOString(),
+  effectiveEnd: new Date(Date.now() + 24 * 3600_000).toISOString(),
+  generatedAt: new Date().toISOString(),
+  ingestedAt: new Date().toISOString(),
+  complete: true,
+  ...overrides,
+});
+
+/** A fake R2 binding with the same shape tstm-worker.mjs reads. */
+const tstmBucketWith = (objects = {}) => {
+  const reads = [];
+  return {
+    reads,
+    get: (key) => {
+      reads.push(key);
+      if (!(key in objects)) return null;
+      const body = typeof objects[key] === 'string' ? objects[key] : JSON.stringify(objects[key]);
+      return { size: Buffer.byteLength(body), text: () => body };
+    },
+  };
+};
+
+/** Beta env with Auto-TSTM enabled against the given fake bucket. */
+const tstmEnv = (bucket) => ({
+  ...createEnv(),
+  TSTM_GENERATION_ENABLED: 'true',
+  TSTM_BUCKET: bucket,
+  CORS_ALLOWED_ORIGINS: 'https://beta.gfcweather.com',
+});
 
 const withClerkFetch = async (action, stripeFetch = null) => {
   const originalFetch = globalThis.fetch;
@@ -56,22 +113,148 @@ const withClerkFetch = async (action, stripeFetch = null) => {
 };
 
 test('the Worker serves health and public billing configuration without a user session', async () => {
-  const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
-  assert.deepStrictEqual(verified.errors, undefined);
-  assert.equal((verified.data || verified).sub, 'user_beta_test');
-  const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), createEnv());
-  assert.equal(health.status, 200);
-  assert.equal((await health.json()).service, 'gfc-beta-worker');
-  const config = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), createEnv());
-  assert.equal(config.status, 200);
-  assert.equal((await config.json()).checkoutEnabled, false);
-  const unavailable = createEnv({ prepare: () => ({ first: async () => { throw new Error('no migrated schema'); } }) });
-  const unhealthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), unavailable);
-  assert.equal(unhealthy.status, 503);
-  assert.deepStrictEqual(await unhealthy.json(), { status: 'error', service: 'gfc-beta-worker', database: false });
-  const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
-  assert.equal(missingDatabase.status, 503);
-  assert.equal((await missingDatabase.json()).status, 'error');
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const verified = await verifyToken(createToken(), { jwtKey, authorizedParties: ['https://beta.gfcweather.com'] });
+    assert.ok(verified.errors === undefined);
+    assert.equal((verified.data || verified).sub, 'user_beta_test');
+    const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), createEnv());
+    assert.equal(health.status, 200);
+    assert.deepStrictEqual(await health.json(), { ok: true });
+    const config = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), createEnv());
+    assert.equal(config.status, 200);
+    assert.equal((await config.json()).checkoutEnabled, false);
+    const unavailable = createEnv({ prepare: () => ({ first: () => { throw new Error('no migrated schema'); } }) });
+    const unhealthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), unavailable);
+    assert.equal(unhealthy.status, 503);
+    assert.deepStrictEqual(await unhealthy.json(), { ok: false, failing: ['beta.d1'] });
+    assert.equal(unhealthy.headers.get('cache-control'), 'public, max-age=5');
+    const missingDatabase = await worker.fetch(new Request('https://beta.gfcweather.com/api/health'), { ...createEnv(), DB: undefined });
+    assert.equal(missingDatabase.status, 503);
+    assert.deepStrictEqual(await missingDatabase.json(), { ok: false, failing: ['beta.d1'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('the app health route checks its HTML marker and deployed JavaScript bundle', async () => {
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  try {
+    const assets = { fetch: (assetRequest) => new URL(assetRequest.url).pathname === '/'
+      ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script type="module" src="/assets/app-abc12345.js"></script>', { headers: { 'content-type': 'text/html' } })
+      : new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }) };
+    const healthy = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), { ...createEnv(), ASSETS: assets });
+    assert.equal(healthy.status, 200);
+    assert.deepStrictEqual(await healthy.json(), { ok: true });
+
+    const broken = await worker.fetch(new Request('https://beta.gfcweather.com/api/app-health'), {
+      ...createEnv(), ASSETS: { fetch: () => new Response('not a bundle', { status: 404 }) },
+    });
+    assert.equal(broken.status, 503);
+    assert.deepStrictEqual(await broken.json(), { ok: false, failing: ['app.html_unavailable'] });
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('capabilities report Auto-TSTM only when the deployment switch and R2 binding are both present', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const enabled = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), tstmEnv(bucket));
+  assert.equal(enabled.status, 200);
+  assert.deepStrictEqual(await enabled.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: true, reason: 'available' } },
+  });
+
+  const noSwitch = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...createEnv(), TSTM_BUCKET: bucket,
+  });
+  assert.deepStrictEqual(await noSwitch.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } },
+  });
+
+  const noBucket = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...createEnv(), TSTM_GENERATION_ENABLED: 'true',
+  });
+  assert.deepStrictEqual(await noBucket.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } },
+  });
+
+  const emergency = await worker.fetch(new Request('https://beta.gfcweather.com/api/capabilities/status'), {
+    ...tstmEnv(bucket), EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED',
+  });
+  assert.deepStrictEqual(await emergency.json(), {
+    capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'emergency_disabled' } },
+  });
+});
+
+test('beta serves cached Auto-TSTM from R2 without a session, and rejects writes', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const env = tstmEnv(bucket);
+
+  const latest = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/latest?day=1&period=full'), env);
+  assert.equal(latest.status, 200);
+  assert.equal((await latest.json()).day, 1);
+  assert.deepEqual(bucket.reads, ['tstm/v1/day1/full.json']);
+
+  const status = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/status'), env);
+  assert.equal(status.status, 200);
+  const statusBody = await status.json();
+  assert.equal(statusBody.cache.day1.full.available, true);
+  assert.equal(statusBody.cache.day2.full.reason, 'cache_miss');
+
+  const post = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/latest?day=1', { method: 'POST' }), env);
+  assert.equal(post.status, 405);
+});
+
+test('a disabled beta deployment gates Auto-TSTM before any R2 read', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const env = { ...tstmEnv(bucket), EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED' };
+  for (const path of ['/api/tstm/latest?day=1&period=full', '/api/tstm/status']) {
+    const response = await worker.fetch(new Request(`https://beta.gfcweather.com${path}`), env);
+    assert.equal(response.status, 404, path);
+    assert.deepStrictEqual(await response.json(), { error: 'Auto-TSTM is not enabled on this deployment.' });
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
+  assert.deepEqual(bucket.reads, []);
+  const health = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/health'), env);
+  assert.equal(health.status, 503);
+  assert.deepEqual(await health.json(), { ok: false, failing: ['tstm.day2.cache_miss'] });
+});
+
+test('the beta wrangler config binds the TSTM bucket and enables the deployment switch', async () => {
+  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /"binding": "TSTM_BUCKET",\s*"bucket_name": "gfc-tstm"/);
+  assert.match(config, /"TSTM_GENERATION_ENABLED": "true"/);
+  assert.match(config, /"pattern": "beta\.gfcweather\.com"/);
+  assert.doesNotMatch(config, /"pattern": "app\.gfcweather\.com"/);
+});
+
+test('the beta wrangler config routes asset paths through the Worker', async () => {
+  const config = JSON.parse(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  assert.ok(config.assets.run_worker_first.includes('/assets'));
+  assert.ok(config.assets.run_worker_first.includes('/assets/*'));
+});
+
+test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
+  const missing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+
+  const failed = new Response('<!doctype html><html><body>forbidden</body></html>', {
+    status: 403,
+    headers: { 'content-type': 'text/html' },
+  });
+  const passthrough = await worker.fetch(new Request('https://beta.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.resolve(failed) },
+  });
+  assert.equal(passthrough, failed);
+  assert.equal(passthrough.status, 403);
 });
 
 test('authentication rejects signed sessions when no authorized party is configured', async () => {
@@ -157,11 +340,14 @@ test('first verified Clerk request migrates matching snapshot data and verifies 
     assert.equal(body.user.id, 'user_beta_test');
     assert.equal(body.user.betaAccess, true);
     assert.equal(body.user.migrationStatus, 'complete');
+    assert.equal(body.user.migrationWarning, null);
     assert.equal(body.settings.darkMode, true);
     assert.equal(body.entitlement.uid, 'user_beta_test');
     assert.equal(body.entitlement.premiumActive, true);
     assert.equal(body.entitlement.billingStatus, 'active');
     assert.equal(body.entitlement.pendingStripeSync, false);
+    assert.ok(body.entitlement.lastStripeEventCreated > 0);
+    assert.equal(Object.hasOwn(body.entitlement, 'lastStripeEventType'), false);
     assert.equal(body.metrics.uid, 'user_beta_test');
     assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
   }, async (input) => {
@@ -192,7 +378,7 @@ test('existing Clerk accounts refresh their email and display name safely', asyn
     const response = await call('/api/me/bootstrap', createEnv(db));
     assert.equal(response.status, 200);
     assert.deepStrictEqual((await response.json()).user, {
-      id: 'user_beta_test', email: 'test@example.com', displayName: 'Beta Tester', betaAccess: true, migrationStatus: 'complete',
+      id: 'user_beta_test', email: 'test@example.com', displayName: 'Beta Tester', betaAccess: true, migrationStatus: 'complete', migrationWarning: null,
     });
   });
 });
@@ -201,7 +387,10 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
   const db = new D1Mock();
   await withClerkFetch(async () => {
     const initial = await call('/api/me/bootstrap', createEnv(db));
-    assert.equal((await initial.json()).user.migrationStatus, 'no_match');
+    const initialBody = await initial.json();
+    assert.equal(initialBody.user.migrationStatus, 'no_match');
+    assert.match(initialBody.user.migrationWarning, /starts empty/);
+    assert.match(initialBody.user.migrationWarning, /different email/);
     const localSettings = await call('/api/user/settings', createEnv(db), {
       method: 'PUT', body: { settings: { darkMode: true, localOnly: 'keep this' } },
     });
@@ -212,14 +401,72 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     }));
     const migrated = await afterUpload.json();
     assert.equal(migrated.user.migrationStatus, 'complete');
+    assert.equal(migrated.user.migrationWarning, null);
     assert.equal(migrated.user.betaAccess, true);
     assert.deepStrictEqual(migrated.settings, { darkMode: true, localOnly: 'keep this', migratedField: 'from snapshot' });
   });
 });
 
+test('a changed email warns instead of linking, then migrates after the verified email changes back', async () => {
+  const db = new D1Mock();
+  let clerkEmail = 'new-address@example.com';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
+      return Promise.resolve(Response.json({
+        id: 'user_beta_test', first_name: 'Beta', last_name: 'Tester',
+        primary_email_address_id: 'email_test',
+        email_addresses: [{ id: 'email_test', email_address: clerkEmail, verification: { status: 'verified' } }],
+      }));
+    }
+    return originalFetch(input, init);
+  };
+  /** Calls bootstrap with a fresh session token so the Clerk profile is re-read. */
+  const bootstrap = (env, session) => worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+    headers: { Authorization: `Bearer ${createToken(session)}` },
+  }), env);
+  const oldSnapshot = {
+    uid: 'firebase_old_uid', userProfile: { email: 'test@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-kept', label: 'Kept cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  };
+  const keyAwareEnv = {
+    ...createEnv(db),
+    FIRESTORE_SNAPSHOT: {
+      get: async (key) => {
+        if (key === 'manifest.json') return { json: () => snapshotManifest() };
+        return key === await __test.emailSnapshotKey('test@example.com') ? { json: () => oldSnapshot } : null;
+      },
+    },
+  };
+  try {
+    const changed = await bootstrap(keyAwareEnv, 'session-before-email-change');
+    assert.equal(changed.status, 200);
+    const changedBody = await changed.json();
+    assert.equal(changedBody.user.email, 'new-address@example.com');
+    assert.equal(changedBody.user.migrationStatus, 'no_match');
+    assert.match(changedBody.user.migrationWarning, /starts empty/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, null);
+
+    clerkEmail = 'test@example.com';
+    const recovered = await bootstrap(keyAwareEnv, 'session-after-email-change');
+    assert.equal(recovered.status, 200, await recovered.clone().text());
+    const recoveredBody = await recovered.json();
+    assert.equal(recoveredBody.user.migrationStatus, 'complete');
+    assert.equal(recoveredBody.user.migrationWarning, null);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-kept'), true);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_old_uid');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('snapshot migration preserves cycles and products beyond new-account quotas in bounded batches', async () => {
   const db = new D1Mock();
   const env = createEnv(db, {
+    uid: 'firebase_old_uid', email: 'test@example.com',
     cloudCycles: Array.from({ length: 105 }, (_, index) => ({ id: `cycle-${index}`, label: `Cycle ${index}`, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} })),
     customProducts: Array.from({ length: 20 }, (_, index) => ({ id: `legacy-${index}`, data: { id: `product-${index}`, version: 1 } })),
   });
@@ -289,9 +536,152 @@ test('snapshot migration rejects malformed account sub-documents as a permanent 
   });
 });
 
+test('snapshot migration refuses a snapshot whose email does not match the sign-in', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    uid: 'firebase_other_uid', email: 'someone-else@example.com',
+    userProfile: { email: 'someone-else@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-other', label: 'Other person', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.settings.has('user_beta_test'), false);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a snapshot not covered by a complete migration manifest', async () => {
+  const snapshot = {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-unlisted', label: 'Unlisted cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  };
+  const scenarios = [
+    { manifest: null, error: /could not be migrated automatically/ },
+    { manifest: snapshotManifest({ complete: false }), error: /could not be migrated automatically/ },
+    { manifest: snapshotManifest({ userSnapshotEmailHashes: [emailHash('someone-else@example.com')] }), error: /does not match your sign-in/ },
+  ];
+  for (const { manifest, error } of scenarios) {
+    const db = new D1Mock();
+    await withClerkFetch(async () => {
+      const response = await call('/api/me/bootstrap', createEnv(db, snapshot, manifest));
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, error);
+      assert.equal(db.cloudCycles.size, 0);
+      assert.equal(db.settings.has('user_beta_test'), false);
+      assert.equal(db.users.has('user_beta_test'), false);
+    });
+  }
+});
+
+test('snapshot migration refuses a snapshot whose uid fields disagree', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userEntitlement: { uid: 'firebase_someone_else', premiumActive: true },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.entitlements.has('user_beta_test'), false);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a snapshot with no top-level uid', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userEntitlement: { uid: 'firebase_nested_only', premiumActive: true },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /does not match your sign-in/);
+    assert.equal(db.entitlements.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a legacy uid already linked to another Clerk account', async () => {
+  const db = new D1Mock();
+  db.users.set('other_clerk_user', {
+    clerk_id: 'other_clerk_user', email: 'other@example.com', legacy_uid: 'firebase_owner_uid',
+    display_name: 'Other', beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  const env = createEnv(db, {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-owner', label: 'Owner cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /linked to a different sign-in/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
+test('snapshot migration refuses a snapshot whose uid differs from the linked legacy uid', async () => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: 'firebase_linked_uid',
+    display_name: 'Old Name', beta_access: 1, migration_status: 'no_match', email_verified: 1,
+  });
+  const env = createEnv(db, {
+    uid: 'firebase_other_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-other', label: 'Other cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /linked to a different sign-in/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.settings.has('user_beta_test'), false);
+    assert.equal(db.users.get('user_beta_test').legacy_uid, 'firebase_linked_uid');
+    assert.equal(db.users.get('user_beta_test').display_name, 'Old Name');
+  });
+});
+
+test('snapshot migration reports a concurrent claim when the raced insert loses', async () => {
+  const db = new D1Mock();
+  db.conflictNextUserInsert = true;
+  const env = createEnv(db, {
+    uid: 'firebase_old_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com', betaAccess: true },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-raced', label: 'Raced cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/me/bootstrap', env);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, /Another sign-in claimed/);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.has('user_beta_test'), false);
+  });
+});
+
 test('snapshot migration rejects cycle fields that fail the API schema', async () => {
   const env = createEnv(new D1Mock(), {
-    userProfile: { email: 'test@example.com' }, userSettings: {},
+    uid: 'firebase_bad_uid', userProfile: { email: 'test@example.com' }, userSettings: {},
     cloudCycles: [{ id: 'cycle-bad-label', label: { text: 'bad' }, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
     workflowAwareness: [], customProducts: [],
   });
@@ -302,7 +692,7 @@ test('snapshot migration rejects cycle fields that fail the API schema', async (
   });
 
   const invalidIdEnv = createEnv(new D1Mock(), {
-    userProfile: { email: 'test@example.com' }, userSettings: {},
+    uid: 'firebase_bad_uid', userProfile: { email: 'test@example.com' }, userSettings: {},
     cloudCycles: [{ id: 'invalid/cycle', label: 'Morning', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
     workflowAwareness: [], customProducts: [],
   });
@@ -370,17 +760,20 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   });
 });
 
+/** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
   sqlite.exec(workflowLimitMigration);
   sqlite.exec(cyclePayloadLimitMigration);
+  sqlite.exec(deletedBillingMigration);
   return { sqlite, schema, workerSource };
 }
 
@@ -396,7 +789,8 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
       (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
       (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
       (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
-      (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events`).get());
+      (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events,
+      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing`).get());
   } finally { sqlite.close(); }
 });
 
@@ -740,6 +1134,8 @@ test('Clerk deletion cleanup removes D1-owned user records idempotently', async 
   assert.equal(db.workflowAwareness.size, 0);
   assert.equal(db.customProducts.size, 0);
   assert.equal(db.billingCleanupQueue.has('cus_beta_test'), true);
+  assert.deepEqual({ ...db.deletedBilling.get('cus_beta_test'), deleted_at: 'set' },
+    { stripe_customer_id: 'cus_beta_test', clerk_id: 'user_beta_test', legacy_uid: null, deleted_at: 'set' });
   assert.equal(db.metricEvents.size, 0);
   assert.equal(db.records.size, 0);
 });
@@ -809,7 +1205,7 @@ test('Stripe subscription events remain retryable until the Clerk user exists', 
   assert.equal(JSON.parse(db.entitlements.get('not-created-yet')).billingStatus, 'active');
 });
 
-test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', async () => {
+test('Stripe webhook keeps missing-metadata events retryable and acknowledges deleted Clerk accounts', async () => {
   const db = new D1Mock();
   const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
   const send = async (event) => {
@@ -822,8 +1218,9 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     return await action();
   };
   const missing = await send({ id: 'evt_missing_owner', type: 'customer.subscription.updated', data: { object: {} } });
-  assert.equal(missing.status, 200);
-  assert.equal((await missing.json()).ignored, 'missing-account-metadata');
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).received, false);
+  assert.equal(db.stripeEvents.get('evt_missing_owner').status, 'processing');
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => String(input) === 'https://api.clerk.com/v1/users/deleted-user'
     ? new Response(null, { status: 404 })
@@ -835,6 +1232,84 @@ test('Stripe webhook acknowledges missing metadata and deleted Clerk accounts', 
     assert.equal(deleted.status, 200);
     assert.equal((await deleted.json()).ignored, 'deleted-account');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Stripe webhook applies an unknown-customer event after the customer is provisioned', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const event = { id: 'evt_unknown_customer', type: 'customer.subscription.updated', data: { object: {
+    id: 'sub_late', customer: 'cus_late', status: 'active', metadata: {},
+  } } };
+  /** Sends one signed delivery of the test event with a fresh signature timestamp. */
+  const send = () => {
+    const raw = JSON.stringify(event);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    return worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+    }), env);
+  };
+
+  const first = await send();
+  assert.equal(first.status, 503);
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'processing');
+  assert.equal(db.entitlements.has('user_late'), false);
+
+  db.users.set('user_late', { clerk_id: 'user_late', email: 'late@example.com', beta_access: 1 });
+  db.entitlements.set('user_late', JSON.stringify({ stripeCustomerId: 'cus_late', premiumActive: false }));
+  db.stripeEvents.get('evt_unknown_customer').processed_at = new Date(Date.now() - 11 * 60 * 1000).toISOString();
+  const retry = await send();
+  assert.equal(retry.status, 200, await retry.clone().text());
+  assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'completed');
+  assert.equal(JSON.parse(db.entitlements.get('user_late')).billingStatus, 'active');
+});
+
+test('a webhook-applied entitlement stops the next sign-in from re-verifying Stripe', async () => {
+  const db = new D1Mock();
+  const snapshot = {
+    uid: 'firebase_old_uid', email: 'test@example.com', userProfile: { email: 'test@example.com' },
+    userSettings: {},
+    userEntitlement: {
+      uid: 'firebase_old_uid', premiumActive: true, billingStatus: 'active',
+      stripeCustomerId: 'cus_beta_test', stripeSubscriptionId: 'sub_beta_test',
+    },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  };
+  await withClerkFetch(async () => {
+    const signIn = await call('/api/me/bootstrap', { ...createEnv(db, snapshot), STRIPE_SECRET_KEY: undefined });
+    assert.equal(signIn.status, 200, await signIn.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).pendingStripeSync, true);
+  });
+
+  const webhookResponse = await sendSignedStripeEvent(createEnv(db, snapshot), {
+    id: 'evt_beta_subscription_deleted', type: 'customer.subscription.deleted', created: 1_800_000_100,
+    data: { object: {
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'canceled', current_period_end: 1_800_000_000,
+      metadata: { clerkId: 'user_beta_test' },
+    } },
+  });
+  assert.equal(webhookResponse.status, 200, await webhookResponse.clone().text());
+  assert.equal((await webhookResponse.json()).received, true);
+  const applied = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(applied.pendingStripeSync, false);
+  assert.equal(applied.billingStatus, 'canceled');
+
+  let stripeLookups = 0;
+  await withClerkFetch(async () => {
+    const nextSignIn = await call('/api/me/bootstrap', createEnv(db, snapshot));
+    assert.equal(nextSignIn.status, 200, await nextSignIn.clone().text());
+  }, async () => {
+    stripeLookups += 1;
+    return Response.json({
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'active', current_period_end: 1_800_000_000,
+    });
+  });
+  const entitlement = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(stripeLookups, 0);
+  assert.equal(entitlement.pendingStripeSync, false);
+  assert.equal(entitlement.billingStatus, 'canceled');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_beta_subscription_deleted');
 });
 
 test('Stripe webhook retries when Clerk rejects a temporary or misconfigured lookup', async () => {
@@ -868,6 +1343,279 @@ test('Stripe webhook rejects malformed JSON even when its signature is valid', a
   assert.deepStrictEqual(await response.json(), { error: 'Invalid webhook payload.' });
 });
 
+/** Seeds a live user with an active-looking entitlement for invoice webhook tests. */
+const setupInvoiceAccount = (db) => {
+  db.users.set('user_invoice', { clerk_id: 'user_invoice', email: 'invoice@example.com', beta_access: 1 });
+  db.entitlements.set('user_invoice', JSON.stringify({
+    stripeCustomerId: 'cus_invoice', premiumActive: true, billingStatus: 'active',
+  }));
+};
+
+/** Sends one invoice event with a stubbed current subscription and returns the updated entitlement. */
+const runInvoiceRefreshScenario = async ({ db, event, subscription }) => {
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, event), (url) => {
+    assert.match(url, new RegExp(`/subscriptions/${subscription.id}$`));
+    return Response.json(subscription);
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  return JSON.parse(db.entitlements.get('user_invoice'));
+};
+
+test('Stripe invoice.paid refreshes the entitlement from the current subscription', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_paid', type: 'invoice.paid', created: 500,
+      data: { object: { id: 'in_paid', customer: 'cus_invoice', subscription: 'sub_invoice', payment_intent: 'pi_paid' } },
+    },
+    subscription: {
+      id: 'sub_invoice', customer: 'cus_invoice', status: 'past_due', current_period_end: 1_800_000_000,
+      items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+    },
+  });
+  assert.equal(entitlement.billingStatus, 'past_due');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_invoice_paid');
+});
+
+test('Stripe invoice.payment_failed refreshes the entitlement from the current subscription', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  db.users.set('user_invoice', { ...db.users.get('user_invoice'), legacy_uid: 'legacy_invoice' });
+  const entitlement = await runInvoiceRefreshScenario({
+    db,
+    event: {
+      id: 'evt_invoice_failed', type: 'invoice.payment_failed', created: 600,
+      data: { object: {
+        id: 'in_failed', customer: 'cus_invoice',
+        parent: { subscription_details: { subscription: { id: 'sub_embedded' } } },
+      } },
+    },
+    subscription: {
+      id: 'sub_embedded', customer: 'cus_invoice', status: 'unpaid', current_period_end: 1_800_000_000,
+      metadata: { uid: 'legacy_invoice' },
+      items: { data: [{ price: { recurring: { interval: 'year' } } }] },
+    },
+  });
+  assert.equal(entitlement.billingStatus, 'unpaid');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.planInterval, 'annual');
+});
+
+test('Stripe invoice.paid refunds a late payment for a deleted account', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_deleted', {
+    stripe_customer_id: 'cus_deleted', clerk_id: 'user_gone', legacy_uid: 'legacy_gone', deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_late', type: 'invoice.paid', created: 700,
+    data: { object: { id: 'in_late', customer: 'cus_deleted', subscription: 'sub_gone', payment_intent: 'pi_late' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_late' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 1);
+  assert.match(refunds[0].url, /\/refunds$/);
+  assert.equal(new URLSearchParams(String(refunds[0].init.body)).get('payment_intent'), 'pi_late');
+  assert.equal(refunds[0].init.headers['Idempotency-Key'], 'account-deletion-invoice-refund:in_late');
+  assert.equal(db.billingCleanupQueue.has('cus_deleted'), true);
+  assert.equal(db.stripeEvents.get('evt_invoice_late').status, 'completed');
+});
+
+test('Stripe invoice.paid refunds a late payment for an account still in the deletion queue', async () => {
+  const db = new D1Mock();
+  db.billingCleanupQueue.set('cus_deleting', { customer_id: 'cus_deleting', created_at: new Date().toISOString(), attempts: 0 });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_queue', type: 'invoice.paid', created: 800,
+    data: { object: {
+      id: 'in_queue', customer: 'cus_deleting', subscription: 'sub_queue',
+      payments: { data: [{ payment: { payment_intent: 'pi_queue' } }] },
+    } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({
+        id: 'sub_queue', customer: 'cus_deleting', status: 'active', metadata: {},
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_queue' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 1);
+  assert.equal(new URLSearchParams(String(refunds[0].init.body)).get('payment_intent'), 'pi_queue');
+});
+
+test('Stripe invoice events for unknown accounts stay retryable and do not refund', async () => {
+  const db = new D1Mock();
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_unknown', type: 'invoice.paid', created: 900,
+    data: { object: { id: 'in_unknown', customer: 'cus_unknown', subscription: 'sub_unknown', payment_intent: 'pi_unknown' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 503);
+  assert.equal(db.stripeEvents.get('evt_invoice_unknown').status, 'processing');
+  assert.equal(refunds.length, 0);
+});
+
+test('Stripe invoice.paid for a re-registered account with a new customer is not refunded as deleted', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_old', {
+    stripe_customer_id: 'cus_old', clerk_id: 'user_old_clerk', legacy_uid: 'legacy_shared', deleted_at: new Date().toISOString(),
+  });
+  db.users.set('user_new_clerk', { clerk_id: 'user_new_clerk', email: 'back@example.com', legacy_uid: 'legacy_shared', beta_access: 1 });
+  db.entitlements.set('user_new_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_new', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_returning', type: 'invoice.paid', created: 1000,
+    data: { object: { id: 'in_returning', customer: 'cus_new', subscription: 'sub_new', payment_intent: 'pi_new' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({
+        id: 'sub_new', customer: 'cus_new', status: 'active', metadata: { legacyUid: 'legacy_shared' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      });
+    }
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(refunds.length, 0);
+  assert.equal(JSON.parse(db.entitlements.get('user_new_clerk')).billingStatus, 'active');
+  assert.equal(db.billingCleanupQueue.has('cus_new'), false);
+});
+
+test('Stripe invoice.paid refunds when Clerk has deleted the account but D1 cleanup has not run', async () => {
+  const db = new D1Mock();
+  db.users.set('user_gone_clerk', { clerk_id: 'user_gone_clerk', email: 'gone@example.com', beta_access: 1 });
+  db.entitlements.set('user_gone_clerk', JSON.stringify({
+    stripeCustomerId: 'cus_gone', premiumActive: false, billingStatus: 'inactive',
+  }));
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = String(input);
+    if (url.startsWith('https://api.clerk.com/v1/users/')) return Promise.resolve(new Response(null, { status: 404 }));
+    if (url.includes('/subscriptions/')) {
+      return Promise.resolve(Response.json({
+        id: 'sub_gone_clerk', customer: 'cus_gone', status: 'active', metadata: { clerkId: 'user_gone_clerk' },
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      }));
+    }
+    if (url.includes('/refunds')) {
+      refunds.push({ url, init });
+      return Promise.resolve(Response.json({ id: 're_gone' }));
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_invoice_clerk_gone', type: 'invoice.paid', created: 1100,
+      data: { object: { id: 'in_clerk_gone', customer: 'cus_gone', subscription: 'sub_gone_clerk', payment_intent: 'pi_gone' } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(refunds.length, 1);
+  assert.equal(JSON.parse(db.entitlements.get('user_gone_clerk')).billingStatus, 'inactive');
+  assert.equal(db.deletedBilling.get('cus_gone')?.clerk_id, 'user_gone_clerk');
+});
+
+test('Stripe invoice.paid for a deleted account stays retryable when no payment intent can be resolved', async () => {
+  const db = new D1Mock();
+  db.deletedBilling.set('cus_nopi', {
+    stripe_customer_id: 'cus_nopi', clerk_id: 'user_nopi', legacy_uid: null, deleted_at: new Date().toISOString(),
+  });
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const refunds = [];
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_nopi', type: 'invoice.paid', created: 1200,
+    data: { object: { id: 'in_nopi', customer: 'cus_nopi', subscription: 'sub_nopi' } },
+  }), (url, init) => {
+    if (url.includes('/subscriptions/')) {
+      return Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 });
+    }
+    if (url.includes('/invoice_payments')) return Response.json({ data: [] });
+    refunds.push({ url, init });
+    return Response.json({ id: 're_unexpected' });
+  });
+  assert.equal(response.status, 500);
+  assert.equal(refunds.length, 0);
+  assert.equal(db.stripeEvents.has('evt_invoice_nopi'), false);
+});
+
+test('Stripe invoice events resolve owners from top-level invoice metadata', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input) => {
+    const url = String(input);
+    if (url.startsWith('https://api.clerk.com/v1/users/')) return Promise.resolve(Response.json({ id: 'user_invoice' }));
+    if (url.includes('/subscriptions/sub_top')) {
+      return Promise.resolve(Response.json({
+        id: 'sub_top', customer: 'cus_other', status: 'active', metadata: {}, current_period_end: 1_800_000_000,
+        items: { data: [{ price: { recurring: { interval: 'month' } } }] },
+      }));
+    }
+    return originalFetch(input);
+  };
+  const response = await (async () => {
+    try {
+      return await sendSignedStripeEvent(env, {
+        id: 'evt_invoice_top_metadata', type: 'invoice.paid', created: 1300,
+        data: { object: {
+          id: 'in_top', customer: 'cus_other', metadata: { clerkId: 'user_invoice' },
+          subscription: { id: 'sub_top' },
+        } },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  })();
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).billingStatus, 'active');
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).lastStripeEventId, 'evt_invoice_top_metadata');
+});
+
+test('Stripe invoice.paid for a live owner whose subscription is gone writes the inactive fallback', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test', STRIPE_SECRET_KEY: 'sk_test_beta' };
+  const response = await withStripeFetch(() => sendSignedStripeEvent(env, {
+    id: 'evt_invoice_sub_gone', type: 'invoice.paid', created: 1400,
+    data: { object: { id: 'in_sub_gone', customer: 'cus_invoice', subscription: 'sub_deleted', payment_intent: 'pi_gone_sub' } },
+  }), () => Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 }));
+  assert.equal(response.status, 200, await response.clone().text());
+  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
+  assert.equal(entitlement.billingStatus, 'inactive');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_invoice_sub_gone');
+});
+
 test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts', async () => {
   const env = { ...createEnv(), SENTRY_BROWSER_DSN: 'https://public-key@o123.ingest.eu.sentry.io/456' };
   const originalFetch = globalThis.fetch;
@@ -891,6 +1639,129 @@ test('the Sentry tunnel accepts regional hosted DSNs and rejects untrusted hosts
       duplex: 'half',
     }), env);
     assert.equal(oversized.status, 413);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+const BETA_SENTRY_DSN = 'https://public-key@o123.ingest.eu.sentry.io/456';
+
+/** Returns the hostname of a fetch input, or an empty string when it does not parse as a URL. */
+const fetchHostname = (input) => {
+  try { return new URL(String(input)).hostname; } catch { return ''; }
+};
+
+/** Replaces global fetch, recording Sentry ingest posts and delegating other calls to the fallback. */
+const recordSentryPosts = (fallbackFetch) => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (fetchHostname(input).endsWith('.sentry.io')) {
+      calls.push({ url: String(input), init });
+      return new Response(null, { status: 200 });
+    }
+    return fallbackFetch ? fallbackFetch(input, init) : originalFetch(input, init);
+  };
+  return { calls, restore: () => { globalThis.fetch = originalFetch; } };
+};
+
+/** Splits a captured Sentry envelope body into its header, item header, and event payload. */
+const parseSentryEnvelope = (body) => {
+  const [header, item, payloadText] = String(body).split('\n');
+  return { header: JSON.parse(header), item: JSON.parse(item), payloadText, payload: JSON.parse(payloadText) };
+};
+
+/** Asserts one captured envelope carries the source tag and none of the given strings. Returns the payload. */
+const assertSentryReport = (calls, source, secrets = []) => {
+  assert.equal(calls.length, 1);
+  const { payload } = parseSentryEnvelope(calls[0].init.body);
+  assert.equal(payload.tags.source, source);
+  const bodyText = String(calls[0].init.body);
+  for (const secret of secrets) assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  return payload;
+};
+
+/** Answers Clerk profile lookups used by the Sentry integration tests below. */
+const clerkProfileFallbackFetch = (input) => {
+  if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
+    return Promise.resolve(Response.json({
+      id: 'user_beta_test', first_name: 'Beta', last_name: 'Tester', primary_email_address_id: 'email_test',
+      email_addresses: [{ id: 'email_test', email_address: 'Test@Example.com', verification: { status: 'verified' } }],
+    }));
+  }
+  return Promise.resolve(new Response(null, { status: 404 }));
+};
+
+test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no request or user data', async () => {
+  const recorder = recordSentryPosts();
+  const error = new Error('failed for user_beta_test test@example.com cus_123456 cus_abc-def user_foo_bar CUS_999999 User_Foo https://example.com/x?token=hidden Bearer abc123 user_id=user_beta_test');
+  error.code = 'resource_missing';
+  try {
+    const sent = await captureBetaWorkerError({
+      SENTRY_DSN: 'https://public-key:topsecret@o123.ingest.eu.sentry.io/456',
+      SENTRY_BROWSER_DSN: 'https://public-key@o123.ingest.eu.sentry.io/999',
+    }, error, 'request-failed');
+    assert.equal(sent, true);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 1);
+  assert.equal(recorder.calls[0].url, 'https://o123.ingest.eu.sentry.io/api/456/envelope/');
+  assert.match(recorder.calls[0].init.headers['X-Sentry-Auth'], /sentry_key=public-key/);
+  const { header, item, payloadText, payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.equal(header.sdk.name, 'gfc-beta-worker');
+  assert.equal(header.dsn, BETA_SENTRY_DSN);
+  assert.equal(header.event_id, payload.event_id);
+  assert.equal(item.type, 'event');
+  assert.equal(item.length, new TextEncoder().encode(payloadText).length);
+  assert.equal(payload.level, 'error');
+  assert.equal(payload.environment, 'beta');
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'request-failed', code: 'resource_missing' });
+  assert.equal(payload.exception.values[0].type, 'Error');
+  assert.match(payload.exception.values[0].value, /failed for \[redacted\]/);
+  assert.ok(!payload.exception.values[0].value.includes('example.com/x'), 'URL path must not reach Sentry');
+  const bodyText = String(recorder.calls[0].init.body);
+  for (const secret of ['user_beta_test', 'test@example.com', 'cus_123456', 'cus_abc-def', 'user_foo_bar', 'CUS_999999', 'User_Foo', 'token=hidden', 'abc123', 'topsecret']) {
+    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  }
+  assert.equal('user' in payload, false);
+  assert.equal('request' in payload, false);
+});
+
+test('the beta Worker Sentry reporter falls back to the browser DSN, drops identifier codes, and fails safely', async () => {
+  const reporterError = new Error('browser dsn path failed');
+  reporterError.code = 'cus_123456';
+  const recorder = recordSentryPosts();
+  try {
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, reporterError, 'migration-failed'), true);
+    const namedError = new Error('named failure');
+    namedError.name = 'user_foo_bar';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, namedError, 'migration-failed'), true);
+    const numericCodeError = new Error('numeric code failure');
+    numericCodeError.code = '123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, numericCodeError, 'request-failed'), true);
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, new Error('source scrub failure'), 'failed user_foo_bar test@example.com'), true);
+    const secretCodeError = new Error('secret code failure');
+    secretCodeError.code = 'sk_live_123456';
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: BETA_SENTRY_DSN }, secretCodeError, 'request-failed'), true);
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: 'https://pub lic@o123.ingest.eu.sentry.io/456' }, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({}, new Error('boom'), 'request-failed'), false);
+    assert.equal(await captureBetaWorkerError({ SENTRY_BROWSER_DSN: 'https://public-key@evil.example/456' }, new Error('boom'), 'request-failed'), false);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 5);
+  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'migration-failed' });
+  const namedPayload = parseSentryEnvelope(recorder.calls[1].init.body).payload;
+  assert.equal(namedPayload.exception.values[0].type, 'Error');
+  const numericPayload = parseSentryEnvelope(recorder.calls[2].init.body).payload;
+  assert.deepStrictEqual(numericPayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
+  const sourcePayload = parseSentryEnvelope(recorder.calls[3].init.body).payload;
+  assert.ok(!sourcePayload.tags.source.includes('user_foo_bar'));
+  assert.ok(!sourcePayload.tags.source.includes('test@example.com'));
+  const secretCodePayload = parseSentryEnvelope(recorder.calls[4].init.body).payload;
+  assert.deepStrictEqual(secretCodePayload.tags, { service: 'gfc-beta-worker', source: 'request-failed' });
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('network down'); };
+  try {
+    assert.equal(await captureBetaWorkerError({ SENTRY_DSN: BETA_SENTRY_DSN }, new Error('boom'), 'request-failed'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -949,5 +1820,142 @@ test('the Stripe entitlement write ignores events older than the last applied on
     assert.equal(read().lastStripeEventId, 'evt_deleted');
     write('evt_resubscribed', 'customer.subscription.created', 300, true);
     assert.equal(read().premiumActive, true);
+    const refreshCreated = Math.floor(Date.now() / 1000);
+    upsert.run('user_stripe', JSON.stringify({
+      premiumActive: false, lastStripeEventId: 'evt_migration_refresh', lastStripeEventCreated: refreshCreated,
+    }), 'now');
+    write('evt_replayed_old', 'customer.subscription.updated', refreshCreated - 10, true);
+    assert.equal(read().premiumActive, false);
+    assert.equal(read().lastStripeEventId, 'evt_migration_refresh');
+    write('evt_after_refresh', 'customer.subscription.updated', refreshCreated + 10, true);
+    assert.equal(read().premiumActive, true);
   } finally { sqlite.close(); }
+});
+
+/** Builds an env whose settings read throws the given message, for the Sentry reporting tests. */
+const settingsFailureEnv = (message) => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
+    beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    if (sql.includes('SELECT data_json FROM user_settings')) throw new Error(message);
+    return originalPrepare(sql);
+  };
+  return { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+};
+
+test('beta Worker request failures reach Sentry scrubbed and still return the generic 500', async () => {
+  const env = settingsFailureEnv('settings read failed for user_beta_test test@example.com cus_123456');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  let response;
+  try {
+    response = await call('/api/me/bootstrap', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
+  assertSentryReport(recorder.calls, 'request-failed', ['user_beta_test', 'test@example.com', 'cus_123456']);
+});
+
+test('beta Worker request failures are reported via waitUntil when a context is available', async () => {
+  const env = settingsFailureEnv('settings read failed');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => { pendingDeliveries.push(promise); } };
+  let response;
+  try {
+    response = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken()}` },
+    }), env, ctx);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.equal(pendingDeliveries.length, 1);
+  await Promise.all(pendingDeliveries);
+  assertSentryReport(recorder.calls, 'request-failed');
+});
+
+test('beta Worker request failures still report and respond when waitUntil throws', async () => {
+  const env = settingsFailureEnv('settings read failed');
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const ctx = { waitUntil: () => { throw new Error('context closed'); } };
+  let response;
+  try {
+    response = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken()}` },
+    }), env, ctx);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
+  assertSentryReport(recorder.calls, 'request-failed');
+});
+
+test('unmapped beta Worker migration failures reach Sentry scrubbed and return the generic retry response', async () => {
+  const db = { prepare: () => { throw new Error('migration exploded for user_999 test@example.com'); } };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  let response;
+  try {
+    response = await call('/api/me/bootstrap', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 503);
+  assert.deepStrictEqual(await response.json(), { error: 'Account data could not be migrated. Please retry later.' });
+  assertSentryReport(recorder.calls, 'migration-failed', ['user_999', 'test@example.com']);
+});
+
+test('Stripe cleanup queue failures reach Sentry without the customer id and still schedule a retry', async () => {
+  const db = new D1Mock();
+  db.billingCleanupQueue.set('cus_123456', { customer_id: 'cus_123456', attempts: 0 });
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test_beta', SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts((input) => {
+    if (fetchHostname(input) === 'api.stripe.com') {
+      return Promise.resolve(Response.json(
+        { error: { code: 'api_error', message: 'customer cus_123456 failed for test@example.com' } },
+        { status: 500 },
+      ));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  try {
+    await worker.scheduled({}, env);
+  } finally { recorder.restore(); }
+  assert.equal(recorder.calls.length, 1);
+  const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
+  assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'stripe-cleanup-failed', code: 'api_error' });
+  const bodyText = String(recorder.calls[0].init.body);
+  for (const secret of ['cus_123456', 'test@example.com']) {
+    assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
+  }
+  assert.equal(db.billingCleanupQueue.get('cus_123456').attempts, 1);
+});
+
+test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', async () => {
+  const db = new D1Mock();
+  db.users.set('user_beta_test', {
+    clerk_id: 'user_beta_test', email: 'test@example.com', legacy_uid: null, display_name: 'Beta Tester',
+    beta_access: 1, migration_status: 'complete', email_verified: 1,
+  });
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_123456' }));
+  db.batch = async () => { throw new Error('deletion cleanup exploded for cus_123456 test@example.com'); };
+  const env = { ...createEnv(db), SENTRY_BROWSER_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  let response;
+  try {
+    response = await __test.handleClerkUserDeleted('user_beta_test', env);
+  } finally { recorder.restore(); }
+  assert.equal(response.status, 500);
+  assert.deepStrictEqual(await response.json(), { error: 'Clerk account cleanup failed.' });
+  assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
+});
+
+test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
+  const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
+  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({}, env);
+  } finally { recorder.restore(); }
+  assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });

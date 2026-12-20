@@ -21,14 +21,19 @@ jest.mock('../pages/gated/CustomProductsPage', () => ({
   default: () => <div>Custom products page</div>,
 }));
 
+jest.mock('../features/yearInForecasting/YearInForecastingPage', () => ({
+  __esModule: true,
+  default: () => <div>Year in forecasting page</div>,
+}));
+
 describe('buildFeatureGatedRoutes', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  test('registers the release-approved custom products route while other gated routes remain disabled', () => {
+  test('registers the release-approved custom products route and the beta-only recap route while other gated routes remain disabled', () => {
     runWithBuildTarget('beta', () => {
-      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products']);
+      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/year-in-forecasting']);
     });
   });
 
@@ -47,7 +52,7 @@ describe('buildFeatureGatedRoutes', () => {
   test('registers exposed gated routes and lazy-loads their modules', async () => {
     withFlag('tropicalWorkspace', true, 'local');
 
-    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products']);
+    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting']);
 
     render(
       <MemoryRouter initialEntries={['/tropical']}>
@@ -56,5 +61,21 @@ describe('buildFeatureGatedRoutes', () => {
     );
 
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
+  });
+
+  test('registers the year in forecasting route on local and beta only', async () => {
+    expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
+    expect(getExposedGatedRoutePaths('beta')).toContain('/year-in-forecasting');
+    for (const target of ['staging', 'production'] as const) {
+      expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/year-in-forecasting']}>
+        <Routes>{buildFeatureGatedRoutes('local')}</Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Year in forecasting page')).toBeInTheDocument();
   });
 });

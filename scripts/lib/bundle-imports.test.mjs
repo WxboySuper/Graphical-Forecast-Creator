@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getEagerModuleImports } from './bundle-imports.mjs';
+import { getDynamicModuleImports, getEagerModuleImports, literalImportValue } from './bundle-imports.mjs';
 
 test('finds static imports and re-exports, including side-effect imports', () => {
   const source = `
@@ -23,4 +23,27 @@ test('ignores lazy imports, strings, and preload tables', () => {
     // import './turf-comment.js';
   `;
   assert.deepEqual(getEagerModuleImports(source), []);
+});
+
+test('parses import.meta and top-level await in emitted module syntax', () => {
+  const source = 'const assetBase = import.meta.url; await Promise.resolve(assetBase);';
+  assert.deepEqual(getEagerModuleImports(source), []);
+  assert.deepEqual(getDynamicModuleImports(source), []);
+});
+
+test('finds literal dynamic imports in string and template form', () => {
+  const source = `
+    const loadForecast = () => import('./ForecastPage.js');
+    const loadMonitor = () => import(\`./MonitorPage.js\`);
+    const loadRuntimeRoute = (name) => import(name);
+  `;
+  assert.deepEqual(getDynamicModuleImports(source), ['./ForecastPage.js', './MonitorPage.js']);
+});
+
+test('reads Babel and ESTree string literals and ignores unresolved templates', () => {
+  assert.equal(literalImportValue({ type: 'StringLiteral', value: './babel.js' }), './babel.js');
+  assert.equal(literalImportValue({ type: 'Literal', value: './estree.js' }), './estree.js');
+  assert.equal(literalImportValue({ type: 'Literal', value: 4 }), null);
+  assert.equal(literalImportValue({ type: 'TemplateLiteral', expressions: [], quasis: [{ value: { cooked: null } }] }), null);
+  assert.equal(literalImportValue({ type: 'TemplateLiteral', expressions: [], quasis: [] }), null);
 });

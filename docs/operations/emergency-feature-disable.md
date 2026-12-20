@@ -12,6 +12,14 @@ Normal rollout still comes from the checked-in registry in `server/flags.json` p
 
 ## Disable Auto-TSTM routes (beta)
 
+Beta now runs on the `gfc-beta` Worker, not the VPS. To disable Auto-TSTM there, set the emergency override on that Worker so capabilities report `emergency_disabled` and the TSTM routes answer `404` before any R2 read:
+
+```bash
+printf '%s' 'TSTM_GENERATION_ENABLED' | pnpm dlx wrangler@4 secret put EMERGENCY_DISABLED_CAPABILITIES --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+```
+
+Generate that config first with `BETA_D1_DATABASE_ID` set and `node scripts/prepare-beta-clerk-d1-config.mjs`, as the beta rollback command does. Setting the secret deploys a new Worker version. Verify with the curl commands under Verification, using `https://beta.gfcweather.com`. To roll back, remove the secret (`wrangler secret delete EMERGENCY_DISABLED_CAPABILITIES --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc`) and confirm capabilities report `available: true` again. Note that the next beta deploy from git rewrites Worker settings from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so land the matching git change if the disable must stick. Rolling `gfc-beta` back to the previous version also restores the earlier hard-disabled behavior. The VPS steps below apply to production and local servers.
+
 1. SSH to the beta analytics host.
 2. Edit `/opt/gfc-beta-analytics/.env`.
 3. Add or update:

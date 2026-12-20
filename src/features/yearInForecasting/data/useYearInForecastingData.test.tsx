@@ -1,0 +1,92 @@
+import { act, renderHook } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import type { PropsWithChildren } from 'react';
+import { useAuth } from '../../../auth/AuthProvider';
+import { loadForecastLedger } from '../../../utils/forecastLedger';
+import { loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
+import { useYearInForecastingData } from './useYearInForecastingData';
+
+jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
+jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn() }));
+jest.mock('../../../utils/verificationV2/gradeHistory', () => ({
+  accountScope: jest.fn(() => 'user:user-1'),
+  loadGradeCards: jest.fn(() => []),
+}));
+
+const createWrapper = () => {
+  const store = configureStore({
+    reducer: (state = { forecast: { savedCycles: [] as unknown[] } }, action: { type: string }) =>
+      action.type === 'test/history-changed'
+        ? { forecast: { savedCycles: [...state.forecast.savedCycles] } }
+        : state,
+  });
+  const wrapper = ({ children }: PropsWithChildren) => <Provider store={store}>{children}</Provider>;
+  return { store, wrapper };
+};
+
+describe('useYearInForecastingData', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (loadForecastLedger as jest.Mock).mockReturnValue([]);
+    (loadGradeCards as jest.Mock).mockReturnValue([]);
+    (useAuth as jest.Mock).mockReturnValue({ status: 'signed_out', user: null });
+  });
+
+  test('returns loading, not signed-out, while auth is still resolving', () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'loading', user: null });
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+
+    expect(result.current).toEqual({ status: 'loading', data: null });
+  });
+
+  test('returns signed-out without reading either account history source', () => {
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+    expect(result.current).toEqual({ status: 'signed-out', data: null });
+    expect(loadForecastLedger).not.toHaveBeenCalled();
+    expect(loadGradeCards).not.toHaveBeenCalled();
+  });
+
+  test('filters ledger records outside the shared retention window and returns empty state', () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+    (loadForecastLedger as jest.Mock).mockReturnValue([{
+      date: '2026-02-01', workspaceId: 'severe', savedAt: '2024-01-01T00:00:00.000Z', days: { 1: { outlooks: 1, hazards: {} } },
+    }]);
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+    expect(result.current.status).toBe('empty');
+    expect(result.current.data?.forecastCount).toBe(0);
+  });
+
+  test('refreshes a mounted hook when saved-cycle history changes', () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+    let currentLedger: unknown[] = [];
+    (loadForecastLedger as jest.Mock).mockImplementation(() => currentLedger);
+    const { store, wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+    expect(result.current.status).toBe('empty');
+
+    currentLedger = [{
+      date: '2026-06-01', workspaceId: 'severe', savedAt: new Date().toISOString(),
+      days: { 1: { outlooks: 1, hazards: { hail: [-97, 35] } } },
+    }];
+    act(() => store.dispatch({ type: 'test/history-changed' }));
+    expect(result.current.status).toBe('ready');
+    expect(result.current.data?.forecastCount).toBe(1);
+  });
+
+  test('treats grade-only years as ready history', () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+    (loadGradeCards as jest.Mock).mockReturnValue([{
+      id: 'grade-1', createdAt: '2026-06-10T18:00:00.000Z', reportDate: '2026-06-10', formulaVersion: 'v1',
+      grade: 82, letter: 'B', dataQuality: 'Good', productGrades: { hail: 82 }, sourceLabel: 'SPC', hasSnapshot: false,
+    }]);
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+    expect(result.current.status).toBe('ready');
+    expect(result.current.data?.forecastCount).toBe(0);
+    expect(result.current.data?.gradedForecasts).toBe(1);
+  });
+});

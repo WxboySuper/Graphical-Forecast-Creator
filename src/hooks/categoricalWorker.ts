@@ -22,6 +22,16 @@ export interface DerivationController {
 /** Maximum time a single derivation may run before it is considered failed. */
 const DERIVATION_TIMEOUT_MS = 15_000;
 
+/**
+ * Consecutive startup failures tolerated before the worker stays stopped. A worker
+ * that errors before ever answering is replaced at most this many times, so a
+ * script that cannot load (for example an HTML response for a missing asset)
+ * cannot refetch itself forever. One successful response resets the count.
+ * Once the limit is hit the worker stays stopped for the rest of the session on
+ * purpose; recovery with backoff is tracked in #2159.
+ */
+const MAX_CONSECUTIVE_WORKER_FAILURES = 3;
+
 /** Minimal worker surface the controller depends on (injectable for tests). */
 interface WorkerLike {
   onmessage: ((this: Worker, event: MessageEvent<AutoCategoricalWorkerResponse>) => void) | null;
@@ -66,8 +76,9 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
   }
   const pending = new Map<number, { resolve: (r: DerivationResult) => void }>();
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
+  let consecutiveFailures = 0;
 
-  const replaceWorker = (failure: string): void => {
+  const replaceWorker = (failure: string, allowReplacement = true): void => {
     const failedWorker = worker;
     worker = null;
     failedWorker?.terminate();
@@ -76,6 +87,10 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
     pending.clear();
     timers.forEach((timer) => clearTimeout(timer));
     timers.clear();
+
+    if (!allowReplacement) {
+      return;
+    }
 
     try {
       const replacement = workerFactory();
@@ -88,6 +103,7 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
 
   const attachWorkerHandlers = (nextWorker: WorkerLike): void => {
     nextWorker.onmessage = (event: MessageEvent<AutoCategoricalWorkerResponse>) => {
+      consecutiveFailures = 0;
       const { requestId, ok, features, error } = event.data;
       const timer = timers.get(requestId);
       if (timer) {
@@ -106,7 +122,8 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
       if (worker !== nextWorker) {
         return;
       }
-      replaceWorker('Auto-categorical worker failed.');
+      consecutiveFailures += 1;
+      replaceWorker('Auto-categorical worker failed.', consecutiveFailures <= MAX_CONSECUTIVE_WORKER_FAILURES);
     };
   };
 

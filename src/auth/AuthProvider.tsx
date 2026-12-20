@@ -81,8 +81,7 @@ export {
 } from './hostedSettingsSync';
 export { asRecord, extractLocalUserFromData, postLocalJson, safeParseJson } from './authLocalTransport';
 
-import type { AuthBackendUser } from './AuthBackend';
-import type { AuthBackend } from './AuthBackend';
+import type { AuthBackend, AuthBackendUser } from './AuthBackend';
 import { firebaseAuthBackend, subscribeToFirebaseAuth } from './firebaseAuthBackend';
 import {
   initLocalAuthState,
@@ -102,6 +101,7 @@ export interface AuthContextValue {
   authProvider: 'firebase' | 'clerk' | 'local';
   syncedSettings: UserSettingsDocument | null;
   error: string | null;
+  migrationWarning?: string | null;
   hostedAuthEnabled: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;

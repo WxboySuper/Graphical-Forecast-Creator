@@ -24,6 +24,9 @@ export const JOBS = {
   '12,42 * * * *': [{ workflow: 'mesoscale-ingest.yml' }],
   // Well after the ingest at :12 has finished, so the check sees the freshly published cycle.
   '32 * * * *': [{ workflow: 'mesoscale-health.yml' }],
+  // Auto-TSTM publish, every 30 minutes at :07 and :37. It writes nothing when the newest guidance is
+  // already stored, and it never replaces a newer stored run with an older one.
+  '7,37 * * * *': [{ workflow: 'tstm-ingest.yml' }],
   '23 3,9,15,21 * * *': [
     {
       workflow: 'release-beta.yml',
@@ -91,6 +94,73 @@ const requestInit = (token, body) => ({
   body: JSON.stringify(body),
 });
 
+/** Reads the optional public origin and secret used for scheduler heartbeat reporting. */
+const heartbeatConfiguration = (env) => {
+  const origin = isString(env?.MESOSCALE_HEALTH_URL) ? env.MESOSCALE_HEALTH_URL.trim() : '';
+  const token = isString(env?.OPS_HEARTBEAT_SECRET) ? env.OPS_HEARTBEAT_SECRET.trim() : '';
+  return origin && token ? { origin, token } : null;
+};
+
+/**
+ * Converts malformed configured origins into the scheduler's sanitized configuration error.
+ *
+ * @param {string} origin The configured Mesoscale health origin.
+ * @returns {URL} The parsed origin URL.
+ */
+const parseHeartbeatOrigin = (origin) => {
+  try { return new URL(origin); } catch { throw new Error('Invalid Mesoscale health URL'); }
+};
+
+/**
+ * Rejects parsed origins that are not bare HTTPS origins with no userinfo, path, query, or fragment.
+ *
+ * @param {URL} parsedUrl The parsed configured origin.
+ * @returns {void}
+ */
+const assertOriginOnlyHttps = (parsedUrl) => {
+  const invalid = [
+    parsedUrl.protocol !== 'https:',
+    Boolean(parsedUrl.username),
+    Boolean(parsedUrl.password),
+    parsedUrl.pathname !== '/',
+    Boolean(parsedUrl.search),
+    Boolean(parsedUrl.hash),
+  ];
+  if (invalid.includes(true)) throw new Error('Invalid Mesoscale health URL');
+};
+
+/**
+ * Parses and validates an origin-only HTTPS URL before building its heartbeat endpoint.
+ *
+ * @param {string} origin The configured Mesoscale health origin.
+ * @returns {string} The scheduler heartbeat endpoint URL.
+ */
+const heartbeatEndpoint = (origin) => {
+  const parsedUrl = parseHeartbeatOrigin(origin);
+  assertOriginOnlyHttps(parsedUrl);
+  return `${parsedUrl.origin}/internal/heartbeat/scheduler`;
+};
+
+/**
+ * Reports one completed scheduler cycle to the existing Mesoscale Worker; absent setup is a no-op.
+ *
+ * @param {object} env The Worker environment holding the optional heartbeat configuration.
+ * @param {typeof fetch} fetcher Fetch implementation used for the heartbeat request.
+ * @returns {Promise<{skipped: boolean}>} Whether the heartbeat was skipped for missing setup.
+ */
+export const reportSchedulerHeartbeat = async (env, fetcher = fetch) => {
+  const configuration = heartbeatConfiguration(env);
+  if (!configuration) return { skipped: true };
+  const url = heartbeatEndpoint(configuration.origin);
+  const response = await fetcher(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${configuration.token}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (response.status !== 204) throw new Error(`Scheduler heartbeat failed with HTTP ${response.status}`);
+  return { skipped: false };
+};
+
 /** Builds the workflow dispatch request for one job, or throws when the configuration is unusable. */
 export const buildDispatchRequest = (env, job) => {
   assertJob(job);
@@ -134,6 +204,12 @@ export default {
   async scheduled(event, env) {
     // Awaited so a missing token or a rejected dispatch fails the cron invocation visibly in Cloudflare.
     for (const job of jobsForCron(event?.cron)) await dispatchJob(env, job);
+    // Observability must not fail a cron whose dispatches already succeeded.
+    try {
+      await reportSchedulerHeartbeat(env);
+    } catch (error) {
+      console.error(`Scheduler heartbeat failed: ${error.message}`);
+    }
   },
   async fetch() {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });

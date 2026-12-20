@@ -1,0 +1,80 @@
+{
+  "wranglerVersion": "4.160.1",
+  "productionD1BackupBucket": "gfc-beta-firestore-migration-snapshot",
+  "workers": [
+    {
+      "name": "gfc-beta",
+      "config": "cloudflare/wrangler.beta.clerk-d1.jsonc",
+      "d1Database": "gfc-beta",
+      "migrateBeforeDeploy": true,
+      "targets": ["beta"],
+      "deployPath": "deploy-beta",
+      "watchPaths": ["cloudflare/**", "src/**", "public/**", "scripts/prepare-beta-clerk-d1-config.mjs"]
+    },
+    {
+      "name": "gfc-mesoscale",
+      "config": "cloudflare/wrangler.mesoscale.jsonc",
+      "d1Database": null,
+      "migrateBeforeDeploy": false,
+      "targets": ["beta"],
+      "deployPath": "release-beta",
+      "watchPaths": ["cloudflare/mesoscale-*.mjs", "cloudflare/wrangler.mesoscale.jsonc", "scripts/render-mesoscale-wrangler.mjs"]
+    },
+    {
+      "name": "gfc-mesoscale-scheduler",
+      "config": "cloudflare/wrangler.mesoscale-scheduler.jsonc",
+      "d1Database": null,
+      "migrateBeforeDeploy": false,
+      "targets": ["beta"],
+      "deployPath": "release-beta",
+      "watchPaths": ["cloudflare/mesoscale-scheduler.mjs", "cloudflare/wrangler.mesoscale-scheduler.jsonc"]
+    },
+    {
+      "name": "gfc-production",
+      "config": "cloudflare/wrangler.production.jsonc",
+      "d1Database": null,
+      "migrateBeforeDeploy": false,
+      "targets": ["production"],
+      "deployPath": "deploy-main-to-vps",
+      "watchPaths": ["cloudflare/asset-guard.mjs", "cloudflare/site-worker*.mjs", "cloudflare/wrangler.production.jsonc", "public/**", "src/**", "index.html", "package.json", "pnpm-lock.yaml", "vite.config.ts"]
+    },
+    {
+      "name": "gfc-marketing",
+      "config": "cloudflare/wrangler.marketing.jsonc",
+      "d1Database": null,
+      "migrateBeforeDeploy": false,
+      "targets": ["production"],
+      "deployPath": "deploy-main-to-vps",
+      "watchPaths": ["cloudflare/marketing-*.mjs", "cloudflare/wrangler.marketing.jsonc", "scripts/marketing/**", "marketing/**", "package.json", "pnpm-lock.yaml"]
+    },
+    {
+      "name": "gfc-feedback",
+      "config": "cloudflare/wrangler.feedback.jsonc",
+      "d1Database": "gfc-feedback",
+      "migrateBeforeDeploy": true,
+      "migrationsDir": "cloudflare/feedback/migrations",
+      "targets": ["production"],
+      "deployPath": "deploy-workers",
+      "watchPaths": ["cloudflare/feedback/**", "cloudflare/feedback-worker.mjs", "cloudflare/discord-ping.mjs", "cloudflare/wrangler.feedback.jsonc", "cloudflare/workers.json"]
+    },
+    {
+      "name": "gfc-telemetry",
+      "config": "cloudflare/wrangler.telemetry.jsonc",
+      "d1Database": "gfc-telemetry",
+      "migrateBeforeDeploy": true,
+      "migrationsDir": "cloudflare/telemetry/migrations",
+      "targets": ["production"],
+      "deployPath": "deploy-workers",
+      "watchPaths": ["cloudflare/telemetry/**", "cloudflare/feedback/auth.mjs", "cloudflare/feedback/access.mjs", "cloudflare/feedback/response.mjs", "cloudflare/telemetry-worker.mjs", "cloudflare/discord-ping.mjs", "cloudflare/wrangler.telemetry.jsonc", "cloudflare/workers.json"]
+    },
+    {
+      "name": "gfc-tstm",
+      "config": "cloudflare/wrangler.tstm.jsonc",
+      "d1Database": null,
+      "migrateBeforeDeploy": false,
+      "targets": [],
+      "deployPath": "none",
+      "watchPaths": ["cloudflare/tstm-worker.mjs", "cloudflare/wrangler.tstm.jsonc"]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { changelogLaneHeadingForBase, CHANGELOG_LANE_HEADINGS } from './lib/changelog-policy.mjs';
+import { BOT_IDENTITY_ARGS } from './lib/git-bot-identity.mjs';
 import { addOpenCodeChangelogEntries } from './lib/opencode-changelog.mjs';
 import {
   assertChangelogAuditHead,
@@ -57,14 +58,12 @@ const remoteBranch = execFileSync('git', ['ls-remote', '--heads', 'origin', `ref
 if (remoteBranch) throw new Error(`Changelog audit branch ${branch} already exists without a matching pull request; refusing to overwrite it.`);
 execFileSync('git', ['checkout', '--detach', `refs/remotes/origin/${targetRef}`], { stdio: 'inherit' });
 writeFileSync('CHANGELOG.md', updated, 'utf8');
-execFileSync('git', ['config', 'user.name', 'github-actions[bot]']);
-execFileSync('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
 execFileSync('git', ['add', '--', 'CHANGELOG.md']);
 const changed = execFileSync('git', ['diff', '--cached', '--name-only'], { encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
 if (changed.length !== 1 || changed[0] !== 'CHANGELOG.md') throw new Error('Publisher may change only CHANGELOG.md.');
 execFileSync('git', ['diff', '--cached', '--check'], { stdio: 'inherit' });
 const digest = createHash('sha256').update(`${targetRef}|${expectedHead}|${updated}`).digest('hex').slice(0, 12);
-execFileSync('git', ['commit', '-m', `docs: reconcile changelog ${digest}`], { stdio: 'inherit' });
+execFileSync('git', [...BOT_IDENTITY_ARGS, 'commit', '-m', `docs: reconcile changelog ${digest}`], { stdio: 'inherit' });
 const auth = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${process.env.GH_TOKEN}`).toString('base64')}`;
 execFileSync('git', ['-c', `http.https://github.com/.extraheader=${auth}`, 'push', 'origin', `HEAD:refs/heads/${branch}`], { stdio: 'inherit' });
 

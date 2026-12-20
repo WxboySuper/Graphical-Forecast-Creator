@@ -37,7 +37,7 @@ describe('tstmGeneration utilities', () => {
           type: 'Polygon',
           coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]],
         },
-        properties: { source: 'spc-href' },
+        properties: { source: 'spc-refs' },
       },
     ]);
 
@@ -45,7 +45,7 @@ describe('tstmGeneration utilities', () => {
       outlookType: 'categorical',
       probability: 'TSTM',
       isSignificant: false,
-      derivedFrom: 'spc-href-calibrated-thunder',
+      derivedFrom: 'spc-refs-calibrated-thunder',
     });
     expect(feature.id).toBe('generated-tstm-0');
   });
@@ -123,14 +123,14 @@ describe('tstmGeneration utilities', () => {
       ...response,
       sources: {
         calibratedThunder: {
-          product: 'spc_hrefct_full',
+          product: 'spc_refsct_full',
           run: '2026-06-13T12:00:00Z',
           period: 'full',
         },
       },
     });
     expect(withSources.sources.calibratedThunder).toMatchObject({
-      product: 'spc_hrefct_full',
+      product: 'spc_refsct_full',
       period: 'full',
     });
     const malformedThresholds = parseTstmGenerationResponse({
@@ -142,6 +142,35 @@ describe('tstmGeneration utilities', () => {
       calibratedThunderSupportProbability: 0.1,
     });
     expect(() => parseTstmGenerationResponse({ features: [] })).toThrow(/invalid response/);
+  });
+
+  test('parses a thunder-free empty response as an empty outlook, not an error', async () => {
+    const emptyPayload = {
+      features: [],
+      run: '2026-06-15T12:00:00Z',
+      forecastHours: [24],
+      effectiveStart: '2026-06-16T12:00:00Z',
+      effectiveEnd: '2026-06-17T12:00:00Z',
+      warnings: [],
+      complete: true,
+    };
+    const parsed = parseTstmGenerationResponse(emptyPayload);
+    expect(parsed.features).toEqual([]);
+    expect(parsed.run).toBe('2026-06-15T12:00:00Z');
+
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => emptyPayload,
+    }) as jest.Mock;
+    try {
+      await expect(requestLatestTstmData(2)).resolves.toMatchObject({
+        features: [],
+        run: '2026-06-15T12:00:00Z',
+      });
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 
   test('reads structured latest failure reasons from API payloads', () => {

@@ -43,6 +43,8 @@ const REQUEST_LIFECYCLE_MESSAGES = [
   /^(AbortError: )?The user aborted a request\.?$/i,
   /^(TypeError: |NetworkError: )?Failed to fetch\.?$/i,
 ];
+const CSP_UNSAFE_EVAL_MESSAGE = /^(?:Evaluating a string as JavaScript violates the following Content Security Policy directive because|Refused to evaluate a string as JavaScript because) 'unsafe-eval' is not an allowed source of script\b/i;
+const NON_APP_CSP_EVAL_FRAME = /^(?:<anonymous>$|native$|(?:https?:)?\/\/apis\.google\.com(?:[/:?#]|$)|[a-z][a-z0-9+.-]*-extension:\/\/)/i;
 
 /** Returns the Sentry DSN baked in at build time, or an empty string when monitoring is off. */
 function getSentryDsn(): string {
@@ -85,16 +87,30 @@ function isOpaqueGlobalError(value: SentryExceptionValue): boolean {
   );
 }
 
+/** True when Firebase logged an IndexedDB failure to the console just before the event. */
+function hasFirebaseIndexedDbBreadcrumb(event: Sentry.Event): boolean {
+  return (event.breadcrumbs ?? []).some(
+    (breadcrumb) =>
+      breadcrumb.category === 'console' &&
+      /@firebase\/[^\s:]*:.*IndexedDB/i.test(breadcrumb.message ?? ''),
+  );
+}
+
 /**
- * True for the stackless rejection raised when someone clears site data while
- * Firebase's heartbeat store is writing to IndexedDB (GFC-WEB-14). GFC keeps no
+ * True for the rejection raised when someone clears site data while Firebase's
+ * heartbeat store is writing to IndexedDB (GFC-WEB-14, GFC-WEB-1P). GFC keeps no
  * user data of its own in IndexedDB, so there is nothing to recover or fix.
+ *
+ * It arrives stackless, or with frames from the idb and Sentry wrappers. The
+ * browser only sees bundled asset URLs there (source maps are applied later, in
+ * Sentry), so frames cannot tell library code from GFC code. The Firebase
+ * console warning that precedes the failure is the signal instead.
  */
-function isDeletedDatabaseRejection(value: SentryExceptionValue): boolean {
+function isDeletedDatabaseRejection(value: SentryExceptionValue, event: Sentry.Event): boolean {
   return (
     DELETED_DATABASE_MESSAGE.test(value.value ?? '') &&
     hasUnhandledRejectionMechanism(value) &&
-    (value.stacktrace?.frames?.length ?? 0) === 0
+    ((value.stacktrace?.frames?.length ?? 0) === 0 || hasFirebaseIndexedDbBreadcrumb(event))
   );
 }
 
@@ -146,12 +162,37 @@ function isNoStackAbortError(value: SentryExceptionValue): boolean {
   );
 }
 
+/** True when every frame in a CSP unsafe-eval error is anonymous or third-party. */
+function hasOnlyNonApplicationCspEvalFrames(value: SentryExceptionValue): boolean {
+  return (value.stacktrace?.frames ?? []).every((frame) => {
+    const filename = (frame.filename ?? '').trim();
+    if (!filename) {
+      return true;
+    }
+    return NON_APP_CSP_EVAL_FRAME.test(filename);
+  });
+}
+
+/**
+ * True for the EvalError Firefox reports when Google's gapi helper calls
+ * new Function under GFC's script-src (GFC-WEB-1N). Firebase Auth loads gapi
+ * for sign-in; real eval errors from GFC code keep their app frame and stay visible.
+ */
+function isCspUnsafeEvalNoise(value: SentryExceptionValue): boolean {
+  return (
+    value.type === 'EvalError' &&
+    CSP_UNSAFE_EVAL_MESSAGE.test(value.value ?? '') &&
+    hasOnlyNonApplicationCspEvalFrames(value)
+  );
+}
+
 /** True when any exception value is SDK/browser noise safe to drop unconditionally. */
-function isUnconditionalSdkNoise(values: SentryExceptionValue[]): boolean {
+function isUnconditionalSdkNoise(values: SentryExceptionValue[], event: Sentry.Event): boolean {
   return values.some((value) =>
     isOpenLayersCanvasNoise(value) ||
     isNoStackAbortError(value) ||
-    isDeletedDatabaseRejection(value)
+    isDeletedDatabaseRejection(value, event) ||
+    isCspUnsafeEvalNoise(value)
   );
 }
 
@@ -225,7 +266,7 @@ function isKnownBrowserNoise(event: Sentry.Event): boolean {
   const message = values[0]?.value ?? event.message ?? '';
   const normalizedMessage = message.replace(/\s+/g, ' ').trim();
 
-  if (isUnconditionalSdkNoise(values)) {
+  if (isUnconditionalSdkNoise(values, event)) {
     return true;
   }
 

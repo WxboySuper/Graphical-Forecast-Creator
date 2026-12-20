@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
-import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
@@ -43,8 +43,9 @@ class FakeD1 {
     const statement = {
       args: [],
       bind(...values) { statement.args = values; return statement; },
-      run: async () => this.run(sql, statement.args),
-      all: async () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
+      run: () => sql === 'DELETE FROM telemetry_dedupe WHERE 0' ? { meta: { changes: 0 } } : this.run(sql, statement.args),
+      first: () => ({ ok: 1 }),
+      all: () => ({ results: [...this.counts].map(([key, count]) => { const [kind, day] = key.split('|'); return { kind, day, count }; }).filter((row) => row.day >= statement.args[0]) }),
     };
     return statement;
   }
@@ -92,6 +93,64 @@ test('daily hash salts rotate by UTC date and separate namespaces', async () => 
   assert.notEqual(a, await dailyHash('secret', '2026-11-18', 'visit', 'input'));
   assert.notEqual(a, await dailyHash('secret', '2026-11-17', 'active', 'input'));
   assert.equal(a, await dailyHash('secret', '2026-11-17', 'visit', 'input'));
+});
+
+test('health checks telemetry D1 and returns a short cacheable status', async () => {
+  const healthy = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), baseEnv());
+  assert.equal(healthy.status, 200);
+  assert.deepEqual(await healthy.json(), { ok: true });
+  assert.equal(healthy.headers.get('cache-control'), 'public, max-age=60');
+
+  const unavailable = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health'), { ...baseEnv(), TELEMETRY_DB: undefined });
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { ok: false, failing: ['telemetry.d1'] });
+});
+
+test('telemetry health serves bodyless HEAD from the canonical cached GET path', async () => {
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let nextCacheHit = null;
+  let cachedHeadBodyCancelled = false;
+  globalThis.caches = {
+    default: {
+      match(key) {
+        if (nextCacheHit) {
+          const hit = nextCacheHit;
+          nextCacheHit = null;
+          return Promise.resolve(hit);
+        }
+        return Promise.resolve(store.get(key.url)?.clone() ?? null);
+      },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  const env = baseEnv();
+  let probes = 0;
+  const prepare = env.TELEMETRY_DB.prepare.bind(env.TELEMETRY_DB);
+  env.TELEMETRY_DB.prepare = (...args) => { probes += 1; return prepare(...args); };
+  try {
+    const get = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), env);
+    assert.equal(get.status, 200);
+    assert.deepEqual(await get.json(), { ok: true });
+    nextCacheHit = new Response(new ReadableStream({ cancel() { cachedHeadBodyCancelled = true; } }), {
+      status: 200,
+      headers: { 'cache-control': 'public, max-age=60' },
+    });
+    const head = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health', { method: 'HEAD' }), env);
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('cache-control'), 'public, max-age=60');
+    assert.equal(await head.text(), '');
+    assert.equal(cachedHeadBodyCancelled, true);
+    const afterHead = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health/'), env);
+    assert.deepEqual(await afterHead.json(), { ok: true });
+    assert.equal(probes, 2, 'only the GET runs the read and write probe');
+    const unsupported = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/health', { method: 'POST' }), env);
+    assert.equal(unsupported.status, 405);
+    assert.equal(unsupported.headers.get('allow'), 'GET, HEAD');
+  } finally {
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
 });
 
 test('dedupe increments a daily count once and purge removes prior-day hashes', async () => {
@@ -167,10 +226,25 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('page_view'), true);
   assert.equal(ALLOWED_EVENTS.includes('first_shape_drawn'), true);
   assert.equal(ALLOWED_EVENTS.includes('mesoscale_workspace_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_workspace_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_window_created'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_area_drawn'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_exported'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_sample_loaded'), true);
+  assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
+  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_last_scene_reached'), true);
+  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_guess'), true);
+  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_voice_switched'), true);
+  assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_card_downloaded'), true);
   for (const event of ['first_shape_drawn', 'mesoscale_workspace_opened']) {
     assert.deepEqual(validateEvent({ event, detail: 'mesoscale', version: '2.1.0' }), { event, detail: 'mesoscale', version: '2.1.0' });
   }
+  assert.deepEqual(
+    validateEvent({ event: 'year_in_forecasting_guess', detail: 'month-skip', version: '2.1.0' }),
+    { event: 'year_in_forecasting_guess', detail: 'month-skip', version: '2.1.0' },
+  );
   assert.deepEqual(validateEvent({ event: 'page_view', detail: '/forecast', version: '2.1.0' }), { event: 'page_view', detail: '/forecast', version: '2.1.0' });
   for (const body of [
     { event: 'unknown', version: '2.1.0' },
@@ -607,13 +681,19 @@ test('sendDailyDigest called directly without a database fails with a sanitized 
   assert.equal(await sendDailyDigest({}, DIGEST_TUESDAY), 'disabled');
 });
 
-test('the digest links to the configured dashboard URL', async () => {
-  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: 'https://example.test/admin/' } });
-  await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.equal(posts[0].embeds[0].url, 'https://example.test/admin/');
-  const fallback = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY } });
-  await worker.scheduled({ cron: '0 13 * * *' }, fallback.env);
-  assert.equal(fallback.posts[0].embeds[0].url, 'https://telemetry.gfcweather.com/admin/');
+test('the digest resolves the dashboard URL from env with a default fallback', async () => {
+  const cases = [
+    ['configured', 'https://example.test/admin/', 'https://example.test/admin/'],
+    ['unset', undefined, DEFAULT_DASHBOARD_URL],
+    ['empty', '', DEFAULT_DASHBOARD_URL],
+    ['whitespace-only', '  \n', DEFAULT_DASHBOARD_URL],
+    ['padded', ' https://example.test/admin/\n', 'https://example.test/admin/'],
+  ];
+  for (const [label, value, expected] of cases) {
+    const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: value } });
+    await worker.scheduled({ cron: '0 13 * * *' }, env);
+    assert.equal(posts[0].embeds[0].url, expected, label);
+  }
 });
 
 test('the Wrangler cron triggers match the crons the scheduled handler routes', async () => {

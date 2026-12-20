@@ -1,0 +1,640 @@
+name: Deploy Cloudflare Workers
+
+run-name: "Cloudflare Worker deployment"
+
+# release-beta.yml calls this for ungated beta releases. Direct production runs
+# build a deployment plan, wait for approval, then deploy that exact plan.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target'
+        required: true
+        default: beta
+        type: choice
+        options:
+          - beta
+          - production
+      ref:
+        description: 'Source ref (auto selects main for beta or the latest stable branch for production)'
+        required: false
+        default: auto
+        type: string
+      worker:
+        description: 'Production Worker to redeploy, or all changed Workers'
+        required: false
+        default: changed
+        type: choice
+        options:
+          - changed
+          - feedback
+          - telemetry
+          - all
+      deploy_workers:
+        description: 'Deploy selected production Workers (production only)'
+        required: false
+        default: true
+        type: boolean
+  workflow_call:
+    inputs:
+      target:
+        description: 'Deployment target'
+        required: true
+        type: string
+      ref:
+        description: 'Source ref to deploy'
+        required: true
+        type: string
+      source_sha:
+        description: 'Exact source commit for production deployment'
+        required: false
+        type: string
+      deploy_workers:
+        description: 'Whether production Worker changes should deploy'
+        required: false
+        default: true
+        type: boolean
+      worker:
+        description: 'Manual production Worker selection'
+        required: false
+        default: changed
+        type: string
+      called_from_release:
+        description: 'Set by release-beta.yml, which already holds the beta-release concurrency group'
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      BETA_D1_DATABASE_ID:
+        required: false
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      BETA_CLERK_PUBLISHABLE_KEY:
+        required: false
+      VITE_FIREBASE_PROJECT_ID:
+        required: false
+      VITE_SENTRY_DSN:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+      SENTRY_ORG:
+        required: false
+      SENTRY_PROJECT:
+        required: false
+      R2_BUCKET:
+        required: false
+      MESOSCALE_DISPATCH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # A called run must not queue behind its caller's own group.
+  group: ${{ inputs.called_from_release && 'beta-release-deploy' || (inputs.target == 'production' && 'deploy-production' || 'beta-release') }}
+  cancel-in-progress: false
+
+jobs:
+  validate_workflow_ref:
+    name: Validate trusted workflow ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted validator from main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: refs/heads/main
+          path: .trusted-validator
+          sparse-checkout: scripts/validate-production-workflow-ref.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Validate selected workflow ref
+        env:
+          DEPLOY_TARGET: ${{ inputs.target }}
+        run: node .trusted-validator/scripts/validate-production-workflow-ref.mjs
+
+  deploy_beta:
+    if: inputs.target == 'beta'
+    name: Build and deploy gfc-beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [validate_workflow_ref]
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Validate beta deployment ref
+        env:
+          DEPLOY_REF: ${{ inputs.ref == 'auto' && 'main' || inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEPLOY_REF" ]; then
+            echo "::error::A deployment ref is required."
+            exit 1
+          fi
+          if [ "$DEPLOY_REF" = "main" ] || printf '%s' "$DEPLOY_REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$'; then
+            exit 0
+          fi
+          echo "::error::Deploy only main or a beta release tag (vX.Y.Z-beta.N)."
+          exit 1
+
+      - name: Checkout selected beta ref
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.ref == 'auto' && 'main' || inputs.ref }}
+          persist-credentials: false
+
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+
+      - name: Verify Clerk+D1 deployment files and version
+        env:
+          DEPLOY_REF: ${{ inputs.ref == 'auto' && 'main' || inputs.ref }}
+        run: |
+          set -euo pipefail
+          for path in cloudflare/wrangler.beta.clerk-d1.jsonc cloudflare/beta-clerk-d1-worker.mjs scripts/prepare-beta-clerk-d1-config.mjs scripts/verify-beta-snapshot-manifest.mjs; do
+            if [ ! -f "$path" ]; then
+              echo "::error::Ref ${DEPLOY_REF} is missing ${path}. Refs from before the Clerk+D1 backend cannot be deployed."
+              exit 1
+            fi
+          done
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$DEPLOY_REF" != "main" ] && [ "v${VERSION}" != "$DEPLOY_REF" ]; then
+            echo "::error::Package version ${VERSION} does not match ${DEPLOY_REF}." >&2
+            exit 1
+          fi
+          echo "RELEASE_VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read pinned Wrangler version
+        run: node -e "const m=require('./.worker-tools/cloudflare/workers.json');console.log('WRANGLER_VERSION='+m.wranglerVersion)" >> "$GITHUB_ENV"
+
+      - name: Cache the pinned beta migration verifier
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/beta-migration-tools
+          key: ${{ runner.os }}-beta-wrangler-${{ hashFiles('.worker-tools/cloudflare/workers.json') }}-node24
+
+      - name: Build beta frontend
+        run: pnpm run build
+        env:
+          # Tags up to v3.0.0-beta.24 pick Clerk+D1 with this; later refs ignore it.
+          VITE_BETA_AUTH_BACKEND: clerk-d1
+          PUBLIC_URL: https://beta.gfcweather.com
+          VITE_BUILD_TARGET: beta
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: beta
+          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          CI: false
+
+      - name: Publish Sentry source maps
+        run: |
+          if [ -f scripts/publish-sentry-sourcemaps.mjs ]; then
+            node scripts/publish-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry publish: script not present on this ref"
+          fi
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
+      - name: Verify Sentry sourcemap publication
+        run: |
+          if [ -f scripts/verify-sentry-sourcemaps.mjs ]; then
+            node scripts/verify-sentry-sourcemaps.mjs
+          else
+            echo "Skipping Sentry verify: script not present on this ref"
+          fi
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+
+      - name: Deploy beta Worker and static assets
+        id: deploy
+        env:
+          BETA_D1_DATABASE_ID: ${{ secrets.BETA_D1_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+          EXPECTED_BETA_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          # The Worker validates /api/sentry-tunnel envelopes itself, so it holds the browser DSN.
+          SENTRY_BROWSER_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLERK_PUBLISHABLE_KEY" ]; then
+            echo "::error::BETA_CLERK_PUBLISHABLE_KEY is required." >&2
+            exit 1
+          fi
+          if [ -z "$BETA_D1_DATABASE_ID" ]; then
+            echo "::error::BETA_D1_DATABASE_ID is required." >&2
+            exit 1
+          fi
+          node scripts/prepare-beta-clerk-d1-config.mjs
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 export gfc-beta --remote --skip-confirmation --output beta-d1-backup.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          BACKUP_KEY="d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql"
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object put --remote "gfc-beta-firestore-migration-snapshot/$BACKUP_KEY" --file beta-d1-backup.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object get --remote "gfc-beta-firestore-migration-snapshot/$BACKUP_KEY" --file beta-d1-backup-verified.sql --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          test -s beta-d1-backup-verified.sql || { echo "::error::D1 backup round-trip verification produced an empty file." >&2; exit 1; }
+          cmp --silent beta-d1-backup.sql beta-d1-backup-verified.sql || { echo "::error::D1 backup round-trip mismatch." >&2; exit 1; }
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object get --remote gfc-beta-firestore-migration-snapshot/manifest.json --file beta-firestore-manifest.json --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object get --remote gfc-beta-firestore-migration-snapshot/full-snapshot.jsonl --file beta-firestore-full-snapshot.jsonl --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          test -s beta-firestore-full-snapshot.jsonl || { echo "::error::Firestore full snapshot download produced an empty file." >&2; exit 1; }
+          node scripts/verify-beta-snapshot-manifest.mjs manifest beta-firestore-manifest.json beta-firestore-full-snapshot.jsonl beta-firestore-email-hashes.txt
+          SNAPSHOT_VERIFY_DIR=$(mktemp -d)
+          trap 'rm -rf "$SNAPSHOT_VERIFY_DIR"' EXIT
+          WRANGLER_BIN="$RUNNER_TEMP/beta-migration-tools/node_modules/.bin/wrangler"
+          if [ ! -x "$WRANGLER_BIN" ]; then
+            mkdir -p "$RUNNER_TEMP/beta-migration-tools"
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ private: true, dependencies: { wrangler: process.argv[2] } }))' "$RUNNER_TEMP/beta-migration-tools/package.json" "$WRANGLER_VERSION"
+            for attempt in 1 2 3; do
+              if pnpm --dir "$RUNNER_TEMP/beta-migration-tools" install --no-frozen-lockfile --lockfile=false; then break; fi
+              if [ "$attempt" -eq 3 ]; then echo "::error::Unable to install the pinned Wrangler snapshot verifier after three attempts." >&2; exit 1; fi
+              sleep "$((attempt * 3))"
+            done
+          fi
+          export SNAPSHOT_VERIFY_DIR WRANGLER_BIN
+          WRANGLER_CONFIG=cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          export WRANGLER_CONFIG
+          xargs -r -P 4 -I '{}' bash -euo pipefail -c '
+            EMAIL_HASH="$1"
+            attempt=1
+            until "$WRANGLER_BIN" r2 object get --remote "gfc-beta-firestore-migration-snapshot/by-email/$EMAIL_HASH.json" --file "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" --config "$WRANGLER_CONFIG"; do
+              if [[ "$attempt" -ge 3 ]]; then echo "::error::Could not download snapshot for email hash $EMAIL_HASH." >&2; exit 1; fi
+              sleep "$((attempt * 2))"
+              attempt=$((attempt + 1))
+            done
+            test -s "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" || { echo "::error::Snapshot for email hash $EMAIL_HASH is empty." >&2; exit 1; }
+            node scripts/verify-beta-snapshot-manifest.mjs user "$SNAPSHOT_VERIFY_DIR/$EMAIL_HASH.json" "$EMAIL_HASH"
+          ' _ '{}' < beta-firestore-email-hashes.txt
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 migrations list gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 migrations apply gfc-beta --remote --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          if [ -n "$SENTRY_BROWSER_DSN" ]; then
+            printf '%s' "$SENTRY_BROWSER_DSN" | pnpm dlx wrangler@$WRANGLER_VERSION secret put SENTRY_BROWSER_DSN --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          else
+            echo "::warning::VITE_SENTRY_DSN is not set; the beta Worker's Sentry tunnel is left unchanged."
+          fi
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+
+      - name: Print rollback command on deploy failure
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          echo "::error::Worker deploy failed. After fixing the issue, redeploy from main with deploy-workers.yml and ref=v${RELEASE_VERSION}."
+          CONFIG=cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+          echo "Set BETA_D1_DATABASE_ID in a repository checkout, then run: node scripts/prepare-beta-clerk-d1-config.mjs"
+          echo "pnpm dlx wrangler@$WRANGLER_VERSION rollback --config $CONFIG"
+          BACKUP_KEY="d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql"
+          echo "If D1 needs restoring, retrieve and verify $BACKUP_KEY from R2, then run: pnpm dlx wrangler@$WRANGLER_VERSION r2 object get --remote gfc-beta-firestore-migration-snapshot/$BACKUP_KEY --file beta-d1-backup-verified.sql --config $CONFIG && pnpm dlx wrangler@$WRANGLER_VERSION d1 execute gfc-beta --remote --file beta-d1-backup-verified.sql --config $CONFIG"
+
+  deploy_mesoscale_worker:
+    if: inputs.target == 'beta' && vars.MESOSCALE_WORKER_URL != ''
+    name: Deploy mesoscale catalog Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [validate_workflow_ref]
+    permissions:
+      contents: read
+    steps:
+      - name: Validate beta deployment ref
+        env:
+          DEPLOY_REF: ${{ inputs.ref == 'auto' && 'main' || inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$DEPLOY_REF" = "main" ] || printf '%s' "$DEPLOY_REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$'; then exit 0; fi
+          echo '::error::Deploy only main or a beta release tag (vX.Y.Z-beta.N).'
+          exit 1
+
+      - name: Checkout selected beta ref
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.ref == 'auto' && 'main' || inputs.ref }}
+          persist-credentials: false
+
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+
+      - name: Read pinned Wrangler version
+        run: node -e "const m=require('./.worker-tools/cloudflare/workers.json');console.log('WRANGLER_VERSION='+m.wranglerVersion)" >> "$GITHUB_ENV"
+
+      - name: Test mesoscale Workers
+        run: node --test cloudflare/mesoscale-worker.test.mjs cloudflare/mesoscale-scheduler.test.mjs cloudflare/pmtiles-reader.test.mjs
+
+      - name: Render mesoscale Worker config
+        run: node scripts/render-mesoscale-wrangler.mjs cloudflare/wrangler.mesoscale.jsonc cloudflare/wrangler.mesoscale.rendered.json
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MESOSCALE_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          MESOSCALE_PUBLIC_BASE_URL: ${{ vars.MESOSCALE_WORKER_URL }}
+
+      - name: Deploy mesoscale Worker
+        run: pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.mesoscale.rendered.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy mesoscale scheduler Worker
+        run: |
+          set -euo pipefail
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.mesoscale-scheduler.jsonc
+          if [ -n "$MESOSCALE_DISPATCH_TOKEN" ]; then
+            printf '%s' "$MESOSCALE_DISPATCH_TOKEN" | pnpm dlx wrangler@$WRANGLER_VERSION secret put GITHUB_DISPATCH_TOKEN --config cloudflare/wrangler.mesoscale-scheduler.jsonc
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MESOSCALE_DISPATCH_TOKEN: ${{ secrets.MESOSCALE_DISPATCH_TOKEN }}
+
+      - name: Smoke test mesoscale Worker
+        env:
+          MESOSCALE_WORKER_URL: ${{ vars.MESOSCALE_WORKER_URL }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if body=$(curl -fsS --max-time 20 "${MESOSCALE_WORKER_URL%/}/status") && printf '%s' "$body" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit(Array.isArray(v.models)?0:1)'; then
+              echo "Mesoscale Worker /status: $body"
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "::error::Mesoscale Worker /status did not return a valid response."
+          exit 1
+
+  validate_production_source:
+    if: inputs.target == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [validate_workflow_ref]
+    permissions:
+      contents: read
+    outputs:
+      source_sha: ${{ steps.output.outputs.sha }}
+      source_ref: ${{ steps.validate.outputs.ref }}
+    steps:
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+
+      - name: Validate selected stable source
+        id: validate
+        env:
+          SELECTED_REF: ${{ inputs.ref }}
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$SELECTED_REF" = auto ]; then
+            SELECTED_REF=$(gh api "repos/${REPOSITORY}/branches?per_page=100" --paginate --jq '.[].name' | grep -E '^stable/[0-9]+(\.[0-9]+)?\.x$' | sort -V | tail -n1)
+            test -n "$SELECTED_REF" || { echo '::error::No stable branch exists.'; exit 1; }
+          fi
+          if ! printf '%s' "$SELECTED_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+(\.[0-9]+(\.[0-9]+)?)?)$'; then
+            echo '::error::Production Worker deploys must use a stable branch or release tag.'
+            exit 1
+          fi
+          if printf '%s' "$SELECTED_REF" | grep -Eq '^v[0-9]+(\.[0-9]+)?$'; then
+            SELECTED_REF=$(gh api --paginate "repos/${REPOSITORY}/tags?per_page=100" --jq '.[].name' | node .worker-tools/scripts/resolve-stable-worker-tag.mjs "$SELECTED_REF")
+            test -n "$SELECTED_REF" || { echo '::error::No stable release tag matches the requested version prefix.'; exit 1; }
+          fi
+          if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo '::error::The production source SHA must be a full commit SHA.'
+            exit 1
+          fi
+          echo "ref=$SELECTED_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve production source commit
+        id: source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.source_sha || steps.validate.outputs.ref }}
+          fetch-depth: 0
+          clean: false
+          persist-credentials: false
+
+      - name: Verify requested source commit belongs to the selected ref
+        if: inputs.source_sha != ''
+        env:
+          SOURCE_REF: ${{ steps.validate.outputs.ref }}
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_REF" == v* ]]; then
+            git fetch --no-tags origin "refs/tags/${SOURCE_REF}:refs/tags/${SOURCE_REF}"
+            REF_COMMIT="refs/tags/${SOURCE_REF}"
+          else
+            git fetch --no-tags origin "refs/heads/${SOURCE_REF}:refs/remotes/origin/${SOURCE_REF}"
+            REF_COMMIT="refs/remotes/origin/${SOURCE_REF}"
+          fi
+          if ! git merge-base --is-ancestor "$EXPECTED_SHA" "${REF_COMMIT}^{commit}"; then
+            echo '::error::The requested source SHA is not reachable from the validated production ref.'
+            exit 1
+          fi
+
+      - name: Record immutable source commit
+        id: output
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  plan_production:
+    if: inputs.target == 'production'
+    needs: [validate_workflow_ref, validate_production_source]
+    name: Build production Worker deployment plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      source_sha: ${{ needs.validate_production_source.outputs.source_sha }}
+      source_ref: ${{ needs.validate_production_source.outputs.source_ref }}
+      app_version: ${{ steps.version.outputs.raw }}
+      worker_count: ${{ steps.plan.outputs.worker_count }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      plan_artifact_name: production-worker-plan-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.validate_production_source.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout trusted planning tools
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+      - name: Read the source app version
+        id: version
+        run: echo "raw=$(node .worker-tools/scripts/read-package-version.mjs package.json)" >> "$GITHUB_OUTPUT"
+      - name: Load last successful Worker deployment state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p production-plan
+          STATE_FILE=production-plan/worker-state.json
+          PARENT_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-main-to-vps.yml" --jq '.id')
+          WORKER_WORKFLOW_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/deploy-workers.yml" --jq '.id')
+          DEPLOY_RUN_IDS=$(for workflow_id in "$PARENT_WORKFLOW_ID" "$WORKER_WORKFLOW_ID"; do
+            gh api --paginate "repos/${REPOSITORY}/actions/workflows/${workflow_id}/runs?status=completed&per_page=100" --jq '.workflow_runs[].id'
+          done)
+          ARTIFACT_RUN=
+          if [ -n "$DEPLOY_RUN_IDS" ]; then
+            ARTIFACT_RUN=$(gh api --paginate --slurp "repos/${REPOSITORY}/actions/artifacts?name=production-worker-deployment-state&per_page=100" | jq -r --argjson runs "$(printf '%s\n' "$DEPLOY_RUN_IDS" | jq -s .)" '[.[] | .artifacts[] | select(.expired == false and (.workflow_run.id as $id | $runs | index($id)))] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          fi
+          if [ -n "$ARTIFACT_RUN" ]; then
+            gh run download "$ARTIFACT_RUN" --repo "$REPOSITORY" --name production-worker-deployment-state --dir production-plan/previous-state
+            if [ -f production-plan/previous-state/worker-state.json ]; then
+              cp production-plan/previous-state/worker-state.json "$STATE_FILE"
+            elif [ -f production-plan/previous-state/state.json ]; then
+              cp production-plan/previous-state/state.json "$STATE_FILE"
+            else
+              echo '::error::Worker deployment state artifact has no recognized state file.'
+              exit 1
+            fi
+            rm -rf production-plan/previous-state
+          else
+            printf '{}\n' > "$STATE_FILE"
+          fi
+      - name: Build and publish the Stage A deployment plan
+        id: plan
+        env:
+          SOURCE_REF: ${{ needs.validate_production_source.outputs.source_ref }}
+          SOURCE_SHA: ${{ needs.validate_production_source.outputs.source_sha }}
+          APP_VERSION: ${{ steps.version.outputs.raw }}
+          RELEASE_TAG: ${{ startsWith(needs.validate_production_source.outputs.source_ref, 'v') && needs.validate_production_source.outputs.source_ref || '' }}
+          DEPLOY_ACTION: live
+          DEPLOY_WORKERS: ${{ inputs.deploy_workers }}
+          WORKER_SELECTION: ${{ inputs.worker || 'changed' }}
+          WORKER_FRONTENDS_ENABLED: 'false'
+          MARKETING_AVAILABLE: 'false'
+          DEPLOY_VPS_FRONTEND: 'false'
+          BASELINE_STATE_FILE: production-plan/worker-state.json
+          PLAN_OUTPUT_DIR: production-plan
+          PLAN_SCOPE: workers-only
+        run: node .worker-tools/scripts/build-production-deployment-plan.mjs
+      - name: Upload plan for approval and deployment
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-worker-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: production-plan/
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy_production:
+    if: >-
+      always() && inputs.target == 'production' && needs.plan_production.result == 'success' &&
+      needs.plan_production.outputs.worker_count != '0' && needs.validate_workflow_ref.result == 'success'
+    needs: [validate_workflow_ref, validate_production_source, plan_production]
+    name: Deploy approved production Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production-promote
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.validate_production_source.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout trusted deployment tools
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+      - name: Download Stage A plan
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.plan_production.outputs.plan_artifact_name }}
+          path: production-plan
+      - name: Refresh Worker deployment state after approval
+        env:
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .worker-tools/scripts/load-production-worker-state.mjs production-plan/current-state/worker-state.json
+      - name: Verify the approved plan against the source and manifest
+        env:
+          SOURCE_REF: ${{ needs.plan_production.outputs.source_ref }}
+          SOURCE_SHA: ${{ needs.validate_production_source.outputs.source_sha }}
+          APP_VERSION: ${{ needs.plan_production.outputs.app_version }}
+          RELEASE_TAG: ${{ needs.plan_production.outputs.release_tag }}
+          DEPLOY_ACTION: live
+          BASELINE_STATE_FILE: production-plan/current-state/worker-state.json
+          PLAN_SCOPE: workers-only
+        run: node .worker-tools/scripts/verify-production-deployment-plan.mjs
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+      - name: Deploy approved Workers and D1 migrations
+        id: deploy_workers
+        env:
+          SOURCE_REF: ${{ needs.plan_production.outputs.source_ref }}
+          SOURCE_SHA: ${{ needs.validate_production_source.outputs.source_sha }}
+          APP_VERSION: ${{ needs.plan_production.outputs.app_version }}
+          RELEASE_TAG: ${{ needs.plan_production.outputs.release_tag }}
+          DEPLOY_ACTION: live
+          BASELINE_STATE_FILE: production-plan/current-state/worker-state.json
+          PRODUCTION_PLAN_PATH: production-plan/plan.json
+          PRODUCTION_WORKER_STATE_PATH: production-plan/current-state/worker-state.json
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .worker-tools/scripts/deploy-production-workers.mjs
+      - name: Save successful Worker deployment state
+        if: steps.deploy_workers.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-worker-deployment-state
+          path: production-plan/current-state/worker-state.json
+          if-no-files-found: error
+          retention-days: 90

@@ -4,6 +4,7 @@ import { parseAppOrigin } from './marketing-worker-origin.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { isHostname } from './site-worker-hosts.mjs';
+import { edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAppAssets } from './health-checks.mjs';
 
 const hasMarketingAssets = (env) => typeof env?.ASSETS?.fetch === 'function';
 const isMarketingHost = (value) => isHostname(value ?? '');
@@ -44,9 +45,23 @@ const validateEnvironment = (env) => {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    const healthPath = url.pathname.replace(/\/+$/, '') || '/';
+    // Health runs before environment validation so a missing binding reports the structured contract.
+    // The response returns directly so the HTML cache policy can never overwrite its lifetime.
+    if (healthPath === '/health') {
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
+      }
+      const canonicalRequest = healthGetRequest(request, healthPath);
+      const response = await edgeCachedHealth(canonicalRequest, async () => {
+        const failing = await inspectAppAssets(canonicalRequest, env, { requireRoot: false });
+        return healthJson(failing.length === 0, failing);
+      }, 'marketing-assets');
+      return headResponse(response, request.method);
+    }
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
-    const url = new URL(request.url);
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
     if (appRedirect) return appRedirect;
     const hostRedirect = canonicalRedirect(url, env);

@@ -195,7 +195,7 @@ jobs:
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENCODE_PERMISSION: '{"*":"deny","external_directory":{"*":"deny"},"read":{"*":"allow","*.env":"deny","*.env.*":"deny","*.env.example":"allow"},"glob":"allow","grep":"allow"}'
-          OPENCODE_MODEL: opencode-go/muse-spark-1.3-contributor
+          OPENCODE_MODEL: opencode-go/deepseek-v4.1-flash
           OPENCODE_PROMPT_PATH: ${{ runner.temp }}/opencode-changelog-audit.md
           OPENCODE_OUTPUT_PATH: ${{ runner.temp }}/opencode-changelog-audit-output.json
           OPENCODE_RESPONSE_FORMAT: json

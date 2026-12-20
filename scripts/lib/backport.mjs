@@ -32,12 +32,34 @@ export const backportBody = ({ sourcePr, sourceUrl, line, sourceBody, conflicts 
   const conflictNote = conflicts.length
     ? `\n## Conflicts to resolve\n\nThis cherry-pick did not apply cleanly. The conflicted files are committed with conflict markers so CI stays red until they are resolved on this branch:\n\n${conflicts.map((file) => `- \`${file}\``).join('\n')}\n\nResolve them, push, and mark this PR ready. If \`${line}\` needs a different fix than \`main\`, rewrite the change here.\n`
     : '';
-  return `## Summary
+  return `## 🎯 Scope
 
-Backport of [#${sourcePr}](${sourceUrl}) to \`${stableBranchForLine(line)}\`, cherry-picked from the \`main\` merge commit. \`CHANGELOG.md\` is not part of the pick: this PR has its own stable-lane entry.
+**In scope:** the cherry-pick of [#${sourcePr}](${sourceUrl}) onto \`${stableBranchForLine(line)}\`, taken from the \`main\` merge commit, and its own stable-lane changelog entry.
+
+**Out of scope:** any change beyond that source PR. Anything else goes in a separate PR or a GitHub issue, never in this PR. Check every review comment against this scope.
+
+## ✅ Summary
+
+Backport of #${sourcePr} to \`${stableBranchForLine(line)}\`. \`CHANGELOG.md\` is not part of the pick: this PR has its own stable-lane entry.
 ${conflictNote}
+## 🔧 What changed and why
+
+Same change as the source PR (${sourceUrl}), applied to the production line so it can ship in a minor release.
+
+## 🧪 Testing and checks
+
+CI on this branch is the authority. There is no staging environment, so test this exact branch before a stable release.
+
+## 🔗 Follow-ups
+
+None yet. Link issues for out-of-scope review comments as: Out of scope for this PR, tracked in #N.
+
+## 📝 Changelog decision
+
 ${backportChangelogDeclaration(sourceBody)}
 
 Backport of #${sourcePr}
+
+Authored by: Maintenance | Backport workflow via GitHub Actions (automated, no model)
 `;
 };

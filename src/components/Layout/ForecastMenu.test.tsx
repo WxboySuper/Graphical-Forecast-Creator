@@ -13,6 +13,7 @@ import {
   getExposedForecastWorkspaces,
   getUpcomingForecastWorkspaces,
 } from '../../config/forecastWorkspaces';
+import { runWithBuildTarget, withFlag } from '../../testing/flags';
 
 jest.mock('../ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -45,6 +46,10 @@ const renderMenu = (pathname: string, search = '') => render(
 );
 
 describe('ForecastNavigationMenu', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('marks only the current exposed workspace and links every exposed workspace', () => {
     renderMenu('/forecast/severe');
 
@@ -67,6 +72,27 @@ describe('ForecastNavigationMenu', () => {
       expect(within(row).queryByRole('link')).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: `${workspace.label} forecast workspace` })).not.toBeInTheDocument();
     }
+  });
+
+  test('links Winter when winterWorkspace is on for beta', () => {
+    withFlag('winterWorkspace', true, 'beta');
+
+    runWithBuildTarget('beta', () => renderMenu('/forecast/winter'));
+
+    expect(screen.getByRole('link', { name: 'Winter forecast workspace' }))
+      .toHaveAttribute('href', '/forecast/winter');
+    expect(screen.queryByRole('menuitem', { name: 'Winter, coming soon' })).not.toBeInTheDocument();
+  });
+
+  test('shows Winter as coming soon without a link while winterWorkspace is off', () => {
+    withFlag('winterWorkspace', false, 'beta');
+
+    runWithBuildTarget('beta', () => renderMenu('/forecast/severe'));
+
+    const row = screen.getByRole('menuitem', { name: 'Winter, coming soon' });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Winter forecast workspace' })).not.toBeInTheDocument();
   });
 
   test('routes legacy Discussion through the Forecast workspace menu context', () => {

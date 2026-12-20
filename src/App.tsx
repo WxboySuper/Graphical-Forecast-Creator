@@ -44,6 +44,7 @@ import {
   getExposedForecastWorkspaceRoutes,
   getUnavailableForecastWorkspaceRoutes,
   resolveRouteForecastWorkspaceContext,
+  type ForecastWorkspaceId,
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
 
@@ -56,6 +57,16 @@ const ForecastPage = lazyWithReload('forecast', () =>
 const MesoscalePage = lazyWithReload('mesoscale', () =>
   import('./pages/MesoscalePage').then((module) => ({ default: module.MesoscalePage }))
 );
+const WinterPage = lazyWithReload('winter', () =>
+  import('./pages/WinterPage').then((module) => ({ default: module.WinterPage }))
+);
+
+/** Renders the page for an exposed forecast workspace route. */
+const ForecastWorkspaceRoutePage: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ workspaceId }) => {
+  if (workspaceId === 'mesoscale') return <MesoscalePage />;
+  if (workspaceId === 'winter') return <WinterPage />;
+  return <ForecastPage workspaceId={workspaceId} />;
+};
 const VerificationPage = lazyWithReload('verification', () =>
   import('./pages/VerificationPage').then((module) => ({ default: module.VerificationPage }))
 );
@@ -115,8 +126,9 @@ const AppHooks = () => {
   // Use the auto categorical hook to generate categorical outlooks
   useAutoCategorical();
 
-  // Enable account-scoped Auto-Save
-  useAutoSave(userId, workspaceId);
+  // Enable account-scoped Auto-Save. Winter owns its save slot through its
+  // own hook, so the shared severe-shaped save must never write there.
+  useAutoSave(userId, workspaceId, workspaceId !== 'winter');
 
   // Keep Redux workspace ownership aligned with the canonical URL so local
   // history and future workspace-specific UI consume the same identity.
@@ -181,7 +193,7 @@ const AppRoutes: React.FC = () => {
             <Route
               key={route.id}
               path={route.routePath}
-              element={<Suspense fallback={<RouteFallback />}>{route.id === 'mesoscale' ? <MesoscalePage /> : <ForecastPage workspaceId={route.id} />}</Suspense>}
+              element={<Suspense fallback={<RouteFallback />}><ForecastWorkspaceRoutePage workspaceId={route.id} /></Suspense>}
             />
           ))}
           {getUnavailableForecastWorkspaceRoutes().map((route) => (

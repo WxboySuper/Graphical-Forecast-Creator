@@ -46,6 +46,7 @@ class FakeD1 {
   rows = [];
   adminAttempts = new Map();
   firstHandlers = [
+    { matches: (sql) => sql === 'SELECT 1', run: () => ({ ok: 1 }) },
     { matches: (sql) => sql === 'SELECT COUNT(*) AS total FROM feedback', run: (db) => ({ total: db.rows.length }) },
     { matches: (sql) => sql.startsWith('SELECT SUM'), run: (db, args) => {
       const [recentSince, dailySince, recentAtSince, dailyAtSince, uid] = args;
@@ -64,6 +65,7 @@ class FakeD1 {
     } },
   ];
   runHandlers = [
+    { matches: (sql) => sql === 'DELETE FROM feedback WHERE 0', run: () => ({ meta: { changes: 0 } }) },
     { matches: (sql) => sql === 'DELETE FROM feedback WHERE id = ?', run: (db, args) => {
       const index = db.rows.findIndex((row) => row.id === args[0]);
       if (index < 0) return { meta: { changes: 0 } };
@@ -197,7 +199,14 @@ before(async () => {
 
 test('health and origin policy', async () => {
   const { env, ctx } = harness();
-  assert.deepStrictEqual(await (await worker.fetch(new Request('https://feedback.gfcweather.com/health'), env, ctx)).json(), { ok: true });
+  const health = await worker.fetch(new Request('https://feedback.gfcweather.com/health'), env, ctx);
+  assert.equal(health.status, 200);
+  assert.deepStrictEqual(await health.json(), { ok: true });
+  const brokenDatabase = await worker.fetch(new Request('https://feedback.gfcweather.com/health'), {
+    ...env, FEEDBACK_DB: { prepare: () => ({ first: () => { throw new Error('database unavailable'); } }) },
+  }, ctx);
+  assert.equal(brokenDatabase.status, 503);
+  assert.deepStrictEqual(await brokenDatabase.json(), { ok: false, failing: ['feedback.d1'] });
   const preflight = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback', { method: 'OPTIONS', headers: { origin: 'https://beta.gfcweather.com' } }), env, ctx);
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://beta.gfcweather.com');
@@ -657,7 +666,7 @@ test('Access viewer summary, list, get, patch, delete, 404s, and CSRF checks', a
     total: 2,
     byStatus: { new: 1, read: 1, handled: 0 },
     byTarget: { beta: 1, production: 1 },
-    byCategory: { bug: 1, idea: 1, praise: 0, question: 0, other: 0 },
+    byCategory: { bug: 1, idea: 1, praise: 0, question: 0, other: 0, 'premium-upgrade-survey': 0 },
   });
   const listResponse = await viewerRequest(env, ctx, '/admin/api/feedback?limit=1', { auth });
   const list = await listResponse.json();
@@ -768,7 +777,7 @@ test('a threadless update on a forum webhook retries once as a new thread', asyn
   const fetcher = async (url, init) => {
     const body = JSON.parse(init.body);
     calls.push({ url: new URL(url), body });
-    return 'thread_name' in body ? Response.json({ id: '1', channel_id: '777' }) : new Response('forum needs thread_name', { status: 400 });
+    return 'thread_name' in body ? Response.json({ id: '1', channel_id: '777777777777777777' }) : new Response('forum needs thread_name', { status: 400 });
   };
   const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
   db.rows = [{ id: 'fb-9', created_at: 1, uid_hash: 'h', email: null, category: 'bug', message: 'old item', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'disabled', discord_thread_id: null }];
@@ -778,6 +787,23 @@ test('a threadless update on a forum webhook retries once as a new thread', asyn
   assert.equal(calls.length, 2);
   assert.equal('thread_name' in calls[0].body, false);
   assert.equal(calls[1].body.thread_name, 'Update: bug fb-9');
+  assert.equal(db.rows[0].discord_thread_id, '777777777777777777', 'the new thread is recorded for later updates');
+});
+
+test('a short invalid channel id from discord is not stored as a thread id', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url: new URL(url), body });
+    return 'thread_name' in body ? Response.json({ id: '1', channel_id: '777' }) : new Response('forum needs thread_name', { status: 400 });
+  };
+  const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-12', created_at: 1, uid_hash: 'h', email: null, category: 'bug', message: 'short thread id item', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'disabled', discord_thread_id: null }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-12', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(waits);
+  assert.equal(calls.length, 2);
+  assert.equal(db.rows[0].discord_thread_id, null, 'a channel id outside snowflake bounds is not recorded');
 });
 
 test('a text-channel webhook that rejects forum fields gets one retry without them', async () => {
@@ -860,6 +886,40 @@ test('an invalid DISCORD_PING_USER_ID is ignored rather than injected', async ()
   await Promise.all(waits);
   assert.equal(discord.calls[0].body.content.startsWith('Feedback '), true);
   assert.deepStrictEqual(discord.calls[0].body.allowed_mentions, { parse: [] });
+});
+
+test('an updates webhook posts into the existing forum thread of the item instead of starting a new one', async () => {
+  const discord = discordRecorder();
+  const h = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: discord.fetcher } });
+  h.db.rows = [{ id: 'fb-9', created_at: 1, uid_hash: 'h', email: null, category: 'other', message: 'webhook thread test', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'sent', discord_thread_id: '123456789012345678' }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-9', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'read' }) }), h.env, h.ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(h.waits);
+  assert.equal(discord.calls.length, 1, 'one post, no replacement thread');
+  assert.equal(discord.calls[0].url.pathname, '/updates');
+  assert.equal(discord.calls[0].url.searchParams.get('thread_id'), '123456789012345678');
+  assert.equal('thread_name' in discord.calls[0].body, false);
+  assert.equal(h.db.rows[0].discord_thread_id, '123456789012345678', 'the original thread stays recorded');
+});
+
+test('an updates webhook for another text channel still gets a plain post', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const parsed = new URL(url);
+    const body = JSON.parse(init.body);
+    calls.push({ url: parsed, body });
+    if (parsed.searchParams.has('thread_id')) return Response.json({ message: 'Unknown Channel', code: 10003 }, { status: 404 });
+    if ('thread_name' in body) return Response.json({ message: 'thread_name is only valid for forum channels', code: 220001 }, { status: 400 });
+    return Response.json({ id: '3', channel_id: '777777777777777777' });
+  };
+  const h = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: fetcher } });
+  h.db.rows = [{ id: 'fb-10', created_at: 1, uid_hash: 'h', email: null, category: 'idea', message: 'other channel update', page: '/', app_version: '2.0.0', build_target: 'beta', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'sent', discord_thread_id: '123456789012345678' }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-10', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'read' }) }), h.env, h.ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(h.waits);
+  assert.equal(calls.length, 3, 'thread post, thread-name retry, then a plain post');
+  assert.equal(calls[2].url.searchParams.has('thread_id'), false);
+  assert.equal('thread_name' in calls[2].body, false);
 });
 
 test('a deleted forum thread is replaced by a new thread for the update', async () => {

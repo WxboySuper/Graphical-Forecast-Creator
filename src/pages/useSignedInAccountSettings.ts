@@ -10,7 +10,7 @@ import { useWorkflowAwareness } from "../hooks/useWorkflowAwarenessSync";
 /** Owns signed-in account settings state and the actions used by the account page. */
 // @codescene(disable:"Complex Method")
 export const useSignedInAccountSettings = () => {
-  const { user, signOutUser, settingsSyncStatus, syncedSettings, updateSyncedSettings } = useAuth();
+  const { user, signOutUser, settingsSyncStatus, syncedSettings, updateSyncedSettings, migrationWarning } = useAuth();
   const [defaultForecasterName, setDefaultForecasterName] = useState(
     () => syncedSettings?.defaultForecasterName ?? user?.displayName ?? "",
   );
@@ -67,5 +67,6 @@ export const useSignedInAccountSettings = () => {
     handleSaveDefaultsClick,
     handleOpenForecastClick,
     handleSignOutClick,
+    migrationWarning: migrationWarning ?? null,
   };
 };

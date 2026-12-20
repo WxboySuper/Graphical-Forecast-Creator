@@ -16,8 +16,13 @@ import {
 } from './forecastWorkspaceRoutes';
 import { getForecastWorkspace } from '../config/forecastWorkspaces';
 import { BUILD_TARGETS } from '../config/buildTarget';
+import { withFlag } from '../testing/flags';
 
 describe('forecast workspace route contract', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   test('uses the canonical Severe route for the legacy Forecast entry point', () => {
     expect(DEFAULT_FORECAST_WORKSPACE).toBe('severe');
     expect(getDefaultForecastWorkspacePath()).toBe('/forecast/severe');
@@ -53,6 +58,7 @@ describe('forecast workspace route contract', () => {
     expect(getExposedForecastWorkspacePaths('local')).toEqual([
       '/forecast/severe',
       '/forecast/mesoscale',
+      '/forecast/winter',
       '/forecast/custom',
     ]);
   });
@@ -63,12 +69,11 @@ describe('forecast workspace route contract', () => {
 
     expect(routePaths).toEqual(exposedPaths);
     expect(exposedPaths).not.toContain('/forecast/tropical');
-    expect(exposedPaths).not.toContain('/forecast/winter');
     if (target === 'production' || target === 'staging') {
       expect(exposedPaths).toEqual(['/forecast/severe']);
     } else {
-      // Mesoscale is in beta early access (#1800); Custom is exercisable on beta and local.
-      expect(exposedPaths).toEqual(['/forecast/severe', '/forecast/mesoscale', '/forecast/custom']);
+      // Mesoscale and Winter are in beta early access; Custom is exercisable on beta and local.
+      expect(exposedPaths).toEqual(['/forecast/severe', '/forecast/mesoscale', '/forecast/winter', '/forecast/custom']);
     }
   });
 
@@ -93,7 +98,7 @@ describe('forecast workspace route contract', () => {
     const routes = getExposedForecastWorkspaceRoutes('production');
     expect(routes.map((route) => route.id)).toEqual(['severe']);
     const betaRoutes = getExposedForecastWorkspaceRoutes('beta');
-    expect(betaRoutes.map((route) => route.id)).toEqual(['severe', 'mesoscale', 'custom']);
+    expect(betaRoutes.map((route) => route.id)).toEqual(['severe', 'mesoscale', 'winter', 'custom']);
     for (const route of betaRoutes) {
       expect(route.path).toBe(`/forecast/${route.routePath}`);
     }
@@ -109,7 +114,8 @@ describe('forecast workspace route contract', () => {
     expect(isSupportedCloudLoadWorkspace('custom', getForecastWorkspace('custom'), 'production')).toBe(false);
     expect(isSupportedCloudLoadWorkspace('mesoscale', getForecastWorkspace('mesoscale'))).toBe(false);
     expect(isSupportedCloudLoadWorkspace('tropical', getForecastWorkspace('tropical'))).toBe(false);
-    expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'))).toBe(false);
+    expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'))).toBe(true);
+    expect(isSupportedCloudLoadWorkspace('winter', getForecastWorkspace('winter'), 'production')).toBe(false);
     expect(isSupportedCloudLoadWorkspace('severe', undefined)).toBe(false);
     expect(isSupportedCloudLoadWorkspace('severe', getForecastWorkspace('custom'))).toBe(false);
   });
@@ -132,5 +138,26 @@ describe('forecast workspace route contract', () => {
       expect(route.path).toBe(`/forecast/${route.routePath}`);
     }
     expect(unavailable.some((route) => route.id === 'severe')).toBe(false);
+  });
+
+  test('exposes the Winter route only while winterWorkspace is on for the target', () => {
+    withFlag('winterWorkspace', true, 'beta');
+
+    expect(getExposedForecastWorkspaceRoutes('beta').map((route) => route.id)).toContain('winter');
+    expect(getExposedForecastWorkspacePaths('beta')).toContain('/forecast/winter');
+    expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
+    expect(getUnavailableForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
+    // The beta and local builds expose Winter; staging and production stay off.
+    expect(getExposedForecastWorkspaceRoutes('production').map((route) => route.id)).not.toContain('winter');
+    expect(getExposedForecastWorkspaceRoutes('staging').map((route) => route.id)).not.toContain('winter');
+    expect(getExposedForecastWorkspaceRoutes('local').map((route) => route.id)).toContain('winter');
+  });
+
+  test('keeps Winter unexposed while winterWorkspace is off', () => {
+    withFlag('winterWorkspace', false, 'beta');
+
+    expect(getExposedForecastWorkspaceRoutes('beta').map((route) => route.id)).not.toContain('winter');
+    expect(resolveExposedForecastWorkspacePath('/forecast/winter', 'beta')).toBeUndefined();
+    expect(resolveUnavailableForecastWorkspacePath('/forecast/winter', 'beta')?.id).toBe('winter');
   });
 });

@@ -121,7 +121,7 @@ export function buildDigest({ rows, bests = [], events, yesterday, monday, dashb
     .map(([label, stats]) => `🏆 New record: ${fmt(stats.count)} ${label.toLowerCase()} (previous best ${fmt(stats.previousBest)})`);
   return {
     content: records.length ? records.join('\n') : '',
-    embeds: [{ title: `GFC daily usage · ${yesterday} (UTC)`, description: Array.from(lines.join('\n')).slice(0, 4096).join(''), url: dashboardUrl ?? DEFAULT_DASHBOARD_URL }],
+    embeds: [{ title: `GFC daily usage · ${yesterday} (UTC)`, description: Array.from(lines.join('\n')).slice(0, 4096).join(''), url: dashboardUrl?.trim() || DEFAULT_DASHBOARD_URL }],
     allowed_mentions: { parse: [] },
   };
 }

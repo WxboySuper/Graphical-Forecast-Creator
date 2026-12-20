@@ -1,9 +1,12 @@
+// @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { guardAssetResponse } from './asset-guard.mjs';
+import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
 const MAX_CLOUD_CYCLES = 100;
@@ -20,10 +23,10 @@ const PRODUCT_METRIC_EVENT_TYPES = new Set(['account_signup', 'account_signin', 
 
 async function findMigratedStripeSubscription(env, entitlement) {
   if (typeof entitlement.stripeSubscriptionId === 'string' && entitlement.stripeSubscriptionId.startsWith('sub_')) {
-    return stripeRequest(env, `subscriptions/${encodeURIComponent(entitlement.stripeSubscriptionId)}`, null, 'GET');
+    return stripeRequest(env, `subscriptions/${encodeURIComponent(entitlement.stripeSubscriptionId)}`, null, { method: 'GET' });
   }
   if (typeof entitlement.stripeCustomerId !== 'string' || !entitlement.stripeCustomerId.startsWith('cus_')) return null;
-  const result = await stripeRequest(env, `subscriptions?customer=${encodeURIComponent(entitlement.stripeCustomerId)}&status=all&limit=100`, null, 'GET');
+  const result = await stripeRequest(env, `subscriptions?customer=${encodeURIComponent(entitlement.stripeCustomerId)}&status=all&limit=100`, null, { method: 'GET' });
   const subscriptions = Array.isArray(result?.data) ? result.data : [];
   return subscriptions.find((item) => !entitlement.stripeSubscriptionId || item.id === entitlement.stripeSubscriptionId) || null;
 }
@@ -39,6 +42,10 @@ function buildMigratedStripeEntitlement({ entitlement, attempted, userId, subscr
     planInterval: stripePlanInterval(subscription, entitlement.planInterval),
     effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
     pendingStripeSync: false, stripeSyncAttemptAt: undefined, updatedAt: attemptedAt,
+    // Order marker for the webhook guard: this refresh just read current
+    // Stripe state, so a redelivered event created before it must not win.
+    lastStripeEventId: undefined, lastStripeEventType: undefined,
+    lastStripeEventCreated: Math.floor(Date.parse(attemptedAt) / 1000),
   };
 }
 
@@ -82,28 +89,32 @@ const readBody = async (request) => {
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
 };
 
-async function stripeRequest(env, endpoint, params, method = 'POST') {
-  const response = await fetch(`https://api.stripe.com/v1/${endpoint}`, {
-    ...createStripeRequestOptions(env, params, method),
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw createStripeRequestError(body);
-  return body;
-}
-
-const createStripeRequestOptions = (env, params, method) => ({
+/** Builds fetch options for a Stripe API call, with an optional idempotency key header. */
+const createStripeRequestOptions = (env, params, { method = 'POST', idempotencyKey = null } = {}) => ({
   method,
-  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+  headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, ...(params ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
   ...(params ? { body: new URLSearchParams(params) } : {}),
   signal: AbortSignal.timeout(8_000),
 });
 
+/** Builds an Error carrying the Stripe error code and type from a failed response body. */
 const createStripeRequestError = (body) => {
   const error = new Error(body?.error?.message || 'Stripe request failed.');
   error.code = body?.error?.code;
   error.stripeType = body?.error?.type;
   return error;
 };
+
+/** Sends an authenticated Stripe API request and returns the parsed body, throwing with the Stripe code on failure. */
+async function stripeRequest(env, endpoint, params, options = {}) {
+  const response = await fetch(`https://api.stripe.com/v1/${endpoint}`, {
+    ...createStripeRequestOptions(env, params, options),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw createStripeRequestError(body);
+  return body;
+}
 
 async function handleAuthenticatedApi(context) {
   const handlers = [
@@ -128,9 +139,12 @@ async function handleAccountBootstrapAndBilling({ request, env, path, user }) {
   return null;
 }
 
+const NO_SNAPSHOT_MIGRATION_WARNING = 'No saved GFC data was found for this sign-in email, so this account starts empty. If you saved data under a different email before, sign in with that email address (it needs to be verified) or contact support. Nothing was deleted or merged, and data saved under the old email is retained.';
+
 async function bootstrapAccount(env, user) {
   return json({
-    user: { id: user.clerk_id, email: user.email, displayName: user.display_name, betaAccess: Boolean(user.beta_access), migrationStatus: user.migration_status },
+    user: { id: user.clerk_id, email: user.email, displayName: user.display_name, betaAccess: Boolean(user.beta_access), migrationStatus: user.migration_status,
+      migrationWarning: user.migration_status === 'no_match' ? NO_SNAPSHOT_MIGRATION_WARNING : null },
     settings: await readJsonRecord(env.DB, 'user_settings', user.clerk_id),
     entitlement: await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id),
     metrics: await readJsonRecord(env.DB, 'user_metrics', user.clerk_id),
@@ -775,9 +789,10 @@ async function lookupStripeOwner(db, query, value) {
   return value ? db.prepare(query).bind(value).first() : null;
 }
 
+/** Resolves the D1 user for a Stripe event by Clerk ID, legacy uid, then known Stripe customer ID, in that order. */
 async function resolveStripeOwner(db, metadata, object, subscription) {
   const clerkId = metadata.clerkId || object.client_reference_id || '';
-  const legacyUid = metadata.legacyUid || '';
+  const legacyUid = metadata.legacyUid || metadata.uid || '';
   const customerId = [subscription?.customer, object?.customer].find((value) => typeof value === 'string' && value) || '';
   const owner = await findStripeOwner(db, [
     ['SELECT clerk_id FROM users WHERE clerk_id = ?', clerkId],
@@ -805,6 +820,9 @@ function buildStripeEntitlement({ ownerId, prior, subscription, object, event })
     premiumActive: betaOverrideActive || active, effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
     cancelAtPeriodEnd: hasCancelAtPeriodEnd(subscription), currentPeriodEnd: stripePeriodEnd(subscription),
     planInterval: stripePlanInterval(subscription, prior.planInterval),
+    // The webhook already carries authoritative Stripe state, so a migrated
+    // pending marker must not trigger a redundant lookup on the next sign-in.
+    pendingStripeSync: false, stripeSyncAttemptAt: undefined,
     lastStripeEventId: event.id, lastStripeEventType: event.type, lastStripeEventCreated: Number(event.created) || 0,
     updatedAt: new Date().toISOString(),
   };
@@ -869,11 +887,241 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
   await saveStripeEntitlementBatch(db, statements, event.id, metricType);
 }
 
+/** Routes invoice events to the invoice handler and all other events to subscription handling. */
+function processStripeEvent(event, object, env) {
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+    return processStripeInvoiceEvent(event, object, env);
+  }
+  return processStripeSubscriptionEvent(event, object, env);
+}
+
+/** Returns the ID string for a Stripe reference given as a string or expanded object, else null. */
+function stripeObjectId(value) {
+  if (typeof value === 'string' && value) return value;
+  return typeof value?.id === 'string' && value.id ? value.id : null;
+}
+
+/** Returns the subscription reference carried by an invoice, in direct or parent-details shape. */
+function getInvoiceSubscriptionRef(invoice) {
+  return invoice.subscription || invoice.parent?.subscription_details?.subscription || null;
+}
+
+/** Resolves the current subscription for an invoice, treating a subscription deleted at Stripe as absent. */
+async function resolveInvoiceSubscription(env, invoice) {
+  const reference = getInvoiceSubscriptionRef(invoice);
+  if (!reference) return null;
+  const subscriptionId = stripeObjectId(reference);
+  if (!subscriptionId) return isObject(reference) ? reference : null;
+  try {
+    return await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, { method: 'GET' });
+  } catch (error) {
+    // A late event can reference a subscription deleted with the account.
+    if (error?.code === 'resource_missing') return null;
+    throw error;
+  }
+}
+
+/** Builds account identifiers from the strongest metadata source available on an invoice. */
+function invoiceAccountMetadata(invoice, subscription) {
+  const sources = [subscription?.metadata, invoiceParentMetadata(invoice), invoice.metadata];
+  return {
+    clerkId: firstMetadataString(sources, 'clerkId'),
+    legacyUid: firstMetadataString(sources, 'legacyUid') || firstMetadataString(sources, 'uid'),
+  };
+}
+
+/** Returns subscription-details metadata from an invoice parent object, or an empty object. */
+function invoiceParentMetadata(invoice) {
+  return invoice.parent?.subscription_details?.metadata || invoice.subscription_details?.metadata || {};
+}
+
+/** Returns the first non-empty string value for a key across metadata sources. */
+function firstMetadataString(sources, key) {
+  for (const source of sources) {
+    if (typeof source?.[key] === 'string' && source[key]) return source[key];
+  }
+  return '';
+}
+
+/** Persists the deleted-account tombstone so deleted evidence survives the cleanup queue flush. */
+function recordDeletedBillingTombstone(db, customerId, { clerkId, legacyUid }) {
+  return db.prepare(`INSERT INTO deleted_account_billing (stripe_customer_id, clerk_id, legacy_uid, deleted_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(stripe_customer_id) DO UPDATE SET clerk_id = excluded.clerk_id, legacy_uid = excluded.legacy_uid, deleted_at = excluded.deleted_at`)
+    .bind(customerId, clerkId || null, legacyUid || null, new Date().toISOString()).run();
+}
+
+/** Finds a deleted-account tombstone by Stripe customer ID, the billing identity a new account cannot reuse. */
+function findDeletedBillingByCustomer(db, customerId) {
+  return db.prepare('SELECT stripe_customer_id, clerk_id, legacy_uid FROM deleted_account_billing WHERE stripe_customer_id = ? LIMIT 1')
+    .bind(customerId).first();
+}
+
+/** Finds a deleted-account tombstone by Clerk ID or legacy uid. Used only when an invoice carries no customer ID. */
+function findDeletedBillingByAccountIds(db, clerkId, legacyUid) {
+  const conditions = [];
+  const params = [];
+  if (clerkId) { conditions.push('clerk_id = ?'); params.push(clerkId); }
+  if (legacyUid) { conditions.push('legacy_uid = ?'); params.push(legacyUid); }
+  if (!conditions.length) return null;
+  return db.prepare(`SELECT stripe_customer_id, clerk_id, legacy_uid FROM deleted_account_billing WHERE ${conditions.join(' OR ')} LIMIT 1`)
+    .bind(...params).first();
+}
+
+/**
+ * True when internal records prove this billing account was deleted or is being deleted.
+ * When a customer ID is present it must match, so a re-registered account with a new
+ * customer is never treated as the deleted account on a shared Clerk or legacy ID.
+ */
+async function findDeletedBillingEvidence(db, { customerId, clerkId, legacyUid }) {
+  if (customerId) {
+    if (await findDeletedBillingByCustomer(db, customerId)) return true;
+    const queued = await db.prepare('SELECT stripe_customer_id FROM billing_cleanup_queue WHERE stripe_customer_id = ?')
+      .bind(customerId).first();
+    return Boolean(queued);
+  }
+  return Boolean(await findDeletedBillingByAccountIds(db, clerkId, legacyUid));
+}
+
+/**
+ * True when Clerk reports the account no longer exists. Transient failures
+ * (network, 429, 5xx) throw so the delivery stays retryable. Other errors
+ * log and return false, so a Clerk misconfiguration cannot block the D1
+ * owner path; tombstone and queue evidence was already checked before this.
+ */
+/** Fetches a Clerk user by ID, returning null when the request itself fails. */
+function fetchClerkUser(clerkId, env) {
+  return fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+    headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }, signal: AbortSignal.timeout(3_000),
+  }).catch(() => null);
+}
+
+/** True for Clerk statuses that are worth retrying: rate limited or server errors. */
+function isTransientClerkStatus(status) {
+  if (status === 429) return true;
+  return status >= 500;
+}
+
+/** True when Clerk reports the account no longer exists; transient failures throw, other errors return false. */
+async function isClerkUserDeleted(clerkId, env) {
+  if (!clerkId || !env.CLERK_SECRET_KEY) return false;
+  const clerkUser = await fetchClerkUser(clerkId, env);
+  if (!clerkUser) throw new Error('Clerk user lookup is temporarily unavailable.');
+  if (clerkUser.status === 404) return true;
+  if (isTransientClerkStatus(clerkUser.status)) throw new Error('Clerk user lookup is temporarily unavailable.');
+  if (!clerkUser.ok) {
+    console.warn('[beta-worker] Clerk user lookup returned a non-transient error', clerkUser.status);
+    return false;
+  }
+  return false;
+}
+
+/** Resolves a refundable payment intent from legacy fields, the expanded payments list, or the Invoice Payments API. */
+async function resolveInvoicePaymentIntentId(env, invoice) {
+  return stripeObjectId(invoice.payment_intent)
+    || paymentIntentFromInvoicePayments(invoice)
+    || await paymentIntentFromInvoicePaymentsList(env, invoice);
+}
+
+/** Returns the first payment intent ID in an invoice payments expansion, if any. */
+function paymentIntentFromInvoicePayments(invoice) {
+  const payments = Array.isArray(invoice.payments?.data) ? invoice.payments.data : [];
+  return payments.map((payment) => stripeObjectId(payment?.payment?.payment_intent)).find(Boolean) || null;
+}
+
+/** Lists the first payment intent ID for an invoice through the Invoice Payments API. */
+async function paymentIntentFromInvoicePaymentsList(env, invoice) {
+  const invoiceId = stripeObjectId(invoice.id);
+  if (!invoiceId) return null;
+  const result = await stripeRequest(env, `invoice_payments?invoice=${encodeURIComponent(invoiceId)}&limit=10`, null, { method: 'GET' });
+  const payments = Array.isArray(result?.data) ? result.data : [];
+  return payments.map((payment) => stripeObjectId(payment?.payment?.payment_intent)).find(Boolean) || null;
+}
+
+/**
+ * Refunds a late paid invoice for a deleted account and queues its customer for deletion.
+ * Throws when no payment intent can be resolved, so Stripe redelivers instead of the
+ * payment being silently kept on an acknowledged event.
+ */
+async function refundDeletedAccountInvoice(env, invoice, customerId, accountIds) {
+  const paymentIntentId = await resolveInvoicePaymentIntentId(env, invoice);
+  if (!paymentIntentId) throw new Error('Deleted-account invoice payment intent is not available yet.');
+  await createDeletedAccountRefund(env, paymentIntentId,
+    `account-deletion-invoice-refund:${stripeObjectId(invoice.id) || paymentIntentId}`);
+  await queueDeletedBillingCustomer(env.DB, customerId, accountIds);
+}
+
+/** Queues a deleted Stripe customer and preserves the account tombstone used by late billing events. */
+async function queueDeletedBillingCustomer(db, customerId, accountIds) {
+  if (!customerId) return;
+  await db.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
+    .bind(customerId, new Date().toISOString()).run();
+  await recordDeletedBillingTombstone(db, customerId, accountIds);
+}
+
+/** Treat Stripe's fully-refunded response as success when the same payment arrives on another event path. */
+async function createDeletedAccountRefund(env, paymentIntentId, idempotencyKey) {
+  try {
+    await stripeRequest(env, 'refunds', { payment_intent: paymentIntentId }, { idempotencyKey });
+  } catch (error) {
+    if (error?.code === 'charge_already_refunded') return;
+    throw error;
+  }
+}
+
+/** Refunds only paid invoices. A failed invoice took no money, so there is nothing to give back. */
+async function refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount) {
+  if (event.type !== 'invoice.paid') return;
+  await refundDeletedAccountInvoice(env, invoice, deletedAccount.customerId, deletedAccount);
+}
+
+/**
+ * Mirrors the VPS invoice handler: refresh the entitlement from the current
+ * subscription, and refund a late paid invoice when the account is deleted
+ * or being deleted. The Clerk-deleted check runs before the live-owner path
+ * so an invoice paid in the gap before Clerk's deletion webhook cleans up D1
+ * still refunds. Unknown accounts stay retryable, never linked by guess.
+ */
+async function processStripeInvoiceEvent(event, object, env) {
+  const invoice = object;
+  const subscription = await resolveInvoiceSubscription(env, invoice);
+  const metadata = invoiceAccountMetadata(invoice, subscription);
+  const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(invoice.customer);
+  const deletedAccount = { customerId, clerkId: metadata.clerkId, legacyUid: metadata.legacyUid };
+  if (await findDeletedBillingEvidence(env.DB, deletedAccount)) {
+    await refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount);
+    return null;
+  }
+  if (await isClerkUserDeleted(metadata.clerkId, env)) {
+    await refundDeletedInvoiceIfPaid(event, env, invoice, deletedAccount);
+    return null;
+  }
+  const identity = await resolveStripeOwner(env.DB, metadata, invoice, subscription);
+  if (identity.owner) {
+    // A null subscription means it is gone at Stripe; the write then records
+    // the inactive fallback instead of acking with stale premium preserved.
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
+    return null;
+  }
+  console.warn('[beta-worker] Stripe invoice event has no known or deleted billing account; returning 503 for retry');
+  return json({ received: false, error: 'Billing account is not known yet.' }, 503);
+}
+
+/** True for a completed Checkout session that carries a subscription. */
+const isCheckoutSubscriptionEvent = (event, object) =>
+  event.type === 'checkout.session.completed' && Boolean(object.subscription);
+
+/** True for subscription lifecycle events and completed Checkout sessions. */
+const isStripeSubscriptionEvent = (event, isCheckout) =>
+  event.type.startsWith('customer.subscription.') || isCheckout;
+
+/** Applies a subscription or Checkout event to its owner entitlement, or reports why it cannot yet. */
 async function processStripeSubscriptionEvent(event, object, env) {
   const isCheckout = isCheckoutSubscriptionEvent(event, object);
   if (!isStripeSubscriptionEvent(event, isCheckout)) return null;
-  const subscription = await readStripeSubscription(event, object, env, isCheckout);
-  const identity = await resolveStripeOwner(env.DB, subscription.metadata || object.metadata || {}, object, subscription);
+  const { subscription, lookupError } = await readStripeSubscriptionForEvent(event, object, env, isCheckout);
+  const identity = await resolveStripeOwner(env.DB, subscription?.metadata || object.metadata || {}, object, subscription);
+  if (await cleanupDeletedCheckoutIfNeeded({ isCheckout, session: object, subscription, identity, env })) return null;
+  if (lookupError) throw lookupError;
   if (identity.owner) {
     await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
     return null;
@@ -881,15 +1129,89 @@ async function processStripeSubscriptionEvent(event, object, env) {
   return handleStripeOwnerNotFound(identity, env);
 }
 
-const isCheckoutSubscriptionEvent = (event, object) =>
-  event.type === 'checkout.session.completed' && Boolean(object.subscription);
+/** Cleans up a Checkout only when account deletion has been established. */
+async function cleanupDeletedCheckoutIfNeeded({ isCheckout, session, subscription, identity, env }) {
+  if (!isCheckout) return false;
+  const deletedAccount = await findDeletedCheckoutAccount(session, subscription, identity, env);
+  if (!deletedAccount) return false;
+  await cleanupDeletedCheckoutSession(session, subscription, deletedAccount, env);
+  return true;
+}
 
-const isStripeSubscriptionEvent = (event, isCheckout) =>
-  event.type.startsWith('customer.subscription.') || isCheckout;
+/** Keeps missing-subscription Checkouts retryable unless deletion evidence makes cleanup possible. */
+async function readStripeSubscriptionForEvent(event, object, env, isCheckout) {
+  try {
+    return { subscription: await readStripeSubscription(event, object, env, isCheckout), lookupError: null };
+  } catch (error) {
+    if (isCheckout && error?.code === 'resource_missing') return { subscription: null, lookupError: error };
+    throw error;
+  }
+}
+
+/** Returns deletion evidence for a Checkout's exact customer and account identifiers, or null. */
+async function findDeletedCheckoutAccount(session, subscription, identity, env) {
+  const customerId = stripeObjectId(subscription?.customer) || stripeObjectId(session.customer);
+  const clerkId = identity.clerkId || firstMetadataString([session.metadata], 'clerkId');
+  const legacyUid = identity.legacyUid || firstMetadataString([session.metadata], 'legacyUid') || firstMetadataString([session.metadata], 'uid');
+  const account = { customerId, clerkId, legacyUid };
+  const deleted = await findDeletedBillingEvidence(env.DB, account)
+    || await isClerkUserDeleted(clerkId, env);
+  return deleted ? account : null;
+}
+
+/** Refunds a paid Checkout, then queues its Stripe customer for deletion. */
+async function cleanupDeletedCheckoutSession(session, subscription, account, env) {
+  if (!account.customerId) throw new Error('Deleted-account Stripe customer is not available yet.');
+  if (session.payment_status === 'paid') {
+    const paymentIntentId = await resolveCheckoutPaymentIntentId(env, session, subscription);
+    if (!paymentIntentId) throw new Error('Deleted-account Checkout payment intent is not available yet.');
+    await createDeletedAccountRefund(env, paymentIntentId,
+      `account-deletion-checkout-refund:${stripeObjectId(session.id) || paymentIntentId}`);
+  }
+  await cancelDeletedCheckoutSubscription(env, session, subscription);
+  await queueDeletedBillingCustomer(env.DB, account.customerId, account);
+}
+
+/** Immediately ends the subscription while customer deletion waits for the scheduled cleanup. */
+async function cancelDeletedCheckoutSubscription(env, session, subscription) {
+  const subscriptionId = stripeObjectId(session.subscription) || stripeObjectId(subscription?.id);
+  if (!subscriptionId || isTerminalStripeSubscription(subscription)) return;
+  await cancelStripeSubscriptionIgnoringMissing(env, subscriptionId);
+}
+
+/** Identifies subscription statuses that already prevent future billing. */
+const isTerminalStripeSubscription = (subscription) =>
+  ['canceled', 'incomplete_expired'].includes(subscription?.status);
+
+/** Cancels a Stripe subscription, accepting that it may already have been removed. */
+async function cancelStripeSubscriptionIgnoringMissing(env, subscriptionId) {
+  try {
+    await stripeRequest(env, `subscriptions/${encodeURIComponent(subscriptionId)}`, null, { method: 'DELETE' });
+  } catch (error) {
+    if (error?.code !== 'resource_missing') throw error;
+  }
+}
+
+/** Resolves the Checkout payment from the session before consulting subscription invoice state. */
+async function resolveCheckoutPaymentIntentId(env, session, subscription) {
+  const sessionPaymentIntent = stripeObjectId(session.payment_intent);
+  if (sessionPaymentIntent) return sessionPaymentIntent;
+  const checkoutInvoiceId = stripeObjectId(session.invoice);
+  if (checkoutInvoiceId) {
+    const checkoutInvoice = isObject(session.invoice) ? session.invoice
+      : await stripeRequest(env, `invoices/${encodeURIComponent(checkoutInvoiceId)}`, null, { method: 'GET' });
+    return resolveInvoicePaymentIntentId(env, checkoutInvoice);
+  }
+  const latestInvoiceRef = subscription?.latest_invoice;
+  const latestInvoiceId = stripeObjectId(latestInvoiceRef);
+  const invoice = isObject(latestInvoiceRef) ? latestInvoiceRef
+    : latestInvoiceId ? await stripeRequest(env, `invoices/${encodeURIComponent(latestInvoiceId)}`, null, { method: 'GET' }) : null;
+  return invoice ? resolveInvoicePaymentIntentId(env, invoice) : null;
+}
 
 const readStripeSubscription = (event, object, env, isCheckout) => {
   if (!isCheckout) return Promise.resolve(object);
-  return stripeRequest(env, `subscriptions/${encodeURIComponent(object.subscription)}`, null, 'GET');
+  return stripeRequest(env, `subscriptions/${encodeURIComponent(object.subscription)}`, null, { method: 'GET' });
 };
 
 async function updateStripeEntitlementForOwner({ event, owner, subscription, object, db }) {
@@ -898,7 +1220,13 @@ async function updateStripeEntitlementForOwner({ event, owner, subscription, obj
 }
 
 async function handleStripeOwnerNotFound(identity, env) {
-  if (!identity.clerkId && !identity.legacyUid) return json({ received: true, ignored: 'missing-account-metadata' });
+  if (!identity.clerkId && !identity.legacyUid) {
+    // No account metadata and no known customer. The owner may simply not be
+    // provisioned yet (for example a migrated customer), so keep the event
+    // retryable instead of acknowledging it and losing it for good.
+    console.warn('[beta-worker] Stripe event has no account metadata and no known customer; returning 503 for retry');
+    return json({ received: false, error: 'Billing account is not known yet.' }, 503);
+  }
   const clerkResult = await readClerkStripeOwner(identity, env);
   if (clerkResult) return clerkResult;
   return json({ received: false, error: 'Billing user is not provisioned yet.' }, 503);
@@ -955,7 +1283,7 @@ async function handleStripeWebhook(request, env) {
   const claimResponse = await claimStripeEvent(env.DB, event.id);
   if (claimResponse) return claimResponse;
   try {
-    const response = await processStripeSubscriptionEvent(event, object, env);
+    const response = await processStripeEvent(event, object, env);
     if (response) {
       if (response.status < 500) await env.DB.prepare('UPDATE stripe_events SET status = ?, processed_at = ? WHERE event_id = ?')
           .bind('completed', new Date().toISOString(), event.id).run();
@@ -973,11 +1301,42 @@ async function handleStripeWebhook(request, env) {
 const isUnconfiguredCheckoutSubscription = (event, object, env) =>
   event.type === 'checkout.session.completed' && Boolean(object.subscription) && !env.STRIPE_SECRET_KEY;
 
+const TSTM_CAPABILITY_KEY = 'TSTM_GENERATION_ENABLED';
+const TSTM_ROUTES = new Set(['/api/tstm/latest', '/api/tstm/status']);
+
+/** Fail-closed Auto-TSTM status for beta: needs the deployment switch, the R2 binding, and no emergency override. */
+function getBetaTstmCapability(env) {
+  const emergencyDisabled = String(env?.EMERGENCY_DISABLED_CAPABILITIES || '')
+    .split(',').map((value) => value.trim()).includes(TSTM_CAPABILITY_KEY);
+  if (emergencyDisabled) return { available: false, reason: 'emergency_disabled' };
+  const bucketReady = Boolean(env?.TSTM_BUCKET && typeof env.TSTM_BUCKET.get === 'function');
+  const available = env?.TSTM_GENERATION_ENABLED === 'true' && bucketReady;
+  return { available, reason: available ? 'available' : 'deployment_disabled' };
+}
+
+/** Builds the public capabilities payload, with Auto-TSTM as the only entry beta reports. */
+const getCapabilityStatus = (env) => json({
+  capabilities: { [TSTM_CAPABILITY_KEY]: getBetaTstmCapability(env) },
+});
+
+/**
+ * Serves cached Auto-TSTM guidance from R2 through tstm-worker.mjs.
+ * The gate runs before any storage read, so a disabled deployment does no R2 work.
+ */
+function handleTstmRequest(request, env, ctx) {
+  if (!getBetaTstmCapability(env).available) {
+    return json({ error: 'Auto-TSTM is not enabled on this deployment.' }, 404);
+  }
+  return tstmWorker.fetch(request, env, ctx);
+}
+
 const PUBLIC_API_ROUTES = {
-  'GET /api/health': ({ env }) => handleHealthCheck(env),
+  'GET /api/health': ({ env, request }) => handleHealthCheck(request, env),
+  'GET /api/app-health': ({ env, request }) => handleAppHealthCheck(request, env),
+  // Health bypasses the capability gate so monitors always receive the structured contract.
+  'GET /api/tstm/health': ({ request, env, ctx }) => tstmWorker.fetch(request, env, ctx),
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
-  'GET /api/capabilities/status': () => json({ capabilities: { TSTM_GENERATION_ENABLED: { available: false, reason: 'deployment_disabled' } } }),
-  'GET /api/tstm/latest': () => json({ error: 'This beta capability is unavailable during the D1 migration.' }, 503),
+  'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
   'POST /api/billing/webhook': ({ request, env }) => handleStripeWebhook(request, env),
 };
@@ -989,33 +1348,35 @@ function getBillingConfig(env) {
     annualDisplayPrice: env.ANNUAL_DISPLAY_PRICE || DEFAULT_ANNUAL_DISPLAY_PRICE });
 }
 
-async function handlePublicApi(request, env, path) {
-  return PUBLIC_API_ROUTES[`${request.method} ${path}`]?.({ request, env }) ?? null;
+async function handlePublicApi(request, env, path, ctx) {
+  return PUBLIC_API_ROUTES[`${request.method} ${path}`]?.({ request, env, ctx }) ?? null;
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
-  const publicResponse = await handlePublicApi(request, env, path);
+  const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
   const identity = await authenticate(request, env);
   if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
 
-  const user = await ensureUserForRequest(identity, env);
+  const user = await ensureUserForRequest(identity, env, ctx);
   if (user instanceof Response) return user;
   return handleAuthenticatedApi({ request, env, url, path, user });
 }
 
-async function ensureUserForRequest(identity, env) {
+async function ensureUserForRequest(identity, env, ctx) {
   try { return await ensureUser(identity, env); }
-  catch (error) { return migrationErrorResponse(error); }
+  catch (error) { return migrationErrorResponse(error, env, ctx); }
 }
 
-function migrationErrorResponse(error) {
-  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotQuotaError(error) || snapshotDataError(error);
+async function migrationErrorResponse(error, env, ctx) {
+  const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
   console.error('[beta-worker] migration failed', error);
+  await reportWorkerError(ctx, env, error, 'migration-failed');
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
 }
 
@@ -1032,6 +1393,20 @@ function snapshotQuotaError(error) {
   return quotaExceeded ? json({ error: 'Your saved beta data exceeds the automatic migration limits. The Firestore snapshot is retained; contact support before retrying migration.' }, 409) : null;
 }
 
+/** Maps a snapshot identity refusal to a 409 that says nothing was imported. */
+function snapshotIdentityError(error) {
+  if (error?.message === 'SNAPSHOT_IDENTITY_MISMATCH') {
+    return json({ error: 'The saved beta data stored for this email does not match your sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'LEGACY_UID_ALREADY_LINKED') {
+    return json({ error: 'The saved beta data stored for this email is linked to a different sign-in, so nothing was imported. The snapshot is retained; contact support before retrying.' }, 409);
+  }
+  if (error?.message === 'SNAPSHOT_MIGRATION_CONFLICT') {
+    return json({ error: 'Another sign-in claimed this account data at the same time, so nothing was imported. Try again in a moment; if it keeps happening, contact support.' }, 409);
+  }
+  return null;
+}
+
 function snapshotDataError(error) {
   return /^SNAPSHOT_/.test(error?.message || '') ? json({ error: 'Your saved beta data could not be migrated automatically. The Firestore snapshot is retained; contact support before retrying.' }, 409) : null;
 }
@@ -1043,13 +1418,13 @@ async function readJsonRecord(db, table, userId) {
   return row ? parseJson(row.data_json) : null;
 }
 
-async function flushStripeCleanupQueue(env) {
+async function flushStripeCleanupQueue(env, ctx) {
   if (!env.DB || !env.STRIPE_SECRET_KEY) return;
   const rows = await env.DB.prepare(`SELECT stripe_customer_id, attempts FROM billing_cleanup_queue
     WHERE next_attempt_at <= ? ORDER BY created_at LIMIT 50`).bind(new Date().toISOString()).all();
   const cleanCustomer = async (row) => {
     try {
-      await stripeRequest(env, `customers/${encodeURIComponent(row.stripe_customer_id)}`, null, 'DELETE');
+      await stripeRequest(env, `customers/${encodeURIComponent(row.stripe_customer_id)}`, null, { method: 'DELETE' });
       await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
     } catch (error) {
       if (error?.code === 'resource_missing') {
@@ -1057,6 +1432,7 @@ async function flushStripeCleanupQueue(env) {
         return;
       }
       console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
+      await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
       const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
       const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
       await env.DB.prepare('UPDATE billing_cleanup_queue SET attempts = attempts + 1, last_error = ?, next_attempt_at = ? WHERE stripe_customer_id = ?')
@@ -1069,12 +1445,20 @@ async function flushStripeCleanupQueue(env) {
   }
 }
 
+/** Deletes all D1 rows for a Clerk user in one batch, queueing Stripe customer deletion and writing the deleted-account tombstone. */
 async function deleteBetaUserData(userId, env) {
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', userId);
+  const deletedUser = await env.DB.prepare('SELECT clerk_id, legacy_uid FROM users WHERE clerk_id = ?').bind(userId).first();
   const statements = [];
   if (typeof entitlement?.stripeCustomerId === 'string' && entitlement.stripeCustomerId) {
+    const now = new Date().toISOString();
     statements.push(env.DB.prepare('INSERT OR IGNORE INTO billing_cleanup_queue (stripe_customer_id, created_at) VALUES (?, ?)')
-      .bind(entitlement.stripeCustomerId, new Date().toISOString()));
+      .bind(entitlement.stripeCustomerId, now));
+    // Retained after the queue flushes so a late paid invoice can still be
+    // matched to this deleted account and refunded.
+    statements.push(env.DB.prepare(`INSERT INTO deleted_account_billing (stripe_customer_id, clerk_id, legacy_uid, deleted_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(stripe_customer_id) DO UPDATE SET clerk_id = excluded.clerk_id, legacy_uid = excluded.legacy_uid, deleted_at = excluded.deleted_at`)
+      .bind(entitlement.stripeCustomerId, userId, deletedUser?.legacy_uid || null, now));
   }
   statements.push(
     env.DB.prepare('DELETE FROM cloud_cycles WHERE user_id = ?').bind(userId),
@@ -1090,7 +1474,7 @@ async function deleteBetaUserData(userId, env) {
   await env.DB.batch(statements);
 }
 
-async function handleClerkWebhook(request, env) {
+async function handleClerkWebhook(request, env, ctx) {
   if (!env.CLERK_WEBHOOK_SIGNING_SECRET) return json({ error: 'Clerk webhook is not configured.' }, 503);
   let event;
   try { event = await verifyWebhook(request, { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET }); }
@@ -1098,25 +1482,47 @@ async function handleClerkWebhook(request, env) {
     console.warn('[beta-worker] Clerk webhook signature rejected', error instanceof Error ? error.message : 'verification failed');
     return json({ error: 'Invalid Clerk webhook signature.' }, 400);
   }
-  if (event.type === 'user.deleted') return handleClerkUserDeleted(event.data?.id, env);
+  if (event.type === 'user.deleted') return handleClerkUserDeleted(event.data?.id, env, ctx);
   if (event.type === 'user.updated' && typeof event.data?.id === 'string') clearAuthProfileCache(event.data.id);
   return json({ received: true });
 }
 
-async function handleClerkUserDeleted(userId, env) {
+async function handleClerkUserDeleted(userId, env, ctx) {
   if (typeof userId !== 'string') return json({ received: true });
   clearAuthProfileCache(userId);
   if (!env.DB) return json({ error: 'Beta database is unavailable.' }, 503);
   try { await deleteBetaUserData(userId, env); }
   catch (error) {
     console.error('[beta-worker] Clerk deletion cleanup failed', error instanceof Error ? error.message : 'cleanup failed');
+    await reportWorkerError(ctx, env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
   return json({ received: true });
 }
 
-function workerErrorResponse(error) {
+/** Sends a failure to Sentry via waitUntil when a Worker context is available and fire-and-forget otherwise, so the response never waits on Sentry. Never throws. */
+function reportWorkerError(ctx, env, error, source) {
+  try {
+    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source)).catch(() => false);
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      try {
+        ctx.waitUntil(delivery);
+        return Promise.resolve();
+      } catch {
+        delivery.catch(() => {});
+        return Promise.resolve(false);
+      }
+    }
+    delivery.catch(() => {});
+    return Promise.resolve(false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+async function workerErrorResponse(error, env, ctx) {
   console.error('[beta-worker] request failed', error);
+  await reportWorkerError(ctx, env, error, 'request-failed');
   return authenticationError(error) || snapshotQuotaError(error) || requestTimeoutError(error) || json({ error: 'The beta API request failed.' }, 500);
 }
 
@@ -1131,27 +1537,35 @@ function requestTimeoutError(error) {
 }
 
 /** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
-async function handleBetaApiRequest(request, env, url) {
-  if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env);
-  try { return await handleApi(request, env); }
-  catch (error) { return workerErrorResponse(error); }
+async function handleBetaApiRequest(request, env, url, ctx) {
+  if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
+  try { return await handleApi(request, env, ctx); }
+  catch (error) { return workerErrorResponse(error, env, ctx); }
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
-    return handleBetaApiRequest(request, env, url);
+    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
+      return guardAssetResponse(await env.ASSETS.fetch(request), url.pathname);
+    }
+    return handleBetaApiRequest(request, env, url, ctx);
   },
-  async scheduled(_controller, env) {
-    try { await flushStripeCleanupQueue(env); }
-    catch (error) { console.error('[beta-worker] Stripe cleanup queue failed', error); }
+  async scheduled(_controller, env, ctx) {
+    try { await flushStripeCleanupQueue(env, ctx); }
+    catch (error) {
+      console.error('[beta-worker] Stripe cleanup queue failed', error);
+      await reportWorkerError(ctx, env, error, 'scheduled-stripe-cleanup-failed');
+    }
     if (!env.DB) return;
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
-    } catch (error) { console.error('[beta-worker] retention cleanup failed', error); }
+    } catch (error) {
+      console.error('[beta-worker] retention cleanup failed', error);
+      await reportWorkerError(ctx, env, error, 'scheduled-retention-cleanup-failed');
+    }
   },
 };
 
-export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, clearAuthCache: () => clearAuthProfileCache() };
+export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };

@@ -682,6 +682,14 @@ export const forecastSlice = createSlice({
       state.discussionDraftsByScope[action.payload.scopeId] = action.payload.draft;
     },
 
+    /** Restores autosaved discussion drafts without discarding drafts already in memory. */
+    restoreDiscussionDrafts: (state, action: PayloadAction<Record<string, DiscussionData>>) => {
+      state.discussionDraftsByScope = {
+        ...state.discussionDraftsByScope,
+        ...action.payload,
+      };
+    },
+
     /** Moves unpublished drafts when discussion scopes are combined or reset. */
     migrateDiscussionDrafts: (state, action: PayloadAction<{ migrations: Record<string, string>; preferScopeId?: string }>) => {
       applyDiscussionDraftMigrations(
@@ -720,6 +728,12 @@ export const forecastSlice = createSlice({
       state.forecastCycle.discussionGroupings = undefined;
       invalidateCompletionAcknowledgement(state);
       state.isSaved = false;
+    },
+
+    /** Replaces the deterministic placeholder date on an untouched first-visit cycle. */
+    initializeForecastCycleDate: (state, action: UnknownAction) => {
+      if (state.forecastCycle.cycleDate !== INITIAL_CYCLE_DATE) return;
+      state.forecastCycle.cycleDate = getActionLocalCalendarDate(action);
     },
 
     // Cycle History Management
@@ -1038,8 +1052,10 @@ export const {
   setForecastDay,
   setCycleDate,
   setEmergencyMode,
+  initializeForecastCycleDate,
   setForecastWorkspace,
   updateDiscussionDraft,
+  restoreDiscussionDrafts,
   migrateDiscussionDrafts,
   updateDiscussion,
   setDiscussionGroupings,

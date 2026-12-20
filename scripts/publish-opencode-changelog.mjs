@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CHANGELOG_LANE_HEADINGS, parseChangelogDeclaration, changelogLaneHeadingForBase } from './lib/changelog-policy.mjs';
+import { BOT_IDENTITY_ARGS } from './lib/git-bot-identity.mjs';
 import { addOpenCodeChangelogEntries, assertOpenCodeChangelogResultEligible, parseOpenCodeChangelogResult } from './lib/opencode-changelog.mjs';
 import { githubHttpExtraHeader } from './lib/opencode-git-auth.mjs';
 
@@ -51,10 +52,8 @@ const laneHeading = declaration.impact === 'hotfix'
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
 const updated = addOpenCodeChangelogEntries({ changelog, laneHeading, section: result.section, entries: result.entries });
 writeFileSync('CHANGELOG.md', updated, 'utf8');
-execFileSync('git', ['config', 'user.name', 'github-actions[bot]']);
-execFileSync('git', ['config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com']);
 execFileSync('git', ['add', '--', 'CHANGELOG.md']);
 execFileSync('git', ['diff', '--cached', '--check'], { stdio: 'inherit' });
-execFileSync('git', ['commit', '-m', `docs: generate changelog entry for PR #${prNumber}`], { stdio: 'inherit' });
+execFileSync('git', [...BOT_IDENTITY_ARGS, 'commit', '-m', `docs: generate changelog entry for PR #${prNumber}`], { stdio: 'inherit' });
 execFileSync('git', ['-c', githubHttpExtraHeader(token), 'push', 'origin', `HEAD:refs/heads/${headRef}`], { stdio: 'inherit' });
 process.stdout.write(`Generated a ${result.section.toLowerCase()} changelog entry for PR #${prNumber}.\n`);

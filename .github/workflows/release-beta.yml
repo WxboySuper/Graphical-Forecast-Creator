@@ -343,101 +343,34 @@ jobs:
     if: ${{ !cancelled() && needs.release.result == 'success' && !inputs.dry_run }}
     permissions:
       contents: read
+      # Production jobs in the called workflow upload plan/state artifacts. The beta job itself stays actions: read.
+      actions: write
     # The one beta Worker deploy path, shared with the emergency redeploy.
-    uses: ./.github/workflows/deploy-beta-workers.yml
+    uses: ./.github/workflows/deploy-workers.yml
     with:
+      target: beta
       ref: v${{ needs.release.outputs.version }}
       called_from_release: true
-    secrets: inherit
-
-  deploy_mesoscale_worker:
-    name: Deploy mesoscale catalog Worker
-    needs: release
-    # Opt-in: set the MESOSCALE_WORKER_URL repository variable (the Worker's public
-    # https origin) and the R2_BUCKET secret to enable. See docs/operations/mesoscale-worker.md.
-    if: ${{ !cancelled() && needs.release.result == 'success' && !inputs.dry_run && vars.MESOSCALE_WORKER_URL != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    env:
-      RELEASE_VERSION: ${{ needs.release.outputs.version }}
-    steps:
-      - name: Checkout release tag
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          ref: v${{ needs.release.outputs.version }}
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '24.x'
-
-      - name: Test Worker
-        run: node --test cloudflare/mesoscale-worker.test.mjs cloudflare/mesoscale-scheduler.test.mjs cloudflare/pmtiles-reader.test.mjs
-
-      - name: Render Worker config
-        run: node scripts/render-mesoscale-wrangler.mjs cloudflare/wrangler.mesoscale.jsonc cloudflare/wrangler.mesoscale.rendered.json
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MESOSCALE_R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          MESOSCALE_PUBLIC_BASE_URL: ${{ vars.MESOSCALE_WORKER_URL }}
-
-      - name: Deploy mesoscale Worker
-        id: deploy
-        run: pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.mesoscale.rendered.json
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Deploy scheduler Worker
-        # Cloudflare cron that starts the ingest and beta release workflows (GitHub's own schedule is unreliable).
-        # The Worker's GITHUB_DISPATCH_TOKEN secret comes from the MESOSCALE_DISPATCH_TOKEN repository
-        # secret (a fine-grained token with only Actions: read and write on this repository). It is
-        # piped to wrangler, never written to a file or the log. Without the repository secret the
-        # existing Worker secret is left as it is.
-        run: |
-          set -euo pipefail
-          pnpm dlx wrangler@4 deploy --config cloudflare/wrangler.mesoscale-scheduler.jsonc
-          if [ -n "$MESOSCALE_DISPATCH_TOKEN" ]; then
-            printf '%s' "$MESOSCALE_DISPATCH_TOKEN" | pnpm dlx wrangler@4 secret put GITHUB_DISPATCH_TOKEN --config cloudflare/wrangler.mesoscale-scheduler.jsonc
-          fi
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MESOSCALE_DISPATCH_TOKEN: ${{ secrets.MESOSCALE_DISPATCH_TOKEN }}
-
-      - name: Smoke test mesoscale Worker
-        env:
-          MESOSCALE_WORKER_URL: ${{ vars.MESOSCALE_WORKER_URL }}
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if body=$(curl -fsS --max-time 20 "${MESOSCALE_WORKER_URL%/}/status") && printf '%s' "$body" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit(Array.isArray(v.models)?0:1)'; then
-              echo "Mesoscale Worker /status: $body"
-              exit 0
-            fi
-            sleep $((attempt * 5))
-          done
-          echo "::error::Mesoscale Worker /status did not return a valid response."
-          exit 1
-
-      - name: Print rollback command on failure
-        if: failure()
-        run: echo "pnpm dlx wrangler@4 rollback --name gfc-mesoscale"
+    secrets:
+      BETA_D1_DATABASE_ID: ${{ secrets.BETA_D1_DATABASE_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BETA_CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      MESOSCALE_DISPATCH_TOKEN: ${{ secrets.MESOSCALE_DISPATCH_TOKEN }}
 
   smoke_test:
     name: Smoke test beta site
-    needs: [release, deploy, deploy_mesoscale_worker]
+    needs: [release, deploy]
     if: >-
       always() &&
       !cancelled() &&
       needs.deploy.result == 'success' &&
-      (needs.deploy_mesoscale_worker.result == 'success' || needs.deploy_mesoscale_worker.result == 'skipped') &&
       !inputs.dry_run
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -448,7 +381,9 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: main
-          sparse-checkout: scripts/smoke-test-beta-site.mjs
+          sparse-checkout: |
+            scripts/smoke-test-beta-site.mjs
+            cloudflare/workers.json
           persist-credentials: false
 
       - name: Smoke test beta site
@@ -475,7 +410,7 @@ jobs:
               let body = {};
               try { body = JSON.parse(text); } catch { body = { raw: text.slice(0, 500) }; }
               lastFailure = `HTTP ${response.status}: ${JSON.stringify(body)}`;
-              if (response.ok && body.service === 'gfc-beta-worker' && body.database === true) {
+              if (response.ok && body.ok === true) {
                 const authController = new AbortController();
                 const authTimeout = setTimeout(() => authController.abort(), 15_000);
                 try {
@@ -494,7 +429,7 @@ jobs:
             } finally {
               clearTimeout(healthTimeout);
             }
-            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+            if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 5000));
           }
           if (!healthy) throw new Error(`Clerk+D1 API health check failed after 3 attempts: ${lastFailure}`);
           NODE
@@ -502,10 +437,11 @@ jobs:
       - name: Print rollback command on smoke failure
         if: failure()
         run: |
+          WRANGLER_VERSION=$(node -p "require('./cloudflare/workers.json').wranglerVersion")
           echo "::error::Beta smoke test failed after deploy. Roll back the Worker with:"
           echo "Set BETA_D1_DATABASE_ID in a repository checkout, then run: node scripts/prepare-beta-clerk-d1-config.mjs"
-          echo "pnpm dlx wrangler@4.149.0 rollback --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc"
-          echo "To redeploy the tagged release without cutting a new version, run deploy-beta-workers.yml from main with ref=v${RELEASE_VERSION}."
+          echo "pnpm dlx wrangler@$WRANGLER_VERSION rollback --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc"
+          echo "To redeploy the tagged release without cutting a new version, run deploy-workers.yml from main with ref=v${RELEASE_VERSION}."
 
   publish_release:
     name: Publish GitHub prerelease

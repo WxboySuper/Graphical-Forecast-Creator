@@ -62,16 +62,14 @@ flowchart TD
   end
   subgraph Hotfix
     H1[hotfix/* from stable] --> H2[PR into stable + hotfix changelog lane]
-    H2 --> H3[Deploy Staging with the hotfix ref]
-    H3 --> H4[Merge, then Create Stable Release]
+    H2 --> H3[Merge, then Create Stable Release]
   end
 ```
 
-- **Staging** (`Deploy Staging`) is manual, takes any branch/tag/commit, and never runs automatically.
 - **Backports**: a labelled merged PR on `main` opens a `backport/<pr>-to-2.x` PR against `stable/2.x`. The backport omits `CHANGELOG.md` and uses `Changelog-Impact: hotfix`, or `none` with the same reason as the source PR. Conflicts produce a draft PR labelled `backport-conflict`; resolve them on that branch. To retry or backport an older PR, run **Maintenance | Backport** from Actions with the PR number and optional line.
 - **Production-only fixes**: send a `hotfix/*` PR straight to `stable/X.x` when main does not need the change. Do not carry it to main. If the fix applies to both, merge it to main first and backport it.
 - **Beta failures**: do **not** re-run `Release | Beta` (that cuts a new version). Redeploy the existing tag with `Deploy beta to Cloudflare Workers`. Recovery table: [`releasing-beta.md`](../releasing-beta.md).
-- **Emergency**: setting `"action": "live"` in `deploy/production-release.json` skips staging.
+- **Emergency**: setting `"action": "live"` in `deploy/production-release.json` deploys straight to production.
 
 ## Release-note audiences
 
@@ -86,12 +84,11 @@ flowchart TD
 |---------------|---------|
 | `ci.yml`, `pr-governance.yml` | Required checks and changelog-policy gate |
 | `release-beta.yml` | Cut and deploy a beta |
-| `deploy-beta-workers.yml` | Redeploy an existing ref to the beta Worker |
+| `deploy-workers.yml` | Deploy beta Workers or manually redeploy a selected Worker; production runs through Deploy | Production |
 | `prepare-stable-promotion.yml` | Promotion PR into `main` |
 | `bootstrap-stable-release.yml` | Create `stable/X.x` |
 | `release-stable.yml` | Create stable or hotfix release (triggers prod deploy) |
-| `deploy-staging.yml` | Rehearsal deploy |
-| `deploy-main-to-vps.yml` | Production/staging VPS deploy |
+| `deploy-main-to-vps.yml` | Production VPS and app/marketing Worker deploy |
 | `backport.yml` | Backport a labelled merged `main` PR to a stable line |
 
 Full procedures: [`release-workflow.md`](../operations/release-workflow.md), [`hosted-rollout.md`](../operations/hosted-rollout.md).

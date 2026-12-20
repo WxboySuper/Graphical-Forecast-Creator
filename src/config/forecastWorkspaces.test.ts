@@ -49,11 +49,11 @@ describe('forecast workspace product contract', () => {
   const EXPECTED_EXPOSED: Record<BuildTarget, string[]> = {
     production: ['severe'],
     staging: ['severe'],
-    beta: ['severe', 'mesoscale', 'custom'],
-    local: ['severe', 'mesoscale', 'custom'],
+    beta: ['severe', 'mesoscale', 'winter', 'custom'],
+    local: ['severe', 'mesoscale', 'winter', 'custom'],
   };
 
-  test.each(BUILD_TARGETS)('exposes Severe and gates Custom and Mesoscale on the %s target', (target: BuildTarget) => {
+  test.each(BUILD_TARGETS)('exposes Severe and gates Custom, Mesoscale, and Winter on the %s target', (target: BuildTarget) => {
     const expected = EXPECTED_EXPOSED[target];
     expect(getExposedForecastWorkspaces(target).map((workspace) => workspace.id)).toEqual(expected);
   });
@@ -80,6 +80,16 @@ describe('forecast workspace product contract', () => {
     expect(getForecastWorkspaceByPath('/forecast/custom')).toMatchObject({
       id: 'custom',
       productType: 'custom',
+    });
+  });
+
+  test('registers Winter as a gated workspace on the winterWorkspace flag', () => {
+    expect(getForecastWorkspace('winter')).toMatchObject({
+      path: '/forecast/winter',
+      productType: 'winter',
+      status: 'gated',
+      exposureKey: 'winterWorkspace',
+      upcoming: true,
     });
   });
 

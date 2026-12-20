@@ -8,7 +8,7 @@
     "hailOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "categoricalOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "significantThreats": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
-    "autoTstm": { "kind": "switch", "owner": "WxboySuper", "issue": 427, "default": true, "capability": "TSTM_GENERATION_ENABLED", "label": "Auto-TSTM", "runbook": "Set EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED in the host .env and restart pm2 (docs/operations/emergency-feature-disable.md)." },
+    "autoTstm": { "kind": "switch", "owner": "WxboySuper", "issue": 427, "default": true, "capability": "TSTM_GENERATION_ENABLED", "label": "Auto-TSTM", "runbook": "VPS: set EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED in the host .env and restart pm2. Beta Worker: set the same var on gfc-beta (docs/operations/emergency-feature-disable.md)." },
     "forecastWorkflowV2": { "kind": "switch", "owner": "WxboySuper", "issue": 429, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "verificationRelaunch": { "kind": "switch", "owner": "WxboySuper", "issue": 430, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "customProducts": { "kind": "switch", "owner": "WxboySuper", "issue": 431, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
@@ -18,11 +18,12 @@
     "mesoscaleWorkspace": { "kind": "dev", "owner": "WxboySuper", "issue": 919, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true } },
     "mesoscaleAreaStyling": { "kind": "dev", "owner": "WxboySuper", "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true, "staging": true } },
     "mesoscaleDerivedParameters": { "kind": "dev", "owner": "WxboySuper", "issue": 1801, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true } },
-    "winterWorkspace": { "kind": "dev", "owner": "WxboySuper", "issue": 913, "removeBy": "3.0.0", "default": false },
+    "winterWorkspace": { "kind": "dev", "owner": "WxboySuper", "issue": 913, "removeBy": "3.0.0", "default": false, "values": { "local": true, "beta": true } },
     "collaborationRoom": { "kind": "dev", "owner": "WxboySuper", "issue": 1927, "removeBy": "3.x", "default": false },
     "paintBucketTool": { "kind": "dev", "owner": "WxboySuper", "issue": 623, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true } },
     "kmzExport": { "kind": "dev", "owner": "WxboySuper", "issue": 621, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true, "staging": true } },
     "populationEstimate": { "kind": "dev", "owner": "WxboySuper", "issue": 622, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true } },
-    "feedback": { "kind": "dev", "owner": "WxboySuper", "removeBy": "2.x", "default": false, "values": { "beta": true, "production": true } }
+    "feedback": { "kind": "dev", "owner": "WxboySuper", "removeBy": "2.x", "default": false, "values": { "beta": true, "production": true } },
+    "yearInForecasting": { "kind": "dev", "owner": "WxboySuper", "issue": 1858, "removeBy": "3.x", "default": false, "values": { "local": true, "beta": true } }
   }
 }
