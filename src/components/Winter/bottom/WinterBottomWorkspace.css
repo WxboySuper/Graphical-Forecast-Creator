@@ -366,3 +366,8 @@
     min-height: 34px;
   }
 }
+
+/* Author display rules would otherwise override the UA [hidden] rule for kept-mounted regions. */
+.winter-bottom [hidden] {
+  display: none !important;
+}
