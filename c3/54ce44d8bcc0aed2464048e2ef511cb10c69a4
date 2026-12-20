@@ -1,0 +1,34 @@
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_395cbd64ee6457::t_2f61f092521608 38-39,81,150
+  s_395cbd64ee6457::t_3aef37c73f380a 1-37,40-80,82-149,151-347
+docs/workflow-analytics.md
+  s_395cbd64ee6457::t_1db5c7e36c518e 7
+CHANGELOG.md
+  s_395cbd64ee6457::t_e871927e5d41f7 12
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_395cbd64ee6457::t_59b7d0b445a811 1-76
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_395cbd64ee6457::t_f47ef3c02bb282 5
+  s_395cbd64ee6457::t_6c628d0b20ab81 13
+  s_395cbd64ee6457::t_0aa2a227f52eed 1-4,6-12,14-336
+src/pages/WinterPage.tsx
+  s_395cbd64ee6457::t_5187407a3b3018 10-16,21,23-28
+src/pages/WinterPage.test.tsx
+  s_395cbd64ee6457::t_48a87641b5f63e 6,11-13,17-18,26-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c354ce44d8bcc0aed2464048e2ef511cb10c69a4",
+  "prompts": {},
+  "sessions": {
+    "s_395cbd64ee6457": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29464-4be4-7b41-ae98-6c84b849e088",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
