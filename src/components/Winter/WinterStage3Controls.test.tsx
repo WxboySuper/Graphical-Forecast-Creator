@@ -41,4 +41,20 @@ describe('WinterStage3Controls', () => {
     expect(localStorage.getItem('gfc-winter-layout-feedback-v1')).toBe('1');
     expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument();
   });
+
+  it('hides the prompt when the user signs out without recording a dismissal', async () => {
+    const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
+    expect(screen.getByRole('heading', { name: 'Which Winter layout do you prefer?' })).toBeInTheDocument();
+    rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument());
+    expect(localStorage.getItem('gfc-winter-layout-feedback-v1')).toBeNull();
+  });
+
+  it('keeps the switch clear of the bottom layout header actions', () => {
+    const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
+    const controls = screen.getByRole('group', { name: 'Winter layout' }).parentElement;
+    expect(controls).toHaveClass('top-[4.25rem]');
+    rerender(<WinterStage3Controls layout="bottom" onLayoutChange={jest.fn()} user={null} />);
+    expect(controls).toHaveClass('bottom-[40vh]');
+  });
 });

@@ -68,6 +68,7 @@ describe('WinterPage', () => {
     expect(window.localStorage.getItem('gfc-winter-layout')).toBe('bottom');
     expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'bottom');
     expect(trackEvent).toHaveBeenCalledWith('winter_layout_used', 'bottom');
+    expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
   it('reacts when router navigation removes the layout query parameter', async () => {
