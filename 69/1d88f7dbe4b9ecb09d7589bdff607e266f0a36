@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_fab0d7458442dd::t_3548629c07c171 17
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_c336634486abff::t_840321461363ff 127,156
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_a8346331546074::t_c1da2448a20fc0 126-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "691d88f7dbe4b9ecb09d7589bdff607e266f0a36",
+  "prompts": {},
+  "sessions": {
+    "s_a8346331546074": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b09b3fdffegaqvN83oScjS6C",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_fab0d7458442dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "89f8bcbf-b8e0-466b-8452-e607be7a33f1",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
