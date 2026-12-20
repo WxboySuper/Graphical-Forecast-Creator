@@ -203,14 +203,14 @@ const incidentListHasNextPage = (body, rows) => {
  * @param {object} options
  * @param {string} options.token
  * @param {string} [options.monitorId]
- * @param {Array<string>} [options.ignoreIncidentIds] Known internal incident ids without a monitor link.
+ * @param {string[]} [options.ignoreIncidentIds] Known internal incident ids without a monitor link.
  * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
  */
 export const listOpenMonitorIncidents = async ({
   token, monitorId, ignoreIncidentIds = [],
 }, fetchImpl = fetch) => {
   const monitorFilter = monitorId ? String(monitorId) : '';
-  const ignoredIds = new Set(ignoreIncidentIds.map(String));
+  const ignoredIds = new Set(ignoreIncidentIds.map(String).filter(Boolean));
   const incidents = [];
   const seenIds = new Set();
   const seenRowIds = new Set();
