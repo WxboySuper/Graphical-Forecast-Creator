@@ -1,0 +1,19 @@
+THIRD_PARTY_NOTICES.md
+  s_66b7bbbd8af9b5::t_a84ad6c764df91 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38af008223b207af659e1e89fbb9b70d388b8467",
+  "prompts": {},
+  "sessions": {
+    "s_66b7bbbd8af9b5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6a997d17ffejg61xK7w4QCd4B",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
