@@ -110,7 +110,7 @@ test('listOpenMonitorIncidents rejects rows that lack an id', async () => {
   }), { status: 200 });
   await assert.rejects(
     () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /rows had no id/,
+    /missing id/,
   );
 });
 
@@ -120,8 +120,34 @@ test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by mo
   }), { status: 200 });
   await assert.rejects(
     () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /no monitor-linked rows/,
+    /missing monitor linkage/,
   );
+});
+
+test('listOpenMonitorIncidents rejects non-array data payloads', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ data: { id: 'bad' } }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /invalid data/,
+  );
+});
+
+test('listOpenMonitorIncidents stops on the last pagination page even with a full row page', async () => {
+  let fetches = 0;
+  const fetchImpl = async () => {
+    fetches += 1;
+    return new Response(JSON.stringify({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        id: `final-${index}`,
+        attributes: { cause: 'x' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      })),
+      pagination: { page: 1, total_pages: 1 },
+    }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(fetches, 1);
+  assert.equal(incidents.length, 50);
 });
 
 test('Better Stack client requests use the shared timeout budget', () => {

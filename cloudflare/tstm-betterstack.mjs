@@ -64,8 +64,7 @@ export const isTerminalBetterStackStateError = (error) => {
   const httpStatus = /** @type {{ httpStatus?: number }} */ (error).httpStatus;
   const responseBody = /** @type {{ responseBody?: unknown }} */ (error).responseBody;
   if (typeof httpStatus !== 'number') return false;
-  return isTerminalStatusUpdateFailure(httpStatus, responseBody)
-    || isAlreadyResolvedOrClosed(httpStatus, responseBody);
+  return isAlreadyResolvedOrClosed(httpStatus, responseBody);
 };
 
 /**
@@ -205,7 +204,7 @@ const incidentListHasNextPage = (body, rows) => {
     if (pagination.next != null) return true;
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
-    if (Number.isFinite(page) && Number.isFinite(totalPages) && page < totalPages) return true;
+    if (Number.isFinite(page) && Number.isFinite(totalPages)) return page < totalPages;
     return rows.length >= INCIDENTS_PER_PAGE;
   }
   return rows.length >= INCIDENTS_PER_PAGE;
@@ -217,9 +216,6 @@ export const listOpenMonitorIncidents = async ({
   const monitorFilter = monitorId ? String(monitorId) : '';
   const incidents = [];
   const seenIds = new Set();
-  let rowsWithId = 0;
-  let rowsMissingLinkage = 0;
-  let totalRowsSeen = 0;
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
@@ -229,19 +225,20 @@ export const listOpenMonitorIncidents = async ({
     const response = await betterStackFetch(fetchImpl, url.toString(), { headers: authHeaders(token) });
     const body = await parseJson(response);
     if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body);
-    const rows = Array.isArray(body?.data) ? body.data : [];
-    totalRowsSeen += rows.length;
+    if (!Array.isArray(body?.data)) {
+      throw apiError('Better Stack incident list had invalid data', response.status, body);
+    }
+    const rows = body.data;
     if (rows.length === 0) break;
     for (const row of rows) {
       const id = row?.id;
-      if (id === undefined || id === null) continue;
-      rowsWithId += 1;
+      if (id === undefined || id === null) {
+        throw apiError('Better Stack incident list row missing id', 200, { invalidRows: true });
+      }
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
         if (!relationshipId) {
-          rowsMissingLinkage += 1;
-          console.error('[tstm-bs] skipping open incident without monitor linkage', { id: String(id) });
-          continue;
+          throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
         }
         if (String(relationshipId) !== monitorFilter) continue;
       }
@@ -262,12 +259,6 @@ export const listOpenMonitorIncidents = async ({
         pages: INCIDENTS_MAX_PAGES,
       });
     }
-  }
-  if (monitorFilter && rowsWithId === 0 && totalRowsSeen > 0) {
-    throw apiError('Better Stack incident list rows had no id', 200, { invalidRows: true });
-  }
-  if (monitorFilter && rowsWithId > 0 && rowsMissingLinkage === rowsWithId) {
-    throw apiError('Better Stack incident list had no monitor-linked rows', 200, { unlinked: true });
   }
   return incidents;
 };

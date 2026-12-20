@@ -1556,7 +1556,11 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
-      if (!getBetaTstmCapability(env).available) return;
+      const capability = getBetaTstmCapability(env);
+      if (!capability.available) {
+        console.error('[beta-worker] TSTM status sync skipped', capability);
+        return;
+      }
       try { await tstmWorker.scheduled(controller, env, ctx); }
       catch (error) {
         console.error('[beta-worker] TSTM status sync failed', error);
@@ -1568,6 +1572,7 @@ export default {
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
       console.error('[beta-worker] unknown scheduled cron', cron);
       await reportWorkerError(ctx, env, new Error(`unknown scheduled cron: ${cron}`), 'scheduled-unknown-cron');
+      return;
     }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {

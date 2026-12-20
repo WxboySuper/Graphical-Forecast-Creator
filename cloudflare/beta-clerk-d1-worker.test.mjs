@@ -1994,10 +1994,16 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
 });
 
-test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
+test('unknown scheduled cron is reported to Sentry and does not run retention cleanup', async () => {
   let retentionRuns = 0;
+  let bucketReads = 0;
   const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
-  const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+  const env = {
+    ...createEnv(db),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    TSTM_GENERATION_ENABLED: 'true',
+    TSTM_BUCKET: { get: async () => { bucketReads += 1; return null; }, put: async () => {} },
+  };
   delete env.STRIPE_SECRET_KEY;
   const recorder = recordSentryPosts();
   try {
@@ -2005,7 +2011,8 @@ test('unknown scheduled cron is reported to Sentry and still runs retention clea
   } finally {
     recorder.restore();
   }
-  assert.equal(retentionRuns, 2);
+  assert.equal(retentionRuns, 0);
+  assert.equal(bucketReads, 0);
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
 
@@ -2020,12 +2027,17 @@ test('scheduled handler without a cron still runs Stripe retention cleanup', asy
 
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   let retentionRuns = 0;
+  let bucketReads = 0;
   const db = {
     prepare: () => ({
       run: async () => { retentionRuns += 1; },
     }),
   };
-  const env = { ...createEnv(db) };
+  const env = {
+    ...createEnv(db),
+    TSTM_GENERATION_ENABLED: 'true',
+    TSTM_BUCKET: { get: async () => { bucketReads += 1; return null; }, put: async () => {} },
+  };
   delete env.STRIPE_SECRET_KEY;
   assert.equal(STRIPE_CLEANUP_CRON, '0 4 * * *');
   const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
@@ -2033,6 +2045,7 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.ok(config.includes(`"${TSTM_STATUS_SYNC_CRON}"`));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   assert.equal(retentionRuns, 2);
+  assert.equal(bucketReads, 0);
 });
 
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {

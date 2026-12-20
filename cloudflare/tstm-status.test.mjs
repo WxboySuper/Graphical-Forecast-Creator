@@ -540,7 +540,7 @@ test('storage read failure skips late recovery while monitor reconciliation stil
     [TSTM_OPS_STATE_KEY]: JSON.stringify({ lateDegradedReportId: 'late-open', monitorOutageReportId: 'down-open' }),
   });
   const entries = [
-    [1, { available: false, reason: 'storage_error' }],
+    [1, { available: false, reason: 'unavailable', storageReadError: true }],
     [2, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
   ];
   await runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries, fetchImpl });

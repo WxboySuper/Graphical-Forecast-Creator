@@ -260,7 +260,7 @@ test('status reports an R2 read failure as unavailable for that period, still an
   const response = await serve('/api/tstm/status', failingBucket());
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'storage_error' });
+  assert.deepEqual(body.cache.day1.full, { available: false, reason: 'unavailable', storageReadError: true });
 });
 
 test('unknown paths under the Worker are 404, not routed to status by default', async () => {

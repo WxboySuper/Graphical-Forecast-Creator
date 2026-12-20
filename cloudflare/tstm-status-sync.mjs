@@ -45,7 +45,7 @@ const normalizeState = (parsed) => ({
 /**
  * @param {Array<[number, object]>} entries
  */
-export const hasStorageReadFailure = (entries) => entries.some(([, entry]) => entry?.reason === 'storage_error');
+export const hasStorageReadFailure = (entries) => entries.some(([, entry]) => entry?.storageReadError === true);
 
 /**
  * @param {object} bucket

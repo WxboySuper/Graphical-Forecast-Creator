@@ -30,7 +30,7 @@ const EXPIRATION_HOURS = 6;
 // Keep in step with MAX_OBJECT_BYTES in scripts/tstm/publish.py. A larger object is treated as corrupt.
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
-// Successful health JSON uses this TTL; degraded-late and outage paths use classifyTstmHealth.
+// Health JSON TTL comes from healthCacheTtlSeconds(classification); this constant is for cache-miss answers only.
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -122,7 +122,9 @@ const handleLatest = async (url, bucket, now) => {
 /** Health of the stored `full` period for one day. */
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
-  if (entry.state === 'storage_error') return { available: false, reason: 'storage_error' };
+  if (entry.state === 'storage_error') {
+    return { available: false, reason: 'unavailable', storageReadError: true };
+  }
   if (entry.state === 'miss') return { available: false, reason: 'cache_miss' };
   if (entry.state === 'corrupt') return { available: false, reason: 'cache_corrupt' };
   const { run, ingestedAt, effectiveEnd } = entry.data;
@@ -235,7 +237,8 @@ const cachedRoute = async (request, env, ctx, now) => {
 };
 
 export default {
-  async scheduled(_controller, env) {
+  async scheduled(controller, env) {
+    if (controller?.cron && controller.cron !== TSTM_STATUS_SYNC_CRON) return;
     const bucket = env?.TSTM_BUCKET;
     if (!bucket || typeof bucket.get !== 'function') {
       console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
