@@ -165,7 +165,8 @@
 }
 
 .winter-bottom__panel .winter-section {
-  min-width: min(100%, 440px);
+  min-width: 0;
+  flex: 1 1 0;
 }
 
 .winter-bottom__draw-panel {

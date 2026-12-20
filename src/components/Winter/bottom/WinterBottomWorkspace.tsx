@@ -47,6 +47,18 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
     trackEvent('winter_layout_used', 'bottom');
   }, []);
 
+  const exitCompare = (): void => {
+    setCompareOpen(false);
+    setTool('select');
+  };
+  const openWindowFromCompare = (id: string): void => {
+    actions.handleSelectWindow(id);
+    setTool('select');
+  };
+  const toggleCompare = (): void => {
+    if (!compareOpen) setTool('select');
+    setCompareOpen(!compareOpen);
+  };
   const startForecast = (): void => {
     setBottomTab('windows');
     setWindowFormRequestKey((key) => key + 1);
@@ -74,13 +86,13 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
                     onUndo={undo} onRedo={redo} onDelete={actions.handleDeleteSelectedArea} />
                   <WinterLegend doc={doc} />
               </div>
-              {compareOpen ? <WinterCompare doc={doc} onOpenWindow={actions.handleSelectWindow} onExit={() => setCompareOpen(false)} /> : null}
+              {compareOpen ? <WinterCompare doc={doc} onOpenWindow={openWindowFromCompare} onExit={exitCompare} /> : null}
               <div className="winter-unofficial"><UnofficialBadge /></div>
               {empty && !compareOpen ? <EmptyOverlay onStart={startForecast} onSample={actions.handleLoadSample} /> : null}
         </section>
           <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
               compareOpen={compareOpen} windowFormRequestKey={windowFormRequestKey} selectedAreaId={selectedAreaId}
-              onToggleCompare={() => setCompareOpen((open) => !open)} onSelectWindow={actions.handleSelectWindow}
+              onToggleCompare={toggleCompare} onSelectWindow={actions.handleSelectWindow}
               onAddWindow={actions.handleAddWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
               onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory} />
         <section id="winter-surface-panel-discussion" role="tabpanel" aria-labelledby="winter-surface-tab-discussion" className="winter-bottom__surface-panel" aria-label="Winter discussion" hidden={surface !== 'discussion'}>
