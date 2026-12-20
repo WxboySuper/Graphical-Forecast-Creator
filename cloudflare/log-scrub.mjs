@@ -1,6 +1,6 @@
 const REDACTED = '[redacted]';
-const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
-const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
+export const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
+export const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
 const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 

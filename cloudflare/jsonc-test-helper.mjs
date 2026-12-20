@@ -42,6 +42,7 @@ const stripJsonc = (source) => {
       withoutComments += char;
     }
   }
+  if (inBlockComment) throw new SyntaxError('Unterminated block comment in JSONC');
   let result = '';
   inString = false;
   escaped = false;

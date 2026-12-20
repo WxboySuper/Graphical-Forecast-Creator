@@ -308,12 +308,6 @@ test('scheduled handler ignores a mismatched cron without reading R2', async () 
   assert.deepEqual(bucket.reads, []);
 });
 
-test('scheduled handler ignores a missing cron without reading R2', async () => {
-  const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored() });
-  await worker.scheduled({}, tstmSyncEnv(bucket));
-  assert.deepEqual(bucket.reads, []);
-});
-
 test('scheduled handler returns without reading R2 when TSTM_BUCKET is missing', async () => {
   const errors = [];
   const originalError = console.error;

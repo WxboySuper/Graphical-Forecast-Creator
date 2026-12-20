@@ -43,6 +43,14 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
   return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+(resolved|closed)|report\s+is\s+(resolved|closed)/.test(text);
 };
 
+const terminalStatusUpdateFailure = (status, body) => {
+  if (status === 404) {
+    const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
+    return /\breport\b|\bincident\b/.test(text);
+  }
+  return isAlreadyResolvedOrClosed(status, body);
+};
+
 /**
  * @param {unknown} error
  */
@@ -51,7 +59,7 @@ export const isTerminalBetterStackStateError = (error) => {
   const httpStatus = /** @type {{ httpStatus?: number }} */ (error).httpStatus;
   const responseBody = /** @type {{ responseBody?: unknown }} */ (error).responseBody;
   if (typeof httpStatus !== 'number') return false;
-  return isAlreadyResolvedOrClosed(httpStatus, responseBody);
+  return terminalStatusUpdateFailure(httpStatus, responseBody);
 };
 
 /**
@@ -189,8 +197,14 @@ export const resolveInternalIncident = async ({
 const incidentListHasNextPage = (body, rows) => {
   const pagination = body?.pagination ?? body?.meta?.pagination;
   if (pagination && typeof pagination === 'object') {
-    if (pagination.next_page !== null && pagination.next_page !== undefined) return { hasNext: true, explicit: true };
-    if (pagination.next !== null && pagination.next !== undefined) return { hasNext: true, explicit: true };
+    if ('next_page' in pagination) {
+      const nextPage = pagination.next_page;
+      return { hasNext: nextPage !== null && nextPage !== undefined && nextPage !== false, explicit: true };
+    }
+    if ('next' in pagination) {
+      const next = pagination.next;
+      return { hasNext: next !== null && next !== undefined && next !== false, explicit: true };
+    }
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
     if (Number.isFinite(page) && Number.isFinite(totalPages)) {
@@ -230,7 +244,6 @@ export const listOpenMonitorIncidents = async ({
     }
     const rows = body.data;
     if (rows.length === 0) break;
-    let pageHasUnexpectedUnlinkedRow = false;
     let pageHasNewRows = false;
     for (const row of rows) {
       const id = row?.id;
@@ -245,7 +258,7 @@ export const listOpenMonitorIncidents = async ({
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
         if (!relationshipId) {
-          if (!ignoredIds.has(rowId)) pageHasUnexpectedUnlinkedRow = true;
+          if (!ignoredIds.has(rowId)) console.warn('[tstm-status] skipping unlinked incident row', rowId);
           continue;
         }
         if (String(relationshipId) !== monitorFilter) continue;
@@ -258,9 +271,6 @@ export const listOpenMonitorIncidents = async ({
         cause: row.attributes?.cause ?? null,
         monitorId: relationshipId ? String(relationshipId) : null,
       });
-    }
-    if (monitorFilter && pageHasUnexpectedUnlinkedRow) {
-      throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const { hasNext, explicit } = incidentListHasNextPage(body, rows);
     if (!hasNext || (!explicit && !pageHasNewRows)) break;

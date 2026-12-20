@@ -1,7 +1,7 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
-import { scrubLogText } from './log-scrub.mjs';
+import { scrubLogText, SECRET_CODE_PREFIXES, UNSAFE_CODE_PREFIXES } from './log-scrub.mjs';
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
@@ -76,16 +76,8 @@ function sentryForwardError(error) {
 const SENTRY_CLIENT_NAME = 'gfc-beta-worker';
 const SENTRY_CLIENT_VERSION = '1.0.0';
 const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
-const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
-const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
-
-/** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from error text. */
-const scrubSentryText = scrubLogText;
-
 /** Scrubs secrets and identifiers from text before it is logged or reported. */
-export function scrubBetaWorkerText(value) {
-  return scrubSentryText(value);
-}
+export const scrubBetaWorkerText = scrubLogText;
 
 /** Returns a safe exception type name, falling back to Error. */
 function sentryExceptionType(error) {
@@ -107,7 +99,7 @@ function sentryErrorCode(error) {
 
 /** Returns the scrubbed source tag, falling back to unknown-error. */
 function sentrySourceTag(source) {
-  return scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
+  return scrubLogText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
 }
 
 /** Returns a trimmed, length-capped env string, or null when unset or blank. */
@@ -118,7 +110,7 @@ function trimmedEnvValue(env, key, maxLength) {
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
-  const message = scrubSentryText(error instanceof Error ? error.message : String(error)) || 'Unknown error';
+  const message = scrubLogText(error instanceof Error ? error.message : error ?? '') || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
   const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
