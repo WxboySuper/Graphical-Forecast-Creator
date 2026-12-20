@@ -39,9 +39,10 @@ interface HeaderProps {
   lastSaved: Date | null;
   onOpenSave: () => void;
   onOpenExport: () => void;
+  extra?: React.ReactNode;
 }
 
-export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveStatus, lastSaved, onOpenSave, onOpenExport }) => (
+export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveStatus, lastSaved, onOpenSave, onOpenExport, extra }) => (
   <header className="winter-bottom__header">
     <div className="winter-bottom__brand"><span className="winter-bottom__mark" aria-hidden="true">❄</span><span>Winter</span></div>
     <nav className="winter-bottom__surfaces" aria-label="Winter surfaces" role="tablist">
@@ -57,6 +58,7 @@ export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveSt
       {saveLabel(saveStatus, lastSaved)}
     </span>
     <div className="winter-bottom__actions">
+      {extra}
       <Button type="button" variant="outline" size="sm" aria-label="Save / JSON" onClick={onOpenSave}><Save aria-hidden="true" /> <span>Save / JSON</span></Button>
       <Button type="button" variant="outline" size="sm" aria-label="Export" onClick={onOpenExport}><Download aria-hidden="true" /> <span>Export</span></Button>
     </div>

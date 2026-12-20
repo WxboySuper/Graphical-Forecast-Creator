@@ -27,6 +27,8 @@ interface WinterStage3ControlsProps {
   layout: WinterLayout;
   onLayoutChange: (layout: WinterLayout) => void;
   user: AuthBackendUser | null;
+  /** The bottom layout hosts the switch in its own header, so only the prompt floats. */
+  showSwitch?: boolean;
 }
 
 interface WinterLayoutFeedbackState {
@@ -88,13 +90,13 @@ interface WinterLayoutSwitchProps {
   onLayoutChange: (layout: WinterLayout) => void;
 }
 
-const WinterLayoutSwitch = ({ layout, onLayoutChange }: WinterLayoutSwitchProps) => (
-  <div role="group" aria-label="Winter layout" className="flex rounded-md border border-border bg-background/95 p-1 shadow-md backdrop-blur">
+export const WinterLayoutSwitch = ({ layout, onLayoutChange }: WinterLayoutSwitchProps) => (
+  <div role="group" aria-label="Winter layout" className="flex shrink-0 rounded-md border border-border bg-background/95 p-0.5 text-xs shadow-md backdrop-blur">
     <Button type="button" size="sm" variant={layout === 'sidebar' ? 'default' : 'ghost'} aria-label="Use sidebar layout" aria-pressed={layout === 'sidebar'} onClick={() => onLayoutChange('sidebar')}>
       Sidebar
     </Button>
     <Button type="button" size="sm" variant={layout === 'bottom' ? 'default' : 'ghost'} aria-label="Use bottom tabs layout" aria-pressed={layout === 'bottom'} onClick={() => onLayoutChange('bottom')}>
-      Bottom tabs
+      Bottom
     </Button>
   </div>
 );
@@ -124,12 +126,12 @@ const WinterLayoutFeedbackPrompt = ({ sending, error, onDismiss, onPreference }:
 );
 
 /** Small fixed controls stay above the Winter canvas without taking map focus. */
-export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterStage3ControlsProps) => {
+export const WinterStage3Controls = ({ layout, onLayoutChange, user, showSwitch = true }: WinterStage3ControlsProps) => {
   const feedback = useWinterLayoutFeedback(user);
 
   return (
-    <div data-testid="winter-layout-controls" className={`fixed right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 ${layout === 'bottom' ? 'bottom-[55vh]' : 'top-[calc(var(--app-header-height,64px)+0.5rem)]'}`}>
-      <WinterLayoutSwitch layout={layout} onLayoutChange={onLayoutChange} />
+    <div data-testid="winter-layout-controls" className={`fixed right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 ${showSwitch ? 'top-[calc(var(--app-header-height,64px)+0.5rem)]' : 'top-[calc(var(--app-header-height,64px)+4.5rem)]'}`}>
+      {showSwitch ? <WinterLayoutSwitch layout={layout} onLayoutChange={onLayoutChange} /> : null}
       {feedback.showPrompt ? (
         <WinterLayoutFeedbackPrompt sending={feedback.sending} error={feedback.error} onDismiss={feedback.dismiss} onPreference={(preferred) => { void feedback.sendPreference(preferred); }} />
       ) : null}

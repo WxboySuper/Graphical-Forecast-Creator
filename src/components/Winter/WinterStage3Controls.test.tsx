@@ -50,12 +50,14 @@ describe('WinterStage3Controls', () => {
     expect(localStorage.getItem('gfc-winter-layout-feedback-v1')).toBeNull();
   });
 
-  it('keeps the switch clear of the bottom layout header actions', () => {
+  it('leaves the switch to the bottom layout header and keeps the prompt below it', () => {
     const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
     const controls = screen.getByTestId('winter-layout-controls');
     expect(controls).toHaveClass('top-[calc(var(--app-header-height,64px)+0.5rem)]');
-    rerender(<WinterStage3Controls layout="bottom" onLayoutChange={jest.fn()} user={null} />);
-    expect(controls).toHaveClass('bottom-[55vh]');
+    expect(screen.getByRole('group', { name: 'Winter layout' })).toBeInTheDocument();
+    rerender(<WinterStage3Controls layout="bottom" onLayoutChange={jest.fn()} user={null} showSwitch={false} />);
+    expect(screen.queryByRole('group', { name: 'Winter layout' })).not.toBeInTheDocument();
+    expect(controls).toHaveClass('top-[calc(var(--app-header-height,64px)+4.5rem)]');
   });
 
   it('disables dismissal while a preference submission is in flight', async () => {

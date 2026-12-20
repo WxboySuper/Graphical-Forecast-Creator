@@ -334,11 +334,11 @@
     font-size: 11px;
   }
 
-  .winter-bottom__actions button span {
+  .winter-bottom__actions > button span {
     display: none;
   }
 
-  .winter-bottom__actions button {
+  .winter-bottom__actions > button {
     width: 32px;
     padding: 0;
   }

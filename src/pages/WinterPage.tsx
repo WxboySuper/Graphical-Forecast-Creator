@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { WinterSidebarWorkspace } from '../components/Winter/sidebar/WinterSidebarWorkspace';
 import { WinterBottomWorkspace } from '../components/Winter/bottom/WinterBottomWorkspace';
-import { WinterStage3Controls } from '../components/Winter/WinterStage3Controls';
+import { WinterLayoutSwitch, WinterStage3Controls } from '../components/Winter/WinterStage3Controls';
 import { readWinterLayoutPreference, writeWinterLayoutPreference } from '../components/Winter/winterLayoutPreference';
 
 export type WinterLayout = 'sidebar' | 'bottom';
@@ -37,9 +37,9 @@ export const WinterPage: FC = () => {
   };
   return (
     <div className="winter-page" data-testid="winter-page" data-winter-layout={layout}>
-      <WinterStage3Controls layout={layout} onLayoutChange={setLayout} user={user} />
+      <WinterStage3Controls layout={layout} onLayoutChange={setLayout} user={user} showSwitch={layout === 'sidebar'} />
       {layout === 'bottom' ? (
-        <WinterBottomWorkspace userId={user?.uid ?? null} authReady={status !== 'loading'} />
+        <WinterBottomWorkspace userId={user?.uid ?? null} authReady={status !== 'loading'} headerExtra={<WinterLayoutSwitch layout={layout} onLayoutChange={setLayout} />} />
       ) : (
         <WinterSidebarWorkspace userId={user?.uid ?? null} authReady={status !== 'loading'} />
       )}

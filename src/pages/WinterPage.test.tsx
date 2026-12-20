@@ -10,7 +10,7 @@ jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
   WinterSidebarWorkspace: () => <div>Winter workspace mock</div>,
 }));
 jest.mock('../components/Winter/bottom/WinterBottomWorkspace', () => ({
-  WinterBottomWorkspace: () => <div>Winter bottom workspace mock</div>,
+  WinterBottomWorkspace: ({ headerExtra }: { headerExtra?: React.ReactNode }) => <><div>Winter bottom workspace mock</div>{headerExtra}</>,
 }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
 
