@@ -1,0 +1,19 @@
+src/instrument.ts
+  s_cbc9429c0ba57b::t_2f9a2f524d69b8 91-95,101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5be2a10f23b69c46408a02db6636359410b0721c",
+  "prompts": {},
+  "sessions": {
+    "s_cbc9429c0ba57b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ed1f5f5ffeUtWbx1XlDYAABN",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
