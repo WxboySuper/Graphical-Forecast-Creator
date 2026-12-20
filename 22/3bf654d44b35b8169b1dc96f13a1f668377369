@@ -1,0 +1,53 @@
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_395cbd64ee6457::t_6eecac3b244515 348-368
+src/pages/WinterPage.tsx
+  s_395cbd64ee6457::t_b06d1218fc2822 8,22-23
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_395cbd64ee6457::t_23667068102312 67,76-77
+  s_395cbd64ee6457::t_02dcd1c29ab62f 81
+  s_395cbd64ee6457::t_99f7551e697c7d 66,80,86-91
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_395cbd64ee6457::t_289d0f1e40bf8b 2-3,107-109,111-113
+  s_395cbd64ee6457::t_531331b91c231e 110
+  s_395cbd64ee6457::t_448796534993cd 96-106,114
+  s_395cbd64ee6457::t_6a8c34a2b938b2 72-95
+  s_395cbd64ee6457::t_6269a07b7144b9 47,59
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_395cbd64ee6457::t_c7d0301c1f730e 85,100,129
+  s_395cbd64ee6457::t_bf52fa89f7c113 48-50,55,60-61,150-152,155-157,161-171
+  s_395cbd64ee6457::t_0abffaf1181fef 116,148
+  s_395cbd64ee6457::t_f848a321f6cbc4 26
+  s_395cbd64ee6457::t_08ef73c91ce776 90-95
+  s_eca929d10325a8::t_eb91da246cf1fd 172
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_395cbd64ee6457::t_eaeb635077ce38 46-49,61,63-68,75,77-81,90,92-96,98-99,101,104,106,108-119,123-124,126-132
+src/pages/WinterPage.test.tsx
+  s_395cbd64ee6457::t_65161eaf690f88 45
+  s_395cbd64ee6457::t_0cf017b05b55e8 6,17-21,44,46-47
+  s_395cbd64ee6457::t_041a3af909d8f9 5,48-49
+  s_395cbd64ee6457::t_ba0f309eac1d32 26,34,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "223bf654d44b35b8169b1dc96f13a1f668377369",
+  "prompts": {},
+  "sessions": {
+    "s_395cbd64ee6457": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29464-4be4-7b41-ae98-6c84b849e088",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_eca929d10325a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c3197f9-c674-47eb-bafa-fe4442454b36",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
