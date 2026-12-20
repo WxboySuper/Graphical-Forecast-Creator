@@ -28,7 +28,8 @@ const parseJson = async (response) => {
  * @param {RequestInit} [init]
  */
 export const betterStackFetch = (fetchImpl, url, init = {}) => {
-  const signal = init.signal ?? AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
+  const timeoutSignal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
   return fetchImpl(url, { ...init, signal });
 };
 
@@ -40,7 +41,7 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
   if (status === 404) return true;
   if (status !== 409) return false;
   const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
-  return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+resolved|not\s+open|cannot\s+be\s+resolved/.test(text);
+  return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+resolved|report\s+is\s+resolved|not\s+open|cannot\s+be\s+resolved/.test(text);
 };
 
 /**
@@ -52,8 +53,7 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
 export const isTerminalStatusUpdateFailure = (status, body) => {
   if (status === 404) return true;
   if (status !== 409) return false;
-  const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
-  return /already\s+(resolved|closed)|report\s+is\s+resolved|was\s+resolved|not\s+open/.test(text);
+  return isAlreadyResolvedOrClosed(status, body);
 };
 
 /**
@@ -203,17 +203,10 @@ const incidentListHasNextPage = (body, rows) => {
   if (pagination && typeof pagination === 'object') {
     if (pagination.next_page != null) return true;
     if (pagination.next != null) return true;
-    if (
-      typeof pagination.page === 'number'
-      && typeof pagination.total_pages === 'number'
-      && pagination.page < pagination.total_pages
-    ) return true;
-    if (
-      typeof pagination.current_page === 'number'
-      && typeof pagination.total_pages === 'number'
-      && pagination.current_page < pagination.total_pages
-    ) return true;
-    return false;
+    const page = Number(pagination.page ?? pagination.current_page);
+    const totalPages = Number(pagination.total_pages);
+    if (Number.isFinite(page) && Number.isFinite(totalPages) && page < totalPages) return true;
+    return rows.length >= INCIDENTS_PER_PAGE;
   }
   return rows.length >= INCIDENTS_PER_PAGE;
 };

@@ -29,7 +29,37 @@ test('terminal status update detection does not treat 422 as terminal', () => {
   assert.equal(isTerminalStatusUpdateFailure(404, {}), true);
   assert.equal(isTerminalStatusUpdateFailure(422, { errors: ['bad field'] }), false);
   assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['report is resolved'] }), true);
+  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['already been resolved'] }), true);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Was resolved'] }), true);
+});
+
+test('listOpenMonitorIncidents paginates when pagination numbers are strings', async () => {
+  let page = 0;
+  const fetchImpl = async (url) => {
+    page += 1;
+    const pageParam = new URL(url).searchParams.get('page');
+    if (pageParam === '1') {
+      return new Response(JSON.stringify({
+        data: Array.from({ length: 50 }, (_, index) => ({
+          id: `p1-${index}`,
+          attributes: { cause: 'x' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        })),
+        pagination: { page: '1', total_pages: '2' },
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      data: [{
+        id: 'page-two',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      }],
+      pagination: { page: '2', total_pages: '2' },
+    }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(page, 2);
+  assert.ok(incidents.some((row) => row.id === 'page-two'));
 });
 
 test('listOpenMonitorIncidents paginates until an empty page when metadata is absent', async () => {
