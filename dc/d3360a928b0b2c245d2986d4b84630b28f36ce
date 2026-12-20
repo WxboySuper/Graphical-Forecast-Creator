@@ -1,0 +1,19 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_66d46e99d25593::t_570db4bf82a3bd 1243-1287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dcd3360a928b0b2c245d2986d4b84630b28f36ce",
+  "prompts": {},
+  "sessions": {
+    "s_66d46e99d25593": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b19b0ebffeo5ZjgPqnbbsK5K",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
