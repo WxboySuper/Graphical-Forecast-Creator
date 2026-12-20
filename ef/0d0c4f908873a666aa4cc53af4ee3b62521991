@@ -1,0 +1,19 @@
+src/components/Winter/WinterStage3Controls.tsx
+  s_e96c470d666108::t_6650a0e5e8757c 32-40,47-51,79-125,128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef0d0c4f908873a666aa4cc53af4ee3b62521991",
+  "prompts": {},
+  "sessions": {
+    "s_e96c470d666108": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a294e7-0fbe-70d1-9670-bb6e5176ee70",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
