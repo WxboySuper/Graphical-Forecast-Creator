@@ -1525,11 +1525,13 @@ function reportWorkerError(ctx, env, error, source) {
 
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
-  console.error(message, scrubBetaWorkerText(error instanceof Error ? error.message : error));
+  const errorText = error instanceof Error ? error.message : String(error);
+  console.error(message, scrubBetaWorkerText(errorText));
   try {
     await reportWorkerError(ctx, env, error, source);
   } catch (reportError) {
-    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportError instanceof Error ? reportError.message : reportError));
+    const reportText = reportError instanceof Error ? reportError.message : String(reportError);
+    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(reportText));
   }
 }
 
@@ -1570,7 +1572,7 @@ export default {
       try {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
-          console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason));
+          console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
           return;
         }
         await tstmWorker.scheduled(controller, env, ctx);

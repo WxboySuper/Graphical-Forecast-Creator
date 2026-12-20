@@ -247,14 +247,14 @@ const cachedRoute = async (request, env, ctx, now) => {
 
 export default {
   async scheduled(controller, env) {
-    if (controller?.cron && controller.cron !== TSTM_STATUS_SYNC_CRON) return;
+    if (controller?.cron !== TSTM_STATUS_SYNC_CRON) return;
     const bucket = env?.TSTM_BUCKET;
     if (!bucket || typeof bucket.get !== 'function') {
       console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
       return;
     }
     if (!readBetterStackConfig(env)) {
-      console.error('[tstm-worker] scheduled sync skipped: Better Stack config missing');
+      console.info('[tstm-worker] scheduled sync skipped: Better Stack config missing');
       return;
     }
     try {
