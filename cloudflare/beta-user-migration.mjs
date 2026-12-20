@@ -1,4 +1,5 @@
 import { MAX_CYCLE_BYTES, isObject, normalizeEmail, sha256Hex } from './beta-worker-utils.mjs';
+import { isValidSnapshotManifest } from './beta-snapshot-manifest.mjs';
 
 const MAX_CUSTOM_PRODUCTS = 16;
 const MAX_WORKFLOW_RECORDS = 200;
@@ -8,9 +9,11 @@ const MAX_MIGRATED_CUSTOM_PRODUCTS = 48;
 const MAX_MIGRATION_BYTES = 20_000_000;
 /** Returns the plan interval only when it is a known monthly or annual value. */
 const normalizePlanInterval = (value) => value === 'annual' || value === 'monthly' ? value : null;
+/** Returns the sha256 hash for the snapshot stored under a normalized email address. */
+const emailSnapshotHash = (email) => sha256Hex(normalizeEmail(email));
 /** Returns the R2 key for the snapshot stored under a normalized email address. */
 const emailSnapshotKey = async (email) => {
-  return `by-email/${await sha256Hex(normalizeEmail(email))}.json`;
+  return `by-email/${await emailSnapshotHash(email)}.json`;
 };
 
 /** Queues the snapshot settings write, excluding legacy cloud cycles handled separately. */
@@ -422,14 +425,40 @@ function isEmailUniqueViolation(error, message) {
     || /UNIQUE constraint failed:\s*users\.email\b/i.test(message);
 }
 
-/** Fetches and parses the snapshot for a verified email, verifying its stored identity. */
+/** Fetches and parses the snapshot for a verified email, verifying its manifest and stored identity. */
 async function readUserSnapshot(env, email) {
   requireSnapshotBinding(env);
-  const object = await env.FIRESTORE_SNAPSHOT.get(await emailSnapshotKey(email));
+  const emailHash = await emailSnapshotHash(email);
+  const object = await env.FIRESTORE_SNAPSHOT.get(`by-email/${emailHash}.json`);
   if (!object) return null;
   const snapshot = await parseSnapshotObject(object);
+  await validateSnapshotManifest(env, emailHash);
   validateSnapshotIdentity(snapshot, email);
   return snapshot;
+}
+
+/** Throws unless the snapshot manifest is complete and lists the sign-in email hash. */
+async function validateSnapshotManifest(env, emailHash) {
+  const manifest = await readSnapshotManifest(env);
+  if (!isRuntimeSnapshotManifest(manifest)) throw new Error('SNAPSHOT_MANIFEST_INVALID');
+  if (!manifest.userSnapshotEmailHashes.includes(emailHash)) throw new Error('SNAPSHOT_IDENTITY_MISMATCH');
+}
+
+/** Reads and parses the R2 snapshot manifest object. */
+async function readSnapshotManifest(env) {
+  const object = await env.FIRESTORE_SNAPSHOT.get('manifest.json');
+  if (!object) throw new Error('SNAPSHOT_MANIFEST_INVALID');
+  try {
+    const manifest = await object.json();
+    if (isObject(manifest)) return manifest;
+  } catch { /* handled as invalid manifest below */ }
+  throw new Error('SNAPSHOT_MANIFEST_INVALID');
+}
+
+/** True when the manifest has a project id and passes the shared complete-manifest rules. */
+function isRuntimeSnapshotManifest(manifest) {
+  return typeof manifest?.projectId === 'string' && manifest.projectId.trim().length > 0
+    && isValidSnapshotManifest(manifest, manifest.projectId);
 }
 
 /** Throws a coded configuration error when the snapshot R2 binding is absent. */
