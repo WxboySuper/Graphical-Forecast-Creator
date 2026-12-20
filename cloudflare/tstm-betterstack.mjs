@@ -201,9 +201,9 @@ const incidentListHasNextPage = (body, rows) => {
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
     if (Number.isFinite(page) && Number.isFinite(totalPages)) return page < totalPages;
-    return rows.length >= INCIDENTS_PER_PAGE;
+    return rows.length > 0;
   }
-  return rows.length >= INCIDENTS_PER_PAGE;
+  return rows.length > 0;
 };
 
 /**
@@ -218,6 +218,7 @@ export const listOpenMonitorIncidents = async ({
   const monitorFilter = monitorId ? String(monitorId) : '';
   const incidents = [];
   const seenIds = new Set();
+  const seenRowIds = new Set();
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
@@ -233,10 +234,16 @@ export const listOpenMonitorIncidents = async ({
     const rows = body.data;
     if (rows.length === 0) break;
     let pageHasMonitorLinkage = false;
+    let pageHasNewRows = false;
     for (const row of rows) {
       const id = row?.id;
       if (id === undefined || id === null) {
         throw apiError('Better Stack incident list row missing id', 200, { invalidRows: true });
+      }
+      const rowId = String(id);
+      if (!seenRowIds.has(rowId)) {
+        seenRowIds.add(rowId);
+        pageHasNewRows = true;
       }
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
@@ -244,7 +251,7 @@ export const listOpenMonitorIncidents = async ({
         if (!relationshipId) continue;
         if (String(relationshipId) !== monitorFilter) continue;
       }
-      const incidentId = String(id);
+      const incidentId = rowId;
       if (seenIds.has(incidentId)) continue;
       seenIds.add(incidentId);
       incidents.push({
@@ -257,7 +264,7 @@ export const listOpenMonitorIncidents = async ({
       throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const hasNext = incidentListHasNextPage(body, rows);
-    if (!hasNext) break;
+    if (!hasNext || !pageHasNewRows) break;
     if (page === INCIDENTS_MAX_PAGES) {
       throw apiError('Better Stack open incident list exceeded page cap', 200, {
         truncated: true,
