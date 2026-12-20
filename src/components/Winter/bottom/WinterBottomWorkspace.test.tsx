@@ -39,7 +39,7 @@ describe('WinterBottomWorkspace', () => {
     jest.mocked(useWinterForecast).mockReturnValue(mockController as unknown as ReturnType<typeof useWinterForecast>);
   });
 
-  it('renders the map surface and switches the bottom tabs', async () => {
+  it('renders the workspace and switches map controls and surfaces', async () => {
     render(<WinterBottomWorkspace />);
 
     expect(await screen.findByRole('region', { name: 'Winter forecast map' })).toBeInTheDocument();
@@ -49,12 +49,6 @@ describe('WinterBottomWorkspace', () => {
     expect(screen.getByRole('region', { name: 'Layers' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Categories' }));
     expect(screen.getByRole('region', { name: 'Categories' })).toBeInTheDocument();
-  });
-
-  it('switches the Map, Discussion, and Timeline surfaces', async () => {
-    render(<WinterBottomWorkspace />);
-
-    await screen.findByRole('region', { name: 'Winter forecast map' });
     fireEvent.click(screen.getByRole('tab', { name: 'Discussion' }));
     expect(screen.getByRole('textbox', { name: 'Forecast discussion' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
