@@ -53,8 +53,18 @@ describe('WinterStage3Controls', () => {
   it('keeps the switch clear of the bottom layout header actions', () => {
     const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={null} />);
     const controls = screen.getByTestId('winter-layout-controls');
-    expect(controls).toHaveClass('top-[4.25rem]');
+    expect(controls).toHaveClass('top-[calc(var(--app-header-height,64px)+0.5rem)]');
     rerender(<WinterStage3Controls layout="bottom" onLayoutChange={jest.fn()} user={null} />);
     expect(controls).toHaveClass('bottom-[55vh]');
+  });
+
+  it('disables dismissal while a preference submission is in flight', async () => {
+    let resolveSubmission: (value: string) => void = () => undefined;
+    jest.mocked(submitFeedback).mockImplementationOnce(() => new Promise((resolve) => { resolveSubmission = resolve; }));
+    render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
+    expect(screen.getByRole('button', { name: 'Dismiss layout feedback' })).toBeDisabled();
+    resolveSubmission('feedback-id');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument());
   });
 });

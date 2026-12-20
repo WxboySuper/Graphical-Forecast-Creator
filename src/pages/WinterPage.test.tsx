@@ -3,7 +3,7 @@
  * only owns the full-height route frame and picks the sidebar layout.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useNavigate, useSearchParams } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getWinterLayout, WinterPage } from './WinterPage';
 
 jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
@@ -17,6 +17,11 @@ jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status:
 const NavigateToDefault = () => {
   const navigate = useNavigate();
   return <button type="button" onClick={() => navigate('/forecast/winter')}>Default Winter URL</button>;
+};
+
+const NavigateBack = () => {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Back</button>;
 };
 
 describe('WinterPage', () => {
@@ -65,6 +70,21 @@ describe('WinterPage', () => {
     await waitFor(() => expect(screen.getByTestId('winter-query')).toHaveTextContent('bottom'));
     expect(window.localStorage.getItem('gfc-winter-layout')).toBe('bottom');
     expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'bottom');
+  });
+
+  it('replaces the current history entry when changing the layout', async () => {
+    const Location = () => {
+      const [params] = useSearchParams();
+      const location = useLocation();
+      return <output data-testid="winter-query-history">{location.pathname}:{params.get('winterLayout') ?? 'none'}</output>;
+    };
+    render(<MemoryRouter initialEntries={['/prior', '/forecast/winter?source=test']} initialIndex={1}><WinterPage /><Location /><NavigateBack /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Use bottom tabs layout' }));
+    await waitFor(() => expect(screen.getByTestId('winter-query-history')).toHaveTextContent('/forecast/winter:bottom'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use sidebar layout' }));
+    await waitFor(() => expect(screen.getByTestId('winter-query-history')).toHaveTextContent('/forecast/winter:sidebar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByTestId('winter-query-history')).toHaveTextContent('/prior:none'));
   });
 
   it('reacts when router navigation removes the layout query parameter', async () => {
