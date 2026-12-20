@@ -1266,6 +1266,9 @@ test('a webhook-applied entitlement stops the next sign-in from re-verifying Str
   });
   assert.equal(webhookResponse.status, 200, await webhookResponse.clone().text());
   assert.equal((await webhookResponse.json()).received, true);
+  const applied = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(applied.pendingStripeSync, false);
+  assert.equal(applied.billingStatus, 'canceled');
 
   let stripeLookups = 0;
   await withClerkFetch(async () => {
