@@ -26,6 +26,8 @@ test('resolveInternalIncident rejects unrelated 409 conflicts', async () => {
 
 test('isAlreadyResolvedOrClosed does not treat 422 as terminal', () => {
   assert.equal(isAlreadyResolvedOrClosed(404, {}), true);
+  assert.equal(isAlreadyResolvedOrClosed(404, { errors: ['invalid Bearer token'] }), false);
+  assert.equal(isAlreadyResolvedOrClosed(404, { errors: ['Record not found'] }), true);
   assert.equal(isAlreadyResolvedOrClosed(422, { errors: ['bad field'] }), false);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['report is resolved'] }), true);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['already been resolved'] }), true);
@@ -236,7 +238,7 @@ test('listOpenMonitorIncidents ignores a tracked internal incident without monit
   assert.deepEqual(incidents, []);
 });
 
-test('listOpenMonitorIncidents rejects unexpected unlinked rows on a mixed page too', async () => {
+test('listOpenMonitorIncidents skips unexpected unlinked rows on a mixed page', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [
       { id: 'orphan', attributes: { cause: '503' } },
@@ -246,11 +248,29 @@ test('listOpenMonitorIncidents rejects unexpected unlinked rows on a mixed page 
         relationships: { monitor: { data: { id: 'mon-7' } } },
       },
     ],
+    pagination: { next_page: null },
   }), { status: 200 });
-  await assert.rejects(
-    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /missing monitor linkage/,
-  );
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
+});
+
+test('listOpenMonitorIncidents stops when next_page is explicitly null', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    calls += 1;
+    assert.equal(new URL(url).searchParams.get('page'), '1');
+    return new Response(JSON.stringify({
+      data: Array.from({ length: 50 }, (_, index) => ({
+        id: `row-${index}`,
+        attributes: { cause: 'x' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      })),
+      pagination: { next_page: null },
+    }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(calls, 1);
+  assert.equal(incidents.length, 50);
 });
 
 test('listOpenMonitorIncidents trusts explicit pagination metadata across duplicate pages', async () => {
