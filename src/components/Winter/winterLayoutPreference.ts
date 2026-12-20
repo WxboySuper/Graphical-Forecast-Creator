@@ -18,4 +18,3 @@ export const writeWinterLayoutPreference = (layout: WinterLayout): void => {
     // The URL remains the active choice when browser storage is unavailable.
   }
 };
-
