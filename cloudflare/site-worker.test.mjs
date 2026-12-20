@@ -315,6 +315,28 @@ test('the missing-asset 404 keeps asset security headers and cancels the dropped
   assert.equal(cancelled, true);
 });
 
+test('the missing-asset 404 keeps every security header configured in public/_headers', async () => {
+  const source = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  const rootBlock = source.split(/\r?\n\r?\n/, 1)[0];
+  const configured = [...rootBlock.matchAll(/^\s+([^:]+):\s*(.*)$/gm)]
+    .map(([, name, value]) => [name.trim(), value.trim()])
+    .filter(([name]) => name.toLowerCase() !== 'cache-control');
+  assert.ok(configured.some(([name]) => name === 'Content-Security-Policy'), 'public/_headers must declare security headers');
+  const headers = Object.fromEntries(configured);
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/missing.js'), {
+    ASSETS: {
+      fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', {
+        headers: { ...headers, 'content-type': 'text/html', 'cache-control': 'public, max-age=31536000, immutable' },
+      })),
+    },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  for (const [name, value] of configured) {
+    assert.equal(response.headers.get(name), value, `${name} must stay on the synthesized 404`);
+  }
+});
+
 test('only HTML under the assets mount is turned into a 404', async () => {
   const serve = (path, contentType) => worker.fetch(new Request(`https://app.gfcweather.com${path}`), {
     ASSETS: { fetch: () => Promise.resolve(new Response('body', { headers: { 'content-type': contentType } })) },
