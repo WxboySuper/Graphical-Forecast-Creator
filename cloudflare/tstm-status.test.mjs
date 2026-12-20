@@ -432,19 +432,16 @@ test('monitor incident list failure does not open a late degraded report while d
   assert.equal(state.monitorOutageReportId, 'down-open');
 });
 
-test('persisted state survives a later Better Stack failure', async () => {
-  let listCalls = 0;
+test('incident list failure blocks late-only degraded reporting for that tick', async () => {
+  let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
-    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
-      return new Response(JSON.stringify({ data: { id: 'report-late' } }), { status: 201 });
-    }
-    if (key.startsWith('POST https://incidents.betterstack.com/api/v8/incidents') && !key.includes('/resolve')) {
-      return new Response(JSON.stringify({ data: { id: 'inc-late' } }), { status: 201 });
-    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
-      listCalls += 1;
       throw new Error('incident list exploded');
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports')) {
+      reportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'degraded-wrong' } }), { status: 201 });
     }
     throw new Error(`unmocked fetch: ${key}`);
   };
@@ -459,19 +456,53 @@ test('persisted state survives a later Better Stack failure', async () => {
     entries: lateEntries,
     fetchImpl,
   }), /incident list exploded/);
-  assert.equal(listCalls, 1);
+  assert.equal(reportCreates, 0);
   const state = await loadOpsState(bucket);
-  assert.equal(state.lateDegradedReportId, 'report-late');
-  assert.equal(state.lateInternalIncidentId, 'inc-late');
+  assert.equal(state.lateDegradedReportId, null);
+});
+
+test('persisted state survives a later Better Stack failure', async () => {
   let reportCreates = 0;
-  const fetchImpl2 = async (url, init) => {
+  const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
-    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
-      reportCreates += 1;
-      return new Response(JSON.stringify({ data: { id: 'duplicate' } }), { status: 201 });
-    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
+      reportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'report-late' } }), { status: 201 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v8/incidents') && !key.includes('/resolve')) {
+      return new Response(JSON.stringify({ errors: ['boom'] }), { status: 500 });
+    }
+    throw new Error(`unmocked fetch: ${key}`);
+  };
+  const bucket = bucketWith({});
+  const lateEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateEntries,
+    fetchImpl,
+  }), /internal incident create failed/);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateDegradedReportId, 'report-late');
+  assert.equal(state.lateInternalIncidentId, null);
+  let secondReportCreates = 0;
+  const fetchImpl2 = async (url, init) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports')) {
+      secondReportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'duplicate' } }), { status: 201 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v8/incidents') && !key.includes('/resolve')) {
+      return new Response(JSON.stringify({ data: { id: 'inc-late' } }), { status: 201 });
     }
     throw new Error(`unmocked fetch: ${key}`);
   };
@@ -481,7 +512,8 @@ test('persisted state survives a later Better Stack failure', async () => {
     entries: lateEntries,
     fetchImpl: fetchImpl2,
   });
-  assert.equal(reportCreates, 0);
+  assert.equal(reportCreates, 1);
+  assert.equal(secondReportCreates, 0);
 });
 
 test('lateness becoming an outage closes degraded without fresh recovery and keeps internal incident open', async () => {

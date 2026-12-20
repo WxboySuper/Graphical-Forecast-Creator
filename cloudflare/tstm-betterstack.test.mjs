@@ -236,7 +236,7 @@ test('listOpenMonitorIncidents ignores a tracked internal incident without monit
   assert.deepEqual(incidents, []);
 });
 
-test('listOpenMonitorIncidents skips unlinked rows on a mixed page when filtering by monitor', async () => {
+test('listOpenMonitorIncidents rejects unexpected unlinked rows on a mixed page too', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [
       { id: 'orphan', attributes: { cause: '503' } },
@@ -247,8 +247,29 @@ test('listOpenMonitorIncidents skips unlinked rows on a mixed page when filterin
       },
     ],
   }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /missing monitor linkage/,
+  );
+});
+
+test('listOpenMonitorIncidents trusts explicit pagination metadata across duplicate pages', async () => {
+  let calls = 0;
+  const row = (id) => ({
+    id,
+    attributes: { cause: '503' },
+    relationships: { monitor: { data: { id: 'mon-7' } } },
+  });
+  const fetchImpl = async (url) => {
+    calls += 1;
+    const page = new URL(url).searchParams.get('page');
+    if (page === '1') return new Response(JSON.stringify({ data: [row('first')], pagination: { page: 1, total_pages: 3 } }), { status: 200 });
+    if (page === '2') return new Response(JSON.stringify({ data: [row('first')], pagination: { page: 2, total_pages: 3 } }), { status: 200 });
+    return new Response(JSON.stringify({ data: [row('third')], pagination: { page: 3, total_pages: 3 } }), { status: 200 });
+  };
   const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
-  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
+  assert.equal(calls, 3);
+  assert.deepEqual(incidents.map((incident) => incident.id), ['first', 'third']);
 });
 
 test('listOpenMonitorIncidents rejects non-array data payloads', async () => {
