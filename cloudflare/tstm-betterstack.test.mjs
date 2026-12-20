@@ -151,6 +151,52 @@ test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by mo
   );
 });
 
+test('listOpenMonitorIncidents skips known internal incident ids that lack a monitor link', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [
+      { id: 'inc-late', attributes: { cause: 'late guidance' } },
+      {
+        id: 'live',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      },
+    ],
+    pagination: { page: 1, total_pages: 1 },
+  }), { status: 200 });
+  const incidents = await listOpenMonitorIncidents({
+    token: 't', monitorId: 'mon-7', ignoreIncidentIds: ['inc-late'],
+  }, fetchImpl);
+  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
+});
+
+test('listOpenMonitorIncidents returns empty when the only rows are known internal incidents', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'inc-late', attributes: { cause: 'late guidance' } }],
+    pagination: { page: 1, total_pages: 1 },
+  }), { status: 200 });
+  const incidents = await listOpenMonitorIncidents({
+    token: 't', monitorId: 'mon-7', ignoreIncidentIds: ['inc-late'],
+  }, fetchImpl);
+  assert.deepEqual(incidents, []);
+});
+
+test('listOpenMonitorIncidents rejects when open incidents exceed the page cap', async () => {
+  const fetchImpl = async (url) => {
+    const page = new URL(url).searchParams.get('page');
+    return new Response(JSON.stringify({
+      data: [{
+        id: `incident-${page}`,
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      }],
+    }), { status: 200 });
+  };
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /exceeded page cap/,
+  );
+});
+
 test('listOpenMonitorIncidents rejects an all-unlinked page after a linked page', async () => {
   const fetchImpl = async (url) => {
     const pageParam = new URL(url).searchParams.get('page');

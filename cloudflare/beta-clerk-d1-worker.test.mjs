@@ -2019,17 +2019,27 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
     }
     if (String(input).includes('/status-updates')) {
       statusUpdates += 1;
-      return Promise.resolve(Response.json({ errors: ['invalid'] }, { status: 422 }));
+      return Promise.resolve(Response.json({ errors: ['invalid Bearer token-test'] }, { status: 422 }));
     }
     return Promise.resolve(new Response(null, { status: 404 }));
   });
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => { logs.push(args.join(' ')); };
   const waits = [];
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
-  } finally { recorder.restore(); }
+  } finally {
+    console.error = originalError;
+    recorder.restore();
+  }
   assert.equal(statusUpdates, 1);
   assertSentryReport(recorder.calls, 'scheduled-tstm-status-sync-failed', ['token-test']);
+  const betaError = logs.find((line) => line.includes('[beta-worker] TSTM status sync failed'));
+  assert.ok(betaError, 'beta worker logs the TSTM sync failure');
+  assert.ok(!betaError.includes('token-test'), 'console logs must not include the API token');
+  assert.match(betaError, /\[redacted\]/);
 });
 
 test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
