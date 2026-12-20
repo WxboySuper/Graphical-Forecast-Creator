@@ -14,6 +14,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Winter bottom layout space:** The bottom control dock now sizes to its content instead of reserving a tall empty strip, so the map keeps the room on the Draw tab and on phones.
 - **Beta saved-data manifest check:** Beta sign-in now checks the migration manifest before importing saved data. A snapshot whose manifest is missing or incomplete, or that is not listed for the sign-in email hash, is rejected with nothing imported.
 - **Auto-categorical worker loop:** If the background worker that derives the categorical outlook failed to start, the app kept recreating it and refetching its script, which could send hundreds of thousands of requests from one browser. It now retries a few times and then stays stopped, keeping the previous categorical outlook.
 - **Error reporting:** A harmless browser console error from Google's sign-in helper is no longer reported as an app crash, so error reports stay focused on problems that affect the forecast workspace.
