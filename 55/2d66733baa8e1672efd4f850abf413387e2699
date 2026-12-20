@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_c336634486abff::t_2b3d1549e4dd64 18,23
+cloudflare/beta-clerk-d1-worker.mjs
+  s_c336634486abff::t_bd0aca93b88b0e 823-825
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_c336634486abff::t_a66266e03cb80c 1267-1314
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_c336634486abff::t_b4bfc7543b76ff 127,156
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_c336634486abff::t_7f9ff29d3be40a 126-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "552d66733baa8e1672efd4f850abf413387e2699",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
