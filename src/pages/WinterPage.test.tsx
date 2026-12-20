@@ -38,8 +38,11 @@ describe('WinterPage', () => {
   });
 
   it('uses the sidebar layout for missing or unknown layout values', () => {
-    expect(getWinterLayout('')).toBe('sidebar');
-    expect(getWinterLayout('?winterLayout=unknown')).toBe('sidebar');
+    expect(getWinterLayout(null)).toBe('sidebar');
+    expect(getWinterLayout('unknown')).toBe('sidebar');
+    render(<MemoryRouter initialEntries={['/forecast/winter?winterLayout=unknown']}><WinterPage /></MemoryRouter>);
+    expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'sidebar');
+    expect(screen.getByText('Winter workspace mock')).toBeInTheDocument();
   });
 
   it('reacts when router navigation removes the layout query parameter', async () => {

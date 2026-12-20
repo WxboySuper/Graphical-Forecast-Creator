@@ -12,15 +12,14 @@ import { WinterBottomWorkspace } from '../components/Winter/bottom/WinterBottomW
 
 export type WinterLayout = 'sidebar' | 'bottom';
 
-export const getWinterLayout = (search: string): WinterLayout => (
-  new URLSearchParams(search).get('winterLayout') === 'bottom' ? 'bottom' : 'sidebar'
-);
+/** The one layout rule: only `?winterLayout=bottom` selects the bottom layout. */
+export const getWinterLayout = (value: string | null): WinterLayout => (value === 'bottom' ? 'bottom' : 'sidebar');
 
 /** Renders the Winter sidebar layout inside the full-height page frame. */
 export const WinterPage: FC = () => {
   const { user, status } = useAuth();
   const [searchParams] = useSearchParams();
-  const layout = searchParams.get('winterLayout') === 'bottom' ? 'bottom' : 'sidebar';
+  const layout = getWinterLayout(searchParams.get('winterLayout'));
   return (
     <div className="winter-page" data-testid="winter-page" data-winter-layout={layout}>
       {layout === 'bottom' ? (
