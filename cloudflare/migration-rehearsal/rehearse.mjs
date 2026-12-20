@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import worker, { __test } from '../beta-clerk-d1-worker.mjs';
-import { generateSyntheticPeople, simulateExporterExport, emailHash, normalizeEmail } from './synthetic-users.mjs';
+import {
+  buildSnapshotManifest, generateSyntheticPeople, simulateExporterExport, emailHash, normalizeEmail,
+} from './synthetic-users.mjs';
 import {
   actualChecksums, droppedEntitlementFields, expectedChecksums,
 } from './expected-state.mjs';
@@ -122,6 +124,7 @@ function syntheticSubscription(intent) {
  */
 export function installExternalStubs(people, { deletedClerkIds = new Set() } = {}) {
   const originalFetch = globalThis.fetch;
+  const stats = { clerkLookups: 0, stripeLookups: 0 };
   // Lookups run against the live people array on every call. The rehearsal
   // passes a fixed array, while the focused test registers people after the
   // stub is installed in its shared setup.
@@ -133,6 +136,7 @@ export function installExternalStubs(people, { deletedClerkIds = new Set() } = {
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.startsWith('https://api.clerk.com/v1/users/')) {
+      stats.clerkLookups += 1;
       const clerkId = decodeURIComponent(url.slice('https://api.clerk.com/v1/users/'.length).split('?')[0]);
       const person = byClerkId(clerkId);
       if (!person || deletedClerkIds.has(clerkId)) {
@@ -151,6 +155,7 @@ export function installExternalStubs(people, { deletedClerkIds = new Set() } = {
       });
     }
     if (url.startsWith('https://api.stripe.com/v1/subscriptions')) {
+      stats.stripeLookups += 1;
       const rest = url.slice('https://api.stripe.com/v1/subscriptions'.length);
       const byCustomer = rest.startsWith('?customer=');
       const key = decodeURIComponent(byCustomer ? rest.slice('?customer='.length).split('&')[0] : rest.replace(/^\//, '').split('?')[0]);
@@ -166,10 +171,17 @@ export function installExternalStubs(people, { deletedClerkIds = new Set() } = {
     }
     throw new Error(`Rehearsal stub refused an unexpected external fetch: ${url} ${(init?.method || 'GET')}`);
   };
-  return () => { globalThis.fetch = originalFetch; };
+  const restore = () => { globalThis.fetch = originalFetch; };
+  restore.stats = stats;
+  return restore;
 }
 
-export function createRehearsalEnv({ db, snapshotsByHash, jwtKey }) {
+export function createRehearsalEnv({ db, snapshotsByHash, jwtKey, manifest }) {
+  const readManifest = () => {
+    if (manifest === null) return null;
+    if (manifest !== undefined) return manifest;
+    return buildSnapshotManifest(snapshotsByHash);
+  };
   return {
     DB: db,
     PUBLIC_ORIGIN: ORIGIN,
@@ -180,6 +192,10 @@ export function createRehearsalEnv({ db, snapshotsByHash, jwtKey }) {
     STRIPE_WEBHOOK_SECRET,
     FIRESTORE_SNAPSHOT: {
       get: async (key) => {
+        if (key === 'manifest.json') {
+          const value = readManifest();
+          return value ? { json: async () => value } : null;
+        }
         const hash = key.replace(/^by-email\//, '').replace(/\.json$/, '');
         const snapshot = snapshotsByHash.get(hash);
         return snapshot ? { json: async () => snapshot } : null;
@@ -287,7 +303,15 @@ export function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement =
     return { outcome: 'no-match', mismatches };
   }
 
-  const wrongAccount = snapshot.uid !== person.legacyUid;
+  if (!snapshotMatchesClerkAccount(person, snapshot)) {
+    if (person.httpStatus !== 409) mismatches.push(`expected HTTP 409 for snapshot identity mismatch, got ${person.httpStatus}`);
+    if (!/does not match your sign-in/.test(person.httpBody?.error || '')) {
+      mismatches.push(`expected identity mismatch error, got ${JSON.stringify(person.httpBody)}`);
+    }
+    if (userRow) mismatches.push('snapshot identity refusal unexpectedly created a D1 user row');
+    if (!noChildren) mismatches.push(`snapshot identity refusal left child rows behind: ${JSON.stringify(counts)}`);
+    return { outcome: 'rejected-snapshot-identity', mismatches };
+  }
 
   if (person.rejectReason) {
     if (person.httpStatus !== 409) mismatches.push(`expected HTTP 409 for ${person.rejectReason}, got ${person.httpStatus}`);
@@ -318,7 +342,16 @@ export function verifyPerson(person, rows, { snapshotsByHash, checkEntitlement =
       mismatches.push(`${key} count mismatch (expected ${expected.counts[key]}, got ${actual.counts[key]})`);
     }
   }
-  return { outcome: wrongAccount ? 'migrated-wrong-account' : 'migrated-exact', mismatches, expected, actual };
+  return { outcome: 'migrated-exact', mismatches, expected, actual };
+}
+
+function snapshotMatchesClerkAccount(person, snapshot) {
+  if (snapshot.uid !== person.legacyUid) return false;
+  const expectedEmail = normalizeEmail(person.clerkEmail);
+  const storedEmails = [snapshot.email, snapshot.userProfile?.email]
+    .filter((value) => value !== undefined && value !== null);
+  return storedEmails.length > 0
+    && storedEmails.every((value) => typeof value === 'string' && normalizeEmail(value) === expectedEmail);
 }
 
 export async function callBootstrap(env, person, privateKey) {
@@ -357,7 +390,7 @@ function subscriptionObject(person, { status = 'active', metadata } = {}) {
   };
 }
 
-async function runWebhookPhase({ db, env, people, privateKey }) {
+async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   const results = [];
   const record = (name, pass, detail) => results.push({ name, pass, detail });
   const byCohort = (cohort) => people.find((person) => person.cohort === cohort);
@@ -382,7 +415,15 @@ async function runWebhookPhase({ db, env, people, privateKey }) {
   response = await postStripeEvent(env, beforeClerkEvent);
   const afterReplay = await entitlementFor(db, beforeClerk.clerkId);
   record('redelivery after the claim ages out applies the entitlement', response.status === 200 && afterReplay?.premiumActive === true, `status ${response.status}, premiumActive ${afterReplay?.premiumActive}`);
-  record('webhook-applied entitlement keeps the snapshot pendingStripeSync flag set', afterReplay?.pendingStripeSync === true, `pendingStripeSync ${afterReplay?.pendingStripeSync}; the Worker never clears it on this path, so the next sign-in re-verifies against Stripe`);
+  record('webhook-applied entitlement clears the snapshot pendingStripeSync flag', afterReplay?.pendingStripeSync === false, `pendingStripeSync ${afterReplay?.pendingStripeSync}; the webhook carries authoritative Stripe state`);
+  const lookupsBeforeNextSignIn = stubStats.stripeLookups;
+  await callBootstrap(env, beforeClerk, privateKey);
+  const afterNextSignIn = await entitlementFor(db, beforeClerk.clerkId);
+  record('next sign-in after a webhook does not re-verify Stripe and keeps the webhook result',
+    beforeClerk.httpStatus === 200 && stubStats.stripeLookups === lookupsBeforeNextSignIn
+      && afterNextSignIn?.premiumActive === true && afterNextSignIn?.pendingStripeSync === false
+      && afterNextSignIn?.lastStripeEventId === beforeClerkEvent.id,
+    `status ${beforeClerk.httpStatus}, Stripe lookups ${stubStats.stripeLookups - lookupsBeforeNextSignIn}, premiumActive ${afterNextSignIn?.premiumActive}, pendingStripeSync ${afterNextSignIn?.pendingStripeSync}, last event ${afterNextSignIn?.lastStripeEventId}`);
 
   // Arriving before the user has migrated, legacy metadata only.
   const beforeLegacy = byCohort('webhook-before-migration-legacy-metadata');
@@ -435,7 +476,7 @@ async function runWebhookPhase({ db, env, people, privateKey }) {
   response = await postStripeEvent(env, unknownNoMetadata);
   const unknownBody = await response.clone().json().catch(() => null);
   const unknownClaim = await db.prepare('SELECT status FROM stripe_events WHERE event_id = ?').bind(unknownNoMetadata.id).first();
-  record('unknown customer with no account metadata is acknowledged and parked as completed (event cannot be recovered later)', response.status === 200 && unknownBody?.ignored === 'missing-account-metadata' && unknownClaim?.status === 'completed', `status ${response.status}, body ${JSON.stringify(unknownBody)}, claim ${unknownClaim?.status}`);
+  record('unknown customer with no account metadata is refused with 503 for Stripe retry and not marked completed', response.status === 503 && unknownBody?.received === false && unknownClaim?.status !== 'completed', `status ${response.status}, body ${JSON.stringify(unknownBody)}, claim ${unknownClaim?.status}`);
 
   const unknownLegacy = {
     id: 'evt_unknown_legacy',
@@ -511,7 +552,8 @@ async function runWebhookPhase({ db, env, people, privateKey }) {
   response = await postStripeEvent(env, signedEvent, { timestamp: Math.floor(Date.now() / 1000) - 3600 });
   record('correctly signed but stale event (over 300 seconds old) is rejected', response.status === 400, `status ${response.status}; a genuinely delayed Stripe redelivery is re-signed by Stripe, but a replayed capture is not`);
 
-  // Checkout event whose Stripe API read fails.
+  // Checkout event for a live account whose Stripe API read fails.
+  const liveCheckoutPerson = people.find((person) => person.cohort === 'standard-free');
   const ghostCheckout = {
     id: 'evt_checkout_stripe_read_fails',
     type: 'checkout.session.completed',
@@ -521,8 +563,8 @@ async function runWebhookPhase({ db, env, people, privateKey }) {
         id: 'cs_synth_ghost',
         subscription: 'sub_synth_ghost_checkout',
         customer: 'cus_synth_ghost',
-        client_reference_id: 'user_synth_ghost',
-        metadata: { clerkId: 'user_synth_ghost', legacyUid: 'legacy_ghost' },
+        client_reference_id: liveCheckoutPerson.clerkId,
+        metadata: { clerkId: liveCheckoutPerson.clerkId, legacyUid: liveCheckoutPerson.legacyUid },
       },
     },
   };
@@ -584,9 +626,11 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
   const startedAt = new Date().toISOString();
   const people = generateSyntheticPeople(seed);
   const snapshotsByHash = simulateExporterExport(people);
+  const manifest = buildSnapshotManifest(snapshotsByHash);
 
   // Misfile one snapshot under another account's email hash, as an R2 upload
-  // accident would leave it. The Worker reads by email hash only.
+  // accident would leave it. The manifest still lists the hash that the
+  // exporter wrote, so the Worker must reject the stored identity mismatch.
   const wrongKeyOwner = people.find((person) => person.cohort === 'wrong-key-snapshot-owner');
   const wrongKeyRecipient = people.find((person) => person.cohort === 'wrong-key-snapshot-recipient');
   snapshotsByHash.delete(emailHash(wrongKeyOwner.clerkEmail));
@@ -617,7 +661,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     const db = created.db;
     const migrationFiles = created.migrationFiles;
     const { privateKey, jwtKey } = createRehearsalKeys();
-    const env = createRehearsalEnv({ db, snapshotsByHash, jwtKey });
+    const env = createRehearsalEnv({ db, snapshotsByHash, jwtKey, manifest });
     const deletedClerkIds = new Set();
     restoreFetch = installExternalStubs(people, { deletedClerkIds });
     // Sign-ins run with limited concurrency. Each migration is still
@@ -677,7 +721,9 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     }
 
     const quotaProbes = limit > 0 ? [] : await runQuotaProbes({ env, people, privateKey });
-    const webhookResults = limit > 0 ? [] : await runWebhookPhase({ db, env, people, privateKey });
+    const webhookResults = limit > 0 ? [] : await runWebhookPhase({
+      db, env, people, privateKey, stubStats: restoreFetch.stats,
+    });
 
     if (limit === 0) {
       rows = await readAllTables(db);

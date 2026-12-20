@@ -26,7 +26,7 @@ export const sha256 = (value) => createHash('sha256').update(value).digest('hex'
 
 const isObject = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const stringOrNull = (value) => (typeof value === 'string' ? value : null);
-const VOLATILE_ENTITLEMENT_KEYS = ['updatedAt', 'stripeSyncAttemptAt'];
+const VOLATILE_ENTITLEMENT_KEYS = ['updatedAt', 'stripeSyncAttemptAt', 'lastStripeEventCreated'];
 
 function withoutVolatileKeys(record) {
   if (!isObject(record)) return record;
@@ -77,6 +77,8 @@ export function expectedRefreshedEntitlement(snapshotEntitlement, person) {
     planInterval: intent.interval === 'year' ? 'annual' : 'monthly',
     effectiveSource: betaOverrideActive ? 'beta_override' : active ? 'stripe' : 'none',
     pendingStripeSync: false,
+    // The Worker stamps lastStripeEventCreated with the refresh attempt time
+    // for the webhook order guard; it is wall-clock dependent like updatedAt.
   };
 }
 

@@ -672,3 +672,24 @@ export function simulateExporterExport(people) {
   }
   return snapshotByEmailHash;
 }
+
+/**
+ * Builds the R2 manifest fixture for the snapshots that were included in the
+ * synthetic export. It models the manifest left after a clean finished export
+ * of those per-user files. The profiles the exporter drops are still counted
+ * in the report, while the focused tests separately prove that a missing,
+ * incomplete, or unlisted manifest is refused before any import.
+ */
+export function buildSnapshotManifest(snapshotsByHash) {
+  const userSnapshotEmailHashes = [...snapshotsByHash.keys()].sort();
+  return {
+    projectId: 'gfc-migration-rehearsal-synthetic-project',
+    fullSnapshotCount: Math.max(1, userSnapshotEmailHashes.length),
+    userSnapshotCount: userSnapshotEmailHashes.length,
+    userSnapshotEmailHashes,
+    skippedNoEmailCount: 0,
+    malformedLegacyCycleCount: 0,
+    accountFailures: [],
+    complete: true,
+  };
+}

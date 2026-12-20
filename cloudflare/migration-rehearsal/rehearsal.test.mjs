@@ -6,7 +6,9 @@ import {
   installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllTables,
   verifyPerson, splitSqlStatements,
 } from './rehearse.mjs';
-import { generateSyntheticPeople, simulateExporterExport, emailHash } from './synthetic-users.mjs';
+import {
+  buildSnapshotManifest, generateSyntheticPeople, simulateExporterExport, emailHash,
+} from './synthetic-users.mjs';
 
 const ORIGIN = 'https://beta.gfcweather.com';
 
@@ -145,14 +147,7 @@ before(async () => {
   ({ mf, db } = await createLocalD1());
   ({ privateKey, jwtKey } = createRehearsalKeys());
   people = [];
-  env = createRehearsalEnv({ db, snapshotsByHash: new Map(), jwtKey });
-  env.FIRESTORE_SNAPSHOT = {
-    get: async (key) => {
-      const hash = key.replace(/^by-email\//, '').replace(/\.json$/, '');
-      const snapshot = snapshotsByHash.get(hash);
-      return snapshot ? { json: async () => snapshot } : null;
-    },
-  };
+  env = createRehearsalEnv({ db, snapshotsByHash, jwtKey });
   restoreFetch = installExternalStubs(people);
   // installExternalStubs captured the array reference, so register() pushes
   // stay visible to the stub for later scenarios.
@@ -165,7 +160,7 @@ after(async () => {
 
 test('first sign-in migrates a snapshot exactly, including legacy settings cleanup', async () => {
   const person = register(
-    makePerson({ clerkId: 'user_test_exact', email: 'exact@example.com', legacyUid: 'legacy_exact' }),
+    makePerson({ clerkId: 'user_test_exact', email: 'exact@example.invalid', legacyUid: 'legacy_exact' }),
     null,
   );
   const snapshot = makeSnapshot(person, {
@@ -188,7 +183,7 @@ test('first sign-in migrates a snapshot exactly, including legacy settings clean
 
 test('snapshot above the 300 cycle migration limit fails the whole account with no child rows', async () => {
   const person = register(
-    makePerson({ clerkId: 'user_test_301', email: 'big@example.com', legacyUid: 'legacy_big' }),
+    makePerson({ clerkId: 'user_test_301', email: 'big@example.invalid', legacyUid: 'legacy_big' }),
     null,
   );
   person.rejectReason = 'SNAPSHOT_CYCLE_QUOTA_EXCEEDED';
@@ -207,7 +202,7 @@ test('snapshot above the 300 cycle migration limit fails the whole account with 
 
 test('duplicate email second sign-in is rejected after the first account claims the snapshot', async () => {
   const first = register(
-    makePerson({ clerkId: 'user_test_dup_first', email: 'shared@example.com', legacyUid: 'legacy_dup_first' }),
+    makePerson({ clerkId: 'user_test_dup_first', email: 'shared@example.invalid', legacyUid: 'legacy_dup_first' }),
     null,
   );
   const firstSnapshot = makeSnapshot(first);
@@ -217,7 +212,7 @@ test('duplicate email second sign-in is rejected after the first account claims 
   assert.equal(first.httpStatus, 200);
 
   const second = register(
-    makePerson({ clerkId: 'user_test_dup_second', email: 'shared@example.com', legacyUid: 'legacy_dup_second' }),
+    makePerson({ clerkId: 'user_test_dup_second', email: 'shared@example.invalid', legacyUid: 'legacy_dup_second' }),
     null,
   );
   second.exportStatus = 'duplicate-email';
@@ -230,13 +225,13 @@ test('duplicate email second sign-in is rejected after the first account claims 
   assert.deepEqual(result.mismatches, []);
 });
 
-test('characterization: a snapshot filed under the wrong email hash migrates to that account unchecked', async () => {
+test('a snapshot filed under the wrong email hash is refused with 409 and imports nothing', async () => {
   const owner = register(
-    makePerson({ clerkId: 'user_test_wrong_owner', email: 'owner@example.com', legacyUid: 'legacy_wrong_owner' }),
+    makePerson({ clerkId: 'user_test_wrong_owner', email: 'owner@example.invalid', legacyUid: 'legacy_wrong_owner' }),
     null,
   );
   const recipient = register(
-    makePerson({ clerkId: 'user_test_wrong_recipient', email: 'recipient@example.com', legacyUid: 'legacy_wrong_recipient' }),
+    makePerson({ clerkId: 'user_test_wrong_recipient', email: 'recipient@example.invalid', legacyUid: 'legacy_wrong_recipient' }),
     null,
   );
   const ownerSnapshot = makeSnapshot(owner, { cycles: [makeCycle('owner-cycle')] });
@@ -244,17 +239,45 @@ test('characterization: a snapshot filed under the wrong email hash migrates to 
   snapshotsByHash.set(emailHash(recipient.clerkEmail), ownerSnapshot);
 
   await callBootstrap(env, recipient, privateKey);
-  assert.equal(recipient.httpStatus, 200);
+  assert.equal(recipient.httpStatus, 409);
+  assert.match(recipient.httpBody.error, /does not match your sign-in/);
   const rows = await readAllTables(db);
-  assert.equal(rows.users.get(recipient.clerkId).legacy_uid, 'legacy_wrong_owner');
-  assert.equal([...rows.cloudCycles.values()].filter((row) => row.user_id === recipient.clerkId).length, 1);
+  assert.equal(rows.users.has(recipient.clerkId), false);
+  assert.equal([...rows.cloudCycles.values()].filter((row) => row.user_id === recipient.clerkId).length, 0);
+});
+
+test('missing, incomplete, or unlisted snapshot manifests are refused with 409 and import nothing', async () => {
+  const person = register(
+    makePerson({ clerkId: 'user_test_manifest', email: 'manifest@example.invalid', legacyUid: 'legacy_manifest' }),
+    null,
+  );
+  const snapshot = makeSnapshot(person, { cycles: [makeCycle('manifest-cycle')] });
+  snapshotsByHash.set(emailHash(person.clerkEmail), snapshot);
+  const listedOnly = buildSnapshotManifest(new Map([[emailHash(person.clerkEmail), snapshot]]));
+  const scenarios = [
+    { manifest: null, error: /could not be migrated automatically/ },
+    { manifest: { ...listedOnly, complete: false }, error: /could not be migrated automatically/ },
+    {
+      manifest: buildSnapshotManifest(new Map([[emailHash('someone-else@example.invalid'), snapshot]])),
+      error: /does not match your sign-in/,
+    },
+  ];
+  for (const { manifest, error } of scenarios) {
+    const scenarioEnv = createRehearsalEnv({ db, snapshotsByHash, jwtKey, manifest });
+    await callBootstrap(scenarioEnv, person, privateKey);
+    assert.equal(person.httpStatus, 409);
+    assert.match(person.httpBody.error, error);
+    const rows = await readAllTables(db);
+    assert.equal(rows.users.has(person.clerkId), false);
+    assert.equal([...rows.cloudCycles.values()].filter((row) => row.user_id === person.clerkId).length, 0);
+  }
 });
 
 test('webhook before migration is held, then applies after sign-in and claim ageing', async () => {
   const person = register(
     makePerson({
       clerkId: 'user_test_early_webhook',
-      email: 'early@example.com',
+      email: 'early@example.invalid',
       legacyUid: 'legacy_early',
       stripeIntent: premiumIntent('user_test_early_webhook', 'missing'),
     }),
@@ -279,15 +302,25 @@ test('webhook before migration is held, then applies after sign-in and claim age
   assert.equal(response.status, 200);
   const entitlement = await entitlementFor(db, person.clerkId);
   assert.equal(entitlement.premiumActive, true);
-  // Characterization: the snapshot pending flag survives the webhook write.
-  assert.equal(entitlement.pendingStripeSync, true);
+  // Regression for #2122: the webhook carries authoritative Stripe state and
+  // clears the snapshot pending flag, so the next sign-in adds no lookup and
+  // leaves the webhook result intact.
+  assert.equal(entitlement.pendingStripeSync, false);
+  const lookupsBeforeNextSignIn = restoreFetch.stats.stripeLookups;
+  await callBootstrap(env, person, privateKey);
+  assert.equal(person.httpStatus, 200);
+  assert.equal(restoreFetch.stats.stripeLookups, lookupsBeforeNextSignIn);
+  const afterNextSignIn = await entitlementFor(db, person.clerkId);
+  assert.equal(afterNextSignIn.premiumActive, true);
+  assert.equal(afterNextSignIn.pendingStripeSync, false);
+  assert.equal(afterNextSignIn.lastStripeEventId, event.id);
 });
 
 test('out of order Stripe events do not resurrect a deleted subscription', async () => {
   const person = register(
     makePerson({
       clerkId: 'user_test_ooo',
-      email: 'ooo@example.com',
+      email: 'ooo@example.invalid',
       legacyUid: 'legacy_ooo',
       stripeIntent: premiumIntent('user_test_ooo', 'active'),
     }),
@@ -318,7 +351,7 @@ test('out of order Stripe events do not resurrect a deleted subscription', async
   assert.equal(entitlement.lastStripeEventId, 'evt_test_deleted');
 });
 
-test('unknown customer event with no account metadata is parked as completed', async () => {
+test('unknown customer event with no account metadata is refused with 503 for retry and stays uncompleted', async () => {
   const event = {
     id: 'evt_test_unknown',
     type: 'customer.subscription.updated',
@@ -326,17 +359,18 @@ test('unknown customer event with no account metadata is parked as completed', a
     data: { object: { id: 'sub_unknown_test', customer: 'cus_unknown_test', status: 'active', metadata: {} } },
   };
   const response = await postStripeEvent(env, event);
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).ignored, 'missing-account-metadata');
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.received, false);
   const claim = await db.prepare('SELECT status FROM stripe_events WHERE event_id = ?').bind(event.id).first();
-  assert.equal(claim.status, 'completed');
+  assert.notEqual(claim?.status, 'completed');
 });
 
 test('characterization: migrated products above the new-account limit do not block new creates', async () => {
   const person = register(
     makePerson({
       clerkId: 'user_test_products20',
-      email: 'products20@example.com',
+      email: 'products20@example.invalid',
       legacyUid: 'legacy_products20',
       stripeIntent: premiumIntent('user_test_products20', 'canceled'),
       betaAccess: true,
