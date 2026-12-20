@@ -18,3 +18,24 @@ test('parseJsonc ignores comment markers inside strings', () => {
     list: ['/assets', '/assets/*'],
   });
 });
+
+test('parseJsonc handles escapes, mixed comment markers, and comma closures in strings', () => {
+  const source = String.raw`{
+    "escaped": "a\\\"//b",
+    "comma": "x, ]}",
+    "trailing": [1, 2, /* inline comment */ ],
+    /* block // with line marker */
+    // line /* with block marker
+    "slash": "/* not a comment */"
+  }`;
+  assert.deepEqual(parseJsonc(source), {
+    escaped: 'a\\"//b',
+    comma: 'x, ]}',
+    trailing: [1, 2],
+    slash: '/* not a comment */',
+  });
+});
+
+test('parseJsonc rejects an unterminated block comment', () => {
+  assert.throws(() => parseJsonc('{"a": 1 /* unterminated'), SyntaxError);
+});

@@ -1982,8 +1982,12 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
     ...createEnv(db),
     TSTM_GENERATION_ENABLED: 'true',
     TSTM_BUCKET: {
-      get: async () => {
+      get: async (key) => {
         bucketReads += 1;
+        if (key === 'tstm/v1/ops/betterstack-state.json') {
+          const body = JSON.stringify({ monitorOutageReportId: 'down-open' });
+          return { size: Buffer.byteLength(body), text: async () => body };
+        }
         return null;
       },
       put: async () => {},
@@ -1995,13 +1999,20 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
     BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
   };
   delete env.STRIPE_SECRET_KEY;
+  const calls = [];
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => Response.json({ data: [] });
+  globalThis.fetch = async (input, init) => {
+    calls.push(`${init?.method ?? 'GET'} ${input}`);
+    if (String(input).includes('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   } finally { globalThis.fetch = originalFetch; }
   assert.equal(dbTouched, false);
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
+  assert.ok(calls.some((call) => call.includes('https://incidents.betterstack.com/api/v8/incidents')), 'TSTM sync must list Better Stack incidents');
+  assert.ok(calls.some((call) => call.includes('/status-updates')), 'TSTM sync must reconcile the tracked monitor outage report');
 });
 
 test('TSTM status sync failures reach Sentry with the scheduled source tag', async () => {
@@ -2047,8 +2058,10 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
   assertSentryReport(recorder.calls, 'scheduled-tstm-status-sync-failed', ['token-test']);
   const betaError = logs.find((line) => line.includes('[beta-worker] TSTM status sync failed'));
   assert.ok(betaError, 'beta worker logs the TSTM sync failure');
-  assert.ok(!betaError.includes('token-test'), 'console logs must not include the API token');
   assert.match(betaError, /\[redacted\]/);
+  for (const line of logs) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
+  }
 });
 
 test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
