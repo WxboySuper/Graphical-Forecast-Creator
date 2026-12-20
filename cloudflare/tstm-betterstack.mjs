@@ -215,7 +215,7 @@ const incidentListHasNextPage = (body, rows) => {
     ) return true;
     return false;
   }
-  return rows.length > 0;
+  return rows.length >= INCIDENTS_PER_PAGE;
 };
 
 export const listOpenMonitorIncidents = async ({
@@ -223,7 +223,9 @@ export const listOpenMonitorIncidents = async ({
 }, fetchImpl = fetch) => {
   const monitorFilter = monitorId ? String(monitorId) : '';
   const incidents = [];
+  const seenIds = new Set();
   let rowsWithId = 0;
+  let rowsMissingLinkage = 0;
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
@@ -242,23 +244,31 @@ export const listOpenMonitorIncidents = async ({
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
         if (!relationshipId) {
+          rowsMissingLinkage += 1;
           console.error('[tstm-bs] skipping open incident without monitor linkage', { id: String(id) });
           continue;
         }
         if (String(relationshipId) !== monitorFilter) continue;
       }
+      const incidentId = String(id);
+      if (seenIds.has(incidentId)) continue;
+      seenIds.add(incidentId);
       incidents.push({
-        id: String(id),
+        id: incidentId,
         cause: row.attributes?.cause ?? null,
         monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (!incidentListHasNextPage(body, rows)) break;
+    const hasNext = incidentListHasNextPage(body, rows);
+    if (!hasNext) break;
     if (page === INCIDENTS_MAX_PAGES) {
-      console.error('[tstm-bs] open incident list reached max page cap', { pages: INCIDENTS_MAX_PAGES });
+      throw apiError('Better Stack open incident list exceeded page cap', 200, {
+        truncated: true,
+        pages: INCIDENTS_MAX_PAGES,
+      });
     }
   }
-  if (monitorFilter && rowsWithId > 0 && incidents.length === 0) {
+  if (monitorFilter && rowsWithId > 0 && rowsMissingLinkage === rowsWithId) {
     throw apiError('Better Stack incident list had no monitor-linked rows', 200, { unlinked: true });
   }
   return incidents;

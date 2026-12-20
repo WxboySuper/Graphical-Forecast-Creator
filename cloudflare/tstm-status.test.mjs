@@ -340,11 +340,46 @@ test('ops state read or parse errors abort sync without Better Stack calls', asy
   await runTstmStatusSync({
     env: baseEnv(corrupt),
     now: NOW,
-    entries: [],
+    entries: [[1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }]],
     fetchImpl: async () => { fetchCalls += 1; return new Response('{}'); },
   });
   assert.equal(fetchCalls, 0);
   assert.equal((await tryLoadOpsState(corrupt)).ok, false);
+});
+
+test('monitor incident list failure does not open a late degraded report while downtime is tracked', async () => {
+  let reportCreates = 0;
+  const fetchImpl = async (url, init) => {
+    const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
+      throw new Error('incident list exploded');
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports') && init?.method === 'POST' && !key.includes('/status-updates')) {
+      reportCreates += 1;
+      return new Response(JSON.stringify({ data: { id: 'duplicate-late' } }), { status: 201 });
+    }
+    if (key.startsWith('POST https://incidents.betterstack.com/api/v8/incidents') && !key.includes('/resolve')) {
+      return new Response(JSON.stringify({ data: { id: 'inc-late' } }), { status: 201 });
+    }
+    throw new Error(`unmocked fetch: ${key}`);
+  };
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  const lateEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateEntries,
+    fetchImpl,
+  });
+  assert.equal(reportCreates, 0);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.lateDegradedReportId, null);
+  assert.equal(state.monitorOutageReportId, 'down-open');
 });
 
 test('persisted state survives a later Better Stack failure', async () => {

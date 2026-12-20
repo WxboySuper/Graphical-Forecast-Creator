@@ -1556,7 +1556,7 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
-      try { await tstmWorker.scheduled(controller, env); }
+      try { await tstmWorker.scheduled(controller, env, ctx); }
       catch (error) {
         console.error('[beta-worker] TSTM status sync failed', error);
         await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');

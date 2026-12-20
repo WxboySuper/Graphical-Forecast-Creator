@@ -160,8 +160,14 @@ const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, m
 /**
  * @param {object} options
  */
+const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
+  if (isFresh) return LATE_RECOVERY_MESSAGE;
+  if (hasOutage && isLate) return LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE;
+  return LATE_SUPERSEDED_BY_OUTAGE_MESSAGE;
+};
+
 export const runLateDataSync = async ({
-  api, state, persist, now, entries, activeMonitor,
+  api, state, persist, now, entries, activeMonitor, monitorIncidentsUnavailable,
 }) => {
   if (hasStorageReadFailure(entries)) {
     console.error('[tstm-status] storage read failure; skipping late-data Better Stack decisions this run');
@@ -173,7 +179,8 @@ export const runLateDataSync = async ({
   const hasOutage = classification.outageFailures.length > 0;
   const isFresh = classification.healthy;
   const lateOnly = isLate && !hasOutage;
-  const monitorOutageLive = Boolean(activeMonitor);
+  const monitorOutageLive = Boolean(activeMonitor)
+    || (monitorIncidentsUnavailable && Boolean(state.monitorOutageReportId));
 
   if (lateOnly && !state.lateDegradedReportId && !monitorOutageLive) {
     const reportId = await createStatusReport({
@@ -225,12 +232,10 @@ export const runLateDataSync = async ({
   }
 
   if (state.lateDegradedReportId && !lateOnly && !monitorOutageLive) {
-    const closeMessage = isFresh
-      ? LATE_RECOVERY_MESSAGE
-      : (hasOutage && isLate
-        ? LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE
-        : LATE_SUPERSEDED_BY_OUTAGE_MESSAGE);
-    await resolveTrackedLateDegradedReport(api, state, persist, state.lateDegradedReportId, closeMessage);
+    await resolveTrackedLateDegradedReport(
+      api, state, persist, state.lateDegradedReportId,
+      lateDegradedCloseMessage(isFresh, hasOutage, isLate),
+    );
   }
 
   if (isFresh && state.lateInternalIncidentId) {
@@ -391,7 +396,13 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
 
   try {
     await runLateDataSync({
-      api, state, persist, now, entries, activeMonitor,
+      api,
+      state,
+      persist,
+      now,
+      entries,
+      activeMonitor,
+      monitorIncidentsUnavailable: openMonitorIncidents === null,
     });
   } catch (error) {
     syncErrors.push(error);

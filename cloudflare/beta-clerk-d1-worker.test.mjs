@@ -1958,24 +1958,21 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
       return { run: async () => { throw new Error('retention should not run'); } };
     },
   };
+  let bucketReads = 0;
   const env = {
     ...createEnv(db),
-    TSTM_BUCKET: { get: async () => null, put: async () => {} },
+    TSTM_BUCKET: {
+      get: async () => {
+        bucketReads += 1;
+        return null;
+      },
+      put: async () => {},
+    },
   };
   delete env.STRIPE_SECRET_KEY;
-  const errors = [];
-  const originalError = console.error;
-  console.error = (...args) => { errors.push(args.join(' ')); };
-  try {
-    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env);
-  } finally {
-    console.error = originalError;
-  }
+  await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   assert.equal(dbTouched, false);
-  assert.ok(
-    errors.some((line) => line.includes('[tstm-status]') || line.includes('[tstm-worker]')),
-    'TSTM scheduled sync must be dispatched',
-  );
+  assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
 });
 
 test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {

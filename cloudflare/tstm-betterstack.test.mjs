@@ -55,11 +55,23 @@ test('listOpenMonitorIncidents paginates until an empty page when metadata is ab
         }],
       }), { status: 200 });
     }
-    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    throw new Error(`unexpected page ${pageParam}`);
   };
   const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
-  assert.equal(page, 3);
+  assert.equal(page, 2);
   assert.ok(incidents.some((row) => row.id === 'keep-me'));
+});
+
+test('listOpenMonitorIncidents returns empty when rows link to other monitors', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{
+      id: 'other-monitor',
+      attributes: { cause: '503' },
+      relationships: { monitor: { data: { id: 'mon-other' } } },
+    }],
+  }), { status: 200 });
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.deepEqual(incidents, []);
 });
 
 test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
