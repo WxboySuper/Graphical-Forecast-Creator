@@ -318,11 +318,11 @@
   .top-20 {
     top: calc(var(--spacing) * 20);
   }
-  .top-\[4\.25rem\] {
-    top: 4.25rem;
-  }
   .top-\[50\%\] {
     top: 50%;
+  }
+  .top-\[calc\(var\(--app-header-height\,64px\)\+0\.5rem\)\] {
+    top: calc(var(--app-header-height,64px) + 0.5rem);
   }
   .-right-12 {
     right: calc(var(--spacing) * -12);

@@ -33,7 +33,7 @@ export const WinterPage: FC = () => {
       const updated = new URLSearchParams(current);
       updated.set('winterLayout', next);
       return updated;
-    });
+    }, { replace: true });
   };
   return (
     <div className="winter-page" data-testid="winter-page" data-winter-layout={layout}>

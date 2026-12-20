@@ -111,7 +111,7 @@ const WinterLayoutFeedbackPrompt = ({ sending, error, onDismiss, onPreference }:
         <h2 id="winter-layout-feedback-title" className="text-sm font-semibold">Which Winter layout do you prefer?</h2>
         <p className="mt-1 text-xs text-muted-foreground">Your choice goes to the GFC team through the feedback service.</p>
       </div>
-      <button type="button" aria-label="Dismiss layout feedback" className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2" onClick={onDismiss}>×</button>
+      <button type="button" aria-label="Dismiss layout feedback" disabled={sending} className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 disabled:opacity-50" onClick={onDismiss}>×</button>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={sending} onClick={() => onPreference('sidebar')}>Prefer sidebar</Button>
@@ -126,7 +126,7 @@ export const WinterStage3Controls = ({ layout, onLayoutChange, user }: WinterSta
   const feedback = useWinterLayoutFeedback(user);
 
   return (
-    <div data-testid="winter-layout-controls" className={`fixed right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 ${layout === 'bottom' ? 'bottom-[55vh]' : 'top-[4.25rem]'}`}>
+    <div data-testid="winter-layout-controls" className={`fixed right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 ${layout === 'bottom' ? 'bottom-[55vh]' : 'top-[calc(var(--app-header-height,64px)+0.5rem)]'}`}>
       <WinterLayoutSwitch layout={layout} onLayoutChange={onLayoutChange} />
       {feedback.showPrompt ? (
         <WinterLayoutFeedbackPrompt sending={feedback.sending} error={feedback.error} onDismiss={feedback.dismiss} onPreference={(preferred) => { void feedback.sendPreference(preferred); }} />
