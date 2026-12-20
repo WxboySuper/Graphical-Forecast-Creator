@@ -9,7 +9,7 @@ const effectiveTtl = (ok, ttl) => {
   const fallback = ok ? 60 : 5;
   if (!Number.isFinite(ttl)) return fallback;
   if (ttl <= 0) return fallback;
-  return Math.floor(ttl);
+  return Math.min(300, Math.max(1, Math.floor(ttl)));
 };
 
 /**
@@ -24,8 +24,22 @@ export const healthJson = (ok, failing, ttl) => {
   const failures = Array.isArray(failing) ? failing : [];
   return Response.json(
     ok ? { ok: true } : { ok: false, failing: failures },
-    { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}` } },
+    { status: ok ? 200 : 503, headers: { 'Cache-Control': `public, max-age=${effectiveTtl(ok, ttl)}`, 'X-Content-Type-Options': 'nosniff' } },
   );
+};
+
+/** Builds a GET request on the canonical path for a public health endpoint. */
+export const healthGetRequest = (request, pathname) => {
+  const url = new URL(request.url);
+  url.pathname = pathname;
+  return new Request(url, { method: 'GET' });
+};
+
+/** Keeps GET responses intact and cancels the unused body when converting HEAD responses. */
+export const headResponse = (response, method) => {
+  if (method !== 'HEAD') return response;
+  response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers });
 };
 
 /**
@@ -170,21 +184,8 @@ const hasMarker = (html, marker) => {
   return html.toLowerCase().includes(marker.toLowerCase());
 };
 
-/**
- * Escapes regular expression metacharacters in literal text.
- *
- * @param {string} value The literal text to escape.
- * @returns {string} The text safe to interpolate into a regular expression pattern.
- */
-const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Builds the pattern matching the app root mount element id.
- *
- * @param {string} rootId The required mount element id.
- * @returns {RegExp} A case-insensitive pattern for `id="<rootId>"`.
- */
-const rootMountPattern = (rootId) => new RegExp(`(?<![\\w-])id\\s*=\\s*["']${escapeRegExp(rootId ?? 'root')}["']`, 'i');
+const START_TAG_PATTERN = /<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const ATTRIBUTE_PATTERN = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
 
 /**
  * Checks fetched HTML for the root mount element.
@@ -193,7 +194,13 @@ const rootMountPattern = (rootId) => new RegExp(`(?<![\\w-])id\\s*=\\s*["']${esc
  * @param {string} rootId The required mount element id.
  * @returns {boolean} True when the mount element is present.
  */
-const hasRootMount = (html, rootId) => rootMountPattern(rootId).test(html);
+const hasRootMount = (html, rootId) => {
+  const expected = rootId ?? 'root';
+  for (const match of html.matchAll(START_TAG_PATTERN)) {
+    if (attributeValue(match[0], 'id') === expected) return true;
+  }
+  return false;
+};
 
 /**
  * Finds missing product text and, for app shells, the root mount element.
@@ -215,31 +222,34 @@ const appHtmlFailures = (html, { marker, requireRoot, rootId }) => {
 };
 
 /**
- * Extracts the script source from one script tag match.
+ * Reads one HTML attribute value from a start tag, handling quoted and unquoted forms.
  *
- * @param {RegExpMatchArray} match A script tag match with quoted or unquoted source groups.
- * @returns {string} The script source text, or an empty string when no group matched.
+ * @param {string} tag The start tag text.
+ * @param {string} name The case-insensitive attribute name.
+ * @returns {string} The attribute value, or an empty string when the attribute is absent.
  */
-const scriptSourceOf = (match) => {
-  if (match[1]) return match[1];
-  if (match[2]) return match[2];
-  return match[3] ?? '';
+const attributeValue = (tag, name) => {
+  const expectedName = name.toLowerCase();
+  for (const match of tag.matchAll(ATTRIBUTE_PATTERN)) {
+    if (match[1].toLowerCase() === expectedName) return match[2] ?? match[3] ?? match[4] ?? '';
+  }
+  return '';
 };
 
 /**
- * Resolves one script tag to a same-origin bundle URL under the asset prefix.
+ * Resolves one bundle reference to a same-origin URL under the asset prefix.
  *
- * @param {RegExpMatchArray} match A script tag match from the fetched HTML.
- * @param {URL} rootUrl The same-origin root URL scripts resolve against.
+ * @param {string} source The script or module-preload reference from the fetched HTML.
+ * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL|null} The bundle URL, or null for malformed, external, or out-of-prefix sources.
  */
-const bundleUrlFor = (match, rootUrl, assetPrefix) => {
+const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   try {
-    const scriptUrl = new URL(scriptSourceOf(match), rootUrl);
-    if (scriptUrl.origin !== rootUrl.origin) return null;
-    if (!scriptUrl.pathname.startsWith(assetPrefix)) return null;
-    return scriptUrl;
+    const bundleUrl = new URL(source, rootUrl);
+    if (bundleUrl.origin !== rootUrl.origin) return null;
+    if (!bundleUrl.pathname.startsWith(assetPrefix)) return null;
+    return bundleUrl;
   } catch { return null; }
 };
 
@@ -262,24 +272,31 @@ const stripHtmlComments = (html) => {
   return markup;
 };
 
+const bundleSourceOf = (tag) => {
+  if (/^<script\b/i.test(tag)) return attributeValue(tag, 'src') || null;
+  if (!/^<link\b/i.test(tag)) return null;
+  const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
+  return rel.includes('modulepreload') ? attributeValue(tag, 'href') || null : null;
+};
+
 /**
- * Selects every same-origin script under the app asset directory.
+ * Selects bundles from HTML after comments have been stripped.
  *
- * @param {string} html The fetched root HTML.
- * @param {URL} rootUrl The same-origin root URL scripts resolve against.
+ * @param {string} html The visible app HTML.
+ * @param {URL} rootUrl The same-origin root URL references resolve against.
  * @param {string} assetPrefix Only bundle URLs under this pathname prefix are accepted.
  * @returns {URL[]} The distinct first-party bundle URLs referenced by the page.
  */
 const findAppBundles = (html, rootUrl, assetPrefix) => {
   const bundles = [];
   const seen = new Set();
-  const visibleHtml = stripHtmlComments(html);
-  for (const match of visibleHtml.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi)) {
-    const scriptUrl = bundleUrlFor(match, rootUrl, assetPrefix);
-    if (!scriptUrl) continue;
-    if (seen.has(scriptUrl.href)) continue;
-    seen.add(scriptUrl.href);
-    bundles.push(scriptUrl);
+  for (const match of html.matchAll(START_TAG_PATTERN)) {
+    const source = bundleSourceOf(match[0]);
+    if (source === null) continue;
+    const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
+    if (!bundleUrl || seen.has(bundleUrl.href)) continue;
+    seen.add(bundleUrl.href);
+    bundles.push(bundleUrl);
   }
   return bundles;
 };
@@ -342,7 +359,7 @@ const normalizeShellOptions = (options) => {
 };
 
 /**
- * Checks app or marketing HTML markers and confirms that every referenced first-party script loads.
+ * Checks app or marketing HTML markers and confirms that every referenced first-party script and module-preload bundle loads.
  *
  * @param {Request} request The incoming health request.
  * @param {object} env The Worker environment holding the assets binding.
@@ -354,16 +371,21 @@ const normalizeShellOptions = (options) => {
  * @returns {Promise<string[]>} The named failures, empty when the shell and bundles are healthy.
  */
 export async function inspectAppAssets(request, env, options) {
-  const assets = env?.ASSETS;
-  if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
-  const rootUrl = rootUrlFor(request);
-  if (!rootUrl) return ['app.invalid_request'];
-  const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
-  const html = await fetchHtml(assets, rootUrl);
-  if (html === null) return ['app.html_unavailable'];
-  const failing = appHtmlFailures(html, { marker, requireRoot, rootId });
-  const bundles = findAppBundles(html, rootUrl, assetPrefix);
-  if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
-  if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
-  return failing;
+  try {
+    const assets = env?.ASSETS;
+    if (typeof assets?.fetch !== 'function') return ['app.assets_binding'];
+    const rootUrl = rootUrlFor(request);
+    if (!rootUrl) return ['app.invalid_request'];
+    const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
+    const html = await fetchHtml(assets, rootUrl);
+    if (html === null) return ['app.html_unavailable'];
+    const visibleHtml = stripHtmlComments(html);
+    const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
+    if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
+    if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
+    return failing;
+  } catch {
+    return ['app.check_failed'];
+  }
 }

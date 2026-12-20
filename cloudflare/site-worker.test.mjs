@@ -62,6 +62,133 @@ test('production API health probes the origin without client credentials or a qu
     assert.equal(proxiedRequest.method, 'GET');
     assert.equal(proxiedRequest.headers.get('authorization'), null);
     assert.equal(proxiedRequest.headers.get('cookie'), null);
+    assert.ok(proxiedRequest.signal instanceof AbortSignal);
+    assert.equal(proxiedRequest.signal.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('production API health returns a named failure when the origin probe times out', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
+  const originalCaches = globalThis.caches;
+  const controller = new AbortController();
+  let signalForwarded;
+  const forwardedSignal = new Promise((resolve) => { signalForwarded = resolve; });
+  let timeoutMs;
+  delete globalThis.caches;
+  AbortSignal.timeout = (milliseconds) => {
+    timeoutMs = milliseconds;
+    return controller.signal;
+  };
+  globalThis.fetch = (request) => new Promise((resolve, reject) => {
+    request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
+    signalForwarded(request.signal);
+  });
+  try {
+    const pendingResponse = worker.fetch(apiRequest('/health'), {
+      API_ORIGIN: 'https://api.example.test',
+      ASSETS: noAssetsForApi,
+    });
+    let signalWaitTimer;
+    let originSignal;
+    try {
+      originSignal = await Promise.race([
+        forwardedSignal,
+        pendingResponse.then(() => { throw new Error('health response completed before the origin fetch'); }),
+        new Promise((_, reject) => {
+          signalWaitTimer = setTimeout(() => reject(new Error('origin fetch was not called within 1 second')), 1000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(signalWaitTimer);
+    }
+    controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
+    assert.equal(timeoutMs, 5000);
+    assert.equal(originSignal.aborted, true);
+    const response = await pendingResponse;
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { ok: false, failing: ['production.api'] });
+  } finally {
+    controller.abort(new DOMException('The operation timed out', 'TimeoutError'));
+    AbortSignal.timeout = originalTimeout;
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('production API health shares cache and origin probe across trailing-slash aliases', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const store = new Map();
+  let probes = 0;
+  globalThis.caches = {
+    default: {
+      match(key) { return Promise.resolve(store.get(key.url)?.clone() ?? null); },
+      put(key, response) { store.set(key.url, response); return Promise.resolve(); },
+    },
+  };
+  globalThis.fetch = (request) => { probes += 1; assert.equal(request.url, 'https://api.example.test/api/health'); return Promise.resolve(Response.json({ ok: true })); };
+  try {
+    const first = await worker.fetch(new Request('https://app.gfcweather.com/api/health/?noise=1'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'public, max-age=60');
+    const second = await worker.fetch(new Request('https://app.gfcweather.com/api/health?other=2'), { API_ORIGIN: 'https://api.example.test', ASSETS: noAssetsForApi });
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { ok: true });
+    assert.equal(probes, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  }
+});
+
+test('health paths reject unsupported methods without proxying or reading assets', async () => {
+  const originalFetch = globalThis.fetch;
+  let proxied = false;
+  globalThis.fetch = () => { proxied = true; return Promise.resolve(new Response('unexpected')); };
+  const noAssets = { fetch: () => assert.fail('health methods must not fall through to assets') };
+  try {
+    for (const path of ['/api/health', '/api/app-health']) {
+      for (const method of ['POST', 'PUT']) {
+        const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method }), {
+          API_ORIGIN: 'https://api.example.test',
+          ASSETS: noAssets,
+        });
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.equal(response.headers.get('allow'), 'GET, HEAD');
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+      }
+    }
+    assert.equal(proxied, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('HEAD health requests return GET status and headers without a body', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  delete globalThis.caches;
+  globalThis.fetch = () => Promise.resolve(Response.json({ ok: true }));
+  const assets = { fetch: (request) => new URL(request.url).pathname === '/'
+    ? new Response('<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>', { headers: { 'content-type': 'text/html' } })
+    : new Response('window.app=true', { headers: { 'content-type': 'application/javascript' } }) };
+  try {
+    for (const path of ['/api/health/', '/api/app-health/']) {
+      const response = await worker.fetch(new Request(`https://app.gfcweather.com${path}`, { method: 'HEAD' }), {
+        API_ORIGIN: 'https://api.example.test',
+        ASSETS: assets,
+      });
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=60', path);
+      assert.equal(await response.text(), '', path);
+    }
   } finally {
     globalThis.fetch = originalFetch;
     if (originalCaches === undefined) delete globalThis.caches;
