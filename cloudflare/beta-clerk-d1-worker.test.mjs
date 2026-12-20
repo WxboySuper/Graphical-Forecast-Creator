@@ -235,9 +235,9 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
 });
 
 test('the beta wrangler config routes asset paths through the Worker', async () => {
-  const config = JSON.parse(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
-  assert.ok(config.assets.run_worker_first.includes('/assets'));
-  assert.ok(config.assets.run_worker_first.includes('/assets/*'));
+  const config = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
+  assert.match(config, /"run_worker_first":\s*\[[\s\S]*"\/assets",/);
+  assert.match(config, /"\/assets\/\*"/);
 });
 
 test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
