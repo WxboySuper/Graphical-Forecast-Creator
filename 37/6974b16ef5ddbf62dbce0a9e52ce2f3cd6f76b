@@ -1,0 +1,43 @@
+src/components/Winter/WinterStage3Controls.test.tsx
+  s_c336634486abff::t_21e0218b9921d8 53,57-60
+src/components/Winter/WinterStage3Controls.tsx
+  s_c336634486abff::t_52203b6fb1abc4 30-31,93-94,99,129,133-134
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_e96c470d666108::t_d79cd5ea62cbce 42,45,61
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_e96c470d666108::t_c8bb8083fe30cd 337,341
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_e96c470d666108::t_f8d81f5213fa33 115-119
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_e96c470d666108::t_57cb96f5b332da 26-27,30,77
+src/pages/WinterPage.test.tsx
+  s_e96c470d666108::t_7d9be1511ac040 13
+src/pages/WinterPage.tsx
+  s_e96c470d666108::t_b6c8a972fa4350 12,40,42
+src/tailwind.generated.css
+  s_c336634486abff::t_1ab8b9b4e4300b 327-329,1366-1368
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "376974b16ef5ddbf62dbce0a9e52ce2f3cd6f76b",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e96c470d666108": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a294e7-0fbe-70d1-9670-bb6e5176ee70",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
