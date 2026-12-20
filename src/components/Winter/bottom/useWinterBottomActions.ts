@@ -43,12 +43,10 @@ const showLayer = (controller: Args['controller'], layerId: string): void => {
   }));
 };
 
-/** Area drawing, box, delete and category edits. */
-function useAreaActions({ controller, notify, map, setBottomTab }: Pick<Args, 'controller' | 'notify' | 'map'> & Pick<UiSetters, 'setBottomTab'>) {
-  const { doc, commitAreas, selectArea, setTool, selectedAreaId } = controller;
-  const activeLayer = getActiveLayer(doc);
-
-  const addArea = useCallback((polygon: Polygon, source: string): boolean => {
+/** Shared area insertion keeps both map tools on core history. */
+function useAddAreaAction(controller: Args['controller']) {
+  const { doc, commitAreas, selectArea } = controller;
+  return useCallback((polygon: Polygon, source: string): boolean => {
     const windowId = doc.activeWindowId;
     const layer = getActiveLayer(doc);
     if (!windowId || !layer) return false;
@@ -60,31 +58,27 @@ function useAreaActions({ controller, notify, map, setBottomTab }: Pick<Args, 'c
     trackEvent('winter_area_drawn', source);
     return true;
   }, [commitAreas, doc, selectArea]);
+}
 
-  const handleAreaDrawn = useCallback((polygon: Polygon) => {
-    if (!addArea(polygon, 'draw')) {
-      notify('Create a time window and layer first.', 'warning');
-    } else {
+function useDrawPolygonAction(controller: Args['controller'], notify: WinterNotify) {
+  const { doc, setTool } = controller;
+  const addArea = useAddAreaAction(controller);
+  return useCallback((polygon: Polygon) => {
+    if (!addArea(polygon, 'draw')) notify('Create a time window and layer first.', 'warning');
+    else {
       const layer = getActiveLayer(doc);
       const category = layer?.categories.find((item) => item.id === (layer.activeCategoryId ?? layer.categories[0]?.id));
       notify(layer && category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer?.name ?? 'the layer'}`, 'success');
     }
     setTool('select');
   }, [addArea, doc, notify, setTool]);
+}
 
-  const handleAreaModified = useCallback((id: string, polygon: Polygon) => {
-    commitAreas((areas) => areas.map((area) => (area.id === id ? { ...area, geometry: polygon } : area)));
-  }, [commitAreas]);
-
-  const handleDeleteSelectedArea = useCallback(() => {
-    if (!selectedAreaId) return;
-    if (commitAreas((areas) => areas.filter((area) => area.id !== selectedAreaId))) {
-      selectArea(null);
-      notify('Area removed. Undo is available.', 'info');
-    }
-  }, [commitAreas, notify, selectArea, selectedAreaId]);
-
-  const handleDrawTool = useCallback(() => {
+function useDrawToolAction(args: Pick<Args, 'controller' | 'notify'> & Pick<UiSetters, 'setBottomTab'>) {
+  const { controller, notify, setBottomTab } = args;
+  const { doc, setTool } = controller;
+  const activeLayer = getActiveLayer(doc);
+  return useCallback(() => {
     if (!doc.activeWindowId || !activeLayer) {
       notify('Create a time window and layer first.', 'warning');
       setBottomTab(!doc.activeWindowId ? 'windows' : 'layers');
@@ -93,23 +87,49 @@ function useAreaActions({ controller, notify, map, setBottomTab }: Pick<Args, 'c
     if (!activeLayer.visible) showLayer(controller, activeLayer.id);
     setTool('draw');
   }, [activeLayer, controller, doc.activeWindowId, notify, setBottomTab, setTool]);
+}
 
-  const handleAddBox = useCallback(() => {
+function useBoxAction(args: Pick<Args, 'controller' | 'notify' | 'map'>) {
+  const { controller, notify, map } = args;
+  const { doc } = controller;
+  const addArea = useAddAreaAction(controller);
+  return useCallback(() => {
     const layer = getActiveLayer(doc);
-    if (!doc.activeWindowId || !layer) return notify('Create a time window and layer first.', 'warning');
-    if (!map) return notify('Map is still loading. Try again in a moment.', 'warning');
+    if (!doc.activeWindowId || !layer) { notify('Create a time window and layer first.', 'warning'); return; }
+    if (!map) { notify('Map is still loading. Try again in a moment.', 'warning'); return; }
     const polygon = centerBoxPolygon(map);
-    if (!polygon) return undefined;
+    if (!polygon) return;
     if (!layer.visible) showLayer(controller, layer.id);
     addArea(polygon, 'box');
-    return notify('Area added at the center of the view', 'success');
+    notify('Area added at the center of the view', 'success');
   }, [addArea, controller, doc, map, notify]);
+}
 
+function useAreaManagementActions(controller: Args['controller'], notify: WinterNotify) {
+  const { commitAreas, selectArea, selectedAreaId } = controller;
+  const handleAreaModified = useCallback((id: string, polygon: Polygon) => {
+    commitAreas((areas) => areas.map((area) => (area.id === id ? { ...area, geometry: polygon } : area)));
+  }, [commitAreas]);
+  const handleDeleteSelectedArea = useCallback(() => {
+    if (!selectedAreaId) return;
+    if (commitAreas((areas) => areas.filter((area) => area.id !== selectedAreaId))) {
+      selectArea(null);
+      notify('Area removed. Undo is available.', 'info');
+    }
+  }, [commitAreas, notify, selectArea, selectedAreaId]);
   const handleUpdateAreaCategory = useCallback((areaId: string, categoryId: string | null) => {
     commitAreas((areas) => areas.map((area) => (area.id === areaId ? { ...area, categoryId } : area)), `${areaId}:category`);
   }, [commitAreas]);
+  return { handleAreaModified, handleDeleteSelectedArea, handleUpdateAreaCategory };
+}
 
-  return { handleAreaDrawn, handleAreaModified, handleDeleteSelectedArea, handleDrawTool, handleAddBox, handleUpdateAreaCategory };
+function useAreaActions(args: Pick<Args, 'controller' | 'notify' | 'map'> & Pick<UiSetters, 'setBottomTab'>) {
+  return {
+    handleAreaDrawn: useDrawPolygonAction(args.controller, args.notify),
+    handleDrawTool: useDrawToolAction(args),
+    handleAddBox: useBoxAction(args),
+    ...useAreaManagementActions(args.controller, args.notify),
+  };
 }
 
 /** Windows, timeline entries and discussion text. */

@@ -5,6 +5,7 @@
  * It passes the signed-in account scope so Winter drafts stay account-scoped.
  */
 import type { FC } from 'react';
+import { useSearchParams } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { WinterSidebarWorkspace } from '../components/Winter/sidebar/WinterSidebarWorkspace';
 import { WinterBottomWorkspace } from '../components/Winter/bottom/WinterBottomWorkspace';
@@ -18,7 +19,8 @@ export const getWinterLayout = (search: string): WinterLayout => (
 /** Renders the Winter sidebar layout inside the full-height page frame. */
 export const WinterPage: FC = () => {
   const { user, status } = useAuth();
-  const layout = getWinterLayout(window.location.search);
+  const [searchParams] = useSearchParams();
+  const layout = searchParams.get('winterLayout') === 'bottom' ? 'bottom' : 'sidebar';
   return (
     <div className="winter-page" data-testid="winter-page" data-winter-layout={layout}>
       {layout === 'bottom' ? (

@@ -23,7 +23,7 @@ export const BOTTOM_TABS: Array<{ id: BottomTab; label: string }> = [
   { id: 'areas', label: 'Areas' },
 ];
 
-type UpdateDoc = (updater: (doc: WinterForecastDoc) => WinterForecastDoc) => void;
+type UpdateDoc = (updater: (doc: WinterForecastDoc) => WinterForecastDoc) => WinterForecastDoc;
 
 const saveLabel = (status: string, lastSaved: Date | null): string => {
   if (status === 'saving') return 'Saving';
@@ -45,19 +45,20 @@ export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveSt
   <header className="winter-bottom__header">
     <div className="winter-bottom__brand"><span className="winter-bottom__mark" aria-hidden="true">❄</span><span>Winter</span></div>
     <nav className="winter-bottom__surfaces" aria-label="Winter surfaces" role="tablist">
-      {SURFACES.map((item) => (
-        <button key={item.id} type="button" role="tab" aria-selected={surface === item.id} onClick={() => onSurface(item.id)}>
+      {SURFACES.map((item, index) => (
+        <button key={item.id} id={`winter-surface-tab-${item.id}`} type="button" role="tab" aria-controls={`winter-surface-panel-${item.id}`} tabIndex={surface === item.id ? 0 : -1} aria-selected={surface === item.id}
+          onKeyDown={(event) => moveTabFocus(event, index, SURFACES.length, (next) => onSurface(SURFACES[next].id))} onClick={() => onSurface(item.id)}>
           {item.icon}<span>{item.label}</span>
         </button>
       ))}
     </nav>
-    <span className={`winter-bottom__save-state winter-autosave${saveStatus === 'saving' ? ' is-saving' : ''}`} role="status">
+    <span className={`winter-bottom__save-state winter-autosave${saveStatus === 'saving' ? ' is-saving' : ''}${saveStatus === 'error' ? ' is-error' : ''}`} role="status">
       <span className="winter-autosave__dot" aria-hidden="true" />
       {saveLabel(saveStatus, lastSaved)}
     </span>
     <div className="winter-bottom__actions">
-      <Button type="button" variant="outline" size="sm" onClick={onOpenSave}><Save aria-hidden="true" /> <span>Save / JSON</span></Button>
-      <Button type="button" variant="outline" size="sm" onClick={onOpenExport}><Download aria-hidden="true" /> <span>Export</span></Button>
+      <Button type="button" variant="outline" size="sm" aria-label="Save / JSON" onClick={onOpenSave}><Save aria-hidden="true" /> <span>Save / JSON</span></Button>
+      <Button type="button" variant="outline" size="sm" aria-label="Export" onClick={onOpenExport}><Download aria-hidden="true" /> <span>Export</span></Button>
     </div>
   </header>
 );
@@ -81,20 +82,22 @@ interface DrawProps {
   doc: WinterForecastDoc;
   tool: WinterTool;
   updateDoc: UpdateDoc;
-  onSelectLayer: (id: string) => void;
+  onSelectLayer: (id: string | null) => void;
 }
 
 const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer }) => {
   const activeLayer = getActiveLayer(doc);
-  const setCategory = (value: string): void => updateDoc((previous) => ({
-    ...previous,
-    layers: previous.layers.map((layer) => (layer.id === activeLayer?.id ? { ...layer, activeCategoryId: value || null } : layer)),
-  }));
+  const setCategory = (value: string): void => {
+    updateDoc((previous) => ({
+      ...previous,
+      layers: previous.layers.map((layer) => (layer.id === activeLayer?.id ? { ...layer, activeCategoryId: value || null } : layer)),
+    }));
+  };
   return (
     <div className="winter-bottom__draw-panel">
       <div><p className="winter-section__title">Drawing choices</p><p className="winter-section__hint">Choose the layer and category used for the next area.</p></div>
       <label className="winter-field"><span>Layer</span>
-        <select aria-label="Drawing layer" value={doc.activeLayerId ?? ''} onChange={(event) => onSelectLayer(event.target.value)}>
+        <select aria-label="Drawing layer" value={doc.activeLayerId ?? ''} onChange={(event) => onSelectLayer(event.target.value || null)}>
           <option value="">Choose a layer</option>
           {doc.layers.map((layer) => <option key={layer.id} value={layer.id}>{layer.name}</option>)}
         </select>
@@ -110,6 +113,7 @@ const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer })
 };
 
 export interface DockProps {
+  hidden?: boolean;
   doc: WinterForecastDoc;
   tab: BottomTab;
   onTab: (tab: BottomTab) => void;
@@ -122,7 +126,7 @@ export interface DockProps {
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
-  onSelectLayer: (id: string) => void;
+  onSelectLayer: (id: string | null) => void;
   onSelectArea: (id: string | null) => void;
   onSetTool: (tool: WinterTool) => void;
   onDeleteSelected: () => void;
@@ -141,15 +145,28 @@ const DockPanel: React.FC<DockProps> = (props) => {
 };
 
 export const BottomDock: React.FC<DockProps> = (props) => (
-  <section className="winter-bottom__dock" aria-label="Winter drawing and forecast controls">
+  <section className="winter-bottom__dock" aria-label="Winter drawing and forecast controls" hidden={props.hidden}>
     <div className="winter-bottom__tabs" role="tablist" aria-label="Map controls">
-      {BOTTOM_TABS.map((item) => (
-        <button key={item.id} role="tab" type="button" aria-selected={props.tab === item.id} onClick={() => props.onTab(item.id)}>{item.label}</button>
+      {BOTTOM_TABS.map((item, index) => (
+        <button key={item.id} id={`winter-control-tab-${item.id}`} role="tab" type="button" aria-controls={`winter-control-panel-${item.id}`} tabIndex={props.tab === item.id ? 0 : -1} aria-selected={props.tab === item.id}
+          onKeyDown={(event) => moveTabFocus(event, index, BOTTOM_TABS.length, (next) => props.onTab(BOTTOM_TABS[next].id))} onClick={() => props.onTab(item.id)}>{item.label}</button>
       ))}
     </div>
-    <div className="winter-bottom__panel" role="tabpanel" aria-label={`${BOTTOM_TABS.find((item) => item.id === props.tab)?.label} controls`}>
-      <DockPanel {...props} />
-    </div>
+    {BOTTOM_TABS.map((item) => <div key={item.id} id={`winter-control-panel-${item.id}`} className="winter-bottom__panel" role="tabpanel" aria-labelledby={`winter-control-tab-${item.id}`} hidden={props.tab !== item.id}>
+      <DockPanel {...props} tab={item.id} />
+    </div>)}
   </section>
 );
+
+function moveTabFocus(event: React.KeyboardEvent<HTMLButtonElement>, index: number, count: number, select: (next: number) => void): void {
+  let next = index;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % count;
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + count) % count;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = count - 1;
+  else return;
+  event.preventDefault();
+  select(next);
+  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+}
 

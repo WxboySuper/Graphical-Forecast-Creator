@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
@@ -42,7 +44,7 @@ describe('WinterBottomWorkspace', () => {
   it('renders the workspace and switches map controls and surfaces', async () => {
     render(<WinterBottomWorkspace />);
 
-    expect(await screen.findByRole('region', { name: 'Winter forecast map' })).toBeInTheDocument();
+    expect(await screen.findByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
     expect(screen.getByRole('region', { name: 'Time windows' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
@@ -54,7 +56,7 @@ describe('WinterBottomWorkspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
     expect(screen.getByRole('region', { name: 'Storm timeline' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Map' }));
-    expect(screen.getByRole('region', { name: 'Winter forecast map' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
   });
 
   it('hands completed map drawings into the shared forecast history hook', async () => {
@@ -66,5 +68,48 @@ describe('WinterBottomWorkspace', () => {
     expect(updateAreas?.(mockController.doc.areas)).toEqual(expect.arrayContaining([
       expect.objectContaining({ windowId: mockController.doc.activeWindowId, geometry: drawnPolygon }),
     ]));
+  });
+
+  it('keeps the map and unfinished window form mounted while tabs change', async () => {
+    render(<WinterBottomWorkspace />);
+    const windowsTab = screen.getByRole('tab', { name: 'Windows' });
+    fireEvent.click(windowsTab);
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Late snow band' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    fireEvent.click(windowsTab);
+    expect(screen.getByLabelText('Name')).toHaveValue('Late snow band');
+    expect(screen.getByRole('button', { name: 'Finish map drawing', hidden: true })).toBeInTheDocument();
+  });
+
+  it('provides named compact actions and linked, keyboard-operable tabs', () => {
+    render(<WinterBottomWorkspace />);
+    expect(screen.getByRole('button', { name: 'Save / JSON' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    const mapTab = screen.getByRole('tab', { name: 'Map' });
+    expect(mapTab).toHaveAttribute('aria-controls', 'winter-surface-panel-map');
+    fireEvent.keyDown(mapTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Discussion' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Discussion' }), { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Timeline' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('passes null when the drawing layer placeholder is selected', () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.change(screen.getByLabelText('Drawing layer'), { target: { value: '' } });
+    expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
+  });
+
+  it('marks failed local saves with the error status class', () => {
+    jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, saveStatus: 'error' } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    expect(screen.getByRole('status')).toHaveClass('is-error');
+  });
+
+  it('reduces map and dock minimums in short landscape viewports', () => {
+    const styles = readFileSync(join(__dirname, 'WinterBottomWorkspace.css'), 'utf8').replace(/\r\n/g, '\n');
+    expect(styles).toContain('@media (max-height: 480px)');
+    expect(styles).toContain('.winter-bottom__map {\n    min-height: 72px;');
+    expect(styles).toContain('.winter-bottom__dock {\n    min-height: 108px;');
   });
 });

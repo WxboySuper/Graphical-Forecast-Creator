@@ -2,7 +2,8 @@
  * Winter page tests. The layout workspace is stubbed because the page itself
  * only owns the full-height route frame and picks the sidebar layout.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { getWinterLayout, WinterPage } from './WinterPage';
 
 jest.mock('../components/Winter/sidebar/WinterSidebarWorkspace', () => ({
@@ -13,11 +14,16 @@ jest.mock('../components/Winter/bottom/WinterBottomWorkspace', () => ({
 }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: null, status: 'signed_out' }) }));
 
+const NavigateToDefault = () => {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate('/forecast/winter')}>Default Winter URL</button>;
+};
+
 describe('WinterPage', () => {
   afterEach(() => window.history.replaceState({}, '', '/forecast/winter'));
 
   it('renders the sidebar layout inside the full-height page frame', () => {
-    render(<WinterPage />);
+    render(<MemoryRouter><WinterPage /></MemoryRouter>);
 
     const page = screen.getByTestId('winter-page');
     expect(page).toHaveAttribute('data-winter-layout', 'sidebar');
@@ -25,8 +31,7 @@ describe('WinterPage', () => {
   });
 
   it('selects the bottom layout from the beta testing query parameter', () => {
-    window.history.replaceState({}, '', '/forecast/winter?winterLayout=bottom');
-    render(<WinterPage />);
+    render(<MemoryRouter initialEntries={['/forecast/winter?winterLayout=bottom']}><WinterPage /></MemoryRouter>);
 
     expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'bottom');
     expect(screen.getByText('Winter bottom workspace mock')).toBeInTheDocument();
@@ -35,5 +40,12 @@ describe('WinterPage', () => {
   it('uses the sidebar layout for missing or unknown layout values', () => {
     expect(getWinterLayout('')).toBe('sidebar');
     expect(getWinterLayout('?winterLayout=unknown')).toBe('sidebar');
+  });
+
+  it('reacts when router navigation removes the layout query parameter', async () => {
+    render(<MemoryRouter initialEntries={['/forecast/winter?winterLayout=bottom']}><NavigateToDefault /><WinterPage /></MemoryRouter>);
+    expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'bottom');
+    fireEvent.click(screen.getByRole('button', { name: 'Default Winter URL' }));
+    await waitFor(() => expect(screen.getByTestId('winter-page')).toHaveAttribute('data-winter-layout', 'sidebar'));
   });
 });

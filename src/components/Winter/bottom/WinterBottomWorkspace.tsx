@@ -63,11 +63,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
         onOpenSave={() => setSaveDialogOpen(true)} onOpenExport={() => setExportDialogOpen(true)} />
 
       <main className="winter-bottom__main">
-        {surface === 'map' ? (
-          <>
-            <section className="winter-bottom__map" aria-label="Winter forecast map">
-              {!compareOpen ? (
-                <>
+        <section id="winter-surface-panel-map" role="tabpanel" aria-labelledby="winter-surface-tab-map" className="winter-bottom__map" aria-label="Winter forecast map" hidden={surface !== 'map'}>
+              <div hidden={compareOpen}>
                   <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
                     <WinterMap doc={doc} activeWindowId={doc.activeWindowId} selectedAreaId={selectedAreaId} tool={tool}
                       onSelectArea={selectArea} onAreaDrawn={actions.handleAreaDrawn} onAreaModified={actions.handleAreaModified} onMapReady={setMap} />
@@ -76,25 +73,22 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
                     onSelectTool={() => setTool('select')} onDrawTool={actions.handleDrawTool} onAddBox={actions.handleAddBox}
                     onUndo={undo} onRedo={redo} onDelete={actions.handleDeleteSelectedArea} />
                   <WinterLegend doc={doc} />
-                </>
-              ) : (
-                <WinterCompare doc={doc} onOpenWindow={actions.handleSelectWindow} onExit={() => setCompareOpen(false)} />
-              )}
+              </div>
+              {compareOpen ? <WinterCompare doc={doc} onOpenWindow={actions.handleSelectWindow} onExit={() => setCompareOpen(false)} /> : null}
               <div className="winter-unofficial"><UnofficialBadge /></div>
               {empty && !compareOpen ? <EmptyOverlay onStart={startForecast} onSample={actions.handleLoadSample} /> : null}
-            </section>
-            <BottomDock doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
+        </section>
+          <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
               compareOpen={compareOpen} windowFormRequestKey={windowFormRequestKey} selectedAreaId={selectedAreaId}
               onToggleCompare={() => setCompareOpen((open) => !open)} onSelectWindow={actions.handleSelectWindow}
               onAddWindow={actions.handleAddWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
               onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory} />
-          </>
-        ) : (
-          <section className="winter-bottom__surface-panel" aria-label={surface === 'discussion' ? 'Winter discussion' : 'Winter timeline'}>
-            {surface === 'discussion' ? <DiscussionPanel discussion={doc.discussion} resetKey={controller.discussionResetKey} onChange={actions.handleDiscussionChange} /> : null}
-            {surface === 'timeline' ? <TimelinePanel doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onSelectWindow={openWindowFromTimeline} /> : null}
-          </section>
-        )}
+        <section id="winter-surface-panel-discussion" role="tabpanel" aria-labelledby="winter-surface-tab-discussion" className="winter-bottom__surface-panel" aria-label="Winter discussion" hidden={surface !== 'discussion'}>
+          <DiscussionPanel discussion={doc.discussion} resetKey={controller.discussionResetKey} onChange={actions.handleDiscussionChange} />
+        </section>
+        <section id="winter-surface-panel-timeline" role="tabpanel" aria-labelledby="winter-surface-tab-timeline" className="winter-bottom__surface-panel" aria-label="Winter timeline" hidden={surface !== 'timeline'}>
+          <TimelinePanel doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onSelectWindow={openWindowFromTimeline} />
+        </section>
       </main>
 
       <WinterSaveDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen} doc={doc} updateDoc={updateDoc} saveStatus={controller.saveStatus}

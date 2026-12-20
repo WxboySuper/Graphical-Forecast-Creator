@@ -345,3 +345,24 @@
     padding: 0;
   }
 }
+
+@media (max-height: 480px) {
+  .winter-bottom__header {
+    min-height: 42px;
+    padding-block: 3px;
+  }
+
+  .winter-bottom__map {
+    min-height: 72px;
+  }
+
+  .winter-bottom__dock {
+    min-height: 108px;
+    max-height: 50vh;
+    flex-basis: 120px;
+  }
+
+  .winter-bottom__tabs {
+    min-height: 34px;
+  }
+}
