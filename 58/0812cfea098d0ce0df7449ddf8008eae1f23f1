@@ -1,0 +1,24 @@
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_66b7bbbd8af9b5::t_a06f056b1f7cde 439-443,627-631,633,637-638
+  s_66b7bbbd8af9b5::t_433bb2df736dbc 834-835,845
+  s_66b7bbbd8af9b5::t_2245def89c6481 905,911-913
+  s_66b7bbbd8af9b5::t_881ff817dd6a20 796
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_66b7bbbd8af9b5::t_0c65dcf37243d7 202-203,450-456,459-464
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "580812cfea098d0ce0df7449ddf8008eae1f23f1",
+  "prompts": {},
+  "sessions": {
+    "s_66b7bbbd8af9b5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6a997d17ffejg61xK7w4QCd4B",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
