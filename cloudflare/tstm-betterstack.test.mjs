@@ -91,11 +91,34 @@ test('listOpenMonitorIncidents paginates until an empty page when metadata is ab
         }],
       }), { status: 200 });
     }
+    if (pageParam === '3') {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     throw new Error(`unexpected page ${pageParam}`);
   };
   const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
-  assert.equal(page, 2);
+  assert.equal(page, 3);
   assert.ok(incidents.some((row) => row.id === 'keep-me'));
+});
+
+test('listOpenMonitorIncidents continues past a short page when metadata is absent', async () => {
+  let page = 0;
+  const row = (id) => ({
+    id,
+    attributes: { cause: '503' },
+    relationships: { monitor: { data: { id: 'mon-7' } } },
+  });
+  const fetchImpl = async (url) => {
+    page += 1;
+    const pageParam = new URL(url).searchParams.get('page');
+    if (pageParam === '1') return new Response(JSON.stringify({ data: [row('first')] }), { status: 200 });
+    if (pageParam === '2') return new Response(JSON.stringify({ data: [row('second')] }), { status: 200 });
+    if (pageParam === '3') return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    throw new Error(`unexpected page ${pageParam}`);
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(page, 3);
+  assert.deepEqual(incidents.map((incident) => incident.id), ['first', 'second']);
 });
 
 test('listOpenMonitorIncidents returns empty when rows link to other monitors', async () => {
