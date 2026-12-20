@@ -21,6 +21,7 @@ const SECURITY_HEADERS = [
  * @param {string} pathname The request pathname.
  * @returns {Promise<Response>} The asset response, or a no-store 404 with the asset security headers.
  */
+// Known limits, tracked in #2182 (error responses and the immutable cache header) and #2181 (beta binding failures).
 export const guardAssetResponse = async (assetResponse, pathname) => {
   if (!assetResponse.ok || !isAssetPath(pathname)) return assetResponse;
   const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
