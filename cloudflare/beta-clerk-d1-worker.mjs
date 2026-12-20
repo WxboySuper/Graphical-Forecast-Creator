@@ -1583,6 +1583,7 @@ export default {
     }
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
       await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
+      return;
     }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {

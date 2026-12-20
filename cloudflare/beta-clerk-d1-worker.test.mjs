@@ -2079,7 +2079,7 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
   }
 });
 
-test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
+test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
   let retentionRuns = 0;
   let bucketReads = 0;
   const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
@@ -2096,7 +2096,7 @@ test('unknown scheduled cron is reported to Sentry and still runs retention clea
   } finally {
     recorder.restore();
   }
-  assert.equal(retentionRuns, 2);
+  assert.equal(retentionRuns, 0);
   assert.equal(bucketReads, 0);
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
