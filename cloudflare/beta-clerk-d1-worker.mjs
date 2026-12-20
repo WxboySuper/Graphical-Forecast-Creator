@@ -5,6 +5,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { guardAssetResponse } from './asset-guard.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
@@ -819,6 +820,9 @@ function buildStripeEntitlement({ ownerId, prior, subscription, object, event })
     premiumActive: betaOverrideActive || active, effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
     cancelAtPeriodEnd: hasCancelAtPeriodEnd(subscription), currentPeriodEnd: stripePeriodEnd(subscription),
     planInterval: stripePlanInterval(subscription, prior.planInterval),
+    // The webhook already carries authoritative Stripe state, so a migrated
+    // pending marker must not trigger a redundant lookup on the next sign-in.
+    pendingStripeSync: false, stripeSyncAttemptAt: undefined,
     lastStripeEventId: event.id, lastStripeEventType: event.type, lastStripeEventCreated: Number(event.created) || 0,
     updatedAt: new Date().toISOString(),
   };
@@ -1542,7 +1546,9 @@ async function handleBetaApiRequest(request, env, url, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
+    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
+      return guardAssetResponse(await env.ASSETS.fetch(request), url.pathname);
+    }
     return handleBetaApiRequest(request, env, url, ctx);
   },
   async scheduled(_controller, env, ctx) {

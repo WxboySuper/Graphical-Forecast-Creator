@@ -233,6 +233,30 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
   assert.doesNotMatch(config, /"pattern": "app\.gfcweather\.com"/);
 });
 
+test('the beta wrangler config routes asset paths through the Worker', async () => {
+  const config = JSON.parse(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  assert.ok(config.assets.run_worker_first.includes('/assets'));
+  assert.ok(config.assets.run_worker_first.includes('/assets/*'));
+});
+
+test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
+  const missing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+
+  const failed = new Response('<!doctype html><html><body>forbidden</body></html>', {
+    status: 403,
+    headers: { 'content-type': 'text/html' },
+  });
+  const passthrough = await worker.fetch(new Request('https://beta.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.resolve(failed) },
+  });
+  assert.equal(passthrough, failed);
+  assert.equal(passthrough.status, 403);
+});
+
 test('authentication rejects signed sessions when no authorized party is configured', async () => {
   const env = createEnv();
   env.CLERK_AUTHORIZED_PARTIES = '';
@@ -1238,6 +1262,54 @@ test('Stripe webhook applies an unknown-customer event after the customer is pro
   assert.equal(retry.status, 200, await retry.clone().text());
   assert.equal(db.stripeEvents.get('evt_unknown_customer').status, 'completed');
   assert.equal(JSON.parse(db.entitlements.get('user_late')).billingStatus, 'active');
+});
+
+test('a webhook-applied entitlement stops the next sign-in from re-verifying Stripe', async () => {
+  const db = new D1Mock();
+  const snapshot = {
+    uid: 'firebase_old_uid', email: 'test@example.com', userProfile: { email: 'test@example.com' },
+    userSettings: {},
+    userEntitlement: {
+      uid: 'firebase_old_uid', premiumActive: true, billingStatus: 'active',
+      stripeCustomerId: 'cus_beta_test', stripeSubscriptionId: 'sub_beta_test',
+    },
+    cloudCycles: [], workflowAwareness: [], customProducts: [],
+  };
+  await withClerkFetch(async () => {
+    const signIn = await call('/api/me/bootstrap', { ...createEnv(db, snapshot), STRIPE_SECRET_KEY: undefined });
+    assert.equal(signIn.status, 200, await signIn.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).pendingStripeSync, true);
+  });
+
+  const webhookResponse = await sendSignedStripeEvent(createEnv(db, snapshot), {
+    id: 'evt_beta_subscription_deleted', type: 'customer.subscription.deleted', created: 1_800_000_100,
+    data: { object: {
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'canceled', current_period_end: 1_800_000_000,
+      metadata: { clerkId: 'user_beta_test' },
+    } },
+  });
+  assert.equal(webhookResponse.status, 200, await webhookResponse.clone().text());
+  assert.equal((await webhookResponse.json()).received, true);
+  const applied = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(applied.pendingStripeSync, false);
+  assert.equal(applied.billingStatus, 'canceled');
+
+  let stripeLookups = 0;
+  await withClerkFetch(async () => {
+    const nextSignIn = await call('/api/me/bootstrap', createEnv(db, snapshot));
+    assert.equal(nextSignIn.status, 200, await nextSignIn.clone().text());
+  }, async () => {
+    stripeLookups += 1;
+    return Response.json({
+      id: 'sub_beta_test', customer: 'cus_beta_test', status: 'active', current_period_end: 1_800_000_000,
+    });
+  });
+  const entitlement = JSON.parse(db.entitlements.get('user_beta_test'));
+  assert.equal(stripeLookups, 0);
+  assert.equal(entitlement.pendingStripeSync, false);
+  assert.equal(entitlement.billingStatus, 'canceled');
+  assert.equal(entitlement.premiumActive, false);
+  assert.equal(entitlement.lastStripeEventId, 'evt_beta_subscription_deleted');
 });
 
 test('Stripe webhook retries when Clerk rejects a temporary or misconfigured lookup', async () => {

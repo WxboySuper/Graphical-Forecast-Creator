@@ -123,9 +123,8 @@
 .winter-bottom__dock {
   z-index: 2;
   display: flex;
-  min-height: 174px;
   max-height: min(34vh, 300px);
-  flex: 0 0 224px;
+  flex: 0 0 auto;
   flex-direction: column;
   border-top: 1px solid var(--border-color);
   background: var(--bg-primary);
@@ -154,7 +153,7 @@
 .winter-bottom__panel {
   min-height: 0;
   flex: 1 1 auto;
-  padding: 12px 16px 14px;
+  padding: 10px 16px 12px;
   overflow: auto;
 }
 
@@ -257,9 +256,7 @@
   }
 
   .winter-bottom__dock {
-    min-height: 210px;
     max-height: 38vh;
-    flex-basis: 238px;
   }
 
   .winter-bottom__tabs {
@@ -358,9 +355,7 @@
   }
 
   .winter-bottom__dock {
-    min-height: 108px;
     max-height: 50vh;
-    flex-basis: 120px;
   }
 
   .winter-bottom__tabs {
