@@ -28,7 +28,8 @@ const parseJson = async (response) => {
  * @param {RequestInit} [init]
  */
 export const betterStackFetch = (fetchImpl, url, init = {}) => {
-  const signal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
+  const timeoutSignal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
   return fetchImpl(url, { ...init, signal });
 };
 
@@ -203,11 +204,11 @@ const incidentListHasNextPage = (body, rows) => {
   if (pagination && typeof pagination === 'object') {
     if ('next_page' in pagination) {
       const nextPage = pagination.next_page;
-      return { hasNext: nextPage !== null && nextPage !== undefined && nextPage !== false, explicit: true };
+      return { hasNext: nextPage !== null && nextPage !== undefined && nextPage !== false && nextPage !== '', explicit: true };
     }
     if ('next' in pagination) {
       const next = pagination.next;
-      return { hasNext: next !== null && next !== undefined && next !== false, explicit: true };
+      return { hasNext: next !== null && next !== undefined && next !== false && next !== '', explicit: true };
     }
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
@@ -260,9 +261,10 @@ export const listOpenMonitorIncidents = async ({
         pageHasNewRows = true;
       }
       const relationshipId = row.relationships?.monitor?.data?.id;
+      if (!relationshipId && ignoredIds.has(rowId)) continue;
       if (monitorFilter) {
         if (!relationshipId) {
-          if (!ignoredIds.has(rowId)) console.warn('[tstm-status] skipping unlinked incident row', rowId);
+          console.warn('[tstm-status] skipping unlinked incident row', rowId);
           continue;
         }
         if (String(relationshipId) !== monitorFilter) continue;

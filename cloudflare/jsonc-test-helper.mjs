@@ -18,6 +18,7 @@ const stripJsonc = (source) => {
     if (inBlockComment) {
       if (char === '*' && next === '/') {
         inBlockComment = false;
+        withoutComments += ' ';
         index += 1;
       }
       continue;
