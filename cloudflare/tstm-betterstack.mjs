@@ -71,6 +71,12 @@ const resourceRef = (resourceId, status) => ({
   status,
 });
 
+/** Keeps a bounded, readable snippet of an unexpected API response for diagnosis. */
+const bodySnippet = (body) => {
+  const text = JSON.stringify(body ?? null);
+  return text.length > 300 ? `${text.slice(0, 300)}...` : text;
+};
+
 /**
  * @param {object} options
  * @param {string} options.token
@@ -101,7 +107,7 @@ export const createStatusReport = async ({
   const body = await parseJson(response);
   if (!response.ok) throw apiError('Better Stack status report create failed', response.status, body);
   const id = String(body?.data?.id ?? body?.id ?? '').trim();
-  if (!id) throw new Error('Better Stack status report create returned no id');
+  if (!id) throw new Error(`Better Stack status report create returned no id: ${bodySnippet(body)}`);
   return id;
 };
 
@@ -155,7 +161,7 @@ export const createInternalIncident = async ({
   const body = await parseJson(response);
   if (!response.ok) throw apiError('Better Stack internal incident create failed', response.status, body);
   const id = String(body?.data?.id ?? '').trim();
-  if (!id) throw new Error('Better Stack internal incident create returned no id');
+  if (!id) throw new Error(`Better Stack internal incident create returned no id: ${bodySnippet(body)}`);
   return id;
 };
 
@@ -197,12 +203,14 @@ const incidentListHasNextPage = (body, rows) => {
  * @param {object} options
  * @param {string} options.token
  * @param {string} [options.monitorId]
+ * @param {Array<string>} [options.ignoreIncidentIds] Known internal incident ids without a monitor link.
  * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
  */
 export const listOpenMonitorIncidents = async ({
-  token, monitorId,
+  token, monitorId, ignoreIncidentIds = [],
 }, fetchImpl = fetch) => {
   const monitorFilter = monitorId ? String(monitorId) : '';
+  const ignoredIds = new Set(ignoreIncidentIds.map(String));
   const incidents = [];
   const seenIds = new Set();
   const seenRowIds = new Set();
@@ -221,6 +229,7 @@ export const listOpenMonitorIncidents = async ({
     const rows = body.data;
     if (rows.length === 0) break;
     let pageHasMonitorLinkage = false;
+    let pageHasUnexpectedUnlinkedRow = false;
     let pageHasNewRows = false;
     for (const row of rows) {
       const id = row?.id;
@@ -235,7 +244,10 @@ export const listOpenMonitorIncidents = async ({
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
         if (relationshipId) pageHasMonitorLinkage = true;
-        if (!relationshipId) continue;
+        if (!relationshipId) {
+          if (!ignoredIds.has(rowId)) pageHasUnexpectedUnlinkedRow = true;
+          continue;
+        }
         if (String(relationshipId) !== monitorFilter) continue;
       }
       const incidentId = rowId;
@@ -247,7 +259,7 @@ export const listOpenMonitorIncidents = async ({
         monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (monitorFilter && !pageHasMonitorLinkage) {
+    if (monitorFilter && !pageHasMonitorLinkage && pageHasUnexpectedUnlinkedRow) {
       throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const hasNext = incidentListHasNextPage(body, rows);
@@ -268,6 +280,8 @@ export const LATE_RECOVERY_MESSAGE = 'Auto-TSTM guidance is fresh again for all 
 export const LATE_SUPERSEDED_BY_OUTAGE_MESSAGE = 'Auto-TSTM availability is degraded; this late-data notice is closed without a recovery announcement.';
 export const LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE = 'Auto-TSTM availability is also degraded; this late-data notice is superseded by the outage report.';
 export const LATE_SUPERSEDED_BY_MONITOR_MESSAGE = 'Auto-TSTM monitor downtime is active; this late-data notice is closed while the outage is investigated.';
+export const LATE_ROLLBACK_MESSAGE = 'This late-data notice was withdrawn because status tracking could not be saved. The next sync will re-evaluate Auto-TSTM guidance.';
+export const MONITOR_OUTAGE_ROLLBACK_MESSAGE = 'This downtime notice was withdrawn because status tracking could not be saved. The next sync will re-evaluate Auto-TSTM monitor health.';
 
 export const MONITOR_DOWN_TITLE = 'Auto-TSTM health check failing';
 export const MONITOR_DOWN_MESSAGE = 'Monitoring detected that Auto-TSTM stopped responding on beta. The issue is being investigated and updates will follow.';

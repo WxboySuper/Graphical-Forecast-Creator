@@ -97,6 +97,11 @@ function scrubSentryText(value) {
     .slice(0, 512);
 }
 
+/** Scrubs secrets and identifiers from text before it is logged or reported. */
+export function scrubBetaWorkerText(value) {
+  return scrubSentryText(value);
+}
+
 /** Returns a safe exception type name, falling back to Error. */
 function sentryExceptionType(error) {
   const name = error?.name;

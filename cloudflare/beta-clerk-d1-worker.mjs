@@ -4,7 +4,7 @@ import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parse
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
@@ -1563,7 +1563,7 @@ export default {
       }
       try { await tstmWorker.scheduled(controller, env, ctx); }
       catch (error) {
-        console.error('[beta-worker] TSTM status sync failed', error);
+        console.error('[beta-worker] TSTM status sync failed', scrubBetaWorkerText(error instanceof Error ? error.message : error));
         await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');
       }
       return;

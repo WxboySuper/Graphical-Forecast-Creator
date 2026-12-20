@@ -12,12 +12,14 @@ import {
   LATE_DEGRADED_MESSAGE,
   LATE_DEGRADED_TITLE,
   LATE_RECOVERY_MESSAGE,
+  LATE_ROLLBACK_MESSAGE,
   LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
   LATE_SUPERSEDED_BY_OUTAGE_MESSAGE,
   LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE,
   listOpenMonitorIncidents,
   MONITOR_DOWN_MESSAGE,
   MONITOR_DOWN_TITLE,
+  MONITOR_OUTAGE_ROLLBACK_MESSAGE,
   MONITOR_RECOVERY_MESSAGE,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
@@ -244,7 +246,7 @@ export const runLateDataSync = async ({
               statusPageId: api.statusPageId,
               resourceId: api.resourceId,
               reportId,
-              message: LATE_RECOVERY_MESSAGE,
+              message: LATE_ROLLBACK_MESSAGE,
               resourceStatus: 'resolved',
             }, api.fetchImpl);
           } catch (rollbackError) {
@@ -360,7 +362,7 @@ export const runMonitorOutageSync = async ({
               statusPageId: api.statusPageId,
               resourceId: api.resourceId,
               reportId,
-              message: MONITOR_RECOVERY_MESSAGE,
+              message: MONITOR_OUTAGE_ROLLBACK_MESSAGE,
               resourceStatus: 'resolved',
             }, api.fetchImpl);
           } catch (resolveError) {
@@ -434,20 +436,22 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
   let state = loaded.state;
   const api = { ...config, fetchImpl };
   const persist = async () => { await persistOpsStateWithRetry(bucket, state); };
+  const syncErrors = [];
 
   let openMonitorIncidents = null;
   try {
     openMonitorIncidents = await listOpenMonitorIncidents({
       token: api.token,
       monitorId: api.monitorId,
+      ignoreIncidentIds: state.lateInternalIncidentId ? [state.lateInternalIncidentId] : [],
     }, fetchImpl);
   } catch (error) {
     console.error('[tstm-status] failed to list open monitor incidents', error);
+    syncErrors.push(error);
     openMonitorIncidents = null;
   }
 
   const activeMonitor = openMonitorIncidents?.[0] ?? null;
-  const syncErrors = [];
 
   try {
     await runMonitorOutageSync({
