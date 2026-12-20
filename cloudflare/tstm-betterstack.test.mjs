@@ -276,6 +276,53 @@ test('listOpenMonitorIncidents stops when next_page is explicitly null', async (
   assert.equal(incidents.length, 50);
 });
 
+test('listOpenMonitorIncidents skips ignored unlinked incidents without a monitor filter', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [
+      { id: 'inc-late', attributes: { cause: 'late guidance' } },
+      {
+        id: 'live',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      },
+    ],
+    pagination: { page: 1, total_pages: 1 },
+  }), { status: 200 });
+  const incidents = await listOpenMonitorIncidents({
+    token: 't', ignoreIncidentIds: ['inc-late'],
+  }, fetchImpl);
+  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
+});
+
+test('listOpenMonitorIncidents treats an empty next_page as the last page', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({
+      data: [{
+        id: 'last',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      }],
+      pagination: { next_page: '' },
+    }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(calls, 1);
+  assert.deepEqual(incidents.map((incident) => incident.id), ['last']);
+});
+
+test('Better Stack fetch preserves an already aborted caller signal', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let captured;
+  await betterStackFetch(async (_url, init) => {
+    captured = init;
+    return new Response('{}');
+  }, 'https://example.invalid', { signal: controller.signal });
+  assert.equal(captured.signal.aborted, true);
+});
+
 test('listOpenMonitorIncidents trusts explicit pagination metadata across duplicate pages', async () => {
   let calls = 0;
   const row = (id) => ({
