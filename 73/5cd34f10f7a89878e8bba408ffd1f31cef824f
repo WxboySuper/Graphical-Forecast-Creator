@@ -1,0 +1,19 @@
+docs/agents/release-ops.md
+  s_5053859f286285::t_f33d2620570704 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "735cd34f10f7a89878e8bba408ffd1f31cef824f",
+  "prompts": {},
+  "sessions": {
+    "s_5053859f286285": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b199840fferaEBjSnQAGt0Ig",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
