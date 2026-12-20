@@ -461,14 +461,30 @@ describe('instrument', () => {
     }));
   });
 
-  it('drops the cleared-site-data rejection when its only frames are library code (GFC-WEB-1P)', () => {
+  const bundledFrames = [
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+  ];
+
+  it('drops the cleared-site-data rejection with bundled frames when Firebase logged the IndexedDB failure (GFC-WEB-1P)', () => {
     expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
       type: 'UnknownError',
-      frameFilenames: [
-        '../../node_modules/.pnpm/@sentry+browser@11.12.0/node_modules/@sentry/browser/build/npm/esm/prod/helpers.js',
-        '../../node_modules/.pnpm/idb@7.1.1/node_modules/idb/build/wrap-idb-value.js',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [
+        { category: 'redux.action' },
+        {
+          category: 'console',
+          message: '[2026-12-19T20:49:49.080Z]  @firebase/app: Firebase: Error thrown when opening IndexedDB. Original error: The operation failed for reasons unrelated to the database itself.',
+        },
       ],
-      breadcrumbs: [{ category: 'console', message: '@firebase/app: Firebase: Error thrown when opening IndexedDB.' }],
+    }));
+  });
+
+  it('keeps the deleted-database rejection with bundled frames and no Firebase IndexedDB breadcrumb', () => {
+    expectBeforeSendToKeep(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [{ category: 'redux.action' }],
     }));
   });
 
