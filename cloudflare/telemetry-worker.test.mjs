@@ -681,31 +681,19 @@ test('sendDailyDigest called directly without a database fails with a sanitized 
   assert.equal(await sendDailyDigest({}, DIGEST_TUESDAY), 'disabled');
 });
 
-test('the digest links to the configured dashboard URL', async () => {
-  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: 'https://example.test/admin/' } });
-  await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.equal(posts[0].embeds[0].url, 'https://example.test/admin/');
-  const fallback = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY } });
-  await worker.scheduled({ cron: '0 13 * * *' }, fallback.env);
-  assert.equal(fallback.posts[0].embeds[0].url, 'https://telemetry.gfcweather.com/admin/');
-});
-
-test('an empty dashboard URL env falls back to the default dashboard URL', async () => {
-  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: '' } });
-  await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.equal(posts[0].embeds[0].url, DEFAULT_DASHBOARD_URL);
-});
-
-test('a whitespace-only dashboard URL env falls back to the default dashboard URL', async () => {
-  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: '  \n' } });
-  await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.equal(posts[0].embeds[0].url, DEFAULT_DASHBOARD_URL);
-});
-
-test('a dashboard URL env with surrounding whitespace is trimmed', async () => {
-  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: ' https://example.test/admin/\n' } });
-  await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.equal(posts[0].embeds[0].url, 'https://example.test/admin/');
+test('the digest resolves the dashboard URL from env with a default fallback', async () => {
+  const cases = [
+    ['configured', 'https://example.test/admin/', 'https://example.test/admin/'],
+    ['unset', undefined, DEFAULT_DASHBOARD_URL],
+    ['empty', '', DEFAULT_DASHBOARD_URL],
+    ['whitespace-only', '  \n', DEFAULT_DASHBOARD_URL],
+    ['padded', ' https://example.test/admin/\n', 'https://example.test/admin/'],
+  ];
+  for (const [label, value, expected] of cases) {
+    const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: value } });
+    await worker.scheduled({ cron: '0 13 * * *' }, env);
+    assert.equal(posts[0].embeds[0].url, expected, label);
+  }
 });
 
 test('the Wrangler cron triggers match the crons the scheduled handler routes', async () => {
