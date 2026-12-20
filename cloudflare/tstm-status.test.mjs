@@ -119,6 +119,38 @@ test('omitted stale on an available entry is not treated as an outage', () => {
   assert.deepEqual(result.outageFailures, []);
 });
 
+test('available entries with omitted stale still flag invalid timestamps', () => {
+  const at = Date.parse('2026-06-15T12:00:00Z');
+  const result = classifyTstmHealth([
+    [1, { available: true, run: 'not-a-date', ingestedAt: '2026-06-15T14:00:00Z' }],
+  ], at);
+  assert.deepEqual(result.outageFailures, ['tstm.day1.invalid_run']);
+  assert.deepEqual(result.lateFailures, []);
+});
+
+test('available entries with omitted or non-false stale still detect lateness', () => {
+  const at = Date.parse('2026-06-15T10:00:00Z');
+  const omitted = classifyTstmHealth([
+    [1, { available: true, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+  ], at);
+  assert.deepEqual(omitted.outageFailures, []);
+  assert.deepEqual(omitted.lateFailures, ['tstm.day1.ingestion_stale']);
+  const staleTrue = classifyTstmHealth([
+    [1, { available: true, stale: true, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+  ], at);
+  assert.deepEqual(staleTrue.outageFailures, []);
+  assert.deepEqual(staleTrue.lateFailures, ['tstm.day1.ingestion_stale']);
+});
+
+test('expired cache stays an outage, not late-only guidance', () => {
+  const at = Date.parse('2026-06-15T10:00:00Z');
+  const result = classifyTstmHealth([
+    [1, { available: false, stale: true, reason: 'cache_stale', run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+  ], at);
+  assert.deepEqual(result.outageFailures, ['tstm.day1.cache_stale']);
+  assert.deepEqual(result.lateFailures, []);
+});
+
 test('invalid run timestamps are availability failures, not late guidance', () => {
   const at = Date.parse('2026-06-15T12:00:00Z');
   const result = classifyTstmHealth([

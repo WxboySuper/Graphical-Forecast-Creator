@@ -41,7 +41,7 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
   if (status === 404) return true;
   if (status !== 409) return false;
   const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
-  return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+resolved|report\s+is\s+resolved|not\s+open|cannot\s+be\s+resolved/.test(text);
+  return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+(resolved|closed)|report\s+is\s+(resolved|closed)/.test(text);
 };
 
 /**

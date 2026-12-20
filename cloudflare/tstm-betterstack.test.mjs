@@ -33,6 +33,12 @@ test('terminal status update detection does not treat 422 as terminal', () => {
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Was resolved'] }), true);
 });
 
+test('409 conflicts are terminal only when the body says resolved or closed', () => {
+  assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['status page is not open for updates'] }), false);
+  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['status page is not open for updates'] }), false);
+  assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Incident is closed'] }), true);
+});
+
 test('listOpenMonitorIncidents paginates when pagination numbers are strings', async () => {
   let page = 0;
   const fetchImpl = async (url) => {

@@ -27,8 +27,6 @@ const parseIsoTimestampMs = (value) => {
  */
 export const availabilityFailure = (day, entry) => {
   if (!entry.available) return `tstm.day${day}.${entryReason(entry)}`;
-  // periodHealth only marks available when not stale; hand-built entries with stale: true are treated as healthy here.
-  if (entry.stale !== false) return null;
   if (day === 1) {
     const runMs = parseIsoTimestampMs(entry.run);
     if (!Number.isFinite(runMs)) return `tstm.day${day}.invalid_run`;
@@ -47,7 +45,7 @@ export const availabilityFailure = (day, entry) => {
  * @returns {string|null}
  */
 export const ingestionLateFailure = (day, entry, now) => {
-  if (!entry.available || entry.stale !== false) return null;
+  if (!entry.available) return null;
   if (day === 1) {
     const runMs = parseIsoTimestampMs(entry.run);
     if (!Number.isFinite(runMs)) return null;
