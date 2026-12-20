@@ -88,15 +88,17 @@ function isOpaqueGlobalError(value: SentryExceptionValue): boolean {
 }
 
 /**
- * True for the stackless rejection raised when someone clears site data while
- * Firebase's heartbeat store is writing to IndexedDB (GFC-WEB-14). GFC keeps no
- * user data of its own in IndexedDB, so there is nothing to recover or fix.
+ * True for the rejection raised when someone clears site data while Firebase's
+ * heartbeat store is writing to IndexedDB (GFC-WEB-14). It arrives stackless or,
+ * when the SDK wraps the idb error handler, with only library frames from idb
+ * and Sentry (GFC-WEB-1P). GFC keeps no user data of its own in IndexedDB, so
+ * there is nothing to recover or fix. Any GFC frame keeps the event.
  */
 function isDeletedDatabaseRejection(value: SentryExceptionValue): boolean {
   return (
     DELETED_DATABASE_MESSAGE.test(value.value ?? '') &&
     hasUnhandledRejectionMechanism(value) &&
-    (value.stacktrace?.frames?.length ?? 0) === 0
+    !(value.stacktrace?.frames ?? []).some(isApplicationStackFrame)
   );
 }
 
