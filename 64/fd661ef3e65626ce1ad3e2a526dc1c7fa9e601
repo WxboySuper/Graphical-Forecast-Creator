@@ -1,0 +1,19 @@
+cloudflare/workers.json
+  s_5053859f286285::t_fb87c27fc992a8 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64fd661ef3e65626ce1ad3e2a526dc1c7fa9e601",
+  "prompts": {},
+  "sessions": {
+    "s_5053859f286285": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b199840fferaEBjSnQAGt0Ig",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
