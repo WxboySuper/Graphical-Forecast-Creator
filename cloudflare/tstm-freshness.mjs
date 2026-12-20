@@ -12,11 +12,13 @@ const CLOCK_SKEW_MS = 5 * 60 * 1000;
 /** UTC cycle hours for REFS Day 1 publishes. */
 export const REFS_DAY1_CYCLE_HOURS = [0, 6, 12, 18];
 
+const LONG_WRITE_OFFSET_MS = (2 * 60 + 40) * 60 * 1000;
+const SHORT_WRITE_OFFSET_MS = (2 * 60 + 10) * 60 * 1000;
 const WRITE_OFFSET_MS_BY_HOUR = {
-  0: (2 * 60 + 40) * 60 * 1000,
-  6: (2 * 60 + 10) * 60 * 1000,
-  12: (2 * 60 + 10) * 60 * 1000,
-  18: (2 * 60 + 40) * 60 * 1000,
+  0: LONG_WRITE_OFFSET_MS,
+  6: SHORT_WRITE_OFFSET_MS,
+  12: SHORT_WRITE_OFFSET_MS,
+  18: LONG_WRITE_OFFSET_MS,
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -26,7 +28,11 @@ const DAY_MS = 24 * HOUR_MS;
  * @param {number} hourUtc
  * @returns {number}
  */
-const writeOffsetMs = (hourUtc) => WRITE_OFFSET_MS_BY_HOUR[hourUtc] ?? (2 * 60 + 40) * 60 * 1000;
+const writeOffsetMs = (hourUtc) => {
+  const offset = WRITE_OFFSET_MS_BY_HOUR[hourUtc];
+  if (offset === undefined) throw new RangeError(`No REFS write offset configured for ${hourUtc}Z`);
+  return offset;
+};
 
 /**
  * UTC midnight for the calendar day containing `ms`.

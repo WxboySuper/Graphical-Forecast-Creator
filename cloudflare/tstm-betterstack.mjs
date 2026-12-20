@@ -28,8 +28,7 @@ const parseJson = async (response) => {
  * @param {RequestInit} [init]
  */
 export const betterStackFetch = (fetchImpl, url, init = {}) => {
-  const timeoutSignal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
-  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
+  const signal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
   return fetchImpl(url, { ...init, signal });
 };
 
@@ -42,18 +41,6 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
   if (status !== 409) return false;
   const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
   return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+(resolved|closed)|report\s+is\s+(resolved|closed)/.test(text);
-};
-
-/**
- * Terminal for clearing a tracked status-page report id (updates only).
- *
- * @param {number} status
- * @param {unknown} body
- */
-export const isTerminalStatusUpdateFailure = (status, body) => {
-  if (status === 404) return true;
-  if (status !== 409) return false;
-  return isAlreadyResolvedOrClosed(status, body);
 };
 
 /**
@@ -196,8 +183,8 @@ export const resolveInternalIncident = async ({
 const incidentListHasNextPage = (body, rows) => {
   const pagination = body?.pagination ?? body?.meta?.pagination;
   if (pagination && typeof pagination === 'object') {
-    if (pagination.next_page != null) return true;
-    if (pagination.next != null) return true;
+    if (pagination.next_page !== null && pagination.next_page !== undefined) return true;
+    if (pagination.next !== null && pagination.next !== undefined) return true;
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
     if (Number.isFinite(page) && Number.isFinite(totalPages)) return page < totalPages;
@@ -260,7 +247,7 @@ export const listOpenMonitorIncidents = async ({
         monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (monitorFilter && rows.length > 0 && !pageHasMonitorLinkage && incidents.length === 0) {
+    if (monitorFilter && !pageHasMonitorLinkage) {
       throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const hasNext = incidentListHasNextPage(body, rows);
@@ -287,4 +274,4 @@ export const MONITOR_DOWN_MESSAGE = 'Monitoring detected that Auto-TSTM stopped 
 export const MONITOR_RECOVERY_MESSAGE = 'Auto-TSTM is responding again on beta. A write-up will follow.';
 
 export const INTERNAL_LATE_SUMMARY = 'Auto-TSTM cached guidance is late (internal)';
-export const INTERNAL_LATE_DESCRIPTION = 'The scheduled freshness check found Day 1 or Day 2 guidance past its expected deadline (REFS cycles for Day 1, 25-hour ingest window for Day 2). This is an internal alert; the public status page shows degraded, not a full outage.';
+export const INTERNAL_LATE_DESCRIPTION = 'The scheduled freshness check found Day 1 or Day 2 guidance past its expected deadline (REFS cycles for Day 1, ingest window for Day 2). This is an internal alert; the public status page shows degraded, not a full outage.';
