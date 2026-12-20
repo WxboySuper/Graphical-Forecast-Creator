@@ -189,14 +189,16 @@ export const resolveInternalIncident = async ({
 const incidentListHasNextPage = (body, rows) => {
   const pagination = body?.pagination ?? body?.meta?.pagination;
   if (pagination && typeof pagination === 'object') {
-    if (pagination.next_page !== null && pagination.next_page !== undefined) return true;
-    if (pagination.next !== null && pagination.next !== undefined) return true;
+    if (pagination.next_page !== null && pagination.next_page !== undefined) return { hasNext: true, explicit: true };
+    if (pagination.next !== null && pagination.next !== undefined) return { hasNext: true, explicit: true };
     const page = Number(pagination.page ?? pagination.current_page);
     const totalPages = Number(pagination.total_pages);
-    if (Number.isFinite(page) && Number.isFinite(totalPages)) return page < totalPages;
-    return rows.length > 0;
+    if (Number.isFinite(page) && Number.isFinite(totalPages)) {
+      return { hasNext: page < totalPages, explicit: true };
+    }
+    return { hasNext: rows.length > 0, explicit: false };
   }
-  return rows.length > 0;
+  return { hasNext: rows.length > 0, explicit: false };
 };
 
 /**
@@ -228,7 +230,6 @@ export const listOpenMonitorIncidents = async ({
     }
     const rows = body.data;
     if (rows.length === 0) break;
-    let pageHasMonitorLinkage = false;
     let pageHasUnexpectedUnlinkedRow = false;
     let pageHasNewRows = false;
     for (const row of rows) {
@@ -243,7 +244,6 @@ export const listOpenMonitorIncidents = async ({
       }
       const relationshipId = row.relationships?.monitor?.data?.id;
       if (monitorFilter) {
-        if (relationshipId) pageHasMonitorLinkage = true;
         if (!relationshipId) {
           if (!ignoredIds.has(rowId)) pageHasUnexpectedUnlinkedRow = true;
           continue;
@@ -259,11 +259,11 @@ export const listOpenMonitorIncidents = async ({
         monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (monitorFilter && !pageHasMonitorLinkage && pageHasUnexpectedUnlinkedRow) {
+    if (monitorFilter && pageHasUnexpectedUnlinkedRow) {
       throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
-    const hasNext = incidentListHasNextPage(body, rows);
-    if (!hasNext || !pageHasNewRows) break;
+    const { hasNext, explicit } = incidentListHasNextPage(body, rows);
+    if (!hasNext || (!explicit && !pageHasNewRows)) break;
     if (page === INCIDENTS_MAX_PAGES) {
       throw apiError('Better Stack open incident list exceeded page cap', 200, {
         truncated: true,

@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classifyTstmHealth, healthHttpStatus } from './tstm-health-logic.mjs';
 
+/** Flat age limits from origin/main before schedule-aware Day 1 lateness. */
+const LEGACY_MAX_INGEST_AGE_MS = { 1: 7 * 60 * 60 * 1000, 2: 25 * 60 * 60 * 1000 };
+
 /** Replicates origin/main `freshnessFailure` in cloudflare/tstm-worker.mjs (flat age limits). */
 const legacyFreshnessFailure = (day, entry, now) => {
-  const MAX_INGEST_AGE_MS = { 1: 7 * 60 * 60 * 1000, 2: 25 * 60 * 60 * 1000 };
   const ingestedAt = Date.parse(entry.ingestedAt);
   if (!Number.isFinite(ingestedAt)) return `tstm.day${day}.ingestion_stale`;
   if (ingestedAt > now + 5 * 60_000) return `tstm.day${day}.ingestion_stale`;
-  if (now - ingestedAt > MAX_INGEST_AGE_MS[day]) return `tstm.day${day}.ingestion_stale`;
+  if (now - ingestedAt > LEGACY_MAX_INGEST_AGE_MS[day]) return `tstm.day${day}.ingestion_stale`;
   return null;
 };
 

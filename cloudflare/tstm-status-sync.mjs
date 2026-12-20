@@ -210,10 +210,14 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
 };
 
 export const runLateDataSync = async ({
-  api, state, persist, now, entries, activeMonitor,
+  api, state, persist, now, entries, activeMonitor, monitorIncidentsUnavailable,
 }) => {
   if (hasStorageReadFailure(entries)) {
     console.error('[tstm-status] storage read failure; skipping late-data Better Stack decisions this run');
+    return;
+  }
+  if (monitorIncidentsUnavailable) {
+    console.error('[tstm-status] monitor incident list unavailable; skipping late-data Better Stack decisions this run');
     return;
   }
 
@@ -470,6 +474,7 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       now,
       entries,
       activeMonitor,
+      monitorIncidentsUnavailable: openMonitorIncidents === null,
     });
   } catch (error) {
     syncErrors.push(error);

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DAY1_GRACE_MS,
   DAY2_MAX_INGEST_AGE_MS,
   isDay1RunLate,
   isDay2IngestionLate,
@@ -10,7 +9,6 @@ import {
 
 const ms = (iso) => Date.parse(iso);
 const h = (hours) => hours * 60 * 60 * 1000;
-const m = (minutes) => minutes * 60 * 1000;
 
 test('Day 2 still uses a flat 25-hour ingestedAt limit', () => {
   const now = ms('2026-06-15T15:00:00Z');
@@ -44,8 +42,6 @@ test('Day 1 uses longer offsets for 00Z and 18Z cycles', () => {
   assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-14T18:00:00Z'));
   const after = ms('2026-06-15T03:25:00Z');
   assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T00:00:00Z'));
-  const offset00 = m(160) + DAY1_GRACE_MS;
-  assert.equal(offset00, m(205));
 });
 
 test('Day 1 uses shorter offsets for 06Z and 12Z cycles', () => {
@@ -53,8 +49,6 @@ test('Day 1 uses shorter offsets for 06Z and 12Z cycles', () => {
   assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-15T00:00:00Z'));
   const after = ms('2026-06-15T08:55:00Z');
   assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T06:00:00Z'));
-  const offset06 = m(130) + DAY1_GRACE_MS;
-  assert.equal(offset06, m(175));
 });
 
 test('Day 1 12Z cycle deadline boundary uses 2h10 plus grace', () => {

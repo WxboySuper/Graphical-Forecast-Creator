@@ -17,7 +17,7 @@ import {
   healthHttpStatus,
   healthJsonBody,
 } from './tstm-health-logic.mjs';
-import { runTstmStatusSync } from './tstm-status-sync.mjs';
+import { readBetterStackConfig, runTstmStatusSync } from './tstm-status-sync.mjs';
 
 /** Cloudflare cron for Better Stack status sync (also registered on gfc-beta). */
 export const TSTM_STATUS_SYNC_CRON = '3,33 * * * *';
@@ -132,14 +132,11 @@ const periodHealth = async (bucket, day, now) => {
   return { available: true, stale: false, run, ingestedAt, effectiveEnd };
 };
 
-/** Public health entry: keeps internal sync flags out of the status API response. */
-const publicHealthEntry = (entry) => {
-  const visible = {};
-  for (const [key, value] of Object.entries(entry)) {
-    if (key !== 'storageReadError') visible[key] = value;
-  }
-  return visible;
-};
+const PUBLIC_HEALTH_FIELDS = ['available', 'stale', 'reason', 'run', 'ingestedAt', 'effectiveEnd'];
+/** Public health entry: allowlists the fields the status API contract exposes. */
+const publicHealthEntry = (entry) => Object.fromEntries(
+  Object.entries(entry).filter(([key]) => PUBLIC_HEALTH_FIELDS.includes(key)),
+);
 
 /** The cache health of one day: `full` from R2, and the other periods are always misses. */
 const dayHealth = async (bucket, day, now) => {
@@ -255,9 +252,13 @@ export default {
       console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
       return;
     }
-    const now = Date.now();
-    const entries = await collectTstmHealthEntries(bucket, now);
+    if (!readBetterStackConfig(env)) {
+      console.error('[tstm-worker] scheduled sync skipped: Better Stack config missing');
+      return;
+    }
     try {
+      const now = Date.now();
+      const entries = await collectTstmHealthEntries(bucket, now);
       await runTstmStatusSync({ env, now, entries });
     } catch (error) {
       console.error('[tstm-worker] status sync error', error);

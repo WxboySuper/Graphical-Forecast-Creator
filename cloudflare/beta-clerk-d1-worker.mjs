@@ -1556,13 +1556,14 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     if (controller?.cron === TSTM_STATUS_SYNC_CRON) {
-      const capability = getBetaTstmCapability(env);
-      if (!capability.available) {
-        console.error('[beta-worker] TSTM status sync skipped', capability);
-        return;
-      }
-      try { await tstmWorker.scheduled(controller, env, ctx); }
-      catch (error) {
+      try {
+        const capability = getBetaTstmCapability(env);
+        if (!capability.available) {
+          console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason));
+          return;
+        }
+        await tstmWorker.scheduled(controller, env, ctx);
+      } catch (error) {
         console.error('[beta-worker] TSTM status sync failed', scrubBetaWorkerText(error instanceof Error ? error.message : error));
         await reportWorkerError(ctx, env, error, 'scheduled-tstm-status-sync-failed');
       }
