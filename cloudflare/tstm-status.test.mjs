@@ -319,11 +319,12 @@ test('internal incidents are created with email enabled', async () => {
   ]));
 });
 
-test('wrangler cron triggers include the TSTM status sync schedule', () => {
+test('wrangler registers TSTM Better Stack sync cron on gfc-beta only', () => {
   const beta = readFileSync(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
   const tstm = readFileSync(new URL('./wrangler.tstm.jsonc', import.meta.url), 'utf8');
   assert.match(beta, /3,33 \* \* \* \*/);
-  assert.match(tstm, /3,33 \* \* \* \*/);
+  assert.doesNotMatch(tstm, /3,33 \* \* \* \*/);
+  assert.doesNotMatch(tstm, /"crons"/);
   assert.equal(TSTM_STATUS_SYNC_CRON, '3,33 * * * *');
 });
 

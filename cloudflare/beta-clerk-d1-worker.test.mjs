@@ -1994,7 +1994,7 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
 });
 
-test('unknown scheduled cron is reported to Sentry and does not run retention cleanup', async () => {
+test('unknown scheduled cron is reported to Sentry and still runs retention cleanup', async () => {
   let retentionRuns = 0;
   let bucketReads = 0;
   const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
@@ -2011,7 +2011,7 @@ test('unknown scheduled cron is reported to Sentry and does not run retention cl
   } finally {
     recorder.restore();
   }
-  assert.equal(retentionRuns, 0);
+  assert.equal(retentionRuns, 2);
   assert.equal(bucketReads, 0);
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
