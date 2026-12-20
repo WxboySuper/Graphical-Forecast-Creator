@@ -1,0 +1,720 @@
+THIRD_PARTY_NOTICES.md
+  s_c7f37dc8077347::t_a7eed87d1a5319 81,83-85
+  s_366b58df4544a9::t_65ed6e485f8b2b 87
+.deepsource.toml
+  s_66b7bbbd8af9b5::t_f32d1601bca865 26
+.github/ISSUE_TEMPLATE/bug_report.md
+  s_66b7bbbd8af9b5::t_4bdc9606350b4a 1-42
+.github/ISSUE_TEMPLATE/config.yml
+  s_66b7bbbd8af9b5::t_361e39f2998eea 1-5
+.github/ISSUE_TEMPLATE/feature_request.md
+  s_66b7bbbd8af9b5::t_1b2b65fc00f467 1-41
+.github/ISSUE_TEMPLATE/task.md
+  s_66b7bbbd8af9b5::t_df2e73e461f6f9 1-31
+.github/PULL_REQUEST_TEMPLATE.md
+  s_66b7bbbd8af9b5::t_84cf55559ebde2 1,3,5,9-38,49,53,62,66,69,74,76-78
+.github/PULL_REQUEST_TEMPLATE/stable_hotfix.md
+  s_66b7bbbd8af9b5::t_d82aead1ef6201 3-4,7-8,15-16
+.github/workflows/bootstrap-stable-release.yml
+  s_66b7bbbd8af9b5::t_5fc017b6a8c063 29,94,107,135-136
+.github/workflows/ci.yml
+  s_66b7bbbd8af9b5::t_b110f5c2b02f95 312,358-360
+.github/workflows/deploy-main-to-vps.yml
+  s_66b7bbbd8af9b5::t_44b018c21186a2 3-4,54-73,81,89-90,92-94,126,128-150,160,169-171,173-174,278-299,305,320,322,328-330,333,336-337,357-404,412,459-460,475-480,531-558,583,606,613,681,735,737,739,741,748,750,755-756,763,767,770
+.github/workflows/deploy-workers.yml
+  s_66b7bbbd8af9b5::t_abca926c422ab8 1,3-6,11-12,14-22,24-38,41-44,46,49-62,70,72,74,76,87-90,97,101-122,126-129,131,133,149-156,161,189-191,196,227-232,259,261-262,265-266,273-274,276,295-296,298,302,307,310,312-640
+.github/workflows/mesoscale-ingest.yml
+  s_66b7bbbd8af9b5::t_d899f9fa0a61ce 58-71
+.github/workflows/ocr-review.yml
+  s_66b7bbbd8af9b5::t_4c4386608bfb16 27-28,81,86-100,180,191
+.github/workflows/opencode-changelog-audit.yml
+  s_66b7bbbd8af9b5::t_f91979d85f2342 198
+.github/workflows/opencode-changelog-pr.yml
+  s_66b7bbbd8af9b5::t_119a22866c818d 200
+.github/workflows/opencode-issue-triage.yml
+  s_66b7bbbd8af9b5::t_f44dc161b6da5e 76
+.github/workflows/opencode.yml
+  s_66b7bbbd8af9b5::t_d5fb1b5e2912b6 108,171
+.github/workflows/prepare-stable-promotion.yml
+  s_66b7bbbd8af9b5::t_00a0f2495f5451 29,84,95-96
+.github/workflows/release-beta.yml
+  s_66b7bbbd8af9b5::t_9835af6d8d3509 346-347,349,351,354-365,369,384-386,413,432,440,443-444
+.github/workflows/tstm-ingest.yml
+  s_66b7bbbd8af9b5::t_465be4c33acdd8 1,4-9,13,16-18,20-23,25-27,29-30,32-45,47-67
+AGENTS.md
+  s_66b7bbbd8af9b5::t_70544acb42db94 77,81
+CHANGELOG.md
+  s_66b7bbbd8af9b5::t_d6a3b0227c5e10 10-14,17-33,51,62-63,68,72-76,82-83,92-95
+SECURITY.md
+  s_66b7bbbd8af9b5::t_16e72a866996f1 1-61
+cloudflare/asset-guard.mjs
+  s_66b7bbbd8af9b5::t_31202a22b71654 1-36
+cloudflare/beta-checkout-refunds.test.mjs
+  s_66b7bbbd8af9b5::t_4a227e551d45b2 1-284
+cloudflare/beta-clerk-d1-worker.mjs
+  s_66b7bbbd8af9b5::t_ecc6c83b99ca32 1,7-9,26,29,45-48,92-93,95-96,101,109-118,142-143,146-147,792,795,823-825,890-1117,1121-1124,1132-1139,1141-1210,1214,1223-1229,1286,1304-1332,1334-1337,1339,1351-1352,1355,1358,1360,1365,1370,1372,1375-1376,1379,1396-1409,1421,1427,1435,1448,1451,1454,1456-1461,1477,1485,1490,1497,1503-1523,1525,1540-1543,1547,1549-1552,1554-1559,1564-1567,1571
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_66b7bbbd8af9b5::t_c1dc12df79cb73 1,4,8,11,27-41,46-52,61-96,116-257,343,349-350,381,390-393,404,410-465,469,539-681,684,695,763,766,770,776,792-793,1137-1138,1208,1221-1223,1237-1314,1346-1618,1645-1767,1823-1831,1834-1961
+cloudflare/beta-sentry-utils.mjs
+  s_66b7bbbd8af9b5::t_976ec4d3d92b2d 3,5-8
+cloudflare/beta-snapshot-manifest.mjs
+  s_66b7bbbd8af9b5::t_280eaa625eaa47 1-28
+cloudflare/beta-user-migration.mjs
+  s_66b7bbbd8af9b5::t_68ff9696a63f80 2,10,12-14,16,19,42,64,74,85,92,110,116,121,132,137,146,152,157,162,176,181,191,198,203,208,213,218,223,237,244,249,254,264-265,278,286-287,290,292,306,317,323,330,340,349,361,372,382,396-397,401,408,420,428,431-432,435-436,440-464,472,481,488-553,561,563-576,579-593,599,601,603,607-608,612,620,626,635,640-649,657,659-660,662,666,668-670
+cloudflare/beta-worker-observability.mjs
+  s_66b7bbbd8af9b5::t_d4f3172a11343d 3,7-42,75-192
+cloudflare/beta-worker-test-helpers.mjs
+  s_66b7bbbd8af9b5::t_1797b1a0390fb0 1-46
+cloudflare/beta-worker-test-mock.mjs
+  s_66b7bbbd8af9b5::t_1f9f5e85b75ed4 27,30-33,55-76,235,237-240,262,266,269,271,274,287,289-291,295,299-302,507,511-512
+cloudflare/feedback-migration-0005.test.mjs
+  s_66b7bbbd8af9b5::t_13ffe49e9df14c 1-65
+cloudflare/feedback-worker.test.mjs
+  s_66b7bbbd8af9b5::t_3bacc6ae8e4cf1 49,68,202-209,669,780,790-806,891-924
+cloudflare/feedback/categories.mjs
+  s_66b7bbbd8af9b5::t_e8e66015d564d0 1-14
+cloudflare/feedback/discord.mjs
+  s_66b7bbbd8af9b5::t_0b5a54c126f139 29,101-103,105,134-140
+cloudflare/feedback/http.mjs
+  s_66b7bbbd8af9b5::t_b4445266ffa7ae 6,83-91,94
+cloudflare/feedback/migrations/0005_premium_upgrade_survey_category.sql
+  s_66b7bbbd8af9b5::t_061bf4d670b5e1 1-37
+cloudflare/feedback/validate.mjs
+  s_66b7bbbd8af9b5::t_82e037027577a2 1,5,8,10,14,16-32,34-41,45,60,69,77,85-87
+cloudflare/feedback/viewer-page.mjs
+  s_66b7bbbd8af9b5::t_f618d26e4290e4 6-19,49,154
+cloudflare/feedback/viewer.mjs
+  s_66b7bbbd8af9b5::t_c2890b6c2a1bce 5,9,14,19,33,36,40,55,62,69,83,90,105,114-115,128,134
+cloudflare/health-checks.mjs
+  s_66b7bbbd8af9b5::t_33579ba8ac30da 1-391
+cloudflare/health-checks.test.mjs
+  s_66b7bbbd8af9b5::t_e071c062c4d4fd 1-270
+cloudflare/marketing-worker.mjs
+  s_66b7bbbd8af9b5::t_4670446d3cfda9 7,48-62
+cloudflare/marketing-worker.test.mjs
+  s_66b7bbbd8af9b5::t_04bb9571ae10ab 37-105,107
+cloudflare/mesoscale-health.mjs
+  s_66b7bbbd8af9b5::t_e8b86665483652 1-201
+cloudflare/mesoscale-scheduler.mjs
+  s_66b7bbbd8af9b5::t_06f7e4de064115 27-29,97-163,207-212
+cloudflare/mesoscale-scheduler.test.mjs
+  s_66b7bbbd8af9b5::t_682f193a256a0b 4,58-81,83,100-106
+cloudflare/mesoscale-worker.mjs
+  s_66b7bbbd8af9b5::t_a02220bc134720 2,157-197,201-202,631-645,717-724,726-727,747,751-804,810-811,814-816
+cloudflare/mesoscale-worker.test.mjs
+  s_66b7bbbd8af9b5::t_eb84c25ba9b4a1 4,13,17,19,162-166,648-709,711,716
+cloudflare/migrations/0004_deleted_account_billing.sql
+  s_66b7bbbd8af9b5::t_2419139fa395a8 1-8
+cloudflare/site-worker.mjs
+  s_66b7bbbd8af9b5::t_09cd800b283ef9 4-5,12-98,105-106,108
+cloudflare/site-worker.test.mjs
+  s_66b7bbbd8af9b5::t_6cab80b415de85 27-198,263-339
+cloudflare/telemetry-worker.mjs
+  s_66b7bbbd8af9b5::t_5b4544479b5038 6,21-52,57
+cloudflare/telemetry-worker.test.mjs
+  s_66b7bbbd8af9b5::t_6a221c13ed142e 6,46-48,98-155,229-234,236-240,244-247,684-696
+cloudflare/telemetry/admin-page.mjs
+  s_66b7bbbd8af9b5::t_e08e77f140f964 65
+cloudflare/telemetry/admin-page.test.mjs
+  s_66b7bbbd8af9b5::t_1e0486425cbe44 11-21
+cloudflare/telemetry/digest.mjs
+  s_66b7bbbd8af9b5::t_3a75921e57d2c2 124
+cloudflare/telemetry/events.mjs
+  s_66b7bbbd8af9b5::t_0ddc77e28055da 7-11
+cloudflare/tstm-worker.mjs
+  s_66b7bbbd8af9b5::t_d6db69898f8e09 1-308
+cloudflare/tstm-worker.test.mjs
+  s_66b7bbbd8af9b5::t_4e84b10a930328 1-309
+cloudflare/workers.json
+  s_66b7bbbd8af9b5::t_2bf6a951f4dfe9 1-80
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_66b7bbbd8af9b5::t_fb96bc41bb276b 20-22,37-40,44-46
+cloudflare/wrangler.mesoscale-scheduler.jsonc
+  s_66b7bbbd8af9b5::t_14be3fa6f60686 9
+cloudflare/wrangler.tstm.jsonc
+  s_66b7bbbd8af9b5::t_ddea2f6f0b38a2 1-23
+docs/agents/ci-and-gotchas.md
+  s_66b7bbbd8af9b5::t_8b12cc1bcf207c 34,37-68
+docs/agents/feature-exposure.md
+  s_66b7bbbd8af9b5::t_b7f9ed5809a807 42-43,49-50
+docs/agents/reference.md
+  s_66b7bbbd8af9b5::t_85849ea6043102 19,48,52-60,64-65,75
+docs/agents/release-ops.md
+  s_66b7bbbd8af9b5::t_506aaa85744075 3,8,10-33,43-55,57,59,61,66,82,88,95,97,103,105
+docs/agents/workflow.md
+  s_66b7bbbd8af9b5::t_08fcb38b2887a3 58-59,70,76-87,91-97,100
+docs/architecture/deterministic-redux-transitions.md
+  s_66b7bbbd8af9b5::t_be26bfcddb8140 30-32
+docs/architecture/forecast-workspace-boundaries.md
+  s_66b7bbbd8af9b5::t_6a6684c14b419c 170-181,186,232-243
+docs/architecture/mesoscale-ingest-operations.md
+  s_66b7bbbd8af9b5::t_eeebff9bdbd2f9 44-45
+docs/guide/04-shipping-code.md
+  s_66b7bbbd8af9b5::t_6d935f0fa2d0bb 65,72,87,91
+docs/guide/09-decisions-and-risks.md
+  s_66b7bbbd8af9b5::t_9571b95c7ac952 13
+docs/operations/auto-tstm-operations.md
+  s_66b7bbbd8af9b5::t_5a9a3e2e0090a5 5-84,136,148,154
+docs/operations/emergency-feature-disable.md
+  s_66b7bbbd8af9b5::t_8cc52df445d15a 15-22
+docs/operations/hosted-rollout.md
+  s_66b7bbbd8af9b5::t_c559b445c736e9 56
+docs/operations/mesoscale-worker.md
+  s_66b7bbbd8af9b5::t_71febd7e0d3fcb 15,58
+docs/operations/release-workflow.md
+  s_66b7bbbd8af9b5::t_8fdd8717c7c4ff 87,100-101
+docs/releasing-beta.md
+  s_66b7bbbd8af9b5::t_2f135f64f93709 5,41,56-57,70
+docs/research/beta-clerk-auth-migration.md
+  s_66b7bbbd8af9b5::t_d85950a4f6ffbd 12,19-20,51,63,67-70
+docs/workflow-analytics.md
+  s_66b7bbbd8af9b5::t_f392deb39c787a 7
+e2e/auto-tstm.spec.ts
+  s_66b7bbbd8af9b5::t_1c09bd336bda9b 1,21-44,60-61,63,67,74,77-85,87-88,103
+e2e/cycle-history-confirm.spec.ts
+  s_66b7bbbd8af9b5::t_f479c964417aaf 1-29
+e2e/discussion.spec.ts
+  s_66b7bbbd8af9b5::t_d16ac210e74d0c 60-127
+e2e/first-visit-cycle-date.spec.ts
+  s_66b7bbbd8af9b5::t_83f885c575770e 1-17
+e2e/forecast-header-navigation.spec.ts
+  s_66b7bbbd8af9b5::t_63c9bcf0892d9d 26
+e2e/smoke.spec.ts
+  s_66b7bbbd8af9b5::t_9648a703b27682 118,120,123-126
+e2e/tabbed-toolbar-layout.spec.ts
+  s_66b7bbbd8af9b5::t_e6d4fe952e6ab2 16,127-150
+eslint.config.mjs
+  s_66b7bbbd8af9b5::t_777bcefe6ec49b 22
+marketing/src/data/site.json
+  s_66b7bbbd8af9b5::t_2a1474f3b9236c 7
+marketing/src/pages/contact.html
+  s_66b7bbbd8af9b5::t_69524cbda62c76 19
+package.json
+  s_66b7bbbd8af9b5::t_70d8d6b6005b4b 3
+scripts/build-production-deployment-plan.mjs
+  s_66b7bbbd8af9b5::t_5d5368277e0ce4 1-46
+scripts/check-bundle-budget.mjs
+  s_66b7bbbd8af9b5::t_2bf89afe0cd03c 1-3,5,8-10,12-16,19-21,23-58,63-68,136-160,163-177,180-219,221-291,293-297,299-307,309-333,337,339-343,346-403,405
+scripts/check-bundle-budget.test.mjs
+  s_66b7bbbd8af9b5::t_9d5d83f547c2de 6-14,66-180
+scripts/deploy-production-rollback.test.mjs
+  s_66b7bbbd8af9b5::t_daae7462f81ed4 19,21,32,40,46-50,81-84
+scripts/deploy-production-workers.mjs
+  s_66b7bbbd8af9b5::t_dfb35d8a635d68 1-49
+scripts/generate-third-party-notices.mjs
+  s_66b7bbbd8af9b5::t_264f1725293cca 21
+scripts/lib/backport.mjs
+  s_66b7bbbd8af9b5::t_fade7c27a50079 35,37-43,45-58,62-63
+scripts/lib/backport.test.mjs
+  s_66b7bbbd8af9b5::t_85140f596d0ff1 34-37
+scripts/lib/beta-worker-sentry-secret.test.mjs
+  s_66b7bbbd8af9b5::t_01c56d1b340d81 7,9,11,16
+scripts/lib/bundle-imports.mjs
+  s_66b7bbbd8af9b5::t_8644702f5979ca 3-7,10,15-67
+scripts/lib/bundle-imports.test.mjs
+  s_66b7bbbd8af9b5::t_a604641c41ee3d 3,27-49
+scripts/lib/git-bot-identity.mjs
+  s_66b7bbbd8af9b5::t_de9f2367b51726 1-8
+scripts/lib/git-bot-identity.test.mjs
+  s_66b7bbbd8af9b5::t_510c12d91cf4f1 1-32
+scripts/lib/ocr-review-workflow.test.mjs
+  s_66b7bbbd8af9b5::t_c345b614c86e6a 143
+scripts/lib/opencode-changelog-release-gate.test.mjs
+  s_66b7bbbd8af9b5::t_d12a414e289df9 59
+scripts/lib/opencode-changelog-trust.test.mjs
+  s_66b7bbbd8af9b5::t_90bc2dfbd4fc29 142
+scripts/lib/production-deployment-plan-verifier.mjs
+  s_66b7bbbd8af9b5::t_7a0f6208a0c0b4 1-88
+scripts/lib/production-deployment-plan.mjs
+  s_66b7bbbd8af9b5::t_f004bfbf3283eb 1-137
+scripts/lib/production-deployment-plan.test.mjs
+  s_66b7bbbd8af9b5::t_3d4646ede5c7be 1-126
+scripts/lib/production-gates.test.mjs
+  s_66b7bbbd8af9b5::t_acaab8a2e94ef3 1,8,10,12-20,22-132,135,137-140
+scripts/load-production-worker-state.mjs
+  s_66b7bbbd8af9b5::t_666843856134bd 1-77
+scripts/load-production-worker-state.test.mjs
+  s_66b7bbbd8af9b5::t_a8832ba3975ebf 1-25
+scripts/marketing/build.mjs
+  s_66b7bbbd8af9b5::t_c3964070dfb56e 197-212,244-245
+scripts/marketing/build.test.mjs
+  s_66b7bbbd8af9b5::t_b241d73273258e 175-185
+scripts/publish-opencode-changelog-audit.mjs
+  s_66b7bbbd8af9b5::t_5426c52beea330 5,66
+scripts/publish-opencode-changelog.mjs
+  s_66b7bbbd8af9b5::t_67d53d7b575c35 5,57
+scripts/resolve-stable-worker-tag.mjs
+  s_66b7bbbd8af9b5::t_689c3d1891f742 1-24
+scripts/resolve-stable-worker-tag.test.mjs
+  s_66b7bbbd8af9b5::t_a4b0ad3dbf6ecf 1-15
+scripts/select-cloudflare-workers.mjs
+  s_66b7bbbd8af9b5::t_79d6989210e063 1-71
+scripts/select-cloudflare-workers.test.mjs
+  s_66b7bbbd8af9b5::t_40bd498f9eb854 1-36
+scripts/smoke-test-marketing-site.mjs
+  s_66b7bbbd8af9b5::t_ec71154b6ef6ec 12-15
+scripts/tstm/publish.py
+  s_66b7bbbd8af9b5::t_c6109d53ecf569 1-526
+scripts/tstm/requirements.txt
+  s_66b7bbbd8af9b5::t_24262a6d6f68cb 1
+scripts/tstm/test_publish.py
+  s_66b7bbbd8af9b5::t_4ccac8caa4ed26 1-606
+scripts/validate-production-workflow-ref.mjs
+  s_66b7bbbd8af9b5::t_8f7d7069636fbf 1-21
+scripts/validate-production-workflow-ref.test.mjs
+  s_66b7bbbd8af9b5::t_7b46fdef5f99da 1-35
+scripts/verify-beta-snapshot-manifest.mjs
+  s_66b7bbbd8af9b5::t_ebf545b43635a5 15,17
+scripts/verify-production-deployment-plan.mjs
+  s_66b7bbbd8af9b5::t_3c0ac57688b926 1-29
+server/analytics-app.js
+  s_66b7bbbd8af9b5::t_1309bd4027ea2d 50-51
+server/flags.json
+  s_66b7bbbd8af9b5::t_5e06b80c8e71f6 11,21,26-27
+server/package-lock.json
+  s_66b7bbbd8af9b5::t_40435465038b5d 11,13-15,248-250,261-263,271-273,281-283,294-295,788-790,793,816-818,825-827,830,837-839,843-848,855-857,860-861,871-873,876-877,884-886,890-891,1440-1442,1593-1595,1611,1661-1663,1668,1671,2301-2303,2306-2308,2311,2313-2315,2666-2668,2902-2904,3103-3105
+server/package.json
+  s_66b7bbbd8af9b5::t_a459cbb4b6f3f2 13,15-17
+server/requirements.txt
+  s_66b7bbbd8af9b5::t_141ef77abff1d8 2
+server/server-stack.test.js
+  s_66b7bbbd8af9b5::t_0e2e08674b361b 80-87
+server/tstm-ingestion.js
+  s_66b7bbbd8af9b5::t_4dead20ab5cb8b 88-111,115-117,119-127,129-143,145-174,176-190,196-202,307,369
+server/tstm-ingestion.test.js
+  s_66b7bbbd8af9b5::t_4c01145ed36e62 13,35,58,62-89,95-101,109-116,177-179,182-208,253-257,260-261,263-268,270-312,322,337,352,412-421,423-427,436,441-445,451
+server/tstm.js
+  s_66b7bbbd8af9b5::t_c1e11579f35868 46-47
+server/tstm.test.js
+  s_66b7bbbd8af9b5::t_2d8859c743daf5 294
+server/weather/README.md
+  s_66b7bbbd8af9b5::t_7d2b69740930f2 19-34
+server/weather/generate_tstm.py
+  s_66b7bbbd8af9b5::t_2b1e0c4ef34217 2,9-15,18-24,44,46-47,49-62,82,132,134,139,178,181,191,194,196,198,239-240,246,292-295,298,302-364,374,376-381,383-384,391,401,405,409,417,426-444,480,483,487,600,604,619-620,628-635,637,655,659,674,679,700-704,719
+server/weather/test_generate_tstm.py
+  s_66b7bbbd8af9b5::t_3643093e962def 3,11-25,52,57-96,105,109,115-140,164-165,190,196,290,294,297,339,351-410,412,416-466
+server/weather/tstm_geometry.py
+  s_66b7bbbd8af9b5::t_0706a68ea77dda 1-155
+src/App.forecastWorkspaceGating.test.tsx
+  s_66b7bbbd8af9b5::t_52e6ed2ef9acdb 11,29-33,160-188
+src/App.tsx
+  s_66b7bbbd8af9b5::t_7c4bae09584834 47,60-69,129-131,196
+src/auth/AuthProvider.tsx
+  s_66b7bbbd8af9b5::t_600f0ff20d3a47 84,104
+src/auth/ClerkAuthContextProvider.tsx
+  s_66b7bbbd8af9b5::t_41e4a6a6451ad9 260,263,272-290,313,317,319,322,335,581,584,599,609,626,710,726,730,735,782,788,796,801,853,855,866,884,887-888,944,956
+src/components/AutoTstm/AutoTstmPanel.tsx
+  s_66b7bbbd8af9b5::t_e62c481aa209c5 37
+src/components/ForecastGrade/useForecastGrade.ts
+  s_66b7bbbd8af9b5::t_9adc72df895039 42,179-180
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_66b7bbbd8af9b5::t_ef7b179af89583 177
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_66b7bbbd8af9b5::t_ea37de32b2c180 233-250
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_66b7bbbd8af9b5::t_e1414ee48cb1c3 146,216,240,383,396,433,459-463
+src/components/Layout/AppLayout.test.tsx
+  s_66b7bbbd8af9b5::t_becb3bb4d87b41 99-103
+src/components/Layout/AppLayout.tsx
+  s_66b7bbbd8af9b5::t_d3a9b3163510c7 24-25,135-140,260
+src/components/Layout/ForecastMenu.test.tsx
+  s_66b7bbbd8af9b5::t_11b77492a9e45b 16,49-52,77-97
+src/components/Layout/Navbar.css
+  s_66b7bbbd8af9b5::t_e20f13aa6985de 27-28
+src/components/Map/OpenLayersForecastMap.tsx
+  s_66b7bbbd8af9b5::t_77601086c2912e 104,1405-1411
+src/components/Map/precisionPolygonEditing.test.ts
+  s_66b7bbbd8af9b5::t_f379ac2d3a43d6 4-8,11-12,14,18-30
+src/components/Map/precisionPolygonEditing.ts
+  s_66b7bbbd8af9b5::t_f22e25839e1956 7-37
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_66b7bbbd8af9b5::t_4e8e728ad89668 1-409
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyForm.tsx
+  s_66b7bbbd8af9b5::t_053b4c09be31ce 1-97
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurveyPrompt.tsx
+  s_66b7bbbd8af9b5::t_f12c2f1ca930d1 1-52
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyEligibility.ts
+  s_66b7bbbd8af9b5::t_55ffd0b2a9a2ef 1-42
+src/components/PremiumUpgradeSurvey/premiumUpgradeSurveyGrace.ts
+  s_66b7bbbd8af9b5::t_9b2ce8023e9508 1-75
+src/components/PremiumUpgradeSurvey/usePremiumSurveyBlocked.ts
+  s_66b7bbbd8af9b5::t_a5af393276fda4 1-42
+src/components/PremiumUpgradeSurvey/usePremiumSurveyPreviewOverride.ts
+  s_66b7bbbd8af9b5::t_247d88c3518412 1-18
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_66b7bbbd8af9b5::t_53f39d2f64ff6c 1-165
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_66b7bbbd8af9b5::t_11fa59da694ab6 1-172
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_66b7bbbd8af9b5::t_c8a385f33c1614 1-369
+src/components/Winter/bottom/WinterBottomWorkspace.css.test.ts
+  s_66b7bbbd8af9b5::t_49f0527f1964b1 1-9
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_66b7bbbd8af9b5::t_299903b719c023 1-137
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_66b7bbbd8af9b5::t_8a36a4d254bd7e 1-115
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_66b7bbbd8af9b5::t_b7fa2b368fa9ef 1-243
+src/components/Winter/core/Winter.css
+  s_66b7bbbd8af9b5::t_8ac38593d51c13 1-2064
+src/components/Winter/core/Winter.css.test.ts
+  s_66b7bbbd8af9b5::t_5bbfef6ce9de9e 1-15
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_66b7bbbd8af9b5::t_d793e819db0cad 1-220
+src/components/Winter/core/WinterCompare.tsx
+  s_66b7bbbd8af9b5::t_24f7d74d491b6b 1-131
+src/components/Winter/core/WinterDialogs.tsx
+  s_66b7bbbd8af9b5::t_51b573eeb8461a 1-352
+src/components/Winter/core/WinterLegend.tsx
+  s_66b7bbbd8af9b5::t_95159bdf74dba1 1-52
+src/components/Winter/core/WinterMap.tsx
+  s_66b7bbbd8af9b5::t_77224ad7a0d51c 1-144
+src/components/Winter/core/WinterToolbar.tsx
+  s_66b7bbbd8af9b5::t_c147b5800ae1fa 1-83
+src/components/Winter/core/index.ts
+  s_66b7bbbd8af9b5::t_6944f511ff6a57 1-23
+src/components/Winter/core/mapBox.ts
+  s_66b7bbbd8af9b5::t_d894ea8e5989ff 1-40
+src/components/Winter/core/useWinterForecast.test.ts
+  s_66b7bbbd8af9b5::t_d5e964e4f45416 1-255
+src/components/Winter/core/useWinterForecast.ts
+  s_66b7bbbd8af9b5::t_ac48e00b26cace 1-215
+src/components/Winter/core/useWinterHistory.ts
+  s_66b7bbbd8af9b5::t_712193a4895da3 1-155
+src/components/Winter/core/winterExport.test.ts
+  s_66b7bbbd8af9b5::t_8f245baaf8dd82 1-52
+src/components/Winter/core/winterExport.ts
+  s_66b7bbbd8af9b5::t_d91210f05a3899 1-221
+src/components/Winter/core/winterModel.test.ts
+  s_66b7bbbd8af9b5::t_f82176cddf9374 1-159
+src/components/Winter/core/winterModel.ts
+  s_66b7bbbd8af9b5::t_303e4d7a6aa01d 1-590
+src/components/Winter/core/winterPersistence.test.ts
+  s_66b7bbbd8af9b5::t_cef9de2456c516 1-66
+src/components/Winter/core/winterPersistence.ts
+  s_66b7bbbd8af9b5::t_2acd33325d97df 1-75
+src/components/Winter/core/winterTypes.ts
+  s_66b7bbbd8af9b5::t_00b54d68ac1c96 1-83
+src/components/Winter/sidebar/WinterRail.tsx
+  s_66b7bbbd8af9b5::t_f119e8e7cf118c 1-159
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_66b7bbbd8af9b5::t_ff77021b4c1d83 1-293
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_66b7bbbd8af9b5::t_f26315f167ec76 1-494
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_66b7bbbd8af9b5::t_8eff0dd1ed8fd2 1-155
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_66b7bbbd8af9b5::t_2ab68166dcf593 1-290
+src/components/Winter/sidebar/panels/DiscussionPanel.tsx
+  s_66b7bbbd8af9b5::t_b9a116dcebaf69 1-120
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_66b7bbbd8af9b5::t_6cdd5154d855b6 1-226
+src/components/Winter/sidebar/panels/TimelinePanel.tsx
+  s_66b7bbbd8af9b5::t_aa31593c07fa30 1-123
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_66b7bbbd8af9b5::t_d0a44488e3be14 1-157
+src/components/ui/dialog.tsx
+  s_66b7bbbd8af9b5::t_f96f4df75424cc 20-24,28-29,73,77,79-80,85
+src/config/autoTstmDisable.ts
+  s_66b7bbbd8af9b5::t_58d5a576c89c0d 2-13,15,18
+src/config/feedback.ts
+  s_66b7bbbd8af9b5::t_84ad5a7b17e032 18-23,36-38
+src/config/forecastWorkspaces.test.ts
+  s_66b7bbbd8af9b5::t_f3583033661862 52-53,56,86-95
+src/features/README.md
+  s_66b7bbbd8af9b5::t_c62540af3e2a3c 10-12
+src/features/yearInForecasting/CardScene.test.tsx
+  s_66b7bbbd8af9b5::t_a1622bf8737e58 1-193
+src/features/yearInForecasting/CardScene.tsx
+  s_66b7bbbd8af9b5::t_9ce654d21dfa38 1-462
+src/features/yearInForecasting/ChromeBar.test.tsx
+  s_66b7bbbd8af9b5::t_075828b43a3ba5 1-57
+src/features/yearInForecasting/ChromeBar.tsx
+  s_66b7bbbd8af9b5::t_65a2450714b704 1-70
+src/features/yearInForecasting/GuessScenes.test.tsx
+  s_66b7bbbd8af9b5::t_aabcf2bcd12a49 1-120
+src/features/yearInForecasting/GuessScenes.tsx
+  s_66b7bbbd8af9b5::t_9fbdcfd5df308b 1-365
+src/features/yearInForecasting/InfoScenes.tsx
+  s_66b7bbbd8af9b5::t_6a867d0c764cf4 1-293
+src/features/yearInForecasting/MapScenes.tsx
+  s_66b7bbbd8af9b5::t_5499202e1334d0 1-237
+src/features/yearInForecasting/MapTile.tsx
+  s_66b7bbbd8af9b5::t_e21bb169d322bb 1-81
+src/features/yearInForecasting/MapWorld.tsx
+  s_66b7bbbd8af9b5::t_fe96f587c952f0 1-307
+src/features/yearInForecasting/README.md
+  s_66b7bbbd8af9b5::t_3617845f941a99 1-218
+src/features/yearInForecasting/ReviewPanel.test.tsx
+  s_66b7bbbd8af9b5::t_f31755cca68027 1-64
+src/features/yearInForecasting/ReviewPanel.tsx
+  s_66b7bbbd8af9b5::t_9f0c969080d953 1-87
+src/features/yearInForecasting/ReviewPanelParts.tsx
+  s_66b7bbbd8af9b5::t_0a2a7dffae6cce 1-153
+src/features/yearInForecasting/SceneFooter.test.tsx
+  s_66b7bbbd8af9b5::t_62fad8c758c59a 1-39
+src/features/yearInForecasting/SceneFooter.tsx
+  s_66b7bbbd8af9b5::t_c64ab8bd319a74 1-101
+src/features/yearInForecasting/SceneStage.test.tsx
+  s_66b7bbbd8af9b5::t_848dcfc38ff583 1-39
+src/features/yearInForecasting/SceneStage.tsx
+  s_66b7bbbd8af9b5::t_62a8426e57ca0d 1-100
+src/features/yearInForecasting/ShiftWordmark.tsx
+  s_66b7bbbd8af9b5::t_928deee8a26cf2 1-109
+src/features/yearInForecasting/YearExperienceView.tsx
+  s_66b7bbbd8af9b5::t_2bc31333618396 1-142
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_66b7bbbd8af9b5::t_41091a4044b0bc 1-179
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_66b7bbbd8af9b5::t_4015c4b9250199 1-183
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_66b7bbbd8af9b5::t_a60355835d093e 1-121
+src/features/yearInForecasting/brand.ts
+  s_66b7bbbd8af9b5::t_471f96108be200 1-57
+src/features/yearInForecasting/copy.test.ts
+  s_66b7bbbd8af9b5::t_e9f517300ae246 1-259
+src/features/yearInForecasting/copy.ts
+  s_66b7bbbd8af9b5::t_77293cdbf7e621 1-49
+src/features/yearInForecasting/copyFeedback.ts
+  s_66b7bbbd8af9b5::t_44e24d72a910f4 1-141
+src/features/yearInForecasting/copyNarrative.ts
+  s_66b7bbbd8af9b5::t_828804bab374c2 1-274
+src/features/yearInForecasting/copyRecap.ts
+  s_66b7bbbd8af9b5::t_aac83a40921d84 1-259
+src/features/yearInForecasting/copyTypes.ts
+  s_66b7bbbd8af9b5::t_f505e370aa00b9 1-152
+src/features/yearInForecasting/data/README.md
+  s_66b7bbbd8af9b5::t_361ecef745b38a 1-5
+src/features/yearInForecasting/data/buildYearData.test.ts
+  s_66b7bbbd8af9b5::t_7708e9db040397 1-92
+src/features/yearInForecasting/data/buildYearData.ts
+  s_66b7bbbd8af9b5::t_a9e5a5c42ca0dc 1-192
+src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
+  s_66b7bbbd8af9b5::t_4beee489c5a8df 1-92
+src/features/yearInForecasting/data/useYearInForecastingData.ts
+  s_66b7bbbd8af9b5::t_38efd4015b1eb0 1-72
+src/features/yearInForecasting/derive.test.ts
+  s_66b7bbbd8af9b5::t_3dd571860ab607 1-233
+src/features/yearInForecasting/derive.ts
+  s_66b7bbbd8af9b5::t_65fc2c1f8cd497 1-189
+src/features/yearInForecasting/fixtures.ts
+  s_66b7bbbd8af9b5::t_6193ec5b36d5d6 1-108
+src/features/yearInForecasting/fonts.ts
+  s_66b7bbbd8af9b5::t_9b5be2d263d99e 1-51
+src/features/yearInForecasting/forecasterType.test.ts
+  s_66b7bbbd8af9b5::t_1be3c87dcba4ea 1-141
+src/features/yearInForecasting/forecasterType.ts
+  s_66b7bbbd8af9b5::t_99325ff10b1432 1-143
+src/features/yearInForecasting/format.ts
+  s_66b7bbbd8af9b5::t_310ff93a7c5dbc 1-72
+src/features/yearInForecasting/gestureMath.test.ts
+  s_66b7bbbd8af9b5::t_66902b9e90e2d3 1-23
+src/features/yearInForecasting/gestureMath.ts
+  s_66b7bbbd8af9b5::t_45d21f670d5c28 1-83
+src/features/yearInForecasting/keyboardNavigation.ts
+  s_66b7bbbd8af9b5::t_3964a6260b0e53 1-51
+src/features/yearInForecasting/mapCamera.test.ts
+  s_66b7bbbd8af9b5::t_7f1d8920c9e339 1-32
+src/features/yearInForecasting/mapCamera.ts
+  s_66b7bbbd8af9b5::t_6ba9a0ba3a139e 1-307
+src/features/yearInForecasting/mapProjection.test.ts
+  s_66b7bbbd8af9b5::t_ba3631d152bf56 1-102
+src/features/yearInForecasting/mapProjection.ts
+  s_66b7bbbd8af9b5::t_be330470559348 1-205
+src/features/yearInForecasting/model.ts
+  s_66b7bbbd8af9b5::t_7eecf762393a41 1-44
+src/features/yearInForecasting/reviewTools.test.ts
+  s_66b7bbbd8af9b5::t_cc45e40b4f1a50 1-15
+src/features/yearInForecasting/reviewTools.ts
+  s_66b7bbbd8af9b5::t_813ac556f6f09a 1-5
+src/features/yearInForecasting/sceneHooks.test.tsx
+  s_66b7bbbd8af9b5::t_e72e27964fbdc7 1-53
+src/features/yearInForecasting/sceneHooks.ts
+  s_66b7bbbd8af9b5::t_bd18253856f9fe 1-117
+src/features/yearInForecasting/sceneTypes.ts
+  s_66b7bbbd8af9b5::t_a57d9f6e0aa8c6 1-13
+src/features/yearInForecasting/sceneView.ts
+  s_66b7bbbd8af9b5::t_2d33b53f0976a2 1-58
+src/features/yearInForecasting/scenes.test.ts
+  s_66b7bbbd8af9b5::t_dbe7cda5391d32 1-74
+src/features/yearInForecasting/scenes.ts
+  s_66b7bbbd8af9b5::t_ec252cca02687c 1-56
+src/features/yearInForecasting/shareCard.ts
+  s_66b7bbbd8af9b5::t_da7ec3439f7a07 1-221
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_66b7bbbd8af9b5::t_97b6179201ccc8 1-948
+src/features/yearInForecasting/shareCardModel.ts
+  s_66b7bbbd8af9b5::t_cc3f6832bf6d48 1-74
+src/features/yearInForecasting/shareCardPaint.ts
+  s_66b7bbbd8af9b5::t_ff16358dbcadc6 1-256
+src/features/yearInForecasting/shareCardShift.ts
+  s_66b7bbbd8af9b5::t_d3d48328480e9d 1-112
+src/features/yearInForecasting/shareCardTile.ts
+  s_66b7bbbd8af9b5::t_4ac72e1b87998d 1-214
+src/features/yearInForecasting/shiftLettering.ts
+  s_66b7bbbd8af9b5::t_cd89d61494b9b9 1-86
+src/features/yearInForecasting/trailDom.ts
+  s_66b7bbbd8af9b5::t_1a2899786e1e65 1-196
+src/features/yearInForecasting/urlSettings.ts
+  s_66b7bbbd8af9b5::t_95e44a83ca205a 1-59
+src/features/yearInForecasting/useExperienceAssets.test.tsx
+  s_66b7bbbd8af9b5::t_4ab9153f7adf64 1-73
+src/features/yearInForecasting/useExperienceAssets.ts
+  s_66b7bbbd8af9b5::t_3178a9c61f31e4 1-76
+src/features/yearInForecasting/useJourneyState.ts
+  s_66b7bbbd8af9b5::t_a15a23ae4ab00f 1-51
+src/features/yearInForecasting/useSceneGestures.test.ts
+  s_66b7bbbd8af9b5::t_e134512024741b 1-68
+src/features/yearInForecasting/useSceneGestures.ts
+  s_66b7bbbd8af9b5::t_68b2bd503f7b08 1-144
+src/features/yearInForecasting/useSceneKeyboard.test.ts
+  s_66b7bbbd8af9b5::t_49303ccad7628a 1-92
+src/features/yearInForecasting/useSceneKeyboard.ts
+  s_66b7bbbd8af9b5::t_e2de8eb0663076 1-51
+src/features/yearInForecasting/useYearRecapData.test.ts
+  s_66b7bbbd8af9b5::t_6273542a747352 1-106
+src/features/yearInForecasting/useYearRecapData.ts
+  s_66b7bbbd8af9b5::t_709ea04cc7aa10 1-51
+src/features/yearInForecasting/yearInForecasting.css
+  s_66b7bbbd8af9b5::t_bed5804ce1d687 1-3468
+src/hooks/__tests__/useAutoTstm.test.tsx
+  s_66b7bbbd8af9b5::t_05d3a984db9e61 2-4,7,9,11-12,16,21-24,30-31,34-45,48,51-52,56,59-60,62
+src/hooks/categoricalWorker.test.ts
+  s_66b7bbbd8af9b5::t_b46d0c16b6b5d1 4-6,9,12-20,22,32-33,37,46,48-52,57,64,68,75-134
+src/hooks/categoricalWorker.ts
+  s_66b7bbbd8af9b5::t_498ea620f298b0 25-34,79,81,91-94,106,125-126
+src/hooks/useAutoSave.test.tsx
+  s_66b7bbbd8af9b5::t_09e1587dc0f0f0 9,18-19,235-264,389-411
+src/hooks/useAutoSave.ts
+  s_66b7bbbd8af9b5::t_028fd994aeb98d 11,35,101,105,118,120-123,308,319,479,490,492-497,522,524,589,594,601,603,609,616-617,622,626
+src/hooks/useWinterAutoSave.ts
+  s_66b7bbbd8af9b5::t_08961d37f8dbb9 1-103
+src/instrument.test.ts
+  s_66b7bbbd8af9b5::t_42b57333ee1edc 186,199-203,464-490,533-627
+src/instrument.ts
+  s_66b7bbbd8af9b5::t_cb0ea22d5376e6 46-47,90-98,100-101,103-107,109,113,165-188,190,194-195,269
+src/lib/premiumUpgradeSurveyState.ts
+  s_66b7bbbd8af9b5::t_28642e533f087d 1-123
+src/lib/telemetry/consent.ts
+  s_66b7bbbd8af9b5::t_6da379cd6bee50 4-5,7,11,15,18,25,35,45,49,56,62,66,75,81-85,87-91
+src/lib/telemetry/consentBroadcast.ts
+  s_66b7bbbd8af9b5::t_43ed0cbaa0b698 1-8
+src/lib/telemetry/events.ts
+  s_66b7bbbd8af9b5::t_a21e7074c537cd 6-10
+src/lib/telemetry/index.test.ts
+  s_66b7bbbd8af9b5::t_37de5c302c6c28 39-49,78-83
+src/pages/AccountPage.test.tsx
+  s_66b7bbbd8af9b5::t_f6a2ae9fcd2ea2 192-225
+src/pages/AccountPage.tsx
+  s_66b7bbbd8af9b5::t_bf271d09576af9 499,521-526
+src/pages/CloudLibraryPage.test.tsx
+  s_66b7bbbd8af9b5::t_8f5d11543ace06 125,442-446,539-540,629-632
+src/pages/ForecastPage.test.tsx
+  s_66b7bbbd8af9b5::t_311ab87a277439 43,241,515,518,737-756
+src/pages/WinterPage.test.tsx
+  s_66b7bbbd8af9b5::t_da6e622d0b0d56 1-54
+src/pages/WinterPage.tsx
+  s_66b7bbbd8af9b5::t_0c9d4113b51902 1-34
+src/pages/cloudLibraryWorkspace.test.ts
+  s_66b7bbbd8af9b5::t_eb5eca39201a57 53,83
+src/pages/forecastPageController.ts
+  s_66b7bbbd8af9b5::t_14c2ee5aca09d9 18,63,387-389,398-399
+src/pages/home/useHomePageLogic.test.tsx
+  s_66b7bbbd8af9b5::t_f29d94428f5c00 218
+src/pages/useDiscussionFormState.test.tsx
+  s_66b7bbbd8af9b5::t_80724c86454bce 29,95-140
+src/pages/useDiscussionFormState.ts
+  s_66b7bbbd8af9b5::t_a3a4640f64d59b 63-82,97-119,161,166-167,183-202,213
+src/pages/useSignedInAccountSettings.ts
+  s_66b7bbbd8af9b5::t_1adb5e1a468faa 13,70
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_66b7bbbd8af9b5::t_b9a207695029ce 24-28,34,36,55,65-80
+src/routing/buildFeatureGatedRoutes.tsx
+  s_66b7bbbd8af9b5::t_a0c76fb823615f 19
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_66b7bbbd8af9b5::t_0411b01f56c314 19,22-25,61,75-76,101,117-118,142-162
+src/store/forecastSlice.test.ts
+  s_66b7bbbd8af9b5::t_5453edca82dad4 12,14,1118-1138
+src/store/forecastSlice.ts
+  s_66b7bbbd8af9b5::t_3dded8fe133a46 685-692,733-738,1055,1058
+src/store/index.ts
+  s_66b7bbbd8af9b5::t_752d53391bc0cb 16,32
+src/store/persistence.test.ts
+  s_66b7bbbd8af9b5::t_3163d88d581386 4,51-63
+src/store/persistence.ts
+  s_66b7bbbd8af9b5::t_f434adb36bf4c1 5,73-76
+src/store/winterSlice.test.ts
+  s_66b7bbbd8af9b5::t_a66e6f5e455f28 1-114
+src/store/winterSlice.ts
+  s_66b7bbbd8af9b5::t_15728f23f7d920 1-136
+src/tailwind.generated.css
+  s_66b7bbbd8af9b5::t_db9992620c001b 705-706,714-716
+src/types/README.md
+  s_66b7bbbd8af9b5::t_4b2580e4d2c467 4-5
+src/types/winter.ts
+  s_66b7bbbd8af9b5::t_4d6a6ecacf5a04 1-125
+src/utils/cycleHistoryPersistence.extra.test.ts
+  s_66b7bbbd8af9b5::t_e49d567b0a5634 348-397
+src/utils/cycleHistoryPersistence.ts
+  s_66b7bbbd8af9b5::t_f705b9d1a0e266 17-21,226-240,261,263,266,309,349,373-374
+src/utils/discussionDraftPersistence.test.ts
+  s_66b7bbbd8af9b5::t_6244b9be20110b 1-71
+src/utils/discussionDraftPersistence.ts
+  s_66b7bbbd8af9b5::t_2a8bed45d234c9 1-87
+src/utils/forecastLedger.test.ts
+  s_66b7bbbd8af9b5::t_cd386874a8a1e5 1-285
+src/utils/forecastLedger.ts
+  s_66b7bbbd8af9b5::t_4ef06d08951bfa 1-261
+src/utils/forecastWorkspaceEnvelope.ts
+  s_66b7bbbd8af9b5::t_4030cfbbeb7564 3,21-22
+src/utils/forecastWorkspacePersistenceAdapter.ts
+  s_66b7bbbd8af9b5::t_35ee8a210298e8 2,29-37
+src/utils/historyRetention.ts
+  s_66b7bbbd8af9b5::t_60a8f416106949 1-10
+src/utils/tstmGeneration.test.ts
+  s_66b7bbbd8af9b5::t_cb6f4c54e148c8 40,48,126,133,147-175
+src/utils/tstmGeneration.ts
+  s_66b7bbbd8af9b5::t_fda1e193f2f8e4 71
+src/utils/verificationV2/gradeHistory.test.ts
+  s_66b7bbbd8af9b5::t_34e657fe484b21 70-94,98-141,154
+src/utils/verificationV2/gradeHistory.ts
+  s_66b7bbbd8af9b5::t_2efb805fb95d67 7,12-16,19,33,35-36,40,49,71-73,81,119-131,140,142-145,155-165,168,171
+src/utils/winterPersistence.test.ts
+  s_66b7bbbd8af9b5::t_65255e96f8b70b 1-201
+src/utils/winterPersistence.ts
+  s_66b7bbbd8af9b5::t_5b8c899a870998 1-109
+src/utils/winterValidation.ts
+  s_66b7bbbd8af9b5::t_6c1cd1be6349c2 1-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d6f582ef4b24f8d77acba7bd252fbd24de6893c",
+  "prompts": {},
+  "sessions": {
+    "s_366b58df4544a9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89c06659ffe0lB5cZ7R0x4PpO",
+        "model": "muse-ember-1.1-free"
+      },
+      "human_author": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    },
+    "s_66b7bbbd8af9b5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6a997d17ffejg61xK7w4QCd4B",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c7f37dc8077347": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a285a4-50df-7010-8d9a-72c88b9383b4",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
