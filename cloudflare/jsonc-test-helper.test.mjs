@@ -37,5 +37,5 @@ test('parseJsonc handles escapes, mixed comment markers, and comma closures in s
 });
 
 test('parseJsonc rejects an unterminated block comment', () => {
-  assert.throws(() => parseJsonc('{"a": 1 /* unterminated'), SyntaxError);
+  assert.throws(() => parseJsonc('{"a": 1} /* unterminated'), SyntaxError);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BETTERSTACK_REQUEST_TIMEOUT_MS,
+  betterStackFetch,
   isAlreadyResolvedOrClosed,
   listOpenMonitorIncidents,
   resolveInternalIncident,
@@ -141,14 +142,18 @@ test('listOpenMonitorIncidents rejects rows that lack an id', async () => {
   );
 });
 
-test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by monitor', async () => {
+test('listOpenMonitorIncidents skips and logs unlinked rows when filtering by monitor', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [{ id: 'orphan', attributes: { cause: '503' } }],
   }), { status: 200 });
-  await assert.rejects(
-    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /missing monitor linkage/,
-  );
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => { warnings.push(args.join(' ')); };
+  try {
+    const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+    assert.deepEqual(incidents, []);
+  } finally { console.warn = originalWarn; }
+  assert.ok(warnings.some((line) => line.includes('orphan')));
 });
 
 test('listOpenMonitorIncidents skips known internal incident ids that lack a monitor link', async () => {
@@ -197,7 +202,7 @@ test('listOpenMonitorIncidents rejects when open incidents exceed the page cap',
   );
 });
 
-test('listOpenMonitorIncidents rejects an all-unlinked page after a linked page', async () => {
+test('listOpenMonitorIncidents skips an unlinked page after a linked page', async () => {
   const fetchImpl = async (url) => {
     const pageParam = new URL(url).searchParams.get('page');
     if (pageParam === '1') {
@@ -218,10 +223,8 @@ test('listOpenMonitorIncidents rejects an all-unlinked page after a linked page'
     }
     return new Response(JSON.stringify({ data: [], pagination: { page: 3, total_pages: 3 } }), { status: 200 });
   };
-  await assert.rejects(
-    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /missing monitor linkage/,
-  );
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.deepEqual(incidents, [{ id: 'linked', cause: '503', monitorId: 'mon-7' }]);
 });
 
 test('listOpenMonitorIncidents ignores a tracked internal incident without monitor linkage', async () => {
@@ -236,7 +239,7 @@ test('listOpenMonitorIncidents ignores a tracked internal incident without monit
   assert.deepEqual(incidents, []);
 });
 
-test('listOpenMonitorIncidents rejects unexpected unlinked rows on a mixed page too', async () => {
+test('listOpenMonitorIncidents skips unexpected unlinked rows on a mixed page', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [
       { id: 'orphan', attributes: { cause: '503' } },
@@ -247,10 +250,8 @@ test('listOpenMonitorIncidents rejects unexpected unlinked rows on a mixed page 
       },
     ],
   }), { status: 200 });
-  await assert.rejects(
-    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
-    /missing monitor linkage/,
-  );
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.deepEqual(incidents, [{ id: 'live', cause: '503', monitorId: 'mon-7' }]);
 });
 
 test('listOpenMonitorIncidents trusts explicit pagination metadata across duplicate pages', async () => {
@@ -298,6 +299,31 @@ test('listOpenMonitorIncidents stops on the last pagination page even with a ful
   assert.equal(incidents.length, 50);
 });
 
-test('Better Stack client requests use the shared timeout budget', () => {
+test('listOpenMonitorIncidents treats next_page null as an explicit last page', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({
+      data: [{
+        id: 'last',
+        attributes: { cause: '503' },
+        relationships: { monitor: { data: { id: 'mon-7' } } },
+      }],
+      pagination: { next_page: null },
+    }), { status: 200 });
+  };
+  const incidents = await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(calls, 1);
+  assert.deepEqual(incidents.map((incident) => incident.id), ['last']);
+});
+
+test('Better Stack client requests use the shared timeout budget', async () => {
   assert.equal(BETTERSTACK_REQUEST_TIMEOUT_MS, 8_000);
+  let captured;
+  await betterStackFetch(async (_url, init) => {
+    captured = init;
+    return new Response('{}');
+  }, 'https://example.invalid');
+  assert.ok(captured.signal instanceof AbortSignal);
+  assert.equal(captured.signal.aborted, false);
 });
