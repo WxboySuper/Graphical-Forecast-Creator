@@ -30,8 +30,8 @@ const EXPIRATION_HOURS = 6;
 // Keep in step with MAX_OBJECT_BYTES in scripts/tstm/publish.py. A larger object is treated as corrupt.
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
-// Health JSON TTL comes from healthCacheTtlSeconds(classification); this constant is for cache-miss answers only.
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
+// Health JSON TTL is computed by healthCacheTtlSeconds(classification) in handleHealth.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MISS_CACHE = { 'Cache-Control': `public, max-age=${MISS_TTL_SECONDS}` };
@@ -132,9 +132,18 @@ const periodHealth = async (bucket, day, now) => {
   return { available: true, stale: false, run, ingestedAt, effectiveEnd };
 };
 
+/** Public health entry: keeps internal sync flags out of the status API response. */
+const publicHealthEntry = (entry) => {
+  const visible = {};
+  for (const [key, value] of Object.entries(entry)) {
+    if (key !== 'storageReadError') visible[key] = value;
+  }
+  return visible;
+};
+
 /** The cache health of one day: `full` from R2, and the other periods are always misses. */
 const dayHealth = async (bucket, day, now) => {
-  const health = { full: await periodHealth(bucket, day, now) };
+  const health = { full: publicHealthEntry(await periodHealth(bucket, day, now)) };
   for (const period of VALID_PERIODS) {
     if (period !== STORED_PERIOD) health[period] = { available: false, reason: 'cache_miss' };
   }
@@ -148,8 +157,10 @@ const handleStatus = async (bucket, now) => {
 };
 
 /**
- * @param {object} bucket
- * @param {number} now
+ * Collects per-day health entries for both stored days, keeping internal storage-read flags for the sync.
+ *
+ * @param {object} bucket R2 binding holding the stored Auto-TSTM objects.
+ * @param {number} now Current time in milliseconds since epoch.
  * @returns {Promise<Array<[number, object]>>}
  */
 export const collectTstmHealthEntries = async (bucket, now) => Promise.all(
@@ -246,7 +257,12 @@ export default {
     }
     const now = Date.now();
     const entries = await collectTstmHealthEntries(bucket, now);
-    await runTstmStatusSync({ env, now, entries });
+    try {
+      await runTstmStatusSync({ env, now, entries });
+    } catch (error) {
+      console.error('[tstm-worker] status sync error', error);
+      throw error;
+    }
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

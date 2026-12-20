@@ -172,7 +172,34 @@ const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, m
 };
 
 /**
- * @param {object} options
+ * Runs one Better Stack sync step, recording failures so later steps still run.
+ *
+ * @param {Array<unknown>} errors
+ * @param {string} label
+ * @param {() => Promise<void>} step
+ */
+const runSyncStep = async (errors, label, step) => {
+  try {
+    await step();
+  } catch (error) {
+    errors.push(error);
+    console.error(`[tstm-status] ${label} failed`, error);
+  }
+};
+
+/**
+ * @param {Array<unknown>} errors
+ * @param {string} message
+ */
+const throwSyncErrors = (errors, message) => {
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, message);
+};
+
+/**
+ * @param {boolean} isFresh
+ * @param {boolean} hasOutage
+ * @param {boolean} isLate
  */
 const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
   if (isFresh) return LATE_RECOVERY_MESSAGE;
@@ -181,7 +208,7 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
 };
 
 export const runLateDataSync = async ({
-  api, state, persist, now, entries, activeMonitor, monitorIncidentsUnavailable,
+  api, state, persist, now, entries, activeMonitor,
 }) => {
   if (hasStorageReadFailure(entries)) {
     console.error('[tstm-status] storage read failure; skipping late-data Better Stack decisions this run');
@@ -193,84 +220,83 @@ export const runLateDataSync = async ({
   const hasOutage = classification.outageFailures.length > 0;
   const isFresh = classification.healthy;
   const lateOnly = isLate && !hasOutage;
-  const monitorOutageLive = Boolean(activeMonitor)
-    || (monitorIncidentsUnavailable && Boolean(state.monitorOutageReportId));
+  const monitorOutageLive = Boolean(activeMonitor) || Boolean(state.monitorOutageReportId);
+  const errors = [];
 
   if (lateOnly && !state.lateDegradedReportId && !monitorOutageLive) {
-    const reportId = await createStatusReport({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      title: LATE_DEGRADED_TITLE,
-      message: LATE_DEGRADED_MESSAGE,
-      resourceStatus: 'degraded',
-    }, api.fetchImpl);
-    await trackRemoteStateAfterCreate(
-      persist,
-      () => { state.lateDegradedReportId = reportId; },
-      () => { state.lateDegradedReportId = null; },
-      async () => {
-        try {
-          await createStatusUpdate({
-            token: api.token,
-            statusPageId: api.statusPageId,
-            resourceId: api.resourceId,
-            reportId,
-            message: LATE_RECOVERY_MESSAGE,
-            resourceStatus: 'resolved',
-          }, api.fetchImpl);
-        } catch (rollbackError) {
-          if (!isTerminalBetterStackStateError(rollbackError)) throw rollbackError;
-        }
-      },
-    );
+    await runSyncStep(errors, 'late degraded report create', async () => {
+      const reportId = await createStatusReport({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        title: LATE_DEGRADED_TITLE,
+        message: LATE_DEGRADED_MESSAGE,
+        resourceStatus: 'degraded',
+      }, api.fetchImpl);
+      await trackRemoteStateAfterCreate(
+        persist,
+        () => { state.lateDegradedReportId = reportId; },
+        () => { state.lateDegradedReportId = null; },
+        async () => {
+          try {
+            await createStatusUpdate({
+              token: api.token,
+              statusPageId: api.statusPageId,
+              resourceId: api.resourceId,
+              reportId,
+              message: LATE_RECOVERY_MESSAGE,
+              resourceStatus: 'resolved',
+            }, api.fetchImpl);
+          } catch (rollbackError) {
+            if (!isTerminalBetterStackStateError(rollbackError)) throw rollbackError;
+          }
+        },
+      );
+    });
   }
 
   if (isLate && !state.lateInternalIncidentId) {
-    const incidentId = await createInternalIncident({
-      token: api.token,
-      requesterEmail: api.requesterEmail,
-      summary: INTERNAL_LATE_SUMMARY,
-      description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
-    }, api.fetchImpl);
-    await trackRemoteStateAfterCreate(
-      persist,
-      () => { state.lateInternalIncidentId = incidentId; },
-      () => { state.lateInternalIncidentId = null; },
-      async () => {
-        try {
+    await runSyncStep(errors, 'late internal incident create', async () => {
+      const incidentId = await createInternalIncident({
+        token: api.token,
+        requesterEmail: api.requesterEmail,
+        summary: INTERNAL_LATE_SUMMARY,
+        description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
+      }, api.fetchImpl);
+      await trackRemoteStateAfterCreate(
+        persist,
+        () => { state.lateInternalIncidentId = incidentId; },
+        () => { state.lateInternalIncidentId = null; },
+        async () => {
           await resolveInternalIncident({
             token: api.token,
             incidentId,
             resolvedBy: api.requesterEmail,
           }, api.fetchImpl);
-        } catch (resolveError) {
-          if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
-        }
-      },
-    );
+        },
+      );
+    });
   }
 
   if (state.lateDegradedReportId && !lateOnly && !monitorOutageLive) {
-    await resolveTrackedLateDegradedReport(
-      api, state, persist, state.lateDegradedReportId,
-      lateDegradedCloseMessage(isFresh, hasOutage, isLate),
-    );
+    await runSyncStep(errors, 'late degraded report close', async () => {
+      await resolveTrackedLateDegradedReport(
+        api, state, persist, state.lateDegradedReportId,
+        lateDegradedCloseMessage(isFresh, hasOutage, isLate),
+      );
+    });
   }
 
   if (isFresh && state.lateInternalIncidentId) {
-    try {
+    await runSyncStep(errors, 'late internal incident resolve', async () => {
       await resolveInternalIncident({
         token: api.token,
         incidentId: state.lateInternalIncidentId,
         resolvedBy: api.requesterEmail,
       }, api.fetchImpl);
-    } catch (error) {
-      if (!isTerminalBetterStackStateError(error)) throw error;
-      console.error('[tstm-status] late internal incident already closed in Better Stack; clearing tracked id', error);
-    }
-    state.lateInternalIncidentId = null;
-    await persist();
+      state.lateInternalIncidentId = null;
+      await persist();
+    });
   }
 
   if (hasOutage && isLate) {
@@ -279,6 +305,8 @@ export const runLateDataSync = async ({
       late: classification.lateFailures,
     });
   }
+
+  throwSyncErrors(errors, '[tstm-status] late-data sync partial failure');
 };
 
 /**
@@ -294,71 +322,80 @@ export const runMonitorOutageSync = async ({
   }
 
   const activeMonitor = openMonitorIncidents[0] ?? null;
+  const errors = [];
 
   if (activeMonitor && state.lateDegradedReportId) {
-    await resolveTrackedLateDegradedReport(
-      api, state, persist, state.lateDegradedReportId, LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
-    );
+    await runSyncStep(errors, 'late degraded report close for monitor outage', async () => {
+      await resolveTrackedLateDegradedReport(
+        api, state, persist, state.lateDegradedReportId, LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
+      );
+    });
   }
 
   if (activeMonitor && !state.monitorOutageReportId) {
-    const reportId = await createStatusReport({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      title: MONITOR_DOWN_TITLE,
-      message: MONITOR_DOWN_MESSAGE,
-      resourceStatus: 'downtime',
-    }, api.fetchImpl);
-    const trackedIncidentId = activeMonitor.id;
-    await trackRemoteStateAfterCreate(
-      persist,
-      () => {
-        state.monitorOutageReportId = reportId;
-        state.trackedMonitorIncidentId = trackedIncidentId;
-      },
-      () => {
-        state.monitorOutageReportId = null;
-        state.trackedMonitorIncidentId = null;
-      },
-      async () => {
-        try {
-          await createStatusUpdate({
-            token: api.token,
-            statusPageId: api.statusPageId,
-            resourceId: api.resourceId,
-            reportId,
-            message: MONITOR_RECOVERY_MESSAGE,
-            resourceStatus: 'resolved',
-          }, api.fetchImpl);
-        } catch (resolveError) {
-          if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
-        }
-      },
-    );
-  }
-
-  if (!activeMonitor && state.monitorOutageReportId) {
-    try {
-      await createStatusUpdate({
+    await runSyncStep(errors, 'monitor downtime report create', async () => {
+      const reportId = await createStatusReport({
         token: api.token,
         statusPageId: api.statusPageId,
         resourceId: api.resourceId,
-        reportId: state.monitorOutageReportId,
-        message: MONITOR_RECOVERY_MESSAGE,
-        resourceStatus: 'resolved',
+        title: MONITOR_DOWN_TITLE,
+        message: MONITOR_DOWN_MESSAGE,
+        resourceStatus: 'downtime',
       }, api.fetchImpl);
-    } catch (error) {
-      if (!isTerminalBetterStackStateError(error)) throw error;
-      console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', error);
-    }
-    state.monitorOutageReportId = null;
-    state.trackedMonitorIncidentId = null;
-    await persist();
+      const trackedIncidentId = activeMonitor.id;
+      await trackRemoteStateAfterCreate(
+        persist,
+        () => {
+          state.monitorOutageReportId = reportId;
+          state.trackedMonitorIncidentId = trackedIncidentId;
+        },
+        () => {
+          state.monitorOutageReportId = null;
+          state.trackedMonitorIncidentId = null;
+        },
+        async () => {
+          try {
+            await createStatusUpdate({
+              token: api.token,
+              statusPageId: api.statusPageId,
+              resourceId: api.resourceId,
+              reportId,
+              message: MONITOR_RECOVERY_MESSAGE,
+              resourceStatus: 'resolved',
+            }, api.fetchImpl);
+          } catch (resolveError) {
+            if (!isTerminalBetterStackStateError(resolveError)) throw resolveError;
+          }
+        },
+      );
+    });
+  }
+
+  if (!activeMonitor && state.monitorOutageReportId) {
+    await runSyncStep(errors, 'monitor outage report close', async () => {
+      try {
+        await createStatusUpdate({
+          token: api.token,
+          statusPageId: api.statusPageId,
+          resourceId: api.resourceId,
+          reportId: state.monitorOutageReportId,
+          message: MONITOR_RECOVERY_MESSAGE,
+          resourceStatus: 'resolved',
+        }, api.fetchImpl);
+      } catch (error) {
+        if (!isTerminalBetterStackStateError(error)) throw error;
+        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', error);
+      }
+      state.monitorOutageReportId = null;
+      state.trackedMonitorIncidentId = null;
+      await persist();
+    });
   } else if (activeMonitor && state.trackedMonitorIncidentId && activeMonitor.id !== state.trackedMonitorIncidentId) {
     state.trackedMonitorIncidentId = activeMonitor.id;
     await persist();
   }
+
+  throwSyncErrors(errors, '[tstm-status] monitor-outage sync partial failure');
 };
 
 /**
@@ -429,7 +466,6 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
       now,
       entries,
       activeMonitor,
-      monitorIncidentsUnavailable: openMonitorIncidents === null,
     });
   } catch (error) {
     syncErrors.push(error);
