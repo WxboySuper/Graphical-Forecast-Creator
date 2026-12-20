@@ -1,0 +1,19 @@
+cloudflare/telemetry/digest.mjs
+  s_261ab9d8bf5182::t_5cd39cfce89090 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "95f3569faa2a69015845130d98da739ee033e46d",
+  "prompts": {},
+  "sessions": {
+    "s_261ab9d8bf5182": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ba7af98ffehDnwlsgF76hDqH",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
