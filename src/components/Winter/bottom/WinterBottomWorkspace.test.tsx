@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
+import type { WinterArea } from '../core/winterTypes';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
 
 const drawnPolygon = { type: 'Polygon', coordinates: [[[-100, 42], [-99, 42], [-99, 43], [-100, 42]]] } as const;
 const mockController = {
   doc: createExampleDoc(),
   updateDoc: jest.fn(),
-  commitAreas: jest.fn(() => true),
+  commitAreas: jest.fn((_updater: (areas: WinterArea[]) => WinterArea[]) => true),
   replaceDoc: jest.fn(),
   undo: jest.fn(),
   redo: jest.fn(),
@@ -20,7 +21,7 @@ const mockController = {
   selectedAreaId: null,
   selectArea: jest.fn(),
   setActiveWindowId: jest.fn(),
-  setActiveLayerId: jest.fn(),
+  setActiveLayerId: jest.fn((_id: string | null) => undefined),
   saveStatus: 'saved',
   lastSaved: null,
   discussionResetKey: 0,
