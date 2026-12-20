@@ -233,6 +233,30 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
   assert.doesNotMatch(config, /"pattern": "app\.gfcweather\.com"/);
 });
 
+test('the beta wrangler config routes asset paths through the Worker', async () => {
+  const config = JSON.parse(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  assert.ok(config.assets.run_worker_first.includes('/assets'));
+  assert.ok(config.assets.run_worker_first.includes('/assets/*'));
+});
+
+test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
+  const missing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+
+  const failed = new Response('<!doctype html><html><body>forbidden</body></html>', {
+    status: 403,
+    headers: { 'content-type': 'text/html' },
+  });
+  const passthrough = await worker.fetch(new Request('https://beta.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.resolve(failed) },
+  });
+  assert.equal(passthrough, failed);
+  assert.equal(passthrough.status, 403);
+});
+
 test('authentication rejects signed sessions when no authorized party is configured', async () => {
   const env = createEnv();
   env.CLERK_AUTHORIZED_PARTIES = '';

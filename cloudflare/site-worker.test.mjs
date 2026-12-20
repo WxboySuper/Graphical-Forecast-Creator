@@ -260,6 +260,61 @@ test('the exact assets mount never receives the SPA HTML fallback', async () => 
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('non-2xx HTML responses under the assets mount pass through unchanged', async () => {
+  for (const status of [301, 403, 404, 500, 503]) {
+    const expected = new Response(`<html><body>error ${status}</body></html>`, {
+      status,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'x-asset-error': String(status) },
+    });
+    const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
+      ASSETS: { fetch: () => Promise.resolve(expected) },
+    });
+    assert.equal(response, expected, String(status));
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('x-asset-error'), String(status));
+  }
+});
+
+test('a successful HTML response under the assets mount becomes the uncached 404', async () => {
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/missing.js'), {
+    ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { status: 201, headers: { 'content-type': 'text/html' } })) },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('the missing-asset 404 keeps asset security headers and cancels the dropped body', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('<!doctype html><html></html>')); },
+    cancel() { cancelled = true; },
+  });
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/missing.js'), {
+    ASSETS: {
+      fetch: () => Promise.resolve(new Response(body, {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'strict-transport-security': 'max-age=31536000',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'strict-origin-when-cross-origin',
+          'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+          'content-security-policy': "default-src 'self'; frame-ancestors 'none'",
+          'cache-control': 'public, max-age=31536000, immutable',
+        },
+      })),
+    },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-type'), null);
+  assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  assert.equal(response.headers.get('content-security-policy'), "default-src 'self'; frame-ancestors 'none'");
+  assert.equal(cancelled, true);
+});
+
 test('only HTML under the assets mount is turned into a 404', async () => {
   const serve = (path, contentType) => worker.fetch(new Request(`https://app.gfcweather.com${path}`), {
     ASSETS: { fetch: () => Promise.resolve(new Response('body', { headers: { 'content-type': contentType } })) },
