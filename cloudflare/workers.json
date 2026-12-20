@@ -36,7 +36,7 @@
       "migrateBeforeDeploy": false,
       "targets": ["production"],
       "deployPath": "deploy-main-to-vps",
-      "watchPaths": ["cloudflare/site-worker*.mjs", "cloudflare/wrangler.production.jsonc", "public/**", "src/**", "index.html", "package.json", "pnpm-lock.yaml", "vite.config.ts"]
+      "watchPaths": ["cloudflare/asset-guard.mjs", "cloudflare/site-worker*.mjs", "cloudflare/wrangler.production.jsonc", "public/**", "src/**", "index.html", "package.json", "pnpm-lock.yaml", "vite.config.ts"]
     },
     {
       "name": "gfc-marketing",
