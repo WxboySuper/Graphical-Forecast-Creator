@@ -67,6 +67,7 @@ export function expectedRefreshedEntitlement(snapshotEntitlement, person) {
   const status = intent.status;
   const active = status === 'active' || status === 'trialing';
   const betaOverrideActive = base.betaOverrideActive;
+  const stripeSource = active ? 'stripe' : 'none';
   return {
     ...base,
     premiumActive: betaOverrideActive || active,
@@ -75,7 +76,7 @@ export function expectedRefreshedEntitlement(snapshotEntitlement, person) {
     cancelAtPeriodEnd: intent.cancelAtPeriodEnd,
     currentPeriodEnd: new Date(intent.currentPeriodEndSeconds * 1000).toISOString(),
     planInterval: intent.interval === 'year' ? 'annual' : 'monthly',
-    effectiveSource: betaOverrideActive ? 'beta_override' : active ? 'stripe' : 'none',
+    effectiveSource: betaOverrideActive ? 'beta_override' : stripeSource,
     pendingStripeSync: false,
     // The Worker stamps lastStripeEventCreated with the refresh attempt time
     // for the webhook order guard; it is wall-clock dependent like updatedAt.

@@ -170,6 +170,9 @@ test('CLI argument parsing validates integer seed and limit values', () => {
     seed: 7, limit: 2, out: 'report.json',
   });
   assert.throws(() => parseArgs(['--seed', 'abc']), /--seed/);
+  assert.throws(() => parseArgs(['--seed', '0x10']), /--seed/);
+  assert.throws(() => parseArgs(['--seed', '1e3']), /--seed/);
+  assert.throws(() => parseArgs(['--seed', ' 5 ']), /--seed/);
   assert.throws(() => parseArgs(['--seed']), /--seed/);
   assert.throws(() => parseArgs(['--limit', 'abc']), /--limit/);
   assert.throws(() => parseArgs(['--limit', '-1']), /--limit/);
@@ -183,6 +186,24 @@ test('exactPayload validates targets and keeps exact lengths for small targets',
   assert.equal(exactPayload(100).length, 100);
   assert.throws(() => exactPayload(1), /at least 2/);
   assert.throws(() => exactPayload(9.5), /at least 2/);
+});
+
+test('Stripe stub parses customer lookups with any query order and rejects unknown paths', async () => {
+  const person = { clerkId: 'user_stub_test', stripeIntent: premiumIntent('user_stub_test', 'active') };
+  const restore = installExternalStubs([person]);
+  try {
+    const response = await globalThis.fetch(
+      `https://api.stripe.com/v1/subscriptions?status=all&customer=${person.stripeIntent.customerId}&limit=100`,
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data[0].id, person.stripeIntent.subscriptionId);
+    await assert.rejects(
+      () => globalThis.fetch('https://api.stripe.com/v1/subscriptions/unexpected/extra'),
+      /could not classify Stripe subscriptions URL/,
+    );
+  } finally {
+    restore();
+  }
 });
 
 test('actualChecksums names corrupt stored JSON rows', () => {

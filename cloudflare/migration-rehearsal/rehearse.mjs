@@ -190,9 +190,11 @@ export function installExternalStubs(people, { deletedClerkIds = new Set() } = {
     }
     if (url.startsWith('https://api.stripe.com/v1/subscriptions')) {
       stats.stripeLookups += 1;
-      const rest = url.slice('https://api.stripe.com/v1/subscriptions'.length);
-      const byCustomer = rest.startsWith('?customer=');
-      const key = decodeURIComponent(byCustomer ? rest.slice('?customer='.length).split('&')[0] : rest.replace(/^\//, '').split('?')[0]);
+      const parsed = new URL(url);
+      const pathMatch = parsed.pathname.match(/^\/v1\/subscriptions\/([^/]+)$/);
+      const byCustomer = parsed.pathname === '/v1/subscriptions' && parsed.searchParams.has('customer');
+      const key = byCustomer ? parsed.searchParams.get('customer') || '' : pathMatch ? decodeURIComponent(pathMatch[1]) : '';
+      if (!key) throw new Error(`Rehearsal stub could not classify Stripe subscriptions URL: ${url}`);
       const intent = byCustomer ? intentByCustomerId(key) : intentBySubscriptionId(key);
       if (!intent || intent.status === 'missing') {
         return Response.json(
@@ -261,7 +263,7 @@ async function readAllRows(db, table, orderBy) {
 
 export async function readAllTables(db) {
   const [users, settings, entitlements, metrics, cloudCycles, workflowAwareness, customProducts,
-    stripeEvents, productMetricEvents, billingCleanupQueue] = await Promise.all([
+    billingCleanupQueue] = await Promise.all([
     readAllRows(db, 'users', 'clerk_id'),
     readAllRows(db, 'user_settings', 'user_id'),
     readAllRows(db, 'user_entitlements', 'user_id'),
@@ -269,8 +271,6 @@ export async function readAllTables(db) {
     readAllRows(db, 'cloud_cycles', 'user_id, id'),
     readAllRows(db, 'workflow_awareness', 'user_id, cycle_id'),
     readAllRows(db, 'custom_products', 'user_id, slot_id'),
-    readAllRows(db, 'stripe_events', 'event_id'),
-    readAllRows(db, 'product_metric_events', 'event_id'),
     readAllRows(db, 'billing_cleanup_queue', 'stripe_customer_id'),
   ]);
   const toMap = (rows, key) => new Map(rows.map((row) => [row[key], row]));
@@ -282,8 +282,6 @@ export async function readAllTables(db) {
     cloudCycles: new Map(cloudCycles.map((row) => [`${row.user_id}:${row.id}`, row])),
     workflowAwareness: new Map(workflowAwareness.map((row) => [`${row.user_id}:${row.cycle_id}`, row])),
     customProducts: new Map(customProducts.map((row) => [`${row.user_id}:${row.slot_id}`, row])),
-    stripeEvents: toMap(stripeEvents, 'event_id'),
-    productMetricEvents,
     billingCleanupQueue: toMap(billingCleanupQueue, 'stripe_customer_id'),
   };
 }
@@ -881,8 +879,11 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
 }
 
 function parseIntegerArgument(value, flag, { minimum = Number.NEGATIVE_INFINITY } = {}) {
+  if (value === undefined || !/^-?\d+$/.test(value)) {
+    throw new Error(`${flag} requires an integer${minimum === 0 ? ' of 0 or more' : ''}.`);
+  }
   const parsed = Number(value);
-  if (value === undefined || value === '' || !Number.isInteger(parsed) || parsed < minimum) {
+  if (!Number.isSafeInteger(parsed) || parsed < minimum) {
     throw new Error(`${flag} requires an integer${minimum === 0 ? ' of 0 or more' : ''}.`);
   }
   return parsed;
