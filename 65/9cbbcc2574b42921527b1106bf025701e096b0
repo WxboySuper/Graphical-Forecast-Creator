@@ -1,0 +1,31 @@
+src/components/Winter/WinterStage3Controls.test.tsx
+  s_e96c470d666108::t_1f2662c02480cd 56,60-68
+  s_66d46e99d25593::t_9cb7ef422de974 69
+src/pages/WinterPage.test.tsx
+  s_e96c470d666108::t_1f2662c02480cd 75-77,80,82,84,88-89
+  s_e96c470d666108::t_ad87f5eff0aa20 6,22-26,78-79,81,83,85-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "659cbbcc2574b42921527b1106bf025701e096b0",
+  "prompts": {},
+  "sessions": {
+    "s_66d46e99d25593": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b19b0ebffeo5ZjgPqnbbsK5K",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e96c470d666108": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a294e7-0fbe-70d1-9670-bb6e5176ee70",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
