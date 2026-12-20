@@ -1,7 +1,7 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
@@ -24,13 +24,32 @@ const createToken = (sessionId = 'sess_beta_test') => {
   return `${content}.${sign('RSA-SHA256', Buffer.from(content), privateKey).toString('base64url')}`;
 };
 
-const createEnv = (db = new D1Mock(), snapshot = null) => ({
+const emailHash = (email) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+const snapshotManifest = (overrides = {}) => ({
+  projectId: 'beta-project',
+  fullSnapshotCount: 2,
+  userSnapshotCount: 1,
+  userSnapshotEmailHashes: [emailHash('test@example.com')],
+  skippedNoEmailCount: 0,
+  malformedLegacyCycleCount: 0,
+  accountFailures: [],
+  complete: true,
+  ...overrides,
+});
+
+const createEnv = (db = new D1Mock(), snapshot = null, manifest = snapshot ? snapshotManifest() : null) => ({
   ...createWebhookEnv(db),
   PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
   ASSETS: { fetch: () => new Response('assets') },
-  FIRESTORE_SNAPSHOT: { get: () => snapshot ? ({ json: () => snapshot }) : null },
+  FIRESTORE_SNAPSHOT: {
+    get: (key) => {
+      if (key === 'manifest.json') return manifest ? { json: () => manifest } : null;
+      if (key === `by-email/${emailHash('test@example.com')}.json`) return snapshot ? { json: () => snapshot } : null;
+      return null;
+    },
+  },
 });
 
 const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
@@ -391,7 +410,10 @@ test('a changed email warns instead of linking, then migrates after the verified
   const keyAwareEnv = {
     ...createEnv(db),
     FIRESTORE_SNAPSHOT: {
-      get: async (key) => key === await __test.emailSnapshotKey('test@example.com') ? { json: () => oldSnapshot } : null,
+      get: async (key) => {
+        if (key === 'manifest.json') return { json: () => snapshotManifest() };
+        return key === await __test.emailSnapshotKey('test@example.com') ? { json: () => oldSnapshot } : null;
+      },
     },
   };
   try {
@@ -507,6 +529,32 @@ test('snapshot migration refuses a snapshot whose email does not match the sign-
     assert.equal(db.settings.has('user_beta_test'), false);
     assert.equal(db.users.has('user_beta_test'), false);
   });
+});
+
+test('snapshot migration refuses a snapshot not covered by a complete migration manifest', async () => {
+  const snapshot = {
+    uid: 'firebase_owner_uid', email: 'test@example.com',
+    userProfile: { email: 'test@example.com' },
+    userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-unlisted', label: 'Unlisted cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  };
+  const scenarios = [
+    { manifest: null, error: /could not be migrated automatically/ },
+    { manifest: snapshotManifest({ complete: false }), error: /could not be migrated automatically/ },
+    { manifest: snapshotManifest({ userSnapshotEmailHashes: [emailHash('someone-else@example.com')] }), error: /does not match your sign-in/ },
+  ];
+  for (const { manifest, error } of scenarios) {
+    const db = new D1Mock();
+    await withClerkFetch(async () => {
+      const response = await call('/api/me/bootstrap', createEnv(db, snapshot, manifest));
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, error);
+      assert.equal(db.cloudCycles.size, 0);
+      assert.equal(db.settings.has('user_beta_test'), false);
+      assert.equal(db.users.has('user_beta_test'), false);
+    });
+  }
 });
 
 test('snapshot migration refuses a snapshot whose uid fields disagree', async () => {
