@@ -1,0 +1,24 @@
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_66b7bbbd8af9b5::t_4ac2a5ceeda61c 246-248
+  s_66b7bbbd8af9b5::t_40fd1bb5441c79 221,241,258,329,370,436
+  s_66b7bbbd8af9b5::t_3564960cf5034a 283
+  s_66b7bbbd8af9b5::t_95da615c66124d 214,235,255,263,277,280,295,326,367,416
+  s_66b7bbbd8af9b5::t_75292861678a62 298
+  s_66b7bbbd8af9b5::t_fe20dcaa2cb62e 187,192-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f84670c31e07cfb922028fc89d094dfd85df99d7",
+  "prompts": {},
+  "sessions": {
+    "s_66b7bbbd8af9b5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6a997d17ffejg61xK7w4QCd4B",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
