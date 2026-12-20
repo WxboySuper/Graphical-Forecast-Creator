@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
-import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
@@ -688,6 +688,12 @@ test('the digest links to the configured dashboard URL', async () => {
   const fallback = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY } });
   await worker.scheduled({ cron: '0 13 * * *' }, fallback.env);
   assert.equal(fallback.posts[0].embeds[0].url, 'https://telemetry.gfcweather.com/admin/');
+});
+
+test('an empty dashboard URL env falls back to the default dashboard URL', async () => {
+  const { env, posts } = digestEnv([], { env: { NOW: () => DIGEST_TUESDAY, TELEMETRY_DASHBOARD_URL: '' } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.equal(posts[0].embeds[0].url, DEFAULT_DASHBOARD_URL);
 });
 
 test('the Wrangler cron triggers match the crons the scheduled handler routes', async () => {
