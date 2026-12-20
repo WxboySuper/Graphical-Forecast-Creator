@@ -5,6 +5,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { guardAssetResponse } from './asset-guard.mjs';
 import tstmWorker from './tstm-worker.mjs';
 
 const API_PREFIX = '/api';
@@ -1542,7 +1543,9 @@ async function handleBetaApiRequest(request, env, url, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) return env.ASSETS.fetch(request);
+    if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
+      return guardAssetResponse(await env.ASSETS.fetch(request), url.pathname);
+    }
     return handleBetaApiRequest(request, env, url, ctx);
   },
   async scheduled(_controller, env, ctx) {

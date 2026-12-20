@@ -2,12 +2,10 @@ import { redirectAlias } from './site-worker-hosts.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { proxySiteApi } from './site-worker-api.mjs';
 import { edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAppAssets } from './health-checks.mjs';
+import { guardAssetResponse } from './asset-guard.mjs';
 
 const API_PREFIX = '/api';
-const ASSET_MOUNT = '/assets';
 
-/** Matches the asset mount itself and all paths beneath it. */
-const isAssetPath = (pathname) => pathname === ASSET_MOUNT || pathname.startsWith(`${ASSET_MOUNT}/`);
 /** Matches the API mount itself and all paths beneath it. */
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
 
@@ -95,10 +93,7 @@ const serveStaticAsset = async (request, env, requestUrl) => {
   }
   const assetResponse = await fetchAssetResponse(request, env);
   if (!assetResponse) return serviceUnavailable('The static assets are unavailable.');
-  const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
-  if (!isAssetPath(requestUrl.pathname)) return assetResponse;
-  if (contentType !== 'text/html') return assetResponse;
-  return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  return guardAssetResponse(assetResponse, requestUrl.pathname);
 };
 
 /** Serves static assets and proxies API paths to the configured VPS origin. */
