@@ -101,6 +101,17 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
   });
 
+  it('returns to the select tool when side-by-side compare opens and exits', () => {
+    jest.mocked(mockController.setTool).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side' }));
+    expect(mockController.setTool).toHaveBeenCalledWith('select');
+    jest.mocked(mockController.setTool).mockClear();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Exit side by side' })[0]);
+    expect(mockController.setTool).toHaveBeenCalledWith('select');
+  });
+
   it('marks failed local saves with the error status class', () => {
     jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, saveStatus: 'error' } as unknown as ReturnType<typeof useWinterForecast>);
     render(<WinterBottomWorkspace />);
