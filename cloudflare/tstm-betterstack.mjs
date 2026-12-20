@@ -45,18 +45,6 @@ export const isAlreadyResolvedOrClosed = (status, body) => {
 };
 
 /**
- * Terminal for clearing a tracked status-page report id (updates only).
- *
- * @param {number} status
- * @param {unknown} body
- */
-export const isTerminalStatusUpdateFailure = (status, body) => {
-  if (status === 404) return true;
-  if (status !== 409) return false;
-  return isAlreadyResolvedOrClosed(status, body);
-};
-
-/**
  * @param {unknown} error
  */
 export const isTerminalBetterStackStateError = (error) => {
@@ -260,7 +248,7 @@ export const listOpenMonitorIncidents = async ({
         monitorId: relationshipId ? String(relationshipId) : null,
       });
     }
-    if (monitorFilter && rows.length > 0 && !pageHasMonitorLinkage && incidents.length === 0) {
+    if (monitorFilter && rows.length > 0 && !pageHasMonitorLinkage) {
       throw apiError('Better Stack incident list row missing monitor linkage', 200, { unlinked: true });
     }
     const hasNext = incidentListHasNextPage(body, rows);

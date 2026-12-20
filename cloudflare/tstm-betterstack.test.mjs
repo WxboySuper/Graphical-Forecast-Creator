@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
   BETTERSTACK_REQUEST_TIMEOUT_MS,
   isAlreadyResolvedOrClosed,
-  isTerminalStatusUpdateFailure,
   listOpenMonitorIncidents,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
@@ -25,17 +24,16 @@ test('resolveInternalIncident rejects unrelated 409 conflicts', async () => {
   await assert.rejects(() => resolveInternalIncident({ token: 't', incidentId: 'inc-1' }, fetchImpl), /resolve failed/);
 });
 
-test('terminal status update detection does not treat 422 as terminal', () => {
-  assert.equal(isTerminalStatusUpdateFailure(404, {}), true);
-  assert.equal(isTerminalStatusUpdateFailure(422, { errors: ['bad field'] }), false);
-  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['report is resolved'] }), true);
-  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['already been resolved'] }), true);
+test('isAlreadyResolvedOrClosed does not treat 422 as terminal', () => {
+  assert.equal(isAlreadyResolvedOrClosed(404, {}), true);
+  assert.equal(isAlreadyResolvedOrClosed(422, { errors: ['bad field'] }), false);
+  assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['report is resolved'] }), true);
+  assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['already been resolved'] }), true);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Was resolved'] }), true);
 });
 
 test('409 conflicts are terminal only when the body says resolved or closed', () => {
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['status page is not open for updates'] }), false);
-  assert.equal(isTerminalStatusUpdateFailure(409, { errors: ['status page is not open for updates'] }), false);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['Incident is closed'] }), true);
 });
 
@@ -147,6 +145,29 @@ test('listOpenMonitorIncidents rejects an all-unlinked page when filtering by mo
   const fetchImpl = async () => new Response(JSON.stringify({
     data: [{ id: 'orphan', attributes: { cause: '503' } }],
   }), { status: 200 });
+  await assert.rejects(
+    () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
+    /missing monitor linkage/,
+  );
+});
+
+test('listOpenMonitorIncidents rejects a later all-unlinked page even after matches were collected', async () => {
+  let page = 0;
+  const fetchImpl = async () => {
+    page += 1;
+    if (page === 1) {
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'live',
+          attributes: { cause: '503' },
+          relationships: { monitor: { data: { id: 'mon-7' } } },
+        }],
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      data: [{ id: 'orphan', attributes: { cause: '503' } }],
+    }), { status: 200 });
+  };
   await assert.rejects(
     () => listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl),
     /missing monitor linkage/,
