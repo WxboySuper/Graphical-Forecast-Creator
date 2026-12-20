@@ -24,7 +24,7 @@ test('resolveInternalIncident rejects unrelated 409 conflicts', async () => {
   await assert.rejects(() => resolveInternalIncident({ token: 't', incidentId: 'inc-1' }, fetchImpl), /resolve failed/);
 });
 
-test('terminal status update detection does not treat 422 as terminal', () => {
+test('isAlreadyResolvedOrClosed does not treat 422 as terminal', () => {
   assert.equal(isAlreadyResolvedOrClosed(404, {}), true);
   assert.equal(isAlreadyResolvedOrClosed(422, { errors: ['bad field'] }), false);
   assert.equal(isAlreadyResolvedOrClosed(409, { errors: ['report is resolved'] }), true);
