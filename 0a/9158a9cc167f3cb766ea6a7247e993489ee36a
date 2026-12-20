@@ -1,0 +1,19 @@
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_c336634486abff::t_a2141f8fed4841 104-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a9158a9cc167f3cb766ea6a7247e993489ee36a",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
