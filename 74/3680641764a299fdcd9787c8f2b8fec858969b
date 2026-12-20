@@ -1,0 +1,19 @@
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_395cbd64ee6457::t_008311e1cb0e10 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "743680641764a299fdcd9787c8f2b8fec858969b",
+  "prompts": {},
+  "sessions": {
+    "s_395cbd64ee6457": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29464-4be4-7b41-ae98-6c84b849e088",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
