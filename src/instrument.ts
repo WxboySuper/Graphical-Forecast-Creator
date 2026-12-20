@@ -87,18 +87,30 @@ function isOpaqueGlobalError(value: SentryExceptionValue): boolean {
   );
 }
 
+/** True when Firebase logged an IndexedDB failure to the console just before the event. */
+function hasFirebaseIndexedDbBreadcrumb(event: Sentry.Event): boolean {
+  return (event.breadcrumbs ?? []).some(
+    (breadcrumb) =>
+      breadcrumb.category === 'console' &&
+      /@firebase\/[^\s:]*:.*IndexedDB/i.test(breadcrumb.message ?? ''),
+  );
+}
+
 /**
  * True for the rejection raised when someone clears site data while Firebase's
- * heartbeat store is writing to IndexedDB (GFC-WEB-14). It arrives stackless or,
- * when the SDK wraps the idb error handler, with only library frames from idb
- * and Sentry (GFC-WEB-1P). GFC keeps no user data of its own in IndexedDB, so
- * there is nothing to recover or fix. Any GFC frame keeps the event.
+ * heartbeat store is writing to IndexedDB (GFC-WEB-14, GFC-WEB-1P). GFC keeps no
+ * user data of its own in IndexedDB, so there is nothing to recover or fix.
+ *
+ * It arrives stackless, or with frames from the idb and Sentry wrappers. The
+ * browser only sees bundled asset URLs there (source maps are applied later, in
+ * Sentry), so frames cannot tell library code from GFC code. The Firebase
+ * console warning that precedes the failure is the signal instead.
  */
-function isDeletedDatabaseRejection(value: SentryExceptionValue): boolean {
+function isDeletedDatabaseRejection(value: SentryExceptionValue, event: Sentry.Event): boolean {
   return (
     DELETED_DATABASE_MESSAGE.test(value.value ?? '') &&
     hasUnhandledRejectionMechanism(value) &&
-    !(value.stacktrace?.frames ?? []).some(isApplicationStackFrame)
+    ((value.stacktrace?.frames?.length ?? 0) === 0 || hasFirebaseIndexedDbBreadcrumb(event))
   );
 }
 
@@ -175,11 +187,11 @@ function isCspUnsafeEvalNoise(value: SentryExceptionValue): boolean {
 }
 
 /** True when any exception value is SDK/browser noise safe to drop unconditionally. */
-function isUnconditionalSdkNoise(values: SentryExceptionValue[]): boolean {
+function isUnconditionalSdkNoise(values: SentryExceptionValue[], event: Sentry.Event): boolean {
   return values.some((value) =>
     isOpenLayersCanvasNoise(value) ||
     isNoStackAbortError(value) ||
-    isDeletedDatabaseRejection(value) ||
+    isDeletedDatabaseRejection(value, event) ||
     isCspUnsafeEvalNoise(value)
   );
 }
@@ -254,7 +266,7 @@ function isKnownBrowserNoise(event: Sentry.Event): boolean {
   const message = values[0]?.value ?? event.message ?? '';
   const normalizedMessage = message.replace(/\s+/g, ' ').trim();
 
-  if (isUnconditionalSdkNoise(values)) {
+  if (isUnconditionalSdkNoise(values, event)) {
     return true;
   }
 
