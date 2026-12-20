@@ -183,6 +183,7 @@ describe('instrument', () => {
       type?: string;
       mechanismType?: string;
       frameFilename?: string;
+      frameFilenames?: string[];
       breadcrumbs?: Array<{ category?: string; message?: string }>;
     } = {},
   ) => ({
@@ -195,9 +196,11 @@ describe('instrument', () => {
             type: options.mechanismType ?? 'auto.browser.global_handlers.onunhandledrejection',
             handled: false,
           },
-          stacktrace: options.frameFilename
-            ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
-            : undefined,
+          stacktrace: options.frameFilenames
+            ? { frames: options.frameFilenames.map((filename) => ({ filename, function: 'error' })) }
+            : options.frameFilename
+              ? { frames: [{ filename: options.frameFilename, function: 'renderForecast' }] }
+              : undefined,
         },
       ],
     },
@@ -455,6 +458,33 @@ describe('instrument', () => {
     expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
       type: 'Error',
       breadcrumbs: [{ category: 'console', message: 'Error thrown when reading from IndexedDB.' }],
+    }));
+  });
+
+  const bundledFrames = [
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+    'https://app.gfcweather.com/assets/index-a1b2c3d4.js',
+  ];
+
+  it('drops the cleared-site-data rejection with bundled frames when Firebase logged the IndexedDB failure (GFC-WEB-1P)', () => {
+    expectBeforeSendToDrop(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [
+        { category: 'redux.action' },
+        {
+          category: 'console',
+          message: '[2026-12-19T20:49:49.080Z]  @firebase/app: Firebase: Error thrown when opening IndexedDB. Original error: The operation failed for reasons unrelated to the database itself.',
+        },
+      ],
+    }));
+  });
+
+  it('keeps the deleted-database rejection with bundled frames and no Firebase IndexedDB breadcrumb', () => {
+    expectBeforeSendToKeep(() => createKeylessUnhandledRejection(deletedDatabaseMessage, {
+      type: 'UnknownError',
+      frameFilenames: bundledFrames,
+      breadcrumbs: [{ category: 'redux.action' }],
     }));
   });
 
