@@ -1,0 +1,28 @@
+cloudflare/beta-user-migration.mjs
+  s_03b61bccfedede::t_acb05052aec5d2 2,12-13,16,428,431-432,435,440-463
+CHANGELOG.md
+  s_03b61bccfedede::t_236fe4697b67c4 16
+scripts/verify-beta-snapshot-manifest.mjs
+  s_03b61bccfedede::t_facf12d84adfe0 15,17
+cloudflare/beta-snapshot-manifest.mjs
+  s_03b61bccfedede::t_64aa93f0b9e310 1-28
+docs/research/beta-clerk-auth-migration.md
+  s_03b61bccfedede::t_699ab708fc061d 12
+  s_03b61bccfedede::t_a2872182756914 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d08ad133d6f63102d02a44901d19cc0480cbee90",
+  "prompts": {},
+  "sessions": {
+    "s_03b61bccfedede": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b8f217bffeJuROzOxpFRTY3M",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
