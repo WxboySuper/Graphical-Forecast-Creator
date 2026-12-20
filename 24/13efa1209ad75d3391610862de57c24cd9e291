@@ -1,0 +1,19 @@
+cloudflare/site-worker.test.mjs
+  s_5053859f286285::t_c315036e42b0fc 318-339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2413efa1209ad75d3391610862de57c24cd9e291",
+  "prompts": {},
+  "sessions": {
+    "s_5053859f286285": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6b199840fferaEBjSnQAGt0Ig",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
