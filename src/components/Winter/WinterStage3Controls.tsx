@@ -44,6 +44,7 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
   const dismissedInMemory = useRef(false);
 
   useEffect(() => {
+    setError(null);
     if (!user || !isFeedbackEnabled()) {
       setShowPrompt(false);
       return;
@@ -55,6 +56,7 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
 
   const dismiss = () => {
     dismissedInMemory.current = true;
+    setError(null);
     markPromptSeen();
     setShowPrompt(false);
   };
