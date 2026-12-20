@@ -436,7 +436,11 @@ function subscriptionObject(person, { status = 'active', metadata } = {}) {
 async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
   const results = [];
   const record = (name, pass, detail) => results.push({ name, pass, detail });
-  const byCohort = (cohort) => people.find((person) => person.cohort === cohort);
+  const byCohort = (cohort) => {
+    const person = people.find((entry) => entry.cohort === cohort);
+    if (!person) throw new Error(`Missing synthetic cohort: ${cohort}`);
+    return person;
+  };
 
   // Arriving before the user has migrated, with Clerk metadata.
   const beforeClerk = byCohort('webhook-before-migration-clerk-metadata');
@@ -620,13 +624,18 @@ async function runWebhookPhase({ db, env, people, privateKey, stubStats }) {
 
 async function runQuotaProbes({ env, people, privateKey }) {
   const probes = [];
-  const byCohort = (cohort) => people.find((person) => person.cohort === cohort);
+  const byCohort = (cohort) => {
+    const person = people.find((entry) => entry.cohort === cohort);
+    if (!person) throw new Error(`Missing synthetic cohort: ${cohort}`);
+    return person;
+  };
   const token = (person) => createRehearsalToken(person.clerkId, privateKey, `probe-${person.clerkId}`);
+  const allowedStatuses = [200, 409];
   const addProbe = (name, status, schemaExpectation) => probes.push({
     name,
     status,
-    expectedStatus: 200,
-    pass: status === 200,
+    allowedStatuses,
+    pass: allowedStatuses.includes(status),
     documentedStatus: 409,
     documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409)',
     schemaExpectation,
@@ -784,7 +793,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
       rows = await readAllTables(db);
       for (const person of people.filter((entry) => entry.signInHold)) {
         const result = verifyPerson(
-          { ...person, httpStatus: person.httpStatus },
+          person,
           rows,
           { snapshotsByHash, checkEntitlement: false },
         );
@@ -822,6 +831,8 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
       const dropped = droppedEntitlementFields(person.snapshot);
       if (dropped.length) droppedFields[person.cohort] = dropped;
     }
+    const retriedPeople = personResults.filter((result) => result.bootstrapAttempts > 1)
+      .map((result) => ({ index: result.index, cohort: result.cohort, attempts: result.bootstrapAttempts }));
 
     const report = {
       seed,
@@ -831,8 +842,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
       generatedPeople: people.length,
       snapshotsInR2Stub: snapshotsByHash.size,
       byOutcome,
-      retriedPeople: personResults.filter((result) => result.bootstrapAttempts > 1)
-        .map((result) => ({ index: result.index, cohort: result.cohort, attempts: result.bootstrapAttempts })),
+      retriedPeople,
       unexpectedMismatches,
       webhookResults,
       webhookFailures: webhookFailures.map((result) => result.name),
@@ -892,13 +902,15 @@ async function main() {
       name: probe.name, status: probe.status, pass: probe.pass, divergentFromDocumented: probe.divergentFromDocumented,
     })),
     quotaFailures: report.quotaFailures,
+    retriedPeople: report.retriedPeople,
     strandedLegacyData: report.strandedLegacyData,
     exportSummary: report.exportSummary,
   };
   console.log(JSON.stringify(summary, null, 2));
   if (options.out) await writeFile(options.out, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  if (report.unexpectedMismatches.length || report.webhookFailures.length || report.quotaFailures.length) {
-    console.error('Rehearsal found unexpected mismatches or failed checks. See the report for detail.');
+  if (report.unexpectedMismatches.length || report.webhookFailures.length
+    || report.quotaFailures.length || report.retriedPeople.length) {
+    console.error('Rehearsal found unexpected mismatches, retries, or failed checks. See the report for detail.');
     process.exitCode = 1;
   }
 }

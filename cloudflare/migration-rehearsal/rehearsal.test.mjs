@@ -199,6 +199,8 @@ before(async () => {
   ({ privateKey, jwtKey } = createRehearsalKeys());
   people = [];
   env = createRehearsalEnv({ db, snapshotsByHash, jwtKey });
+  // The whole focused test process runs under this strict stub. Miniflare is
+  // local and performs no network calls; any unexpected outbound fetch throws.
   restoreFetch = installExternalStubs(people);
   // installExternalStubs captured the array reference, so register() pushes
   // stay visible to the stub for later scenarios.
@@ -445,13 +447,19 @@ test('characterization: migrated products above the new-account limit do not blo
     },
     body: JSON.stringify({ product: { id: 'brand-new-product', userId: person.clerkId, version: 1 } }),
   }), env);
-  // Characterization of current behavior: migrated rows do not consume the
-  // new-write quota, so creates still succeed above the new-account limit.
-  // The research doc says additional creates stay blocked (409); that mismatch
-  // is tracked in #1910.
-  assert.equal(response.status, 200);
+  // Current behavior (200) diverges from the docs (409) and is tracked in
+  // #1910. Accept either outcome so fixing #1910 does not fail this test; a
+  // 500 or other status still fails.
+  assert.ok(
+    [200, 409].includes(response.status),
+    `expected 200 (current divergence, tracked in #1910) or documented 409, got ${response.status}`,
+  );
   const rows = await readAllTables(db);
   const userProducts = [...rows.customProducts.values()].filter((row) => row.user_id === person.clerkId);
-  assert.equal(userProducts.length, 21);
-  assert.equal(userProducts.filter((row) => row.product_id === 'brand-new-product').length, 1);
+  if (response.status === 200) {
+    assert.equal(userProducts.length, 21);
+    assert.equal(userProducts.filter((row) => row.product_id === 'brand-new-product').length, 1);
+  } else {
+    assert.equal(userProducts.length, 20);
+  }
 });

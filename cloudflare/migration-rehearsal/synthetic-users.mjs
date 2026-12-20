@@ -288,7 +288,6 @@ export function generateSyntheticPeople(seed = 20261214) {
           products: 0,
           entitlement: premiumEntitlement(person, { betaOverrideActive: true, billingStatus: 'canceled' }),
         });
-        person.quotaProbe = 'cycles';
       } else {
         person.raw = standardRaw(person, { cycleCount: count, workflow: 0, products: 0 });
       }
@@ -345,7 +344,6 @@ export function generateSyntheticPeople(seed = 20261214) {
           products: count,
           entitlement: premiumEntitlement(person, { betaOverrideActive: true, billingStatus: 'canceled' }),
         });
-        person.quotaProbe = 'products';
       } else {
         person.raw = standardRaw(person, { cycleCount: 2, workflow: 0, products: count });
       }
@@ -358,7 +356,6 @@ export function generateSyntheticPeople(seed = 20261214) {
 
   addPerson('workflow-200', (person) => {
     person.raw = standardRaw(person, { cycleCount: 1, workflow: 200, products: 0 });
-    person.quotaProbe = 'workflow';
   });
 
   addPerson('workflow-201-export-fails', (person) => {
@@ -542,7 +539,6 @@ export function generateSyntheticPeople(seed = 20261214) {
     person.firebaseEmail = 'wrong-key-recipient@example.invalid';
     person.clerkEmail = 'wrong-key-recipient@example.invalid';
     person.raw = standardRaw(person, { cycleCount: 2 });
-    person.wrongKeyFromCohort = 'wrong-key-snapshot-owner';
   });
 
   addPerson('webhook-before-migration-clerk-metadata', (person) => {
