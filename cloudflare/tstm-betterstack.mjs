@@ -190,10 +190,6 @@ export const resolveInternalIncident = async ({
 };
 
 /**
- * @param {object} options
- * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
- */
-/**
  * @param {unknown} body
  * @param {Array<unknown>} rows
  */
@@ -210,6 +206,12 @@ const incidentListHasNextPage = (body, rows) => {
   return rows.length >= INCIDENTS_PER_PAGE;
 };
 
+/**
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} [options.monitorId]
+ * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
+ */
 export const listOpenMonitorIncidents = async ({
   token, monitorId,
 }, fetchImpl = fetch) => {
