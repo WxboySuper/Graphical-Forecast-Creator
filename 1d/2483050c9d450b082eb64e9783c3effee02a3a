@@ -1,0 +1,21 @@
+src/pages/WinterPage.test.tsx
+  s_395cbd64ee6457::t_622d30eaf3c613 41-45
+src/pages/WinterPage.tsx
+  s_395cbd64ee6457::t_c8c8d9db69e422 15-16,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d2483050c9d450b082eb64e9783c3effee02a3a",
+  "prompts": {},
+  "sessions": {
+    "s_395cbd64ee6457": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29464-4be4-7b41-ae98-6c84b849e088",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
