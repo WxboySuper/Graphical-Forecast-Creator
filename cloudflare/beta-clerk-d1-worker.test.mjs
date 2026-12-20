@@ -11,6 +11,10 @@ import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 
+const parseJsonc = (source) => JSON.parse(source
+  .replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  .replace(/,\s*([}\]])/g, '$1'));
+
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
 beforeEach(() => __test.clearAuthCache());
@@ -235,8 +239,7 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
 });
 
 test('the beta wrangler config routes asset paths through the Worker', async () => {
-  const configText = await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8');
-  const config = JSON.parse(configText.replace(/^\s*\/\/.*$/gm, ''));
+  const config = parseJsonc(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
   assert.ok(config.assets.run_worker_first.includes('/assets'));
   assert.ok(config.assets.run_worker_first.includes('/assets/*'));
 });
