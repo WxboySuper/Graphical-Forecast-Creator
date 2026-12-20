@@ -1,0 +1,21 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_06f71fb2ffd2d2::t_634bbe0e5bf264 1956-1962,1964,1977,2121-2123
+cloudflare/beta-clerk-d1-worker.mjs
+  s_06f71fb2ffd2d2::t_fd7c746cf4ac89 1526-1535,1568-1569,1578,1583,1588,1595
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e74245c0336b7db4b8d382613cb9c27149e0dba",
+  "prompts": {},
+  "sessions": {
+    "s_06f71fb2ffd2d2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6ad5083effeaPlNqyGUeBVxSI",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
