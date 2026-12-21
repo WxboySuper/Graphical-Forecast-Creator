@@ -2490,6 +2490,48 @@ test('TSTM status sync trigger respects disabled capability with tracked-state t
   assert.deepEqual(calls, ['POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates']);
 });
 
+/** Runs the trigger with Auto-TSTM disabled and one tracked late report, returning the Better Stack calls. */
+const triggerDisabledTeardown = async (db) => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    calls.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`);
+    return new Response('{}', { status: 201 });
+  };
+  try {
+    await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  return calls;
+};
+
+test('TSTM disabled teardown skips while another run holds the D1 lease', async () => {
+  const db = new D1Mock();
+  db.tstmStatusSyncLocks.set('betterstack-status-sync', {
+    lock_name: 'betterstack-status-sync',
+    owner: 'other-run',
+    expires_at: Date.now() + 60_000,
+  });
+  assert.deepEqual(await triggerDisabledTeardown(db), []);
+});
+
+test('TSTM disabled teardown still runs when the D1 lease cannot be acquired', async () => {
+  const brokenDb = { prepare: () => { throw new Error('no such table: tstm_status_sync_locks'); } };
+  assert.equal((await triggerDisabledTeardown(brokenDb)).length, 1);
+});
+
 test('TSTM status sync trigger failures reach Sentry with a triggered source tag', async () => {
   const bucket = tstmBucketWith({
     'tstm/v1/day1/full.json': storedTstm(),
