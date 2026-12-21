@@ -1,0 +1,29 @@
+marketing/src/partials/layout.html
+  s_b9a445379b041d::t_b8c48121f0db93 19-20
+marketing/src/pages/index.html
+  s_b9a445379b041d::t_67f3af0c90b620 2,4,10-11,23-27
+  s_b9a445379b041d::t_b1be37b8f720cc 36
+marketing/src/data/site.json
+  s_b9a445379b041d::t_c985abb54aa4bf 9
+scripts/marketing/build.test.mjs
+  s_b9a445379b041d::t_07637aafd679c4 213
+  s_b9a445379b041d::t_b4499ec33a4b15 191-212,214-219
+marketing/src/styles/10-site.css
+  s_b9a445379b041d::t_56cedbddabae8a 12-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c41490d4eed2b796d1f0bb05bbc4d7a82f8cd96a",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
