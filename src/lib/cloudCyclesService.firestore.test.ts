@@ -119,7 +119,7 @@ afterAll(() => {
   globalThis.fetch = originalFetch;
 });
 
-const setupFirestoreHarness = (ownerId: string, cycleId: string, payload: GFCForecastSaveData) => {
+const setupFirestoreHarness = (ownerId: string, cycleId: string, payload: GFCForecastSaveData, hasPayload = true) => {
   const payloadStorage = createCloudCyclePayloadStorage(payload);
   const parentDocData: Record<string, unknown> = {
     id: cycleId,
@@ -148,6 +148,7 @@ const setupFirestoreHarness = (ownerId: string, cycleId: string, payload: GFCFor
       return { id: cycleId, exists: () => true, data: () => parentDocData };
     }
     if (path === `cloudCycles/${cycleId}/payload/payload`) {
+      if (!hasPayload) return { id: 'payload', exists: () => false, data: () => undefined };
       downloadedPayloadBytes += payloadStorage.payloadBytes;
       return { id: 'payload', exists: () => true, data: () => payloadStorage };
     }
@@ -282,6 +283,19 @@ test('Firestore renameCloudCycle restores payload size and hash from payload for
   expect(writtenDoc.payloadBytes).toBe(harness.payloadStorage.payloadBytes);
   expect(writtenDoc.payloadHash).toEqual(expect.any(String));
   expect(writtenDoc.payloadHash).not.toBe('');
+});
+
+test('Firestore renameCloudCycle omits an unavailable legacy hash instead of writing undefined', async () => {
+  const harness = setupFirestoreHarness('user-1', 'cycle-1', createNearLimitPayload(), false);
+  delete harness.parentDocData.payloadBytes;
+  delete harness.parentDocData.payloadHash;
+
+  const result = await renameCloudCycle({ userId: 'user-1', cycleId: 'cycle-1', newLabel: 'Renamed Incomplete Legacy Cycle' });
+
+  expect(result).toEqual({ success: true });
+  const writtenDoc = mockSetDoc.mock.calls[0]?.[1] as Record<string, unknown>;
+  expect(Object.hasOwn(writtenDoc, 'payloadHash')).toBe(false);
+  expect(Object.values(writtenDoc).every((value) => value !== undefined)).toBe(true);
 });
 
 test('Firestore deleteCloudCycle reads only parent metadata before deleting payload and parent documents', async () => {

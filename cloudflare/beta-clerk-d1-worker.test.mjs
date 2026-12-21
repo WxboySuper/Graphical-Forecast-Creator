@@ -770,6 +770,13 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
 test('cloud cycle update-only writes return not found before checking quota', async () => {
   const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
+    const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(updated.status, 200);
+    assert.equal(db.cloudCycles.size, 100);
+    assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'Updated');
+
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
       id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
     } });

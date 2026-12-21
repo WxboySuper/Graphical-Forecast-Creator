@@ -679,8 +679,8 @@ const createRenamedCloudCycleDocument = async (
   params: RenameCloudCycleParams,
   existing: CloudCycleDocument
 ): Promise<CloudCycleDocument> => {
-  const { workflowMetadata, ...baseMetadata } = existing;
-  const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, existing);
+  const { workflowMetadata, payloadHash, ...baseMetadata } = existing;
+  const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, { ...baseMetadata, payloadHash });
   const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
   return {
     ...baseMetadata,

@@ -452,6 +452,7 @@ function saveCloudCycle(db, sql, params) {
 }
 
 function cloudCycleQuotaExceeded({ db, sql, userId, previous, params }) {
+  if (params[11] === 1 && !previous) return true;
   if (!sql.includes('SELECT ?') || previous) return false;
   const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId && row.migration_import !== 1).length;
   return count >= params.at(-1);
