@@ -1,0 +1,19 @@
+src/performance/forecastClone.perf.test.ts
+  s_d3578d4e0fa7a3::t_ee97ee9b2b6799 80,89,95,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8085350e7b493efdcfd548586542d8a43646e32",
+  "prompts": {},
+  "sessions": {
+    "s_d3578d4e0fa7a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654ece33ffeipXlWEXYLfK3AV",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
