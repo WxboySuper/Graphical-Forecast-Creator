@@ -1,8 +1,16 @@
 /** Pure helpers that turn editor edits into stored forecast updates and override state. */
-import type { WinterArea as StoredArea, WinterForecast, WinterLayer as StoredLayer } from '../../../types/winter';
+import type {
+  WinterArea as StoredArea,
+  WinterForecast,
+  WinterLayer as StoredLayer,
+  WinterTimelineEntry as StoredTimelineEntry,
+  WinterTimeWindow as StoredWindow,
+} from '../../../types/winter';
 import type { ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
 import { syncOverridesWithEdit } from './winterEditorOverrides';
 import { legacyAreasToStored, legacyLayersToStored } from './winterReduxModel';
+import { legacyTimelineToStored } from './winterTimelineMapping';
+import { legacyWindowsToStored } from './winterWindowMapping';
 import type { WinterArea, WinterForecastDoc, WinterLayer } from './winterTypes';
 import { isEqual } from './winterValueEquality';
 
@@ -20,36 +28,72 @@ export interface ForecastUpdate {
   forecast: WinterForecast;
   layers: StoredLayer[];
   areas: StoredArea[];
+  windows: StoredWindow[];
+  timeline: StoredTimelineEntry[];
   layersChanged: boolean;
   areasChanged: boolean;
+  windowsChanged: boolean;
+  timelineChanged: boolean;
   amountUnitChanged: boolean;
 }
 
 interface ForecastChanges {
   layers: StoredLayer[];
   areas: StoredArea[];
+  windows: StoredWindow[];
+  timeline: StoredTimelineEntry[];
   layersChanged: boolean;
   areasChanged: boolean;
+  windowsChanged: boolean;
+  timelineChanged: boolean;
 }
 
+const withLayers = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.layersChanged ? { ...forecast, layers: changes.layers } : forecast;
+
+const withAreas = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.areasChanged ? { ...forecast, areas: changes.areas } : forecast;
+
+const withWindows = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.windowsChanged ? { ...forecast, windows: changes.windows } : forecast;
+
+const withTimeline = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.timelineChanged ? { ...forecast, timeline: changes.timeline } : forecast;
+
 const applyForecastChanges = (previous: WinterForecast, changes: ForecastChanges): WinterForecast => {
-  if (!changes.layersChanged && !changes.areasChanged) return previous;
-  return {
-    ...previous,
-    ...(changes.layersChanged ? { layers: changes.layers } : {}),
-    ...(changes.areasChanged ? { areas: changes.areas } : {}),
-  };
+  const withLayersApplied = withLayers(previous, changes);
+  const withAreasApplied = withAreas(withLayersApplied, changes);
+  const withWindowsApplied = withWindows(withAreasApplied, changes);
+  return withTimeline(withWindowsApplied, changes);
 };
 
-/** Maps an edited legacy document to the stored layers and areas, keeping unchanged references. */
-export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast: WinterForecast): ForecastUpdate => {
+/** Maps an edited legacy document to stored collections, keeping unchanged references. */
+export const buildForecastUpdate = (
+  nextDoc: WinterForecastDoc,
+  previousForecast: WinterForecast,
+  previousDoc?: WinterForecastDoc,
+): ForecastUpdate => {
   const layers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
   const areas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
+  const windows = legacyWindowsToStored({
+    windows: nextDoc.windows,
+    previous: previousForecast.windows,
+    previousWindows: previousDoc?.windows,
+  });
+  const timeline = legacyTimelineToStored({
+    entries: nextDoc.timeline,
+    previous: previousForecast.timeline,
+    previousEntries: previousDoc?.timeline,
+  });
   const changes: ForecastChanges = {
     layers,
     areas,
+    windows,
+    timeline,
     layersChanged: !isEqual(previousForecast.layers, layers),
     areasChanged: !isEqual(previousForecast.areas, areas),
+    windowsChanged: !isEqual(previousForecast.windows, windows),
+    timelineChanged: !isEqual(previousForecast.timeline, timeline),
   };
   const amountUnitChanged = nextDoc.amountUnit !== previousForecast.amountUnit;
   const withCollections = applyForecastChanges(previousForecast, changes);

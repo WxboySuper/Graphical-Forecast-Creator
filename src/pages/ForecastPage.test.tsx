@@ -987,6 +987,14 @@ describe('ForecastPage helpers', () => {
     Object.defineProperty(inputEvent, 'target', { value: document.createElement('input') });
     processShortcutKeyDown(inputEvent, context);
     expect(addToast).not.toHaveBeenCalledWith('Switched to Day 3', 'info');
+
+    const mapViewport = document.createElement('div');
+    mapViewport.setAttribute('data-accessible-map-viewport', 'true');
+    const mapArrowEvent = new KeyboardEvent('keydown', { key: 'ArrowDown' });
+    Object.defineProperty(mapArrowEvent, 'target', { value: mapViewport });
+    addToast.mockClear();
+    processShortcutKeyDown(mapArrowEvent, context);
+    expect(addToast).not.toHaveBeenCalled();
   });
 
   it('ignores keydown events when the browser omits KeyboardEvent.key', () => {
