@@ -70,6 +70,8 @@ const getLayer = (state: WinterState, id: string): WinterLayer | undefined =>
   state.forecast.layers.find((layer) => layer.id === id);
 const sameThresholds = (current: number[], next: number[]): boolean =>
   current.length === next.length && current.every((threshold, index) => threshold === next[index]);
+/** True when an update would leave the entry as it is, so it must not touch undo history. */
+const isUnchanged = <T>(entry: T, next: T): boolean => JSON.stringify(entry) === JSON.stringify(next);
 const moveLayer = (layers: WinterLayer[], layerId: string, toIndex: number): WinterLayer[] => {
   const fromIndex = layers.findIndex((layer) => layer.id === layerId);
   if (fromIndex < 0 || !Number.isInteger(toIndex)) return layers;
@@ -106,7 +108,7 @@ const winterSlice = createSlice({
     },
     updateWinterLayer(state, action: PayloadAction<WinterLayer>) {
       const index = state.forecast.layers.findIndex((layer) => layer.id === action.payload.id);
-      if (index < 0) return;
+      if (index < 0 || isUnchanged(state.forecast.layers[index], action.payload)) return;
       recordEdit(state);
       state.forecast.layers[index] = action.payload;
     },
@@ -147,10 +149,10 @@ const winterSlice = createSlice({
       const layer = getLayer(state, action.payload.layerId);
       const category = layer?.categories.find((item) => item.id === action.payload.categoryId);
       if (!category) return;
+      const changes = Object.fromEntries(Object.entries(action.payload.changes).filter(([, value]) => value !== undefined));
+      if (isUnchanged(category, { ...category, ...changes })) return;
       recordEdit(state);
-      Object.entries(action.payload.changes).forEach(([key, value]) => {
-        if (value !== undefined) Object.assign(category, { [key]: value });
-      });
+      Object.assign(category, changes);
     },
     removeWinterCategory(state, action: PayloadAction<{ layerId: string; categoryId: string }>) {
       const layer = getLayer(state, action.payload.layerId);
@@ -165,7 +167,7 @@ const winterSlice = createSlice({
     },
     updateWinterArea(state, action: PayloadAction<WinterArea>) {
       const index = state.forecast.areas.findIndex((area) => area.id === action.payload.id);
-      if (index < 0) return;
+      if (index < 0 || isUnchanged(state.forecast.areas[index], action.payload)) return;
       recordEdit(state);
       state.forecast.areas[index] = action.payload;
     },
