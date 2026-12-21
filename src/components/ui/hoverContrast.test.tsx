@@ -27,21 +27,60 @@ interface TailwindCompatConfig {
   };
 }
 
-function parseCssCustomProperties(css: string, selector: ':root' | '.dark-mode'): Record<string, string> {
-  const tokens: Record<string, string> = {};
+type TokenMap = Record<string, string>;
+
+interface CssTokenQuery {
+  css: string;
+  selector: ':root' | '.dark-mode';
+}
+
+interface ColorPair {
+  fgHex: string;
+  bgHex: string;
+}
+
+interface TokenResolutionQuery {
+  value: string;
+  tokenMap: TokenMap;
+  depth?: number;
+}
+
+interface ColorGroupEntry {
+  name: string;
+  value: string | TailwindColor;
+}
+
+interface UtilityColorQuery {
+  tokens: string[];
+  prefix: string;
+  map: TokenMap;
+}
+
+interface HoverTextQuery {
+  classes: string;
+  map: TokenMap;
+}
+
+interface HoverContrastTarget {
+  component: string;
+  variant: string;
+  classes: string;
+  tokens: TokenMap;
+}
+
+interface HoverBgResult {
+  bgName?: string;
+  error?: string;
+}
+
+function parseCssCustomProperties({ css, selector }: CssTokenQuery): TokenMap {
+  const tokens: TokenMap = {};
   const escapedSelector = selector.replace('.', '\\.');
   const blockPattern = new RegExp(`(?:^|\\n)\\s*${escapedSelector}\\s*\\{([^}]*)\\}`, 'g');
-  let blockMatch: RegExpExecArray | null = blockPattern.exec(css);
+  const combinedBodies = Array.from(css.matchAll(blockPattern), (match) => match[1]).join('\n');
 
-  while (blockMatch !== null) {
-    const body = blockMatch[1];
-    const propPattern = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
-    let propMatch: RegExpExecArray | null = propPattern.exec(body);
-    while (propMatch !== null) {
-      tokens[propMatch[1].trim()] = propMatch[2].trim();
-      propMatch = propPattern.exec(body);
-    }
-    blockMatch = blockPattern.exec(css);
+  for (const match of combinedBodies.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+    tokens[match[1].trim()] = match[2].trim();
   }
 
   return tokens;
@@ -67,13 +106,13 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
-function contrastRatio(fgHex: string, bgHex: string): number {
+function contrastRatio({ fgHex, bgHex }: ColorPair): number {
   const l1 = relativeLuminance(fgHex);
   const l2 = relativeLuminance(bgHex);
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-function resolveColorToken(value: string, tokenMap: Record<string, string>, depth = 0): string {
+function resolveColorToken({ value, tokenMap, depth = 0 }: TokenResolutionQuery): string {
   if (depth > 5) {
     throw new Error(`Exceeded var() resolution depth for "${value}"`);
   }
@@ -83,89 +122,95 @@ function resolveColorToken(value: string, tokenMap: Record<string, string>, dept
     return normalizeHex(trimmed);
   }
   const tokenName = varMatch[1];
-  const fallback = varMatch[2]?.trim();
-  const resolved = tokenMap[tokenName] ?? fallback;
+  const resolved = tokenMap[tokenName] ?? varMatch[2]?.trim();
   if (!resolved) {
     throw new Error(`Missing CSS custom property "${tokenName}"`);
   }
-  return resolveColorToken(resolved, tokenMap, depth + 1);
+  return resolveColorToken({ value: resolved, tokenMap, depth: depth + 1 });
 }
 
-function buildColorMap(config: TailwindCompatConfig): Record<string, string> {
-  const map: Record<string, string> = { white: '#ffffff', black: '#000000' };
+function addGroupColors(map: TokenMap, { name, value }: ColorGroupEntry): void {
+  if (typeof value === 'string') {
+    map[name] = value;
+    return;
+  }
+  const stringEntries = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string'
+  );
+  for (const [subKey, subValue] of stringEntries) {
+    map[subKey === 'DEFAULT' ? name : `${name}-${subKey}`] = subValue;
+  }
+}
+
+function buildColorMap(config: TailwindCompatConfig): TokenMap {
+  const map: TokenMap = { white: '#ffffff', black: '#000000' };
   for (const [name, value] of Object.entries(config.theme.extend.colors)) {
-    if (typeof value === 'string') {
-      map[name] = value;
-      continue;
-    }
-    if (typeof value.DEFAULT === 'string') {
-      map[name] = value.DEFAULT;
-    }
-    for (const [subKey, subValue] of Object.entries(value)) {
-      if (typeof subValue !== 'string' || subKey === 'DEFAULT') {
-        continue;
-      }
-      map[name === 'btn' ? `btn-${subKey}` : `${name}-${subKey}`] = subValue;
-    }
+    addGroupColors(map, { name, value });
   }
   return map;
 }
 
-function findHoverTextColor(classes: string, colorMap: Record<string, string>): string {
+function findUtilityColor({ tokens, prefix, map }: UtilityColorQuery): string | undefined {
+  const match = tokens.find(
+    (token) => token.startsWith(prefix) && map[token.slice(prefix.length)] !== undefined
+  );
+  return match ? map[match.slice(prefix.length)] : undefined;
+}
+
+function findHoverTextColor({ classes, map }: HoverTextQuery): string {
   const tokens = classes.split(/\s+/);
-  const hoverText = tokens.find(
-    (token) => token.startsWith('hover:text-') && colorMap[token.slice('hover:text-'.length)] !== undefined
+  return (
+    findUtilityColor({ tokens, prefix: 'hover:text-', map }) ??
+    findUtilityColor({ tokens, prefix: 'text-', map }) ??
+    map.foreground
   );
-  if (hoverText) {
-    return colorMap[hoverText.slice('hover:text-'.length)];
-  }
-  const text = tokens.find(
-    (token) => token.startsWith('text-') && colorMap[token.slice('text-'.length)] !== undefined
-  );
-  return text ? colorMap[text.slice('text-'.length)] : colorMap.foreground;
 }
 
 const darkModeCss = fs.readFileSync(path.join(REPO_ROOT, 'src/darkMode.css'), 'utf8');
 const tailwindConfig = require(path.join(REPO_ROOT, 'tailwind.compat.config.js')) as TailwindCompatConfig;
 const colorMap = buildColorMap(tailwindConfig);
-const lightTokens = parseCssCustomProperties(darkModeCss, ':root');
-const darkTokens: Record<string, string> = {
+const lightTokens = parseCssCustomProperties({ css: darkModeCss, selector: ':root' });
+const darkTokens: TokenMap = {
   ...lightTokens,
-  ...parseCssCustomProperties(darkModeCss, '.dark-mode'),
+  ...parseCssCustomProperties({ css: darkModeCss, selector: '.dark-mode' }),
 };
 
-const themes: Array<{ label: string; tokens: Record<string, string> }> = [
+const themes: Array<{ label: string; tokens: TokenMap }> = [
   { label: 'light (:root)', tokens: lightTokens },
   { label: 'dark (.dark-mode)', tokens: darkTokens },
 ];
 
-function checkHoverContrast(
-  component: string,
-  variant: string,
-  classes: string,
-  tokens: Record<string, string>
-): string[] {
-  const hoverUtility = classes
-    .split(/\s+/)
-    .find((token) => token.startsWith('hover:bg-'));
+function resolveHoverBgName({ component, variant, classes }: HoverContrastTarget): HoverBgResult {
+  const hoverUtility = classes.split(/\s+/).find((token) => token.startsWith('hover:bg-'));
   if (!hoverUtility) {
-    return [`[${component} ${variant}] missing hover background utility`];
+    return { error: `[${component} ${variant}] missing hover background utility` };
   }
 
-  const hoverBgName = hoverUtility.slice('hover:bg-'.length);
-  if (/\/(\d+)$/.test(hoverBgName)) {
-    return [`[${component} ${variant}] hover fill uses alpha modifier: ${hoverUtility}`];
+  const bgName = hoverUtility.slice('hover:bg-'.length);
+  if (/\/(\d+)$/.test(bgName)) {
+    return { error: `[${component} ${variant}] hover fill uses alpha modifier: ${hoverUtility}` };
   }
-  if (colorMap[hoverBgName] === undefined) {
-    return [`[${component} ${variant}] hover fill has no Tailwind color token: ${hoverUtility}`];
+  if (colorMap[bgName] === undefined) {
+    return { error: `[${component} ${variant}] hover fill has no Tailwind color token: ${hoverUtility}` };
   }
 
-  const fgHex = resolveColorToken(findHoverTextColor(classes, colorMap), tokens);
-  const bgHex = resolveColorToken(colorMap[hoverBgName], tokens);
-  const ratio = contrastRatio(fgHex, bgHex);
+  return { bgName };
+}
+
+function checkHoverContrast(target: HoverContrastTarget): string[] {
+  const { bgName, error } = resolveHoverBgName(target);
+  if (error || !bgName) {
+    return [error ?? `[${target.component} ${target.variant}] unresolved hover background`];
+  }
+
+  const fgToken = findHoverTextColor({ classes: target.classes, map: colorMap });
+  const fgHex = resolveColorToken({ value: fgToken, tokenMap: target.tokens });
+  const bgHex = resolveColorToken({ value: colorMap[bgName], tokenMap: target.tokens });
+  const ratio = contrastRatio({ fgHex, bgHex });
+
   if (ratio < WCAG_AA_NORMAL_TEXT) {
     return [
-      `[${component} ${variant}] hover ${fgHex} on ${bgHex} is ${ratio.toFixed(2)}:1 (expected >= ${WCAG_AA_NORMAL_TEXT.toFixed(1)}:1)`,
+      `[${target.component} ${target.variant}] hover ${fgHex} on ${bgHex} is ${ratio.toFixed(2)}:1 (expected >= ${WCAG_AA_NORMAL_TEXT.toFixed(1)}:1)`,
     ];
   }
   return [];
@@ -199,7 +244,7 @@ describe('Semantic Button and Badge hover contrast', () => {
       if (!/\bhover:bg-/.test(classes)) {
         continue;
       }
-      failures.push(...checkHoverContrast('Button', variant, classes, tokens));
+      failures.push(...checkHoverContrast({ component: 'Button', variant, classes, tokens }));
     }
     expect(failures).toEqual([]);
   });
@@ -218,7 +263,7 @@ describe('Semantic Button and Badge hover contrast', () => {
     for (const variant of badgeVariantsList) {
       const classes = screen.getByTestId(`badge-${variant}`).className;
       if (/\bhover:bg-/.test(classes)) {
-        failures.push(...checkHoverContrast('Badge', variant, classes, tokens));
+        failures.push(...checkHoverContrast({ component: 'Badge', variant, classes, tokens }));
       }
     }
     expect(failures).toEqual([]);
