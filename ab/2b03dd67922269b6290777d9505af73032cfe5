@@ -1,0 +1,21 @@
+marketing/src/scripts/home.js
+  s_c336634486abff::t_275c67c320e612 177
+scripts/smoke-test-marketing-site.mjs
+  s_c336634486abff::t_c1c95780a422fa 4-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab2b03dd67922269b6290777d9505af73032cfe5",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
