@@ -1,0 +1,21 @@
+src/components/Winter/core/winterPersistence.test.ts
+  s_c8d598ffc74537::t_fd7aba73d8e73e 55-66
+src/components/Winter/core/useWinterForecast.test.ts
+  s_c8d598ffc74537::t_dfce2ab35e169e 356-396
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4228aa3c3dce3eb332bd629601615e71679001c3",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
