@@ -68,6 +68,8 @@ const recordEdit = (state: WinterState): void => {
 };
 const getLayer = (state: WinterState, id: string): WinterLayer | undefined =>
   state.forecast.layers.find((layer) => layer.id === id);
+const sameThresholds = (current: number[], next: number[]): boolean =>
+  current.length === next.length && current.every((threshold, index) => threshold === next[index]);
 const moveLayer = (layers: WinterLayer[], layerId: string, toIndex: number): WinterLayer[] => {
   const fromIndex = layers.findIndex((layer) => layer.id === layerId);
   if (fromIndex < 0 || !Number.isInteger(toIndex)) return layers;
@@ -126,8 +128,7 @@ const winterSlice = createSlice({
     },
     setWinterLayerThresholds(state, action: PayloadAction<{ layerId: string; thresholds: number[] }>) {
       const layer = getLayer(state, action.payload.layerId);
-      if (!layer || (layer.thresholds.length === action.payload.thresholds.length
-        && layer.thresholds.every((threshold, index) => threshold === action.payload.thresholds[index]))) return;
+      if (!layer || sameThresholds(layer.thresholds, action.payload.thresholds)) return;
       recordEdit(state);
       layer.thresholds = action.payload.thresholds;
     },
