@@ -25,7 +25,7 @@ export const getWinterStorageKey = (userId?: string | null): string =>
 export const parseStoredDoc = (raw: string | null): WinterForecastDoc | null => {
   if (!raw) return null;
   try {
-    return sanitizeWinterDoc(JSON.parse(raw));
+    return sanitizeWinterDoc(JSON.parse(raw), { preserveIds: true });
   } catch {
     return null;
   }

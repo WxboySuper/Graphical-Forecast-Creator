@@ -470,18 +470,30 @@ const numberOr = (value: unknown, fallback: number | null): number | null => {
   return Number.isFinite(parsed) ? parsed : (fallback === null ? null : fallback);
 };
 
+/** Options for reading a stored draft: stored ids stay stable so the Redux envelope still lines up. */
+export interface SanitizeWinterDocOptions {
+  preserveIds?: boolean;
+}
+
 /** Validates and re-keys an imported or stored JSON document; returns null if the shape is unusable. */
-export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
+export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOptions = {}): WinterForecastDoc | null => {
   if (!raw || typeof raw !== 'object') return null;
   const source = raw as Record<string, unknown>;
   if (source.format !== undefined && source.format !== WINTER_EXPORT_FORMAT) return null;
   if (!Array.isArray(source.windows) || !Array.isArray(source.layers)) return null;
+  const preserveIds = options.preserveIds === true;
+  const pickId = (oldId: string, prefix: string, used: Set<string>): string => {
+    const id = preserveIds && oldId && !used.has(oldId) ? oldId : newId(prefix);
+    used.add(id);
+    return id;
+  };
 
+  const windowIds = new Set<string>();
   const windowMap = new Map<string, string>();
   const windows: WinterWindow[] = source.windows.map((item) => {
     const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     const oldId = String(record.id ?? '');
-    const id = newId('w');
+    const id = pickId(oldId, 'w', windowIds);
     if (oldId) windowMap.set(oldId, id);
     return {
       id,
@@ -492,21 +504,23 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     };
   });
 
+  const layerIds = new Set<string>();
   const layerMap = new Map<string, string>();
   const categoryMap = new Map<string, string>();
   // @codescene(disable:"Complex Method")
   const layers: WinterLayer[] = source.layers.map((item) => {
     const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     const oldId = String(record.id ?? '');
-    const id = newId('l');
+    const id = pickId(oldId, 'l', layerIds);
     if (oldId) layerMap.set(oldId, id);
     const kind = record.kind === 'ice' ? 'ice' : 'snow';
     const mode = record.mode === 'probabilistic' ? 'probabilistic' : 'categorical';
     const rawCategories = Array.isArray(record.categories) ? record.categories : [];
+    const categoryIds = new Set<string>();
     const categories: WinterCategory[] = rawCategories.map((categoryItem) => {
       const categoryRecord = (categoryItem && typeof categoryItem === 'object' ? categoryItem : {}) as Record<string, unknown>;
       const oldCategoryId = String(categoryRecord.id ?? '');
-      const categoryId = newId('c');
+      const categoryId = pickId(oldCategoryId, 'c', categoryIds);
       if (oldCategoryId) categoryMap.set(`${oldId}::${oldCategoryId}`, categoryId);
       return {
         id: categoryId,
@@ -530,6 +544,7 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     };
   });
 
+  const areaIds = new Set<string>();
   const areas: WinterArea[] = [];
   if (Array.isArray(source.areas)) {
     for (const item of source.areas) {
@@ -544,7 +559,7 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
       const oldCategoryId = String(record.categoryId ?? '');
       const categoryId = categoryMap.get(`${oldLayerId}::${oldCategoryId}`) ?? null;
       areas.push({
-        id: newId('p'),
+        id: pickId(String(record.id ?? ''), 'p', areaIds),
         windowId,
         layerId,
         categoryId,
@@ -557,12 +572,13 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     }
   }
 
+  const timelineIds = new Set<string>();
   const timeline: WinterTimelineEntry[] = Array.isArray(source.timeline)
     ? source.timeline.map((item) => {
       const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
       const linked = String(record.windowId ?? '');
       return {
-        id: newId('t'),
+        id: pickId(String(record.id ?? ''), 't', timelineIds),
         time: String(record.time ?? 'Time TBD').slice(0, 80),
         title: String(record.title ?? 'Untitled entry').slice(0, 120),
         note: String(record.note ?? '').slice(0, 400),
