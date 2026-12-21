@@ -1,0 +1,23 @@
+THIRD_PARTY_NOTICES.md
+  s_bfe3aa38dea83b::t_34742e91653bf4 54
+docs/agents/ci-and-gotchas.md
+  s_bfe3aa38dea83b::t_bd76ad14ded7ae 12
+.github/workflows/ci.yml
+  s_bfe3aa38dea83b::t_bd76ad14ded7ae 196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73ec0dd2c3be693313b5de5613533bd726fac2e5",
+  "prompts": {},
+  "sessions": {
+    "s_bfe3aa38dea83b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29a52-a7db-7230-8c6a-a11657bf4008",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
