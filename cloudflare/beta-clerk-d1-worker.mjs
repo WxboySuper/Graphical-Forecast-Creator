@@ -318,18 +318,19 @@ async function listCloudCycles(env, user, url) {
   }), nextPage: rows.length === MAX_LIST_PAGE_SIZE ? page + 1 : null });
 }
 
+// An update-only save (data.updateOnly) must match an existing row; only new saves count against the quota.
 async function writeCloudCycle(env, user, data) {
   const now = new Date().toISOString();
   try {
     return await env.DB.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        OR (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?
+        OR (? = 0 AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?)
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
         payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`)
       .bind(data.id, user.clerk_id, data.label, data.cycleDate, JSON.stringify({ ...data.metadata, userId: user.clerk_id }),
-        data.payloadJson, data.bytes, now, now, user.clerk_id, data.id, user.clerk_id, MAX_CLOUD_CYCLES).run();
+        data.payloadJson, data.bytes, now, now, user.clerk_id, data.id, data.updateOnly ? 1 : 0, user.clerk_id, MAX_CLOUD_CYCLES).run();
   } catch (error) {
     const response = cloudCycleWriteError(error);
     if (response) return { response };
@@ -357,7 +358,7 @@ function normalizeCloudCycleInput(body) {
   return {
     id: normalizedString(body?.id), label: normalizedString(body?.label),
     cycleDate: typeof body?.cycleDate === 'string' ? body.cycleDate : '', payloadJson,
-    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata,
+    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata, updateOnly: body?.updateOnly === true,
   };
 }
 
@@ -384,11 +385,13 @@ async function requirePremiumCustomProducts(env, user) {
   return entitlement?.premiumActive === true ? null : json({ error: 'Premium is required to create or edit custom products.' }, 403);
 }
 
-async function cloudCycleSaveResult(env, user, id, saved) {
+async function cloudCycleSaveResult(env, user, id, saved, updateOnly) {
   if (saved.response) return saved.response;
   if (!saved.meta.changes) {
     const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
-    if (!existing) return json({ error: 'Cloud storage quota reached.' }, 409);
+    if (!existing) return updateOnly
+      ? json({ error: 'Cloud cycle not found.' }, 404)
+      : json({ error: 'Cloud storage quota reached.' }, 409);
   }
   return json({ success: true, data: id });
 }
@@ -399,7 +402,7 @@ async function saveCloudCycle(request, env, user) {
   const accessError = await requirePremiumCloudStorage(env, user);
   if (accessError) return accessError;
   const saved = await writeCloudCycle(env, user, input.data);
-  return cloudCycleSaveResult(env, user, input.data.id, saved);
+  return cloudCycleSaveResult(env, user, input.data.id, saved, input.data.updateOnly);
 }
 
 async function readCloudCycle(env, id, user) {
