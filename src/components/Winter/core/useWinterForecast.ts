@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../../../store';
-import type { WinterForecast } from '../../../types/winter';
 import {
   coalesceWinterAreas,
   redoWinterEdit,
@@ -23,9 +22,8 @@ import {
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
-import { getWinterStorageKey as getWinterEnvelopeKey, loadWinterAutosaveOutcome } from '../../../utils/winterPersistence';
 import { createBlankDoc } from './winterModel';
-import { getWinterStorageKey, loadWinterDocOutcome, saveWinterDoc } from './winterPersistence';
+import { getWinterStorageKey, saveWinterDoc } from './winterPersistence';
 import {
   editorFieldsFromDoc,
   editorOverridesFromLayers,
@@ -36,13 +34,13 @@ import {
   projectWinterDoc,
   projectWinterDocParts,
   storedAreasToLegacy,
-  storedForecastToLegacyFields,
   storedLayersToLegacy,
   syncOverridesWithEdit,
   type ActiveCategoryOverrides,
   type ThresholdOverrides,
   type WinterEditorFields,
 } from './winterReduxModel';
+import { resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
@@ -70,21 +68,6 @@ export interface WinterForecastController {
   discussionResetKey: number;
 }
 
-const hasStoredEnvelope = (userId?: string | null): boolean => {
-  try {
-    return localStorage.getItem(getWinterEnvelopeKey(userId)) !== null;
-  } catch {
-    return false;
-  }
-};
-
-interface WinterRestoreState {
-  forecast: WinterForecast;
-  editor: WinterEditorFields;
-  activeCategories: ActiveCategoryOverrides;
-  thresholds: ThresholdOverrides;
-}
-
 interface AreaCoalesceMarker {
   key: string;
   at: number;
@@ -92,33 +75,6 @@ interface AreaCoalesceMarker {
 
 const shouldCoalesceAreas = (last: AreaCoalesceMarker | null, key: string | undefined, now: number): boolean =>
   Boolean(key) && last !== null && last.key === key && now - last.at < AREA_COALESCE_WINDOW_MS;
-
-const legacyMatchesEnvelope = (doc: WinterForecastDoc, forecast: WinterForecast): boolean =>
-  isEqual(legacyLayersToStored(doc.layers, forecast.layers), forecast.layers)
-  && isEqual(legacyAreasToStored(doc.areas, forecast.areas), forecast.areas);
-
-const resolveWinterRestore = (userId?: string | null): WinterRestoreState => {
-  const legacyOutcome = loadWinterDocOutcome(userId);
-  const envelopeOutcome = loadWinterAutosaveOutcome(userId);
-  const envelopeStored = hasStoredEnvelope(userId) && !envelopeOutcome.rejectedStoredSave;
-  const legacyMatches = legacyOutcome.stored && legacyMatchesEnvelope(legacyOutcome.doc, envelopeOutcome.forecast);
-  const useEnvelope = envelopeStored && (!legacyOutcome.stored || legacyMatches);
-  const forecast = useEnvelope
-    ? envelopeOutcome.forecast
-    : legacyDocToStoredForecast(legacyOutcome.doc, envelopeOutcome.forecast);
-  const editor = legacyOutcome.stored
-    ? editorFieldsFromDoc(legacyOutcome.doc)
-    : (useEnvelope ? storedForecastToLegacyFields(forecast) : editorFieldsFromDoc(legacyOutcome.doc));
-  const overrides = legacyOutcome.stored
-    ? editorOverridesFromLayers(legacyOutcome.doc.layers)
-    : { activeCategories: {}, thresholds: {} };
-  return {
-    forecast,
-    editor,
-    activeCategories: overrides.activeCategories,
-    thresholds: overrides.thresholds,
-  };
-};
 
 // @codescene(disable:"Complex Method", disable:"Large Method", disable:"Overall Code Complexity")
 // skipcq: JS-D1001
