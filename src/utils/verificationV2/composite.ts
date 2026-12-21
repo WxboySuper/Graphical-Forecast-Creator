@@ -100,12 +100,12 @@ export const gradeProduct = (
 
   const diagnostics = orderedDiagnostics([
     scoreProbabilitySkill(evaluation),
-    scoreSpatialContingency(contours, productReports),
+    scoreSpatialContingency(contours, productReports, observed),
     scoreFalseAlarmDiscipline(evaluation),
   ]);
   const components = orderedComponents([
     scoreEventCapture(product, contours, reports),
-    scoreTierPlacement(product, contours, reports),
+    scoreTierPlacement(product, contours, reports, observed),
     scoreEventYield(product, contours, reports),
     scoreSeverity(product, contours, productReports, tornadoDamagePoints(datEvidence)),
   ]);

@@ -14,6 +14,7 @@ import {
 } from './constants';
 import {
   areaKm2,
+  buildReportNeighborhoodIndex,
   buildVerificationGrid,
   estimateGridCellCount,
   extractProductContours,
@@ -155,6 +156,91 @@ describe('neighborhood', () => {
       expect(intersectionAreaKm2(left, right)).toBeGreaterThan(0);
       expect(unionAll([])).toBeNull();
     });
+
+    it('combines disjoint polygons without losing area and matches overlapping clusters', () => {
+      const west = squarePolygon(-105, 34, -104, 35);
+      const eastA = squarePolygon(-95, 34, -93, 36);
+      const eastB = squarePolygon(-94, 34, -92, 36);
+      const north = squarePolygon(-85, 40, -84, 41);
+
+      const merged = unionAll([west, eastA, eastB, north]);
+      expect(merged).not.toBeNull();
+
+      const expectedEastArea = areaKm2(unionAll([eastA, eastB]));
+      const expectedTotal = areaKm2(west) + expectedEastArea + areaKm2(north);
+      expect(areaKm2(merged)).toBeCloseTo(expectedTotal, 3);
+    });
+
+    it('tolerates malformed polygons alongside valid polygons', () => {
+      const validA = squarePolygon(-99, 34, -97, 36);
+      const validB = squarePolygon(-98, 34, -96, 36);
+      const emptyCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [] },
+      } as unknown as AreaPolygon;
+      const nonFiniteCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[[Number.NaN, 35], [-97, 35], [-97, 36], [Number.NaN, 35]]],
+        },
+      } as unknown as AreaPolygon;
+
+      const merged = unionAll([emptyCoords, validA, nonFiniteCoords, validB]);
+      const expected = unionAll([validA, validB]);
+      expect(merged).not.toBeNull();
+      expect(areaKm2(merged)).toBeCloseTo(areaKm2(expected), 3);
+      expect(unionAll([emptyCoords, nonFiniteCoords])).toBeNull();
+    });
+
+    it('returns 0 when the second geometry is malformed instead of throwing', () => {
+      const valid = squarePolygon(-99, 34, -97, 36);
+      const nullGeometry = {
+        type: 'Feature',
+        properties: {},
+        geometry: null,
+      } as unknown as AreaPolygon;
+      const nullMultiPolygonCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiPolygon', coordinates: null },
+      } as unknown as AreaPolygon;
+      const nonArrayMultiPolygonCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiPolygon', coordinates: 'malformed' },
+      } as unknown as AreaPolygon;
+
+      for (const malformed of [
+        nullGeometry,
+        nullMultiPolygonCoords,
+        nonArrayMultiPolygonCoords,
+      ]) {
+        expect(() => intersectionAreaKm2(valid, malformed)).not.toThrow();
+        expect(intersectionAreaKm2(valid, malformed)).toBe(0);
+      }
+    });
+
+    it('produces geometrically equivalent observedFootprint areas for many overlapping and disjoint halos', () => {
+      const reports = Array.from({ length: 40 }, (_unused, index) =>
+        report({
+          id: `bulk-${index}`,
+          longitude: -102 + (index % 4) * 4 + (index % 5) * 0.12,
+          latitude: 34 + Math.floor(index / 20) * 3 + (index % 3) * 0.1,
+        })
+      );
+
+      const footprint = observedFootprint(reports);
+      expect(footprint).not.toBeNull();
+      // Compare against a single batch Turf union over the same report buffers
+      const halos = reports
+        .map((r) => turf.buffer(turf.point([r.longitude, r.latitude]), SPC_NEIGHBORHOOD_MILES, { units: 'miles' }))
+        .filter((h): h is AreaPolygon => Boolean(h));
+      const reference = turf.union(turf.featureCollection(halos)) as AreaPolygon | null;
+      expect(areaKm2(footprint)).toBeCloseTo(areaKm2(reference), 2);
+    });
   });
 
   describe('25-mile neighborhood behavior', () => {
@@ -169,6 +255,27 @@ describe('neighborhood', () => {
 
       expect(isWithinNeighborhood(inside, [origin])).toBe(true);
       expect(isWithinNeighborhood(outside, [origin])).toBe(false);
+    });
+
+    it('matches Turf distance at tight boundary distances and ignores invalid coordinates', () => {
+      const origin = report({ latitude: 38.5, longitude: -96.2 });
+      const invalid = report({ id: 'bad', latitude: Number.NaN, longitude: -96.2 });
+      const index = buildReportNeighborhoodIndex([origin, invalid]);
+      expect(index.size).toBe(1);
+
+      for (const bearing of [0, 45, 90, 135, 180, -90]) {
+        const justInside = turf.destination([-96.2, 38.5], SPC_NEIGHBORHOOD_MILES - 0.001, bearing, {
+          units: 'miles',
+        }).geometry.coordinates;
+        const justOutside = turf.destination([-96.2, 38.5], SPC_NEIGHBORHOOD_MILES + 0.001, bearing, {
+          units: 'miles',
+        }).geometry.coordinates;
+
+        expect(isWithinNeighborhood(justInside, index)).toBe(true);
+        expect(isWithinNeighborhood(justOutside, index)).toBe(false);
+      }
+
+      expect(isWithinNeighborhood([Number.NaN, 38.5], index)).toBe(false);
     });
 
     it('keeps a high-latitude point inside the radius after the coordinate prefilter', () => {
