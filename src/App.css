@@ -122,6 +122,7 @@
 }
 
 .App-footer a:hover {
+  color: var(--link-hover, #1a237e);
   text-decoration: underline;
 }
 
