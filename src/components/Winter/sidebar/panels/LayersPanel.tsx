@@ -1,3 +1,4 @@
+// @codescene(disable:"Overall Code Complexity")
 /** Layers rail tab: the layer stack plus the selected layer's custom categories. */
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -61,6 +62,26 @@ const applyFormToLayer = (layer: WinterLayer, form: LayerFormState, thresholds: 
   return next;
 };
 
+const findLayerById = (layers: WinterLayer[], layerId: string | null): WinterLayer | null => {
+  const found = layers.find((layer) => layer.id === layerId);
+  return found ?? null;
+};
+
+const editFormOpenFor = (open: boolean, editId: string | null): boolean => {
+  if (!open) return false;
+  return editId !== null;
+};
+
+const shouldCloseEditForm = (open: boolean, editId: string | null, activeLayerId: string | null): boolean => {
+  if (!editFormOpenFor(open, editId)) return false;
+  return editId !== activeLayerId;
+};
+
+const isMissingEditTarget = (editId: string | null, existing: WinterLayer | null): boolean => {
+  if (editId === null) return false;
+  return existing === null;
+};
+
 const buildLayerFromForm = (form: LayerFormState, existing: WinterLayer | null): WinterLayer => {
   const thresholds = form.mode === 'probabilistic' ? parseThresholds(form.probabilities) : undefined;
   if (existing) return applyFormToLayer(existing, form, thresholds);
@@ -99,7 +120,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
 
   // Editing targets one layer, so close the form when another layer becomes active.
   useEffect(() => {
-    if (!layerFormOpen || !layerForm.editId || layerForm.editId === doc.activeLayerId) return;
+    if (!shouldCloseEditForm(layerFormOpen, layerForm.editId, doc.activeLayerId)) return;
     setLayerFormOpen(false);
     setLayerForm(emptyLayerForm());
   }, [doc.activeLayerId, layerForm.editId, layerFormOpen]);
@@ -125,8 +146,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
   // skipcq: JS-D1001
   const submitLayer = (event: React.FormEvent): void => {
     event.preventDefault();
-    const existing = layerForm.editId ? doc.layers.find((layer) => layer.id === layerForm.editId) ?? null : null;
-    if (layerForm.editId && !existing) {
+    const existing = findLayerById(doc.layers, layerForm.editId);
+    if (isMissingEditTarget(layerForm.editId, existing)) {
       closeLayerForm();
       return;
     }

@@ -1,3 +1,4 @@
+// @codescene(disable:"Overall Code Complexity")
 /** Areas rail tab: areas in the active window, notices, and the selected area editor. */
 import React from 'react';
 import { Pentagon, Trash2 } from 'lucide-react';

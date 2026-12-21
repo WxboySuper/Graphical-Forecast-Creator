@@ -68,14 +68,16 @@ const resolveActiveCategoryId = (layer: StoredLayer, activeCategories: ActiveCat
   return layer.categories[0]?.id ?? null;
 };
 
+const thresholdOverrideApplies = (layer: StoredLayer, override: string): boolean => {
+  if (layer.displayMode === 'probabilistic') return true;
+  return sameNumbers(parseThresholds(override), layer.thresholds);
+};
+
 const resolveThresholdLabel = (layer: StoredLayer, thresholdOverrides: ThresholdOverrides): string => {
   const override = Object.prototype.hasOwnProperty.call(thresholdOverrides, layer.id)
     ? thresholdOverrides[layer.id]
     : undefined;
-  if (
-    override !== undefined
-    && (layer.displayMode === 'probabilistic' || sameNumbers(parseThresholds(override), layer.thresholds))
-  ) return override;
+  if (override !== undefined && thresholdOverrideApplies(layer, override)) return override;
   return formatThresholds(layer.thresholds);
 };
 

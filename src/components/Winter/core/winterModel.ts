@@ -147,20 +147,28 @@ export const amountUnitLabel = (amountUnit: WinterAmountUnit): string =>
 const rangeSuffix = (mode: WinterLayerMode, amountUnit: WinterAmountUnit): string =>
   (mode === 'probabilistic' ? '%' : ` ${unitForMode(mode, amountUnit)}`);
 
+const normalizedRangeBound = (value: number | null | undefined): number | null =>
+  (typeof value === 'number' ? value : null);
+
+const formatRangeValue = (
+  category: Pick<WinterCategory, 'min' | 'max'>,
+  suffix: string,
+  mode: WinterLayerMode,
+): string => {
+  const min = normalizedRangeBound(category.min);
+  const max = normalizedRangeBound(category.max);
+  if (min === null && max === null) return 'Any';
+  if (min === null) return `<${formatNum(max)}${suffix}`;
+  if (max === null) return mode === 'probabilistic' ? `${formatNum(min)}%+` : `${formatNum(min)}+${suffix}`;
+  return `${formatNum(min)}-${formatNum(max)}${suffix}`;
+};
+
 // skipcq: JS-D1001
 export const formatRange = (
   category: Pick<WinterCategory, 'min' | 'max'>,
   mode: WinterLayerMode,
   amountUnit: WinterAmountUnit = 'inches',
-): string => {
-  const suffix = rangeSuffix(mode, amountUnit);
-  const min = category.min === null || category.min === undefined ? null : formatNum(category.min);
-  const max = category.max === null || category.max === undefined ? null : formatNum(category.max);
-  if (min === null && max === null) return 'Any';
-  if (min === null) return `<${max}${suffix}`;
-  if (max === null) return mode === 'probabilistic' ? `${min}%+` : `${min}+${suffix}`;
-  return `${min}-${max}${suffix}`;
-};
+): string => formatRangeValue(category, rangeSuffix(mode, amountUnit), mode);
 
 // skipcq: JS-D1001
 export const formatWindowTime = (window: WinterWindow): string => {
