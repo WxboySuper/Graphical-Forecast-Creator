@@ -1,4 +1,4 @@
-﻿// @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
+// @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 /**
  * Redux boundary for the active forecast editor.
  *
@@ -11,7 +11,6 @@
  * so reducers remain deterministic and replayable.
  */
 import '../immerSetup';
-import { isDraft, original } from 'immer';
 import { createSlice, PayloadAction, type UnknownAction } from '@reduxjs/toolkit';
 import { OutlookData, OutlookType, DrawingState, ForecastCycle, DayType, OutlookDay, DiscussionData, DiscussionGrouping } from '../types/outlooks';
 import type { CycleMetadata, WorkflowMetadata, Package, CycleValidationResult } from '../types/workflow';
@@ -33,27 +32,34 @@ import { cloneJsonValue } from './cloneJsonValue';
 import type { TrimOutlookDataResult } from '../utils/outlookPolygonMasking/trimOutlookData';
 import {
   advanceCycleGeneration,
-  INITIAL_CYCLE_DATE,
-  INITIAL_TIMESTAMP,
   SAVED_CYCLES_LIMIT,
-  COPY_FEATURE_RULES,
   getActionLocalCalendarDate,
-  createEmptyOutlook,
-  createInitialCycleMetadata,
   createWorkspaceEditorDefaults,
-  getDayBucket,
   getWorkflowValidationGroupings,
   normalizeCycleWorkspace,
-  resolveWorkflowId,
-  sharedEmptyOutlookData,
 } from './forecastSliceWorkspaceHelpers';
+import { createInitialForecastState } from './forecastInitialState';
+import {
+  INITIAL_CYCLE_DATE,
+  INITIAL_TIMESTAMP,
+  createEmptyOutlook,
+  sharedEmptyOutlookData,
+  getFallbackOutlookData,
+} from './forecastStateFactory';
+import {
+  clearHistory,
+  getOrCreateDayHistory,
+  pushUndoSnapshot,
+  restoreHistoryEntry,
+  type ForecastHistoryStacks,
+} from './forecastHistory';
+import { applyRolloverFromPreviousCycle } from './forecastRollover';
 import {
   applyPaintBucketStrategy,
   type PaintBucketEditAction,
 } from '../utils/paintBucket';
 import type { CopyOutlookGeometryOptions } from '../utils/outlookGeometryCopy';
 import {
-  DEFAULT_FORECAST_WORKSPACE,
   getForecastWorkspace,
   resolveForecastWorkspaceId,
   type ForecastWorkspaceId,
@@ -71,8 +77,6 @@ import { saveForecastCycle } from './forecastCyclePersistence';
 import { applyCompletionValidation, applyCompleteCycle, applyCompleteWithOmissions } from './forecastCompletion';
 import { resetForecastState } from './forecastReset';
 import { applyCopyOutlookGeometryBetweenHazards } from './forecastGeometryCopy';
-
-const HISTORY_LIMIT = 50;
 
 export interface SavedCycleStats {
   forecastDays: number;
@@ -147,24 +151,6 @@ export interface ForecastState {
   lastTrimResult: TrimOutlookDataResult | null;
 }
 
-interface ForecastDaySnapshot {
-  day: DayType;
-  data: OutlookData;
-  lowProbabilityOutlooks: OutlookType[];
-  outlookOpacities?: Partial<Record<OutlookType, number>>;
-  customLayers?: CustomLayerCollection;
-}
-
-interface ForecastHistoryEntry {
-  day: DayType;
-  snapshot: ForecastDaySnapshot;
-}
-
-interface ForecastHistoryStacks {
-  undoStack: ForecastHistoryEntry[];
-  redoStack: ForecastHistoryEntry[];
-}
-
 /** Stores a snapshot of outlook data for a specific version within a cycle. */
 interface OutlookVersionSnapshot {
   /** Version number within the cycle. */
@@ -175,39 +161,7 @@ interface OutlookVersionSnapshot {
   createdAt: string;
 }
 
-
-const initialState: ForecastState = {
-  cycleGeneration: 1,
-  workspaceId: DEFAULT_FORECAST_WORKSPACE,
-  forecastCycle: {
-    days: {
-      1: createEmptyOutlook(1, INITIAL_TIMESTAMP)
-    },
-    currentDay: 1,
-    cycleDate: INITIAL_CYCLE_DATE
-  },
-  ...createWorkspaceEditorDefaults(),
-  currentMapView: {
-    center: [39.8283, -98.5795],
-    zoom: 4
-  },
-  isSaved: true,
-  emergencyMode: false,
-  savedCycles: [],
-  lifetimeCycleStats: { totalCyclesMade: 0, totalForecastsMade: 0 },
-  historyByDay: {},
-  discussionDraftsByScope: {},
-  discussionDraftsByWorkspace: {},
-  completionValidation: {
-    lastResult: null,
-    showCompletionModal: false,
-    omittedDays: {},
-  },
-  isWorkflowActive: false,
-  outlookVersionSnapshots: [],
-  autoCategoricalError: null,
-  lastTrimResult: null,
-};
+const initialState: ForecastState = createInitialForecastState();
 
 // Helpers to keep reducers small and testable
 const computeOutlookType = (feature: Feature, state: ForecastState): OutlookType => {
@@ -261,156 +215,6 @@ const {
   applyPendingFeatureUpdates,
 } = createForecastFeatureUpdateHelpers(createEmptyOutlook, INITIAL_TIMESTAMP);
 
-/** Clones one GeoJSON feature without JSON serialization so history snapshots are cheaper. */
-const cloneFeature = (feature: Feature): Feature => cloneJsonValue(feature);
-const featureCloneCache = new WeakMap<object, Feature>();
-
-/**
- * Immer creates a fresh draft wrapper for each reducer invocation. Use the
- * stable base object as the cache key while snapshots are captured before the
- * enclosing reducer mutates that feature. Plain snapshots keep their own
- * identity, so restore operations remain isolated from one another.
- */
-const getFeatureCacheKey = (feature: Feature): object => {
-  if (!isDraft(feature)) return feature;
-  return original(feature) ?? feature;
-};
-
-/** Clones a feature once per stable source identity while building history snapshots. */
-const cloneFeatureCached = (feature: Feature): Feature => {
-  const cacheKey = getFeatureCacheKey(feature);
-  const cached = featureCloneCache.get(cacheKey);
-  if (cached) return cached;
-  const cloned = cloneFeature(feature);
-  featureCloneCache.set(cacheKey, cloned);
-  return cloned;
-};
-
-/** Returns the history stacks for one day, creating empty stacks when needed. */
-const getOrCreateDayHistory = (
-  state: ForecastState,
-  day: DayType = state.forecastCycle.currentDay
-): ForecastHistoryStacks => {
-  if (!state.historyByDay[day]) {
-    state.historyByDay[day] = {
-      undoStack: [],
-      redoStack: []
-    };
-  }
-
-  return state.historyByDay[day] as ForecastHistoryStacks;
-};
-
-/** Deep-clones one probability map so undo/redo snapshots do not share mutable arrays. */
-const cloneEntries = (map?: Map<string, Feature[]>): Map<string, Feature[]> | undefined => {
-  if (!map) return undefined;
-  return new Map(Array.from(map.entries(), ([probability, features]) => [
-    probability,
-    features.map(cloneFeatureCached),
-  ]));
-};
-
-/** Copies only the outlook types allowed by the source/target day compatibility rules. */
-const copyCompatibleOutlooks = (
-  sourceData: OutlookData,
-  targetData: OutlookData,
-  sourceDay: DayType,
-  targetDay: DayType
-) => {
-  const copyRules = COPY_FEATURE_RULES[getDayBucket(sourceDay)][getDayBucket(targetDay)];
-
-  copyRules.forEach(({ sourceType, targetType }) => {
-    const clonedMap = cloneEntries(sourceData[sourceType]);
-    if (clonedMap) {
-      targetData[targetType] = clonedMap;
-    }
-  });
-};
-
-/** Deep-clones all outlook maps for a day so history snapshots remain isolated from live edits. */
-const cloneOutlookData = (data: OutlookData): OutlookData => {
-  return {
-    tornado: cloneEntries(data.tornado),
-    wind: cloneEntries(data.wind),
-    hail: cloneEntries(data.hail),
-    totalSevere: cloneEntries(data.totalSevere),
-    categorical: cloneEntries(data.categorical),
-    'day4-8': cloneEntries(data['day4-8']),
-  };
-};
-
-/** Deep-clones custom layer metadata for an isolated history snapshot. */
-const cloneCustomLayers = (customLayers?: CustomLayerCollection): CustomLayerCollection | undefined =>
-  customLayers ? cloneJsonValue(customLayers) : undefined;
-
-/** Lifecycle transitions preserve stored custom content even while its editor is hidden. */
-const cloneIntegratedCustomLayers = (customLayers?: CustomLayerCollection): CustomLayerCollection | undefined =>
-  cloneCustomLayers(customLayers);
-
-/** Captures the current day's drawable outlook data and low-probability metadata for history. */
-const getCurrentDaySnapshot = (
-  state: ForecastState,
-  day: DayType = state.forecastCycle.currentDay,
-): ForecastDaySnapshot | null => {
-  const currentDay = day;
-  const dayData = state.forecastCycle.days[currentDay];
-  if (!dayData) return null;
-
-  return {
-    day,
-    data: cloneOutlookData(dayData.data),
-    lowProbabilityOutlooks: [...(dayData.metadata.lowProbabilityOutlooks || [])],
-    outlookOpacities: dayData.metadata.outlookOpacities ? { ...dayData.metadata.outlookOpacities } : undefined,
-    customLayers: cloneCustomLayers(dayData.customLayers),
-  };
-};
-
-/** Applies a stored day snapshot back into Redux state during undo/redo restoration. */
-const applyDaySnapshot = (state: ForecastState, snapshot: ForecastDaySnapshot, now: string) => {
-  const dayData = state.forecastCycle.days[snapshot.day];
-  if (!dayData) {
-    state.forecastCycle.days[snapshot.day] = createEmptyOutlook(snapshot.day, now);
-  }
-
-  const targetDay = state.forecastCycle.days[snapshot.day];
-  if (!targetDay) return;
-
-  targetDay.data = cloneOutlookData(snapshot.data);
-  targetDay.customLayers = cloneCustomLayers(snapshot.customLayers);
-  targetDay.metadata.lowProbabilityOutlooks = [...snapshot.lowProbabilityOutlooks];
-  targetDay.metadata.outlookOpacities = snapshot.outlookOpacities ? { ...snapshot.outlookOpacities } : undefined;
-  targetDay.metadata.lastModified = now;
-};
-
-/** Moves the current day snapshot onto the provided history stack before a reversible edit. */
-const pushHistoryEntry = (
-  stack: ForecastHistoryEntry[],
-  snapshot: ForecastDaySnapshot
-) => {
-  stack.push({
-    day: snapshot.day,
-    snapshot,
-  });
-  if (stack.length > HISTORY_LIMIT) {
-    stack.shift();
-  }
-};
-
-/** Saves the current day into the undo stack and clears redo after a new user edit. */
-const pushUndoSnapshot = (state: ForecastState, day: DayType = state.forecastCycle.currentDay) => {
-  const snapshot = getCurrentDaySnapshot(state, day);
-  if (!snapshot) return;
-
-  const dayHistory = getOrCreateDayHistory(state, snapshot.day);
-  pushHistoryEntry(dayHistory.undoStack, snapshot);
-  dayHistory.redoStack = [];
-};
-
-/** Clears all per-day history stacks when the editing context changes to a new document. */
-const clearHistory = (state: ForecastState) => {
-  state.historyByDay = {};
-};
-
 /** Clears stale package completion when forecast package content changes. */
 const invalidateCompletionAcknowledgement = (state: ForecastState) => {
   if (state.forecastCycle.completionAcknowledgedAt || state.forecastCycle.omittedDayReasons) {
@@ -418,69 +222,6 @@ const invalidateCompletionAcknowledgement = (state: ForecastState) => {
     delete state.forecastCycle.omittedDayReasons;
   }
   state.completionValidation.lastResult = null;
-};
-
-interface ApplyRolloverArgs {
-  sourceCycle: ForecastState['savedCycles'][number];
-  sourceDayData: NonNullable<ReturnType<typeof normalizeForecastCycle>['days'][DayType]>;
-  sourceDayNumber: DayType;
-  targetDay: DayType;
-  targetDate: string;
-  workflowTemplate?: WorkflowMetadata;
-}
-
-/** Builds the fresh rollover cycle and copies the requested day into it. */
-const buildRolloverCycle = ({
-  sourceDayData,
-  sourceDayNumber,
-  targetDay,
-  targetDate,
-  now,
-}: Omit<ApplyRolloverArgs, 'sourceCycle' | 'workflowTemplate'> & { now: string }): ForecastCycle => {
-  const newCycle: ForecastCycle = {
-    days: { [targetDay]: createEmptyOutlook(targetDay, now) },
-    currentDay: targetDay,
-    cycleDate: targetDate,
-  };
-  const targetDayData = newCycle.days[targetDay];
-  if (targetDayData) {
-    copyCompatibleOutlooks(sourceDayData.data, targetDayData.data, sourceDayNumber, targetDay);
-    targetDayData.customLayers = cloneIntegratedCustomLayers(sourceDayData.customLayers);
-  }
-  return newCycle;
-};
-
-/**
- * Attaches workflow metadata to the rollover only when a template was passed
- * or the source cycle was already a workflow cycle. Plain rollovers stay plain.
- */
-const applyRolloverWorkflowState = (
-  state: ForecastState,
-  { sourceCycle, targetDate, workflowTemplate }: Pick<ApplyRolloverArgs, 'sourceCycle' | 'targetDate' | 'workflowTemplate'>,
-  now: string
-) => {
-  const sourceHadWorkflow = Boolean(sourceCycle.workflowMetadata);
-  if (workflowTemplate || sourceHadWorkflow) {
-    const workflowId = resolveWorkflowId(workflowTemplate, sourceCycle.workflowMetadata);
-    state.workflowMetadata = createInitialCycleMetadata(workflowId, targetDate, now);
-    state.isWorkflowActive = true;
-    state.workflowTemplate = workflowTemplate || getWorkflowTemplateById(workflowId) || undefined;
-    return;
-  }
-  state.workflowMetadata = undefined;
-  state.isWorkflowActive = false;
-  state.workflowTemplate = undefined;
-};
-
-/** Resets the in-memory cycle to a fresh rollover derived from the requested source. */
-const applyRolloverFromPreviousCycle = (state: ForecastState, args: ApplyRolloverArgs, now: string) => {
-  clearHistory(state);
-  state.discussionDraftsByScope = {};
-  state.forecastCycle = buildRolloverCycle({ ...args, now });
-  advanceCycleGeneration(state);
-  state.isSaved = false;
-  state.outlookVersionSnapshots = [];
-  applyRolloverWorkflowState(state, args, now);
 };
 
 /** Ensures low-probability metadata exists before mutating it in reducers. */
@@ -527,26 +268,6 @@ const applyLowProbabilityState = (
   }
 
   invalidateCompletionAcknowledgement(state);
-  state.isSaved = false;
-};
-
-/** Moves one history snapshot to the opposite stack and restores it for undo/redo reducers. */
-const restoreHistoryEntry = (
-  sourceStack: ForecastHistoryEntry[],
-  targetStack: ForecastHistoryEntry[],
-  state: ForecastState,
-  now: string
-) => {
-  const nextEntry = sourceStack.pop();
-  if (!nextEntry) return;
-
-  const currentSnapshot = getCurrentDaySnapshot(state);
-  if (currentSnapshot) {
-    pushHistoryEntry(targetStack, currentSnapshot);
-  }
-
-  applyDaySnapshot(state, nextEntry.snapshot, now);
-  state.forecastCycle.currentDay = nextEntry.day;
   state.isSaved = false;
 };
 
@@ -887,12 +608,24 @@ export const forecastSlice = createSlice({
 
     undoLastEdit: (state, action: UnknownAction) => {
       const dayHistory = getOrCreateDayHistory(state);
-      restoreHistoryEntry(dayHistory.undoStack, dayHistory.redoStack, state, readActionTimestamp(action));
+      restoreHistoryEntry({
+        sourceStack: dayHistory.undoStack,
+        targetStack: dayHistory.redoStack,
+        state,
+        now: readActionTimestamp(action),
+        createEmptyDay: createEmptyOutlook,
+      });
     },
 
     redoLastEdit: (state, action: UnknownAction) => {
       const dayHistory = getOrCreateDayHistory(state);
-      restoreHistoryEntry(dayHistory.redoStack, dayHistory.undoStack, state, readActionTimestamp(action));
+      restoreHistoryEntry({
+        sourceStack: dayHistory.redoStack,
+        targetStack: dayHistory.undoStack,
+        state,
+        now: readActionTimestamp(action),
+        createEmptyDay: createEmptyOutlook,
+      });
     },
 
     // v2 workflow metadata reducers
@@ -1001,7 +734,7 @@ export const forecastSlice = createSlice({
         targetDay,
         targetDate: newCycleDate || getActionLocalCalendarDate(action),
         workflowTemplate,
-      }, readActionTimestamp(action));
+      }, readActionTimestamp(action), createEmptyOutlook);
     },
 
     /** Sets the editor-visible auto-categorical derivation error (null clears it). */
@@ -1099,7 +832,7 @@ export {
 /** Selects the outlook maps for the active day, falling back to an empty day shape when needed. */
 export const selectCurrentOutlooks = (state: RootState) => {
   const cycle = state.forecast.forecastCycle;
-  return cycle.days[cycle.currentDay]?.data || sharedEmptyOutlookData(cycle.currentDay);
+  return cycle.days[cycle.currentDay]?.data ?? sharedEmptyOutlookData(cycle.currentDay) ?? getFallbackOutlookData();
 };
 const EMPTY_CUSTOM_LAYERS: CustomLayerCollection = {
   schemaVersion: '1.0.0',
@@ -1113,7 +846,7 @@ export const selectCurrentCustomLayers = (state: RootState): CustomLayerCollecti
 /** Selects the outlook maps for a specific day, falling back to a shared empty day shape when absent. */
 export const selectOutlooksForDay = (state: RootState, day: DayType) => {
   const cycle = state.forecast.forecastCycle;
-  return cycle.days[day]?.data || sharedEmptyOutlookData(day);
+  return cycle.days[day]?.data ?? sharedEmptyOutlookData(day) ?? getFallbackOutlookData();
 };
 /** Selects the saved forecast cycle snapshots shown in cycle history. */
 export { WORKFLOW_ACTIVE_STORAGE_KEY } from './forecastSliceWorkspaceHelpers';

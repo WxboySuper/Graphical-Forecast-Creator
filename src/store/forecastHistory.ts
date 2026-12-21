@@ -4,7 +4,11 @@
  */
 import type { CustomLayerCollection } from '../types/customProducts';
 import type { DayType, OutlookData, OutlookType } from '../types/outlooks';
-import { cloneCustomLayers, cloneOutlookData } from './forecastSnapshotHelpers';
+import {
+  cloneCustomLayers,
+  cloneHistoryOutlookData,
+  cloneOutlookData,
+} from './forecastSnapshotHelpers';
 import type { ForecastState } from './forecastSlice';
 
 export interface ForecastDaySnapshot {
@@ -52,7 +56,7 @@ export const getCurrentDaySnapshot = (
 
   return {
     day,
-    data: cloneOutlookData(dayData.data),
+    data: cloneHistoryOutlookData(dayData.data),
     lowProbabilityOutlooks: [...(dayData.metadata.lowProbabilityOutlooks || [])],
     outlookOpacities: dayData.metadata.outlookOpacities ? { ...dayData.metadata.outlookOpacities } : undefined,
     customLayers: cloneCustomLayers(dayData.customLayers),
