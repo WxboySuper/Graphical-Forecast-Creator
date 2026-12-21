@@ -13,6 +13,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Fixed
+
+- **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
+
 #### Added
 
 <!-- Add stable-line changes here. -->
