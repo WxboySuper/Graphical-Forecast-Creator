@@ -317,22 +317,29 @@ function runMutation(database, sql, params) {
 
 function result(changes = 1) { return { meta: { changes } }; }
 
+function acquireTstmStatusSyncLock(locks, params) {
+  const [lockName, owner, expiresAt, now] = params;
+  const current = locks.get(lockName);
+  if (current && current.expires_at > now) return result(0);
+  locks.set(lockName, { lock_name: lockName, owner, expires_at: expiresAt });
+  return result(1);
+}
+
+function releaseTstmStatusSyncLock(locks, params) {
+  const [lockName, owner] = params;
+  const current = locks.get(lockName);
+  if (!current || current.owner !== owner) return result(0);
+  locks.delete(lockName);
+  return result(1);
+}
+
 function runTstmStatusSyncLockMutation(db, sql, params) {
-  if (sql.startsWith('INSERT INTO tstm_status_sync_locks')) {
-    const [lockName, owner, expiresAt, now] = params;
-    const current = db.tstmStatusSyncLocks.get(lockName);
-    if (current && current.expires_at > now) return result(0);
-    db.tstmStatusSyncLocks.set(lockName, { lock_name: lockName, owner, expires_at: expiresAt });
-    return result(1);
-  }
-  if (sql.startsWith('DELETE FROM tstm_status_sync_locks')) {
-    const [lockName, owner] = params;
-    const current = db.tstmStatusSyncLocks.get(lockName);
-    if (!current || current.owner !== owner) return result(0);
-    db.tstmStatusSyncLocks.delete(lockName);
-    return result(1);
-  }
-  return UNHANDLED_QUERY;
+  const handlers = [
+    ['INSERT INTO tstm_status_sync_locks', acquireTstmStatusSyncLock],
+    ['DELETE FROM tstm_status_sync_locks', releaseTstmStatusSyncLock],
+  ];
+  const match = handlers.find(([prefix]) => sql.startsWith(prefix));
+  return match ? match[1](db.tstmStatusSyncLocks, params) : UNHANDLED_QUERY;
 }
 
 function runUserMutation(db, sql, params) {
