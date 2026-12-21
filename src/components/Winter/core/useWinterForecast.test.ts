@@ -794,6 +794,33 @@ describe('useWinterForecast', () => {
     expect(selectWinterTimelineEntries(store.getState())).toEqual(timeline);
   });
 
+  it('keeps a long envelope timeline note after a title edit and reload', () => {
+    const longNote = 'n'.repeat(500);
+    const timeline = [{
+      id: 't-long', windowId: null, at: '2026-12-13T00:00:00Z', title: 'Long note', detail: longNote,
+    }];
+    saveWinterAutosave(storedForecast({ timeline }));
+    const first = renderWinterHook();
+    expect(first.result.current.doc.timeline[0]?.note).toBe(longNote);
+    act(() => {
+      first.result.current.updateDoc((previous) => ({ ...previous, title: 'Edited title' }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().timeline[0]?.detail).toBe(longNote);
+    first.unmount();
+    const second = renderWinterHook();
+    expect(second.result.current.doc.timeline[0]?.note).toBe(longNote);
+    act(() => {
+      second.result.current.updateDoc((previous) => ({ ...previous, title: 'Second edit' }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().timeline[0]?.detail).toBe(longNote);
+  });
+
   it('keeps areas on a deleted layer through reload', () => {
     const { result, unmount } = renderSampleHook();
     act(() => {
