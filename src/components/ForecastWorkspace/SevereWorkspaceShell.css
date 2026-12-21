@@ -72,6 +72,7 @@
 .severe-workspace__segment:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .severe-workspace__segment:disabled {
@@ -223,16 +224,6 @@
   }
 }
 
-.dark-mode .severe-workspace__tab:focus-visible,
-.dark-mode .severe-workspace__segment:focus-visible {
-  outline-color: var(--focus-ring-color);
-}
-
-.dark-mode .severe-workspace__splitter:hover::after,
-.dark-mode .severe-workspace__splitter:focus-visible::after {
-  background: var(--focus-ring-color);
-}
-
 /*
  * Short viewports (landscape phones) have no spare height. While the map shows,
  * the switcher floats over the map's top-right corner instead of taking a row, so
@@ -304,16 +295,6 @@
   .severe-workspace__splitter::after {
     transition: none;
   }
-}
-
-.dark-mode .severe-workspace__tab:focus-visible,
-.dark-mode .severe-workspace__segment:focus-visible {
-  outline-color: var(--focus-ring-color);
-}
-
-.dark-mode .severe-workspace__splitter:hover::after,
-.dark-mode .severe-workspace__splitter:focus-visible::after {
-  background: var(--focus-ring-color);
 }
 
 /* Short viewports (landscape phones): keep the control bar thin so the map keeps its height. */
