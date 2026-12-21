@@ -183,11 +183,11 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
   }, [setBottomTab, setCompareOpen, setSaveDialogOpen, setSurface]);
 
   const handleLoadSample = useCallback(() => {
-    replaceDoc({ ...createExampleDoc(), amountUnit: doc.amountUnit });
+    replaceDoc(createExampleDoc());
     resetView('draw');
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [doc.amountUnit, notify, replaceDoc, resetView]);
+  }, [notify, replaceDoc, resetView]);
 
   const handleNewBlank = useCallback(() => {
     replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });

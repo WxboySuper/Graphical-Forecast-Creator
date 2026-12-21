@@ -73,12 +73,17 @@ const thresholdOverrideApplies = (layer: StoredLayer, override: string): boolean
   return sameNumbers(parseThresholds(override), layer.thresholds);
 };
 
+const fallbackThresholdLabel = (layer: StoredLayer): string => {
+  if (layer.displayMode === 'probabilistic') return '';
+  return formatThresholds(layer.thresholds);
+};
+
 const resolveThresholdLabel = (layer: StoredLayer, thresholdOverrides: ThresholdOverrides): string => {
   const override = Object.prototype.hasOwnProperty.call(thresholdOverrides, layer.id)
     ? thresholdOverrides[layer.id]
     : undefined;
   if (override !== undefined && thresholdOverrideApplies(layer, override)) return override;
-  return formatThresholds(layer.thresholds);
+  return fallbackThresholdLabel(layer);
 };
 
 const toLegacyLayer = (

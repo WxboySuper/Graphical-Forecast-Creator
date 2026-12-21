@@ -504,6 +504,27 @@ const legacyCategoryMin = (value: unknown): number | null => {
 const legacyThresholds = (value: unknown): number[] | undefined =>
   (Array.isArray(value) ? value.map(Number).filter(Number.isFinite) : undefined);
 
+const preserveUnknownId = (value: string): string | null => {
+  if (!value.trim()) return null;
+  return value.slice(0, 128);
+};
+
+const resolveAreaLayerId = (oldLayerId: string, layerMap: Map<string, string>): string | null => {
+  const mapped = layerMap.get(oldLayerId);
+  if (mapped) return mapped;
+  return preserveUnknownId(oldLayerId);
+};
+
+const resolveAreaCategoryId = (
+  oldLayerId: string,
+  oldCategoryId: string,
+  categoryMap: Map<string, string>,
+): string | null => {
+  const mapped = categoryMap.get(`${oldLayerId}::${oldCategoryId}`);
+  if (mapped) return mapped;
+  return preserveUnknownId(oldCategoryId);
+};
+
 /** Options for reading a stored draft: stored ids stay stable so the Redux envelope still lines up. */
 export interface SanitizeWinterDocOptions {
   preserveIds?: boolean;
@@ -601,11 +622,11 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
       const geometry = record.geometry;
       if (!isValidPolygon(geometry)) continue;
       const windowId = resolveStoredAreaWindowId(record.windowId, windowMap);
-      const layerId = layerMap.get(String(record.layerId ?? ''));
-      if (windowId === undefined || !layerId) continue;
       const oldLayerId = String(record.layerId ?? '');
+      const layerId = resolveAreaLayerId(oldLayerId, layerMap);
+      if (windowId === undefined || !layerId) continue;
       const oldCategoryId = String(record.categoryId ?? '');
-      const categoryId = categoryMap.get(`${oldLayerId}::${oldCategoryId}`) ?? null;
+      const categoryId = resolveAreaCategoryId(oldLayerId, oldCategoryId, categoryMap);
       areas.push({
         id: pickId(String(record.id ?? ''), 'p', areaIds),
         windowId,

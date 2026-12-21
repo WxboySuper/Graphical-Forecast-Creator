@@ -274,14 +274,14 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   }, [doc.amountUnit, notify, replaceDoc]);
 
   const handleLoadSample = useCallback(() => {
-    replaceDoc({ ...createExampleDoc(), amountUnit: doc.amountUnit });
+    replaceDoc(createExampleDoc());
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [doc.amountUnit, notify, replaceDoc]);
+  }, [notify, replaceDoc]);
 
   const handleStartForecast = useCallback(() => {
     setRailOpen(true);
