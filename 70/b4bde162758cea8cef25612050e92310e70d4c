@@ -1,0 +1,19 @@
+src/components/Winter/core/useWinterForecast.test.ts
+  s_3d5adda80d7ae3::t_1a2e9aa11e5a0a 797-823
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70b4bde162758cea8cef25612050e92310e70d4c",
+  "prompts": {},
+  "sessions": {
+    "s_3d5adda80d7ae3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6568052cffeT94MF0IdA4MIUX",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
