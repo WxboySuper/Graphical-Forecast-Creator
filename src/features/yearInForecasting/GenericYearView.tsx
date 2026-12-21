@@ -20,12 +20,6 @@ import './genericYearView.css';
 
 const TOTAL_SCENES = GENERIC_SCENES.length;
 
-const COVER_TEASES = [
-  { label: 'Tornado reports', value: '??' },
-  { label: 'Wind & hail', value: '??' },
-  { label: 'Community', value: '??' },
-] as const;
-
 const COMMUNITY_TOTALS = [
   { label: 'Forecasters', value: GENERIC_YEAR_DATA.community.forecasters },
   { label: 'Forecasts', value: GENERIC_YEAR_DATA.community.forecasts },
@@ -147,7 +141,7 @@ const CommunityStat: React.FC<CommunityStatProps> = ({ label, value, index, redu
 
 const SourceLine: React.FC = () => <p className="yif-generic__source">{GENERIC_REPORT_SOURCE}</p>;
 
-/** Cover: sliced SHIFT masthead, outlined year, and hidden teaser numbers. */
+/** Cover: sliced SHIFT masthead and the year title. */
 const CoverScene: React.FC<GenericSceneProps> = () => (
   <div className="yif-cover yif-generic__cover">
     <div className="yif-cover__masthead">
@@ -156,9 +150,6 @@ const CoverScene: React.FC<GenericSceneProps> = () => (
     </div>
     <div className="yif-cover__hero">
       <ShiftWordmark className="yif-cover__mark" />
-      <div className="yif-cover__year" aria-hidden="true">
-        {GENERIC_YEAR_DATA.year}
-      </div>
     </div>
     <div className="yif-cover__body">
       <h1 id="yif-generic-heading" className="yif-title yif-title--hero yif-generic__cover-title">
@@ -168,17 +159,6 @@ const CoverScene: React.FC<GenericSceneProps> = () => (
         <p className="yif-lede">The year is still unfolding.</p>
         <p className="yif-hint">Step through the year with the arrows or dots.</p>
       </div>
-    </div>
-    <div className="yif-tease" role="group" aria-label="Still to come">
-      {COVER_TEASES.map((tease) => (
-        <div className="yif-tease__chip" key={tease.label}>
-          <span className="yif-tease__value" aria-hidden="true">
-            {tease.value}
-          </span>
-          <span className="yif-tease__label">{tease.label}</span>
-          <span className="sr-only">hidden until later scenes</span>
-        </div>
-      ))}
     </div>
   </div>
 );
