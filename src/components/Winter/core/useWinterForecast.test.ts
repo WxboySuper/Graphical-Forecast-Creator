@@ -1,17 +1,17 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
-import { createExampleDoc, isEmptyDoc } from './winterModel';
+import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import type { WinterArea } from './winterTypes';
 import winterReducer, {
   selectWinterAreas,
   selectWinterCanUndo,
   selectWinterLayers,
 } from '../../../store/winterSlice';
-import { createInitialWinterForecast } from '../../../types/winter';
+import { createInitialWinterForecast, type WinterArea as StoredArea, type WinterForecast, type WinterLayer as StoredLayer } from '../../../types/winter';
 import {
   getWinterStorageKey as getEnvelopeStorageKey,
   loadWinterAutosave,
@@ -33,9 +33,40 @@ const area = (id: string): WinterArea => ({
 
 const sampleWithTitle = (title: string) => ({ ...createExampleDoc(), title });
 
+const storedLayer = (overrides: Partial<StoredLayer> = {}): StoredLayer => ({
+  id: 'l1',
+  windowId: null,
+  name: 'Snow',
+  precipitationType: 'snow',
+  displayMode: 'categorical',
+  categories: [{ id: 'c1', label: 'Light', color: '#7dd3fc', minAmount: 0, maxAmount: 2 }],
+  thresholds: [],
+  visible: true,
+  ...overrides,
+});
+
+const storedArea = (overrides: Partial<StoredArea> = {}): StoredArea => ({
+  id: 'a1',
+  layerId: 'l1',
+  windowId: null,
+  categoryId: 'c1',
+  threshold: null,
+  geometry: square(),
+  createdAt: '2026-12-12T00:00:00.000Z',
+  updatedAt: '2026-12-12T00:00:00.000Z',
+  ...overrides,
+});
+
+const storedForecast = (overrides: Partial<WinterForecast> = {}): WinterForecast => ({
+  ...createInitialWinterForecast(),
+  ...overrides,
+});
+
+const createTestStore = () => configureStore({ reducer: { winter: winterReducer } });
+const TestProvider = Provider as unknown as ComponentType<{ store: ReturnType<typeof createTestStore> }>;
+
 const renderWinterHook = (initialProps: { userId?: string | null; enabled?: boolean } = {}) => {
-  const store = configureStore({ reducer: { winter: winterReducer } });
-  const TestProvider = Provider as unknown as ComponentType<{ store: typeof store }>;
+  const store = createTestStore();
   const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
   const hook = renderHook(
     (props: { userId?: string | null; enabled?: boolean }) => useWinterForecast(props.userId, props.enabled ?? true),
@@ -425,5 +456,120 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.areas[0]?.id).toBe('a1');
     expect(selectWinterLayers(store.getState())).toHaveLength(1);
     expect(selectWinterAreas(store.getState())).toHaveLength(1);
+  });
+
+  it('loads an envelope layer whose id matches an Object prototype property', () => {
+    saveWinterAutosave(storedForecast({ layers: [storedLayer({ id: 'toString', name: 'Prototype id layer' })] }));
+    const { result } = renderWinterHook();
+    expect(result.current.doc.layers[0]?.name).toBe('Prototype id layer');
+  });
+
+  it('keeps unlinked envelope areas visible with a null window link', () => {
+    saveWinterAutosave(storedForecast({
+      layers: [storedLayer()],
+      areas: [storedArea({ id: 'unlinked', windowId: null })],
+    }));
+    const { result } = renderWinterHook();
+    expect(result.current.doc.areas).toHaveLength(1);
+    expect(result.current.doc.areas[0]?.windowId).toBeNull();
+    expect(getCanvasShapes(result.current.doc, null).some((shape) => shape.areaId === 'unlinked')).toBe(true);
+    expect(getCanvasShapes(result.current.doc, 'any-window').some((shape) => shape.areaId === 'unlinked')).toBe(true);
+  });
+
+  it('keeps exponent thresholds when layers map back after an unrelated edit', () => {
+    saveWinterAutosave(storedForecast({ layers: [storedLayer({ thresholds: [1e-7] })] }));
+    const { result, store } = renderWinterHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Unrelated edit' }));
+    });
+    expect(selectWinterLayers(store.getState())[0]?.thresholds).toEqual([1e-7]);
+  });
+
+  it('parses leading-dot thresholds as decimals', () => {
+    const sample = createExampleDoc();
+    sample.layers[0] = { ...sample.layers[0], threshold: '.25 in' };
+    saveWinterDoc(sample);
+    const { store } = renderWinterHook();
+    expect(selectWinterLayers(store.getState()).find((layer) => layer.id === sample.layers[0].id)?.thresholds).toEqual([0.25]);
+  });
+
+  it('keeps an open lower bound when only the category maximum changes', () => {
+    saveWinterAutosave(storedForecast({
+      layers: [storedLayer({
+        categories: [{ id: 'c1', label: 'Light', color: '#7dd3fc', minAmount: null, maxAmount: 2 }],
+      })],
+    }));
+    const { result, store } = renderWinterHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => ({
+          ...layer,
+          categories: layer.categories.map((category) => ({ ...category, max: 4 })),
+        })),
+      }));
+    });
+    const category = selectWinterLayers(store.getState())[0]?.categories[0];
+    expect(category?.minAmount).toBeNull();
+    expect(category?.maxAmount).toBe(4);
+  });
+
+  it('keeps area order and history for a local-only edit with MultiPolygons', () => {
+    const multiPolygon = {
+      type: 'MultiPolygon' as const,
+      coordinates: [[[[-96, 42], [-95, 42], [-95, 43], [-96, 43], [-96, 42]]]],
+    };
+    saveWinterAutosave(storedForecast({
+      layers: [storedLayer()],
+      areas: [storedArea({ id: 'multi', geometry: multiPolygon }), storedArea({ id: 'poly', geometry: square() })],
+    }));
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.areas.map((area) => area.id)).toEqual(['poly']);
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Only a title' }));
+    });
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+    expect(selectWinterAreas(store.getState()).map((area) => area.id)).toEqual(['multi', 'poly']);
+  });
+
+  it('leaves a rejected stored envelope untouched until a real edit', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const rejected = JSON.stringify({ schemaVersion: 2, workspaceId: 'winter', forecast: createInitialWinterForecast() });
+    localStorage.setItem(getEnvelopeStorageKey(), rejected);
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.layers).toHaveLength(createExampleDoc().layers.length);
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).toBe(rejected);
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).toBe(rejected);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer, index) => (index === 0 ? { ...layer, name: 'Edited after load' } : layer)),
+      }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).not.toBe(rejected);
+    expect(loadWinterAutosave().layers.some((layer) => layer.name === 'Edited after load')).toBe(true);
+    expect(selectWinterLayers(store.getState()).some((layer) => layer.name === 'Edited after load')).toBe(true);
+  });
+
+  it('renders saved layers on the first render instead of flashing empty', () => {
+    saveWinterDoc(sampleWithTitle('First paint'));
+    const store = createTestStore();
+    const seen: number[] = [];
+    const Probe = () => {
+      const { doc } = useWinterForecast();
+      seen.push(doc.layers.length);
+      return null;
+    };
+    render(createElement(TestProvider, { store }, createElement(Probe)));
+    expect(seen[0]).toBe(createExampleDoc().layers.length);
   });
 });
