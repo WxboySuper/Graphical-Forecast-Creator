@@ -1,4 +1,8 @@
-/** Removes JSONC comments and trailing commas outside string literals. */
+/**
+ * Removes JSONC comments and trailing commas outside string literals.
+ * This pass and the trailing-comma pass below share string/escape tracking and must stay in sync.
+ * Closing a block comment emits a space so adjacent tokens never merge.
+ */
 const stripJsonc = (source) => {
   let withoutComments = '';
   let inString = false;

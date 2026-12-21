@@ -1584,8 +1584,11 @@ export default {
       try {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
-          console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
-          return;
+          if (capability.reason !== 'emergency_disabled') {
+            console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
+            return;
+          }
+          console.info('[beta-worker] TSTM status sync reconciling tracked state during emergency disable');
         }
         await tstmWorker.scheduled(controller, env, ctx);
       } catch (error) {
