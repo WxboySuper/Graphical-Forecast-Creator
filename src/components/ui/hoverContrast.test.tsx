@@ -5,7 +5,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { buttonVariants } from './button';
 import { Badge } from './badge';
 
@@ -206,13 +206,20 @@ describe('Semantic Button and Badge hover contrast', () => {
 
   test.each(themes)('Badge hover fills are solid AA tokens in $label', ({ tokens }) => {
     const failures: string[] = [];
+    render(
+      <>
+        {badgeVariantsList.map((variant) => (
+          <Badge key={variant} variant={variant} data-testid={`badge-${variant}`}>
+            Badge
+          </Badge>
+        ))}
+      </>
+    );
     for (const variant of badgeVariantsList) {
-      render(<Badge variant={variant}>Badge</Badge>);
-      const classes = screen.getByText('Badge').className;
+      const classes = screen.getByTestId(`badge-${variant}`).className;
       if (/\bhover:bg-/.test(classes)) {
         failures.push(...checkHoverContrast('Badge', variant, classes, tokens));
       }
-      cleanup();
     }
     expect(failures).toEqual([]);
   });
