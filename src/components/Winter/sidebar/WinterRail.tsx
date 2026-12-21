@@ -31,6 +31,7 @@ export interface WinterRailProps {
   onSelectLayer: (id: string) => void;
   onDeleteSelectedArea: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
+  onUpdateAreaThreshold: (areaId: string, threshold: number | null) => void;
   onDiscussionChange: (html: string) => void;
   onOpenSave: () => void;
   onOpenExport: () => void;
@@ -51,6 +52,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
   onSelectLayer,
   onDeleteSelectedArea,
   onUpdateAreaCategory,
+  onUpdateAreaThreshold,
   onDiscussionChange,
   onOpenSave,
   onOpenExport,
@@ -106,6 +108,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
               onSetTool={setTool}
               onDeleteSelected={onDeleteSelectedArea}
               onUpdateAreaCategory={onUpdateAreaCategory}
+              onUpdateAreaThreshold={onUpdateAreaThreshold}
             />
           </div>
         ) : null}

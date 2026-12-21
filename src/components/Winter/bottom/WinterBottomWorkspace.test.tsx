@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
@@ -99,6 +99,34 @@ describe('WinterBottomWorkspace', () => {
     render(<WinterBottomWorkspace />);
     fireEvent.change(screen.getByLabelText('Drawing layer'), { target: { value: '' } });
     expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
+  });
+
+  it('loads the sample with its native inches unit instead of the current unit', () => {
+    jest.mocked(useWinterForecast).mockReturnValue({
+      ...mockController,
+      doc: { ...createExampleDoc(), amountUnit: 'centimeters' },
+    } as unknown as ReturnType<typeof useWinterForecast>);
+    jest.mocked(mockController.replaceDoc).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save / JSON' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Load the sample storm' }));
+    expect(mockController.replaceDoc).toHaveBeenCalledWith(expect.objectContaining({ amountUnit: 'inches' }));
+  });
+
+  it('exposes unit and layer controls and edits area probability in the bottom layout', async () => {
+    jest.mocked(mockController.commitAreas).mockClear();
+    jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, selectedAreaId: 'p8' } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    expect(screen.getByLabelText('Amount units')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit layer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete layer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Areas' }));
+    fireEvent.change(screen.getByLabelText(/Probability/), { target: { value: '65' } });
+    await waitFor(() => expect(mockController.commitAreas).toHaveBeenCalled());
+    const updateAreas = mockController.commitAreas.mock.calls.at(-1)?.[0];
+    expect(updateAreas?.(mockController.doc.areas).find((area) => area.id === 'p8')?.threshold).toBe(65);
   });
 
   it('returns to the select tool when side-by-side compare opens and exits', () => {

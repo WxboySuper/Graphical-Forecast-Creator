@@ -12,6 +12,8 @@ test.describe('Dialog focus', () => {
 
   test('documentation drawer opened from More actions traps focus and returns it to the trigger', async ({ page }) => {
     await page.goto('/forecast');
+    // Wait for the /forecast -> /forecast/severe redirect and route focus reset to settle.
+    await expect(page.getByRole('tab', { name: /^Tools$/i })).toBeVisible();
     const trigger = page.getByRole('button', { name: 'More actions' });
     await trigger.focus();
     await page.keyboard.press('Enter');
