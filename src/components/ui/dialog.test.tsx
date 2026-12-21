@@ -15,6 +15,8 @@ import { render, screen } from '@testing-library/react';
 import {
   DialogContent,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogOverlay,
   DialogTitle,
 } from './dialog';
@@ -67,5 +69,19 @@ describe('Dialog primitives', () => {
     expect(DialogContent.displayName).toBe('DialogContent');
     expect(DialogTitle.displayName).toBe('DialogTitle');
     expect(DialogDescription.displayName).toBe('DialogDescription');
+  });
+
+  it('keeps header and footer display names for dialog child partitioning', () => {
+    render(
+      <DialogContent>
+        <DialogHeader>Header</DialogHeader>
+        <DialogFooter>Footer</DialogFooter>
+      </DialogContent>
+    );
+
+    expect(screen.getByText('Header')).toHaveClass('flex', 'flex-col', 'space-y-1.5');
+    expect(screen.getByText('Footer')).toHaveClass('flex', 'flex-col-reverse', 'sm:flex-row');
+    expect(DialogHeader.displayName).toBe('DialogHeader');
+    expect(DialogFooter.displayName).toBe('DialogFooter');
   });
 });

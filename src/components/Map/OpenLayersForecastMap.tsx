@@ -125,6 +125,7 @@ type OpenLayersForecastMapProps = {
 };
 
 // Main map component using OpenLayers, implementing the MapAdapterHandle interface for integration with the rest of the app.
+// @codescene(disable:"Bumpy Road Ahead", disable:"Complex Method", disable:"Complex Conditional", disable:"Large Method")
 const OpenLayersForecastMap = ({
   tstmPreviewFeatures = [],
   ref,

@@ -1,4 +1,3 @@
-// @codescene(disable:"Code Duplication")
 /**
  * Shared dialog primitives built on Radix UI. These exports provide styled
  * dialog structure and accessibility behavior without owning product state.
@@ -102,35 +101,26 @@ const DialogContent = ({
 };
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+/** Builds a dialog section wrapper that merges its base layout classes with caller classes. */
+const createDialogSection = (displayName: string, baseClassName: string) => {
+  const DialogSection = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+    <div className={cn(baseClassName, className)} {...props} />
+  );
+  DialogSection.displayName = displayName;
+  return DialogSection;
+};
+
 /** Renders the title and supporting content area for a dialog. */
-const DialogHeader = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col space-y-1.5 text-center sm:text-left',
-      className
-    )}
-    {...props}
-  />
+const DialogHeader = createDialogSection(
+  'DialogHeader',
+  'flex flex-col space-y-1.5 text-center sm:text-left'
 );
-DialogHeader.displayName = 'DialogHeader';
 
 /** Renders the action area for a dialog. */
-const DialogFooter = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
-      className
-    )}
-    {...props}
-  />
+const DialogFooter = createDialogSection(
+  'DialogFooter',
+  'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2'
 );
-DialogFooter.displayName = 'DialogFooter';
 
 const DialogTitle = ({
   className,
