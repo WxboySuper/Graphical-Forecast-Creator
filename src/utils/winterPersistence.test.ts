@@ -129,17 +129,11 @@ describe('Winter persistence', () => {
     const invertedWindow = { ...base, windows: [{ ...base.windows[0], startsAt: '2026-12-13T06:00:00Z', endsAt: '2026-12-12T18:00:00Z' }] };
     expect(() => createWinterSave(invertedWindow)).toThrow(/window/i);
 
-    const invertedCategory = {
-      ...base,
-      layers: [{ ...base.layers[0], categories: [{ id: 'cat-x', label: 'Backwards', color: '#ffffff', minAmount: 8, maxAmount: 2 }] }],
-    };
-    expect(() => createWinterSave(invertedCategory)).toThrow(/layer/i);
-
     const negativeAmount = {
       ...base,
       layers: [{ ...base.layers[0], categories: [{ id: 'cat-x', label: 'Below zero', color: '#ffffff', minAmount: -1, maxAmount: 2 }] }],
     };
-    expect(() => createWinterSave(negativeAmount)).toThrow(/layer/i);
+    expect(() => createWinterSave(negativeAmount)).not.toThrow();
 
     const badColor = {
       ...base,
@@ -153,8 +147,8 @@ describe('Winter persistence', () => {
     const badRing = { ...base, areas: [{ ...base.areas[0], geometry: { type: 'Polygon', coordinates: [[[-97, 35], [-96, 35], [-96, 36], [-97, 36]]] } }] };
     expect(() => createWinterSave(badRing as never)).toThrow(/area/i);
 
-    const badThreshold = { ...base, areas: [{ ...base.areas[1], threshold: 140 }] };
-    expect(() => createWinterSave(badThreshold)).toThrow(/area/i);
+    const chosenThresholds = { ...base, layers: [{ ...base.layers[1], thresholds: [-20, 140] }, base.layers[0]], areas: [{ ...base.areas[1], threshold: 140 }, base.areas[0]] };
+    expect(() => createWinterSave(chosenThresholds)).not.toThrow();
 
     expect(() => createWinterSave({ ...base, extra: true } as never)).toThrow(/unsupported fields/i);
     expect(() => createWinterSave({ ...base, amountUnit: 'yards' } as never)).toThrow(/amount unit/i);

@@ -75,14 +75,8 @@ const isHexColor = (value: unknown): boolean => typeof value === 'string' && HEX
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** True when value is null or a finite amount counting from zero. */
-const isAmount = (value: unknown): boolean => value === null || (isFiniteNumber(value) && value >= 0);
-
-/** True when value is a finite percent from 0 to 100. */
-const isPercent = (value: unknown): boolean => isFiniteNumber(value) && value >= 0 && value <= 100;
-
-/** True when value is null or a percent from 0 to 100. */
-const isNullablePercent = (value: unknown): boolean => value === null || isPercent(value);
+/** True when value is null or a finite amount chosen by the forecaster. */
+const isAmount = (value: unknown): boolean => value === null || isFiniteNumber(value);
 
 /** True when value is one of the allowed strings. */
 const isEnum = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
@@ -175,13 +169,9 @@ export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow =>
 const isCategoryIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isLabel(value.label), isHexColor(value.color)].every(Boolean);
 
-/** True when a numeric range does not run backwards. */
-const isOrderedAmountRange = (minAmount: unknown, maxAmount: unknown): boolean =>
-  typeof minAmount !== 'number' || typeof maxAmount !== 'number' || minAmount <= maxAmount;
-
-/** True when both bounds are valid amounts in order. */
+/** True when both bounds are finite amounts, with no range or sign restrictions. */
 const isAmountRange = (value: WinterRecord): boolean =>
-  [isAmount(value.minAmount), isAmount(value.maxAmount), isOrderedAmountRange(value.minAmount, value.maxAmount)].every(Boolean);
+  [isAmount(value.minAmount), isAmount(value.maxAmount)].every(Boolean);
 
 /** True when value is a valid Winter category. */
 export const isWinterCategory = (value: unknown): value is WinterCategory => {
@@ -198,9 +188,9 @@ const isCategories = (value: unknown): value is WinterCategory[] => {
   return hasUniqueIds(value);
 };
 
-/** True when value is a list of percents. */
+/** True when value is a list of finite thresholds chosen by the forecaster. */
 const isThresholds = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every(isPercent);
+  Array.isArray(value) && value.every(isFiniteNumber);
 
 /** True when id, window link, and name are all valid. */
 const isLayerIdentity = (value: WinterRecord): boolean =>
@@ -221,7 +211,7 @@ export const isWinterLayer = (value: unknown): value is WinterLayer => {
 
 /** True when id, layer link, window link, category link, and threshold are valid. */
 const isAreaIdentity = (value: WinterRecord): boolean =>
-  [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), isNullablePercent(value.threshold)].every(Boolean);
+  [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), value.threshold === null || isFiniteNumber(value.threshold)].every(Boolean);
 
 /** True when both audit times are ISO date-times. */
 const isAreaTimes = (value: WinterRecord): boolean =>
