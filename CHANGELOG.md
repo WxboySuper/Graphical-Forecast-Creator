@@ -59,6 +59,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
 - **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
 
 - **Beta sign-in layout:** Beta sign-in now pairs the heading and account details beside Clerk's card with a Sign in and Create account switch, stacking the form under the title on narrow screens.
