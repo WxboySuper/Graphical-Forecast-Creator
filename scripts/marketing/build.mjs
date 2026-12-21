@@ -9,8 +9,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transformSync } from 'esbuild';
 import { marked } from 'marked';
-import { parseFrontMatter, renderTemplate } from './template.mjs';
+import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 import { buildReleaseHtml } from './releases.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,15 +57,18 @@ const emitFonts = (outDir, root) => {
   return urls;
 };
 
+const minify = (content, loader) => transformSync(content, { loader, minify: true }).code.trim();
+
 const emitStyles = (outDir, srcDir, fontUrls) => {
   const css = [fontFaceCss(fontUrls), ...listFiles(path.join(srcDir, 'styles'), '.css').map((name) => readText(srcDir, 'styles', name))].join('\n');
-  return emitHashed(outDir, 'site', '.css', css);
+  return emitHashed(outDir, 'site', '.css', minify(css, 'css'));
 };
 
 const emitScripts = (outDir, srcDir) => {
   const urls = {};
   for (const name of listFiles(path.join(srcDir, 'scripts'), '.js')) {
-    urls[path.basename(name, '.js')] = emitHashed(outDir, path.basename(name, '.js'), '.js', readText(srcDir, 'scripts', name));
+    const base = path.basename(name, '.js');
+    urls[base] = emitHashed(outDir, base, '.js', minify(readText(srcDir, 'scripts', name), 'js'));
   }
   return urls;
 };
@@ -105,15 +109,16 @@ const pageOutputPath = (routePath) => {
   return path.posix.join(routePath.slice(1), 'index.html');
 };
 
-/** Builds the script, stylesheet, and module-preload tags that a page's front matter asks for. */
+/** Builds the script tag and lazy map asset URLs that a page's front matter asks for. */
 const pageAssetTags = (meta, globals) => {
   const isHome = meta.script === 'home';
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
   return {
     pageScript: script ? `<script src="${script}" defer></script>` : '',
-    pageStyles: isHome ? `<link rel="stylesheet" href="${globals.maplibreCss}">` : '',
-    pageVendor: isHome ? `<link rel="modulepreload" data-maplibre href="${globals.maplibreModule}">` : '',
+    bodyAttributes: isHome
+      ? ` data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
+      : '',
   };
 };
 

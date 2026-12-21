@@ -188,6 +188,18 @@ describe('marketing site build', () => {
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);
   });
 
+  it('minifies the emitted stylesheet and scripts', () => {
+    const home = read('index.html');
+    const cssHref = /href="(\/assets\/h\/site\.[0-9a-f]{10}\.css)"/.exec(home)?.[1];
+    const jsHref = /src="(\/assets\/h\/site\.[0-9a-f]{10}\.js)"/.exec(home)?.[1];
+    const css = read(cssHref.slice(1));
+    const js = read(jsHref.slice(1));
+    assert.match(css, /^@font-face\{font-family:Bricolage Grotesque/);
+    assert.ok(!css.includes('\n'), 'stylesheet should be on one line');
+    assert.ok(!js.includes('/* Shared behavior'), 'script comments should be stripped');
+    assert.ok(!js.includes('\n  const root'), 'script indentation should be removed');
+  });
+
   it('keeps MapLibre CSS and JS out of the initial homepage load', () => {
     const home = read('index.html');
     assert.doesNotMatch(home, /<link[^>]+href="\/assets\/h\/maplibre-[^"]+"/);
