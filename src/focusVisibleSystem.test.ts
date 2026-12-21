@@ -48,13 +48,23 @@ function extractCssVariables(block: string): Record<string, string> {
   return vars;
 }
 
+function isSourceCssFile(entry: fs.Dirent): boolean {
+  if (!entry.isFile()) {
+    return false;
+  }
+  if (!entry.name.endsWith('.css')) {
+    return false;
+  }
+  return entry.name !== 'tailwind.generated.css';
+}
+
 function collectCssFiles(dir: string): string[] {
   const files: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...collectCssFiles(fullPath));
-    } else if (entry.isFile() && entry.name.endsWith('.css') && entry.name !== 'tailwind.generated.css') {
+    } else if (isSourceCssFile(entry)) {
       files.push(fullPath);
     }
   }
