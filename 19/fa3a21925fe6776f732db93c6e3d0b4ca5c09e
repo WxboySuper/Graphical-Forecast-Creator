@@ -1,0 +1,23 @@
+src/components/Map/AccessibleMapViewport.tsx
+  s_9eae3d2335167f::t_1271964f5d9134 9,28,30,35-59,72
+src/components/Map/AccessibleMapViewport.css
+  s_9eae3d2335167f::t_afa878925d0555 7,17,21
+src/components/Map/accessibleMapConfig.ts
+  s_9eae3d2335167f::t_efe168ccdb08d3 24-36,51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19fa3a21925fe6776f732db93c6e3d0b4ca5c09e",
+  "prompts": {},
+  "sessions": {
+    "s_9eae3d2335167f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654c80a3ffeKqePuKZObcLrc1",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
