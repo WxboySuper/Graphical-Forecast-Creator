@@ -17,6 +17,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 <!-- Add stable-line changes here. -->
 
+#### Changed
+
+- **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
+
 ## v2.5.0
 
 #### Fixed

@@ -58,12 +58,8 @@ const validateEnvironment = (env) => {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-<<<<<<< HEAD
-=======
     const secureRedirect = httpsRedirect(url, env);
     if (secureRedirect) return secureRedirect;
-    const healthPath = url.pathname.replace(/\/+$/, '') || '/';
->>>>>>> 5aa01fe8 (Merge pull request #2187 from WxboySuper/t3/marketing-seo-high-findings)
     // Health runs before environment validation so a missing binding reports the structured contract.
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
     const pathname = url.pathname.replace(/\/+$/, '') || '/';
