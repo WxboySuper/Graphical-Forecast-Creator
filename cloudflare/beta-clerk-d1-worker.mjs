@@ -318,13 +318,13 @@ async function listCloudCycles(env, user, url) {
   }), nextPage: rows.length === MAX_LIST_PAGE_SIZE ? page + 1 : null });
 }
 
+// An update-only save (data.updateOnly) must match an existing row; only new saves count against the quota.
 async function writeCloudCycle(env, user, data) {
   const now = new Date().toISOString();
   try {
     return await env.DB.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        -- The first bind below is updateOnly, matching this flag and the following user_id/quota binds.
         OR (? = 0 AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?)
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
