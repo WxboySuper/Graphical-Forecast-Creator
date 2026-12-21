@@ -74,9 +74,13 @@
 }
 
 .diy-textarea:focus {
-  outline: none;
-  border-color: var(--button-bg);
-  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.1);
+  border-color: var(--focus-ring-color);
+}
+
+.diy-textarea:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .character-count {
@@ -100,13 +104,9 @@
 }
 
 .toolbar-button:focus-visible {
-  outline: 2px solid var(--button-bg);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
-}
-
-.dark-mode .toolbar-button:focus-visible {
-  outline: 2px solid rgb(148, 163, 184);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .dark-mode .diy-textarea {

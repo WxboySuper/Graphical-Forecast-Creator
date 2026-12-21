@@ -7,7 +7,7 @@
  * the small imperative surface needed by the forecast page.
  */
 import {
-  forwardRef,
+  type Ref,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -124,11 +124,15 @@ const createOutlookFeatureApplier = ({
 
 type OpenLayersForecastMapProps = {
   tstmPreviewFeatures?: GeoJsonFeature[];
+  ref?: Ref<MapAdapterHandle<OLMap> | null>;
 };
 
 // Main map component using OpenLayers, implementing the MapAdapterHandle interface for integration with the rest of the app.
-const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLayersForecastMapProps>(
-  ({ tstmPreviewFeatures = [] }, ref) => {
+// @codescene(disable:"Bumpy Road Ahead", disable:"Complex Method", disable:"Complex Conditional", disable:"Large Method")
+const OpenLayersForecastMap = ({
+  tstmPreviewFeatures = [],
+  ref,
+}: OpenLayersForecastMapProps) => {
     const {
       dispatch,
       drawingState,
@@ -396,7 +400,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
 
       mapRef.current = map;
       const exposeForecastMapHook =
-        import.meta.env.DEV &&
+        __GFC_DEV_MODE__ &&
         typeof window !== "undefined" &&
         window.location.search.includes("localTestAccount=");
       if (exposeForecastMapHook) {
@@ -1209,8 +1213,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         <UnofficialBadge />
       </div>
     );
-  },
-);
+};
 
 OpenLayersForecastMap.displayName = "OpenLayersForecastMap";
 

@@ -2034,7 +2034,7 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .focus\:ring-ring:focus {
-    --tw-ring-color: var(--button-bg);
+    --tw-ring-color: var(--focus-ring-color);
   }
   .focus\:ring-offset-2:focus {
     --tw-ring-offset-width: 2px;
@@ -2049,7 +2049,7 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .focus-visible\:ring-ring:focus-visible {
-    --tw-ring-color: var(--button-bg);
+    --tw-ring-color: var(--focus-ring-color);
   }
   .focus-visible\:ring-offset-2:focus-visible {
     --tw-ring-offset-width: 2px;
@@ -2072,6 +2072,9 @@
   .focus-visible\:outline-none:focus-visible {
     --tw-outline-style: none;
     outline-style: none;
+  }
+  .focus-visible\:ring-inset:focus-visible {
+    --tw-ring-inset: inset;
   }
   .disabled\:pointer-events-none:disabled {
     pointer-events: none;
@@ -2246,6 +2249,11 @@
   }
   .\[\&\>svg\]\:shrink-0 > svg {
     flex-shrink: 0;
+  }
+}
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: var(--focus-ring-offset-color, #ffffff);
   }
 }
 @property --tw-translate-x {

@@ -98,9 +98,13 @@
 }
 
 .copy-select:focus {
-  outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+  border-color: var(--focus-ring-color);
+}
+
+.copy-select:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .copy-file-input {
@@ -120,9 +124,13 @@
 }
 
 .copy-file-input:focus {
-  outline: none;
-  border-color: #3498db;
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+  border-color: var(--focus-ring-color);
+}
+
+.copy-file-input:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .copy-loaded-info {
@@ -248,7 +256,7 @@
 }
 
 .dark-mode .copy-select:focus {
-  border-color: #3498db;
+  border-color: var(--focus-ring-color);
 }
 
 .dark-mode .copy-file-input {
