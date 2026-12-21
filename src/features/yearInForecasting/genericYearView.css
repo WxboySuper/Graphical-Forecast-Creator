@@ -1,0 +1,50 @@
+.yif-generic { isolation: isolate; }
+.yif-generic .yif__progress-row { z-index: 2; }
+.yif-generic h1 { color: var(--yif-ink) !important; }
+.yif-generic .yif-scene { position: relative; z-index: 2; width: min(100% - 48px, 1060px); margin: auto; padding: 64px 0 96px; display: flex; align-items: center; }
+.yif-generic__cover, .yif-generic__content, .yif-generic__nudge { width: 100%; }
+.yif-generic__cover { max-width: 900px; }
+.yif-generic__cover h1 { font-size: clamp(76px, 13vw, 174px); line-height: .86; letter-spacing: -.075em; }
+.yif-generic__cover h1 span { display: block; font-size: .66em; letter-spacing: -.06em; }
+.yif-generic__rule { width: 90px; height: 8px; background: var(--yif-pink, #e82e82); box-shadow: 8px 7px 0 var(--yif-lime, #c8d92e); margin: 36px 0 28px; }
+.yif-generic__content { max-width: 980px; }
+.yif-generic__hero-number { font-size: clamp(38px, 6vw, 72px); font-weight: 800; letter-spacing: -.055em; margin: 22px 0 18px; }
+.yif-generic__hero-number span { font: 500 14px/1.4 "IBM Plex Mono", monospace; letter-spacing: .01em; }
+.yif-generic__chart { height: 250px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: end; border-bottom: 1px solid currentColor; padding-top: 20px; }
+.yif-generic__bar-col { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 6px; font: 11px "IBM Plex Mono", monospace; }
+.yif-generic__bar-count { height: 16px; }
+.yif-generic__bar-track { width: min(100%, 42px); height: calc(100% - 44px); display: flex; align-items: end; }
+.yif-generic__bar { width: 100%; background: #675064; min-height: 4px; }
+.yif-generic__bar.is-peak { background: #e82e82; box-shadow: 4px 4px 0 #c8d92e; }
+.yif-generic__source { margin-top: 20px; font: 10px/1.5 "IBM Plex Mono", monospace; max-width: 800px; opacity: .76; }
+.yif-generic__days { list-style: none; padding: 0; margin: 26px 0 0; border-top: 1px solid rgba(35,20,38,.25); }
+.yif-generic__days li { display: grid; grid-template-columns: 54px 1fr auto; align-items: baseline; gap: 14px; padding: 15px 4px; border-bottom: 1px solid rgba(35,20,38,.25); }
+.yif-generic__rank { font: 12px "IBM Plex Mono", monospace; opacity: .58; }
+.yif-generic__days strong { font-size: clamp(20px, 3vw, 31px); }
+.yif-generic__day-count { font: 700 clamp(21px, 3vw, 34px) "IBM Plex Mono", monospace; }
+.yif-generic__day-count small { font-size: 11px; font-weight: 400; }
+.yif-generic__report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 36px; }
+.yif-generic__report-grid article { border-top: 2px solid currentColor; padding-top: 18px; display: grid; gap: 4px; }
+.yif-generic__report-grid strong { font-size: clamp(40px, 7vw, 76px); letter-spacing: -.06em; }
+.yif-generic__report-grid span { font: 13px "IBM Plex Mono", monospace; text-transform: uppercase; }
+.yif-generic__placeholder { display: inline-block; margin: 24px 0 14px; padding: 7px 10px; border: 1px dashed #9b2c61; color: #84204e; font: 700 11px "IBM Plex Mono", monospace; letter-spacing: .04em; }
+.yif-generic__community { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid rgba(35,20,38,.25); }
+.yif-generic__community div { padding: 18px 8px 18px 0; border-bottom: 1px solid rgba(35,20,38,.25); display: flex; justify-content: space-between; gap: 12px; }
+.yif-generic__community dt { font-weight: 700; }
+.yif-generic__community dd { margin: 0; font: 12px "IBM Plex Mono", monospace; color: #84204e; }
+.yif-generic__nudge { max-width: 800px; }
+.yif-generic__nudge .yif-title { font-size: clamp(48px, 8vw, 96px); }
+.yif-generic__nudge .yif-lede { max-width: 620px; }
+.yif-generic__nudge > div { display: flex; gap: 12px; margin-top: 26px; }
+@media (max-width: 600px) {
+  .yif-generic .yif-scene { width: calc(100% - 36px); padding: 52px 0 90px; }
+  .yif-generic__chart { height: 205px; gap: 3px; }
+  .yif-generic__bar-col { font-size: 9px; gap: 5px; }
+  .yif-generic__bar-count { font-size: 9px; }
+  .yif-generic__hero-number span { display: block; margin-top: 3px; }
+  .yif-generic__days li { grid-template-columns: 32px 1fr auto; gap: 8px; }
+  .yif-generic__day-count small { display: block; text-align: right; }
+  .yif-generic__report-grid { gap: 16px; }
+  .yif-generic__community { grid-template-columns: 1fr; }
+  .yif-generic__nudge > div { flex-wrap: wrap; }
+}

@@ -17,6 +17,9 @@ for its chunk.
 - In development only, the **Review** button flips voice, data set, forced reduced motion, jumps
   between scenes, and lists the title rules. Production builds hide the button and never render
   the drawer.
+- In development builds, `/year-in-forecasting?view=generic` opens the generic recap prototype before
+  the auth gate. It uses fixed SPC report data and lifetime GFC community totals from `genericData.ts`;
+  it does not call the account data seam or telemetry.
 
 ## SHIFT idea (2026)
 
@@ -192,6 +195,7 @@ Fresh on the Map (3 forecasts across 2 months).
 | `copy.ts`, `copyTypes.ts`, `copyNarrative.ts`, `copyRecap.ts`, `copyFeedback.ts` | Both voices, every number derived from the fixture |
 | `fixtures.ts`, `derive.ts`, `forecasterType.ts`, `model.ts`, `scenes.ts`, `format.ts` | Pure data layer |
 | `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `reviewTools.ts`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Dev-only review drawer and dev gates, palette + lucide mark geometry, font loading, motion hooks, styles |
+| `GenericYearView.tsx`, `genericData.ts`, `genericYearView.css` | Development-only public recap prototype and its fixed weather and community totals |
 
 ## Constraints and bundle impact
 

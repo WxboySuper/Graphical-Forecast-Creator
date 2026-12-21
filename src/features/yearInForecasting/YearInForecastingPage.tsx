@@ -13,7 +13,7 @@ import { trackEvent } from '../../lib/telemetry/events';
 import { buildCopy, type Voice } from './copy';
 import type { DataSetId, YearInForecastingData } from './fixtures';
 import { deriveYear } from './model';
-import { isReviewDrawerEnabled } from './reviewTools';
+import { isGenericYearPreviewEnabled, isReviewDrawerEnabled } from './reviewTools';
 import { getScenes, type SceneId } from './scenes';
 import { useMediaQuery } from './sceneHooks';
 import { readInitialParams, syncUrl, type InitialParams } from './urlSettings';
@@ -31,6 +31,7 @@ import {
   SignedOutPrompt,
 } from './YearRecapGate';
 import { YearExperienceView } from './YearExperienceView';
+import { GenericYearView } from './GenericYearView';
 import './yearInForecasting.css';
 
 interface YearRecapStageProps {
@@ -172,6 +173,7 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
 /** Page entry: blocks the recap behind sign-in before loading account data or map assets. */
 const YearInForecastingPage: React.FC = () => {
   const { status, user } = useAuth();
+  if (isGenericYearPreviewEnabled(window.location.search)) return <GenericYearView />;
   if (status === 'loading') return <RecapLoadingPrompt />;
   if (status === 'error') return <AuthErrorPrompt />;
   if (status === 'disabled') return <AuthDisabledPrompt />;
