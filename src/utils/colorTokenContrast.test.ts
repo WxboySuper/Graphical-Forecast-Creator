@@ -22,6 +22,11 @@ interface TailwindCompatConfig {
         warning: { DEFAULT: string; foreground: string };
         btn: Record<string, string>;
       };
+      textColor: {
+        destructive: { DEFAULT: string; foreground: string };
+        success: { DEFAULT: string; foreground: string };
+        warning: { DEFAULT: string; foreground: string };
+      };
     };
   };
 }
@@ -98,6 +103,10 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
   const appCss = fs.readFileSync(path.join(REPO_ROOT, 'src/App.css'), 'utf8');
   const verificationPanelCss = fs.readFileSync(
     path.join(REPO_ROOT, 'src/components/Verification/VerificationPanel.css'),
+    'utf8'
+  );
+  const tailwindGeneratedCss = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/tailwind.generated.css'),
     'utf8'
   );
   const tailwindConfig = require(path.join(REPO_ROOT, 'tailwind.compat.config.js')) as TailwindCompatConfig;
@@ -186,20 +195,26 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
   );
 
   test.each(themes)(
-    'enforces >= 4.5:1 contrast for all Tailwind semantic button and badge tokens in $label',
+    'enforces >= 4.5:1 contrast for all Tailwind semantic button, badge, and text tokens in $label',
     ({ label, tokens }) => {
-      const { colors } = tailwindConfig.theme.extend;
+      const { colors, textColor } = tailwindConfig.theme.extend;
+      const surfaceBgs = ['var(--bg-primary)', 'var(--bg-secondary)', 'var(--bg-tertiary)'];
       const tailwindPairs: ContrastPair[] = [
         { name: 'tailwind primary', fg: colors.primary.foreground, bg: colors.primary.DEFAULT },
         { name: 'tailwind primary hover', fg: colors.primary.foreground, bg: colors.primary.hover },
-        { name: 'tailwind destructive', fg: colors.destructive.foreground, bg: colors.destructive.DEFAULT },
-        { name: 'tailwind success', fg: colors.success.foreground, bg: colors.success.DEFAULT },
-        { name: 'tailwind warning', fg: colors.warning.foreground, bg: colors.warning.DEFAULT },
+        { name: 'tailwind destructive fill', fg: colors.destructive.foreground, bg: colors.destructive.DEFAULT },
+        { name: 'tailwind success fill', fg: colors.success.foreground, bg: colors.success.DEFAULT },
+        { name: 'tailwind warning fill', fg: colors.warning.foreground, bg: colors.warning.DEFAULT },
         ...Object.entries(colors.btn).map(([variant, bg]) => ({
           name: `tailwind btn.${variant}`,
           fg: '#ffffff',
           bg,
         })),
+        ...surfaceBgs.flatMap((bg) => [
+          { name: `tailwind text-destructive on ${bg}`, fg: textColor.destructive.DEFAULT, bg },
+          { name: `tailwind text-success on ${bg}`, fg: textColor.success.DEFAULT, bg },
+          { name: `tailwind text-warning on ${bg}`, fg: textColor.warning.DEFAULT, bg },
+        ]),
       ];
 
       const failures: string[] = [];
@@ -220,9 +235,16 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
 
   test('preserves #ffffff warning.foreground for dark-mode DiscussionPage banner readability', () => {
     expect(tailwindConfig.theme.extend.colors.warning.foreground).toBe('#ffffff');
+    expect(tailwindConfig.theme.extend.textColor.warning.foreground).toBe('#ffffff');
   });
 
-  test('wires Toast.css, App.css, and darkMode.css to shared tokens without conflicting overrides', () => {
+  test('wires Toast.css, App.css, darkMode.css, and tailwind.generated.css to shared tokens without conflicting overrides', () => {
+    expect(tailwindGeneratedCss).toMatch(/\.text-destructive\s*\{\s*color:\s*var\(--error-text\);/);
+    expect(tailwindGeneratedCss).toMatch(/\.text-success\s*\{\s*color:\s*var\(--success-text\);/);
+    expect(tailwindGeneratedCss).toMatch(/\.text-warning\s*\{\s*color:\s*var\(--warning-text\);/);
+    expect(tailwindGeneratedCss).toMatch(/\.bg-destructive\s*\{\s*background-color:\s*var\(--semantic-error-bg\);/);
+    expect(tailwindGeneratedCss).toMatch(/\.bg-success\s*\{\s*background-color:\s*var\(--semantic-success-bg\);/);
+    expect(tailwindGeneratedCss).toMatch(/\.bg-warning\s*\{\s*background-color:\s*var\(--semantic-warning-bg\);/);
     expect(toastCss).toContain('var(--toast-info-bg');
     expect(toastCss).toContain('var(--toast-success-bg');
     expect(toastCss).toContain('var(--toast-warning-bg');

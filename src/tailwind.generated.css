@@ -1653,7 +1653,7 @@
     color: var(--color-cyan-700);
   }
   .text-destructive {
-    color: var(--semantic-error-bg);
+    color: var(--error-text);
   }
   .text-destructive-foreground {
     color: #ffffff;
@@ -1734,7 +1734,7 @@
     color: var(--color-slate-800);
   }
   .text-success {
-    color: var(--semantic-success-bg);
+    color: var(--success-text);
   }
   .text-success-foreground {
     color: #ffffff;
@@ -1746,7 +1746,7 @@
     color: var(--color-violet-700);
   }
   .text-warning {
-    color: var(--semantic-warning-bg);
+    color: var(--warning-text);
   }
   .text-warning-foreground {
     color: #ffffff;

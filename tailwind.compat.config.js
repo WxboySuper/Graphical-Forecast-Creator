@@ -63,6 +63,20 @@ module.exports = {
           reset: 'var(--semantic-error-bg)',
         },
       },
+      textColor: {
+        destructive: {
+          DEFAULT: 'var(--error-text)',
+          foreground: '#ffffff',
+        },
+        success: {
+          DEFAULT: 'var(--success-text)',
+          foreground: '#ffffff',
+        },
+        warning: {
+          DEFAULT: 'var(--warning-text)',
+          foreground: '#ffffff',
+        },
+      },
       borderRadius: {
         lg: '0.5rem',
         md: '0.375rem',
