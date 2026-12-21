@@ -23,6 +23,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
 
+#### Fixed
+
+- **Error reporting:** Harmless errors raised when someone clears site data while Firebase is writing to IndexedDB are no longer sent as error reports, even when they include stack details.
+
 ## v2.5.0
 
 #### Fixed
