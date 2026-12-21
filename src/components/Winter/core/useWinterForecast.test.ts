@@ -5,6 +5,7 @@ import { act, render, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
+import { legacyDocToStoredForecast } from './winterReduxModel';
 import type { WinterArea } from './winterTypes';
 import winterReducer, {
   selectWinterAreas,
@@ -571,5 +572,56 @@ describe('useWinterForecast', () => {
     };
     render(createElement(TestProvider, { store }, createElement(Probe)));
     expect(seen[0]).toBe(createExampleDoc().layers.length);
+  });
+
+  it('loads newer legacy layers over an older envelope and refreshes the envelope', () => {
+    const sample = createExampleDoc();
+    const newerSample = {
+      ...sample,
+      layers: sample.layers.map((layer, index) => (index === 0 ? { ...layer, name: 'Legacy newer' } : layer)),
+    };
+    const olderSample = {
+      ...sample,
+      layers: sample.layers.map((layer, index) => (index === 0 ? { ...layer, name: 'Envelope older' } : layer)),
+    };
+    saveWinterDoc(newerSample);
+    saveWinterAutosave(legacyDocToStoredForecast(olderSample, storedForecast()));
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.layers[0]?.name).toBe('Legacy newer');
+    expect(selectWinterLayers(store.getState())[0]?.name).toBe('Legacy newer');
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().layers[0]?.name).toBe('Legacy newer');
+  });
+
+  it('keeps projected layers and areas stable when only local fields change', () => {
+    const { result } = renderSampleHook();
+    const areas = result.current.doc.areas;
+    const layers = result.current.doc.layers;
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Title only' }));
+    });
+    expect(result.current.doc.areas).toBe(areas);
+    expect(result.current.doc.layers).toBe(layers);
+  });
+
+  it('coalesces rapid area category edits with the same key', () => {
+    const { result, store } = renderSampleHook();
+    act(() => {
+      result.current.commitAreas(
+        (areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c2' } : item)),
+        'first:category',
+      );
+      result.current.commitAreas(
+        (areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c3' } : item)),
+        'first:category',
+      );
+    });
+    expect(selectWinterAreas(store.getState())[0]?.categoryId).toBe('c3');
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas[0]?.categoryId).toBe('c4');
   });
 });
