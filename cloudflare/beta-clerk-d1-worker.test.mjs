@@ -2421,6 +2421,28 @@ test('TSTM status sync trigger takes over an expired D1 lease and releases it', 
   assert.equal(db.tstmStatusSyncLocks.size, 0);
 });
 
+test('TSTM status sync still runs when the D1 lease cannot be acquired', async () => {
+  const brokenDb = { prepare: () => { throw new Error('no such table: tstm_status_sync_locks'); } };
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = { ...tstmEnv(bucket, brokenDb), ...betterStackEnv, OPS_HEARTBEAT_SECRET: 'trigger-secret' };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(calls.length, 1);
+});
+
 test('TSTM status sync trigger reports skipped when the bucket cannot persist or ops state is unreadable', async () => {
   const corrupt = tstmBucketWith({
     'tstm/v1/day1/full.json': storedTstm(),
