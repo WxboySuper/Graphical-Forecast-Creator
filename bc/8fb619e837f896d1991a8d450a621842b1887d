@@ -1,0 +1,84 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 20
+docs/architecture/winter-state-contract.md
+  h_47d0a2826d5f8b 13
+package.json
+  h_47d0a2826d5f8b 3
+src/components/Map/AccessibleMapViewport.css
+  h_47d0a2826d5f8b 1-35
+src/components/Map/AccessibleMapViewport.test.tsx
+  h_47d0a2826d5f8b 1-72
+src/components/Map/AccessibleMapViewport.tsx
+  h_47d0a2826d5f8b 1-84
+src/components/Map/OpenLayersForecastMap.tsx
+  h_47d0a2826d5f8b 50-51,359-385,1033-1037
+src/components/Map/OpenLayersVerificationMap.tsx
+  h_47d0a2826d5f8b 48-49,368-395,397-398,736-740
+src/components/Map/accessibleMapConfig.test.ts
+  h_47d0a2826d5f8b 1-76
+src/components/Map/accessibleMapConfig.ts
+  h_47d0a2826d5f8b 1-55
+src/components/Mesoscale/Mesoscale.css
+  h_47d0a2826d5f8b 65-98
+src/components/Mesoscale/MesoscaleMap.test.tsx
+  h_47d0a2826d5f8b 1-48
+src/components/Mesoscale/MesoscaleMap.tsx
+  h_47d0a2826d5f8b 12-13,60-67,107
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  h_47d0a2826d5f8b 143-170
+src/components/Winter/core/Winter.css
+  h_47d0a2826d5f8b 124-157
+src/components/Winter/core/WinterMap.test.tsx
+  h_47d0a2826d5f8b 1-61
+src/components/Winter/core/WinterMap.tsx
+  h_47d0a2826d5f8b 7,13-14,68-75,132
+src/components/Winter/core/useWinterForecast.test.ts
+  h_47d0a2826d5f8b 12,16-17,693-823
+src/components/Winter/core/useWinterForecast.ts
+  h_47d0a2826d5f8b 3-8,23-24,35,54-61,109-116,212-213
+src/components/Winter/core/winterEditableSync.ts
+  h_47d0a2826d5f8b 2-8,12-13,31-32,35-36,43-44,47-48,51-62,64-67,70-75,78-87,91-92,95-96
+src/components/Winter/core/winterEditorTypes.ts
+  h_47d0a2826d5f8b 3-7
+src/components/Winter/core/winterFreeTextTime.test.ts
+  h_47d0a2826d5f8b 1-71
+src/components/Winter/core/winterFreeTextTime.ts
+  h_47d0a2826d5f8b 1-191
+src/components/Winter/core/winterModel.ts
+  h_47d0a2826d5f8b 8,568,654-655
+src/components/Winter/core/winterReduxModel.ts
+  h_47d0a2826d5f8b 4-7,19-21,26-27,31-38,45-48,51-54,64-65,69,72,76,79-82,92-98
+src/components/Winter/core/winterRestore.ts
+  h_47d0a2826d5f8b 14-15,36-39
+src/components/Winter/core/winterTimelineMapping.ts
+  h_47d0a2826d5f8b 1-144
+src/components/Winter/core/winterWindowMapping.ts
+  h_47d0a2826d5f8b 1-209
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  h_47d0a2826d5f8b 16,54,61,110,119-121,132-135
+src/monitor/components/MonitorMap.test.tsx
+  h_47d0a2826d5f8b 4,14-42
+src/monitor/components/MonitorMap.tsx
+  h_47d0a2826d5f8b 17,78-79
+src/monitor/components/useMonitorMapBootstrap.test.ts
+  h_47d0a2826d5f8b 1-60
+src/monitor/components/useMonitorMapBootstrap.ts
+  h_47d0a2826d5f8b 20,105-124,126
+src/pages/ForecastPage.test.tsx
+  h_47d0a2826d5f8b 990-997
+src/pages/ForecastPage.tsx
+  h_47d0a2826d5f8b 419-422,424,433-437,454
+src/utils/winterValidation.ts
+  h_47d0a2826d5f8b 29-31,67-71,74-78,243-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc8fb619e837f896d1991a8d450a621842b1887d",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
