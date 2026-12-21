@@ -187,4 +187,15 @@ describe('marketing site build', () => {
     assert.match(read('index.html'), /href="\/assets\/h\/site\.[0-9a-f]{10}\.css"/);
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);
   });
+
+  it('keeps MapLibre CSS and JS out of the initial homepage load', () => {
+    const home = read('index.html');
+    assert.doesNotMatch(home, /<link[^>]+href="\/assets\/h\/maplibre-[^"]+"/);
+    const moduleUrl = /data-maplibre-module="([^"]+)"/.exec(home)?.[1];
+    const cssUrl = /data-maplibre-css="([^"]+)"/.exec(home)?.[1];
+    assert.match(moduleUrl ?? '', /^\/assets\/h\/maplibre-[^/]+\/maplibre-gl\.mjs$/);
+    assert.match(cssUrl ?? '', /^\/assets\/h\/maplibre-[^/]+\/maplibre-gl\.css$/);
+    assert.ok(existsSync(path.join(outDir, ...moduleUrl.slice(1).split('/'))));
+    assert.ok(existsSync(path.join(outDir, ...cssUrl.slice(1).split('/'))));
+  });
 });
