@@ -394,7 +394,7 @@ const OpenLayersForecastMap = ({
 
       mapRef.current = map;
       const exposeForecastMapHook =
-        import.meta.env.DEV &&
+        __GFC_DEV_MODE__ &&
         typeof window !== "undefined" &&
         window.location.search.includes("localTestAccount=");
       if (exposeForecastMapHook) {
