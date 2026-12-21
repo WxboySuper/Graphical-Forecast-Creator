@@ -18,6 +18,8 @@ import reducer, {
   setWinterDiscussion,
   setWinterLayerThresholds,
   setWinterLayerVisibility,
+  setWinterTimelineEntries,
+  setWinterWindows,
   selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterAreasForLayer,
@@ -166,5 +168,23 @@ describe('winter slice', () => {
     state = reducer(state, setWinterLayerVisibility({ layerId: 'layer-1', visible: false }));
     expect(selectWinterCanRedo({ winter: state })).toBe(false);
     expect(state.forecast.layers[0].visible).toBe(false);
+  });
+
+  test('undo leaves windows, timeline, discussion, and unit edits intact', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterArea(area));
+    state = reducer(state, setWinterWindows([windowEntry]));
+    state = reducer(state, setWinterTimelineEntries([timelineEntry]));
+    state = reducer(state, setWinterDiscussion('Updated after drawing.'));
+    state = reducer(state, setWinterAmountUnit('centimeters'));
+
+    state = reducer(state, undoWinterEdit());
+
+    expect(state.forecast.layers).toEqual([layer]);
+    expect(state.forecast.areas).toEqual([]);
+    expect(state.forecast.windows).toEqual([windowEntry]);
+    expect(state.forecast.timeline).toEqual([timelineEntry]);
+    expect(state.forecast.discussion).toBe('Updated after drawing.');
+    expect(state.forecast.amountUnit).toBe('centimeters');
   });
 });
