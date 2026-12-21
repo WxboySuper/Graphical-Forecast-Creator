@@ -1,0 +1,19 @@
+src/components/Layout/ForecastMenu.css
+  s_d8f432cc2cb344::t_63e6746c786d7e 74,263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e562d45f94cc0429adb85941e6c752d74d5ba3ce",
+  "prompts": {},
+  "sessions": {
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
