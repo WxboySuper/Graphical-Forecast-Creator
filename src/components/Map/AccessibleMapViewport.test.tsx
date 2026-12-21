@@ -3,7 +3,8 @@
  * hidden keyboard instructions, and ref forwarding.
  */
 import { createRef } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AccessibleMapViewport, DEFAULT_MAP_INSTRUCTIONS } from './AccessibleMapViewport';
 
 describe('AccessibleMapViewport', () => {
@@ -34,6 +35,27 @@ describe('AccessibleMapViewport', () => {
     expect(instructionsEl).toHaveClass('accessible-map-viewport__instructions');
     expect(instructionsEl).toHaveTextContent(/arrow keys/i);
     expect(instructionsEl).toHaveTextContent(/plus and minus/i);
+  });
+
+  it('releases pointer-driven focus so page arrow shortcuts keep working', () => {
+    render(<AccessibleMapViewport label="Forecast map" />);
+    const viewport = screen.getByRole('region', { name: 'Forecast map' });
+
+    fireEvent.pointerDown(viewport);
+    viewport.focus();
+    expect(viewport).toHaveFocus();
+
+    fireEvent.pointerUp(viewport);
+    expect(viewport).not.toHaveFocus();
+  });
+
+  it('keeps keyboard focus so map arrow panning stays available', async () => {
+    const user = userEvent.setup();
+    render(<AccessibleMapViewport label="Forecast map" />);
+    const viewport = screen.getByRole('region', { name: 'Forecast map' });
+
+    await user.tab();
+    expect(viewport).toHaveFocus();
   });
 
   it('supports custom keyboard instructions when provided', () => {
