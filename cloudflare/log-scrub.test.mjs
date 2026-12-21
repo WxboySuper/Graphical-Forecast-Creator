@@ -19,6 +19,7 @@ test('scrubLogText falls back to 512 when maxLength is invalid', () => {
   assert.equal(scrubLogText(long, 0).length, 512);
   assert.equal(scrubLogText(long, -1).length, 512);
   assert.equal(scrubLogText(long, Number.NaN).length, 512);
+  assert.equal(scrubLogText(long, Number.POSITIVE_INFINITY).length, 600);
 });
 
 test('scrubLogText redacts emails, secrets, account ids, bearer tokens, and URL queries', () => {
@@ -52,11 +53,14 @@ test('scrubLogText collapses whitespace', () => {
 });
 
 test('formatErrorForLog expands AggregateError details safely', () => {
-  const nullPrototype = Object.create(null);
-  const aggregate = new AggregateError([new Error('first Bearer secret-token'), nullPrototype], 'partial sync');
+  const unprintable = { toJSON() { throw new Error('boom'); } };
+  const aggregate = new AggregateError([new Error('first Bearer secret-token'), unprintable], 'partial sync');
   const out = formatErrorForLog(aggregate, 1024);
   assert.match(out, /partial sync/);
   assert.match(out, /first Bearer \[redacted\]/);
   assert.ok(!out.includes('secret-token'));
-  assert.doesNotThrow(() => formatErrorForLog(nullPrototype));
+  assert.equal(formatErrorForLog(unprintable), '[unprintable error]');
+  const self = new AggregateError([], 'self');
+  self.errors.push(self);
+  assert.doesNotThrow(() => formatErrorForLog(self));
 });

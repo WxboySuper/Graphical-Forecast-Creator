@@ -392,7 +392,7 @@ test('scheduled handler logs and propagates Better Stack sync failures', async (
     if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
-    return new Response(JSON.stringify({ errors: ['invalid Bearer token-test'] }), { status: 422 });
+    throw new Error('update failed with Bearer token-test');
   };
   try {
     await assert.rejects(

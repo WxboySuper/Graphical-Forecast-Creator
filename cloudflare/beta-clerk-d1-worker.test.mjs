@@ -1977,6 +1977,39 @@ test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment',
   assert.equal(dbTouched, false);
 });
 
+test('TSTM status teardown failures reach Sentry and log a distinct skip', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    TSTM_GENERATION_ENABLED: 'false',
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts(() => Promise.reject(new Error('update failed')));
+  const logs = [];
+  const originalInfo = console.info;
+  console.info = (...args) => { logs.push(args.join(' ')); };
+  const waits = [];
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+  } finally {
+    console.info = originalInfo;
+    recorder.restore();
+  }
+  assertSentryReport(recorder.calls, 'scheduled-tstm-status-teardown-failed');
+  assert.ok(logs.some((line) => line.includes('teardown failed')));
+  assert.ok(!logs.some((line) => line.includes('TSTM status sync skipped after tracked-state teardown')));
+});
+
 test('TSTM status cron tears down tracked state while emergency-disabled without full sync', async () => {
   const bucket = tstmBucketWith({
     'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
