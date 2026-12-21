@@ -397,7 +397,7 @@ test('wrangler registers TSTM Better Stack sync cron on gfc-beta only', () => {
 
 test('publish workflow triggers the status sync after a successful publish', () => {
   const workflow = readFileSync(new URL('../.github/workflows/tstm-ingest.yml', import.meta.url), 'utf8');
-  const jobStart = workflow.indexOf('\n  status-sync:\n');
+  const jobStart = workflow.search(/\r?\n {2}status-sync:\r?\n/);
   assert.ok(jobStart >= 0, 'workflow defines a status-sync job');
   const job = workflow.slice(jobStart + 1);
   assert.match(job, /needs:\s*publish/);

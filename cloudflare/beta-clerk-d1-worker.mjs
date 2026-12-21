@@ -1,6 +1,6 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
-import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
+import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
@@ -8,7 +8,7 @@ import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handle
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
-import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -1552,8 +1552,60 @@ function requestTimeoutError(error) {
   return timedOut ? json({ error: 'The beta API request timed out while contacting a billing provider.' }, 504) : null;
 }
 
-/** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
+/**
+ * Runs the beta Auto-TSTM status task for either the cron backup or the authenticated publish trigger.
+ * @returns {Promise<{ ran: boolean, failed: boolean }>}
+ */
+async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const capability = getBetaTstmCapability(env);
+  if (!capability.available) {
+    const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
+    try {
+      await runTrackedOpsStateTeardown({ env });
+    } catch (error) {
+      await reportScheduledFailure(
+        ctx,
+        env,
+        `${sourcePrefix}-tstm-status-teardown-failed`,
+        `[beta-worker] ${label} status teardown failed`,
+        error,
+      );
+      console.error(`[beta-worker] ${label} status sync skipped; tracked-state teardown failed`, reason);
+      return { ran: false, failed: true };
+    }
+    console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
+    return { ran: false, failed: false };
+  }
+  try {
+    const ran = await runTstmStatusSyncFromEnv(env);
+    return { ran, failed: false };
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-sync-failed`,
+      `[beta-worker] ${label} status sync failed`,
+      error,
+    );
+    return { ran: false, failed: true };
+  }
+}
+
+/** Handles the bearer-authenticated publish trigger for the Auto-TSTM status sync. Fails closed when unset. */
+async function handleTstmStatusSyncTrigger(request, env, ctx) {
+  if (request.method !== 'POST') return json({ ok: false }, 405, { Allow: 'POST' });
+  const secret = String(env?.OPS_HEARTBEAT_SECRET || '').trim();
+  const presented = readBearer(request).trim();
+  if (!secret || !(await timingSafeStringEqual(presented, secret))) return json({ ok: false }, 403);
+  const result = await runTstmStatusSyncTask(env, ctx, 'triggered');
+  if (result.failed) return json({ ok: false }, 500);
+  return result.ran ? json({ ok: true }) : json({ ok: true, skipped: true });
+}
+
+/** Routes a beta API request to the internal trigger, Clerk webhook handler, or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url, ctx) {
+  if (url.pathname === '/api/internal/tstm-status-sync') return handleTstmStatusSyncTrigger(request, env, ctx);
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
   try { return await handleApi(request, env, ctx); }
   catch (error) { return workerErrorResponse(error, env, ctx); }
@@ -1570,34 +1622,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
-      try {
-        const capability = getBetaTstmCapability(env);
-        if (!capability.available) {
-          let teardownFailed = false;
-          try {
-            await runTrackedOpsStateTeardown({ env });
-          } catch (error) {
-            teardownFailed = true;
-            await reportScheduledFailure(
-              ctx,
-              env,
-              'scheduled-tstm-status-teardown-failed',
-              '[beta-worker] TSTM status teardown failed',
-              error,
-            );
-          }
-          const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
-          if (teardownFailed) {
-            console.error('[beta-worker] TSTM status sync skipped; tracked-state teardown failed', reason);
-          } else {
-            console.info('[beta-worker] TSTM status sync skipped after tracked-state teardown', reason);
-          }
-          return;
-        }
-        await tstmWorker.scheduled(controller, env, ctx);
-      } catch (error) {
-        await reportScheduledFailure(ctx, env, 'scheduled-tstm-status-sync-failed', '[beta-worker] TSTM status sync failed', error);
-      }
+      await runTstmStatusSyncTask(env, ctx, 'scheduled');
       return;
     }
     if (cron && cron !== STRIPE_CLEANUP_CRON) {

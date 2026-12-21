@@ -245,26 +245,38 @@ const cachedRoute = async (request, env, ctx, now) => {
   return response;
 };
 
+/**
+ * Runs the Better Stack status sync from Worker bindings.
+ * Returns false when the bucket or Better Stack config is absent, and rethrows sync failures after logging.
+ *
+ * @param {object} env
+ * @returns {Promise<boolean>}
+ */
+export const runTstmStatusSyncFromEnv = async (env) => {
+  const bucket = env?.TSTM_BUCKET;
+  if (!bucket || typeof bucket.get !== 'function') {
+    console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
+    return false;
+  }
+  if (!readBetterStackConfig(env)) {
+    console.info('[tstm-worker] scheduled sync skipped: Better Stack config missing');
+    return false;
+  }
+  try {
+    const now = Date.now();
+    const entries = await collectTstmHealthEntries(bucket, now);
+    await runTstmStatusSync({ env, now, entries });
+    return true;
+  } catch (error) {
+    console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
+    throw error;
+  }
+};
+
 export default {
   async scheduled(controller, env) {
     if (controller?.cron !== TSTM_STATUS_SYNC_CRON) return;
-    const bucket = env?.TSTM_BUCKET;
-    if (!bucket || typeof bucket.get !== 'function') {
-      console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
-      return;
-    }
-    if (!readBetterStackConfig(env)) {
-      console.info('[tstm-worker] scheduled sync skipped: Better Stack config missing');
-      return;
-    }
-    try {
-      const now = Date.now();
-      const entries = await collectTstmHealthEntries(bucket, now);
-      await runTstmStatusSync({ env, now, entries });
-    } catch (error) {
-      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
-      throw error;
-    }
+    await runTstmStatusSyncFromEnv(env);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
