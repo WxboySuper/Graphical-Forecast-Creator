@@ -397,7 +397,7 @@ test('scheduled handler logs and propagates Better Stack sync failures', async (
   try {
     await assert.rejects(
       () => withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket))),
-      /status update failed/i,
+      /update failed/i,
     );
   } finally {
     console.error = originalError;

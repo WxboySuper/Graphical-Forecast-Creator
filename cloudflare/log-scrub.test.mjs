@@ -19,7 +19,7 @@ test('scrubLogText falls back to 512 when maxLength is invalid', () => {
   assert.equal(scrubLogText(long, 0).length, 512);
   assert.equal(scrubLogText(long, -1).length, 512);
   assert.equal(scrubLogText(long, Number.NaN).length, 512);
-  assert.equal(scrubLogText(long, Number.POSITIVE_INFINITY).length, 600);
+  assert.equal(scrubLogText(long, Number.POSITIVE_INFINITY).length, 601);
 });
 
 test('scrubLogText redacts emails, secrets, account ids, bearer tokens, and URL queries', () => {

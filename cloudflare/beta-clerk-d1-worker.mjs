@@ -1527,11 +1527,11 @@ function reportWorkerError(ctx, env, error, source) {
 
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
-  console.error(message, formatErrorForLog(error, 2048));
+  console.error(message, formatErrorForLog(error));
   try {
     await reportWorkerError(ctx, env, error, source);
   } catch (reportError) {
-    console.error('[beta-worker] scheduled error reporting failed', formatErrorForLog(reportError, 2048));
+    console.error('[beta-worker] scheduled error reporting failed', formatErrorForLog(reportError));
   }
 }
 
@@ -1572,9 +1572,11 @@ export default {
       try {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
+          let teardownFailed = false;
           try {
             await runTrackedOpsStateTeardown({ env });
           } catch (error) {
+            teardownFailed = true;
             await reportScheduledFailure(
               ctx,
               env,
@@ -1584,7 +1586,9 @@ export default {
             );
           }
           console.info(
-            '[beta-worker] TSTM status sync skipped after tracked-state teardown',
+            teardownFailed
+              ? '[beta-worker] TSTM status teardown failed; skipping status sync'
+              : '[beta-worker] TSTM status sync skipped after tracked-state teardown',
             scrubBetaWorkerText(capability.reason ?? 'unspecified'),
           );
           return;
