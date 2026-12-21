@@ -1,6 +1,7 @@
 /** Resolves the initial Winter editor state from the stored envelope and legacy draft. */
 import type { WinterForecast } from '../../../types/winter';
 import { getWinterStorageKey as getWinterEnvelopeKey, loadWinterAutosaveOutcome } from '../../../utils/winterPersistence';
+import { createBlankDoc } from './winterModel';
 import { loadWinterDocOutcome, type WinterDocLoadOutcome } from './winterPersistence';
 import type { ActiveCategoryOverrides, ThresholdOverrides, WinterEditorFields } from './winterEditorTypes';
 import { editorOverridesFromLayers } from './winterEditorOverrides';
@@ -75,5 +76,31 @@ export const resolveWinterRestore = (userId?: string | null): WinterRestoreState
     editor: resolveRestoreEditor(legacyOutcome, useEnvelope, forecast),
     activeCategories: overrides.activeCategories,
     thresholds: overrides.thresholds,
+  };
+};
+
+export interface WinterInitialState {
+  restore: WinterRestoreState | null;
+  editor: WinterEditorFields;
+  activeCategories: ActiveCategoryOverrides;
+  thresholds: ThresholdOverrides;
+}
+
+/** Returns the first-render state for the controller, loading saved data only when enabled. */
+export const resolveInitialWinterState = (enabled: boolean, userId?: string | null): WinterInitialState => {
+  if (!enabled) {
+    return {
+      restore: null,
+      editor: editorFieldsFromDoc(createBlankDoc()),
+      activeCategories: {},
+      thresholds: {},
+    };
+  }
+  const restore = resolveWinterRestore(userId);
+  return {
+    restore,
+    editor: restore.editor,
+    activeCategories: restore.activeCategories,
+    thresholds: restore.thresholds,
   };
 };

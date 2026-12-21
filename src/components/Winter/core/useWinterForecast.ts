@@ -22,7 +22,6 @@ import {
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
-import { createBlankDoc } from './winterModel';
 import { getWinterStorageKey, saveWinterDoc } from './winterPersistence';
 import {
   buildAreasUpdate,
@@ -43,7 +42,7 @@ import {
   type ThresholdOverrides,
   type WinterEditorFields,
 } from './winterReduxModel';
-import { resolveWinterRestore, type WinterRestoreState } from './winterRestore';
+import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
@@ -79,16 +78,11 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const canUndo = useSelector(selectWinterCanUndo);
   const canRedo = useSelector(selectWinterCanRedo);
 
-  const [initialRestore] = useState<WinterRestoreState | null>(() => (enabled ? resolveWinterRestore(userId) : null));
-  const [editor, setEditor] = useState<WinterEditorFields>(
-    () => initialRestore?.editor ?? editorFieldsFromDoc(createBlankDoc()),
-  );
-  const [activeCategories, setActiveCategories] = useState<ActiveCategoryOverrides>(
-    () => initialRestore?.activeCategories ?? {},
-  );
-  const [thresholds, setThresholds] = useState<ThresholdOverrides>(
-    () => initialRestore?.thresholds ?? {},
-  );
+  const [initialState] = useState(() => resolveInitialWinterState(enabled, userId));
+  const initialRestore = initialState.restore;
+  const [editor, setEditor] = useState<WinterEditorFields>(initialState.editor);
+  const [activeCategories, setActiveCategories] = useState<ActiveCategoryOverrides>(initialState.activeCategories);
+  const [thresholds, setThresholds] = useState<ThresholdOverrides>(initialState.thresholds);
   const restoredScopeRef = useRef<string | null>(null);
   const displayForecast = restoredScopeRef.current === null && initialRestore ? initialRestore.forecast : forecast;
   const projectedLayers = useMemo(
