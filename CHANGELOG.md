@@ -16,6 +16,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Keyboard focus indicators:** Interactive controls, form inputs, dropdown menus, and popovers now show a consistent, high-contrast keyboard focus ring across light mode, dark mode, and Forced Colors Mode.
 - **Forecast Grade speed on active severe weather days:** Forecast Grade now computes the observed report footprint once per hazard product and uses bounding-box prefiltering and spatial indexing for report neighborhoods, so grading days with hundreds of storm reports finishes in around a second without freezing the browser while producing the same scores.
 - **Keyboard-accessible maps:** The Forecast, Verification, Monitor, Mesoscale, and Winter maps can now be focused with Tab, panned with arrow keys, and zoomed with `+`/`-` keys with a visible focus outline and screen-reader instructions, and the Mesoscale and Winter maps now include Zoom In and Zoom Out buttons.
 - **Guided discussion text areas:** Each guided discussion text area is now linked to its section heading and guiding prompt so screen readers announce both when you focus a field, and clicking a section heading moves focus into its text area.

@@ -1,3 +1,9 @@
 @import "tailwindcss";
 @config "../tailwind.compat.config.js";
 @source not "../design";
+
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: var(--focus-ring-offset-color, #ffffff);
+  }
+}

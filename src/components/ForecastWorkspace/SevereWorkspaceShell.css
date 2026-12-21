@@ -70,8 +70,9 @@
 
 .severe-workspace__tab:focus-visible,
 .severe-workspace__segment:focus-visible {
-  outline: 2px solid rgb(37, 99, 235);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .severe-workspace__segment:disabled {
@@ -146,11 +147,12 @@
 
 .severe-workspace__splitter:hover::after,
 .severe-workspace__splitter:focus-visible::after {
-  background: rgb(37, 99, 235);
+  background: var(--focus-ring-color);
 }
 
 .severe-workspace__splitter:focus-visible {
-  outline: none;
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: -2px;
 }
 
 .severe-workspace:has(.severe-workspace__splitter:active) {
@@ -220,16 +222,6 @@
   .severe-workspace__splitter::after {
     transition: none;
   }
-}
-
-.dark-mode .severe-workspace__tab:focus-visible,
-.dark-mode .severe-workspace__segment:focus-visible {
-  outline-color: rgb(96, 165, 250);
-}
-
-.dark-mode .severe-workspace__splitter:hover::after,
-.dark-mode .severe-workspace__splitter:focus-visible::after {
-  background: rgb(96, 165, 250);
 }
 
 /*
@@ -303,16 +295,6 @@
   .severe-workspace__splitter::after {
     transition: none;
   }
-}
-
-.dark-mode .severe-workspace__tab:focus-visible,
-.dark-mode .severe-workspace__segment:focus-visible {
-  outline-color: rgb(96, 165, 250);
-}
-
-.dark-mode .severe-workspace__splitter:hover::after,
-.dark-mode .severe-workspace__splitter:focus-visible::after {
-  background: rgb(96, 165, 250);
 }
 
 /* Short viewports (landscape phones): keep the control bar thin so the map keeps its height. */
