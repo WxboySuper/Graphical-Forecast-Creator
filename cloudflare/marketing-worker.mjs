@@ -35,6 +35,12 @@ const canonicalRedirect = (url, env) => {
   return redirect(url, env.CANONICAL_HOST);
 };
 
+const httpsRedirect = (url, env) => {
+  if (url.protocol === 'https:') return null;
+  const isWww = isMarketingHost(env?.CANONICAL_HOST) && isMarketingHost(env?.WWW_HOST) && url.hostname.toLowerCase() === env.WWW_HOST.toLowerCase();
+  return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
+};
+
 const validateEnvironment = (env) => {
   if (!hasMarketingAssets(env)) return serviceUnavailable('The marketing assets binding is missing.');
   const appOrigin = parseAppOrigin(env?.APP_ORIGIN);
@@ -46,6 +52,8 @@ const validateEnvironment = (env) => {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const secureRedirect = httpsRedirect(url, env);
+    if (secureRedirect) return secureRedirect;
     const healthPath = url.pathname.replace(/\/+$/, '') || '/';
     // Health runs before environment validation so a missing binding reports the structured contract.
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
