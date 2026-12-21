@@ -1,11 +1,11 @@
 // @codescene(disable:"Overall Code Complexity")
 /**
- * Winter forecast controller. Layers, categories, polygon areas, and drawing
- * undo/redo live in the Winter Redux slice; editor-only fields (selections,
- * windows, timeline, discussion, title) stay local until #1918. The existing
- * components keep rendering the legacy document shape through an adapter.
- * The legacy local draft stays readable and the Redux envelope autosaves
- * through `useWinterAutoSave`.
+ * Winter forecast controller. Layers, categories, polygon areas, windows, and
+ * timeline entries live in the Winter Redux slice with drawing undo/redo;
+ * editor-only fields (selections, free-text time labels, discussion, title)
+ * stay local. The existing components keep rendering the legacy document
+ * shape through an adapter. The legacy local draft stays readable and the
+ * Redux envelope autosaves through `useWinterAutoSave`.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -20,6 +20,8 @@ import {
   setWinterAmountUnit,
   setWinterAreas,
   setWinterLayers,
+  setWinterTimelineEntries,
+  setWinterWindows,
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
@@ -30,6 +32,7 @@ import {
   shouldCoalesceAreas,
   syncOverridesForDoc,
   type AreaCoalesceMarker,
+  type ForecastUpdate,
 } from './winterEditableSync';
 import {
   editorFieldsFromDoc,
@@ -47,6 +50,14 @@ import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
+
+const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
+  if (update.layersChanged) dispatch(setWinterLayers(update.layers));
+  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
+  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+};
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
 
@@ -95,8 +106,14 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     [displayForecast.areas],
   );
   const doc = useMemo(
-    () => projectWinterDocParts(editor, projectedLayers, projectedAreas, displayForecast.amountUnit),
-    [editor, projectedLayers, projectedAreas, displayForecast.amountUnit],
+    () => projectWinterDocParts(editor, {
+      layers: projectedLayers,
+      areas: projectedAreas,
+      amountUnit: displayForecast.amountUnit,
+      windows: displayForecast.windows,
+      timeline: displayForecast.timeline,
+    }),
+    [editor, projectedLayers, projectedAreas, displayForecast.amountUnit, displayForecast.windows, displayForecast.timeline],
   );
 
   const [tool, setToolState] = useState<WinterTool>('select');
@@ -192,10 +209,8 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const currentDoc = docRef.current;
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
-    const update = buildForecastUpdate(nextDoc, forecastRef.current);
-    if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
-    if (update.layersChanged) dispatch(setWinterLayers(update.layers));
-    if (update.areasChanged) dispatch(setWinterAreas(update.areas));
+    const update = buildForecastUpdate(nextDoc, forecastRef.current, currentDoc);
+    dispatchForecastUpdate(dispatch, update);
     const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,
       thresholdsRef.current,

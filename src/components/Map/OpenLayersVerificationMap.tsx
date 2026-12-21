@@ -44,6 +44,8 @@ import {
 } from "ol/style";
 import Legend from "./Legend";
 import UnofficialBadge from "./UnofficialBadge";
+import AccessibleMapViewport from "./AccessibleMapViewport";
+import { createAccessibleMapConfig } from "./accessibleMapConfig";
 import { isOpenFreeMapStyle } from "../../lib/openFreeMap";
 import "./ForecastMap.css";
 import {
@@ -324,35 +326,37 @@ const createVerificationMap = ({
   labelLayerRef.current = labelLayer;
 
   // Initialize the map with the base tile layer, land layer, outlook layer, and storm reports layer.
-  const map = new OLMap({
-    target: mapElement,
-    layers: [
-      baseTileLayer,
-      vectorBaseGroup,
-      landLayer,
-      outlookLayer,
-      landOutlineLayer,
-      vectorReferenceGroup,
-      new VectorLayer({
-        source: stormReportsSourceRef.current,
-        zIndex: 4,
-        style: (feature) =>
-          buildReportStyle(feature.get("type") as ReportType),
+  const map = new OLMap(
+    createAccessibleMapConfig({
+      target: mapElement,
+      layers: [
+        baseTileLayer,
+        vectorBaseGroup,
+        landLayer,
+        outlookLayer,
+        landOutlineLayer,
+        vectorReferenceGroup,
+        new VectorLayer({
+          source: stormReportsSourceRef.current,
+          zIndex: 4,
+          style: (feature) =>
+            buildReportStyle(feature.get("type") as ReportType),
+        }),
+        new VectorLayer({
+          source: datEvidenceSourceRef.current,
+          zIndex: 5,
+        }),
+        labelLayer,
+      ],
+      view: new View({
+        center: fromLonLat([
+          initialMapView.center[1],
+          initialMapView.center[0],
+        ]),
+        zoom: initialMapView.zoom,
       }),
-      new VectorLayer({
-        source: datEvidenceSourceRef.current,
-        zIndex: 5,
-      }),
-      labelLayer,
-    ],
-    view: new View({
-      center: fromLonLat([
-        initialMapView.center[1],
-        initialMapView.center[0],
-      ]),
-      zoom: initialMapView.zoom,
     }),
-  });
+  );
 
   mapRef.current = map;
   return map;
@@ -914,7 +918,11 @@ const OpenLayersVerificationMap = ({
 
   return (
     <div className="forecast-map-container" translate="no">
-      <div ref={mapElementRef} style={{ width: "100%", height: "100%" }} />
+      <AccessibleMapViewport
+        ref={mapElementRef}
+        label="Verification map"
+        style={{ width: "100%", height: "100%" }}
+      />
       <div className="map-toolbar-bottom-right">
         <div className="flex items-center gap-1 rounded-md bg-white dark:bg-gray-800 p-1 shadow-md border border-gray-300 dark:border-gray-600">
           <VerifMapStylePickerButton

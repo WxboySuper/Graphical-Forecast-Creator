@@ -11,6 +11,8 @@ import {
   legacyAreasToStored,
   legacyDocToStoredForecast,
   legacyLayersToStored,
+  legacyTimelineToStored,
+  legacyWindowsToStored,
   storedForecastToLegacyFields,
 } from './winterReduxModel';
 import type { WinterForecastDoc } from './winterTypes';
@@ -31,8 +33,10 @@ const hasStoredEnvelope = (userId?: string | null): boolean => {
 };
 
 const legacyMatchesEnvelope = (doc: WinterForecastDoc, forecast: WinterForecast): boolean =>
-  isEqual(legacyLayersToStored(doc.layers, forecast.layers), forecast.layers)
-  && isEqual(legacyAreasToStored(doc.areas, forecast.areas), forecast.areas);
+  isEqual(legacyWindowsToStored({ windows: doc.windows, previous: [] }), forecast.windows)
+  && isEqual(legacyLayersToStored(doc.layers, forecast.layers), forecast.layers)
+  && isEqual(legacyAreasToStored(doc.areas, forecast.areas), forecast.areas)
+  && isEqual(legacyTimelineToStored({ entries: doc.timeline, previous: [] }), forecast.timeline);
 
 const shouldUseEnvelope = (
   userId: string | null | undefined,
