@@ -1,4 +1,3 @@
-// @codescene(disable:"Code Duplication")
 /**
  * OpenLayers implementation of the forecast editor map.
  *
@@ -17,32 +16,23 @@ import {
 import "ol/ol.css";
 import OLMap from "ol/Map";
 import View from "ol/View";
-import LayerGroup from "ol/layer/Group";
-import TileLayer from "ol/layer/Tile";
-import VectorLayer from "ol/layer/Vector";
+import type LayerGroup from "ol/layer/Group";
+import type TileLayer from "ol/layer/Tile";
+import type VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
-import OSM from "ol/source/OSM";
-import XYZ from "ol/source/XYZ";
+import type OSM from "ol/source/OSM";
+import type XYZ from "ol/source/XYZ";
 import GeoJSON from "ol/format/GeoJSON";
-import { Draw, Modify, Select, Snap } from "ol/interaction";
+import { Draw } from "ol/interaction";
+import type { Modify, Select, Snap } from "ol/interaction";
 import { fromLonLat, toLonLat } from "ol/proj";
 import Overlay from "ol/Overlay";
 import type OLFeature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
-import { altKeyOnly, click, shiftKeyOnly, singleClick } from "ol/events/condition";
-import { v4 as uuidv4 } from "uuid";
 import { Redo2, Undo2 } from "lucide-react";
-import { captureException } from "@sentry/react";
 import {
-  addFeature,
-  addCustomFeature,
-  removeFeature,
-  removeCustomFeature,
   redoLastEdit,
-  setMapView,
   undoLastEdit,
-  updateFeature,
-  updateCustomFeature,
 } from "../../store/forecastSlice";
 
 import type { BaseMapStyle } from "../../store/overlaysSlice";
@@ -50,7 +40,6 @@ import type { DayType } from "../../types/outlooks";
 import type { MapAdapterHandle } from "../../maps/contracts";
 import type {
   Feature as GeoJsonFeature,
-  GeoJsonProperties,
   Polygon,
   MultiPolygon,
 } from "geojson";
@@ -61,22 +50,11 @@ import UnofficialBadge from "./UnofficialBadge";
 import { isOpenFreeMapStyle } from "../../lib/openFreeMap";
 import "./ForecastMap.css";
 import {
-  getFeatureIdentity,
-  toUpdatedGeoJsonFeature,
   isDrawableOutlookType,
   toOlStyle,
   toCustomOlStyle,
-  getCustomFeatureIdentity,
-  isPolygonOrMultiPolygon,
-  toUpdatedCustomFeature,
-  toDrawnCustomFeature,
   toGhostOlStyle,
-  createLabelOverlaySource,
   hideOverlay,
-  TOP_OUTLINE_LAYER_Z_INDEX,
-  TOP_VECTOR_REFERENCE_LAYER_Z_INDEX,
-  TOP_LABEL_LAYER_Z_INDEX,
-  GHOST_REFERENCE_LAYER_Z_INDEX,
 } from "./openLayersMapStyles";
 import type { EditableOutlookType } from "./openLayersMapStyles";
 import {
@@ -85,8 +63,6 @@ import {
   loadOpenFreeMapBasemap,
 } from "./openLayersBasemap";
 import {
-  BLANK_LAND_FILL_STYLE,
-  BLANK_LAND_OUTLINE_STYLE,
   createBlankLayerConfig,
   ensureBlankLayerLoaded,
 } from "./openLayersBlankBasemap";
@@ -101,9 +77,21 @@ import { isPaintBucketOutlookType, type PaintBucketMode, type PaintBucketStepDir
 import { trimGeometryForAutoDraw } from "../../hooks/useTrimCurrentDayOutlooks";
 import { clearLandMaskRuntimeCache, ensureLandMask } from "../../utils/outlookPolygonMasking/landMaskRuntime";
 import { buildTrimmedOutlookPreviewFeatures } from "../../utils/outlookPolygonMasking/trimOutlookData";
-import { getMapToolbarHelpText, matchesPrecisionEditTier } from "./precisionPolygonEditing";
+import { getMapToolbarHelpText } from "./precisionPolygonEditing";
 import { syncTrimPreviewSource, syncTstmPreviewSource } from "./openLayersForecastPreviews";
 import { handleForecastMapClick } from "./openLayersForecastClickHandlers";
+import { handleModifiedFeatures } from "./openLayersForecastFeatureHandlers";
+import { createForecastMapLayers } from "./openLayersForecastLayerSetup";
+import {
+  syncMapViewFromOpenLayers,
+  syncOpenLayersViewFromState,
+} from "./openLayersForecastViewSync";
+import { registerForecastEditInteractions } from "./openLayersForecastEditInteractions";
+import {
+  createForecastDeleteInteraction,
+  setForecastDeleteMode,
+} from "./openLayersForecastDeleteInteraction";
+import { handleForecastDrawEnd } from "./openLayersForecastDrawHandlers";
 import { getCustomStyleSignature, removeDrawInteraction } from "./openLayersForecastUtilityHelpers";
 export { getCustomStyleSignature, removeDrawInteraction };
 
@@ -112,7 +100,6 @@ type OpenLayersForecastMapProps = {
 };
 
 // Main map component using OpenLayers, implementing the MapAdapterHandle interface for integration with the rest of the app.
-// @codescene(disable:"Code Duplication")
 const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLayersForecastMapProps>(
   ({ tstmPreviewFeatures = [] }, ref) => {
     const {
@@ -301,125 +288,42 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
     useEffect(() => {
       if (!mapElementRef.current || mapRef.current) return undefined;
 
-      // CodeScene suppression is limited to this legacy async feature-sync coordinator.
-      // It batches categorical filtering, custom-feature conversion, and Redux updates;
-      // the paint-bucket click path is extracted and has no suppression.
-      // @codescene(disable:"Complex Method")
-      const handleModifiedFeatures = (
-        features: OLFeature<Geometry>[],
-        isCategorical: boolean,
-      ): void => {
-        const format = new GeoJSON();
-        const editDay = currentDayRef.current;
-        features.forEach((feature) => {
-          (async () => {
-            try {
-              if (isCategorical && feature.get("derivedFrom") === "auto-generated") {
-                return;
-              }
-
-              if (!isCategorical) {
-                const customFeature = toUpdatedCustomFeature(feature, format);
-                if (customFeature) {
-                  dispatch(updateCustomFeature(customFeature));
-                  return;
-                }
-              }
-
-              const updatedFeature = toUpdatedGeoJsonFeature(feature, format, isCategorical);
-              if (!updatedFeature) {
-                return;
-              }
-
-              const trimmedFeature = await trimStoredOutlookFeature(updatedFeature);
-              dispatch(updateFeature({ feature: trimmedFeature, day: editDay }));
-            } catch (error) {
-              captureException(error, { tags: { featureOperation: "modify-outlook" } });
-            }
-          })();
-        });
-      };
-
-      const tileLayer = new TileLayer({
-        source: new OSM({ crossOrigin: "anonymous" }),
+      const {
+        tileLayer,
+        vectorBaseGroup,
+        vectorReferenceGroup,
+        worldLayer,
+        lakesLayer,
+        landLayer,
+        landOutlineLayer,
+        catLayer,
+        ghostLayer,
+        tstmPreviewLayer,
+        trimPreviewLayer,
+        vectorLayer,
+        labelLayer,
+      } = createForecastMapLayers({
+        worldSource: worldSourceRef.current,
+        lakesSource: lakesSourceRef.current,
+        landSource: landSourceRef.current,
+        catSource: catSourceRef.current,
+        ghostSource: ghostSourceRef.current,
+        tstmPreviewSource: tstmPreviewSourceRef.current,
+        trimPreviewSource: trimPreviewSourceRef.current,
+        vectorSource: vectorSourceRef.current,
       });
       tileLayerRef.current = tileLayer;
-      const vectorBaseGroup = new LayerGroup({
-        visible: false,
-        zIndex: 1,
-      });
       vectorBaseGroupRef.current = vectorBaseGroup;
-      const vectorReferenceGroup = new LayerGroup({
-        visible: false,
-        zIndex: TOP_VECTOR_REFERENCE_LAYER_Z_INDEX,
-      });
       vectorReferenceGroupRef.current = vectorReferenceGroup;
-      // Blank base map layers: start hidden, only one (tile vs. world+lakes+land) will be visible at a time based on baseMapStyle.
-      const worldLayer = new VectorLayer({
-        source: worldSourceRef.current,
-        visible: false,
-        zIndex: 1,
-      });
       worldLayerRef.current = worldLayer;
-      // Lakes layer sits above world layer to provide better definition of coastlines and inland water bodies,
-      // especially when using blank basemap style.
-      const lakesLayer = new VectorLayer({
-        source: lakesSourceRef.current,
-        visible: false,
-        zIndex: 1.5,
-      });
       lakesLayerRef.current = lakesLayer;
-      // Land fill sits above world and lakes, below outlook polygons.
-      const landLayer = new VectorLayer({
-        source: landSourceRef.current,
-        visible: false,
-        zIndex: 2,
-        style: BLANK_LAND_FILL_STYLE,
-      });
       landLayerRef.current = landLayer;
-      // Land outlines sit above outlook polygons so borders remain visible.
-      const landOutlineLayer = new VectorLayer({
-        source: landSourceRef.current,
-        visible: false,
-        zIndex: TOP_OUTLINE_LAYER_Z_INDEX,
-        style: BLANK_LAND_OUTLINE_STYLE,
-      });
       landOutlineLayerRef.current = landOutlineLayer;
-      // Categorical features stay in a dedicated source so their edit flow
-      // remains separate from probabilistic outlook layers.
-      const catLayer = new VectorLayer({
-        source: catSourceRef.current,
-        zIndex: 3,
-        opacity: 1,
-      });
       catLayerRef.current = catLayer;
-      const ghostLayer = new VectorLayer({
-        source: ghostSourceRef.current,
-        zIndex: GHOST_REFERENCE_LAYER_Z_INDEX,
-      });
       ghostLayerRef.current = ghostLayer;
-      const tstmPreviewLayer = new VectorLayer({
-        source: tstmPreviewSourceRef.current,
-        zIndex: TOP_OUTLINE_LAYER_Z_INDEX + 5,
-      });
       tstmPreviewLayerRef.current = tstmPreviewLayer;
-      const trimPreviewLayer = new VectorLayer({
-        source: trimPreviewSourceRef.current,
-        zIndex: TOP_OUTLINE_LAYER_Z_INDEX + 6,
-      });
       trimPreviewLayerRef.current = trimPreviewLayer;
-      // Probabilistic/other features layer: separate source, normal per-feature opacity
-      const vectorLayer = new VectorLayer({
-        source: vectorSourceRef.current,
-        zIndex: 4,
-      });
       vectorLayerRef.current = vectorLayer;
-      // Place labels/cities above outlook polygons.
-      const labelLayer = new TileLayer({
-        source: createLabelOverlaySource("osm") ?? undefined,
-        visible: true,
-        zIndex: TOP_LABEL_LAYER_Z_INDEX,
-      });
       labelLayerRef.current = labelLayer;
 
       // Initialize the map with all layers, but only the tile layer visible by default.
@@ -453,27 +357,12 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       });
 
       map.on("moveend", () => {
-        if (isApplyingExternalViewRef.current) {
-          return;
-        }
-
-        const view = map.getView();
-        const center = view.getCenter();
-        if (!center) return;
-        const [lon, lat] = toLonLat(center);
-        const nextCenter: [number, number] = [lat, lon];
-        const nextZoom = view.getZoom() || 4;
-        const [stateLat, stateLon] = currentMapViewRef.current.center;
-        const stateZoom = currentMapViewRef.current.zoom;
-
-        const centerChanged =
-          Math.abs(stateLat - nextCenter[0]) > 0.000001 ||
-          Math.abs(stateLon - nextCenter[1]) > 0.000001;
-        const zoomChanged = Math.abs(stateZoom - nextZoom) > 0.000001;
-
-        if (centerChanged || zoomChanged) {
-          dispatch(setMapView({ center: nextCenter, zoom: nextZoom }));
-        }
+        syncMapViewFromOpenLayers({
+          map,
+          isApplyingExternalViewRef,
+          currentMapViewRef,
+          dispatch,
+        });
       });
 
       mapRef.current = map;
@@ -548,121 +437,36 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         });
       });
 
-      const modify = new Modify({
-        source: vectorSourceRef.current,
-        filter: (feature) => {
-          const customIdentity = getCustomFeatureIdentity(feature);
-          if (customIdentity) {
-            if (!customModeRef.current) {
-              return false;
-            }
-            return customIdentity.categoryId === activeCustomCategoryRef.current?.id;
-          }
-          return matchesPrecisionEditTier(
-            feature,
-            activeOutlookTypeRef.current,
-            activeProbabilityRef.current,
-          );
-        },
-        deleteCondition: (event) =>
-          singleClick(event) && (altKeyOnly(event) || shiftKeyOnly(event)),
-      });
-
-      modify.on("modifyend", (event) => {
-        handleModifiedFeatures(
-          event.features.getArray() as OLFeature<Geometry>[],
-          false,
-        );
-      });
-      map.addInteraction(modify);
+      const { modify, catModify, snap, catSnap, ghostSnap } =
+        registerForecastEditInteractions({
+          map,
+          vectorSource: vectorSourceRef.current,
+          catSource: catSourceRef.current,
+          ghostSource: ghostSourceRef.current,
+          isCustomMode: () => customModeRef.current,
+          activeCustomCategoryId: () => activeCustomCategoryRef.current?.id,
+          activeOutlookType: () => activeOutlookTypeRef.current,
+          activeProbability: () => activeProbabilityRef.current,
+          onModifyEnd: (features, isCategorical) => {
+            handleModifiedFeatures(features, isCategorical, {
+              currentDay: currentDayRef.current,
+              dispatch,
+              trimStoredOutlookFeature,
+            });
+          },
+        });
       modifyRef.current = modify;
-
-      // Separate modify interaction for categorical layer to handle its unique properties
-      // and to prevent accidental edits of auto-generated categorical features.
-      const catModify = new Modify({
-        source: catSourceRef.current,
-        filter: (feature) => {
-          const derivedFrom = feature.get("derivedFrom") as string | undefined;
-          if (derivedFrom === "auto-generated") {
-            return false;
-          }
-          return matchesPrecisionEditTier(
-            feature,
-            "categorical",
-            activeProbabilityRef.current,
-          );
-        },
-        deleteCondition: (event) =>
-          singleClick(event) && (altKeyOnly(event) || shiftKeyOnly(event)),
-      });
-      catModify.on("modifyend", (event) => {
-        handleModifiedFeatures(
-          event.features.getArray() as OLFeature<Geometry>[],
-          true,
-        );
-      });
-      map.addInteraction(catModify);
       catModifyRef.current = catModify;
-
-      const snap = new Snap({ source: vectorSourceRef.current });
-      map.addInteraction(snap);
       snapRef.current = snap;
-
-      const catSnap = new Snap({ source: catSourceRef.current });
-      map.addInteraction(catSnap);
       catSnapRef.current = catSnap;
-
-      const ghostSnap = new Snap({ source: ghostSourceRef.current });
-      map.addInteraction(ghostSnap);
       ghostSnapRef.current = ghostSnap;
 
       // Limit delete picking to editable outlook layers so top overlays (state outlines/labels)
       // do not intercept clicks and prevent polygon deletion.
-      const select = new Select({
-        condition: click,
-        layers: [vectorLayer, catLayer],
-      });
-      select.setActive(false);
-      select.on("select", (event) => {
-        const selected = event.selected[0];
-        if (!selected) {
-          return;
-        }
-
-        const outlookType = selected.get("outlookType") as string | undefined;
-        const derivedFrom = selected.get("derivedFrom") as string | undefined;
-
-        // Auto-generated categorical polygons are derived from probabilistic outlooks.
-        // Keep them read-only here; users should edit tornado/wind/hail/totalSevere
-        // (or draw/delete TSTM manually) and let auto-categorical regenerate.
-        if (outlookType === "categorical" && derivedFrom === "auto-generated") {
-          select.getFeatures().clear();
-          return;
-        }
-
-        const customIdentity = getCustomFeatureIdentity(selected);
-        if (customIdentity) {
-          dispatch(removeCustomFeature({ layerId: customIdentity.customLayerId, featureId: customIdentity.featureId }));
-          select.getFeatures().clear();
-          return;
-        }
-
-        const identity = getFeatureIdentity(selected);
-        if (!identity) {
-          select.getFeatures().clear();
-          return;
-        }
-
-        dispatch(
-          removeFeature({
-            outlookType: identity.outlookType as EditableOutlookType,
-            probability: identity.probability,
-            featureId: identity.featureId,
-          }),
-        );
-
-        select.getFeatures().clear();
-        return;
+      const select = createForecastDeleteInteraction({
+        vectorLayer,
+        catLayer,
+        dispatch,
       });
       map.addInteraction(select);
       selectRef.current = select;
@@ -720,10 +524,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         return;
       }
 
-      selectRef.current.setActive(interactionMode === "delete");
-      if (interactionMode !== "delete") {
-        selectRef.current.getFeatures().clear();
-      }
+      setForecastDeleteMode(selectRef.current, interactionMode === "delete");
 
       const disableModify = interactionMode === "delete" || interactionMode === "edit";
       modifyRef.current?.setActive(!disableModify);
@@ -781,31 +582,14 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       const map = mapRef.current;
       if (!map) return;
 
-      const view = map.getView();
-      const targetCenter = fromLonLat([
-        currentMapView.center[1],
-        currentMapView.center[0],
-      ]);
-      const currentCenter = view.getCenter();
-      const currentZoom = view.getZoom() || 4;
-
-      const centerChanged =
-        !currentCenter ||
-        Math.abs(currentCenter[0] - targetCenter[0]) > 0.01 ||
-        Math.abs(currentCenter[1] - targetCenter[1]) > 0.01;
-      const zoomChanged =
-        Math.abs(currentZoom - currentMapView.zoom) > 0.000001;
-
-      if (!centerChanged && !zoomChanged) {
-        return;
-      }
-
-      isApplyingExternalViewRef.current = true;
-      view.setCenter(targetCenter);
-      view.setZoom(currentMapView.zoom);
-      setTimeout(() => {
-        isApplyingExternalViewRef.current = false;
-      }, 0);
+      syncOpenLayersViewFromState({
+        map,
+        currentMapView: {
+          center: currentMapView.center,
+          zoom: currentMapView.zoom,
+        },
+        isApplyingExternalViewRef,
+      });
     }, [currentMapView.center, currentMapView.zoom]);
 
     // Swap base tile source / blank land layer when style changes
@@ -945,60 +729,20 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
           : vectorSourceRef.current;
       const draw = new Draw({ source: drawSource, type: "Polygon" });
       draw.on("drawend", (event) => {
-        const format = new GeoJSON();
-        const olGeometry = event.feature.getGeometry();
-        if (!olGeometry) {
-          return;
-        }
-        const drawDay = currentDayRef.current;
-
-      (async () => {
-          try {
-            const geometry = format.writeGeometryObject(olGeometry, {
-              dataProjection: "EPSG:4326",
-              featureProjection: "EPSG:3857",
-            });
-            if (!isPolygonOrMultiPolygon(geometry)) return;
-            const customFeature = toDrawnCustomFeature(
-              geometry,
-              activeCustomLayer,
-              activeCustomCategory,
-              customMode,
-            );
-            if (customFeature) {
-              dispatch(addCustomFeature(customFeature));
-              return;
-            }
-
-            let outlookGeometry: Polygon | MultiPolygon | null = geometry as Polygon | MultiPolygon;
-            if (outlookGeometry.type === "Polygon" || outlookGeometry.type === "MultiPolygon") {
-              outlookGeometry = await trimGeometryForAutoDraw(
-                outlookGeometry,
-                outlookTrimStrategyRef.current,
-                outlookTrimAutoOnDrawRef.current,
-                outlookTrimPreviewOnlyRef.current,
-              );
-            }
-
-            if (!outlookGeometry) {
-              return;
-            }
-
-            const feature: GeoJsonFeature<Polygon | MultiPolygon, GeoJsonProperties> = {
-              type: "Feature",
-              id: uuidv4(),
-              geometry: outlookGeometry,
-              properties: {
-                outlookType: drawingState.activeOutlookType,
-                probability: drawingState.activeProbability,
-                isSignificant: drawingState.isSignificant,
-              },
-            };
-            dispatch(addFeature({ feature, day: drawDay }));
-          } catch (error) {
-            captureException(error, { tags: { featureOperation: "draw-outlook" } });
-          }
-      })();
+        handleForecastDrawEnd(event, {
+          currentDay: currentDayRef.current,
+          activeOutlookType: drawingState.activeOutlookType,
+          activeProbability: drawingState.activeProbability,
+          isSignificant: drawingState.isSignificant,
+          customMode,
+          activeCustomLayer,
+          activeCustomCategory,
+          trimGeometryForAutoDraw,
+          trimStrategy: outlookTrimStrategyRef.current,
+          trimAutoOnDraw: outlookTrimAutoOnDrawRef.current,
+          trimPreviewOnly: outlookTrimPreviewOnlyRef.current,
+          dispatch,
+        });
       });
       map.addInteraction(draw);
       drawRef.current = draw;
