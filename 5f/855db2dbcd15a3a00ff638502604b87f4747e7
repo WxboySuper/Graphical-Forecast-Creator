@@ -1,0 +1,19 @@
+src/lib/cloudCyclesService.firestore.test.ts
+  s_2abf15384efb9e::t_9537f1c07ecd79 63-72,280-295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f855db2dbcd15a3a00ff638502604b87f4747e7",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
