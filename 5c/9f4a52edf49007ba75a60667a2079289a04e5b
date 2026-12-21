@@ -1,0 +1,19 @@
+src/utils/verificationV2/neighborhood.test.ts
+  s_73fc736ed36a3a::t_74202cb42b2ba0 198-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c9f4a52edf49007ba75a60667a2079289a04e5b",
+  "prompts": {},
+  "sessions": {
+    "s_73fc736ed36a3a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65543feaffevolJpLo79xTnBu",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
