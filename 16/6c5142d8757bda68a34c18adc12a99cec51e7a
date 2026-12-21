@@ -1,0 +1,21 @@
+marketing/src/partials/layout.html
+  s_b9a445379b041d::t_a1ebaf7b0e3df6 24
+scripts/marketing/build.mjs
+  s_b9a445379b041d::t_64747f7791eafe 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "166c5142d8757bda68a34c18adc12a99cec51e7a",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
