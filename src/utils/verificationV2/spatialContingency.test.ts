@@ -4,6 +4,7 @@
 import * as turf from '@turf/turf';
 import type { StormReport } from '../../types/stormReports';
 import { scoreSpatialContingency } from './spatialContingency';
+import * as neighborhood from './neighborhood';
 import type { ProductContour } from './neighborhood';
 
 const squarePolygon = (
@@ -113,5 +114,31 @@ describe('scoreSpatialContingency', () => {
       resultWithoutZero.metrics?.falseAlarmAreaKm2 ?? -1,
       5
     );
+  });
+
+  it('reuses a precomputed observed footprint without recomputing observedFootprint', () => {
+    const contours = [
+      contour(0.05, squarePolygon(-98, 34, -96, 36)),
+      contour(0.15, squarePolygon(-97.5, 34.5, -96.5, 35.5)),
+    ];
+    const reports = [report({ latitude: 35, longitude: -97 })];
+    const precomputed = neighborhood.observedFootprint(reports);
+    const spy = jest.spyOn(neighborhood, 'observedFootprint');
+
+    try {
+      const withPrecomputed = scoreSpatialContingency(contours, reports, precomputed);
+      expect(spy).not.toHaveBeenCalled();
+
+      const withoutPrecomputed = scoreSpatialContingency(contours, reports);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(withPrecomputed).toEqual(withoutPrecomputed);
+
+      spy.mockClear();
+      const emptyWithNull = scoreSpatialContingency(contours, [], null);
+      expect(spy).not.toHaveBeenCalled();
+      expect(emptyWithNull).toEqual(scoreSpatialContingency(contours, []));
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

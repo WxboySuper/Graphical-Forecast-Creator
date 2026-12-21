@@ -1,5 +1,11 @@
 import type { StormReport } from '../../types/stormReports';
-import { forecastProbabilityAt, isWithinNeighborhood, type ProductContour, type VerificationGrid } from './neighborhood';
+import {
+  buildReportNeighborhoodIndex,
+  forecastProbabilityAt,
+  isWithinNeighborhood,
+  type ProductContour,
+  type VerificationGrid,
+} from './neighborhood';
 
 /** Per-cell forecast probability and observed occurrence over the grid. */
 export interface GridEvaluation {
@@ -21,6 +27,7 @@ export const evaluateGrid = (
   contours: ProductContour[],
   reports: StormReport[]
 ): GridEvaluation => {
+  const reportIndex = buildReportNeighborhoodIndex(reports);
   const forecast: number[] = [];
   const observed: number[] = [];
   let observedTotal = 0;
@@ -28,7 +35,7 @@ export const evaluateGrid = (
 
   for (const point of grid.points) {
     const f = forecastProbabilityAt(point, contours);
-    const o = isWithinNeighborhood(point, reports) ? 1 : 0;
+    const o = isWithinNeighborhood(point, reportIndex) ? 1 : 0;
     forecast.push(f);
     observed.push(o);
     observedTotal += o;
