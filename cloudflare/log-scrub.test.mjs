@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scrubLogText } from './log-scrub.mjs';
+import { formatErrorForLog, scrubLogText } from './log-scrub.mjs';
 
 const REDACTED = '[redacted]';
 
@@ -33,7 +33,7 @@ test('scrubLogText redacts emails, secrets, account ids, bearer tokens, and URL 
   ].join('   ');
 
   const out = scrubLogText(input);
-  assert.match(out, new RegExp(REDACTED));
+  assert.ok(out.includes(REDACTED));
   assert.doesNotMatch(out, /user@example\.com/);
   assert.doesNotMatch(out, /sk_live_abcd1234/);
   assert.doesNotMatch(out, /whsec_testsecret/);
@@ -49,4 +49,14 @@ test('scrubLogText redacts emails, secrets, account ids, bearer tokens, and URL 
 
 test('scrubLogText collapses whitespace', () => {
   assert.equal(scrubLogText('  hello \n\t world  '), 'hello world');
+});
+
+test('formatErrorForLog expands AggregateError details safely', () => {
+  const nullPrototype = Object.create(null);
+  const aggregate = new AggregateError([new Error('first Bearer secret-token'), nullPrototype], 'partial sync');
+  const out = formatErrorForLog(aggregate, 1024);
+  assert.match(out, /partial sync/);
+  assert.match(out, /first Bearer \[redacted\]/);
+  assert.ok(!out.includes('secret-token'));
+  assert.doesNotThrow(() => formatErrorForLog(nullPrototype));
 });
