@@ -18,6 +18,7 @@ import reducer, {
   setWinterDiscussion,
   setWinterLayerThresholds,
   setWinterLayerVisibility,
+  setWinterLayers,
   setWinterTimelineEntries,
   setWinterWindows,
   selectWinterCanRedo,
@@ -186,5 +187,11 @@ describe('winter slice', () => {
     expect(state.forecast.timeline).toEqual([timelineEntry]);
     expect(state.forecast.discussion).toBe('Updated after drawing.');
     expect(state.forecast.amountUnit).toBe('centimeters');
+  });
+
+  test('clears all layers when setWinterLayers receives an empty list', () => {
+    const withLayer = reducer(undefined, addWinterLayer(layer));
+    const cleared = reducer(withLayer, setWinterLayers([]));
+    expect(cleared.forecast.layers).toEqual([]);
   });
 });
