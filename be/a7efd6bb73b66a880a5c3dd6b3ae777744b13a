@@ -1,0 +1,27 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_2abf15384efb9e::t_b685580eb82bf0 773-779
+cloudflare/beta-clerk-d1-worker.mjs
+  s_2abf15384efb9e::t_b685580eb82bf0 327,332,387,391-393,404
+src/lib/cloudCyclesService.firestore.test.ts
+  s_2abf15384efb9e::t_d20097bcd4b1a6 122,151,288-300
+src/lib/cloudCyclesService.ts
+  s_2abf15384efb9e::t_b685580eb82bf0 682-683
+cloudflare/beta-worker-test-mock.mjs
+  s_2abf15384efb9e::t_b685580eb82bf0 455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bea7efd6bb73b66a880a5c3dd6b3ae777744b13a",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
