@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_6bac04c375daf6::t_758cc8b661bf46 20-23
+docs/agents/release-ops.md
+  s_6bac04c375daf6::t_ce40809e8e9358 109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "420d5f2c193b85ba5e3923a490a1488c9772eb02",
+  "prompts": {},
+  "sessions": {
+    "s_6bac04c375daf6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d697a841fffe2gU8So12rKflNQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
