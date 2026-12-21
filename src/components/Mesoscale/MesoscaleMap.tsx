@@ -9,6 +9,8 @@ import OLMap from 'ol/Map';
 import View from 'ol/View';
 import { fromLonLat, transformExtent } from 'ol/proj';
 import { getOpenFreeMapStyleSet } from '../../lib/openFreeMap';
+import AccessibleMapViewport from '../Map/AccessibleMapViewport';
+import { createAccessibleMapConfig } from '../Map/accessibleMapConfig';
 import { loadOpenFreeMapLayerGroups } from '../Map/openLayersMapStyles';
 import { createMesoscaleLayerRegistry, syncMesoscaleLayers, type MesoscaleLayerSpec } from '../../mesoscale';
 
@@ -55,12 +57,14 @@ const addBasemap = async (map: OLMap, isCancelled: () => boolean): Promise<void>
 
 /** Creates the map once and returns it for layer syncing. */
 const createMap = (target: HTMLElement): OLMap =>
-  new OLMap({
-    target,
-    layers: [],
-    view: new View({ center: CONUS_CENTER, zoom: DEFAULT_ZOOM, minZoom: 3, maxZoom: 9 }),
-    controls: [],
-  });
+  new OLMap(
+    createAccessibleMapConfig({
+      target,
+      layers: [],
+      view: new View({ center: CONUS_CENTER, zoom: DEFAULT_ZOOM, minZoom: 3, maxZoom: 9 }),
+      zoomOnlyControls: true,
+    }),
+  );
 
 export const MesoscaleMap: React.FC<MesoscaleMapProps> = ({ layers, domainBounds, children }) => {
   const targetRef = useRef<HTMLDivElement>(null);
@@ -100,7 +104,7 @@ export const MesoscaleMap: React.FC<MesoscaleMapProps> = ({ layers, domainBounds
 
   return (
     <>
-      <div ref={targetRef} className="mesoscale-map" data-testid="mesoscale-map" role="application" aria-label="Mesoscale map" />
+      <AccessibleMapViewport ref={targetRef} className="mesoscale-map" data-testid="mesoscale-map" label="Mesoscale map" />
       {readyMap ? children?.(readyMap) : null}
     </>
   );

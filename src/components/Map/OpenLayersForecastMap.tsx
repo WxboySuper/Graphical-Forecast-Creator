@@ -47,6 +47,8 @@ import Legend from "./Legend";
 import StatusOverlay from "./StatusOverlay";
 import CategoricalErrorBanner from "./CategoricalErrorBanner";
 import UnofficialBadge from "./UnofficialBadge";
+import AccessibleMapViewport from "./AccessibleMapViewport";
+import { createAccessibleMapConfig } from "./accessibleMapConfig";
 import { isOpenFreeMapStyle } from "../../lib/openFreeMap";
 import "./ForecastMap.css";
 import {
@@ -354,31 +356,33 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       // The blank basemap layers will be toggled on if the user selects the blank style.
       // This allows us to keep all layers in place and just switch visibility/styles
       // without needing to re-add/remove layers or features, which can be expensive.
-      const map = new OLMap({
-        target: mapElementRef.current,
-        layers: [
-          tileLayer,
-          vectorBaseGroup,
-          worldLayer,
-          lakesLayer,
-          landLayer,
-          ghostLayer,
-          catLayer,
-          tstmPreviewLayer,
-          trimPreviewLayer,
-          vectorLayer,
-          landOutlineLayer,
-          vectorReferenceGroup,
-          labelLayer,
-        ],
-        view: new View({
-          center: fromLonLat([
-            initialMapViewRef.current.center[1],
-            initialMapViewRef.current.center[0],
-          ]),
-          zoom: initialMapViewRef.current.zoom,
-        }),
-      });
+      const map = new OLMap(
+        createAccessibleMapConfig({
+          target: mapElementRef.current,
+          layers: [
+            tileLayer,
+            vectorBaseGroup,
+            worldLayer,
+            lakesLayer,
+            landLayer,
+            ghostLayer,
+            catLayer,
+            tstmPreviewLayer,
+            trimPreviewLayer,
+            vectorLayer,
+            landOutlineLayer,
+            vectorReferenceGroup,
+            labelLayer,
+          ],
+          view: new View({
+            center: fromLonLat([
+              initialMapViewRef.current.center[1],
+              initialMapViewRef.current.center[0],
+            ]),
+            zoom: initialMapViewRef.current.zoom,
+          }),
+        })
+      );
 
       map.on("moveend", () => {
         syncMapViewFromOpenLayers({
@@ -1026,7 +1030,11 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
 
     return (
       <div className="map-container" data-testid="forecast-map" translate="no"> {/* skipcq: JS-0415 -- the toolbar is intentionally nested inside the map container. */}
-        <div ref={mapElementRef} style={{ width: "100%", height: "100%" }} />
+        <AccessibleMapViewport
+          ref={mapElementRef}
+          label="Forecast map"
+          style={{ width: "100%", height: "100%" }}
+        />
         <div className="map-toolbar-bottom-right">
           <div
             className={`map-toolbar-surface${
