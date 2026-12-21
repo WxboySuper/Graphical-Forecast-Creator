@@ -1,0 +1,21 @@
+src/components/Winter/core/useWinterForecast.ts
+  s_c8d598ffc74537::t_641f5bcbdaeedc 10,13,76-103,108,113-116,118,121,123-124,126-127,140,144,148-149,157,159-167,174
+src/hooks/useWinterAutoSave.ts
+  s_c8d598ffc74537::t_647593ebe3e504 1,51-55,57,75,88-91,109-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "47f600a636c7cfeccfefb9b5d6c59c914ae68183",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
