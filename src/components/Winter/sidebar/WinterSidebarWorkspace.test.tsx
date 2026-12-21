@@ -196,6 +196,64 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByText('Coating', { selector: '.winter-cat__label' })).toBeInTheDocument();
   });
 
+  it('allows leaving a category lower bound open', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+    const form = screen.getByRole('form', { name: 'Edit category' });
+    fireEvent.change(within(form).getByLabelText(/Min/), { target: { value: '' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getAllByText('<12 in').length).toBeGreaterThan(0);
+  });
+
+  it('switches amount units across category ranges and the legend', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    fireEvent.change(units, { target: { value: 'centimeters' } });
+    expect(units).toHaveValue('centimeters');
+    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+    expect(screen.queryByText('0-1 in')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    expect(screen.getByText(/Ranges are in centimeters/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show legend' }));
+    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+  });
+
+  it('edits and deletes a layer while keeping its areas for undo', () => {
+    renderWorkspace();
+    loadSample();
+    expect(screen.getByRole('heading', { name: /Areas in Thursday night \(9\)/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    const form = screen.getByRole('form', { name: 'Edit layer' });
+    expect(within(form).getByLabelText('Layer name')).toHaveValue('Snowfall total');
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snow totals' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getAllByText('Snow totals').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Snowfall total/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete layer' }));
+    expect(screen.queryByRole('button', { name: /^Snow totals/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Areas in Thursday night \(9\)/ })).toBeInTheDocument();
+    expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/Removed layer "Snow totals"/), 'info');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getAllByText('Snow totals').length).toBeGreaterThan(0);
+  });
+
+  it('edits probability values on a probabilistic layer', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /^Snow ≥ 6 in/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    const form = screen.getByRole('form', { name: 'Edit layer' });
+    const probabilities = within(form).getByLabelText(/Probability values/);
+    fireEvent.change(probabilities, { target: { value: '10, 50, 90' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    expect(within(screen.getByRole('form', { name: 'Edit layer' })).getByLabelText(/Probability values/)).toHaveValue('10, 50, 90');
+  });
+
   it('draws via the map callback, adds a center box, selects areas, and undoes/redoes', async () => {
     renderWorkspace();
     loadSample();

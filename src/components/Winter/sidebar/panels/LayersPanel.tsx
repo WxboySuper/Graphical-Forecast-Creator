@@ -1,6 +1,7 @@
 /** Layers rail tab: the layer stack plus the selected layer's custom categories. */
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { formatThresholds, parseThresholds } from '../../core/winterReduxModel';
 import { kindLabel, layerSwatchColor, modeLabel, newId } from '../../core/winterModel';
 import type {
   WinterCategory,
@@ -21,57 +22,142 @@ export interface LayersPanelProps {
   notify: WinterNotify;
 }
 
-const emptyLayerForm = {
+interface LayerFormState {
+  editId: string | null;
+  name: string;
+  kind: WinterLayerKind;
+  mode: WinterLayerMode;
+  threshold: string;
+  probabilities: string;
+}
+
+const emptyLayerForm = (): LayerFormState => ({
+  editId: null,
   name: '',
-  kind: 'snow' as WinterLayerKind,
-  mode: 'categorical' as WinterLayerMode,
+  kind: 'snow',
+  mode: 'categorical',
   threshold: '',
+  probabilities: '',
+});
+
+const layerFormFromLayer = (layer: WinterLayer): LayerFormState => ({
+  editId: layer.id,
+  name: layer.name,
+  kind: layer.kind,
+  mode: layer.mode,
+  threshold: layer.threshold,
+  probabilities: layer.mode === 'probabilistic' ? formatThresholds(layer.thresholds ?? []) : '',
+});
+
+const starterColor = (kind: WinterLayerKind, mode: WinterLayerMode): string => {
+  if (kind === 'ice') return mode === 'probabilistic' ? '#fb7185' : '#f9a8d4';
+  return mode === 'probabilistic' ? '#818cf8' : '#38bdf8';
+};
+
+const applyFormToLayer = (layer: WinterLayer, form: LayerFormState, thresholds: number[] | undefined): WinterLayer => {
+  const next: WinterLayer = { ...layer, name: form.name.trim() || layer.name, kind: form.kind, mode: form.mode, threshold: form.threshold.trim() };
+  if (thresholds !== undefined) next.thresholds = thresholds;
+  else delete next.thresholds;
+  return next;
+};
+
+const buildLayerFromForm = (form: LayerFormState, existing: WinterLayer | null): WinterLayer => {
+  const thresholds = form.mode === 'probabilistic' ? parseThresholds(form.probabilities) : undefined;
+  if (existing) return applyFormToLayer(existing, form, thresholds);
+  const name = form.name.trim() || (form.kind === 'ice' ? 'Ice layer' : 'Snow layer');
+  const starter: WinterCategory = {
+    id: newId('c'),
+    label: form.mode === 'probabilistic' ? 'Low' : 'Trace',
+    color: starterColor(form.kind, form.mode),
+    min: 0,
+    max: form.mode === 'probabilistic' ? 30 : 1,
+  };
+  return {
+    id: newId('l'),
+    name,
+    kind: form.kind,
+    mode: form.mode,
+    threshold: form.threshold.trim(),
+    ...(thresholds !== undefined ? { thresholds } : {}),
+    visible: true,
+    activeCategoryId: starter.id,
+    categories: [starter],
+  };
 };
 
 /** Renders the layer stack and the selected layer's categories. */
+// @codescene(disable:"Complex Method", disable:"Large Method")
 export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSelectLayer, notify }) => {
   const [layerFormOpen, setLayerFormOpen] = useState(false);
-  const [layerForm, setLayerForm] = useState(emptyLayerForm);
+  const [layerForm, setLayerForm] = useState<LayerFormState>(emptyLayerForm);
   const layerNameRef = useRef<HTMLInputElement>(null);
+  const activeLayer = doc.layers.find((layer) => layer.id === doc.activeLayerId) ?? null;
 
   useEffect(() => {
     if (layerFormOpen) layerNameRef.current?.focus();
   }, [layerFormOpen]);
 
+  // Editing targets one layer, so close the form when another layer becomes active.
+  useEffect(() => {
+    if (!layerFormOpen || !layerForm.editId || layerForm.editId === doc.activeLayerId) return;
+    setLayerFormOpen(false);
+    setLayerForm(emptyLayerForm());
+  }, [doc.activeLayerId, layerForm.editId, layerFormOpen]);
+
+  // skipcq: JS-D1001
+  const openAddForm = (): void => {
+    setLayerForm(emptyLayerForm());
+    setLayerFormOpen(true);
+  };
+
+  // skipcq: JS-D1001
+  const openEditForm = (layer: WinterLayer): void => {
+    setLayerForm(layerFormFromLayer(layer));
+    setLayerFormOpen(true);
+  };
+
+  // skipcq: JS-D1001
+  const closeLayerForm = (): void => {
+    setLayerFormOpen(false);
+    setLayerForm(emptyLayerForm());
+  };
+
   // skipcq: JS-D1001
   const submitLayer = (event: React.FormEvent): void => {
     event.preventDefault();
-    const kind = layerForm.kind;
-    const mode = layerForm.mode;
-    const name = layerForm.name.trim() || (kind === 'ice' ? 'Ice layer' : 'Snow layer');
-    const color = kind === 'ice'
-      ? (mode === 'probabilistic' ? '#fb7185' : '#f9a8d4')
-      : (mode === 'probabilistic' ? '#818cf8' : '#38bdf8');
-    const starter: WinterCategory = {
-      id: newId('c'),
-      label: mode === 'probabilistic' ? 'Low' : 'Trace',
-      color,
-      min: 0,
-      max: mode === 'probabilistic' ? 30 : 1,
-    };
-    const layer: WinterLayer = {
-      id: newId('l'),
-      name,
-      kind,
-      mode,
-      threshold: layerForm.threshold.trim(),
-      visible: true,
-      activeCategoryId: starter.id,
-      categories: [starter],
-    };
+    const existing = layerForm.editId ? doc.layers.find((layer) => layer.id === layerForm.editId) ?? null : null;
+    if (layerForm.editId && !existing) {
+      closeLayerForm();
+      return;
+    }
+    const layer = buildLayerFromForm(layerForm, existing);
     updateDoc((previous) => ({
       ...previous,
-      layers: [layer, ...previous.layers],
+      layers: existing
+        ? previous.layers.map((item) => (item.id === existing.id ? layer : item))
+        : [layer, ...previous.layers],
       activeLayerId: layer.id,
     }));
-    setLayerForm(emptyLayerForm);
-    setLayerFormOpen(false);
-    notify(`Added layer "${name}" with one starter category`, 'success');
+    closeLayerForm();
+    notify(existing ? `Updated layer "${layer.name}"` : `Added layer "${layer.name}" with one starter category`, 'success');
+  };
+
+  // skipcq: JS-D1001
+  const removeLayer = (layer: WinterLayer): void => {
+    updateDoc((previous) => {
+      const layers = previous.layers.filter((item) => item.id !== layer.id);
+      if (layers.length === previous.layers.length) return previous;
+      const activeLayerId = previous.activeLayerId === layer.id ? (layers[0]?.id ?? null) : previous.activeLayerId;
+      return { ...previous, layers, activeLayerId };
+    });
+    if (layerForm.editId === layer.id) closeLayerForm();
+    notify(`Removed layer "${layer.name}". Undo is available.`, 'info');
+  };
+
+  // skipcq: JS-D1001
+  const changeAmountUnit = (value: string): void => {
+    const amountUnit = value === 'centimeters' ? 'centimeters' : 'inches';
+    updateDoc((previous) => (previous.amountUnit === amountUnit ? previous : { ...previous, amountUnit }));
   };
 
   // skipcq: JS-D1001
@@ -103,11 +189,19 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
             <h2 className="winter-section__title">Layers</h2>
             <p className="winter-section__hint">Any number of snow or ice layers, probabilistic or categorical. Top draws on top.</p>
           </div>
-          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={() => setLayerFormOpen(true)}>
+          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={openAddForm}>
             <Plus aria-hidden="true" />
             <span>Add layer</span>
           </button>
         </div>
+
+        <label className="winter-field winter-units-field">
+          <span>Amount units</span>
+          <select value={doc.amountUnit} onChange={(event) => changeAmountUnit(event.target.value)}>
+            <option value="inches">Inches (in)</option>
+            <option value="centimeters">Centimeters (cm)</option>
+          </select>
+        </label>
 
         {doc.layers.length === 0 ? (
           <p className="winter-empty">No layers yet. Add a snow or ice layer, then give it your own categories.</p>
@@ -167,8 +261,21 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
           </ol>
         )}
 
+        {activeLayer ? (
+          <div className="winter-layer-actions">
+            <button type="button" className="winter-btn winter-btn--small" onClick={() => openEditForm(activeLayer)}>
+              <Pencil aria-hidden="true" />
+              <span>Edit layer</span>
+            </button>
+            <button type="button" className="winter-btn winter-btn--small winter-btn--danger" onClick={() => removeLayer(activeLayer)}>
+              <Trash2 aria-hidden="true" />
+              <span>Delete layer</span>
+            </button>
+          </div>
+        ) : null}
+
         {layerFormOpen ? (
-          <form className="winter-form" onSubmit={submitLayer} aria-label="Add layer">
+          <form className="winter-form" onSubmit={submitLayer} aria-label={layerForm.editId ? 'Edit layer' : 'Add layer'}>
             <label className="winter-field">
               <span>Layer name</span>
               <input
@@ -210,9 +317,22 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
                 onChange={(event) => setLayerForm((form) => ({ ...form, threshold: event.target.value }))}
               />
             </label>
+            {layerForm.mode === 'probabilistic' ? (
+              <label className="winter-field">
+                <span>Probability values <em>%, any values</em></span>
+                <input
+                  type="text"
+                  value={layerForm.probabilities}
+                  placeholder="e.g. 10, 30, 50, 70"
+                  onChange={(event) => setLayerForm((form) => ({ ...form, probabilities: event.target.value }))}
+                />
+              </label>
+            ) : null}
             <div className="winter-form__actions">
-              <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">Add layer</button>
-              <button type="button" className="winter-btn winter-btn--small" onClick={() => setLayerFormOpen(false)}>Cancel</button>
+              <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">
+                {layerForm.editId ? 'Save changes' : 'Add layer'}
+              </button>
+              <button type="button" className="winter-btn winter-btn--small" onClick={closeLayerForm}>Cancel</button>
             </div>
           </form>
         ) : null}

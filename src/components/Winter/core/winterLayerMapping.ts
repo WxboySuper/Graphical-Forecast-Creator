@@ -14,35 +14,34 @@ export const parseThresholds = (value: string): number[] =>
 /** Builds the editor's threshold label for values that came from a stored forecast. */
 export const formatThresholds = (thresholds: number[]): string => thresholds.join(', ');
 
-const keepOpenMin = (previous: StoredCategory | undefined, category: WinterCategory): boolean =>
-  previous?.minAmount === null && category.min === 0;
-
-const toStoredCategory = (category: WinterCategory, previous: StoredCategory | undefined): StoredCategory => ({
+const toStoredCategory = (category: WinterCategory): StoredCategory => ({
   id: category.id,
   label: category.label,
   color: normalizeHex(category.color, '#38bdf8'),
-  minAmount: keepOpenMin(previous, category) ? null : category.min,
+  minAmount: category.min,
   maxAmount: category.max,
 });
 
+const layerThresholds = (layer: WinterLayer): number[] =>
+  (layer.mode === 'probabilistic' && layer.thresholds !== undefined
+    ? layer.thresholds
+    : parseThresholds(layer.threshold)).filter(Number.isFinite);
+
 const toStoredThresholds = (layer: WinterLayer, previous: StoredLayer | undefined): number[] => {
-  const parsed = parseThresholds(layer.threshold);
+  const parsed = layerThresholds(layer);
   return previous && sameNumbers(parsed, previous.thresholds) ? previous.thresholds : parsed;
 };
 
-const toStoredLayer = (layer: WinterLayer, previous: StoredLayer | undefined): StoredLayer => {
-  const previousCategories = new Map((previous?.categories ?? []).map((category) => [category.id, category]));
-  return {
-    id: layer.id,
-    windowId: previous?.windowId ?? null,
-    name: layer.name,
-    precipitationType: layer.kind,
-    displayMode: layer.mode,
-    categories: layer.categories.map((category) => toStoredCategory(category, previousCategories.get(category.id))),
-    thresholds: toStoredThresholds(layer, previous),
-    visible: layer.visible,
-  };
-};
+const toStoredLayer = (layer: WinterLayer, previous: StoredLayer | undefined): StoredLayer => ({
+  id: layer.id,
+  windowId: previous?.windowId ?? null,
+  name: layer.name,
+  precipitationType: layer.kind,
+  displayMode: layer.mode,
+  categories: layer.categories.map(toStoredCategory),
+  thresholds: toStoredThresholds(layer, previous),
+  visible: layer.visible,
+});
 
 /** Maps legacy editor layers to stored layers while keeping stored-only fields by id. */
 export const legacyLayersToStored = (layers: WinterLayer[], previous: StoredLayer[]): StoredLayer[] => {
@@ -54,7 +53,7 @@ const toLegacyCategory = (category: StoredCategory): WinterCategory => ({
   id: category.id,
   label: category.label,
   color: normalizeHex(category.color, '#38bdf8'),
-  min: category.minAmount ?? 0,
+  min: category.minAmount,
   max: category.maxAmount,
 });
 
@@ -73,7 +72,10 @@ const resolveThresholdLabel = (layer: StoredLayer, thresholdOverrides: Threshold
   const override = Object.prototype.hasOwnProperty.call(thresholdOverrides, layer.id)
     ? thresholdOverrides[layer.id]
     : undefined;
-  if (override !== undefined && sameNumbers(parseThresholds(override), layer.thresholds)) return override;
+  if (
+    override !== undefined
+    && (layer.displayMode === 'probabilistic' || sameNumbers(parseThresholds(override), layer.thresholds))
+  ) return override;
   return formatThresholds(layer.thresholds);
 };
 
@@ -87,6 +89,7 @@ const toLegacyLayer = (
   kind: layer.precipitationType,
   mode: layer.displayMode,
   threshold: resolveThresholdLabel(layer, thresholdOverrides),
+  ...(layer.displayMode === 'probabilistic' ? { thresholds: layer.thresholds } : {}),
   visible: layer.visible,
   activeCategoryId: resolveActiveCategoryId(layer, activeCategories),
   categories: layer.categories.map(toLegacyCategory),

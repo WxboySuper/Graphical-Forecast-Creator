@@ -47,6 +47,9 @@ describe('winterModel', () => {
   it('allows overlapping and gapped category ranges without forcing validation', () => {
     expect(formatRange({ min: 2, max: 5 }, 'categorical')).toBe('2-5 in');
     expect(formatRange({ min: 12, max: null }, 'categorical')).toBe('12+ in');
+    expect(formatRange({ min: null, max: 2 }, 'categorical')).toBe('<2 in');
+    expect(formatRange({ min: null, max: null }, 'categorical')).toBe('Any');
+    expect(formatRange({ min: 2, max: 5 }, 'categorical', 'centimeters')).toBe('2-5 cm');
     expect(formatRange({ min: 10, max: 40 }, 'probabilistic')).toBe('10-40%');
     expect(formatRange({ min: 70, max: null }, 'probabilistic')).toBe('70%+');
 
@@ -142,6 +145,19 @@ describe('winterModel', () => {
     const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
     expect(sanitized?.areas).toHaveLength(1);
     expect(sanitized?.areas[0]?.windowId).toBeNull();
+  });
+
+  it('keeps unit, open lower bounds, probability values, and area probability values through sanitization', () => {
+    const doc = createExampleDoc();
+    doc.amountUnit = 'centimeters';
+    doc.layers[0].categories[0] = { ...doc.layers[0].categories[0], min: null };
+    doc.layers[2] = { ...doc.layers[2], thresholds: [10, 50, 90] };
+    doc.areas[0] = { ...doc.areas[0], threshold: 45 };
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.amountUnit).toBe('centimeters');
+    expect(sanitized?.layers[0].categories[0].min).toBeNull();
+    expect(sanitized?.layers[2].thresholds).toEqual([10, 50, 90]);
+    expect(sanitized?.areas[0].threshold).toBe(45);
   });
 
   it('preserves polygon holes in canvas shapes', () => {

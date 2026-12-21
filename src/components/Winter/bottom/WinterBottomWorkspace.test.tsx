@@ -101,6 +101,21 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
   });
 
+  it('exposes unit and layer controls and edits area probability in the bottom layout', async () => {
+    jest.mocked(mockController.commitAreas).mockClear();
+    jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, selectedAreaId: 'p8' } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    expect(screen.getByLabelText('Amount units')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit layer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete layer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Areas' }));
+    fireEvent.change(screen.getByLabelText(/Probability/), { target: { value: '65' } });
+    await waitFor(() => expect(mockController.commitAreas).toHaveBeenCalled());
+    const updateAreas = mockController.commitAreas.mock.calls.at(-1)?.[0];
+    expect(updateAreas?.(mockController.doc.areas).find((area) => area.id === 'p8')?.threshold).toBe(65);
+  });
+
   it('returns to the select tool when side-by-side compare opens and exits', () => {
     jest.mocked(mockController.setTool).mockClear();
     render(<WinterBottomWorkspace />);

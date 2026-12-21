@@ -21,7 +21,15 @@ export interface AreasPanelProps {
   onSetTool: (tool: WinterTool) => void;
   onDeleteSelected: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
+  onUpdateAreaThreshold: (areaId: string, threshold: number | null) => void;
 }
+
+const readThresholdInput = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+};
 
 // @codescene(disable:"Complex Method", disable:"Large Method")
 export const AreasPanel: React.FC<AreasPanelProps> = ({
@@ -32,6 +40,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
   onSetTool,
   onDeleteSelected,
   onUpdateAreaCategory,
+  onUpdateAreaThreshold,
 }) => {
   const activeWindow = getActiveWindow(doc);
   const activeLayer = getActiveLayer(doc);
@@ -126,20 +135,35 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
               <dd>{selectedLayer ? selectedLayer.name : 'Missing layer'}</dd>
             </dl>
             {selectedLayer ? (
-              <label className="winter-field">
-                <span>Category</span>
-                <select
-                  value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
-                  onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
-                >
-                  <option value="">No category</option>
-                  {selectedLayer.categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.label} ({category.color})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <>
+                {selectedLayer.mode === 'probabilistic' ? (
+                  <label className="winter-field">
+                    <span>Probability <em>%</em></span>
+                    <input
+                      type="number"
+                      step="any"
+                      inputMode="decimal"
+                      value={selected.threshold ?? ''}
+                      placeholder="Any"
+                      onChange={(event) => onUpdateAreaThreshold(selected.id, readThresholdInput(event.target.value))}
+                    />
+                  </label>
+                ) : null}
+                <label className="winter-field">
+                  <span>Category</span>
+                  <select
+                    value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
+                    onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
+                  >
+                    <option value="">No category</option>
+                    {selectedLayer.categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label} ({category.color})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
             ) : null}
             <p className="winter-section__hint">
               {selectedCategory

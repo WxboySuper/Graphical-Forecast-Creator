@@ -253,28 +253,35 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     );
   }, [commitAreas]);
 
+  const handleUpdateAreaThreshold = useCallback((areaId: string, threshold: number | null) => {
+    commitAreas(
+      (areas) => areas.map((area) => (area.id === areaId ? { ...area, threshold } : area)),
+      `${areaId}:threshold`,
+    );
+  }, [commitAreas]);
+
   const handleDiscussionChange = useCallback((html: string) => {
     updateDoc((previous) => (previous.discussion === html ? previous : { ...previous, discussion: html }));
   }, [updateDoc]);
 
   const handleNewBlank = useCallback(() => {
-    replaceDoc(createBlankDoc());
+    replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
-  }, [notify, replaceDoc]);
+  }, [doc.amountUnit, notify, replaceDoc]);
 
   const handleLoadSample = useCallback(() => {
-    replaceDoc(createExampleDoc());
+    replaceDoc({ ...createExampleDoc(), amountUnit: doc.amountUnit });
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [notify, replaceDoc]);
+  }, [doc.amountUnit, notify, replaceDoc]);
 
   const handleStartForecast = useCallback(() => {
     setRailOpen(true);
@@ -377,6 +384,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           onSelectLayer={handleSelectLayer}
           onDeleteSelectedArea={handleDeleteSelectedArea}
           onUpdateAreaCategory={handleUpdateAreaCategory}
+          onUpdateAreaThreshold={handleUpdateAreaThreshold}
           onDiscussionChange={handleDiscussionChange}
           onOpenSave={() => setSaveDialogOpen(true)}
           onOpenExport={() => setExportDialogOpen(true)}
