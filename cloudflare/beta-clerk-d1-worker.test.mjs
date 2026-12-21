@@ -744,10 +744,10 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   });
 });
 
-const cloudCycleQuotaDatabase = () => {
+const cloudCycleQuotaDatabase = (count = 100) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  for (let index = 0; index < 100; index += 1) {
+  for (let index = 0; index < count; index += 1) {
     const id = `existing-${index}`;
     db.cloudCycles.set(`user_beta_test:${id}`, {
       id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
@@ -782,6 +782,23 @@ test('cloud cycle update-only writes return not found before checking quota', as
     } });
     assert.equal(response.status, 404);
     assert.deepEqual(await response.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 100);
+  });
+});
+
+test('cloud cycle update-only writes do not recreate deleted cycles when below quota', async () => {
+  const db = cloudCycleQuotaDatabase(1);
+  await withClerkFetch(async () => {
+    const removed = await call('/api/cloud-cycles/existing-0', createEnv(db), { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    assert.equal(db.cloudCycles.size, 0);
+
+    const staleUpdate = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Stale', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(staleUpdate.status, 404);
+    assert.deepEqual(await staleUpdate.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 0);
   });
 });
 
