@@ -1,0 +1,21 @@
+src/features/yearInForecasting/genericYearView.css
+  s_741740426ed5eb::t_dcdbf061fd8351 1-21,24-691
+src/features/yearInForecasting/GenericYearView.tsx
+  s_741740426ed5eb::t_56f593a9282ada 1-18,21-428,431,433-436,438-443,445-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "431b935ce70f80075455f7530f60ff69f3d1bf05",
+  "prompts": {},
+  "sessions": {
+    "s_741740426ed5eb": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d68f3a273ffeTW6OSBa43dfUIo",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
