@@ -198,8 +198,7 @@ describe('marketing site build', () => {
     assert.ok(home.includes(`<meta property="og:description" content="${description}">`));
     assert.ok(home.includes(`<meta name="twitter:title" content="${title}">`));
     assert.ok(home.includes(`<meta name="twitter:description" content="${description}">`));
-    const h1 = /<h1>([\s\S]*?)<\/h1>/.exec(home)?.[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    assert.equal(h1, 'The place to make forecasts.');
+    assert.ok(home.includes('<h1><span>The place to</span> <span class="light">make forecasts.</span></h1>'));
     assert.ok(home.includes('<p class="sub">Free weather forecasting tools for everyone, at any skill level.</p>'));
     const keywords = [
       ['Forecast outlook types', 'Pick the day. Pick the product.'],
