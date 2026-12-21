@@ -1,0 +1,21 @@
+package.json
+  s_c336634486abff::t_5446f46f7c8368 25
+pnpm-lock.yaml
+  s_c336634486abff::t_8d528896060e2f 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b0dd52d1cc2d6431e9a32a4d09a7e8e57611106",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
