@@ -1,0 +1,19 @@
+src/utils/colorTokenContrast.test.ts
+  s_2abf15384efb9e::t_f748a6649a6399 130-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aeefb49497642cd2f05aa4d69baf1c26b9871f65",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
