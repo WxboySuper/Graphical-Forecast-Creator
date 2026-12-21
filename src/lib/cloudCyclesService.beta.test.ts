@@ -63,24 +63,34 @@ const response = (body: unknown) => ({ ok: true, status: 200, json: async () => 
 const formatBetaApiCall = ([path, init]: [string, RequestInit?]): string =>
   `${init?.method ?? 'GET'} ${path}`;
 
-const parsePostedCycle = (body: BodyInit | null | undefined) =>
-  JSON.parse(String(body ?? '{}')) as { id: string; updateOnly?: boolean; metadata: { createdAt: string } };
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-const expectUpdateOnlySaves = () => {
+const parsePostedCycle = (body: BodyInit | null | undefined) =>
+  JSON.parse(String(body ?? '{}')) as {
+    id: string;
+    label?: string;
+    updateOnly?: boolean;
+    metadata: { createdAt?: unknown; updatedAt?: unknown };
+  };
+
+const expectUpdateOnlySavePayloads = (expectedLabels: string[]) => {
   const postedCycles = fetchBetaApiMock.mock.calls.map(([, init]) => parsePostedCycle(init?.body));
-  expect(postedCycles.every(({ updateOnly }) => updateOnly === true)).toBe(true);
+  expect(postedCycles.map(({ label }) => label)).toEqual(expectedLabels);
+  postedCycles.forEach((posted) => {
+    expect(posted.id).toBe('cycle-1');
+    expect(posted.updateOnly).toBe(true);
+    expect(posted.metadata.createdAt).toEqual(expect.stringMatching(ISO_TIMESTAMP_PATTERN));
+    expect(posted.metadata.updatedAt).toEqual(expect.stringMatching(ISO_TIMESTAMP_PATTERN));
+  });
 };
 
 const setupBetaSaveHarness = (largePayload: GFCForecastSaveData, storedPayloadBytes: number) => {
-  let storedCreatedAt: string | null = null;
   let downloadedPayloadBytes = 0;
 
   fetchBetaApiMock.mockImplementation(async (path, init) => {
     const requestKey = formatBetaApiCall([path, init]);
     if (requestKey === 'POST /api/cloud-cycles') {
       const parsedBody = parsePostedCycle(init?.body);
-      // Mirror writeCloudCycle SQL ON CONFLICT preservation of createdAt.
-      storedCreatedAt ??= parsedBody.metadata.createdAt;
       return response({ success: true, data: parsedBody.id });
     }
     if (requestKey.startsWith('GET /api/cloud-cycles/')) {
@@ -91,7 +101,6 @@ const setupBetaSaveHarness = (largePayload: GFCForecastSaveData, storedPayloadBy
   });
 
   return {
-    getStoredCreatedAt: () => storedCreatedAt,
     getDownloadedPayloadBytes: () => downloadedPayloadBytes,
   };
 };
@@ -115,7 +124,7 @@ test('lists every beta cloud-cycle page before sorting the result', async () => 
   ]);
 });
 
-test('beta saveCloudCycle sends only POST without pre-reading payload bytes and preserves createdAt on repeated updates', async () => {
+test('beta saveCloudCycle sends only POST with updateOnly and valid ISO timestamps without pre-reading payload bytes', async () => {
   const largePayload = createNearLimitPayload();
   const storedPayloadBytes = new TextEncoder().encode(JSON.stringify(largePayload)).length;
   expect(storedPayloadBytes).toBeGreaterThan(700_000);
@@ -142,9 +151,8 @@ test('beta saveCloudCycle sends only POST without pre-reading payload bytes and 
 
   expect(firstSave).toEqual({ success: true, data: 'cycle-1' });
   expect(secondSave).toEqual({ success: true, data: 'cycle-1' });
-  expect(harness.getStoredCreatedAt()).toBeTruthy();
   expect(harness.getDownloadedPayloadBytes()).toBe(0);
-  expectUpdateOnlySaves();
+  expectUpdateOnlySavePayloads(['Initial Save', 'Auto-Save Update']);
   expect(fetchBetaApiMock.mock.calls.map(formatBetaApiCall)).toEqual([
     'POST /api/cloud-cycles',
     'POST /api/cloud-cycles',
