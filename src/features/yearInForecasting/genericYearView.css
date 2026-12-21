@@ -1,6 +1,11 @@
 .yif-generic { isolation: isolate; }
 .yif-generic .yif__progress-row { z-index: 2; }
 .yif-generic h1 { color: var(--yif-ink) !important; }
+.yif-generic .yif-generic__days li,
+.yif-generic .yif-generic__days strong,
+.yif-generic .yif-generic__day-count,
+.yif-generic .yif-generic__report-grid strong,
+.yif-generic .yif-generic__community dt { color: var(--yif-ink) !important; }
 .yif-generic .yif-scene { position: relative; z-index: 2; width: min(100% - 48px, 1060px); margin: auto; padding: 64px 0 96px; display: flex; align-items: center; }
 .yif-generic__cover, .yif-generic__content, .yif-generic__nudge { width: 100%; }
 .yif-generic__cover { max-width: 900px; }
