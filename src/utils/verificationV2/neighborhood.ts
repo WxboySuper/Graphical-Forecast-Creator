@@ -601,16 +601,14 @@ export const buildReportNeighborhoodIndex = (
 };
 
 const sphericalDistanceMiles = (
-  lon1: number,
-  lat1: number,
-  cosLat1: number,
+  origin: IndexedReport,
   report: IndexedReport
 ): number => {
-  const dLat = (report.lat - lat1) * DEG_TO_RAD;
-  const dLon = (report.lon - lon1) * DEG_TO_RAD;
+  const dLat = (report.lat - origin.lat) * DEG_TO_RAD;
+  const dLon = (report.lon - origin.lon) * DEG_TO_RAD;
   const sinDLat = Math.sin(dLat / 2);
   const sinDLon = Math.sin(dLon / 2);
-  const a = sinDLat * sinDLat + sinDLon * sinDLon * cosLat1 * report.cosLat;
+  const a = sinDLat * sinDLat + sinDLon * sinDLon * origin.cosLat * report.cosLat;
   return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) * TURF_MILES_PER_RADIAN;
 };
 
@@ -622,16 +620,14 @@ const NEIGHBOR_BUCKET_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 
 const bucketContainsNearbyReport = (
   bucket: IndexedReport[] | undefined,
-  lon: number,
-  lat: number,
-  cosLat: number,
+  origin: IndexedReport,
   radiusMiles: number
 ): boolean => {
   if (!bucket) {
     return false;
   }
   return bucket.some(
-    (report) => sphericalDistanceMiles(lon, lat, cosLat, report) <= radiusMiles
+    (report) => sphericalDistanceMiles(origin, report) <= radiusMiles
   );
 };
 
@@ -650,13 +646,13 @@ export const isWithinNeighborhood = (
     return false;
   }
 
-  const cosLat = Math.cos(lat * DEG_TO_RAD);
+  const origin: IndexedReport = { lon, lat, cosLat: Math.cos(lat * DEG_TO_RAD) };
   const centerBx = Math.floor(lon / index.lonBucketDeg);
   const centerBy = Math.floor(lat / index.latBucketDeg);
 
   for (const [dx, dy] of NEIGHBOR_BUCKET_OFFSETS) {
     const bucket = index.buckets.get(bucketKey(centerBx + dx, centerBy + dy));
-    if (bucketContainsNearbyReport(bucket, lon, lat, cosLat, index.radiusMiles)) {
+    if (bucketContainsNearbyReport(bucket, origin, index.radiusMiles)) {
       return true;
     }
   }
