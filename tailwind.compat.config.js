@@ -29,6 +29,7 @@ module.exports = {
         secondary: {
           DEFAULT: 'var(--bg-tertiary)',
           foreground: 'var(--text-primary)',
+          hover: 'var(--bg-tertiary-hover)',
         },
         muted: {
           DEFAULT: 'var(--bg-tertiary)',
@@ -41,26 +42,36 @@ module.exports = {
         destructive: {
           DEFAULT: 'var(--semantic-error-bg)',
           foreground: '#ffffff',
+          hover: 'var(--semantic-error-hover)',
         },
         success: {
           DEFAULT: 'var(--semantic-success-bg)',
           foreground: '#ffffff',
+          hover: 'var(--semantic-success-hover)',
         },
         warning: {
           DEFAULT: 'var(--semantic-warning-bg)',
           foreground: '#ffffff',
+          hover: 'var(--semantic-warning-hover)',
         },
         border: 'var(--border-color)',
         input: 'var(--input-border)',
         ring: 'var(--button-bg)',
         btn: {
           save: 'var(--semantic-success-bg)',
+          'save-hover': 'var(--semantic-success-hover)',
           load: 'var(--btn-load-bg)',
+          'load-hover': 'var(--btn-load-hover)',
           cycle: 'var(--btn-cycle-bg)',
+          'cycle-hover': 'var(--btn-cycle-hover)',
           copy: 'var(--btn-copy-bg)',
-          discussion: '#9c27b0',
+          'copy-hover': 'var(--btn-copy-hover)',
+          discussion: 'var(--btn-discussion-bg)',
+          'discussion-hover': 'var(--btn-discussion-hover)',
           export: 'var(--semantic-warning-bg)',
+          'export-hover': 'var(--semantic-warning-hover)',
           reset: 'var(--semantic-error-bg)',
+          'reset-hover': 'var(--semantic-error-hover)',
         },
       },
       textColor: {

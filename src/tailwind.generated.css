@@ -1177,7 +1177,7 @@
     background-color: var(--btn-cycle-bg);
   }
   .bg-btn-discussion {
-    background-color: #9c27b0;
+    background-color: var(--btn-discussion-bg);
   }
   .bg-btn-export {
     background-color: var(--semantic-warning-bg);
@@ -1942,72 +1942,29 @@
     .hover\:bg-background:hover {
       background-color: var(--bg-primary);
     }
-    .hover\:bg-btn-copy\/90:hover {
-      background-color: var(--btn-copy-bg);
+    .hover\:bg-btn-copy-hover:hover {
+      background-color: var(--btn-copy-hover);
     }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-copy\/90:hover {
-        background-color: color-mix(in oklab, var(--btn-copy-bg) 90%, transparent);
-      }
+    .hover\:bg-btn-cycle-hover:hover {
+      background-color: var(--btn-cycle-hover);
     }
-    .hover\:bg-btn-cycle\/90:hover {
-      background-color: var(--btn-cycle-bg);
+    .hover\:bg-btn-discussion-hover:hover {
+      background-color: var(--btn-discussion-hover);
     }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-cycle\/90:hover {
-        background-color: color-mix(in oklab, var(--btn-cycle-bg) 90%, transparent);
-      }
+    .hover\:bg-btn-export-hover:hover {
+      background-color: var(--semantic-warning-hover);
     }
-    .hover\:bg-btn-discussion\/90:hover {
-      background-color: color-mix(in oklab, #9c27b0 90%, transparent);
+    .hover\:bg-btn-load-hover:hover {
+      background-color: var(--btn-load-hover);
     }
-    .hover\:bg-btn-export\/90:hover {
-      background-color: var(--semantic-warning-bg);
+    .hover\:bg-btn-reset-hover:hover {
+      background-color: var(--semantic-error-hover);
     }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-export\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-warning-bg) 90%, transparent);
-      }
+    .hover\:bg-btn-save-hover:hover {
+      background-color: var(--semantic-success-hover);
     }
-    .hover\:bg-btn-load\/90:hover {
-      background-color: var(--btn-load-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-load\/90:hover {
-        background-color: color-mix(in oklab, var(--btn-load-bg) 90%, transparent);
-      }
-    }
-    .hover\:bg-btn-reset\/90:hover {
-      background-color: var(--semantic-error-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-reset\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-error-bg) 90%, transparent);
-      }
-    }
-    .hover\:bg-btn-save\/90:hover {
-      background-color: var(--semantic-success-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-btn-save\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-success-bg) 90%, transparent);
-      }
-    }
-    .hover\:bg-destructive\/80:hover {
-      background-color: var(--semantic-error-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-destructive\/80:hover {
-        background-color: color-mix(in oklab, var(--semantic-error-bg) 80%, transparent);
-      }
-    }
-    .hover\:bg-destructive\/90:hover {
-      background-color: var(--semantic-error-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-destructive\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-error-bg) 90%, transparent);
-      }
+    .hover\:bg-destructive-hover:hover {
+      background-color: var(--semantic-error-hover);
     }
     .hover\:bg-gray-100:hover {
       background-color: var(--color-gray-100);
@@ -2034,53 +1991,14 @@
     .hover\:bg-primary-hover:hover {
       background-color: var(--button-hover);
     }
-    .hover\:bg-primary\/80:hover {
-      background-color: var(--button-bg);
+    .hover\:bg-secondary-hover:hover {
+      background-color: var(--bg-tertiary-hover);
     }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-primary\/80:hover {
-        background-color: color-mix(in oklab, var(--button-bg) 80%, transparent);
-      }
+    .hover\:bg-success-hover:hover {
+      background-color: var(--semantic-success-hover);
     }
-    .hover\:bg-secondary\/80:hover {
-      background-color: var(--bg-tertiary);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-secondary\/80:hover {
-        background-color: color-mix(in oklab, var(--bg-tertiary) 80%, transparent);
-      }
-    }
-    .hover\:bg-success\/80:hover {
-      background-color: var(--semantic-success-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-success\/80:hover {
-        background-color: color-mix(in oklab, var(--semantic-success-bg) 80%, transparent);
-      }
-    }
-    .hover\:bg-success\/90:hover {
-      background-color: var(--semantic-success-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-success\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-success-bg) 90%, transparent);
-      }
-    }
-    .hover\:bg-warning\/80:hover {
-      background-color: var(--semantic-warning-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-warning\/80:hover {
-        background-color: color-mix(in oklab, var(--semantic-warning-bg) 80%, transparent);
-      }
-    }
-    .hover\:bg-warning\/90:hover {
-      background-color: var(--semantic-warning-bg);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-warning\/90:hover {
-        background-color: color-mix(in oklab, var(--semantic-warning-bg) 90%, transparent);
-      }
+    .hover\:bg-warning-hover:hover {
+      background-color: var(--semantic-warning-hover);
     }
     .hover\:text-accent-foreground:hover {
       color: var(--text-primary);
