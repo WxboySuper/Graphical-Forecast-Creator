@@ -9,3 +9,5 @@ Layers remain in user order in the `layers` array. Categories belong to their la
 `selectWinterAreasForLayer` memoizes filtered results by the current areas array and layer ID. Missing layer categories use one shared empty array, so repeated selector calls with unchanged state keep the same reference.
 
 Persistence checks the shape and finite numeric values. It does not constrain category ranges, threshold values, ordering, overlaps, or gaps. Those values belong to the forecaster.
+
+The Winter workspace controller projects `winterSlice` layers and areas into the existing editor document shape. Editor-only values (active window and layer, active category, free-text threshold label, title, windows, timeline, and discussion) stay out of the slice until #1918. On restore, a stored envelope wins for layers and areas; a legacy local draft migrates into the slice when no envelope is stored. Stored-only fields and MultiPolygon areas are preserved when the editor maps layers and areas back into the slice.

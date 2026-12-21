@@ -31,9 +31,15 @@ export const parseStoredDoc = (raw: string | null): WinterForecastDoc | null => 
   }
 };
 
+/** Result of reading the legacy local Winter draft, with whether a stored draft was found. */
+export interface WinterDocLoadOutcome {
+  doc: WinterForecastDoc;
+  stored: boolean;
+}
+
 /** Loads a local Winter draft for the account, falling back to an empty forecast on a first visit or bad data. */
-export const loadWinterDoc = (userId?: string | null): WinterForecastDoc => {
-  if (typeof window === 'undefined') return createBlankDoc();
+export const loadWinterDocOutcome = (userId?: string | null): WinterDocLoadOutcome => {
+  if (typeof window === 'undefined') return { doc: createBlankDoc(), stored: false };
   const key = getWinterStorageKey(userId);
   let raw: string | null = null;
   try {
@@ -42,14 +48,18 @@ export const loadWinterDoc = (userId?: string | null): WinterForecastDoc => {
     raw = null;
   }
   const stored = parseStoredDoc(raw);
-  if (stored) return stored;
+  if (stored) return { doc: stored, stored: true };
   try {
     raw = window.sessionStorage.getItem(getFallbackKey(key));
   } catch {
     raw = null;
   }
-  return parseStoredDoc(raw) ?? createBlankDoc();
+  const recovered = parseStoredDoc(raw);
+  return recovered ? { doc: recovered, stored: true } : { doc: createBlankDoc(), stored: false };
 };
+
+/** Loads a local Winter draft for the account, falling back to an empty forecast on a first visit or bad data. */
+export const loadWinterDoc = (userId?: string | null): WinterForecastDoc => loadWinterDocOutcome(userId).doc;
 
 /**
  * Writes a Winter draft to the account-scoped local key. If local storage is

@@ -1,8 +1,22 @@
+import { createElement, type ReactNode } from 'react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { act, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, isEmptyDoc } from './winterModel';
 import type { WinterArea } from './winterTypes';
+import winterReducer, {
+  selectWinterAreas,
+  selectWinterCanUndo,
+  selectWinterLayers,
+} from '../../../store/winterSlice';
+import { createInitialWinterForecast } from '../../../types/winter';
+import {
+  getWinterStorageKey as getEnvelopeStorageKey,
+  loadWinterAutosave,
+  saveWinterAutosave,
+} from '../../../utils/winterPersistence';
 
 const square = (): WinterArea['geometry'] => ({
   type: 'Polygon',
@@ -19,8 +33,18 @@ const area = (id: string): WinterArea => ({
 
 const sampleWithTitle = (title: string) => ({ ...createExampleDoc(), title });
 
+const renderWinterHook = (initialProps: { userId?: string | null; enabled?: boolean } = {}) => {
+  const store = configureStore({ reducer: { winter: winterReducer } });
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store }, children);
+  const hook = renderHook(
+    (props: { userId?: string | null; enabled?: boolean }) => useWinterForecast(props.userId, props.enabled ?? true),
+    { initialProps, wrapper },
+  );
+  return { ...hook, store };
+};
+
 const renderSampleHook = () => {
-  const hook = renderHook(() => useWinterForecast());
+  const hook = renderWinterHook();
   act(() => {
     hook.result.current.replaceDoc(createExampleDoc());
   });
@@ -56,7 +80,7 @@ describe('useWinterForecast', () => {
   });
 
   it('opens empty on a first visit and autosaves edits locally', () => {
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderWinterHook();
     expect(isEmptyDoc(result.current.doc)).toBe(true);
     editThenAdvance(result, () => 'Great Lakes storm', 'Great Lakes storm');
     expect(result.current.saveStatus).toBe('saved');
@@ -64,7 +88,7 @@ describe('useWinterForecast', () => {
   });
 
   it('flushes pending edits before unmount and pagehide', () => {
-    const { result, unmount } = renderHook(() => useWinterForecast());
+    const { result, unmount } = renderWinterHook();
     act(() => {
       result.current.updateDoc((previous) => ({ ...previous, title: 'Flush on exit' }));
     });
@@ -73,7 +97,7 @@ describe('useWinterForecast', () => {
   });
 
   it('shows a save error if the pagehide flush fails', () => {
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderWinterHook();
     act(() => {
       result.current.updateDoc((previous) => ({ ...previous, title: 'Exit save fails' }));
     });
@@ -87,7 +111,7 @@ describe('useWinterForecast', () => {
 
   it('reports a failed local save instead of claiming success', () => {
     const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderWinterHook();
     editThenAdvance(result, () => 'Storage full', 'Storage full');
     expect(result.current.saveStatus).toBe('error');
     setItem.mockRestore();
@@ -95,10 +119,7 @@ describe('useWinterForecast', () => {
 
   it('restores the account-scoped draft and resets state when the account changes', () => {
     saveWinterDoc(sampleWithTitle('Account A draft'), 'user-a');
-    const { result, rerender } = renderHook(
-      ({ userId }: { userId: string }) => useWinterForecast(userId),
-      { initialProps: { userId: 'user-a' } },
-    );
+    const { result, rerender } = renderWinterHook({ userId: 'user-a' });
     expect(result.current.doc.title).toBe('Account A draft');
     rerender({ userId: 'user-b' });
     expect(result.current.doc.title).toBe('');
@@ -108,10 +129,7 @@ describe('useWinterForecast', () => {
   it('reports a failed flush when switching accounts instead of claiming the new draft saved', () => {
     saveWinterDoc(sampleWithTitle('Account A draft'), 'user-a');
     const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-    const { result, rerender } = renderHook(
-      ({ userId }: { userId: string }) => useWinterForecast(userId),
-      { initialProps: { userId: 'user-a' } },
-    );
+    const { result, rerender } = renderWinterHook({ userId: 'user-a' });
     act(() => {
       result.current.updateDoc((previous) => ({ ...previous, title: 'Unsaved edit' }));
     });
@@ -121,7 +139,7 @@ describe('useWinterForecast', () => {
     setItem.mockRestore();
   });
 
-  it('restores a category needed by an undone area', () => {
+  it('restores a removed category and its areas through undo', () => {
     const { result } = renderSampleHook();
     act(() => {
       result.current.commitAreas((areas) => areas.filter((item) => item.categoryId !== 'c1'));
@@ -137,11 +155,14 @@ describe('useWinterForecast', () => {
     act(() => {
       result.current.undo();
     });
-    expect(result.current.doc.areas.some((item) => item.categoryId === 'c1')).toBe(true);
     expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.categories.some((category) => category.id === 'c1')).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas.some((item) => item.categoryId === 'c1')).toBe(true);
   });
 
-  it('restores a layer needed by an undone area', () => {
+  it('restores a removed layer and its areas through undo', () => {
     const { result } = renderSampleHook();
     act(() => {
       result.current.commitAreas((areas) => areas.filter((item) => item.layerId !== 'l2'));
@@ -156,10 +177,13 @@ describe('useWinterForecast', () => {
       result.current.undo();
     });
     expect(result.current.doc.layers.some((layer) => layer.id === 'l2')).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
     expect(result.current.doc.areas.some((item) => item.layerId === 'l2')).toBe(true);
   });
 
-  it('restores a deleted layer at its original position when undoing an area', () => {
+  it('restores a deleted layer at its original position when undoing', () => {
     const { result } = renderSampleHook();
     const initialLayerIds = result.current.doc.layers.map((layer) => layer.id);
     act(() => {
@@ -173,11 +197,12 @@ describe('useWinterForecast', () => {
     });
     act(() => {
       result.current.undo();
+      result.current.undo();
     });
     expect(result.current.doc.layers.map((layer) => layer.id)).toEqual(initialLayerIds);
   });
 
-  it('keeps layer edits made between undo and redo', () => {
+  it('clears redo after a layer edit following undo', () => {
     const { result } = renderSampleHook();
     act(() => {
       result.current.commitAreas((areas) => [...areas, area('p-redo')]);
@@ -185,23 +210,25 @@ describe('useWinterForecast', () => {
     act(() => {
       result.current.undo();
     });
+    expect(result.current.canRedo).toBe(true);
     act(() => {
       result.current.updateDoc((previous) => ({
         ...previous,
         layers: previous.layers.map((layer) => (layer.id === 'l1' ? { ...layer, name: 'Renamed layer' } : layer)),
       }));
     });
+    expect(result.current.canRedo).toBe(false);
     act(() => {
       result.current.redo();
     });
-    expect(result.current.doc.areas.some((item) => item.id === 'p-redo')).toBe(true);
+    expect(result.current.doc.areas.some((item) => item.id === 'p-redo')).toBe(false);
     expect(result.current.doc.layers.find((layer) => layer.id === 'l1')?.name).toBe('Renamed layer');
   });
 
   it('restores a saved forecast and resets history when replacing the document', () => {
     const saved = createExampleDoc();
     window.localStorage.setItem(WINTER_STORAGE_KEY, JSON.stringify(saved));
-    const { result } = renderHook(() => useWinterForecast());
+    const { result } = renderWinterHook();
     expect(result.current.doc.title).toBe(saved.title);
     act(() => {
       result.current.commitAreas((areas) => [...areas, area('new-area')]);
@@ -214,7 +241,7 @@ describe('useWinterForecast', () => {
     expect(result.current.canRedo).toBe(false);
   });
 
-  it('undoes, redoes, and coalesces area edits with the same key', () => {
+  it('undoes and redoes area edits and clears redo after a new edit', () => {
     const { result } = renderSampleHook();
     const initialCount = result.current.doc.areas.length;
     act(() => {
@@ -231,13 +258,17 @@ describe('useWinterForecast', () => {
     });
     expect(result.current.doc.areas).toHaveLength(initialCount + 1);
     act(() => {
-      result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c2' } : item)), 'edit-1');
-      result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c3' } : item)), 'edit-1');
+      result.current.commitAreas((areas) => areas.map((item, index) => (index === 0 ? { ...item, categoryId: 'c2' } : item)));
     });
     act(() => {
       result.current.undo();
     });
-    expect(result.current.doc.areas[0].categoryId).not.toBe('c3');
+    expect(result.current.doc.areas[0].categoryId).not.toBe('c2');
+    expect(result.current.canRedo).toBe(true);
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('p-two')]);
+    });
+    expect(result.current.canRedo).toBe(false);
   });
 
   it('clears selection when the selected area is removed', () => {
@@ -251,5 +282,106 @@ describe('useWinterForecast', () => {
       result.current.commitAreas((areas) => areas.filter((item) => item.id !== firstId));
     });
     expect(result.current.selectedAreaId).toBeNull();
+  });
+
+  it('writes layer, category, and area edits to the Winter slice and undoes them there', () => {
+    const { result, store } = renderSampleHook();
+    const originalLayer = result.current.doc.layers[0];
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => (layer.id === originalLayer.id
+          ? { ...layer, name: 'Renamed layer' }
+          : layer)),
+      }));
+    });
+    expect(selectWinterLayers(store.getState()).find((layer) => layer.id === originalLayer.id)?.name).toBe('Renamed layer');
+    expect(selectWinterCanUndo(store.getState())).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterLayers(store.getState()).find((layer) => layer.id === originalLayer.id)?.name).toBe(originalLayer.name);
+    act(() => {
+      result.current.redo();
+    });
+    expect(selectWinterLayers(store.getState()).find((layer) => layer.id === originalLayer.id)?.name).toBe('Renamed layer');
+
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => (layer.id === originalLayer.id
+          ? { ...layer, categories: [...layer.categories, { id: 'c-new', label: 'Sleet', color: '#38bdf8', min: 0, max: 0.2 }] }
+          : layer)),
+      }));
+    });
+    const storedCategories = selectWinterLayers(store.getState()).find((layer) => layer.id === originalLayer.id)?.categories;
+    expect(storedCategories?.find((category) => category.id === 'c-new')).toMatchObject({ label: 'Sleet', minAmount: 0, maxAmount: 0.2 });
+
+    const before = result.current.doc.areas.length;
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('slice-area')]);
+    });
+    expect(selectWinterAreas(store.getState()).some((item) => item.id === 'slice-area')).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterAreas(store.getState()).some((item) => item.id === 'slice-area')).toBe(false);
+    expect(result.current.doc.areas).toHaveLength(before);
+  });
+
+  it('does not add history for a no-op layer update', () => {
+    const { result, store } = renderSampleHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => ({ ...layer })),
+      }));
+    });
+    expect(selectWinterCanUndo(store.getState())).toBe(false);
+  });
+
+  it('loads a legacy local draft into the Redux slice and migrates it to the envelope', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.title).toBe('Legacy draft');
+    expect(selectWinterLayers(store.getState())).toHaveLength(createExampleDoc().layers.length);
+    expect(selectWinterAreas(store.getState())).toHaveLength(createExampleDoc().areas.length);
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).not.toBeNull();
+    expect(loadWinterAutosave().layers).toHaveLength(createExampleDoc().layers.length);
+  });
+
+  it('loads a saved envelope forecast into the editor', () => {
+    const forecast = {
+      ...createInitialWinterForecast(),
+      layers: [{
+        id: 'l1',
+        windowId: null,
+        name: 'Envelope layer',
+        precipitationType: 'snow' as const,
+        displayMode: 'categorical' as const,
+        categories: [{ id: 'c1', label: 'Light', color: '#7dd3fc', minAmount: 0, maxAmount: 2 }],
+        thresholds: [],
+        visible: true,
+      }],
+      areas: [{
+        id: 'a1',
+        layerId: 'l1',
+        windowId: null,
+        categoryId: 'c1',
+        threshold: null,
+        geometry: square(),
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:00:00.000Z',
+      }],
+    };
+    saveWinterAutosave(forecast);
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.layers[0]?.name).toBe('Envelope layer');
+    expect(result.current.doc.areas[0]?.id).toBe('a1');
+    expect(selectWinterLayers(store.getState())).toHaveLength(1);
+    expect(selectWinterAreas(store.getState())).toHaveLength(1);
   });
 });

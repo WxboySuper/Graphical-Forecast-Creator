@@ -8,7 +8,6 @@ export * from './winterModel';
 export * from './winterPersistence';
 export * from './winterExport';
 export * from './useWinterForecast';
-export { useWinterHistory, type WinterAreaHistoryController } from './useWinterHistory';
 // Load WinterMap dynamically from a layout so its OpenLayers chunk stays outside the route's eager closure.
 export { centerBoxPolygon } from './mapBox';
 export type { WinterMapProps } from './WinterMap';
