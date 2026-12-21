@@ -15,8 +15,6 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-- **Launch notice:** The app and marketing site show a dismissible GFC 2.2 banner linking to the What's new page, and it removes itself after its scheduled expiry.
-- **Marketing site address:** Visits to www.gfcweather.com now redirect to gfcweather.com while keeping the path and query.
 - **Security reports:** The contact page now lists how to report a security problem privately by email or through GitHub, and gfcweather.com publishes a security.txt file and security policy.
 
 <!-- Add stable-line changes here. -->
@@ -24,6 +22,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Changed
 
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
+
+#### Fixed
+
+- **Error reporting:** Harmless errors raised when someone clears site data while Firebase is writing to IndexedDB are no longer sent as error reports, even when they include stack details.
 
 ## v2.5.0
 
