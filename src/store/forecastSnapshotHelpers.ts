@@ -8,21 +8,44 @@ import { cloneJsonValue } from './cloneJsonValue';
 
 /** Clones one GeoJSON feature without JSON serialization so history snapshots are cheaper. */
 const cloneFeature = (feature: Feature): Feature => cloneJsonValue(feature);
-const featureCloneCache = new WeakMap<object, Feature>();
+const historyFeatureCloneCache = new WeakMap<object, Feature>();
+
+/** Recursively freezes a freshly cloned JSON-like feature so cached history clones stay immutable. */
+const deepFreezeFeature = <T>(value: T): T => {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item) => deepFreezeFeature(item));
+  } else {
+    Object.values(value as Record<string, unknown>).forEach((item) => deepFreezeFeature(item));
+  }
+  return Object.freeze(value);
+};
 
 /**
  * Immer creates a fresh draft wrapper for each reducer invocation. Use the
- * stable base object as the cache key while snapshots are captured before the
- * enclosing reducer mutates that feature. Plain snapshots keep their own
- * identity, so restore operations remain isolated from one another.
+ * stable base object as the cache key within one snapshot clone so duplicate
+ * references inside the same snapshot stay deduplicated while separate
+ * snapshots remain isolated from one another.
  */
 const getFeatureCacheKey = (feature: Feature): object => {
   if (!isDraft(feature)) return feature;
   return original(feature) ?? feature;
 };
 
-/** Clones a feature once per stable source identity while building history snapshots. */
-const cloneFeatureCached = (feature: Feature): Feature => {
+/**
+ * Returns a stable cache key only when the source feature is immutable (an
+ * Immer draft's frozen base object, or an already-frozen feature). Mutable
+ * plain objects return undefined so they are never aliased across calls.
+ */
+const getImmutableFeatureCacheKey = (feature: Feature): object | undefined => {
+  if (isDraft(feature)) return original(feature);
+  return Object.isFrozen(feature) ? feature : undefined;
+};
+
+/** Clones a feature once per stable source identity within one isolated snapshot. */
+const cloneFeatureCached = (feature: Feature, featureCloneCache: WeakMap<object, Feature>): Feature => {
   const cacheKey = getFeatureCacheKey(feature);
   const cached = featureCloneCache.get(cacheKey);
   if (cached) return cached;
@@ -31,23 +54,64 @@ const cloneFeatureCached = (feature: Feature): Feature => {
   return cloned;
 };
 
-/** Deep-clones one probability map so undo/redo snapshots do not share mutable arrays. */
-export const cloneEntries = (map?: Map<string, Feature[]>): Map<string, Feature[]> | undefined => {
+/**
+ * Clones a feature for read-only undo/redo history snapshots, reusing a
+ * deep-frozen clone across sequential snapshots when the source feature is
+ * immutable and unchanged.
+ */
+const cloneHistoryFeatureCached = (feature: Feature): Feature => {
+  const cacheKey = getImmutableFeatureCacheKey(feature);
+  if (!cacheKey) return cloneFeature(feature);
+  const cached = historyFeatureCloneCache.get(cacheKey);
+  if (cached) return cached;
+  const cloned = deepFreezeFeature(cloneFeature(feature));
+  historyFeatureCloneCache.set(cacheKey, cloned);
+  return cloned;
+};
+
+/** Deep-clones one probability map using the supplied feature cloner. */
+const cloneEntriesWith = (
+  map: Map<string, Feature[]> | undefined,
+  cloneOneFeature: (feature: Feature) => Feature,
+): Map<string, Feature[]> | undefined => {
   if (!map) return undefined;
   return new Map(Array.from(map.entries(), ([probability, features]) => [
     probability,
-    features.map(cloneFeatureCached),
+    features.map(cloneOneFeature),
   ]));
 };
 
-/** Deep-clones all outlook maps for a day so history snapshots remain isolated from live edits. */
-export const cloneOutlookData = (data: OutlookData): OutlookData => ({
-  tornado: cloneEntries(data.tornado),
-  wind: cloneEntries(data.wind),
-  hail: cloneEntries(data.hail),
-  totalSevere: cloneEntries(data.totalSevere),
-  categorical: cloneEntries(data.categorical),
-  'day4-8': cloneEntries(data['day4-8']),
+/** Deep-clones one probability map without sharing mutable features across snapshots. */
+export const cloneEntries = (map?: Map<string, Feature[]>): Map<string, Feature[]> | undefined => {
+  const featureCloneCache = new WeakMap<object, Feature>();
+  return cloneEntriesWith(map, (feature) => cloneFeatureCached(feature, featureCloneCache));
+};
+
+/** Deep-clones all outlook maps for a day so snapshots, versions, and restores remain isolated. */
+export const cloneOutlookData = (data: OutlookData): OutlookData => {
+  const featureCloneCache = new WeakMap<object, Feature>();
+  const cloneOneFeature = (feature: Feature) => cloneFeatureCached(feature, featureCloneCache);
+  return {
+    tornado: cloneEntriesWith(data.tornado, cloneOneFeature),
+    wind: cloneEntriesWith(data.wind, cloneOneFeature),
+    hail: cloneEntriesWith(data.hail, cloneOneFeature),
+    totalSevere: cloneEntriesWith(data.totalSevere, cloneOneFeature),
+    categorical: cloneEntriesWith(data.categorical, cloneOneFeature),
+    'day4-8': cloneEntriesWith(data['day4-8'], cloneOneFeature),
+  };
+};
+
+/**
+ * Deep-clones all outlook maps for read-only undo/redo history snapshots,
+ * reusing deep-frozen clones for immutable unchanged features across edits.
+ */
+export const cloneHistoryOutlookData = (data: OutlookData): OutlookData => ({
+  tornado: cloneEntriesWith(data.tornado, cloneHistoryFeatureCached),
+  wind: cloneEntriesWith(data.wind, cloneHistoryFeatureCached),
+  hail: cloneEntriesWith(data.hail, cloneHistoryFeatureCached),
+  totalSevere: cloneEntriesWith(data.totalSevere, cloneHistoryFeatureCached),
+  categorical: cloneEntriesWith(data.categorical, cloneHistoryFeatureCached),
+  'day4-8': cloneEntriesWith(data['day4-8'], cloneHistoryFeatureCached),
 });
 
 /** Deep-clones custom layer metadata for an isolated history snapshot. */

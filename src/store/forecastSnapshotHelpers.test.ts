@@ -7,6 +7,7 @@ import { asCustomLayerId } from '../lib/customProducts';
 import {
   cloneCustomLayers,
   cloneEntries,
+  cloneHistoryOutlookData,
   cloneIntegratedCustomLayers,
   cloneOutlookData,
 } from './forecastSnapshotHelpers';
@@ -63,12 +64,15 @@ describe('cloneEntries', () => {
     expect(cloned?.get('2%')?.[0].properties).toMatchObject({ probability: '2%' });
   });
 
-  test('reuses the cached clone for a repeated source identity', () => {
+  test('clones a source identity again for a separate snapshot', () => {
     const feature = createFeature('tornado-cache', 1);
     const first = cloneEntries(new Map([['2%', [feature]]]))!.get('2%')![0];
     const second = cloneEntries(new Map([['2%', [feature]]]))!.get('2%')![0];
 
-    expect(second).toBe(first);
+    expect(second).not.toBe(first);
+    expect(second).toEqual(first);
+    first.properties = { probability: '5%' };
+    expect(second.properties).toMatchObject({ probability: '2%' });
   });
 
   test('keeps distinct source objects isolated from each other', () => {
@@ -98,7 +102,7 @@ describe('cloneEntries', () => {
     expect(clones).toHaveLength(2);
     expect(clones[0]).toEqual(baseFeature);
     expect(clones[0]).not.toBe(baseFeature);
-    expect(clones[1]).toBe(clones[0]);
+    expect(clones[1]).not.toBe(clones[0]);
   });
 });
 
@@ -147,6 +151,54 @@ describe('cloneOutlookData', () => {
 
     feature.properties = { ...feature.properties, probability: '10%' };
     expect(cloned.tornado?.get('2%')?.[0].properties).toMatchObject({ probability: '2%' });
+  });
+
+  test('keeps separate cloneOutlookData calls isolated from each other', () => {
+    const feature = createFeature('tornado-version-isolation', 1);
+    const data: OutlookData = { tornado: new Map([['2%', [feature]]]) };
+
+    const first = cloneOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+    const second = cloneOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    first.properties = { ...first.properties, probability: '15%' };
+    expect(second.properties).toMatchObject({ probability: '2%' });
+  });
+});
+
+describe('cloneHistoryOutlookData', () => {
+  test('reuses a deep-frozen clone across sequential calls for the same Immer draft base', () => {
+    const baseFeature = createFeature('history-draft-cache', 4);
+    const holder = { data: { tornado: new Map([['2%', [baseFeature]]]) } as OutlookData };
+    const clones: Feature[] = [];
+
+    produce(holder, (draft) => {
+      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+    });
+    produce(holder, (draft) => {
+      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+    });
+
+    expect(clones).toHaveLength(2);
+    expect(clones[0]).toEqual(baseFeature);
+    expect(clones[0]).not.toBe(baseFeature);
+    expect(clones[1]).toBe(clones[0]);
+    expect(Object.isFrozen(clones[0])).toBe(true);
+    expect(Object.isFrozen(clones[0].properties)).toBe(true);
+  });
+
+  test('does not cache mutable plain features across calls', () => {
+    const feature = createFeature('history-mutable', 5);
+    const data: OutlookData = { tornado: new Map([['2%', [feature]]]) };
+
+    const first = cloneHistoryOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+    feature.properties = { ...feature.properties, probability: '10%' };
+    const second = cloneHistoryOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+
+    expect(second).not.toBe(first);
+    expect(first.properties).toMatchObject({ probability: '2%' });
+    expect(second.properties).toMatchObject({ probability: '10%' });
   });
 });
 
