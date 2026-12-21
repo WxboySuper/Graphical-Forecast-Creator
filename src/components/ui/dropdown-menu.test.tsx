@@ -5,13 +5,16 @@
 import { render, screen } from '@testing-library/react';
 import {
   createElement as mockCreateElement,
+  createRef,
   forwardRef as mockForwardRef,
   type HTMLAttributes,
+  type JSX,
   type ReactNode,
   type Ref,
 } from 'react';
 import {
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioItem,
@@ -24,9 +27,10 @@ import {
 jest.mock('@radix-ui/react-dropdown-menu', () => {
   const forward =
     (tag: keyof JSX.IntrinsicElements) =>
-    mockForwardRef(({ children, ...props }: HTMLAttributes<HTMLElement>, ref: Ref<HTMLElement>) =>
-      mockCreateElement(tag, { ...props, ref }, children)
-    );
+    mockForwardRef(({ children, ...props }: HTMLAttributes<HTMLElement> & { sideOffset?: number }, ref: Ref<HTMLElement>) => {
+      delete props.sideOffset;
+      return mockCreateElement(tag, { ...props, ref }, children);
+    });
 
   const passthrough = ({ children }: { children: ReactNode }) => <div>{children}</div>;
 
@@ -79,5 +83,38 @@ describe('dropdown menu wrappers', () => {
     expect(screen.getByText('Radio item')).toBeInTheDocument();
     expect(screen.getByText('More')).toHaveClass('pl-8');
     expect(screen.getByText('Nested')).toBeInTheDocument();
+  });
+
+  test('forwards refs through every converted wrapper', () => {
+    const subTriggerRef = createRef<HTMLDivElement>();
+    const subContentRef = createRef<HTMLDivElement>();
+    const contentRef = createRef<HTMLDivElement>();
+    const itemRef = createRef<HTMLDivElement>();
+    const checkboxRef = createRef<HTMLDivElement>();
+    const radioRef = createRef<HTMLDivElement>();
+    const labelRef = createRef<HTMLDivElement>();
+    const separatorRef = createRef<HTMLDivElement>();
+
+    render(
+      <>
+        <DropdownMenuSubTrigger ref={subTriggerRef}>Submenu</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent ref={subContentRef}>Nested</DropdownMenuSubContent>
+        <DropdownMenuContent ref={contentRef}>Menu</DropdownMenuContent>
+        <DropdownMenuItem ref={itemRef}>Open</DropdownMenuItem>
+        <DropdownMenuCheckboxItem ref={checkboxRef} checked>Checked</DropdownMenuCheckboxItem>
+        <DropdownMenuRadioItem ref={radioRef} value="one">Radio</DropdownMenuRadioItem>
+        <DropdownMenuLabel ref={labelRef}>Label</DropdownMenuLabel>
+        <DropdownMenuSeparator ref={separatorRef} data-testid="separator" />
+      </>
+    );
+
+    expect(subTriggerRef.current).toBe(screen.getByRole('button', { name: 'Submenu' }));
+    expect(subContentRef.current).toBe(screen.getByText('Nested'));
+    expect(contentRef.current).toBe(screen.getByText('Menu'));
+    expect(itemRef.current).toBe(screen.getByText('Open'));
+    expect(checkboxRef.current).toBe(screen.getByText('Checked'));
+    expect(radioRef.current).toBe(screen.getByText('Radio'));
+    expect(labelRef.current).toBe(screen.getByText('Label'));
+    expect(separatorRef.current).toBe(screen.getByTestId('separator'));
   });
 });
