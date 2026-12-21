@@ -430,10 +430,11 @@ const handleStandardShortcuts = ({ event, key, context }: ShortcutEventInput) =>
   ];
 
   const input = { key, context };
-  const wasHandled = shortCircuitHandlers.some((handler) => handler(input));
-  if (!wasHandled && !event.defaultPrevented && !isMapViewportTarget(event.target)) {
-    handleArrowProbabilityShortcut(input);
-  }
+  if (shortCircuitHandlers.some((handler) => handler(input))) return;
+  if (event.defaultPrevented) return;
+  if (isMapViewportTarget(event.target)) return;
+
+  handleArrowProbabilityShortcut(input);
 };
 
 /** Central keydown router: runs command shortcuts first, then standard shortcuts, skipping typing targets. */
