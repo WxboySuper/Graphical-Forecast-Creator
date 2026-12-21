@@ -10,15 +10,21 @@ import { cloneJsonValue } from './cloneJsonValue';
 const cloneFeature = (feature: Feature): Feature => cloneJsonValue(feature);
 const historyFeatureCloneCache = new WeakMap<object, Feature>();
 
+/** True for objects and arrays that still need freezing. */
+const isUnfrozenObject = (value: unknown): value is object => {
+  if (!value) return false;
+  return typeof value === 'object' && !Object.isFrozen(value);
+};
+
 /** Recursively freezes a freshly cloned JSON-like feature so cached history clones stay immutable. */
 const deepFreezeFeature = <T>(value: T): T => {
-  if (!value || typeof value !== 'object' || Object.isFrozen(value)) {
+  if (!isUnfrozenObject(value)) {
     return value;
   }
   if (Array.isArray(value)) {
     value.forEach((item) => deepFreezeFeature(item));
   } else {
-    Object.values(value as Record<string, unknown>).forEach((item) => deepFreezeFeature(item));
+    Object.values(value).forEach((item) => deepFreezeFeature(item));
   }
   return Object.freeze(value);
 };
