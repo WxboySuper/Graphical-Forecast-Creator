@@ -1,0 +1,57 @@
+CHANGELOG.md
+  s_7f248774e04a10::t_74a83520934b5c 20
+src/components/Map/AccessibleMapViewport.css
+  s_7f248774e04a10::t_a3dcd626b4c082 1-35
+src/components/Map/AccessibleMapViewport.test.tsx
+  s_7f248774e04a10::t_ff3eeb5dcff4fc 1-72
+src/components/Map/AccessibleMapViewport.tsx
+  s_7f248774e04a10::t_90d843d9913fec 1-84
+src/components/Map/OpenLayersForecastMap.tsx
+  s_7f248774e04a10::t_0e0d00c9db8c9c 50-51,359-385,1033-1037
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_7f248774e04a10::t_a687cd08c6898f 48-49,368-395,397-398,736-740
+src/components/Map/accessibleMapConfig.test.ts
+  s_7f248774e04a10::t_9b5b26547f5244 1-76
+src/components/Map/accessibleMapConfig.ts
+  s_7f248774e04a10::t_77ef6d141fa17d 1-55
+src/components/Mesoscale/Mesoscale.css
+  s_7f248774e04a10::t_d3e029a002d2fa 65-98
+src/components/Mesoscale/MesoscaleMap.test.tsx
+  s_7f248774e04a10::t_c1498e3b57efd7 1-48
+src/components/Mesoscale/MesoscaleMap.tsx
+  s_7f248774e04a10::t_e81f94eb26429d 12-13,60-67,107
+src/components/Winter/core/Winter.css
+  s_7f248774e04a10::t_e1fef640cd404b 124-157
+src/components/Winter/core/WinterMap.test.tsx
+  s_7f248774e04a10::t_5ac8855bcc4125 1-61
+src/components/Winter/core/WinterMap.tsx
+  s_7f248774e04a10::t_76ddd669645476 7,13-14,68-75,132
+src/monitor/components/MonitorMap.test.tsx
+  s_7f248774e04a10::t_f38bfb9ec38c12 4,14-42
+src/monitor/components/MonitorMap.tsx
+  s_7f248774e04a10::t_41ef6d693075f8 17,78-79
+src/monitor/components/useMonitorMapBootstrap.test.ts
+  s_7f248774e04a10::t_d2c3dd09967815 1-60
+src/monitor/components/useMonitorMapBootstrap.ts
+  s_7f248774e04a10::t_219291af14cc5f 20,105-124,126
+src/pages/ForecastPage.test.tsx
+  s_7f248774e04a10::t_cf177cfd4e620b 990-997
+src/pages/ForecastPage.tsx
+  s_7f248774e04a10::t_db8d62dc2918de 419-422,424,433-437,454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf0b9d3e98b7be5ece1ca01ec0144c166cb784fe",
+  "prompts": {},
+  "sessions": {
+    "s_7f248774e04a10": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6545dadeffevilvXCMLjmB1M9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
