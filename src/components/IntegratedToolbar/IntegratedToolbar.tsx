@@ -18,6 +18,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { ToggleButton } from '../ui/toggle-button';
 import { Tabs, TabsContent } from '../ui/tabs';
 import {
   Tooltip,
@@ -96,12 +97,15 @@ const TabbedToolbarTypeButton: React.FC<{
   const hasLowProb = controller.lowProbabilityOutlooks.includes(type);
 
   return (
-    <button
-      type="button"
-      title={outlookLabels[type]}
+    <ToggleButton
+      variant="unstyled"
+      size="none"
+      pressed={isActive}
+      title={hasLowProb ? `${outlookLabels[type]} (Low probability)` : outlookLabels[type]}
+      aria-label={hasLowProb ? `${outlookLabels[type]}, low probability` : undefined}
       onClick={controller.outlookTypeHandlers[type]}
       className={cn(
-        'tabbed-integrated-toolbar__type-button relative flex h-10 min-w-[72px] items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all',
+        'tabbed-integrated-toolbar__type-button relative flex h-10 min-w-[72px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all',
         isActive
           ? 'is-active border-primary bg-primary text-primary-foreground shadow-md shadow-primary/20'
           : 'border-border/80 bg-background text-foreground hover:border-primary/30 hover:bg-accent/60',
@@ -109,7 +113,7 @@ const TabbedToolbarTypeButton: React.FC<{
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className={cn('shrink-0', isActive ? 'text-primary-foreground' : 'text-primary')}>
+        <span className={cn('shrink-0', isActive ? 'text-primary-foreground' : 'text-primary')} aria-hidden="true">
           {outlookIcons[type]}
         </span>
         <span className="truncate text-xs font-semibold">
@@ -117,9 +121,19 @@ const TabbedToolbarTypeButton: React.FC<{
         </span>
       </span>
       {hasLowProb ? (
-        <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-background" />
+        <span
+          aria-hidden="true"
+          className={cn(
+            'shrink-0 rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide',
+            isActive
+              ? 'bg-primary-foreground/20 text-primary-foreground'
+              : 'bg-success/15 text-success ring-1 ring-inset ring-success/40'
+          )}
+        >
+          Low
+        </span>
       ) : null}
-    </button>
+    </ToggleButton>
   );
 };
 
@@ -138,8 +152,10 @@ const TabbedToolbarProbabilityButton: React.FC<{
       : `${probability} probability`;
 
   return (
-    <button
-      type="button"
+    <ToggleButton
+      variant="unstyled"
+      size="none"
+      pressed={isActive}
       onClick={controller.probabilityHandlers[probability]}
       title={tooltipLabel}
       className={cn(
@@ -153,7 +169,7 @@ const TabbedToolbarProbabilityButton: React.FC<{
       }}
     >
       <span>{probability}</span>
-    </button>
+    </ToggleButton>
   );
 };
 
@@ -388,9 +404,11 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
             const ghostColor = getGhostLayerColor(type);
 
             return (
-              <button
+              <ToggleButton
                 key={type}
-                type="button"
+                variant="unstyled"
+                size="none"
+                pressed={isVisible}
                 onClick={controller.ghostOutlookHandlers[type]}
                 className={cn(
                   'tabbed-integrated-toolbar__ghost-layer-button relative flex h-10 min-w-[128px] items-center justify-start gap-2.5 rounded-xl border px-3 text-left transition-all',
@@ -419,7 +437,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
                     </span>
                   )}
                 </div>
-              </button>
+              </ToggleButton>
             );
           })}
         </div>
@@ -435,9 +453,11 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
         {FORECAST_BASE_MAP_OPTIONS.map((option) => {
           const isActive = controller.baseMapStyle === option.value;
           return (
-            <button
+            <ToggleButton
               key={option.value}
-              type="button"
+              variant="unstyled"
+              size="none"
+              pressed={isActive}
               title={option.label}
               aria-label={option.label}
               onClick={() => controller.onBaseMapStyleSelect(option.value)}
@@ -449,7 +469,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
               )}
             >
               {option.shortLabel}
-            </button>
+            </ToggleButton>
           );
         })}
       </div>

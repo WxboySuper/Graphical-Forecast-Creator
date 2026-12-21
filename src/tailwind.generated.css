@@ -537,9 +537,6 @@
   .h-2 {
     height: calc(var(--spacing) * 2);
   }
-  .h-2\.5 {
-    height: calc(var(--spacing) * 2.5);
-  }
   .h-3 {
     height: calc(var(--spacing) * 3);
   }
@@ -620,9 +617,6 @@
   }
   .w-2 {
     width: calc(var(--spacing) * 2);
-  }
-  .w-2\.5 {
-    width: calc(var(--spacing) * 2.5);
   }
   .w-3 {
     width: calc(var(--spacing) * 3);
@@ -1254,6 +1248,9 @@
   .bg-primary {
     background-color: var(--button-bg);
   }
+  .bg-primary-foreground\/20 {
+    background-color: color-mix(in oklab, #ffffff 20%, transparent);
+  }
   .bg-primary\/8 {
     background-color: var(--button-bg);
     @supports (color: color-mix(in lab, red, red)) {
@@ -1289,6 +1286,9 @@
   }
   .bg-success {
     background-color: #27ae60;
+  }
+  .bg-success\/15 {
+    background-color: color-mix(in oklab, #27ae60 15%, transparent);
   }
   .bg-teal-500\/15 {
     background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 15%, transparent);
@@ -1794,8 +1794,8 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
-  .ring-2 {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+  .ring-1 {
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .shadow-primary\/20 {
@@ -1804,8 +1804,8 @@
       --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--button-bg) 20%, transparent) var(--tw-shadow-alpha), transparent);
     }
   }
-  .ring-background {
-    --tw-ring-color: var(--bg-primary);
+  .ring-success\/40 {
+    --tw-ring-color: color-mix(in oklab, #27ae60 40%, transparent);
   }
   .ring-offset-background {
     --tw-ring-offset-color: var(--bg-primary);
@@ -1872,6 +1872,9 @@
   }
   .\[tstm\:spc\] {
     tstm: spc;
+  }
+  .ring-inset {
+    --tw-ring-inset: inset;
   }
   .file\:border-0::file-selector-button {
     border-style: var(--tw-border-style);
@@ -2091,6 +2094,21 @@
   .data-\[state\=active\]\:shadow-sm[data-state="active"] {
     --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .data-\[state\=on\]\:border-primary[data-state="on"] {
+    border-color: var(--button-bg);
+  }
+  .data-\[state\=on\]\:bg-accent[data-state="on"] {
+    background-color: var(--bg-tertiary);
+  }
+  .data-\[state\=on\]\:bg-primary[data-state="on"] {
+    background-color: var(--button-bg);
+  }
+  .data-\[state\=on\]\:text-accent-foreground[data-state="on"] {
+    color: var(--text-primary);
+  }
+  .data-\[state\=on\]\:text-primary-foreground[data-state="on"] {
+    color: #ffffff;
   }
   .data-\[state\=open\]\:animate-fade-in[data-state="open"] {
     animation: fadeIn 150ms ease-out;

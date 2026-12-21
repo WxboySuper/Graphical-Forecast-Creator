@@ -82,7 +82,12 @@ export const SceneJumpList: React.FC<SceneJumpListProps> = ({ scenes, currentSce
   <ol className="yif-review__scenes">
     {scenes.map((scene, index) => (
       <li key={scene}>
-        <button type="button" className={scene === currentScene ? 'is-active' : ''} onClick={() => onJump(scene)}>
+        <button
+          type="button"
+          className={scene === currentScene ? 'is-active' : ''}
+          aria-current={scene === currentScene ? 'step' : undefined}
+          onClick={() => onJump(scene)}
+        >
           <span>{String(index + 1).padStart(2, '0')}</span>
           {SCENE_LABELS[scene]}
         </button>

@@ -61,4 +61,39 @@ describe('ReviewPanel', () => {
     expect(screen.queryByRole('dialog', { name: 'Review controls' })).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
   });
+
+  test('marks only the active SceneJumpList button with aria-current="step" and omits aria-pressed', () => {
+    const onJump = jest.fn();
+    render(
+      <ReviewPanel
+        voice="playful"
+        onChangeVoice={jest.fn()}
+        dataSet="dense"
+        onChangeDataSet={jest.fn()}
+        reducedMotion={false}
+        motionForced={false}
+        onChangeMotionForced={jest.fn()}
+        scenes={scenes}
+        currentScene={scenes[1]}
+        derived={derived}
+        onJump={onJump}
+        onClose={jest.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Review controls' });
+    const sceneButtons = within(dialog)
+      .getAllByRole('button')
+      .filter((button) => /^\d{2}/.test(button.textContent ?? ''));
+
+    expect(sceneButtons.length).toBe(scenes.length);
+    sceneButtons.forEach((button, index) => {
+      expect(button).not.toHaveAttribute('aria-pressed');
+      if (index === 1) {
+        expect(button).toHaveAttribute('aria-current', 'step');
+      } else {
+        expect(button).not.toHaveAttribute('aria-current');
+      }
+    });
+  });
 });

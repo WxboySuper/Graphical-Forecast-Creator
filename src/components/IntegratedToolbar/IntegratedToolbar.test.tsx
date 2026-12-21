@@ -12,7 +12,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { TabbedIntegratedToolbar } from './IntegratedToolbar';
 import { groupTabbedToolbarActions, type TabbedToolbarActionItem } from './TabbedToolbarActions';
 import { useForecastWorkspaceController } from '../ForecastWorkspace/useForecastWorkspaceController';
-import forecastReducer, { addFeature } from '../../store/forecastSlice';
+import forecastReducer, { addFeature, setLowProbability } from '../../store/forecastSlice';
 import overlaysReducer from '../../store/overlaysSlice';
 import type { ForecastMapHandle } from '../Map/ForecastMap';
 
@@ -296,5 +296,78 @@ describe('custom Draw mode exposure', () => {
     await waitFor(() => expect(screen.getByLabelText('Layer title')).toHaveValue('Winter impacts'));
 
     expect(screen.queryByTitle('Wind')).not.toBeInTheDocument();
+  });
+});
+
+describe('TabbedIntegratedToolbar toggle accessibility and low-probability cues', () => {
+  test('exposes aria-pressed and data-state on outlook type and probability buttons', () => {
+    renderToolbar();
+
+    const torButton = screen.getByRole('button', { name: 'Tor' });
+    const windButton = screen.getByRole('button', { name: 'Wind' });
+    expect(torButton).toHaveAttribute('aria-pressed', 'true');
+    expect(torButton).toHaveAttribute('data-state', 'on');
+    expect(windButton).toHaveAttribute('aria-pressed', 'false');
+    expect(windButton).toHaveAttribute('data-state', 'off');
+
+    const twoPercentButton = screen.getByRole('button', { name: '2%' });
+    const fivePercentButton = screen.getByRole('button', { name: '5%' });
+    expect(twoPercentButton).toHaveAttribute('aria-pressed', 'true');
+    expect(twoPercentButton).toHaveAttribute('data-state', 'on');
+    expect(fivePercentButton).toHaveAttribute('aria-pressed', 'false');
+    expect(fivePercentButton).toHaveAttribute('data-state', 'off');
+  });
+
+  test('renders a visible non-color Low badge and accessible name suffix when hasLowProb is true', () => {
+    const store = createStore();
+    store.dispatch(setLowProbability({ outlookType: 'wind', isLow: true }));
+
+    renderToolbar(store);
+
+    const lowProbWindButton = screen.getByRole('button', { name: 'Wind, low probability' });
+    expect(lowProbWindButton).toHaveAttribute('aria-pressed', 'false');
+    expect(lowProbWindButton).toHaveTextContent('Low');
+    expect(screen.getByRole('button', { name: 'Tor' })).not.toHaveTextContent('Low');
+  });
+
+  test('exposes and updates aria-pressed on ghost layer toggles and base map buttons', async () => {
+    const user = userEvent.setup();
+    const store = createStore();
+    store.dispatch(addFeature({
+      feature: {
+        ...createFeature(),
+        id: 'wind-feature-1',
+        properties: {
+          outlookType: 'wind',
+          probability: '5%',
+          isSignificant: false,
+        },
+      },
+    }));
+
+    renderToolbar(store);
+
+    await user.click(screen.getByRole('tab', { name: /Layers/i }));
+
+    const ghostWindButton = screen.getByRole('button', { name: /Wind/i });
+    expect(ghostWindButton).toHaveAttribute('aria-pressed', 'false');
+    await user.click(ghostWindButton);
+    expect(screen.getByRole('button', { name: /Wind/i })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: /Wind/i }));
+    expect(screen.getByRole('button', { name: /Wind/i })).toHaveAttribute('aria-pressed', 'false');
+
+    const mapButtons = screen
+      .getAllByRole('button')
+      .filter((button) => button.classList.contains('tabbed-integrated-toolbar__map-button'));
+    expect(mapButtons.length).toBeGreaterThan(1);
+
+    const initialActive = mapButtons.find((button) => button.getAttribute('aria-pressed') === 'true');
+    const initialInactive = mapButtons.find((button) => button.getAttribute('aria-pressed') === 'false');
+    expect(initialActive).toBeDefined();
+    expect(initialInactive).toBeDefined();
+
+    await user.click(initialInactive!);
+    expect(initialInactive).toHaveAttribute('aria-pressed', 'true');
+    expect(initialActive).toHaveAttribute('aria-pressed', 'false');
   });
 });
