@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_d8f432cc2cb344::t_141a3fb8532c03 20
+src/components/DiscussionEditor/GuidedDiscussionEditor.test.tsx
+  s_d8f432cc2cb344::t_f86dc23fe3c4a5 36-114
+src/components/DiscussionEditor/GuidedDiscussionEditor.tsx
+  s_d8f432cc2cb344::t_5ebed85f0735c1 5,16-17,85-108,110-111
+src/components/Map/OpenLayersForecastMap.tsx
+  s_d8f432cc2cb344::t_55f32d1294026f 19-21,23-24,26-27,80,83-94,98-121,315-337,384-389,464-481,490-493,551,609-616,756-769,805-809,836-838,843-847,876,923-925,927-931
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "038219e7a36989ccf54bfac46baeed22dd70f364",
+  "prompts": {},
+  "sessions": {
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
