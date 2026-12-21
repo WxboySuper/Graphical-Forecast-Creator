@@ -1,0 +1,56 @@
+src/components/ui/badge.test.tsx
+  s_7f248774e04a10::t_18f77eefcdefac 1-23
+src/components/Map/OpenLayersForecastMap.tsx
+  s_7f248774e04a10::t_8941c14d5cccb9 397
+src/components/ui/card.test.tsx
+  s_7f248774e04a10::t_c18489652bbad9 1-43
+src/components/ui/tabs.test.tsx
+  s_7f248774e04a10::t_d938893f3043f1 10,45-46
+  s_7f248774e04a10::t_a9067c8b9da25e 1-9,11-44,47-57
+src/components/ui/separator.test.tsx
+  s_7f248774e04a10::t_be6609618bba69 5,28-33
+  s_7f248774e04a10::t_b585c03a8262d2 34
+src/components/ui/dialog.test.tsx
+  s_7f248774e04a10::t_c213f3a6cd9bc9 10
+  s_7f248774e04a10::t_d8da607b17b88c 1-9,11-71
+src/components/Map/OpenLayersForecastMap.ref.test.tsx
+  s_7f248774e04a10::t_d55b84aeeeace8 1-9,11-19,28-39,41-50,55-56
+  s_7f248774e04a10::t_39149259435d96 51-54
+  s_7f248774e04a10::t_f82ef3806ffa19 10,40
+  s_7f248774e04a10::t_a747166e2b926e 20-27
+src/components/ui/dropdown-menu.test.tsx
+  s_7f248774e04a10::t_038498b9c2da69 89
+  s_7f248774e04a10::t_ef462192f68667 11
+  s_7f248774e04a10::t_79d24924fb389a 30-33
+  s_7f248774e04a10::t_6c9af333b6944b 8,17,87-88,90-118
+  s_7f248774e04a10::t_ff8b7a93db5f6f 119
+src/components/ui/input.test.tsx
+  s_7f248774e04a10::t_56a5a3eafa0c0a 1-21
+src/components/Map/OpenLayersVerificationMap.ref.test.tsx
+  s_7f248774e04a10::t_2a8fa8be9376a2 1-19,28-39,41-50,56-57
+  s_7f248774e04a10::t_ef56c7e1e868a6 40
+  s_7f248774e04a10::t_f60651192f166f 51-55
+  s_7f248774e04a10::t_c1f1a019a4a1fd 20-27
+src/components/ui/tooltip.test.tsx
+  s_7f248774e04a10::t_3db0cb22d5a074 20-23
+  s_7f248774e04a10::t_fad644f9ca15ff 1-9,11-19,24-51
+  s_7f248774e04a10::t_90907ae83d8626 10
+src/components/ui/button.test.tsx
+  s_7f248774e04a10::t_d08eeded1b9a5d 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ea144b5820cd7c563b233bf08d8999a84b38e2a",
+  "prompts": {},
+  "sessions": {
+    "s_7f248774e04a10": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6545dadeffevilvXCMLjmB1M9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
