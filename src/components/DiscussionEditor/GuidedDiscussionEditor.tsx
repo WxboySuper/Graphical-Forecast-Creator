@@ -2,7 +2,7 @@
  * Renders the structured guided discussion editor used alongside a forecast.
  * This component owns field layout and change callbacks; discussion persistence and domain validation belong to its callers and shared types.
  */
-import React from 'react';
+import React, { useId } from 'react';
 import { GuidedDiscussionData } from '../../types/outlooks';
 import './GuidedDiscussionEditor.css';
 
@@ -13,6 +13,8 @@ interface GuidedDiscussionEditorProps {
 
 // The GuidedDiscussionEditor component provides a structured interface for forecasters to input their discussion content. It breaks down the discussion into specific sections with guiding questions, helping forecasters to organize their thoughts and ensure they cover all relevant aspects of the forecast. Each section has a header, a question prompt, and a textarea for input. The onChange handler is called whenever any of the textareas are updated, allowing the parent component to maintain the overall state of the discussion content.
 const GuidedDiscussionEditor: React.FC<GuidedDiscussionEditorProps> = ({ content, onChange }) => {
+  const idPrefix = useId();
+
   // Function to update a specific field in the discussion content
   const updateField = (field: keyof GuidedDiscussionData, value: string) => {
     onChange({ ...content, [field]: value });
@@ -80,24 +82,33 @@ const GuidedDiscussionEditor: React.FC<GuidedDiscussionEditorProps> = ({ content
         <p>Answer each question below. When you save, your responses will be formatted into a professional forecast discussion with section headers.</p>
       </div>
       
-      {guidedQuestions.map((item, index) => (
-        <div key={item.field} className="guided-question-section">
-          <div className="question-header">
-            <span className="question-number">{index + 1}</span>
-            <h4>{item.header}</h4>
+      {guidedQuestions.map((item, index) => {
+        const textareaId = `${idPrefix}-${item.field}`;
+        const promptId = `${idPrefix}-${item.field}-prompt`;
+
+        return (
+          <div key={item.field} className="guided-question-section">
+            <div className="question-header">
+              <span className="question-number">{index + 1}</span>
+              <h4>
+                <label htmlFor={textareaId}>{item.header}</label>
+              </h4>
+            </div>
+            <p id={promptId} className="question-text">{item.question}</p>
+            <textarea
+              id={textareaId}
+              className="guided-textarea"
+              value={content[item.field]}
+              data-field={item.field}
+              aria-describedby={promptId}
+              onChange={handleFieldChange}
+              placeholder={item.placeholder}
+              rows={item.rows}
+              spellCheck={true}
+            />
           </div>
-          <p className="question-text">{item.question}</p>
-          <textarea
-            className="guided-textarea"
-            value={content[item.field]}
-            data-field={item.field}
-            onChange={handleFieldChange}
-            placeholder={item.placeholder}
-            rows={item.rows}
-            spellCheck={true}
-          />
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };
