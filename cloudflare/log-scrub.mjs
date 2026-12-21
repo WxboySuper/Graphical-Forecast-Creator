@@ -1,7 +1,7 @@
 const REDACTED = '[redacted]';
 const UNPRINTABLE = '[unprintable error]';
-const UNSAFE_CODE_PREFIXES = Object.freeze(['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_']);
-const SECRET_CODE_PREFIXES = Object.freeze(['sk_', 'pk_', 'rk_', 'whsec_']);
+export const UNSAFE_CODE_PREFIXES = Object.freeze(['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_']);
+export const SECRET_CODE_PREFIXES = Object.freeze(['sk_', 'pk_', 'rk_', 'whsec_']);
 const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 
@@ -43,15 +43,19 @@ function formatSubError(item, maxLength) {
 }
 
 /**
- * Formats an arbitrary thrown value for scrubbed logging, keeping stack traces and bounded AggregateError details.
+ * Formats an arbitrary thrown value for scrubbed logging with bounded AggregateError details.
+ * Output is whitespace-normalized by `scrubLogText`; put concise fields before long stacks so truncation keeps them.
  */
 export function formatErrorForLog(error, maxLength = 2048) {
   if (error instanceof Error) {
     if (error instanceof AggregateError && Array.isArray(error.errors)) {
       const details = error.errors.slice(0, 4).map((item) => formatSubError(item, 160)).join('; ');
-      return scrubLogText(`${error.stack || error.message}: ${details}`, maxLength);
+      const summary = details ? `${error.message}: ${details}` : error.message;
+      const stack = error.stack ? ` | ${error.stack}` : '';
+      return scrubLogText(`${summary}${stack}`, maxLength);
     }
-    return scrubLogText(error.stack || error.message, maxLength);
+    const stack = error.stack ? ` | ${error.stack}` : '';
+    return scrubLogText(`${error.message}${stack}`, maxLength);
   }
   if (error && typeof error === 'object') {
     try {

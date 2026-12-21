@@ -1,7 +1,7 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
-import { formatErrorForLog, scrubLogText } from './log-scrub.mjs';
+import { scrubLogText, SECRET_CODE_PREFIXES, UNSAFE_CODE_PREFIXES } from './log-scrub.mjs';
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
@@ -76,10 +76,30 @@ function sentryForwardError(error) {
 const SENTRY_CLIENT_NAME = 'gfc-beta-worker';
 const SENTRY_CLIENT_VERSION = '1.0.0';
 const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
-const UNSAFE_CODE_PREFIXES = Object.freeze(['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_']);
-const SECRET_CODE_PREFIXES = Object.freeze(['sk_', 'pk_', 'rk_', 'whsec_']);
 /** Scrubs secrets and identifiers from text before it is logged or reported. */
 export const scrubBetaWorkerText = scrubLogText;
+
+const MAX_AGGREGATE_ERROR_PARTS = 5;
+
+/** @param {unknown} item */
+function formatSentryAggregateItem(item) {
+  try {
+    if (item instanceof Error) return item.message;
+    if (item && typeof item === 'object') return '[object]';
+    return String(item);
+  } catch {
+    return '[unstringifiable]';
+  }
+}
+
+/** Keeps Sentry exception text to scrubbed messages (no stacks or serialized objects). */
+function sentryErrorMessage(error) {
+  const rawMessage = error instanceof Error ? error.message : error ?? '';
+  const aggregateDetails = error instanceof AggregateError && Array.isArray(error.errors) && error.errors.length
+    ? `: ${error.errors.slice(0, MAX_AGGREGATE_ERROR_PARTS).map(formatSentryAggregateItem).join('; ')}${error.errors.length > MAX_AGGREGATE_ERROR_PARTS ? '; …' : ''}`
+    : '';
+  return scrubLogText(`${rawMessage}${aggregateDetails}`) || 'Unknown error';
+}
 
 /** Returns a safe exception type name, falling back to Error. */
 function sentryExceptionType(error) {
@@ -112,7 +132,7 @@ function trimmedEnvValue(env, key, maxLength) {
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
-  const message = formatErrorForLog(error, 1024) || 'Unknown error';
+  const message = sentryErrorMessage(error);
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
   const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
