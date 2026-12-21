@@ -30,18 +30,23 @@ interface ScoreBreakdownTableProps {
 /** Renders one keyboard-selectable score or diagnostic row. */
 const ScoreBreakdownValueRow: React.FC<ScoreBreakdownValueRowProps> = ({ value, selected, onSelect, weight }) => (
   <tr
-    aria-selected={selected}
+    data-selected={selected}
     className={`fg-report-row border-t border-slate-200/30 align-top ${value.applicable ? '' : 'opacity-60'}`}
     onClick={() => onSelect(selected ? null : value.key)}
-    tabIndex={0}
-    onKeyDown={(event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        onSelect(selected ? null : value.key);
-      }
-    }}
   >
-    <td className="py-1.5 font-medium">{value.label}</td>
+    <td className="py-1.5 font-medium">
+      <button
+        type="button"
+        className="fg-row-toggle"
+        aria-pressed={selected}
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(selected ? null : value.key);
+        }}
+      >
+        {value.label}
+      </button>
+    </td>
     {weight === undefined ? null : <td className="py-1.5 tabular-nums">{weight}%</td>}
     <td className="py-1.5 tabular-nums">
       {value.applicable ? formatScore(value.score) : <span className="text-amber-600">N/A</span>}
@@ -52,13 +57,13 @@ const ScoreBreakdownValueRow: React.FC<ScoreBreakdownValueRowProps> = ({ value, 
 
 /** Renders the score component table and delegates row interaction. */
 const ScoreBreakdownTable: React.FC<ScoreBreakdownTableProps> = ({ product, activeComponent, onSelectComponent }) => (
-  <table className="w-full text-sm">
+  <table className="w-full text-sm" aria-label={`${product.label} score breakdown`}>
     <thead>
       <tr className="text-left text-xs uppercase text-slate-500">
-        <th className="py-1">Component</th>
-        <th className="py-1">Weight</th>
-        <th className="py-1">Score</th>
-        <th className="py-1">Detail</th>
+        <th scope="col" className="py-1">Component</th>
+        <th scope="col" className="py-1">Weight</th>
+        <th scope="col" className="py-1">Score</th>
+        <th scope="col" className="py-1">Detail</th>
       </tr>
     </thead>
     <tbody>
@@ -76,6 +81,7 @@ const ScoreBreakdownTable: React.FC<ScoreBreakdownTableProps> = ({ product, acti
 );
 
 interface ScoreBreakdownDiagnosticsProps {
+  productLabel: string;
   diagnostics: ComponentScore[];
   activeComponent: ComponentKey | null;
   onSelectComponent: (key: ComponentKey | null) => void;
@@ -85,20 +91,21 @@ interface ScoreBreakdownDiagnosticsProps {
 const ScoreBreakdownDiagnosticsHeader: React.FC = () => (
   <thead>
     <tr className="text-left text-xs uppercase text-slate-500">
-      <th className="py-1">Diagnostic</th>
-      <th className="py-1">Score</th>
-      <th className="py-1">Detail</th>
+      <th scope="col" className="py-1">Diagnostic</th>
+      <th scope="col" className="py-1">Score</th>
+      <th scope="col" className="py-1">Detail</th>
     </tr>
   </thead>
 );
 
 /** Renders the technical diagnostic table separately from headline components. */
 const ScoreBreakdownDiagnosticsTable: React.FC<ScoreBreakdownDiagnosticsProps> = ({
+  productLabel,
   diagnostics,
   activeComponent,
   onSelectComponent,
 }) => (
-  <table className="w-full text-sm">
+  <table className="w-full text-sm" aria-label={`${productLabel} technical diagnostics`}>
     <ScoreBreakdownDiagnosticsHeader />
     <tbody>
       {diagnostics.map((diagnostic) => (
@@ -123,6 +130,7 @@ const ScoreBreakdownBody: React.FC<ScoreBreakdownTableProps> = (props) => (
           Technical diagnostics
         </h4>
         <ScoreBreakdownDiagnosticsTable
+          productLabel={props.product.label}
           diagnostics={props.product.diagnostics}
           activeComponent={props.activeComponent}
           onSelectComponent={props.onSelectComponent}

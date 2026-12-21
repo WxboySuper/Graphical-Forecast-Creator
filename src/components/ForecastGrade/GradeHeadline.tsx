@@ -4,18 +4,20 @@
  */
 import React from 'react';
 import type { PackageGrade, ProductGrade, ProductKind } from '../../utils/verificationV2';
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { formatGrade, letterColorClass } from './gradeFormat';
 
 interface GradeHeadlineProps {
   pkg: PackageGrade;
   activeProduct: ProductKind;
   onSelectProduct: (product: ProductKind) => void;
+  children?: React.ReactNode;
+  className?: string;
 }
 
 interface ProductGradeTabProps {
   product: ProductGrade;
   selected: boolean;
-  onSelect: (product: ProductKind) => void;
 }
 
 interface GradeMetaProps {
@@ -29,25 +31,23 @@ interface GradeSummaryProps {
 interface ProductGradeTabsProps {
   products: ProductGrade[];
   activeProduct: ProductKind;
-  onSelectProduct: (product: ProductKind) => void;
 }
 
 /** Renders one selectable product grade tab. */
-const ProductGradeTab: React.FC<ProductGradeTabProps> = ({ product, selected, onSelect }) => (
-  <button
-    type="button"
-    role="tab"
-    aria-selected={selected}
-    onClick={() => onSelect(product.product)}
-    className={`fg-touch rounded-lg border px-3 py-1 text-sm ${
-      selected ? 'border-blue-500 bg-blue-500/10' : 'border-slate-300/40'
+const ProductGradeTab: React.FC<ProductGradeTabProps> = ({ product, selected }) => (
+  <TabsTrigger
+    value={product.product}
+    className={`fg-touch gap-1 rounded-lg border px-3 py-1 text-sm shadow-none data-[state=active]:shadow-none ${
+      selected
+        ? 'border-blue-500 bg-blue-500/10 data-[state=active]:bg-blue-500/10'
+        : 'border-slate-300/40 bg-transparent'
     } ${product.applicable ? '' : 'opacity-60'}`}
   >
-    <span className="font-medium">{product.label}</span>{' '}
+    <span className="font-medium">{product.label}</span>
     <span className={`font-semibold ${letterColorClass(product.letter)}`}>
       {product.applicable ? `${formatGrade(product.grade)} ${product.letter ?? ''}` : 'Not evaluated'}
     </span>
-  </button>
+  </TabsTrigger>
 );
 
 /** Renders the package score, letter, formula, and withheld-state metadata. */
@@ -94,17 +94,19 @@ const GradeSummary: React.FC<GradeSummaryProps> = ({ pkg }) => (
 );
 
 /** Renders the selectable per-product grade tabs. */
-const ProductGradeTabs: React.FC<ProductGradeTabsProps> = ({ products, activeProduct, onSelectProduct }) => (
-  <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Product grades">
+const ProductGradeTabs: React.FC<ProductGradeTabsProps> = ({ products, activeProduct }) => (
+  <TabsList
+    className="mt-3 flex h-auto flex-wrap justify-start gap-2 bg-transparent p-0 text-inherit"
+    aria-label="Product grades"
+  >
     {products.map((product) => (
       <ProductGradeTab
         key={product.product}
         product={product}
         selected={product.product === activeProduct}
-        onSelect={onSelectProduct}
       />
     ))}
-  </div>
+  </TabsList>
 );
 
 /**
@@ -112,12 +114,25 @@ const ProductGradeTabs: React.FC<ProductGradeTabsProps> = ({ products, activePro
  * with a row of per-product grades. Selecting a product emphasizes its geometry
  * on the map and scrolls its breakdown into focus. No coaching prose.
  */
-const GradeHeadline: React.FC<GradeHeadlineProps> = ({ pkg, activeProduct, onSelectProduct }) => (
-  <div className="mb-3 rounded-xl border border-slate-300/40 p-4">
-    <GradeMeta pkg={pkg} />
-    <GradeSummary pkg={pkg} />
-    <ProductGradeTabs products={pkg.products} activeProduct={activeProduct} onSelectProduct={onSelectProduct} />
-  </div>
+const GradeHeadline: React.FC<GradeHeadlineProps> = ({
+  pkg,
+  activeProduct,
+  onSelectProduct,
+  children,
+  className,
+}) => (
+  <Tabs
+    value={activeProduct}
+    onValueChange={(value) => onSelectProduct(value as ProductKind)}
+    className={className}
+  >
+    <div className="mb-3 rounded-xl border border-slate-300/40 p-4">
+      <GradeMeta pkg={pkg} />
+      <GradeSummary pkg={pkg} />
+      <ProductGradeTabs products={pkg.products} activeProduct={activeProduct} />
+    </div>
+    {children}
+  </Tabs>
 );
 
 export default GradeHeadline;
