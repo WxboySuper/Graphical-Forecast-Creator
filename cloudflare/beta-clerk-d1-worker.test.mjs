@@ -1977,6 +1977,45 @@ test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment',
   assert.equal(dbTouched, false);
 });
 
+test('TSTM status cron still reconciles tracked state while emergency-disabled', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  let bucketReads = 0;
+  const originalGet = bucket.get;
+  bucket.get = (key) => {
+    bucketReads += 1;
+    return originalGet(key);
+  };
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED',
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push({ method: init?.method ?? 'GET', host: url.hostname, path: url.pathname });
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(bucketReads > 0, 'emergency-disabled sync must still read tracked state');
+  assert.ok(
+    calls.some((call) => call.method === 'POST' && call.path.endsWith('/status-updates')),
+    'emergency-disabled sync must reconcile tracked reports',
+  );
+});
+
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
   let dbTouched = false;
   const db = {

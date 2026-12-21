@@ -43,3 +43,9 @@ test('parseJsonc rejects an unterminated block comment', () => {
 test('parseJsonc treats block comments as token separators', () => {
   assert.throws(() => parseJsonc('{"a": 1/*comment*/2}'), SyntaxError);
 });
+
+test('parseJsonc handles line comments as separators, trailing-comma gaps, and EOF comments', () => {
+  assert.throws(() => parseJsonc('{"a": 1//comment\n2}'), SyntaxError);
+  assert.deepEqual(parseJsonc('{"a": 1, // trailing comma\n}'), { a: 1 });
+  assert.deepEqual(parseJsonc('{"a": 1} // end comment'), { a: 1 });
+});

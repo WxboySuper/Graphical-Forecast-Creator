@@ -41,8 +41,10 @@ test('scrubLogText redacts emails, secrets, account ids, bearer tokens, and URL 
   assert.doesNotMatch(out, /user_abc123/);
   assert.doesNotMatch(out, /eyJhbGciOiJIUzI1NiJ9/);
   assert.doesNotMatch(out, /token=secret/);
-  assert.equal(out.includes('https://api.example.com'), true);
-  assert.equal(out.includes('?'), false);
+  const urls = out.match(/https?:\/\/\S+/g) ?? [];
+  assert.equal(urls.length, 1);
+  assert.equal(new URL(urls[0]).origin, 'https://api.example.com');
+  assert.equal(new URL(urls[0]).search, '');
 });
 
 test('scrubLogText collapses whitespace', () => {
