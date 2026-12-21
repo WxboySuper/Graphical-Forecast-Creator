@@ -96,7 +96,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
               compareOpen={compareOpen} windowFormRequestKey={windowFormRequestKey} selectedAreaId={selectedAreaId}
               onToggleCompare={toggleCompare} onSelectWindow={actions.handleSelectWindow}
               onAddWindow={actions.handleAddWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
-              onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory} />
+              onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory}
+              onUpdateAreaThreshold={actions.handleUpdateAreaThreshold} />
         <section id="winter-surface-panel-discussion" role="tabpanel" aria-labelledby="winter-surface-tab-discussion" className="winter-bottom__surface-panel" aria-label="Winter discussion" hidden={surface !== 'discussion'}>
           <DiscussionPanel discussion={doc.discussion} resetKey={controller.discussionResetKey} onChange={actions.handleDiscussionChange} />
         </section>

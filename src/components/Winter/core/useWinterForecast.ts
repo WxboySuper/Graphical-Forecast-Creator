@@ -17,6 +17,7 @@ import {
   selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterForecast,
+  setWinterAmountUnit,
   setWinterAreas,
   setWinterLayers,
   undoWinterEdit,
@@ -94,8 +95,8 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     [displayForecast.areas],
   );
   const doc = useMemo(
-    () => projectWinterDocParts(editor, projectedLayers, projectedAreas),
-    [editor, projectedLayers, projectedAreas],
+    () => projectWinterDocParts(editor, projectedLayers, projectedAreas, displayForecast.amountUnit),
+    [editor, projectedLayers, projectedAreas, displayForecast.amountUnit],
   );
 
   const [tool, setToolState] = useState<WinterTool>('select');
@@ -192,6 +193,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
     const update = buildForecastUpdate(nextDoc, forecastRef.current);
+    if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
     if (update.layersChanged) dispatch(setWinterLayers(update.layers));
     if (update.areasChanged) dispatch(setWinterAreas(update.areas));
     const nextOverrides = syncOverridesForDoc(

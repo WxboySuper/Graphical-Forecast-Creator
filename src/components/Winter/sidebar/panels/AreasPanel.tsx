@@ -11,7 +11,7 @@ import {
   getLayerById,
   getWindowById,
 } from '../../core/winterModel';
-import type { WinterForecastDoc, WinterTool } from '../../core/winterTypes';
+import type { WinterArea, WinterForecastDoc, WinterLayer, WinterTool, WinterWindow } from '../../core/winterTypes';
 
 export interface AreasPanelProps {
   doc: WinterForecastDoc;
@@ -21,9 +21,210 @@ export interface AreasPanelProps {
   onSetTool: (tool: WinterTool) => void;
   onDeleteSelected: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
+  onUpdateAreaThreshold: (areaId: string, threshold: number | null) => void;
 }
 
+interface AreaListProps {
+  doc: WinterForecastDoc;
+  areas: WinterArea[];
+  selectedAreaId: string | null;
+  onSelectArea: (id: string | null) => void;
+}
+
+interface AreaListItemProps {
+  doc: WinterForecastDoc;
+  area: WinterArea;
+  selected: boolean;
+  onSelectArea: (id: string | null) => void;
+}
+
+interface SelectedAreaEditorProps {
+  doc: WinterForecastDoc;
+  selectedAreaId: string | null;
+  onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
+  onUpdateAreaThreshold: (areaId: string, threshold: number | null) => void;
+  onDeleteSelected: () => void;
+}
+
+interface AreaProbabilityFieldProps {
+  areaId: string;
+  threshold: number | null | undefined;
+  onUpdateAreaThreshold: (areaId: string, threshold: number | null) => void;
+}
+
+interface AreasHeaderProps {
+  activeWindow: WinterWindow | null;
+  activeLayer: WinterLayer | null;
+  areaCount: number;
+}
+
+const readThresholdInput = (raw: string): number | null => {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+};
+
+const getAreasInWindow = (doc: WinterForecastDoc, windowId: string | null): WinterArea[] =>
+  (windowId ? doc.areas.filter((area) => area.windowId === windowId) : []);
+
+const getUnlinkedAreas = (doc: WinterForecastDoc): WinterArea[] =>
+  doc.areas.filter((area) => area.windowId === null);
+
+const getListedAreas = (
+  activeWindow: WinterWindow | null,
+  areasInWindow: WinterArea[],
+  unlinkedAreas: WinterArea[],
+): WinterArea[] => {
+  if (!activeWindow) return unlinkedAreas;
+  return [...areasInWindow, ...unlinkedAreas];
+};
+
+const getAreasNotice = (
+  tool: WinterTool,
+  activeWindow: WinterWindow | null,
+  activeLayer: WinterLayer | null,
+): string | null => {
+  if (tool === 'draw') {
+    return 'Click to place points, double-click to finish. Backspace removes the last point and Escape cancels.';
+  }
+  if (!activeWindow) return 'Create a time window in the Windows tab to draw areas.';
+  if (!activeLayer) return 'Add a layer in the Layers tab before drawing.';
+  return null;
+};
+
+const getAreaMeta = (doc: WinterForecastDoc, area: WinterArea): string => {
+  const layer = getLayerById(doc, area.layerId);
+  if (!layer) return 'Missing layer';
+  const category = findCategory(layer, area.categoryId);
+  const categoryText = category ? `${category.label}` : 'no category';
+  const hiddenText = layer.visible ? '' : ' · hidden layer';
+  const windowText = area.windowId === null ? ' · any window' : '';
+  return `${layer.name} · ${categoryText}${hiddenText}${windowText}`;
+};
+
+const AreaProbabilityField: React.FC<AreaProbabilityFieldProps> = ({ areaId, threshold, onUpdateAreaThreshold }) => (
+  <label className="winter-field">
+    <span>Probability <em>%</em></span>
+    <input
+      type="number"
+      step="any"
+      inputMode="decimal"
+      value={threshold ?? ''}
+      placeholder="Any"
+      onChange={(event) => onUpdateAreaThreshold(areaId, readThresholdInput(event.target.value))}
+    />
+  </label>
+);
+
+const AreasHeader: React.FC<AreasHeaderProps> = ({ activeWindow, activeLayer, areaCount }) => (
+  <div className="winter-section__head">
+    <div>
+      <h2 className="winter-section__title">
+        {activeWindow ? `Areas in ${activeWindow.name} (${areaCount})` : 'Areas'}
+      </h2>
+      <p className="winter-section__hint">
+        {activeWindow ? `Draw with ${activeLayer ? activeLayer.name : 'a layer'} selected. Click an area to edit it.` : 'Areas belong to a time window.'}
+      </p>
+    </div>
+  </div>
+);
+
+const AreaListItem: React.FC<AreaListItemProps> = ({ doc, area, selected, onSelectArea }) => (
+  <li>
+    <button
+      type="button"
+      className="winter-area-row"
+      aria-pressed={selected}
+      onClick={() => onSelectArea(area.id)}
+    >
+      <span className="winter-area-row__swatch" style={{ background: categoryColorForArea(doc, area) }} aria-hidden="true" />
+      <span className="winter-area-row__text">
+        <span className="winter-area-row__title">{areaLabel(doc, area)}</span>
+        <span className="winter-area-row__meta">{getAreaMeta(doc, area)}</span>
+      </span>
+    </button>
+  </li>
+);
+
+const AreaList: React.FC<AreaListProps> = ({ doc, areas, selectedAreaId, onSelectArea }) => {
+  if (areas.length === 0) return null;
+  return (
+    <ul className="winter-area-list">
+      {areas.map((area) => (
+        <AreaListItem
+          key={area.id}
+          doc={doc}
+          area={area}
+          selected={area.id === selectedAreaId}
+          onSelectArea={onSelectArea}
+        />
+      ))}
+    </ul>
+  );
+};
+
+const getSelectedAreaHint = (selectedCategory: ReturnType<typeof findCategory>): string =>
+  (selectedCategory
+    ? 'Drag the white vertex handles on the map to reshape this area, or pick a different category above.'
+    : 'Drag the white vertex handles on the map to reshape this area.');
+
 // @codescene(disable:"Complex Method", disable:"Large Method")
+const SelectedAreaEditor: React.FC<SelectedAreaEditorProps> = ({
+  doc,
+  selectedAreaId,
+  onUpdateAreaCategory,
+  onUpdateAreaThreshold,
+  onDeleteSelected,
+}) => {
+  const selected = doc.areas.find((area) => area.id === selectedAreaId) ?? null;
+  if (!selected) return null;
+  const selectedLayer = getLayerById(doc, selected.layerId);
+  const selectedWindow = getWindowById(doc, selected.windowId);
+  const selectedCategory = findCategory(selectedLayer, selected.categoryId);
+  const hasSelectedCategoryOption = selectedLayer?.categories.some((category) => category.id === selected?.categoryId) ?? false;
+  return (
+    <div className="winter-form winter-area-editor" aria-label="Selected area">
+      <h3 className="winter-area-editor__title">Selected area</h3>
+      <dl className="winter-facts">
+        <dt>Window</dt>
+        <dd>{selectedWindow ? `${selectedWindow.name} · ${formatWindowTime(selectedWindow)}` : 'None'}</dd>
+        <dt>Layer</dt>
+        <dd>{selectedLayer ? selectedLayer.name : 'Missing layer'}</dd>
+      </dl>
+      {selectedLayer ? (
+        <>
+          {selectedLayer.mode === 'probabilistic' ? (
+            <AreaProbabilityField
+              areaId={selected.id}
+              threshold={selected.threshold}
+              onUpdateAreaThreshold={onUpdateAreaThreshold}
+            />
+          ) : null}
+          <label className="winter-field">
+            <span>Category</span>
+            <select
+              value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
+              onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
+            >
+              <option value="">No category</option>
+              {selectedLayer.categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.label} ({category.color})
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
+      <p className="winter-section__hint">{getSelectedAreaHint(selectedCategory)}</p>
+      <button type="button" className="winter-btn winter-btn--small winter-btn--danger" onClick={onDeleteSelected}>
+        <Trash2 aria-hidden="true" /> Delete area
+      </button>
+    </div>
+  );
+};
+
 export const AreasPanel: React.FC<AreasPanelProps> = ({
   doc,
   tool,
@@ -32,44 +233,22 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
   onSetTool,
   onDeleteSelected,
   onUpdateAreaCategory,
+  onUpdateAreaThreshold,
 }) => {
   const activeWindow = getActiveWindow(doc);
   const activeLayer = getActiveLayer(doc);
-  const areasInActiveWindow = activeWindow ? doc.areas.filter((area) => area.windowId === activeWindow.id) : [];
-  const unlinkedAreas = doc.areas.filter((area) => area.windowId === null);
-  const listedAreas = activeWindow ? [...areasInActiveWindow, ...unlinkedAreas] : unlinkedAreas;
-  const selected = doc.areas.find((area) => area.id === selectedAreaId) ?? null;
-  const selectedLayer = selected ? getLayerById(doc, selected.layerId) : null;
-  const selectedWindow = selected ? getWindowById(doc, selected.windowId) : null;
-  const selectedCategory = selected ? findCategory(selectedLayer, selected.categoryId) : null;
-  const hasSelectedCategoryOption = selectedLayer?.categories.some((category) => category.id === selected?.categoryId) ?? false;
+  const areasInActiveWindow = getAreasInWindow(doc, activeWindow?.id ?? null);
+  const unlinkedAreas = getUnlinkedAreas(doc);
+  const listedAreas = getListedAreas(activeWindow, areasInActiveWindow, unlinkedAreas);
+  const notice = getAreasNotice(tool, activeWindow, activeLayer);
   const canDraw = Boolean(activeWindow && activeLayer);
-
-  const notice = (() => {
-    if (tool === 'draw') {
-      return 'Click to place points, double-click to finish. Backspace removes the last point and Escape cancels.';
-    }
-    if (!activeWindow) return 'Create a time window in the Windows tab to draw areas.';
-    if (!activeLayer) return 'Add a layer in the Layers tab before drawing.';
-    return null;
-  })();
 
   return (
     <div className="winter-rail__sections">
       <section className="winter-section" aria-label="Areas">
-        <div className="winter-section__head">
-          <div>
-            <h2 className="winter-section__title">
-              {activeWindow ? `Areas in ${activeWindow.name} (${areasInActiveWindow.length})` : 'Areas'}
-            </h2>
-            <p className="winter-section__hint">
-              {activeWindow ? `Draw with ${activeLayer ? activeLayer.name : 'a layer'} selected. Click an area to edit it.` : 'Areas belong to a time window.'}
-            </p>
-          </div>
-        </div>
+        <AreasHeader activeWindow={activeWindow} activeLayer={activeLayer} areaCount={areasInActiveWindow.length} />
 
         {notice ? <p className="winter-notice" role="status">{notice}</p> : null}
-
 
         {activeWindow && areasInActiveWindow.length === 0 ? (
           <div className="winter-empty">
@@ -87,70 +266,14 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
         {!activeWindow && unlinkedAreas.length === 0 ? (
           <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
         ) : null}
-        {listedAreas.length > 0 ? (
-          <ul className="winter-area-list">
-            {listedAreas.map((area) => {
-              const layer = getLayerById(doc, area.layerId);
-              const category = findCategory(layer, area.categoryId);
-              const isSelected = area.id === selectedAreaId;
-              const meta = layer
-                ? `${layer.name}${category ? ` · ${category.label}` : ' · no category'}${layer.visible ? '' : ' · hidden layer'}${area.windowId === null ? ' · any window' : ''}`
-                : 'Missing layer';
-              return (
-                <li key={area.id}>
-                  <button
-                    type="button"
-                    className="winter-area-row"
-                    aria-pressed={isSelected}
-                    onClick={() => onSelectArea(area.id)}
-                  >
-                    <span className="winter-area-row__swatch" style={{ background: categoryColorForArea(doc, area) }} aria-hidden="true" />
-                    <span className="winter-area-row__text">
-                      <span className="winter-area-row__title">{areaLabel(doc, area)}</span>
-                      <span className="winter-area-row__meta">{meta}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-
-        {selected ? (
-          <div className="winter-form winter-area-editor" aria-label="Selected area">
-            <h3 className="winter-area-editor__title">Selected area</h3>
-            <dl className="winter-facts">
-              <dt>Window</dt>
-              <dd>{selectedWindow ? `${selectedWindow.name} · ${formatWindowTime(selectedWindow)}` : 'None'}</dd>
-              <dt>Layer</dt>
-              <dd>{selectedLayer ? selectedLayer.name : 'Missing layer'}</dd>
-            </dl>
-            {selectedLayer ? (
-              <label className="winter-field">
-                <span>Category</span>
-                <select
-                  value={hasSelectedCategoryOption ? selected.categoryId ?? '' : ''}
-                  onChange={(event) => onUpdateAreaCategory(selected.id, event.target.value || null)}
-                >
-                  <option value="">No category</option>
-                  {selectedLayer.categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.label} ({category.color})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <p className="winter-section__hint">
-              {selectedCategory
-                ? 'Drag the white vertex handles on the map to reshape this area, or pick a different category above.'
-                : 'Drag the white vertex handles on the map to reshape this area.'}
-            </p>
-            <button type="button" className="winter-btn winter-btn--small winter-btn--danger" onClick={onDeleteSelected}>
-              <Trash2 aria-hidden="true" /> Delete area
-            </button>
-          </div>
-        ) : null}
+        <AreaList doc={doc} areas={listedAreas} selectedAreaId={selectedAreaId} onSelectArea={onSelectArea} />
+        <SelectedAreaEditor
+          doc={doc}
+          selectedAreaId={selectedAreaId}
+          onUpdateAreaCategory={onUpdateAreaCategory}
+          onUpdateAreaThreshold={onUpdateAreaThreshold}
+          onDeleteSelected={onDeleteSelected}
+        />
       </section>
     </div>
   );
