@@ -6,6 +6,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
+import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
@@ -1585,6 +1586,17 @@ export default {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
           if (capability.reason !== 'emergency_disabled') {
+            try {
+              await runTrackedOpsStateTeardown({ env });
+            } catch (error) {
+              await reportScheduledFailure(
+                ctx,
+                env,
+                'scheduled-tstm-status-teardown-failed',
+                '[beta-worker] TSTM status teardown failed',
+                error,
+              );
+            }
             console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
             return;
           }

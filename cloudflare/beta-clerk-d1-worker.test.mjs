@@ -2016,6 +2016,42 @@ test('TSTM status cron still reconciles tracked state while emergency-disabled',
   );
 });
 
+test('TSTM status cron tears down tracked Better Stack state when deployment-disabled', async () => {
+  const calls = [];
+  const env = {
+    ...createEnv({ prepare: () => ({ run: async () => {} }) }),
+    TSTM_GENERATION_ENABLED: 'false',
+    TSTM_BUCKET: {
+      get: async (key) => {
+        if (key !== 'tstm/v1/ops/betterstack-state.json') return null;
+        const body = JSON.stringify({ lateDegradedReportId: 'late-open' });
+        return { text: async () => body };
+      },
+      put: async () => {},
+    },
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(
+    calls.some((call) => call === 'POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates'),
+    'deployment-disabled cron must still resolve tracked status reports',
+  );
+});
+
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
   let dbTouched = false;
   const db = {

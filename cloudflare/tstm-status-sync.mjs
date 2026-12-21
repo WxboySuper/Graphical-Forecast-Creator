@@ -408,6 +408,85 @@ export const runMonitorOutageSync = async ({
   throwSyncErrors(errors, '[tstm-status] monitor-outage sync partial failure');
 };
 
+/** @param {object} state */
+export const hasTrackedBetterStackOpsState = (state) => Boolean(
+  state?.lateDegradedReportId
+  || state?.lateInternalIncidentId
+  || state?.monitorOutageReportId
+  || state?.trackedMonitorIncidentId,
+);
+
+/**
+ * Closes tracked Better Stack reports/incidents when Auto-TSTM is disabled on the deployment.
+ * Does not open new degraded/downtime state or read TSTM guidance payloads.
+ *
+ * @param {object} options
+ * @param {object} options.env
+ * @param {typeof globalThis.fetch} [options.fetchImpl]
+ */
+export const runTrackedOpsStateTeardown = async ({ env, fetchImpl = fetch }) => {
+  const config = readBetterStackConfig(env);
+  if (!config) return;
+
+  const bucket = env.TSTM_BUCKET;
+  if (!bucket?.get || !bucket?.put) return;
+
+  const loaded = await tryLoadOpsState(bucket);
+  if (!loaded.ok || !hasTrackedBetterStackOpsState(loaded.state)) return;
+
+  /** @type {ReturnType<typeof emptyState>} */
+  let state = loaded.state;
+  const api = { ...config, fetchImpl };
+  const persist = async () => { await persistOpsStateWithRetry(bucket, state); };
+  const errors = [];
+
+  if (state.lateDegradedReportId) {
+    await runSyncStep(errors, 'capability-disabled late degraded close', async () => {
+      await resolveTrackedLateDegradedReport(
+        api, state, persist, state.lateDegradedReportId, LATE_RECOVERY_MESSAGE,
+      );
+    });
+  }
+
+  if (state.lateInternalIncidentId) {
+    await runSyncStep(errors, 'capability-disabled internal incident resolve', async () => {
+      await resolveInternalIncident({
+        token: api.token,
+        incidentId: state.lateInternalIncidentId,
+        resolvedBy: api.requesterEmail,
+      }, api.fetchImpl);
+      state.lateInternalIncidentId = null;
+      await persist();
+    });
+  }
+
+  if (state.monitorOutageReportId) {
+    await runSyncStep(errors, 'capability-disabled monitor outage close', async () => {
+      try {
+        await createStatusUpdate({
+          token: api.token,
+          statusPageId: api.statusPageId,
+          resourceId: api.resourceId,
+          reportId: state.monitorOutageReportId,
+          message: MONITOR_RECOVERY_MESSAGE,
+          resourceStatus: 'resolved',
+        }, api.fetchImpl);
+      } catch (error) {
+        if (!isTerminalBetterStackStateError(error)) throw error;
+        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
+      }
+      state.monitorOutageReportId = null;
+      state.trackedMonitorIncidentId = null;
+      await persist();
+    });
+  } else if (state.trackedMonitorIncidentId) {
+    state.trackedMonitorIncidentId = null;
+    await persist();
+  }
+
+  throwSyncErrors(errors, '[tstm-status] capability teardown partial failure');
+};
+
 /**
  * @param {object} options
  * @param {object} options.env

@@ -10,6 +10,7 @@ import {
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
 import {
   loadOpsState,
+  runTrackedOpsStateTeardown,
   runTstmStatusSync,
   saveOpsState,
   tryLoadOpsState,
@@ -187,6 +188,39 @@ const baseEnv = (bucket) => ({
   BETTERSTACK_TSTM_RESOURCE_ID: 'res-tstm',
   BETTERSTACK_TSTM_MONITOR_ID: 'mon-7',
   BETTERSTACK_REQUESTER_EMAIL: 'owner@example.com',
+});
+
+const emptyTrackedOpsState = () => ({
+  lateDegradedReportId: null,
+  lateInternalIncidentId: null,
+  monitorOutageReportId: null,
+  trackedMonitorIncidentId: null,
+});
+
+test('runTrackedOpsStateTeardown clears tracked Better Stack state without opening new reports', async () => {
+  const updates = [];
+  const fetchImpl = mockFetch([
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/late-open/status-updates', async (_url, init) => {
+      updates.push(JSON.parse(init.body));
+      return new Response('{}', { status: 201 });
+    }],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports/down-open/status-updates', async (_url, init) => {
+      updates.push(JSON.parse(init.body));
+      return new Response('{}', { status: 201 });
+    }],
+    ['POST https://incidents.betterstack.com/api/v8/incidents/inc-late/resolve', async () => new Response('{}', { status: 200 })],
+  ]);
+  const bucket = bucketWith({
+    [TSTM_OPS_STATE_KEY]: JSON.stringify({
+      lateDegradedReportId: 'late-open',
+      lateInternalIncidentId: 'inc-late',
+      monitorOutageReportId: 'down-open',
+      trackedMonitorIncidentId: 'mon-old',
+    }),
+  });
+  await runTrackedOpsStateTeardown({ env: baseEnv(bucket), fetchImpl });
+  assert.equal(updates.length, 2);
+  assert.deepEqual(await loadOpsState(bucket), emptyTrackedOpsState());
 });
 
 test('status sync opens degraded and internal incidents once when late-only', async () => {
