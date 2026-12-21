@@ -893,6 +893,17 @@ button.winter-timeline__link:hover {
   gap: 0;
 }
 
+.winter-layer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.winter-units-field {
+  width: min(190px, 100%);
+  align-self: flex-start;
+}
+
 /* Categories */
 .winter-cat {
   display: flex;

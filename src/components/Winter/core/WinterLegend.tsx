@@ -36,7 +36,7 @@ export const WinterLegend: React.FC<{ doc: WinterForecastDoc }> = ({ doc }) => {
                     <li key={category.id} className="winter-legend__row">
                       <span className="winter-legend__swatch" style={{ background: normalizeHex(category.color, '#38bdf8') }} aria-hidden="true" />
                       <span className="winter-legend__label">{category.label}</span>
-                      <span className="winter-legend__range">{formatRange(category, layer.mode)}</span>
+                      <span className="winter-legend__range">{formatRange(category, layer.mode, doc.amountUnit)}</span>
                     </li>
                   ))}
                 </ul>
