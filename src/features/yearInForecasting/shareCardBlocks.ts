@@ -745,19 +745,21 @@ const drawGradePanel = ({
   });
 };
 
-/** Hazard mix and best-graded-day panels side by side; returns the y below the panels. */
+/** Hazard mix and best-graded-day panels side by side, or grades alone; returns the y below the panels. */
 export const drawDensePanel = ({ ctx, model, width, top, compact }: BlockOptions): number => {
   const margin = cardMargin({ compact });
   const contentWidth = width - margin * 2;
   const panelHeight = densePanelHeight({ compact });
   const gap = densePanelGap({ compact });
-  const gradeWidth = Math.round(contentWidth * (compact ? 0.36 : 0.37));
+  const gradeWidth = model.hazards ? Math.round(contentWidth * (compact ? 0.36 : 0.37)) : contentWidth;
   const hazardsWidth = contentWidth - gradeWidth - gap;
-  drawHazardPanel({ ctx, model, x: margin, y: top, width: hazardsWidth, height: panelHeight, compact });
+  if (model.hazards) {
+    drawHazardPanel({ ctx, model, x: margin, y: top, width: hazardsWidth, height: panelHeight, compact });
+  }
   drawGradePanel({
     ctx,
     model,
-    x: margin + hazardsWidth + gap,
+    x: margin + contentWidth - gradeWidth,
     y: top,
     width: gradeWidth,
     height: panelHeight,
