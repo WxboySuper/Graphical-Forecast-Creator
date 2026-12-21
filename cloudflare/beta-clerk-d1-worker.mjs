@@ -5,6 +5,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
@@ -1524,27 +1525,13 @@ function reportWorkerError(ctx, env, error, source) {
   }
 }
 
-/** Formats an arbitrary thrown value for scrubbed logging, keeping stacks and aggregated errors. */
-function formatScheduledError(error) {
-  if (error instanceof Error) {
-    if (error instanceof AggregateError && Array.isArray(error.errors)) {
-      return `${error.message}: ${error.errors.map((item) => formatScheduledError(item)).join('; ')}`;
-    }
-    return error.stack || error.message;
-  }
-  if (error && typeof error === 'object') {
-    try { return JSON.stringify(error) ?? String(error); } catch { return String(error); }
-  }
-  return String(error);
-}
-
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
-  console.error(message, scrubBetaWorkerText(formatScheduledError(error)));
+  console.error(message, formatErrorForLog(error, 2048));
   try {
     await reportWorkerError(ctx, env, error, source);
   } catch (reportError) {
-    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(formatScheduledError(reportError)));
+    console.error('[beta-worker] scheduled error reporting failed', formatErrorForLog(reportError, 2048));
   }
 }
 
@@ -1600,7 +1587,7 @@ export default {
             console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
             return;
           }
-          console.info('[beta-worker] TSTM status sync reconciling tracked state during emergency disable');
+          console.info('[beta-worker] TSTM status sync running the full sync during emergency disable');
         }
         await tstmWorker.scheduled(controller, env, ctx);
       } catch (error) {

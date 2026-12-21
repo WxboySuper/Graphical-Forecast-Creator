@@ -1,6 +1,7 @@
 const REDACTED = '[redacted]';
-export const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
-export const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
+const UNPRINTABLE = '[unprintable error]';
+const UNSAFE_CODE_PREFIXES = Object.freeze(['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_']);
+const SECRET_CODE_PREFIXES = Object.freeze(['sk_', 'pk_', 'rk_', 'whsec_']);
 const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
 
@@ -10,7 +11,7 @@ const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) 
  */
 export function scrubLogText(value, maxLength = 512) {
   const limit = Number.isFinite(maxLength) && maxLength > 0 ? maxLength : 512;
-  return String(value ?? '')
+  return safeString(value)
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
     .replace(SECRET_ID_PATTERN, REDACTED)
     .replace(UNSAFE_ID_PATTERN, REDACTED)
@@ -22,4 +23,42 @@ export function scrubLogText(value, maxLength = 512) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, limit);
+}
+
+function safeString(value) {
+  if (value === null || value === undefined) return '';
+  try {
+    return String(value);
+  } catch {
+    return UNPRINTABLE;
+  }
+}
+
+function formatSubError(item, maxLength) {
+  try {
+    return formatErrorForLog(item, maxLength);
+  } catch {
+    return UNPRINTABLE;
+  }
+}
+
+/**
+ * Formats an arbitrary thrown value for scrubbed logging, keeping stack traces and bounded AggregateError details.
+ */
+export function formatErrorForLog(error, maxLength = 2048) {
+  if (error instanceof Error) {
+    if (error instanceof AggregateError && Array.isArray(error.errors)) {
+      const details = error.errors.slice(0, 4).map((item) => formatSubError(item, 160)).join('; ');
+      return scrubLogText(`${error.stack || error.message}: ${details}`, maxLength);
+    }
+    return scrubLogText(error.stack || error.message, maxLength);
+  }
+  if (error && typeof error === 'object') {
+    try {
+      return scrubLogText(JSON.stringify(error) ?? UNPRINTABLE, maxLength);
+    } catch {
+      return UNPRINTABLE;
+    }
+  }
+  return scrubLogText(safeString(error), maxLength);
 }
