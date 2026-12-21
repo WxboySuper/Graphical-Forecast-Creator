@@ -1,0 +1,35 @@
+docs/architecture/winter-state-contract.md
+  s_c8d598ffc74537::t_1670edc344f3f5 5,13
+src/components/Winter/core/useWinterForecast.ts
+  s_c8d598ffc74537::t_cf18cb75262110 187
+  s_c8d598ffc74537::t_2a2d9dda881574 15,37-38,40,49,88-99,103-105
+  s_c8d598ffc74537::t_de2ae8aa167729 288,295-301
+  s_c8d598ffc74537::t_381d2ace08f5b7 262,268-273,275,277-278,281-282
+  s_c8d598ffc74537::t_eeda45ce4a9c79 166,329,340,348
+  s_c8d598ffc74537::t_19b9c91c50b453 144-151,153-154
+src/store/winterSlice.ts
+  s_c8d598ffc74537::t_8b92653be3f791 185-188,216
+docs/agents/reference.md
+  s_c8d598ffc74537::t_9030b09b6aea3a 64
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_c8d598ffc74537::t_d779544b5155c8 38-40,63,74-90,92,97,117
+src/components/Winter/core/winterReduxModel.ts
+  s_c8d598ffc74537::t_67030aa360d212 17,61-62,64-65,72-73,78-88
+  s_c8d598ffc74537::t_8b55ec44306172 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9b9568f4d5df387179800dfa862915f049f7441",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
