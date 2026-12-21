@@ -71,6 +71,17 @@ function collectCssFiles(dir: string): string[] {
   return files;
 }
 
+function extractRuleBodies(css: string, selector: string): string[] {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, 'g');
+  const bodies: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(css)) !== null) {
+    bodies.push(match[1]);
+  }
+  return bodies;
+}
+
 describe('Unified focus-visible token and ring system', () => {
   const darkModeCss = fs.readFileSync(path.join(SRC_DIR, 'darkMode.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(SRC_DIR, 'App.css'), 'utf8');
@@ -111,6 +122,40 @@ describe('Unified focus-visible token and ring system', () => {
     expect(appCss).toMatch(/@media\s*\(forced-colors:\s*active\)/);
     expect(appCss).toMatch(/\.main-content:focus\s*\{[^}]*outline:\s*none/s);
     expect(appCss).toMatch(/:focus-visible\s*\{[^}]*var\(--focus-ring-color/s);
+  });
+
+  test('uses shared focus tokens and halo for the Forecast Grade button instead of a faint teal outline', () => {
+    const gradeCss = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'ForecastGrade', 'ForecastGradeDashboard.css'),
+      'utf8'
+    );
+
+    expect(gradeCss).not.toMatch(/rgba\(\s*34,\s*211,\s*238,\s*\.65\s*\)/);
+    expect(gradeCss).not.toMatch(/rgba\(\s*14,\s*116,\s*144,\s*\.65\s*\)/);
+
+    const bodies = extractRuleBodies(gradeCss, '.fg-grade-button:focus-visible');
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) {
+      expect(body).toMatch(/outline:\s*2px\s+solid\s+var\(--focus-ring-color\)/);
+      expect(body).toMatch(/outline-offset:\s*2px/);
+      expect(body).toMatch(/box-shadow:\s*0 0 0 4px\s+var\(--focus-ring-halo\)/);
+    }
+  });
+
+  test('keeps ForecastMenu accent highlight rings alongside the shared focus halo', () => {
+    const menuCss = fs.readFileSync(path.join(SRC_DIR, 'components', 'Layout', 'ForecastMenu.css'), 'utf8');
+
+    const cardBodies = extractRuleBodies(menuCss, '.forecast-menu__card:focus-visible');
+    expect(cardBodies).toHaveLength(1);
+    expect(cardBodies[0]).toMatch(
+      /box-shadow:\s*0 0 0 2px\s+rgba\(var\(--forecast-menu-accent\),\s*0\.45\),\s*0 0 0 4px\s+var\(--focus-ring-halo\)/
+    );
+
+    const otherBodies = extractRuleBodies(menuCss, '.forecast-menu__other:focus-visible');
+    expect(otherBodies).toHaveLength(1);
+    expect(otherBodies[0]).toMatch(
+      /box-shadow:\s*0 0 0 2px\s+rgba\(100,\s*116,\s*139,\s*0\.45\),\s*0 0 0 4px\s+var\(--focus-ring-halo\)/
+    );
   });
 
   test('contains no interactive CSS rules stripping focus outlines without compliant replacement', () => {
