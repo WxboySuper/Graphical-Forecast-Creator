@@ -1,0 +1,19 @@
+e2e/marketing-home.spec.ts
+  s_b9a445379b041d::t_4323c580149e0a 100-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76bda4fb9029c98498c26da0693d624c9644a89a",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
