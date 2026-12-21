@@ -121,7 +121,7 @@ afterAll(() => {
 
 const setupFirestoreHarness = (ownerId: string, cycleId: string, payload: GFCForecastSaveData) => {
   const payloadStorage = createCloudCyclePayloadStorage(payload);
-  const parentDocData = {
+  const parentDocData: Record<string, unknown> = {
     id: cycleId,
     userId: ownerId,
     workspaceId: 'severe',
