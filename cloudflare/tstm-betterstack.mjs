@@ -100,9 +100,9 @@ const sanitizeBody = (value, secrets) => {
 
 /** Builds a bounded, readable, scrubbed snippet of an API response body for error messages. */
 const bodySnippet = (body, text = '', secrets = []) => {
-  const raw = typeof text === 'string' && text.trim()
-    ? text
-    : body === undefined || body === null ? '' : JSON.stringify(body);
+  let raw = '';
+  if (typeof text === 'string' && text.trim()) raw = text;
+  else if (body !== undefined && body !== null) raw = JSON.stringify(body);
   if (!raw) return '';
   return scrubLogText(redactSecrets(raw, secrets), ERROR_BODY_MAX_LENGTH);
 };

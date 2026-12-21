@@ -1584,16 +1584,16 @@ async function releaseTstmStatusSyncLockSafely(env, owner, label) {
   }
 }
 
-/** Takes the lease for a teardown. `busy` means another run holds it. */
-async function claimTstmTeardownLease(env, label) {
-  // Unconfigured deployments have nothing to tear down and must not touch D1.
+/** Takes the status sync lease if it can. `busy` means another run holds it. */
+async function claimTstmStatusSyncLease(env, label) {
+  // Unconfigured deployments have nothing to sync and must not touch D1.
   if (!readBetterStackConfig(env)) return { owner: null, busy: false };
   try {
     const owner = await acquireTstmStatusSyncLock(env);
     return { owner, busy: !owner };
   } catch (error) {
-    // A disabled environment may lack the lease table or binding; teardown must still happen.
-    console.warn(`[beta-worker] ${label} status teardown running without a lease`, formatErrorForLog(error));
+    // The lease only prevents duplicates; a D1 problem must not stop status reporting.
+    console.warn(`[beta-worker] ${label} status sync running without a lease`, formatErrorForLog(error));
     return { owner: null, busy: false };
   }
 }
@@ -1602,7 +1602,7 @@ async function claimTstmTeardownLease(env, label) {
 async function runDisabledTstmTeardown(env, ctx, sourcePrefix, disabledReason) {
   const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
   const reason = scrubBetaWorkerText(disabledReason ?? 'unspecified');
-  const lease = await claimTstmTeardownLease(env, label);
+  const lease = await claimTstmStatusSyncLease(env, label);
   if (lease.busy) {
     console.info(`[beta-worker] ${label} status teardown skipped: another sync is running`);
     return { ran: false, failed: false };
@@ -1636,8 +1636,9 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
   if (!capability.available) return runDisabledTstmTeardown(env, ctx, sourcePrefix, capability.reason);
   let lockOwner = null;
   try {
-    lockOwner = await acquireTstmStatusSyncLock(env);
-    if (!lockOwner) {
+    const lease = await claimTstmStatusSyncLease(env, label);
+    lockOwner = lease.owner;
+    if (lease.busy) {
       console.info(`[beta-worker] ${label} status sync skipped: another sync is running`);
       return { ran: false, failed: false };
     }
