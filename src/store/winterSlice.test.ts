@@ -1,4 +1,5 @@
 import reducer, {
+  updateWinterLayer,
   addWinterArea,
   addWinterCategory,
   addWinterLayer,
@@ -243,5 +244,21 @@ describe('winter slice', () => {
     const initial = reducer(undefined, addWinterLayer(layer));
     const updated = reducer(initial, updateWinterCategory({ layerId: 'layer-1', categoryId: 'cat-1', changes: { label: undefined } }));
     expect(updated.forecast.layers[0].categories[0]).toEqual(layer.categories[0]);
+  });
+
+  test('does not add history for updates that change nothing', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterArea(area));
+    state = reducer(state, addWinterArea({ ...area, id: 'area-2' }));
+    state = reducer(state, undoWinterEdit());
+    for (const action of [
+      updateWinterLayer({ ...layer }),
+      updateWinterArea({ ...area }),
+      updateWinterCategory({ layerId: 'layer-1', categoryId: 'cat-1', changes: { label: layer.categories[0].label } }),
+    ]) {
+      const next = reducer(state, action);
+      expect(next.past).toHaveLength(state.past.length);
+      expect(selectWinterCanRedo({ winter: next })).toBe(true);
+    }
   });
 });
