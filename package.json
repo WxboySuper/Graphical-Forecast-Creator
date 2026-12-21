@@ -79,12 +79,14 @@
     "docs:site": "node scripts/build-local-docs.mjs",
     "licenses:generate": "node scripts/generate-third-party-notices.mjs",
     "test": "jest",
-    "test:all": "jest && node --test \"cloudflare/*.test.mjs\" && pnpm run test:scripts && pnpm run test:server",
+    "test:all": "jest && node --test \"cloudflare/*.test.mjs\" && pnpm run test:migration-rehearsal && pnpm run test:scripts && pnpm run test:server",
     "test:cloudflare": "node --test \"cloudflare/*.test.mjs\"",
     "test:toolbar:timezone": "cross-env TZ=America/New_York jest src/components/IntegratedToolbar/IntegratedToolbar.test.tsx",
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "test:server": "npm test --prefix server",
     "test:beta-worker": "node --test cloudflare/beta-clerk-d1-worker.test.mjs",
+    "test:migration-rehearsal": "node --test cloudflare/migration-rehearsal/rehearsal.test.mjs",
+    "rehearse:migration": "node cloudflare/migration-rehearsal/rehearse.mjs",
     "test:coverage": "jest --coverage",
     "perf": "cross-env GFC_PERF=1 jest --runInBand src/performance",
     "test:firestore-rules": "pnpm exec firebase emulators:exec --only firestore --project gfc-rules-test \"node --test tests/firestore.rules.test.mjs\"",
@@ -150,12 +152,13 @@
     "jest-environment-jsdom": "^30.5.2",
     "maplibre-gl": "6.21.0",
     "marked": "18.4.0",
+    "miniflare": "4.20260730.0",
     "postcss": "8.5.34",
     "tailwindcss": "^4.3.5",
+    "terser": "^5.51.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
-    "yaml": "2.9.1",
-    "terser": "^5.51.3"
+    "yaml": "2.9.1"
   }
 }

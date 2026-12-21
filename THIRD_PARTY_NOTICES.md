@@ -62,6 +62,7 @@ to each.
 - **lucide-react** ^1.87.0 (root (pnpm)) — ISC — allowed
 - **maplibre-gl** 6.21.0 (root (pnpm)) — BSD-3-Clause — allowed
 - **marked** 18.4.0 (root (pnpm)) — MIT — allowed
+- **miniflare** 4.20260730.0 (root (pnpm)) — MIT — allowed
 - **ol** ^10.11.0 (root (pnpm)) — BSD-2-Clause — allowed
 - **ol-mapbox-style** ^13.10.0 (root (pnpm)) — BSD-2-Clause — allowed
 - **postcss** 8.5.34 (root (pnpm)) — MIT — allowed

@@ -42,6 +42,15 @@ Worth documenting:
 
 Test fixtures are not held to doc-comment rules; comment only a non-obvious setup invariant.
 
+## Firestore to D1 migration rehearsal
+
+`cloudflare/migration-rehearsal/` is a local rehearsal of the beta Clerk+D1 first-login migration and Stripe billing webhook paths. It uses only generated synthetic accounts. Clerk and Stripe calls are stubbed in process, the stub throws on any unexpected outbound fetch, and it needs no credentials or network.
+
+- Focused regression tests (local Miniflare D1, under a minute): `pnpm run test:migration-rehearsal`.
+- Full synthetic run: `pnpm run rehearse:migration -- --seed 20261214 --out .\migration-rehearsal-report.json`. The full 500-account run takes 10 to 20 minutes; `--limit N` runs a smaller sign-in sample and skips the webhook and quota phases.
+
+The full run applies the real `cloudflare/migrations` files to a local Miniflare D1 database, signs synthetic users in through the real Worker handler, verifies counts and sha256 checksums per user, and replays signed Stripe webhook scenarios. It is not part of CI. See `cloudflare/migration-rehearsal/README.md` for what it covers, fixed-bug regressions, and production gaps.
+
 ## Combined local test command
 
-`pnpm test` runs Jest only, so `pnpm test --runInBand <path>` stays a focused run. `pnpm run test:all` runs every unit suite CI runs: Jest, the Cloudflare Worker tests, the repository script tests and the analytics server tests. Install the server package first with `npm ci --prefix server` (it has its own `package-lock.json`). Run `pnpm run test:all` before opening a PR that touches `scripts/`, `server/` or `cloudflare/`.
+`pnpm test` runs Jest only, so `pnpm test --runInBand <path>` stays a focused run. `pnpm run test:all` runs every unit suite CI runs plus the migration rehearsal: Jest, the Cloudflare Worker tests, the migration rehearsal, the repository script tests and the analytics server tests. Install the server package first with `npm ci --prefix server` (it has its own `package-lock.json`). Run `pnpm run test:all` before opening a PR that touches `scripts/`, `server/` or `cloudflare/`.
