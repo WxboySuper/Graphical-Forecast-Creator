@@ -781,7 +781,7 @@ test('cloud cycle update-only writes return not found before checking quota', as
       id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
     } });
     assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: 'Cloud cycle not found' });
+    assert.deepEqual(await response.json(), { error: 'Cloud cycle not found.' });
   });
 });
 

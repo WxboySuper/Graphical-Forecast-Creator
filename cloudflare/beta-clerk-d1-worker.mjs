@@ -389,7 +389,7 @@ async function cloudCycleSaveResult(env, user, id, saved, updateOnly) {
   if (!saved.meta.changes) {
     const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
     if (!existing) return updateOnly
-      ? json({ error: 'Cloud cycle not found' }, 404)
+      ? json({ error: 'Cloud cycle not found.' }, 404)
       : json({ error: 'Cloud storage quota reached.' }, 409);
   }
   return json({ success: true, data: id });
