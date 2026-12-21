@@ -1,0 +1,29 @@
+cloudflare/tstm-status.test.mjs
+  s_ebb0f7489d74c4::t_f448539cd7e37b 706-725
+cloudflare/beta-worker-test-mock.mjs
+  s_ebb0f7489d74c4::t_efa6503d1bdd29 309-310,320-336
+  s_ebb0f7489d74c4::t_621c6f2c26f6f2 267,337
+  s_ebb0f7489d74c4::t_164136886b54cf 275
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_ebb0f7489d74c4::t_67fc94aac95fb4 2351-2458
+  s_ebb0f7489d74c4::t_d34891a63cf1a8 2096,2098-2105
+  s_ebb0f7489d74c4::t_7359d09205c4a2 2317,2319,2336
+  s_ebb0f7489d74c4::t_c9569f663a67e0 91-93
+  s_ebb0f7489d74c4::t_2389151cb9024f 2141-2145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "349d1e4030641707b7a02646776aded6f61feca6",
+  "prompts": {},
+  "sessions": {
+    "s_ebb0f7489d74c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d668f4429ffetb0irzXkazxks0",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
