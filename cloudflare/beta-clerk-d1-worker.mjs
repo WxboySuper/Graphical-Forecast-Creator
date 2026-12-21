@@ -4,9 +4,14 @@ import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parse
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
-import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
-import tstmWorker from './tstm-worker.mjs';
+import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
+
+/** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
+export const STRIPE_CLEANUP_CRON = '0 4 * * *';
 
 const API_PREFIX = '/api';
 export const STRIPE_PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
@@ -1521,6 +1526,16 @@ function reportWorkerError(ctx, env, error, source) {
   }
 }
 
+/** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
+async function reportScheduledFailure(ctx, env, source, message, error) {
+  console.error(message, formatErrorForLog(error));
+  try {
+    await reportWorkerError(ctx, env, error, source);
+  } catch (reportError) {
+    console.error('[beta-worker] scheduled error reporting failed', formatErrorForLog(reportError));
+  }
+}
+
 async function workerErrorResponse(error, env, ctx) {
   console.error('[beta-worker] request failed', error);
   await reportWorkerError(ctx, env, error, 'request-failed');
@@ -1552,19 +1567,53 @@ export default {
     }
     return handleBetaApiRequest(request, env, url, ctx);
   },
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
+    const cron = controller?.cron;
+    if (cron === TSTM_STATUS_SYNC_CRON) {
+      try {
+        const capability = getBetaTstmCapability(env);
+        if (!capability.available) {
+          let teardownFailed = false;
+          try {
+            await runTrackedOpsStateTeardown({ env });
+          } catch (error) {
+            teardownFailed = true;
+            await reportScheduledFailure(
+              ctx,
+              env,
+              'scheduled-tstm-status-teardown-failed',
+              '[beta-worker] TSTM status teardown failed',
+              error,
+            );
+          }
+          const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
+          if (teardownFailed) {
+            console.error('[beta-worker] TSTM status sync skipped; tracked-state teardown failed', reason);
+          } else {
+            console.info('[beta-worker] TSTM status sync skipped after tracked-state teardown', reason);
+          }
+          return;
+        }
+        await tstmWorker.scheduled(controller, env, ctx);
+      } catch (error) {
+        await reportScheduledFailure(ctx, env, 'scheduled-tstm-status-sync-failed', '[beta-worker] TSTM status sync failed', error);
+      }
+      return;
+    }
+    if (cron && cron !== STRIPE_CLEANUP_CRON) {
+      await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
+      return;
+    }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
-      console.error('[beta-worker] Stripe cleanup queue failed', error);
-      await reportWorkerError(ctx, env, error, 'scheduled-stripe-cleanup-failed');
+      await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
     }
     if (!env.DB) return;
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
     } catch (error) {
-      console.error('[beta-worker] retention cleanup failed', error);
-      await reportWorkerError(ctx, env, error, 'scheduled-retention-cleanup-failed');
+      await reportScheduledFailure(ctx, env, 'scheduled-retention-cleanup-failed', '[beta-worker] retention cleanup failed', error);
     }
   },
 };

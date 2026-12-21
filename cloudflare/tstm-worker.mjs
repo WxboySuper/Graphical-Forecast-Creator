@@ -8,8 +8,20 @@
  *
  * Only the `full` period is ever stored (the ingestion writes nothing else), so 4hr and 1hr are cache misses.
  * Responses are cached per colo for EDGE_TTL_SECONDS, so R2 is read on a cache miss only. The Worker holds
- * no secrets and serves no other paths.
+ * Better Stack sync needs BETTERSTACK_API_TOKEN and related Worker secrets (see docs/operations/auto-tstm-operations.md); the cron skips safely when absent.
  */
+
+import {
+  classifyTstmHealth,
+  healthCacheTtlSeconds,
+  healthHttpStatus,
+  healthJsonBody,
+} from './tstm-health-logic.mjs';
+import { readBetterStackConfig, runTstmStatusSync } from './tstm-status-sync.mjs';
+import { scrubLogText } from './log-scrub.mjs';
+
+/** Cloudflare cron for Better Stack status sync (also registered on gfc-beta). */
+export const TSTM_STATUS_SYNC_CRON = '3,33 * * * *';
 
 const TSTM_PREFIX = 'tstm/v1';
 const SUPPORTED_DAYS = new Set([1, 2]);
@@ -19,10 +31,8 @@ const EXPIRATION_HOURS = 6;
 // Keep in step with MAX_OBJECT_BYTES in scripts/tstm/publish.py. A larger object is treated as corrupt.
 const MAX_OBJECT_BYTES = 1024 * 1024;
 const EDGE_TTL_SECONDS = 300;
-const HEALTH_TTL_SECONDS = 60;
-// The publisher only rewrites changed data: Day 1 has a six-hour source cadence, Day 2 a daily cadence.
-const MAX_INGEST_AGE_MS = { 1: 7 * 60 * 60 * 1000, 2: 25 * 60 * 60 * 1000 };
 // Short cache for "no data yet" answers, so a missing object is not re-read from R2 on every poll.
+// Health JSON TTL is computed by healthCacheTtlSeconds(classification) in handleHealth.
 const MISS_TTL_SECONDS = 60;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MISS_CACHE = { 'Cache-Control': `public, max-age=${MISS_TTL_SECONDS}` };
@@ -69,7 +79,7 @@ const loadObjectText = async (bucket, day) => {
     if (object.size > MAX_OBJECT_BYTES) return { state: 'corrupt' };
     return { state: 'text', text: await object.text() };
   } catch {
-    return { state: 'unavailable' };
+    return { state: 'storage_error' };
   }
 };
 
@@ -84,7 +94,7 @@ const parseJson = (text) => {
 
 /**
  * Reads one stored day from R2. A miss, an oversize object, or unparseable JSON is reported as a state.
- * A failing R2 read (outage, timeout, binding error) is reported as `unavailable`, never thrown.
+ * A failing R2 read (outage, timeout, binding error) is reported as `storage_error`, never thrown.
  */
 const readStored = async (bucket, day) => {
   const loaded = await loadObjectText(bucket, day);
@@ -101,7 +111,9 @@ const handleLatest = async (url, bucket, now) => {
   if (period !== STORED_PERIOD) return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
 
   const entry = await readStored(bucket, day);
-  if (entry.state === 'unavailable') return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
+  if (entry.state === 'storage_error') {
+    return apiError(503, 'TSTM storage is temporarily unavailable.', 'unavailable', NO_STORE);
+  }
   if (entry.state === 'miss') return apiError(404, 'No cached TSTM data available.', 'cache_miss', MISS_CACHE);
   if (entry.state === 'corrupt') return apiError(404, 'Cached TSTM data is unavailable.', 'cache_corrupt', MISS_CACHE);
   if (isExpired(entry.data, now)) return apiError(404, 'Cached TSTM data has expired.', 'cache_stale', MISS_CACHE);
@@ -111,7 +123,9 @@ const handleLatest = async (url, bucket, now) => {
 /** Health of the stored `full` period for one day. */
 const periodHealth = async (bucket, day, now) => {
   const entry = await readStored(bucket, day);
-  if (entry.state === 'unavailable') return { available: false, reason: 'unavailable' };
+  if (entry.state === 'storage_error') {
+    return { available: false, reason: 'unavailable', storageReadError: true };
+  }
   if (entry.state === 'miss') return { available: false, reason: 'cache_miss' };
   if (entry.state === 'corrupt') return { available: false, reason: 'cache_corrupt' };
   const { run, ingestedAt, effectiveEnd } = entry.data;
@@ -119,9 +133,15 @@ const periodHealth = async (bucket, day, now) => {
   return { available: true, stale: false, run, ingestedAt, effectiveEnd };
 };
 
+const PUBLIC_HEALTH_FIELDS = ['available', 'stale', 'reason', 'run', 'ingestedAt', 'effectiveEnd'];
+/** Public health entry: allowlists the fields the status API contract exposes. */
+const publicHealthEntry = (entry) => Object.fromEntries(
+  Object.entries(entry).filter(([key]) => PUBLIC_HEALTH_FIELDS.includes(key)),
+);
+
 /** The cache health of one day: `full` from R2, and the other periods are always misses. */
 const dayHealth = async (bucket, day, now) => {
-  const health = { full: await periodHealth(bucket, day, now) };
+  const health = { full: publicHealthEntry(await periodHealth(bucket, day, now)) };
   for (const period of VALID_PERIODS) {
     if (period !== STORED_PERIOD) health[period] = { available: false, reason: 'cache_miss' };
   }
@@ -135,83 +155,27 @@ const handleStatus = async (bucket, now) => {
 };
 
 /**
- * Names the failure reason for one unavailable or stale day entry.
+ * Collects per-day health entries for both stored days, keeping internal storage-read flags for the sync.
  *
- * @param {object} entry One day's stored-period health entry.
- * @returns {string} The entry reason, or `unavailable` when it carries none.
+ * @param {object} bucket R2 binding holding the stored Auto-TSTM objects.
+ * @param {number} now Current time in milliseconds since epoch.
+ * @returns {Promise<Array<[number, object]>>}
  */
-const entryReason = (entry) => {
-  if (entry.reason) return entry.reason;
-  return 'unavailable';
-};
+export const collectTstmHealthEntries = async (bucket, now) => Promise.all(
+  [...SUPPORTED_DAYS].map(async (day) => [day, await periodHealth(bucket, day, now)]),
+);
 
 /**
- * Names the availability failure for one day, or null when the day is available and fresh.
+ * Late-only ingestion issues return 200 with a stale marker. Availability failures return 503.
  *
- * @param {number} day The guidance day (1 or 2).
- * @param {object} entry One day's stored-period health entry.
- * @returns {string|null} The named failure, or null when the entry is available.
- */
-const availabilityFailure = (day, entry) => {
-  if (!entry.available) return `tstm.day${day}.${entryReason(entry)}`;
-  if (entry.stale !== false) return `tstm.day${day}.${entryReason(entry)}`;
-  return null;
-};
-
-/**
- * Names the ingestion freshness failure for one available day, or null when it is current.
- *
- * @param {number} day The guidance day (1 or 2).
- * @param {object} entry One day's stored-period health entry.
- * @param {number} now Current time in milliseconds.
- * @returns {string|null} The named failure, or null when ingestion is within the source cadence.
- */
-const freshnessFailure = (day, entry, now) => {
-  const ingestedAt = Date.parse(entry.ingestedAt);
-  if (!Number.isFinite(ingestedAt)) return `tstm.day${day}.ingestion_stale`;
-  if (ingestedAt > now + 5 * 60_000) return `tstm.day${day}.ingestion_stale`;
-  if (now - ingestedAt > MAX_INGEST_AGE_MS[day]) return `tstm.day${day}.ingestion_stale`;
-  return null;
-};
-
-/**
- * Returns a named failure when a TSTM day is unavailable or outside its freshness limit.
- *
- * @param {number} day The guidance day (1 or 2).
- * @param {object} entry One day's stored-period health entry.
- * @param {number} now Current time in milliseconds.
- * @returns {string|null} The named failure, or null when the day is healthy.
- */
-const healthEntryFailure = (day, entry, now) => {
-  const failure = availabilityFailure(day, entry);
-  if (failure) return failure;
-  return freshnessFailure(day, entry, now);
-};
-
-/**
- * Collects the named health failures across both stored days.
- *
- * @param {Array<[number, object]>} entries Day and health-entry pairs.
- * @param {number} now Current time in milliseconds.
- * @returns {string[]} The named failures, empty when both days are healthy.
- */
-const healthFailures = (entries, now) => entries
-  .map(([day, entry]) => healthEntryFailure(day, entry, now))
-  .filter(Boolean);
-
-/**
- * Returns 503 unless both stored days are complete, valid, unexpired, and current for their source cadence.
- *
- * @param {object} bucket The TSTM R2 bucket.
- * @param {number} now Current time in milliseconds.
- * @returns {Promise<Response>} 200 when both days are healthy, otherwise a named 503.
+ * @param {object} bucket
+ * @param {number} now
  */
 const handleHealth = async (bucket, now) => {
-  const entries = await Promise.all([...SUPPORTED_DAYS].map(async (day) => [day, await periodHealth(bucket, day, now)]));
-  const failing = healthFailures(entries, now);
-  const isHealthy = failing.length === 0;
-  const ttl = isHealthy ? HEALTH_TTL_SECONDS : 5;
-  return json(isHealthy ? { ok: true } : { ok: false, failing }, isHealthy ? 200 : 503, { 'Cache-Control': `public, max-age=${ttl}` });
+  const entries = await collectTstmHealthEntries(bucket, now);
+  const classification = classifyTstmHealth(entries, now);
+  const ttl = healthCacheTtlSeconds(classification);
+  return json(healthJsonBody(classification), healthHttpStatus(classification), { 'Cache-Control': `public, max-age=${ttl}` });
 };
 
 /** Routes one GET to its handler. Storage problems answer 503 and are never cached. */
@@ -282,6 +246,26 @@ const cachedRoute = async (request, env, ctx, now) => {
 };
 
 export default {
+  async scheduled(controller, env) {
+    if (controller?.cron !== TSTM_STATUS_SYNC_CRON) return;
+    const bucket = env?.TSTM_BUCKET;
+    if (!bucket || typeof bucket.get !== 'function') {
+      console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
+      return;
+    }
+    if (!readBetterStackConfig(env)) {
+      console.info('[tstm-worker] scheduled sync skipped: Better Stack config missing');
+      return;
+    }
+    try {
+      const now = Date.now();
+      const entries = await collectTstmHealthEntries(bucket, now);
+      await runTstmStatusSync({ env, now, entries });
+    } catch (error) {
+      console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
+      throw error;
+    }
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');

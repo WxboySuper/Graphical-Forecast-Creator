@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS } from './beta-clerk-d1-worker.mjs';
+import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS, STRIPE_CLEANUP_CRON } from './beta-clerk-d1-worker.mjs';
+import { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
+import { parseJsonc } from './jsonc-test-helper.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -234,7 +236,7 @@ test('the beta wrangler config binds the TSTM bucket and enables the deployment 
 });
 
 test('the beta wrangler config routes asset paths through the Worker', async () => {
-  const config = JSON.parse(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  const config = parseJsonc(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
   assert.ok(config.assets.run_worker_first.includes('/assets'));
   assert.ok(config.assets.run_worker_first.includes('/assets/*'));
 });
@@ -1918,7 +1920,7 @@ test('Stripe cleanup queue failures reach Sentry without the customer id and sti
     return Promise.resolve(new Response(null, { status: 404 }));
   });
   try {
-    await worker.scheduled({}, env);
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assert.equal(recorder.calls.length, 1);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
@@ -1949,13 +1951,310 @@ test('Clerk deletion cleanup failures reach Sentry scrubbed and return 500', asy
   assertSentryReport(recorder.calls, 'clerk-deletion-cleanup-failed', ['cus_123456', 'test@example.com']);
 });
 
+test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment', async () => {
+  let bucketReads = 0;
+  let dbTouched = false;
+  const db = {
+    prepare: () => {
+      dbTouched = true;
+      return { run: async () => {} };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    TSTM_BUCKET: {
+      get: async () => {
+        bucketReads += 1;
+        return null;
+      },
+      put: async () => {},
+    },
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  assert.equal(bucketReads, 0);
+  assert.equal(dbTouched, false);
+});
+
+test('TSTM status teardown failures reach Sentry and log a distinct skip', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    TSTM_GENERATION_ENABLED: 'false',
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts(() => Promise.reject(new Error('update failed')));
+  const logs = [];
+  const originalInfo = console.info;
+  const originalError = console.error;
+  console.info = (...args) => { logs.push(args.join(' ')); };
+  console.error = (...args) => { logs.push(args.join(' ')); };
+  const waits = [];
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+  } finally {
+    console.info = originalInfo;
+    console.error = originalError;
+    recorder.restore();
+  }
+  assertSentryReport(recorder.calls, 'scheduled-tstm-status-teardown-failed');
+  assert.ok(logs.some((line) => line.includes('teardown failed')));
+  assert.ok(!logs.some((line) => line.includes('TSTM status sync skipped after tracked-state teardown')));
+});
+
+test('TSTM status cron tears down tracked state while emergency-disabled without full sync', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  let bucketReads = 0;
+  const originalGet = bucket.get;
+  bucket.get = (key) => {
+    bucketReads += 1;
+    return originalGet(key);
+  };
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    EMERGENCY_DISABLED_CAPABILITIES: 'TSTM_GENERATION_ENABLED',
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push({ method: init?.method ?? 'GET', host: url.hostname, path: url.pathname });
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(bucketReads > 0, 'emergency-disabled cron must still read tracked state');
+  assert.ok(
+    calls.some((call) => call.method === 'POST' && call.path.endsWith('/status-updates')),
+    'emergency-disabled cron must resolve tracked reports',
+  );
+  assert.ok(
+    !calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
+    'emergency-disabled cron must not run full Better Stack sync',
+  );
+});
+
+test('TSTM status cron tears down tracked Better Stack state when deployment-disabled', async () => {
+  const calls = [];
+  const env = {
+    ...createEnv({ prepare: () => ({ run: async () => {} }) }),
+    TSTM_GENERATION_ENABLED: 'false',
+    TSTM_BUCKET: {
+      get: async (key) => {
+        if (key !== 'tstm/v1/ops/betterstack-state.json') return null;
+        const body = JSON.stringify({ lateDegradedReportId: 'late-open' });
+        return { text: async () => body };
+      },
+      put: async () => {},
+    },
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(
+    calls.some((call) => call === 'POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates'),
+    'deployment-disabled cron must still resolve tracked status reports',
+  );
+});
+
+test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
+  let dbTouched = false;
+  const db = {
+    prepare: () => {
+      dbTouched = true;
+      return { run: async () => { throw new Error('retention should not run'); } };
+    },
+  };
+  let bucketReads = 0;
+  const env = {
+    ...createEnv(db),
+    TSTM_GENERATION_ENABLED: 'true',
+    TSTM_BUCKET: {
+      get: async (key) => {
+        bucketReads += 1;
+        if (key === 'tstm/v1/ops/betterstack-state.json') {
+          const body = JSON.stringify({ monitorOutageReportId: 'down-open' });
+          return { size: Buffer.byteLength(body), text: async () => body };
+        }
+        return null;
+      },
+      put: async () => {},
+    },
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push({ method: init?.method ?? 'GET', host: url.hostname, path: url.pathname });
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal(dbTouched, false);
+  assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
+  assert.ok(
+    calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
+    'TSTM sync must list Better Stack incidents',
+  );
+  assert.ok(
+    calls.some((call) => call.method === 'POST' && call.path.endsWith('/status-updates')),
+    'TSTM sync must reconcile the tracked monitor outage report',
+  );
+});
+
+test('TSTM status sync failures reach Sentry with the scheduled source tag', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    BETTERSTACK_API_TOKEN: 'token-test',
+    BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+    BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+    BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+    BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  let statusUpdates = 0;
+  const recorder = recordSentryPosts((input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return Promise.resolve(Response.json({ data: [] }));
+    }
+    if (String(input).includes('/status-updates')) {
+      statusUpdates += 1;
+      return Promise.reject(new Error('update failed with Bearer token-test'));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => { logs.push(args.join(' ')); };
+  const waits = [];
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
+    await Promise.all(waits);
+  } finally {
+    console.error = originalError;
+    recorder.restore();
+  }
+  assert.equal(statusUpdates, 1);
+  assertSentryReport(recorder.calls, 'scheduled-tstm-status-sync-failed', ['token-test']);
+  const betaError = logs.find((line) => line.includes('[beta-worker] TSTM status sync failed'));
+  assert.ok(betaError, 'beta worker logs the TSTM sync failure');
+  assert.match(betaError, /Bearer \[redacted\]/);
+  for (const line of logs) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
+  }
+});
+
+test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
+  let retentionRuns = 0;
+  let bucketReads = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = {
+    ...createEnv(db),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    TSTM_GENERATION_ENABLED: 'true',
+    TSTM_BUCKET: { get: async () => { bucketReads += 1; return null; }, put: async () => {} },
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: '99 99 * * *' }, env);
+  } finally {
+    recorder.restore();
+  }
+  assert.equal(retentionRuns, 0);
+  assert.equal(bucketReads, 0);
+  assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
+});
+
+test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
+  let retentionRuns = 0;
+  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const env = { ...createEnv(db) };
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({}, env);
+  assert.equal(retentionRuns, 2);
+});
+
+test('daily cleanup cron still runs retention and not TSTM sync', async () => {
+  let retentionRuns = 0;
+  let bucketReads = 0;
+  const db = {
+    prepare: () => ({
+      run: async () => { retentionRuns += 1; },
+    }),
+  };
+  const env = {
+    ...createEnv(db),
+    TSTM_GENERATION_ENABLED: 'true',
+    TSTM_BUCKET: { get: async () => { bucketReads += 1; return null; }, put: async () => {} },
+  };
+  delete env.STRIPE_SECRET_KEY;
+  assert.equal(STRIPE_CLEANUP_CRON, '0 4 * * *');
+  const config = parseJsonc(await readFile(new URL('./wrangler.beta.clerk-d1.jsonc', import.meta.url), 'utf8'));
+  assert.ok(config.triggers.crons.includes(STRIPE_CLEANUP_CRON));
+  assert.ok(config.triggers.crons.includes(TSTM_STATUS_SYNC_CRON));
+  await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  assert.equal(retentionRuns, 2);
+  assert.equal(bucketReads, 0);
+});
+
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
   delete env.STRIPE_SECRET_KEY;
   const recorder = recordSentryPosts();
   try {
-    await worker.scheduled({}, env);
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });

@@ -1,0 +1,307 @@
+/**
+ * Better Stack status page and incident API client (fetch-injectable for tests).
+ * API-created status reports intentionally set notify_subscribers: false.
+ */
+
+export const BETTERSTACK_REQUEST_TIMEOUT_MS = 8_000;
+const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
+const INCIDENTS_PER_PAGE = 50;
+const INCIDENTS_MAX_PAGES = 20;
+
+const authHeaders = (token) => ({
+  Authorization: `Bearer ${token}`,
+  'Content-Type': 'application/json',
+  Accept: 'application/json',
+});
+
+const parseJson = async (response) => {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * @param {typeof globalThis.fetch} fetchImpl
+ * @param {string} url
+ * @param {RequestInit} [init]
+ */
+export const betterStackFetch = (fetchImpl, url, init = {}) => {
+  const timeoutSignal = AbortSignal.timeout(BETTERSTACK_REQUEST_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
+  return fetchImpl(url, { ...init, signal });
+};
+
+/**
+ * @param {number} status
+ * @param {unknown} body
+ */
+export const isAlreadyResolvedOrClosed = (status, body) => {
+  const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
+  if (status === 404) {
+    if (/invalid|unauthorized|forbidden|permission|bearer|token|route|method/.test(text)) return false;
+    if (!text || text === '""' || text === '{}' || text === 'null' || text === '[]') return true;
+    return /not\s*found|unknown|does\s*not\s*exist|resolved|closed|no\s*longer/.test(text);
+  }
+  if (status !== 409) return false;
+  return /already\s+(been\s+)?(resolved|closed)|has\s+already\s+been\s+resolved|was\s+resolved|incident\s+is\s+(resolved|closed)|report\s+is\s+(resolved|closed)/.test(text);
+};
+
+const terminalStatusUpdateFailure = (status, body) => {
+  if (status === 404) {
+    const text = JSON.stringify(body?.errors ?? body ?? '').toLowerCase();
+    return /\breport\b|\bincident\b/.test(text);
+  }
+  return isAlreadyResolvedOrClosed(status, body);
+};
+
+/**
+ * @param {unknown} error
+ */
+export const isTerminalBetterStackStateError = (error) => {
+  if (!error || typeof error !== 'object') return false;
+  const httpStatus = /** @type {{ httpStatus?: number }} */ (error).httpStatus;
+  const responseBody = /** @type {{ responseBody?: unknown }} */ (error).responseBody;
+  if (typeof httpStatus !== 'number') return false;
+  return terminalStatusUpdateFailure(httpStatus, responseBody);
+};
+
+/**
+ * @param {string} label
+ * @param {number} status
+ * @param {unknown} body
+ */
+const apiError = (label, status, body) => {
+  const error = new Error(`${label}: HTTP ${status}`);
+  error.httpStatus = status;
+  error.responseBody = body;
+  return error;
+};
+
+const resourceRef = (resourceId, status) => ({
+  status_page_resource_id: String(resourceId),
+  status,
+});
+
+/** Keeps a bounded, readable snippet of an unexpected API response for diagnosis. */
+const bodySnippet = (body) => {
+  const text = JSON.stringify(body ?? null);
+  return text.length > 300 ? `${text.slice(0, 300)}...` : text;
+};
+
+/**
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.statusPageId
+ * @param {string} options.resourceId
+ * @param {string} title
+ * @param {string} message
+ * @param {'degraded'|'downtime'} resourceStatus
+ * @param {typeof globalThis.fetch} fetchImpl
+ */
+export const createStatusReport = async ({
+  token, statusPageId, resourceId, title, message, resourceStatus,
+}, fetchImpl = fetch) => {
+  const response = await betterStackFetch(fetchImpl,
+    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`,
+    {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({
+        title,
+        message,
+        report_type: 'manual',
+        notify_subscribers: false,
+        affected_resources: [resourceRef(resourceId, resourceStatus)],
+      }),
+    },
+  );
+  const body = await parseJson(response);
+  if (!response.ok) throw apiError('Better Stack status report create failed', response.status, body);
+  const id = String(body?.data?.id ?? body?.id ?? '').trim();
+  if (!id) throw new Error(`Better Stack status report create returned no id: ${bodySnippet(body)}`);
+  return id;
+};
+
+/**
+ * @param {object} options
+ * @param {string} reportId
+ * @param {string} message
+ * @param {'degraded'|'downtime'|'resolved'} resourceStatus
+ */
+export const createStatusUpdate = async ({
+  token, statusPageId, resourceId, reportId, message, resourceStatus,
+}, fetchImpl = fetch) => {
+  const response = await betterStackFetch(fetchImpl,
+    `${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports/${encodeURIComponent(reportId)}/status-updates`,
+    {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: JSON.stringify({
+        message,
+        notify_subscribers: false,
+        affected_resources: [resourceRef(resourceId, resourceStatus)],
+      }),
+    },
+  );
+  if (response.ok) return;
+  const body = await parseJson(response);
+  throw apiError('Better Stack status update failed', response.status, body);
+};
+
+/**
+ * @param {object} options
+ */
+export const createInternalIncident = async ({
+  token, requesterEmail, summary, description,
+}, fetchImpl = fetch) => {
+  const response = await betterStackFetch(fetchImpl, `${INCIDENTS_ORIGIN}/api/v8/incidents`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({
+      summary,
+      description,
+      requester_email: requesterEmail,
+      email: true,
+      call: false,
+      sms: false,
+      push: false,
+      team_wait: null,
+      wait: null,
+    }),
+  });
+  const body = await parseJson(response);
+  if (!response.ok) throw apiError('Better Stack internal incident create failed', response.status, body);
+  const id = String(body?.data?.id ?? '').trim();
+  if (!id) throw new Error(`Better Stack internal incident create returned no id: ${bodySnippet(body)}`);
+  return id;
+};
+
+/**
+ * @param {object} options
+ */
+export const resolveInternalIncident = async ({
+  token, incidentId, resolvedBy = 'API',
+}, fetchImpl = fetch) => {
+  const response = await betterStackFetch(fetchImpl, `${INCIDENTS_ORIGIN}/api/v8/incidents/${encodeURIComponent(incidentId)}/resolve`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ resolved_by: resolvedBy }),
+  });
+  if (response.ok) return;
+  const body = await parseJson(response);
+  if (isAlreadyResolvedOrClosed(response.status, body)) return;
+  throw apiError('Better Stack incident resolve failed', response.status, body);
+};
+
+/**
+ * @param {unknown} body
+ * @param {Array<unknown>} rows
+ */
+const incidentListHasNextPage = (body, rows) => {
+  const pagination = body?.pagination ?? body?.meta?.pagination;
+  if (pagination && typeof pagination === 'object') {
+    if ('next_page' in pagination) {
+      const nextPage = pagination.next_page;
+      return { hasNext: nextPage !== null && nextPage !== undefined && nextPage !== false && nextPage !== '', explicit: true };
+    }
+    if ('next' in pagination) {
+      const next = pagination.next;
+      return { hasNext: next !== null && next !== undefined && next !== false && next !== '', explicit: true };
+    }
+    const page = Number(pagination.page ?? pagination.current_page);
+    const totalPages = Number(pagination.total_pages);
+    if (Number.isFinite(page) && Number.isFinite(totalPages)) {
+      return { hasNext: page < totalPages, explicit: true };
+    }
+    return { hasNext: rows.length > 0, explicit: false };
+  }
+  return { hasNext: rows.length > 0, explicit: false };
+};
+
+/**
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} [options.monitorId]
+ * @param {string[]} [options.ignoreIncidentIds] Known internal incident ids without a monitor link.
+ * @returns {Promise<Array<{id: string, cause: string|null, monitorId: string|null}>>}
+ */
+export const listOpenMonitorIncidents = async ({
+  token, monitorId, ignoreIncidentIds = [],
+}, fetchImpl = fetch) => {
+  const monitorFilter = monitorId ? String(monitorId) : '';
+  const ignoredIds = new Set(ignoreIncidentIds.map(String).filter(Boolean));
+  const incidents = [];
+  const seenIds = new Set();
+  const seenRowIds = new Set();
+  for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
+    const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
+    url.searchParams.set('resolved', 'false');
+    if (monitorFilter) url.searchParams.set('monitor_id', monitorFilter);
+    url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+    url.searchParams.set('page', String(page));
+    const response = await betterStackFetch(fetchImpl, url.toString(), { headers: authHeaders(token) });
+    const body = await parseJson(response);
+    if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body);
+    if (!Array.isArray(body?.data)) {
+      throw apiError('Better Stack incident list had invalid data', response.status, body);
+    }
+    const rows = body.data;
+    if (rows.length === 0) break;
+    let pageHasNewRows = false;
+    for (const row of rows) {
+      const id = row?.id;
+      if (id === undefined || id === null) {
+        throw apiError('Better Stack incident list row missing id', 200, { invalidRows: true });
+      }
+      const rowId = String(id);
+      if (!seenRowIds.has(rowId)) {
+        seenRowIds.add(rowId);
+        pageHasNewRows = true;
+      }
+      const relationshipId = row.relationships?.monitor?.data?.id;
+      if (!relationshipId && ignoredIds.has(rowId)) continue;
+      if (monitorFilter) {
+        if (!relationshipId) {
+          console.warn('[tstm-status] skipping unlinked incident row', rowId);
+          continue;
+        }
+        if (String(relationshipId) !== monitorFilter) continue;
+      }
+      const incidentId = rowId;
+      if (seenIds.has(incidentId)) continue;
+      seenIds.add(incidentId);
+      incidents.push({
+        id: incidentId,
+        cause: row.attributes?.cause ?? null,
+        monitorId: relationshipId ? String(relationshipId) : null,
+      });
+    }
+    const { hasNext, explicit } = incidentListHasNextPage(body, rows);
+    if (!hasNext || (!explicit && !pageHasNewRows)) break;
+    if (page === INCIDENTS_MAX_PAGES) {
+      throw apiError('Better Stack open incident list exceeded page cap', 200, {
+        truncated: true,
+        pages: INCIDENTS_MAX_PAGES,
+      });
+    }
+  }
+  return incidents;
+};
+
+export const LATE_DEGRADED_TITLE = 'Auto-TSTM guidance is running late';
+export const LATE_DEGRADED_MESSAGE = 'Cached Auto-TSTM Day 1 or Day 2 guidance is older than expected (Day 1 vs REFS cycle deadlines; Day 2 vs its freshness window). The service remains available; fresh guidance will return after the next successful publish.';
+export const LATE_RECOVERY_MESSAGE = 'Auto-TSTM guidance is fresh again for all tracked days.';
+export const LATE_SUPERSEDED_BY_OUTAGE_MESSAGE = 'Auto-TSTM availability is degraded; this late-data notice is closed without a recovery announcement.';
+export const LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE = 'Auto-TSTM availability is also degraded; this late-data notice is superseded by the outage report.';
+export const LATE_SUPERSEDED_BY_MONITOR_MESSAGE = 'Auto-TSTM monitor downtime is active; this late-data notice is closed while the outage is investigated.';
+export const LATE_ROLLBACK_MESSAGE = 'This late-data notice was withdrawn because status tracking could not be saved. The next sync will re-evaluate Auto-TSTM guidance.';
+export const MONITOR_OUTAGE_ROLLBACK_MESSAGE = 'This downtime notice was withdrawn because status tracking could not be saved. The next sync will re-evaluate Auto-TSTM monitor health.';
+
+export const MONITOR_DOWN_TITLE = 'Auto-TSTM health check failing';
+export const MONITOR_DOWN_MESSAGE = 'Monitoring detected that Auto-TSTM stopped responding on beta. The issue is being investigated and updates will follow.';
+export const MONITOR_RECOVERY_MESSAGE = 'Auto-TSTM is responding again on beta. A write-up will follow.';
+
+export const INTERNAL_LATE_SUMMARY = 'Auto-TSTM cached guidance is late (internal)';
+export const INTERNAL_LATE_DESCRIPTION = 'The scheduled freshness check found Day 1 or Day 2 guidance past its expected deadline (REFS cycles for Day 1, ingest window for Day 2). This is an internal alert; the public status page shows degraded, not a full outage.';

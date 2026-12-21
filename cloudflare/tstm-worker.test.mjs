@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import worker from './tstm-worker.mjs';
+import worker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 
 const ORIGIN = 'https://app.gfcweather.com';
 const env = { CORS_ALLOWED_ORIGINS: `${ORIGIN},http://localhost:3002` };
@@ -155,7 +155,7 @@ test('status reports each day with full as the only available period', async () 
   assert.equal(body.cache.day2.full.reason, 'cache_miss');
 });
 
-test('health is 200 only when day 1 and day 2 are fresh and recently ingested', async () => {
+test('health returns 200 for late-only day 2 and 503 for real availability failures', async () => {
   const objects = {
     'tstm/v1/day1/full.json': stored(),
     'tstm/v1/day2/full.json': stored({ day: 2 }),
@@ -175,8 +175,8 @@ test('health is 200 only when day 1 and day 2 are fresh and recently ingested', 
     ...objects,
     'tstm/v1/day2/full.json': stored({ day: 2, ingestedAt: '2026-06-14T12:59:59Z' }),
   })));
-  assert.equal(stale.status, 503);
-  assert.deepEqual(await stale.json(), { ok: false, failing: ['tstm.day2.ingestion_stale'] });
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), { ok: true, stale: true, late: ['tstm.day2.ingestion_stale'] });
 
   const missingDay = await withFrozenClock(() => serve('/api/tstm/health', bucketWith({ 'tstm/v1/day1/full.json': stored() })));
   assert.equal(missingDay.status, 503);
@@ -290,6 +290,122 @@ test('query parameters the handlers ignore do not split the edge cache', async (
     assert.equal(store.size, 2, 'one latest entry and one status entry');
   } finally {
     delete globalThis.caches;
+  }
+});
+
+const tstmSyncEnv = (bucket) => ({
+  TSTM_BUCKET: bucket,
+  BETTERSTACK_API_TOKEN: 'token-test',
+  BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+  BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+  BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+  BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+});
+
+test('scheduled handler ignores a mismatched cron without reading R2', async () => {
+  const bucket = bucketWith({ 'tstm/v1/day1/full.json': stored() });
+  await worker.scheduled({ cron: '0 4 * * *' }, { TSTM_BUCKET: bucket });
+  assert.deepEqual(bucket.reads, []);
+});
+
+test('scheduled handler returns without reading R2 when TSTM_BUCKET is missing', async () => {
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, {});
+  } finally { console.error = originalError; }
+  assert.ok(errors.some((line) => line.includes('TSTM_BUCKET missing')));
+});
+
+test('scheduled handler runs the Better Stack status sync on the TSTM cron', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+    }),
+    put: async () => {},
+  };
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+  try {
+    await withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket)));
+  } finally { globalThis.fetch = originalFetch; }
+  assert.ok(calls.some(({ url }) => url.startsWith('https://incidents.betterstack.com/api/v8/incidents')));
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer token-test');
+});
+
+test('scheduled handler ignores a missing cron without reading R2', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+    }),
+    put: async () => {},
+  };
+  const originalFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = async () => {
+    fetches += 1;
+    return Response.json({ data: [] });
+  };
+  try {
+    await worker.scheduled({}, tstmSyncEnv(bucket));
+  } finally { globalThis.fetch = originalFetch; }
+  assert.deepEqual(bucket.reads, []);
+  assert.equal(fetches, 0);
+});
+
+test('scheduled handler skips before reading R2 when Better Stack config is missing', async () => {
+  const bucket = {
+    ...bucketWith({ 'tstm/v1/day1/full.json': stored() }),
+    put: async () => {},
+  };
+  const logs = [];
+  const originalInfo = console.info;
+  console.info = (...args) => { logs.push(args.join(' ')); };
+  try {
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, { TSTM_BUCKET: bucket });
+  } finally { console.info = originalInfo; }
+  assert.deepEqual(bucket.reads, []);
+  assert.ok(logs.some((line) => line.includes('Better Stack config missing')));
+});
+
+test('scheduled handler logs and propagates Better Stack sync failures', async () => {
+  const bucket = {
+    ...bucketWith({
+      'tstm/v1/day1/full.json': stored(),
+      'tstm/v1/day2/full.json': stored({ day: 2 }),
+      'tstm/v1/ops/betterstack-state.json': { monitorOutageReportId: 'down-open' },
+    }),
+    put: async () => {},
+  };
+  const errors = [];
+  const originalError = console.error;
+  const originalFetch = globalThis.fetch;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  globalThis.fetch = async (input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    throw new Error('update failed with Bearer token-test');
+  };
+  try {
+    await assert.rejects(
+      () => withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket))),
+      /update failed/i,
+    );
+  } finally {
+    console.error = originalError;
+    globalThis.fetch = originalFetch;
+  }
+  assert.ok(errors.some((line) => line.includes('[tstm-worker] status sync error')));
+  for (const line of errors) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
   }
 });
 

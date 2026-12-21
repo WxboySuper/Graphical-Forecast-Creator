@@ -2,16 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from './site-worker.mjs';
+import { parseJsonc } from './jsonc-test-helper.mjs';
 
 const apiRequest = (path = '/api/capabilities/status', options = {}) =>
   new Request(`https://gfcweather.com/api${path.startsWith('/api') ? path.slice(4) : path}`, options);
 
 const noAssetsForApi = { fetch: () => assert.fail('API paths must not fall through to assets') };
-
-/** Parse a Wrangler config, dropping the comments and trailing commas JSONC allows. */
-const parseJsonc = (source) => JSON.parse(source
-  .replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
-  .replace(/,\s*([}\]])/g, '$1'));
 
 test('serves application paths from the SPA asset binding on the canonical host', async () => {
   const request = new Request('https://gfcweather.com/forecast/workspace');

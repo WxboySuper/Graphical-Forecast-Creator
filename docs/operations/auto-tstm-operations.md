@@ -42,7 +42,7 @@ cron (gfc-mesoscale-scheduler, :07 and :37)
 2. **Repository secrets** (Settings, Secrets and variables, Actions):
    - `TSTM_R2_BUCKET`: the bucket name from step 1.
    - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: already used by mesoscale. Their R2 API token must also have object read and write on the TSTM bucket. Check its scope, and widen it or create a second token limited to both buckets.
-3. **Worker config (beta)**: no standalone deploy and no zone route. `cloudflare/wrangler.beta.clerk-d1.jsonc` binds `TSTM_BUCKET` to `gfc-tstm` and sets `TSTM_GENERATION_ENABLED=true`, so the normal beta release deploys the delegation. `cloudflare/wrangler.tstm.jsonc` stays a standalone template for a future production hostname. Do not add an `/api/tstm/*` route on `app.gfcweather.com` as part of beta work.
+3. **Worker config (beta)**: no standalone deploy and no zone route. `cloudflare/wrangler.beta.clerk-d1.jsonc` binds `TSTM_BUCKET` to `gfc-tstm` and sets `TSTM_GENERATION_ENABLED=true`, so the normal beta release deploys the delegation. `cloudflare/wrangler.tstm.jsonc` stays a standalone template for a future production hostname (no Better Stack status cron on that worker; only `gfc-beta` registers `3,33 * * * *`). Do not add an `/api/tstm/*` route on `app.gfcweather.com` as part of beta work.
 4. **Scheduler**: the `7,37 * * * *` cron ships with the next release of `gfc-mesoscale-scheduler`, through the existing `release-beta.yml` deploy. The existing `GITHUB_DISPATCH_TOKEN` covers the new dispatch.
 5. **Enable ingestion**: set repository variable `TSTM_INGEST_ENABLED=true`, then run `tstm-ingest.yml` manually once and read its log. Expect `day N run ...: written` (or `not_ready` before SPC posts).
 6. **Verify after the beta deploy** (see the check list below), with `curl https://beta.gfcweather.com/api/capabilities/status` reporting `available: true` and `curl https://beta.gfcweather.com/api/tstm/status` showing the stored days.
@@ -121,6 +121,34 @@ Capability-disabled responses use the standard gate body and **do not** include 
 Responses never include filesystem paths, Python stderr, stack traces, or other internal details.
 
 ## Operational health
+
+`GET /api/tstm/health` (beta) checks both stored days. Availability problems (missing, corrupt, expired window, R2 errors) return **503**. When the only issue is late REFS guidance, the endpoint returns **200** with `{ ok: true, stale: true, late: [...] }` so Better Stack HTTP monitors stay green while operators still see lateness in the JSON body.
+
+Day 1 lateness compares the stored `run` time to the newest REFS cycle whose usual write deadline has passed: writes land about **2h40** after **00Z/18Z** and **2h10** after **06Z/12Z**, with **45 minutes** of grace after that usual write time. Day 2 lateness still uses a flat **25-hour** limit on `ingestedAt`.
+
+The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` scheduled sync (`3,33 * * * *` UTC) to post a **degraded** public Better Stack status report and an **internal** e-mail incident when guidance is late-only, and to mirror Auto-TSTM monitor outages as a single **downtime** public report per outage. State lives in R2 at `tstm/v1/ops/betterstack-state.json`. Beta deploys rewrite Worker **vars** from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so set **all** Better Stack bindings as **Worker secrets** on `gfc-beta` (they survive deploy):
+
+| Secret | Purpose |
+| --- | --- |
+| `BETTERSTACK_API_TOKEN` | Better Stack API bearer token |
+| `BETTERSTACK_STATUS_PAGE_ID` | Status page id for public degraded/downtime reports |
+| `BETTERSTACK_TSTM_RESOURCE_ID` | Affected resource id for Auto-TSTM on that page |
+| `BETTERSTACK_TSTM_MONITOR_ID` | HTTP monitor id used to list open monitor incidents |
+| `BETTERSTACK_REQUESTER_EMAIL` | Requester and resolver email for internal v8 incidents |
+
+Example after generating `cloudflare/wrangler.beta.clerk-d1.generated.jsonc`:
+
+```bash
+printf '%s' "$BETTERSTACK_API_TOKEN" | pnpm dlx wrangler@4 secret put BETTERSTACK_API_TOKEN --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+printf '%s' "$BETTERSTACK_STATUS_PAGE_ID" | pnpm dlx wrangler@4 secret put BETTERSTACK_STATUS_PAGE_ID --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+# …repeat for BETTERSTACK_TSTM_RESOURCE_ID, BETTERSTACK_TSTM_MONITOR_ID, BETTERSTACK_REQUESTER_EMAIL
+```
+
+The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only `3,33 * * * *` runs the TSTM status sync. A scheduled invocation with no `cron` field still runs the daily Stripe cleanup and retention path (legacy test/dev behavior).
+
+API-created Better Stack status reports and updates intentionally set `notify_subscribers: false` so subscriber e-mail is not duplicated while operators still receive the internal v8 incident e-mail for late data.
+
+Do not treat the late-only **200** health contract as fully live in operations until all five Better Stack secrets above are set on `gfc-beta` and deployed. Until then the scheduled sync skips Better Stack mutations, so operators only see lateness in `/api/tstm/health` JSON without the degraded public report or internal e-mail incident.
 
 `GET /api/tstm/status` returns a public-safe summary:
 

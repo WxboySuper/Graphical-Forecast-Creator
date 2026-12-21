@@ -1,6 +1,12 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
+import {
+  formatSentryMessage,
+  isUnsafeSentryCode,
+  isUnsafeSentryTypeName,
+  scrubLogText,
+} from './log-scrub.mjs';
 
 const MAX_SENTRY_ENVELOPE_BYTES = 100 * 1024;
 
@@ -75,33 +81,14 @@ function sentryForwardError(error) {
 const SENTRY_CLIENT_NAME = 'gfc-beta-worker';
 const SENTRY_CLIENT_VERSION = '1.0.0';
 const SENTRY_REPORTER_TIMEOUT_MS = 2_000;
-const REDACTED = '[redacted]';
-const UNSAFE_CODE_PREFIXES = ['acct_', 'cus_', 'evt_', 'in_', 'pi_', 'pm_', 're_', 'sess_', 'sub_', 'user_'];
-const SECRET_CODE_PREFIXES = ['sk_', 'pk_', 'rk_', 'whsec_'];
-const UNSAFE_ID_PATTERN = new RegExp(`\\b(?:${UNSAFE_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
-const SECRET_ID_PATTERN = new RegExp(`\\b(?:${SECRET_CODE_PREFIXES.map((prefix) => prefix.replace(/_$/, '')).join('|')})_[A-Za-z0-9_-]+`, 'gi');
-
-/** Removes emails, account and Stripe identifiers, bearer tokens, secrets, and URL query strings from error text. */
-function scrubSentryText(value) {
-  return String(value ?? '')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, REDACTED)
-    .replace(SECRET_ID_PATTERN, REDACTED)
-    .replace(UNSAFE_ID_PATTERN, REDACTED)
-    .replace(/\b((?:clerk|user|legacy|stripe|customer|subscription|account)(?:_?id)?\s*[:=]\s*)[A-Za-z0-9_-]+/gi, `$1${REDACTED}`)
-    .replace(/\bBearer\s+\S+/gi, `Bearer ${REDACTED}`)
-    .replace(/https?:\/\/[^\s"']+/g, (url) => {
-      try { return new URL(url).origin; } catch { return REDACTED; }
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 512);
-}
+/** Scrubs secrets and identifiers from text before it is logged or reported. */
+export const scrubBetaWorkerText = scrubLogText;
 
 /** Returns a safe exception type name, falling back to Error. */
 function sentryExceptionType(error) {
   const name = error?.name;
   if (typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name)) return 'Error';
-  if (UNSAFE_CODE_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) return 'Error';
+  if (isUnsafeSentryTypeName(name)) return 'Error';
   return name;
 }
 
@@ -110,14 +97,13 @@ function sentryErrorCode(error) {
   const code = error?.code;
   if (typeof code !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(code)) return null;
   if (/^[0-9]+$/.test(code)) return null;
-  const lower = code.toLowerCase();
-  if ([...UNSAFE_CODE_PREFIXES, ...SECRET_CODE_PREFIXES].some((prefix) => lower.startsWith(prefix))) return null;
+  if (isUnsafeSentryCode(code)) return null;
   return code;
 }
 
 /** Returns the scrubbed source tag, falling back to unknown-error. */
 function sentrySourceTag(source) {
-  return scrubSentryText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
+  return scrubBetaWorkerText(source || 'unknown-error').slice(0, 64) || 'unknown-error';
 }
 
 /** Returns a trimmed, length-capped env string, or null when unset or blank. */
@@ -128,7 +114,7 @@ function trimmedEnvValue(env, key, maxLength) {
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
-  const message = scrubSentryText(error instanceof Error ? error.message : error) || 'Unknown error';
+  const message = formatSentryMessage(error) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
   const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
