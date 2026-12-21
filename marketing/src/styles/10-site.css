@@ -9,6 +9,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip}
 a{color:inherit}img{display:block}
 .eyebrow{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+.eyebrow.keyword{margin:0;font-size:.72rem;line-height:1.3;letter-spacing:.12em}
+.step .eyebrow.keyword{margin-top:2px}
+.step .eyebrow.keyword+h2,.section-head .eyebrow.keyword+h2{margin-top:4px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(18px,4vw,56px)}
 h2.big{font-size:clamp(2.2rem,4.6vw,4.2rem);letter-spacing:-.03em;line-height:1;margin:12px 0 16px}
 .lede{color:var(--ink-soft);font-size:1.15rem;line-height:1.6;max-width:640px;margin:0}
