@@ -1,0 +1,19 @@
+src/features/yearInForecasting/genericYearView.css
+  s_78f5d678782251::t_4fe5c1d1f985ff 4-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46d84f34787827be3f1e59723c008ea11937cae2",
+  "prompts": {},
+  "sessions": {
+    "s_78f5d678782251": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296f9-f084-7ae2-a8cc-71162ca8b945",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
