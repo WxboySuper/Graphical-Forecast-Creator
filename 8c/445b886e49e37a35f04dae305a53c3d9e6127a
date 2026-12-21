@@ -1,0 +1,19 @@
+src/store/winterSlice.test.ts
+  s_c336634486abff::t_ce1f135511a0c1 2,248-263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c445b886e49e37a35f04dae305a53c3d9e6127a",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
