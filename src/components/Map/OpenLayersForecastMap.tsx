@@ -8,7 +8,7 @@
  * the small imperative surface needed by the forecast page.
  */
 import {
-  forwardRef,
+  type Ref,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -109,12 +109,15 @@ export { getCustomStyleSignature, removeDrawInteraction };
 
 type OpenLayersForecastMapProps = {
   tstmPreviewFeatures?: GeoJsonFeature[];
+  ref?: Ref<MapAdapterHandle<OLMap> | null>;
 };
 
 // Main map component using OpenLayers, implementing the MapAdapterHandle interface for integration with the rest of the app.
 // @codescene(disable:"Code Duplication")
-const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLayersForecastMapProps>(
-  ({ tstmPreviewFeatures = [] }, ref) => {
+const OpenLayersForecastMap = ({
+  tstmPreviewFeatures = [],
+  ref,
+}: OpenLayersForecastMapProps) => {
     const {
       dispatch,
       drawingState,
@@ -1428,8 +1431,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
         <UnofficialBadge />
       </div>
     );
-  },
-);
+};
 
 OpenLayersForecastMap.displayName = "OpenLayersForecastMap";
 

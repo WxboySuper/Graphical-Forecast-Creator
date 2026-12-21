@@ -4,7 +4,6 @@
  */
 
 import React, {
-  forwardRef,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -72,6 +71,7 @@ interface OpenLayersVerificationMapProps {
   legendOpen?: boolean;
   datEvidence?: DatEvidence | null;
   datVisible?: boolean;
+  ref?: React.Ref<MapAdapterHandle<OLMap> | null>;
 }
 
 type VerificationOutlookType = NonNullable<
@@ -250,10 +250,14 @@ export const VerifMapLegendToggleButton: React.FC<{
 
 // OpenLayers map component for verification view,
 // supporting categorical and probabilistic outlooks with storm report overlays and base map style switching.
-const OpenLayersVerificationMap = forwardRef<
-  MapAdapterHandle<OLMap> | null,
-  OpenLayersVerificationMapProps
->(({ activeOutlookType = "categorical", selectedDay = 1, legendOpen = false, datEvidence = null, datVisible = true }, ref) => {
+const OpenLayersVerificationMap = ({
+  activeOutlookType = "categorical",
+  selectedDay = 1,
+  legendOpen = false,
+  datEvidence = null,
+  datVisible = true,
+  ref,
+}: OpenLayersVerificationMapProps) => {
   const dispatch = useDispatch();
   const [showStylePicker, setShowStylePicker] = useState(false);
   const [mobileLegendOpen, setMobileLegendOpen] = useState(false);
@@ -748,7 +752,7 @@ const OpenLayersVerificationMap = forwardRef<
       <UnofficialBadge />
     </div>
   );
-});
+};
 
 OpenLayersVerificationMap.displayName = "OpenLayersVerificationMap";
 
