@@ -1,0 +1,30 @@
+src/components/Winter/core/winterLayerMapping.ts
+  s_c8d598ffc74537::t_c469cfc0725edb 1-98
+src/components/Winter/core/winterReduxModel.ts
+  s_c8d598ffc74537::t_62d37fb63ed020 13,16-19,23
+  s_c8d598ffc74537::t_48e1a69288eeb1 14-15,20-22
+src/components/Winter/core/winterAreaMapping.ts
+  s_c8d598ffc74537::t_1486423393c714 1-54
+src/components/Winter/core/winterValueEquality.ts
+  s_c8d598ffc74537::t_2f064c70a04c0c 1-29
+src/components/Winter/core/winterEditorTypes.ts
+  s_c8d598ffc74537::t_949b2e363325c8 1-14
+src/components/Winter/core/winterEditorOverrides.ts
+  s_c8d598ffc74537::t_e105941a7a4954 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00b521f719a27732f156fc723e7b29ab7ec5151c",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
