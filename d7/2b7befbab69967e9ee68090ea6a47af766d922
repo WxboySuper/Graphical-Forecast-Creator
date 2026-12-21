@@ -1,0 +1,20 @@
+e2e/marketing-home.spec.ts
+  s_b9a445379b041d::t_4d09816b4590aa 1-6,9-52,55-59,61,76-91,96-99
+  s_b9a445379b041d::t_3230a31a8ba9f2 7-8,53-54,60,62-75,92-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d72b7befbab69967e9ee68090ea6a47af766d922",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
