@@ -1538,7 +1538,7 @@ async function reportScheduledFailure(ctx, env, source, message, error) {
   try {
     await reportWorkerError(ctx, env, error, source);
   } catch (reportError) {
-    console.error(message, scrubBetaWorkerText(formatScheduledError(reportError)));
+    console.error('[beta-worker] scheduled error reporting failed', scrubBetaWorkerText(formatScheduledError(reportError)));
   }
 }
 
