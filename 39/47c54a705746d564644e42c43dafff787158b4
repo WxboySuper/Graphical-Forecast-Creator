@@ -1,0 +1,21 @@
+marketing/src/scripts/home.js
+  s_6bac04c375daf6::t_dd47d5e86b7b23 170,173,177,180
+marketing/src/styles/10-site.css
+  s_6bac04c375daf6::t_76b2250fc5c04e 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3947c54a705746d564644e42c43dafff787158b4",
+  "prompts": {},
+  "sessions": {
+    "s_6bac04c375daf6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d697a841fffe2gU8So12rKflNQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
