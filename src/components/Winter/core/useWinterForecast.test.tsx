@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, renderHook } from '@testing-library/react';
@@ -11,7 +11,8 @@ describe('useWinterForecast', () => {
 
   it('flushes a recent edit before a layout switch reads the next workspace', () => {
     const store = configureStore({ reducer: { winter: winterReducer } });
-    const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store, children });
+    const TestProvider = Provider as unknown as ComponentType<{ store: typeof store }>;
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
     const { result } = renderHook(() => useWinterForecast(null, true), { wrapper });
     act(() => {
       result.current.updateDoc((doc) => ({ ...doc, discussion: '<p>recent unsaved edit</p>' }));

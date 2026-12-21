@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, renderHook } from '@testing-library/react';
@@ -35,7 +35,8 @@ const sampleWithTitle = (title: string) => ({ ...createExampleDoc(), title });
 
 const renderWinterHook = (initialProps: { userId?: string | null; enabled?: boolean } = {}) => {
   const store = configureStore({ reducer: { winter: winterReducer } });
-  const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store, children });
+  const TestProvider = Provider as unknown as ComponentType<{ store: typeof store }>;
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
   const hook = renderHook(
     (props: { userId?: string | null; enabled?: boolean }) => useWinterForecast(props.userId, props.enabled ?? true),
     { initialProps, wrapper },
