@@ -95,6 +95,30 @@ import { handleForecastDrawEnd } from "./openLayersForecastDrawHandlers";
 import { getCustomStyleSignature, removeDrawInteraction } from "./openLayersForecastUtilityHelpers";
 export { getCustomStyleSignature, removeDrawInteraction };
 
+type OutlookFeatureApplierOptions = {
+  getStyle: () => ReturnType<typeof toOlStyle> | ReturnType<typeof toGhostOlStyle>;
+  stableId: string;
+  outlookType: string;
+  probability: string;
+  feature: GeoJsonFeature;
+};
+
+/** Builds a feature-sync applier that styles an outlook feature and attaches its metadata. */
+const createOutlookFeatureApplier = ({
+  getStyle,
+  stableId,
+  outlookType,
+  probability,
+  feature,
+}: OutlookFeatureApplierOptions) => (item: OLFeature<Geometry>): void => {
+  item.setStyle(getStyle());
+  item.set("featureId", stableId);
+  item.set("outlookType", outlookType);
+  item.set("probability", probability);
+  item.set("isSignificant", Boolean(feature.properties?.isSignificant));
+  item.set("derivedFrom", feature.properties?.derivedFrom);
+};
+
 type OpenLayersForecastMapProps = {
   tstmPreviewFeatures?: GeoJsonFeature[];
 };
@@ -778,6 +802,11 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
       const catSource = catSourceRef.current;
       const ghostSource = ghostSourceRef.current;
       const format = new GeoJSON();
+      const readFeature = (feature: GeoJsonFeature) => () =>
+        format.readFeature(feature, {
+          dataProjection: "EPSG:4326",
+          featureProjection: "EPSG:3857",
+        });
       const maxZIndex = serializedFeatures.reduce(
         (max, { zIndex }) => Math.max(max, zIndex),
         -Infinity,
@@ -804,23 +833,18 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
               Boolean(feature.properties?.isSignificant),
               String(feature.properties?.derivedFrom),
             ].join("|"),
-            read: () => format.readFeature(feature, {
-              dataProjection: "EPSG:4326",
-              featureProjection: "EPSG:3857",
-            }),
-            apply: (item: OLFeature<Geometry>) => {
-              item.setStyle(
+            read: readFeature(feature),
+            apply: createOutlookFeatureApplier({
+              getStyle: () =>
                 toOlStyle(
                   { outlookType, probability },
                   { isTopLayer, outlookOpacity },
                 ),
-              );
-              item.set("featureId", stableId);
-              item.set("outlookType", outlookType);
-              item.set("probability", probability);
-              item.set("isSignificant", Boolean(feature.properties?.isSignificant));
-              item.set("derivedFrom", feature.properties?.derivedFrom);
-            },
+              stableId,
+              outlookType,
+              probability,
+              feature,
+            }),
             targetSource,
           };
         },
@@ -849,10 +873,7 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
                 category.order,
                 getCustomStyleSignature(category.style, zIndex === highestCustomZIndex),
               ].join("|"),
-              read: () => format.readFeature(feature, {
-                dataProjection: "EPSG:4326",
-                featureProjection: "EPSG:3857",
-              }),
+              read: readFeature(feature),
               apply: (item: OLFeature<Geometry>) => {
                 item.setStyle(
                   toCustomOlStyle(
@@ -899,20 +920,15 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
                 Boolean(feature.properties?.isSignificant),
                 String(feature.properties?.derivedFrom),
               ].join("|"),
-              read: () => format.readFeature(feature, {
-                dataProjection: "EPSG:4326",
-                featureProjection: "EPSG:3857",
-              }),
-              apply: (item: OLFeature<Geometry>) => {
-                item.setStyle(
+              read: readFeature(feature),
+              apply: createOutlookFeatureApplier({
+                getStyle: () =>
                   toGhostOlStyle({ outlookType, probability, isCategorical }),
-                );
-                item.set("featureId", stableId);
-                item.set("outlookType", outlookType);
-                item.set("probability", probability);
-                item.set("isSignificant", Boolean(feature.properties?.isSignificant));
-                item.set("derivedFrom", feature.properties?.derivedFrom);
-              },
+                stableId,
+                outlookType,
+                probability,
+                feature,
+              }),
               targetSource: ghostSource,
             });
           });
