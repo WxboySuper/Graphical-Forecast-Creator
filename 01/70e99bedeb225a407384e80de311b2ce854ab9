@@ -1,0 +1,30 @@
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_344f1acaea8023::t_0f30d159197f57 65-68,70-73,75-78,80-83
+  s_344f1acaea8023::t_3eb0ee05eb8a73 123
+  s_344f1acaea8023::t_51b9ce9fc7b9ea 69,74,79,84,149-150
+  s_344f1acaea8023::t_bef22b95081dc6 1
+src/components/Winter/core/winterModel.ts
+  s_344f1acaea8023::t_c4b50eb189989e 150,152-153,155,158-159,161-163,166-172
+  s_344f1acaea8023::t_de14786e3bc6ca 151
+src/components/Winter/core/winterLayerMapping.ts
+  s_344f1acaea8023::t_75744a5cbf9c01 71-74
+  s_344f1acaea8023::t_8ec9959869862b 75,80
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_344f1acaea8023::t_ffd0388244e618 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0170e99bedeb225a407384e80de311b2ce854ab9",
+  "prompts": {},
+  "sessions": {
+    "s_344f1acaea8023": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65974091ffelAdEgEbPBMOxjL",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
