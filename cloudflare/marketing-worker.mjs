@@ -23,7 +23,7 @@ const redirect = (url, hostname) => {
 };
 
 const isAllowedMarketingHost = (url, env) => {
-  if (!isMarketingHost(env?.CANONICAL_HOST) || !isMarketingHost(env?.WWW_HOST)) return false;
+  if (!hasMarketingHosts(env)) return false;
   return [env.CANONICAL_HOST, env.WWW_HOST].some((host) => url.hostname.toLowerCase() === host.toLowerCase());
 };
 
