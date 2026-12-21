@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Launch notice:** The app and marketing site show a dismissible GFC 2.2 banner linking to the What's new page, and it removes itself after its scheduled expiry.
+- **Marketing site address:** Visits to www.gfcweather.com now redirect to gfcweather.com while keeping the path and query.
 - **Security reports:** The contact page now lists how to report a security problem privately by email or through GitHub, and gfcweather.com publishes a security.txt file and security policy.
 
 <!-- Add stable-line changes here. -->
