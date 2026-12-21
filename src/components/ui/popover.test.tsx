@@ -49,7 +49,13 @@ describe('Popover components', () => {
     expect(screen.getByTestId('anchor')).toHaveTextContent('Anchor');
     expect(screen.getByText('Content')).toHaveAttribute('data-align', 'center');
     expect(screen.getByText('Content')).toHaveAttribute('data-side-offset', '4');
-    expect(screen.getByText('Content')).toHaveClass('z-dropdown', 'w-72');
+    expect(screen.getByText('Content')).toHaveClass(
+      'z-dropdown',
+      'w-72',
+      'focus-visible:ring-2',
+      'focus-visible:ring-ring',
+      'focus-visible:ring-offset-2'
+    );
     expect(screen.getByText('Content')).toHaveStyle({ zIndex: String(POPOVER_Z_INDEX) });
     expect(POPOVER_Z_INDEX).toBeGreaterThan(1400);
     expect(ref.current).toBe(screen.getByText('Content'));

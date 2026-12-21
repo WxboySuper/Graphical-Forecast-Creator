@@ -744,21 +744,61 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   });
 });
 
-test('cloud cycle quota check rejects writes at the limit', async () => {
+const cloudCycleQuotaDatabase = (count = 100) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  for (let index = 0; index < 100; index += 1) {
+  for (let index = 0; index < count; index += 1) {
     const id = `existing-${index}`;
     db.cloudCycles.set(`user_beta_test:${id}`, {
       id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
       payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
     });
   }
+  return db;
+};
+
+test('cloud cycle quota check rejects writes at the limit', async () => {
+  const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
       id: 'new-cycle', label: 'New', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
     } });
     assert.equal(response.status, 409);
+  });
+});
+
+test('cloud cycle update-only writes return not found before checking quota', async () => {
+  const db = cloudCycleQuotaDatabase();
+  await withClerkFetch(async () => {
+    const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(updated.status, 200);
+    assert.equal(db.cloudCycles.size, 100);
+    assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'Updated');
+
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 100);
+  });
+});
+
+test('cloud cycle update-only writes do not recreate deleted cycles when below quota', async () => {
+  const db = cloudCycleQuotaDatabase(1);
+  await withClerkFetch(async () => {
+    const removed = await call('/api/cloud-cycles/existing-0', createEnv(db), { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    assert.equal(db.cloudCycles.size, 0);
+
+    const staleUpdate = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Stale', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(staleUpdate.status, 404);
+    assert.deepEqual(await staleUpdate.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 0);
   });
 });
 
@@ -799,6 +839,49 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
   } finally { sqlite.close(); }
 });
 
+/** Verifies cloud_cycles upsert, updateOnly guard, createdAt preservation, and quota triggers in SQLite. */
+function assertCloudCycleSqliteWrites(sqlite) {
+  const cycleWrite = sqlite.prepare(`INSERT INTO cloud_cycles
+    (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
+      OR (? = 0 AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?)
+    ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
+      metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
+      payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
+  const runCycleWrite = (id, limit, { metadataJson = '{}', createdAt = 'created', updatedAt = 'updated', updateOnly = 0 } = {}) =>
+    cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', metadataJson, '{}', 2, createdAt, updatedAt, 'user_sqlite', id, updateOnly, 'user_sqlite', limit);
+  const countUserCycles = () => sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count;
+
+  runCycleWrite('cycle-1', 1, {
+    metadataJson: JSON.stringify({ createdAt: '2026-10-15T00:00:00.000Z', updatedAt: '2026-10-15T00:00:00.000Z' }),
+    createdAt: '2026-10-15T00:00:00.000Z',
+    updatedAt: '2026-10-15T00:00:00.000Z',
+  });
+  assert.equal(countUserCycles(), 1);
+  assert.equal(runCycleWrite('cycle-missing', 10, { updateOnly: 1 }).changes, 0);
+  assert.equal(countUserCycles(), 1);
+  const existingUpdateOnly = runCycleWrite('cycle-1', 1, {
+    metadataJson: JSON.stringify({ createdAt: '2026-10-15T05:00:00.000Z', updatedAt: '2026-10-15T05:00:00.000Z' }),
+    createdAt: '2026-10-15T05:00:00.000Z',
+    updatedAt: '2026-10-15T05:00:00.000Z',
+    updateOnly: 1,
+  });
+  assert.equal(existingUpdateOnly.changes, 1);
+  const updatedRow = sqlite.prepare('SELECT created_at, updated_at, metadata_json FROM cloud_cycles WHERE user_id = ? AND id = ?').get('user_sqlite', 'cycle-1');
+  assert.equal(updatedRow.created_at, '2026-10-15T00:00:00.000Z');
+  assert.equal(updatedRow.updated_at, '2026-10-15T05:00:00.000Z');
+  assert.equal(JSON.parse(updatedRow.metadata_json).createdAt, '2026-10-15T00:00:00.000Z');
+  assert.equal(runCycleWrite('cycle-2', 1).changes, 0);
+  assert.equal(countUserCycles(), 1);
+  const directCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+    (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, '{}', '{}', 2, 'created', 'updated')`);
+  for (let index = 1; index < 100; index += 1) directCycle.run(`cycle-${index + 1}`, 'user_sqlite', 'cycle', '2026-10-15');
+  assert.throws(() => directCycle.run('cycle-over-limit', 'user_sqlite', 'cycle', '2026-10-15'), /cloud_cycle_quota_reached/);
+  assert.throws(() => sqlite.prepare('UPDATE cloud_cycles SET payload_bytes = ? WHERE user_id = ? AND id = ?').run(750001, 'user_sqlite', 'cycle-1'), /cloud_cycle_too_large/);
+}
+
 test('D1 capacity and merge SQL execute against SQLite', async () => {
   const { sqlite } = await createD1SQLite();
   try {
@@ -837,27 +920,7 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
       .run('user_sqlite', JSON.stringify({ legacy: true, theme: 'legacy' }), '2026-10-15');
     assert.deepStrictEqual(JSON.parse(sqlite.prepare('SELECT data_json FROM user_settings WHERE user_id = ?').get('user_sqlite').data_json), { legacy: true, theme: 'local' });
 
-    const cycleWrite = sqlite.prepare(`INSERT INTO cloud_cycles
-      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        OR (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?
-      ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
-        metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
-        payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
-    const runCycleWrite = (id, limit) => cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', '{}', '{}', 2, 'created', 'updated', 'user_sqlite', id, 'user_sqlite', limit);
-    runCycleWrite('cycle-1', 1);
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
-    const noOpRetry = runCycleWrite('cycle-1', 1);
-    assert.equal(noOpRetry.changes, 1);
-    runCycleWrite('cycle-2', 1);
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
-    const directCycle = sqlite.prepare(`INSERT INTO cloud_cycles
-      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, '{}', '{}', 2, 'created', 'updated')`);
-    for (let index = 1; index < 100; index += 1) directCycle.run(`cycle-${index + 1}`, 'user_sqlite', 'cycle', '2026-10-15');
-    assert.throws(() => directCycle.run('cycle-over-limit', 'user_sqlite', 'cycle', '2026-10-15'), /cloud_cycle_quota_reached/);
-    assert.throws(() => sqlite.prepare('UPDATE cloud_cycles SET payload_bytes = ? WHERE user_id = ? AND id = ?').run(750001, 'user_sqlite', 'cycle-1'), /cloud_cycle_too_large/);
+    assertCloudCycleSqliteWrites(sqlite);
 
     const slots = Array.from({ length: 2 }, (_, index) => `('product-${String(index + 1).padStart(2, '0')}')`).join(', ');
     const insertSlot = sqlite.prepare(`WITH slots(slot_id) AS (VALUES ${slots})
