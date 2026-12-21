@@ -1,0 +1,23 @@
+src/pages/CloudLibraryPage.test.tsx
+  s_ebb0f7489d74c4::t_ad50485804e059 96-102
+src/pages/CloudLibraryPage.tsx
+  s_ebb0f7489d74c4::t_ad50485804e059 136
+CHANGELOG.md
+  s_ebb0f7489d74c4::t_ad50485804e059 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d23dba0cb18bd6ad7176ac473addd5ccc689c796",
+  "prompts": {},
+  "sessions": {
+    "s_ebb0f7489d74c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d668f4429ffetb0irzXkazxks0",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
