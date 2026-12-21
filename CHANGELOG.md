@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Auto-TSTM status after publish:** The Better Stack status sync now runs soon after each successful Auto-TSTM publish instead of waiting for the next half-hour backup sync, so a fresh publish clears late guidance on the status page sooner. Cron and publish-triggered runs share a D1 lease so they cannot open duplicate reports. Late-data internal alerts now use Better Stack's documented incident fields, and sync errors carry a bounded, sanitized response body to make failures diagnosable.
+- **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 - **Missing app assets:** Requests for missing files under `/assets/` now return a 404 on beta as well as production instead of the app shell. A non-successful HTML error from the asset service is no longer replaced with a misleading 404, and the 404 keeps the site's security headers.
 - **Winter bottom layout space:** The bottom control dock now sizes to its content instead of reserving a tall empty strip, so the map keeps the room on the Draw tab and on phones.
 - **Beta saved-data manifest check:** Beta sign-in now checks the migration manifest before importing saved data. A snapshot whose manifest is missing or incomplete, or that is not listed for the sign-in email hash, is rejected with nothing imported.
@@ -51,6 +53,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Dependencies
 
 - **Server libraries:** Updated Sentry Node to 11.28.0, Firebase Admin to 14.7.0, and Stripe to 23.4.0 to keep hosted error monitoring, account data access, and premium checkout reliable with no forecast workflow changes.
+- **App libraries:** Updated Clerk (3.40.0 backend, 6.22.3 React) for sign-in, Radix UI dialogs, menus, popovers, tabs, and tooltips, Sentry React 11.28.0 for error reporting, Firebase 13.5.1 for account data, Immer 11.2.15, Lucide 1.94.0 icons, React Router 8.5.5 for navigation, and related build and font tooling with no forecast workflow changes.
 - **Server libraries:** Updated Sentry Node to 11.27.0, express-rate-limit to 8.7.6, Firebase Admin to 14.6.0, and Stripe to 23.3.0 to keep hosted error monitoring, abuse protection, account data access, and premium checkout reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk backend to 3.36.0 and Clerk React to 6.20.1, Redux Toolkit to 2.16.0, Sentry React to 11.23.0, Turf to 7.5.1, Immer to 11.2.14, Lucide icons to 1.87.0, map styling to 13.10.0, and Tailwind merging to 3.7.3 with related build and test tools while keeping forecast, discussion, monitor, and verification behavior unchanged.
 - **Server error reporting:** Updated the server Sentry SDK from 11.19.0 to 11.23.0 to keep hosted error monitoring reliable with no forecast workflow changes.

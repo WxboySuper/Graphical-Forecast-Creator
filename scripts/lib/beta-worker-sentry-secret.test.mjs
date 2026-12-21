@@ -19,3 +19,11 @@ test('the beta release deploys through the shared emergency redeploy workflow', 
   const workflow = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
   assert.match(workflow, /uses: \.\/\.github\/workflows\/deploy-workers\.yml/);
 });
+
+test('beta deploy uploads the status sync trigger secret with the Worker', () => {
+  const deploy = readFileSync(new URL('../../.github/workflows/deploy-workers.yml', import.meta.url), 'utf8');
+  const release = readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8');
+  assert.match(deploy, /OPS_HEARTBEAT_SECRET: \$\{\{ secrets\.OPS_HEARTBEAT_SECRET \}\}/);
+  assert.match(deploy, /\["SENTRY_BROWSER_DSN", "OPS_HEARTBEAT_SECRET"\]/);
+  assert.match(release, /OPS_HEARTBEAT_SECRET: \$\{\{ secrets\.OPS_HEARTBEAT_SECRET \}\}/);
+});

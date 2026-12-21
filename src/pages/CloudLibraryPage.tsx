@@ -133,7 +133,7 @@ const getUtilityCardCopy = (premiumActive: boolean, isExpiredPremium: boolean): 
     return 'Your previously saved cycles remain available to open and export.';
   }
 
-  return 'Your library stays readable locally; signing in restores access to hosted cycles.';
+  return 'Your saved cycles remain available to open. Saving to the cloud needs Premium.';
 };
 
 /** Support actions rendered in the right-side cloud utility card. */

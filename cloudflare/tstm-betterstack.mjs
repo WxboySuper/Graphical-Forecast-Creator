@@ -3,10 +3,14 @@
  * API-created status reports intentionally set notify_subscribers: false.
  */
 
+import { scrubLogText } from './log-scrub.mjs';
+
 export const BETTERSTACK_REQUEST_TIMEOUT_MS = 8_000;
 const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
 const INCIDENTS_PER_PAGE = 50;
 const INCIDENTS_MAX_PAGES = 20;
+const ERROR_BODY_MAX_LENGTH = 300;
+const MIN_REDACT_SECRET_LENGTH = 6;
 
 const authHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
@@ -14,11 +18,18 @@ const authHeaders = (token) => ({
   Accept: 'application/json',
 });
 
-const parseJson = async (response) => {
+const readResponseBody = async (response) => {
+  let text = '';
   try {
-    return await response.json();
+    text = await response.text();
   } catch {
-    return undefined;
+    return { body: undefined, text: '' };
+  }
+  if (!text) return { body: undefined, text: '' };
+  try {
+    return { body: JSON.parse(text), text };
+  } catch {
+    return { body: undefined, text };
   }
 };
 
@@ -67,15 +78,46 @@ export const isTerminalBetterStackStateError = (error) => {
   return terminalStatusUpdateFailure(httpStatus, responseBody);
 };
 
+/** Replaces literal configured secret values before general log scrubbing. */
+const redactSecrets = (value, secrets) => {
+  let text = String(value ?? '');
+  for (const secret of secrets) {
+    if (typeof secret !== 'string' || secret.length < MIN_REDACT_SECRET_LENGTH) continue;
+    text = text.split(secret).join('[redacted]');
+  }
+  return text;
+};
+
+/** Recursively scrubs strings in a parsed response body before attaching it to an error. */
+const sanitizeBody = (value, secrets) => {
+  if (typeof value === 'string') return scrubLogText(redactSecrets(value, secrets), Number.POSITIVE_INFINITY);
+  if (Array.isArray(value)) return value.map((item) => sanitizeBody(item, secrets));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeBody(item, secrets)]));
+  }
+  return value;
+};
+
+/** Builds a bounded, readable, scrubbed snippet of an API response body for error messages. */
+const bodySnippet = (body, text = '', secrets = []) => {
+  let raw = '';
+  if (typeof text === 'string' && text.trim()) raw = text;
+  else if (body !== undefined && body !== null) raw = JSON.stringify(body);
+  if (!raw) return '';
+  return scrubLogText(redactSecrets(raw, secrets), ERROR_BODY_MAX_LENGTH);
+};
+
 /**
  * @param {string} label
  * @param {number} status
  * @param {unknown} body
+ * @param {{ text?: string, secrets?: string[] }} [options]
  */
-const apiError = (label, status, body) => {
-  const error = new Error(`${label}: HTTP ${status}`);
+const apiError = (label, status, body, { text = '', secrets = [] } = {}) => {
+  const snippet = bodySnippet(body, text, secrets);
+  const error = new Error(snippet ? `${label}: HTTP ${status}: ${snippet}` : `${label}: HTTP ${status}`);
   error.httpStatus = status;
-  error.responseBody = body;
+  error.responseBody = sanitizeBody(body, secrets);
   return error;
 };
 
@@ -83,12 +125,6 @@ const resourceRef = (resourceId, status) => ({
   status_page_resource_id: String(resourceId),
   status,
 });
-
-/** Keeps a bounded, readable snippet of an unexpected API response for diagnosis. */
-const bodySnippet = (body) => {
-  const text = JSON.stringify(body ?? null);
-  return text.length > 300 ? `${text.slice(0, 300)}...` : text;
-};
 
 /**
  * @param {object} options
@@ -117,10 +153,10 @@ export const createStatusReport = async ({
       }),
     },
   );
-  const body = await parseJson(response);
-  if (!response.ok) throw apiError('Better Stack status report create failed', response.status, body);
+  const { body, text } = await readResponseBody(response);
+  if (!response.ok) throw apiError('Better Stack status report create failed', response.status, body, { text, secrets: [token] });
   const id = String(body?.data?.id ?? body?.id ?? '').trim();
-  if (!id) throw new Error(`Better Stack status report create returned no id: ${bodySnippet(body)}`);
+  if (!id) throw new Error(`Better Stack status report create returned no id: ${bodySnippet(body, text, [token])}`);
   return id;
 };
 
@@ -146,8 +182,8 @@ export const createStatusUpdate = async ({
     },
   );
   if (response.ok) return;
-  const body = await parseJson(response);
-  throw apiError('Better Stack status update failed', response.status, body);
+  const { body, text } = await readResponseBody(response);
+  throw apiError('Better Stack status update failed', response.status, body, { text, secrets: [token] });
 };
 
 /**
@@ -168,13 +204,12 @@ export const createInternalIncident = async ({
       sms: false,
       push: false,
       team_wait: null,
-      wait: null,
     }),
   });
-  const body = await parseJson(response);
-  if (!response.ok) throw apiError('Better Stack internal incident create failed', response.status, body);
+  const { body, text } = await readResponseBody(response);
+  if (!response.ok) throw apiError('Better Stack internal incident create failed', response.status, body, { text, secrets: [token, requesterEmail] });
   const id = String(body?.data?.id ?? '').trim();
-  if (!id) throw new Error(`Better Stack internal incident create returned no id: ${bodySnippet(body)}`);
+  if (!id) throw new Error(`Better Stack internal incident create returned no id: ${bodySnippet(body, text, [token, requesterEmail])}`);
   return id;
 };
 
@@ -190,9 +225,9 @@ export const resolveInternalIncident = async ({
     body: JSON.stringify({ resolved_by: resolvedBy }),
   });
   if (response.ok) return;
-  const body = await parseJson(response);
+  const { body, text } = await readResponseBody(response);
   if (isAlreadyResolvedOrClosed(response.status, body)) return;
-  throw apiError('Better Stack incident resolve failed', response.status, body);
+  throw apiError('Better Stack incident resolve failed', response.status, body, { text, secrets: [token, resolvedBy] });
 };
 
 /**
@@ -242,10 +277,10 @@ export const listOpenMonitorIncidents = async ({
     url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
     url.searchParams.set('page', String(page));
     const response = await betterStackFetch(fetchImpl, url.toString(), { headers: authHeaders(token) });
-    const body = await parseJson(response);
-    if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body);
+    const { body, text } = await readResponseBody(response);
+    if (!response.ok) throw apiError('Better Stack incident list failed', response.status, body, { text, secrets: [token] });
     if (!Array.isArray(body?.data)) {
-      throw apiError('Better Stack incident list had invalid data', response.status, body);
+      throw apiError('Better Stack incident list had invalid data', response.status, body, { text, secrets: [token] });
     }
     const rows = body.data;
     if (rows.length === 0) break;
@@ -253,7 +288,7 @@ export const listOpenMonitorIncidents = async ({
     for (const row of rows) {
       const id = row?.id;
       if (id === undefined || id === null) {
-        throw apiError('Better Stack incident list row missing id', 200, { invalidRows: true });
+        throw apiError('Better Stack incident list row missing id', 200, { invalidRows: true }, { secrets: [token] });
       }
       const rowId = String(id);
       if (!seenRowIds.has(rowId)) {
@@ -284,7 +319,7 @@ export const listOpenMonitorIncidents = async ({
       throw apiError('Better Stack open incident list exceeded page cap', 200, {
         truncated: true,
         pages: INCIDENTS_MAX_PAGES,
-      });
+      }, { secrets: [token] });
     }
   }
   return incidents;

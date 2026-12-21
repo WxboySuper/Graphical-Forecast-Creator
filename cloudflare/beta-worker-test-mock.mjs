@@ -264,6 +264,7 @@ class D1Mock {
     this.metricEvents = new Set();
     this.billingCleanupQueue = new Map();
     this.deletedBilling = new Map();
+    this.tstmStatusSyncLocks = new Map();
     this.batchSizes = [];
   }
   /** Creates a bound statement handle for the given SQL, mirroring the D1 prepare API. */
@@ -271,7 +272,7 @@ class D1Mock {
   /** Runs statements with snapshot rollback on failure, mirroring D1 batch atomicity for these tests. */
   async batch(statements) {
     this.batchSizes.push(statements.length);
-    const state = Object.fromEntries(['users', 'settings', 'records', 'entitlements', 'metrics', 'cloudCycles', 'workflowAwareness', 'customProducts', 'stripeEvents', 'billingCleanupQueue', 'deletedBilling']
+    const state = Object.fromEntries(['users', 'settings', 'records', 'entitlements', 'metrics', 'cloudCycles', 'workflowAwareness', 'customProducts', 'stripeEvents', 'billingCleanupQueue', 'deletedBilling', 'tstmStatusSyncLocks']
       .map((key) => [key, new Map([...this[key]].map(([id, value]) => [id, structuredClone(value)]))]));
     const metricEvents = new Set(this.metricEvents);
     try {
@@ -305,7 +306,8 @@ class D1Mock {
 
 function runMutation(database, sql, params) {
   const handlers = [runUserMutation, runJsonMutation, runCycleMutation, runStripeMutation,
-    runBillingMutation, runWorkflowMutation, runProductMutation, runRecordMutation, runDeleteMutation];
+    runBillingMutation, runWorkflowMutation, runProductMutation, runRecordMutation, runDeleteMutation,
+    runTstmStatusSyncLockMutation];
   for (const handler of handlers) {
     const result = handler(database, sql, params);
     if (result !== UNHANDLED_QUERY) return result;
@@ -314,6 +316,31 @@ function runMutation(database, sql, params) {
 }
 
 function result(changes = 1) { return { meta: { changes } }; }
+
+function acquireTstmStatusSyncLock(locks, params) {
+  const [lockName, owner, expiresAt, now] = params;
+  const current = locks.get(lockName);
+  if (current && current.expires_at > now) return result(0);
+  locks.set(lockName, { lock_name: lockName, owner, expires_at: expiresAt });
+  return result(1);
+}
+
+function releaseTstmStatusSyncLock(locks, params) {
+  const [lockName, owner] = params;
+  const current = locks.get(lockName);
+  if (!current || current.owner !== owner) return result(0);
+  locks.delete(lockName);
+  return result(1);
+}
+
+function runTstmStatusSyncLockMutation(db, sql, params) {
+  const handlers = [
+    ['INSERT INTO tstm_status_sync_locks', acquireTstmStatusSyncLock],
+    ['DELETE FROM tstm_status_sync_locks', releaseTstmStatusSyncLock],
+  ];
+  const match = handlers.find(([prefix]) => sql.startsWith(prefix));
+  return match ? match[1](db.tstmStatusSyncLocks, params) : UNHANDLED_QUERY;
+}
 
 function runUserMutation(db, sql, params) {
   if (sql.startsWith('INSERT INTO users')) return result(insertUser(db, sql, params));
