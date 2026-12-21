@@ -475,6 +475,18 @@ export interface SanitizeWinterDocOptions {
   preserveIds?: boolean;
 }
 
+const isMissingWindowId = (value: unknown): boolean => value === null || value === undefined;
+
+/** Resolves a stored area's window link, keeping unlinked areas as null and dropping stale links. */
+const resolveStoredAreaWindowId = (
+  value: unknown,
+  windowMap: Map<string, string>,
+): string | null | undefined => {
+  if (isMissingWindowId(value)) return null;
+  if (value === '') return null;
+  return windowMap.get(String(value));
+};
+
 /** Validates and re-keys an imported or stored JSON document; returns null if the shape is unusable. */
 export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOptions = {}): WinterForecastDoc | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -545,10 +557,6 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
   });
 
   const areaIds = new Set<string>();
-  const resolveAreaWindowId = (value: unknown): string | null | undefined => {
-    if (value === null || value === undefined || value === '') return null;
-    return windowMap.get(String(value));
-  };
   const areas: WinterArea[] = [];
   if (Array.isArray(source.areas)) {
     for (const item of source.areas) {
@@ -556,7 +564,7 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
       const record = item as Record<string, unknown>;
       const geometry = record.geometry;
       if (!isValidPolygon(geometry)) continue;
-      const windowId = resolveAreaWindowId(record.windowId);
+      const windowId = resolveStoredAreaWindowId(record.windowId, windowMap);
       const layerId = layerMap.get(String(record.layerId ?? ''));
       if (windowId === undefined || !layerId) continue;
       const oldLayerId = String(record.layerId ?? '');
