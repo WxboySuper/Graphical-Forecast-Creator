@@ -1,0 +1,19 @@
+scripts/marketing/build.test.mjs
+  s_b9a445379b041d::t_cd11b44e47c376 190-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "75b7148dbd673bffe8aa1983ed97f34055db92ac",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
