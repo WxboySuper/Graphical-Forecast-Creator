@@ -72,7 +72,7 @@ describe('WinterStage3Controls', () => {
     jest.mocked(submitFeedback).mockRejectedValueOnce(new Error('failed'));
     const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
     fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={{ ...user }} />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });

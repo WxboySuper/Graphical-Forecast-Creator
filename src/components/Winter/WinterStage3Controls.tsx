@@ -44,17 +44,22 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dismissedInMemory = useRef(false);
+  // Key on the account id: auth providers can hand back a new object for the same account.
+  const uid = user?.uid ?? null;
+  const activeUid = useRef(uid);
+  activeUid.current = uid;
 
   useEffect(() => {
     setError(null);
-    if (!user || !isFeedbackEnabled()) {
+    setSending(false);
+    if (!uid || !isFeedbackEnabled()) {
       setShowPrompt(false);
       return;
     }
     if (hasSeenPrompt()) return;
     if (dismissedInMemory.current) return;
     setShowPrompt(true);
-  }, [user]);
+  }, [uid]);
 
   const dismiss = () => {
     dismissedInMemory.current = true;
@@ -65,6 +70,7 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
 
   const sendPreference = async (preferred: WinterLayout) => {
     if (!user || sending) return;
+    const sentBy = user.uid;
     setSending(true);
     setError(null);
     try {
@@ -74,11 +80,13 @@ const useWinterLayoutFeedback = (user: AuthBackendUser | null): WinterLayoutFeed
         contactOk: false,
         page: window.location.pathname,
       });
-      dismiss();
+      // A late success for a signed-out account must not hide the prompt from the next one.
+      if (activeUid.current === sentBy) dismiss();
     } catch (submitError) {
+      if (activeUid.current !== sentBy) return;
       setError(submitError instanceof FeedbackSubmitError ? submitError.message : 'Could not send feedback. Try again.');
     } finally {
-      setSending(false);
+      if (activeUid.current === sentBy) setSending(false);
     }
   };
 
@@ -115,7 +123,7 @@ const WinterLayoutFeedbackPrompt = ({ sending, error, onDismiss, onPreference }:
         <h2 id="winter-layout-feedback-title" className="text-sm font-semibold">Which Winter layout do you prefer?</h2>
         <p className="mt-1 text-xs text-muted-foreground">Your choice goes to the GFC team through the feedback service.</p>
       </div>
-      <button type="button" aria-label="Dismiss layout feedback" disabled={sending} className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2 disabled:opacity-50" onClick={onDismiss}>×</button>
+      <button type="button" aria-label="Dismiss layout feedback" className="rounded px-1 text-muted-foreground focus-visible:outline focus-visible:outline-2" onClick={onDismiss}>×</button>
     </div>
     <div className="mt-3 flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={sending} onClick={() => onPreference('sidebar')}>Prefer sidebar</Button>
