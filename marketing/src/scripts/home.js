@@ -167,17 +167,16 @@ function initMaps(maplibregl){document.querySelectorAll('.ml').forEach(el=>{if(e
 // maplibre-gl 6 ships as an ES module; load its CSS and module only when a map illustration nears the viewport
 const mapOpts=document.body.dataset,mapModule=mapOpts.maplibreModule,mapCss=mapOpts.maplibreCss;
 const isMapAsset=u=>{try{const x=new URL(u,location.href);return x.origin===location.origin&&x.pathname.startsWith('/assets/h/maplibre-')}catch{return false}};
-let mapsLoading=false,mapsLoaded=false;
+let mapsLoaded=false;
 function cssReady(){const existing=document.querySelector('link[rel=stylesheet][data-maplibre]');if(existing)return Promise.resolve();
  return new Promise((resolve,reject)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';l.onload=resolve;l.onerror=()=>{l.remove();reject(new Error('MapLibre stylesheet failed to load'))};document.head.append(l)})}
-function loadMaps(){if(mapsLoaded)return;if(mapsLoading)return;
+function loadMaps(){if(mapsLoaded)return;
  if(!isMapAsset(mapModule)||!isMapAsset(mapCss)){console.warn('MapLibre asset URLs are missing or invalid.');return}
  if(!document.querySelector('.ml'))return;
- mapsLoading=true;
  Promise.all([cssReady(),import(new URL(mapModule,location.href).href)]).then(([,m])=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib);mapsLoaded=true}).catch(err=>{console.warn('Hero map unavailable; showing the static background.',err)})}
-function watchMaps(){const boxes=[...document.querySelectorAll('.appbox')].filter(b=>b.querySelector('.ml'));if(!boxes.length)return;
+function watchMaps(){const maps=[...document.querySelectorAll('.ml')];if(!maps.length)return;
  if(typeof IntersectionObserver!=='function'){loadMaps();return}
  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();loadMaps()}},{rootMargin:'200px 0px'});
- boxes.forEach(b=>io.observe(b))}
+ maps.forEach(el=>io.observe(el))}
 if(document.readyState==='complete')watchMaps();else addEventListener('load',watchMaps,{once:true});
 })();
