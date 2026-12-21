@@ -566,7 +566,7 @@ describe('forecastSlice undo/redo', () => {
     expect(snapshotSource).toEqual({ name: 'SPC', tags: ['initial'] });
   });
 
-  test('isolates feature clones across sequential history snapshots', () => {
+  test('reuses unchanged feature clones across sequential history snapshots', () => {
     let state = reducer(undefined, addFeature({ feature: createFeature('feature-1', 0) }));
 
     state = reducer(state, updateFeature({
@@ -585,8 +585,7 @@ describe('forecastSlice undo/redo', () => {
     state = reducer(state, setOutlookOpacity({ outlookType: 'tornado', opacity: 0.8 }));
     const secondSnapshotFeature = getLatestUndoEntry(state, 1)?.snapshot.data.tornado?.get('2%')?.[0];
 
-    expect(secondSnapshotFeature).toEqual(firstSnapshotFeature);
-    expect(secondSnapshotFeature).not.toBe(firstSnapshotFeature);
+    expect(secondSnapshotFeature).toBe(firstSnapshotFeature);
     expect(secondSnapshotFeature).not.toBe(getTornadoFeatures(state)[0]);
   });
 
