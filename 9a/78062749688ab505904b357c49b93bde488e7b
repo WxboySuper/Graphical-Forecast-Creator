@@ -1,0 +1,21 @@
+src/features/yearInForecasting/shareCard.ts
+  s_1c4beeb2453511::t_99a8e3a353e41a 92-95,97,110
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_1c4beeb2453511::t_4c722871c0a165 748,754,756-758,762
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9a78062749688ab505904b357c49b93bde488e7b",
+  "prompts": {},
+  "sessions": {
+    "s_1c4beeb2453511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51c19946-387b-4a0d-94c4-922f6133dea7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
