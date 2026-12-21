@@ -112,7 +112,7 @@ button {
 
 /* Enhanced keyboard focus styles */
 :focus {
-  outline: 2px solid #3f51b5;
+  outline: 2px solid var(--focus-ring-color, #1d4ed8);
   outline-offset: 2px;
 }
 
@@ -121,9 +121,16 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid #3f51b5;
+  outline: 2px solid var(--focus-ring-color, #1d4ed8);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(63, 81, 181, 0.2);
+  box-shadow: 0 0 0 4px var(--focus-ring-halo, rgba(29, 78, 216, 0.24));
+}
+
+@media (forced-colors: active) {
+  :focus-visible:not(.main-content) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 /* Visually hide elements but keep them accessible to screen readers */

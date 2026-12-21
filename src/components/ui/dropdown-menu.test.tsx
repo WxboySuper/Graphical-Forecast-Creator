@@ -80,4 +80,23 @@ describe('dropdown menu wrappers', () => {
     expect(screen.getByText('More')).toHaveClass('pl-8');
     expect(screen.getByText('Nested')).toBeInTheDocument();
   });
+
+  test('applies focus-visible ring classes to interactive menu items', () => {
+    render(
+      <>
+        <DropdownMenuItem>Action item</DropdownMenuItem>
+        <DropdownMenuCheckboxItem checked>Toggle item</DropdownMenuCheckboxItem>
+        <DropdownMenuRadioItem value="a">Choice item</DropdownMenuRadioItem>
+        <DropdownMenuSubTrigger>Submenu item</DropdownMenuSubTrigger>
+      </>
+    );
+
+    for (const label of ['Action item', 'Toggle item', 'Choice item', 'Submenu item']) {
+      expect(screen.getByText(label)).toHaveClass(
+        'focus-visible:ring-2',
+        'focus-visible:ring-ring',
+        'focus-visible:ring-inset'
+      );
+    }
+  });
 });

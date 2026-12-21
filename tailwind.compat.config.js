@@ -52,7 +52,7 @@ module.exports = {
         },
         border: 'var(--border-color)',
         input: 'var(--input-border)',
-        ring: 'var(--button-bg)',
+        ring: 'var(--focus-ring-color)',
         btn: {
           save: '#27ae60',
           load: '#2196f3',
