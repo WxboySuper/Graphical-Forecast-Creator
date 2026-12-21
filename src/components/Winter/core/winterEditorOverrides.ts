@@ -11,11 +11,6 @@ export const editorOverridesFromLayers = (layers: WinterLayer[]): {
   thresholds: Object.fromEntries(layers.map((layer) => [layer.id, layer.threshold])),
 });
 
-const pruneOverrides = <T,>(overrides: Record<string, T>, layers: WinterLayer[]): Record<string, T> => {
-  const ids = new Set(layers.map((layer) => layer.id));
-  return Object.fromEntries(Object.entries(overrides).filter(([layerId]) => ids.has(layerId)));
-};
-
 const overrideChanged = <T,>(current: T | undefined, next: T): boolean =>
   current === undefined || current !== next;
 
@@ -35,7 +30,8 @@ const syncActiveCategories = (
       setOverride(next, layer.id, layer.activeCategoryId);
     }
   }
-  return pruneOverrides(next, nextLayers);
+  // Keep overrides for removed layers so undo restores their editor selections.
+  return next;
 };
 
 const syncThresholds = (
@@ -50,7 +46,7 @@ const syncThresholds = (
       setOverride(next, layer.id, layer.threshold);
     }
   }
-  return pruneOverrides(next, nextLayers);
+  return next;
 };
 
 /** Keeps editor overrides in step with the layers the editor just wrote. */

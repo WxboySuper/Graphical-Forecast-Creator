@@ -120,7 +120,10 @@ function useAreaManagementActions(controller: Args['controller'], notify: Winter
   const handleUpdateAreaCategory = useCallback((areaId: string, categoryId: string | null) => {
     commitAreas((areas) => areas.map((area) => (area.id === areaId ? { ...area, categoryId } : area)), `${areaId}:category`);
   }, [commitAreas]);
-  return { handleAreaModified, handleDeleteSelectedArea, handleUpdateAreaCategory };
+  const handleUpdateAreaThreshold = useCallback((areaId: string, threshold: number | null) => {
+    commitAreas((areas) => areas.map((area) => (area.id === areaId ? { ...area, threshold } : area)), `${areaId}:threshold`);
+  }, [commitAreas]);
+  return { handleAreaModified, handleDeleteSelectedArea, handleUpdateAreaCategory, handleUpdateAreaThreshold };
 }
 
 function useAreaActions(args: Pick<Args, 'controller' | 'notify' | 'map'> & Pick<UiSetters, 'setBottomTab'>) {
@@ -187,10 +190,10 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
   }, [notify, replaceDoc, resetView]);
 
   const handleNewBlank = useCallback(() => {
-    replaceDoc(createBlankDoc());
+    replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });
     resetView('windows');
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
-  }, [notify, replaceDoc, resetView]);
+  }, [doc.amountUnit, notify, replaceDoc, resetView]);
 
   const handleSaveToCloud = useCallback(() => {
     const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

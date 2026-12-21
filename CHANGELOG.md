@@ -11,11 +11,13 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.
 - **Winter bottom-tab layout:** Added the full-width map workspace with Map, Discussion, and Timeline surfaces plus a bottom control dock for drawing, windows, layers, categories, and areas. On local and beta, open `/forecast/winter?winterLayout=bottom` to preview it; the sidebar stays the default.
+- **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 
 #### Fixed
 
 - **Keyboard-accessible maps:** The Forecast, Verification, Monitor, Mesoscale, and Winter maps can now be focused with Tab, panned with arrow keys, and zoomed with `+`/`-` keys with a visible focus outline and screen-reader instructions, and the Mesoscale and Winter maps now include Zoom In and Zoom Out buttons.
+- **Forecast Grade controls:** Product grade tabs now support arrow-key navigation and screen-reader tab-panel announcements, the trend filter uses a native dropdown menu, and score breakdown and report table rows can be toggled with keyboard buttons with labeled table headers.
 - **Auto-TSTM status after publish:** The Better Stack status sync now runs soon after each successful Auto-TSTM publish instead of waiting for the next half-hour backup sync, so a fresh publish clears late guidance on the status page sooner. Cron and publish-triggered runs share a D1 lease so they cannot open duplicate reports. Late-data internal alerts now use Better Stack's documented incident fields, and sync errors carry a bounded, sanitized response body to make failures diagnosable.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 - **Missing app assets:** Requests for missing files under `/assets/` now return a 404 on beta as well as production instead of the app shell. A non-successful HTML error from the asset service is no longer replaced with a misleading 404, and the 404 keeps the site's security headers.

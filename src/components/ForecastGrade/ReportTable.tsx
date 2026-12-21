@@ -40,10 +40,10 @@ const ReportTable: React.FC<ReportTableProps> = ({ reports, product, selectedId,
           <table className="w-full text-sm" aria-label={`${product} storm reports`}>
             <thead>
               <tr className="text-left text-xs uppercase text-slate-500">
-                <th className="py-1">Type</th>
-                <th className="py-1">Location</th>
-                <th className="py-1">Mag</th>
-                <th className="py-1">Time</th>
+                <th scope="col" className="py-1">Type</th>
+                <th scope="col" className="py-1">Location</th>
+                <th scope="col" className="py-1">Mag</th>
+                <th scope="col" className="py-1">Time</th>
               </tr>
             </thead>
             <tbody>
@@ -52,18 +52,24 @@ const ReportTable: React.FC<ReportTableProps> = ({ reports, product, selectedId,
                 return (
                   <tr
                     key={report.id}
-                    aria-selected={selected}
+                    data-selected={selected}
                     className="fg-report-row border-t border-slate-200/30"
-                    tabIndex={0}
                     onClick={() => onSelect(selected ? null : report)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        onSelect(selected ? null : report);
-                      }
-                    }}
                   >
-                    <td className="py-1.5 capitalize">{report.type}</td>
+                    <td className="py-1.5">
+                      <button
+                        type="button"
+                        className="fg-row-toggle capitalize"
+                        aria-pressed={selected}
+                        aria-label={`${report.type}, ${report.location}, ${report.state}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onSelect(selected ? null : report);
+                        }}
+                      >
+                        {report.type}
+                      </button>
+                    </td>
                     <td className="py-1.5">
                       {report.location}, {report.state}
                     </td>

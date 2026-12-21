@@ -4,6 +4,7 @@
  * shape selection, and JSON sanitization.
  */
 import type { Polygon, Position } from 'geojson';
+import type { WinterAmountUnit } from '../../../types/winter';
 import type {
   WinterArea,
   WinterCategory,
@@ -136,15 +137,38 @@ export const formatNum = (value: number | null | undefined): string => {
 };
 
 // skipcq: JS-D1001
-export const unitForMode = (mode: WinterLayerMode): string => (mode === 'probabilistic' ? '%' : 'in');
+export const unitForMode = (mode: WinterLayerMode, amountUnit: WinterAmountUnit = 'inches'): string =>
+  (mode === 'probabilistic' ? '%' : amountUnit === 'centimeters' ? 'cm' : 'in');
 
 // skipcq: JS-D1001
-export const formatRange = (category: Pick<WinterCategory, 'min' | 'max'>, mode: WinterLayerMode): string => {
-  const min = formatNum(category.min);
-  const max = category.max === null || category.max === undefined ? null : formatNum(category.max);
-  if (mode === 'probabilistic') return max === null ? `${min}%+` : `${min}-${max}%`;
-  return max === null ? `${min}+ in` : `${min}-${max} in`;
+export const amountUnitLabel = (amountUnit: WinterAmountUnit): string =>
+  (amountUnit === 'centimeters' ? 'centimeters' : 'inches');
+
+const rangeSuffix = (mode: WinterLayerMode, amountUnit: WinterAmountUnit): string =>
+  (mode === 'probabilistic' ? '%' : ` ${unitForMode(mode, amountUnit)}`);
+
+const normalizedRangeBound = (value: number | null | undefined): number | null =>
+  (typeof value === 'number' ? value : null);
+
+const formatRangeValue = (
+  category: Pick<WinterCategory, 'min' | 'max'>,
+  suffix: string,
+  mode: WinterLayerMode,
+): string => {
+  const min = normalizedRangeBound(category.min);
+  const max = normalizedRangeBound(category.max);
+  if (min === null && max === null) return 'Any';
+  if (min === null) return `<${formatNum(max)}${suffix}`;
+  if (max === null) return mode === 'probabilistic' ? `${formatNum(min)}%+` : `${formatNum(min)}+${suffix}`;
+  return `${formatNum(min)}-${formatNum(max)}${suffix}`;
 };
+
+// skipcq: JS-D1001
+export const formatRange = (
+  category: Pick<WinterCategory, 'min' | 'max'>,
+  mode: WinterLayerMode,
+  amountUnit: WinterAmountUnit = 'inches',
+): string => formatRangeValue(category, rangeSuffix(mode, amountUnit), mode);
 
 // skipcq: JS-D1001
 export const formatWindowTime = (window: WinterWindow): string => {
@@ -386,6 +410,7 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export const createBlankDoc = (): WinterForecastDoc => ({
   version: 1,
   title: '',
+  amountUnit: 'inches',
   activeWindowId: null,
   activeLayerId: null,
   windows: [],
@@ -399,6 +424,7 @@ export const createBlankDoc = (): WinterForecastDoc => ({
 export const createExampleDoc = (): WinterForecastDoc => ({
   version: 1,
   title: 'December 17-19 winter storm',
+  amountUnit: 'inches',
   activeWindowId: 'w1',
   activeLayerId: 'l1',
   windows: clone(SAMPLE_WINDOWS),
@@ -470,6 +496,35 @@ const numberOr = (value: unknown, fallback: number | null): number | null => {
   return Number.isFinite(parsed) ? parsed : (fallback === null ? null : fallback);
 };
 
+const legacyCategoryMin = (value: unknown): number | null => {
+  if (value === null || value === '') return null;
+  return numberOr(value, 0) ?? 0;
+};
+
+const legacyThresholds = (value: unknown): number[] | undefined =>
+  (Array.isArray(value) ? value.map(Number).filter(Number.isFinite) : undefined);
+
+const preserveUnknownId = (value: string): string | null => {
+  if (!value.trim()) return null;
+  return value.slice(0, 128);
+};
+
+const resolveAreaLayerId = (oldLayerId: string, layerMap: Map<string, string>): string | null => {
+  const mapped = layerMap.get(oldLayerId);
+  if (mapped) return mapped;
+  return preserveUnknownId(oldLayerId);
+};
+
+const resolveAreaCategoryId = (
+  oldLayerId: string,
+  oldCategoryId: string,
+  categoryMap: Map<string, string>,
+): string | null => {
+  const mapped = categoryMap.get(`${oldLayerId}::${oldCategoryId}`);
+  if (mapped) return mapped;
+  return preserveUnknownId(oldCategoryId);
+};
+
 /** Options for reading a stored draft: stored ids stay stable so the Redux envelope still lines up. */
 export interface SanitizeWinterDocOptions {
   preserveIds?: boolean;
@@ -538,18 +593,20 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
         id: categoryId,
         label: String(categoryRecord.label ?? 'Category').slice(0, 60) || 'Category',
         color: normalizeHex(categoryRecord.color, '#38bdf8'),
-        min: numberOr(categoryRecord.min, 0) ?? 0,
+        min: legacyCategoryMin(categoryRecord.min),
         max: numberOr(categoryRecord.max, null),
       };
     });
     const oldActiveCategory = String(record.activeCategoryId ?? '');
     const activeCategoryId = categoryMap.get(`${oldId}::${oldActiveCategory}`) ?? categories[0]?.id ?? null;
+    const thresholds = legacyThresholds(record.thresholds);
     return {
       id,
       name: String(record.name ?? 'Layer').slice(0, 80) || 'Layer',
       kind,
       mode,
       threshold: String(record.threshold ?? '').slice(0, 60),
+      ...(thresholds !== undefined ? { thresholds } : {}),
       visible: record.visible !== false,
       activeCategoryId,
       categories,
@@ -565,16 +622,17 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
       const geometry = record.geometry;
       if (!isValidPolygon(geometry)) continue;
       const windowId = resolveStoredAreaWindowId(record.windowId, windowMap);
-      const layerId = layerMap.get(String(record.layerId ?? ''));
-      if (windowId === undefined || !layerId) continue;
       const oldLayerId = String(record.layerId ?? '');
+      const layerId = resolveAreaLayerId(oldLayerId, layerMap);
+      if (windowId === undefined || !layerId) continue;
       const oldCategoryId = String(record.categoryId ?? '');
-      const categoryId = categoryMap.get(`${oldLayerId}::${oldCategoryId}`) ?? null;
+      const categoryId = resolveAreaCategoryId(oldLayerId, oldCategoryId, categoryMap);
       areas.push({
         id: pickId(String(record.id ?? ''), 'p', areaIds),
         windowId,
         layerId,
         categoryId,
+        threshold: numberOr(record.threshold, null),
         geometry: {
           type: 'Polygon',
           coordinates: geometry.coordinates.map((ring) =>
@@ -607,6 +665,7 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
   return {
     version: 1,
     title: String(source.title ?? 'Untitled winter forecast').slice(0, 120),
+    amountUnit: source.amountUnit === 'centimeters' ? 'centimeters' : 'inches',
     activeWindowId,
     activeLayerId,
     windows,
