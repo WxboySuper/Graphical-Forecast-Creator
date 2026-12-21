@@ -1,0 +1,19 @@
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_7f248774e04a10::t_378e61e5d52f91 619-631,881,887
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd2ab31cb5cf90f4cb6621f34d09d39d58d3c429",
+  "prompts": {},
+  "sessions": {
+    "s_7f248774e04a10": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6545dadeffevilvXCMLjmB1M9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
