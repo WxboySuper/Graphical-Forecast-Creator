@@ -1,0 +1,41 @@
+src/components/ui/button.tsx
+  s_d8f432cc2cb344::t_d8e2d753a0f710 16-18,20,24-30
+tailwind.compat.config.js
+  s_d8f432cc2cb344::t_3b2fdb9064866d 32
+  s_d8f432cc2cb344::t_83bfbc10d3d2bc 62,64,66,68-70,72,74
+  s_9eae3d2335167f::t_101625b57346c7 45,50,55
+CHANGELOG.md
+  s_d8f432cc2cb344::t_210917ead93b31 19
+src/darkMode.css
+  s_d8f432cc2cb344::t_baa0bda0b8644a 80
+  s_d8f432cc2cb344::t_bb28a19e946b87 8
+  s_9eae3d2335167f::t_4ef403e8499bd5 42-43
+src/components/ui/badge.tsx
+  s_d8f432cc2cb344::t_3d00122fb67753 20,22,24,26,28
+src/tailwind.generated.css
+  s_d8f432cc2cb344::t_eb3fbee137c637 1180,1945-1946,1948-1949,1951-1952,1954-1955,1957-1958,1960-1961,1963-1964,1966-1967,1994-1995,1997-1998,2000-2001
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a8b5a8a440cb349fcb358752f31d75a7d99465c2",
+  "prompts": {},
+  "sessions": {
+    "s_9eae3d2335167f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654c80a3ffeKqePuKZObcLrc1",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
