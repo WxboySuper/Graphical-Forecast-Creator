@@ -201,17 +201,11 @@ const extendBoundsWithCoord = (coord: Position, bounds: BBox2D): boolean => {
   return true;
 };
 
-const scanRingBounds = (ring: Position[], bounds: BBox2D): boolean => {
-  if (!Array.isArray(ring) || ring.length < 4) {
-    return false;
-  }
-  for (const coord of ring) {
-    if (!extendBoundsWithCoord(coord, bounds)) {
-      return false;
-    }
-  }
-  return true;
-};
+const isRingShaped = (ring: Position[]): boolean =>
+  Array.isArray(ring) && ring.length >= 4;
+
+const scanRingBounds = (ring: Position[], bounds: BBox2D): boolean =>
+  isRingShaped(ring) && ring.every((coord) => extendBoundsWithCoord(coord, bounds));
 
 const scanPolygonRings = (rings: Position[][], bounds: BBox2D): boolean => {
   if (!Array.isArray(rings) || rings.length === 0) {
@@ -411,10 +405,21 @@ const buildPolygonFeature = (parts: Position[][][]): AreaPolygon => {
   };
 };
 
+const hasPolygonGeometry = (candidate: AreaPolygon): boolean => {
+  const geometry = candidate?.geometry;
+  if (!geometry || !Array.isArray(geometry.coordinates)) {
+    return false;
+  }
+  return geometry.type === 'Polygon' || geometry.type === 'MultiPolygon';
+};
+
 const filterOverlappingMultiPolygon = (
   targetBounds: BBox2D,
   candidate: AreaPolygon
 ): AreaPolygon | null => {
+  if (!hasPolygonGeometry(candidate)) {
+    return null;
+  }
   if (candidate.geometry.type !== 'MultiPolygon') {
     return candidate;
   }
@@ -442,6 +447,15 @@ const areBoundsDisjoint = (
   return !bboxesOverlap(a.bounds, b.bounds);
 };
 
+const intersectAndMeasure = (a: AreaPolygon, b: AreaPolygon): number => {
+  try {
+    const intersection = intersect(featureCollection([a, b])) as AreaPolygon | null;
+    return areaKm2(intersection);
+  } catch {
+    return 0;
+  }
+};
+
 /** Area of the intersection of two polygons in square kilometers. */
 export const intersectionAreaKm2 = (a: AreaPolygon | null, b: AreaPolygon | null): number => {
   if (!a || !b) {
@@ -458,12 +472,7 @@ export const intersectionAreaKm2 = (a: AreaPolygon | null, b: AreaPolygon | null
     return 0;
   }
 
-  try {
-    const intersection = intersect(featureCollection([a, candidateB])) as AreaPolygon | null;
-    return areaKm2(intersection);
-  } catch {
-    return 0;
-  }
+  return intersectAndMeasure(a, candidateB);
 };
 
 /** Buffers a report point by the SPC neighborhood radius (25 miles). */
