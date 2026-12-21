@@ -1,0 +1,31 @@
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_344f1acaea8023::t_518187487ecf52 186,190
+src/components/Winter/core/winterEditorOverrides.ts
+  s_344f1acaea8023::t_81799d7790d94a 34,49
+  s_344f1acaea8023::t_9183621898df5d 33
+src/components/Winter/core/winterLayerMapping.ts
+  s_344f1acaea8023::t_27fdb697fd433b 76-80,86
+docs/architecture/winter-state-contract.md
+  s_344f1acaea8023::t_702d2b499b2c57 13
+src/components/Winter/core/winterModel.ts
+  s_344f1acaea8023::t_032868de10e404 507-527,626-627,629
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_344f1acaea8023::t_dcb412669445af 284
+  s_344f1acaea8023::t_3e65dae6895432 277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "415734e9654dba6beefda0e7cc7b12dd5fde2e80",
+  "prompts": {},
+  "sessions": {
+    "s_344f1acaea8023": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65974091ffelAdEgEbPBMOxjL",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
