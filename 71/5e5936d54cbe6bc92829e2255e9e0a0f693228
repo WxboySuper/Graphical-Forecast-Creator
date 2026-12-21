@@ -1,0 +1,24 @@
+src/lib/cloudCyclesService.ts
+  s_2abf15384efb9e::t_5d4519dc64648e 368-369
+  s_2abf15384efb9e::t_89de4563075a4d 357-367,370-371,666-667,673
+src/lib/cloudCyclesService.firestore.test.ts
+  s_2abf15384efb9e::t_b4204eb8652f8f 283-284
+src/lib/cloudCyclesService.beta.test.ts
+  s_2abf15384efb9e::t_b4204eb8652f8f 69-73,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "715e5936d54cbe6bc92829e2255e9e0a0f693228",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
