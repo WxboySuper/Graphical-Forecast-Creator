@@ -138,7 +138,7 @@ The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` status sync on the `3,33
 | `BETTERSTACK_TSTM_RESOURCE_ID` | Affected resource id for Auto-TSTM on that page |
 | `BETTERSTACK_TSTM_MONITOR_ID` | HTTP monitor id used to list open monitor incidents |
 | `BETTERSTACK_REQUESTER_EMAIL` | Requester and resolver email for internal v8 incidents |
-| `OPS_HEARTBEAT_SECRET` | Same random secret as the other ops heartbeats; authenticates the publish trigger |
+| `OPS_HEARTBEAT_SECRET` | Same random secret as the other ops heartbeats; authenticates the publish trigger. The beta deploy uploads it from the GitHub Actions secret |
 
 GitHub Actions repository secrets for the publish workflow: `TSTM_STATUS_SYNC_TRIGGER_URL` set to `https://beta.gfcweather.com/api/internal/tstm-status-sync`, plus the existing `OPS_HEARTBEAT_SECRET`. The `status-sync` job skips when either is empty.
 

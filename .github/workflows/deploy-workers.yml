@@ -88,6 +88,8 @@ on:
         required: false
       MESOSCALE_DISPATCH_TOKEN:
         required: false
+      OPS_HEARTBEAT_SECRET:
+        required: false
 
 permissions:
   contents: read
@@ -245,6 +247,8 @@ jobs:
           EXPECTED_BETA_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           # The Worker validates /api/sentry-tunnel envelopes itself, so it holds the browser DSN.
           SENTRY_BROWSER_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          # Authenticates the post-publish Auto-TSTM status sync trigger.
+          OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "$CLERK_PUBLISHABLE_KEY" ]; then
@@ -297,12 +301,16 @@ jobs:
           # Upload the DSN with the deploy: `secret put` is refused whenever the
           # Worker's latest version is not the deployed one.
           SECRETS_ARGS=()
-          if [ -n "$SENTRY_BROWSER_DSN" ]; then
-            SECRETS_FILE="$SNAPSHOT_VERIFY_DIR/worker-secrets.json"
-            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ SENTRY_BROWSER_DSN: process.env.SENTRY_BROWSER_DSN }), { mode: 0o600 })' "$SECRETS_FILE"
-            SECRETS_ARGS=(--secrets-file "$SECRETS_FILE")
-          else
+          if [ -z "$SENTRY_BROWSER_DSN" ]; then
             echo "::warning::VITE_SENTRY_DSN is not set; the beta Worker's Sentry tunnel is left unchanged."
+          fi
+          if [ -z "$OPS_HEARTBEAT_SECRET" ]; then
+            echo "::warning::OPS_HEARTBEAT_SECRET is not set; the beta Worker's status sync trigger is left unchanged."
+          fi
+          if [ -n "$SENTRY_BROWSER_DSN$OPS_HEARTBEAT_SECRET" ]; then
+            SECRETS_FILE="$SNAPSHOT_VERIFY_DIR/worker-secrets.json"
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify(Object.fromEntries(["SENTRY_BROWSER_DSN", "OPS_HEARTBEAT_SECRET"].filter((name) => process.env[name]).map((name) => [name, process.env[name]]))), { mode: 0o600 })' "$SECRETS_FILE"
+            SECRETS_ARGS=(--secrets-file "$SECRETS_FILE")
           fi
           pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc "${SECRETS_ARGS[@]}"
 
