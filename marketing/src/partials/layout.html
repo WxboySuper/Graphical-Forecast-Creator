@@ -16,11 +16,12 @@
 <meta property="og:url" content="{{ canonical }}">
 <meta property="og:image" content="{{ siteUrl }}/assets/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ title }}">
+<meta name="twitter:description" content="{{ description }}">
 {{{ noindex }}}
 <link rel="stylesheet" href="{{ cssHref }}">
-{{{ pageStyles }}}
 </head>
-<body class="{{ bodyClass }}" data-active="{{ active }}" data-version="{{ versionLabel }}">
+<body class="{{ bodyClass }}" data-active="{{ active }}" data-version="{{ versionLabel }}" {{{ bodyAttributes }}}>
 <a class="skip" href="#main">Skip to content</a>
 <aside class="launch-notice" id="launchNotice" data-notice-id="gfc-v22-launch-dec-2026-marketing" data-expires-at="2026-12-07T05:59:00Z" role="status" aria-live="polite" hidden>
  <span>GFC 2.2 is live</span>
@@ -33,7 +34,6 @@
 </main>
 {{> footer}}
 <script src="{{ siteScript }}" defer></script>
-{{{ pageVendor }}}
 {{{ pageScript }}}
 </body>
 </html>

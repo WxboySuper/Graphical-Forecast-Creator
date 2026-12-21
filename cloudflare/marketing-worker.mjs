@@ -22,7 +22,12 @@ const redirect = (url, hostname) => {
   return Response.redirect(target, 308);
 };
 
-const isAllowedMarketingHost = (url, env) => [env.CANONICAL_HOST, env.WWW_HOST].some((host) => url.hostname.toLowerCase() === host.toLowerCase());
+const hostMatches = (url, host) => url.hostname.toLowerCase() === host.toLowerCase();
+
+const isAllowedMarketingHost = (url, env) => {
+  if (!hasMarketingHosts(env)) return false;
+  return [env.CANONICAL_HOST, env.WWW_HOST].some((host) => hostMatches(url, host));
+};
 
 const legacyRedirect = (url, env, appOrigin) => {
   if (!isLegacyPath(url.pathname)) return null;
@@ -33,6 +38,13 @@ const legacyRedirect = (url, env, appOrigin) => {
 const canonicalRedirect = (url, env) => {
   if (url.hostname.toLowerCase() !== env.WWW_HOST.toLowerCase()) return null;
   return redirect(url, env.CANONICAL_HOST);
+};
+
+const httpsRedirect = (url, env) => {
+  if (url.protocol === 'https:') return null;
+  if (!isAllowedMarketingHost(url, env)) return null;
+  const isWww = hostMatches(url, env.WWW_HOST);
+  return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
 };
 
 const validateEnvironment = (env) => {
@@ -46,6 +58,8 @@ const validateEnvironment = (env) => {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const secureRedirect = httpsRedirect(url, env);
+    if (secureRedirect) return secureRedirect;
     const healthPath = url.pathname.replace(/\/+$/, '') || '/';
     // Health runs before environment validation so a missing binding reports the structured contract.
     // The response returns directly so the HTML cache policy can never overwrite its lifetime.
