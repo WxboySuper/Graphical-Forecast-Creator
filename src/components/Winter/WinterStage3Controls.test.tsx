@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import { WinterStage3Controls } from './WinterStage3Controls';
 import { submitFeedback } from '../../lib/feedbackClient';
@@ -60,14 +60,33 @@ describe('WinterStage3Controls', () => {
     expect(controls).toHaveClass('top-[calc(var(--app-header-height,64px)+4.5rem)]');
   });
 
-  it('disables dismissal while a preference submission is in flight', async () => {
-    let resolveSubmission: (value: string) => void = () => undefined;
-    jest.mocked(submitFeedback).mockImplementationOnce(() => new Promise((resolve) => { resolveSubmission = resolve; }));
+  it('keeps the prompt closable while a preference submission is in flight', async () => {
+    jest.mocked(submitFeedback).mockImplementationOnce(() => new Promise(() => undefined));
     render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
     fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
-    expect(screen.getByRole('button', { name: 'Dismiss layout feedback' })).toBeDisabled();
-    resolveSubmission('feedback-id');
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss layout feedback' }));
+    expect(screen.queryByRole('heading', { name: 'Which Winter layout do you prefer?' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the error when the same account is handed back as a new object', async () => {
+    jest.mocked(submitFeedback).mockRejectedValueOnce(new Error('failed'));
+    const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={{ ...user }} />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('does not mark the prompt seen for the next account when a signed-out request finishes late', async () => {
+    let resolveSubmission: (value: string) => void = () => undefined;
+    jest.mocked(submitFeedback).mockImplementationOnce(() => new Promise((resolve) => { resolveSubmission = resolve; }));
+    const otherUser = { uid: 'other-user', getIdToken: jest.fn() } as unknown as AuthBackendUser;
+    const { rerender } = render(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={user} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Prefer bottom tabs' }));
+    rerender(<WinterStage3Controls layout="sidebar" onLayoutChange={jest.fn()} user={otherUser} />);
+    await act(async () => { resolveSubmission('feedback-id'); });
+    expect(localStorage.getItem('gfc-winter-layout-feedback-v1')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Prefer bottom tabs' })).toBeEnabled();
   });
 
   it('clears a prior submission error when another account becomes eligible', async () => {
