@@ -64,3 +64,9 @@ test('production dispatch accepts flat stable branches and padded stable tags on
   assert.equal(accepts('v2.0.0'), true);
   assert.equal(accepts('v2.0.0-beta.16'), false);
 });
+
+test('production artifact upload keeps hidden files such as marketing/dist/.well-known/security.txt', () => {
+  const upload = workflow.match(/- name: Upload artifacts from exact source SHA([\s\S]*?)(?=\n {6}- name:|\n {2}[a-z-]+:\n)/)?.[1] ?? '';
+  assert.ok(upload, 'upload step not found');
+  assert.match(upload, /include-hidden-files: true/, 'hashed hidden files must be uploaded or the deploy verification fails');
+});

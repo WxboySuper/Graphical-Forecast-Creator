@@ -54,6 +54,261 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.event.release.target_commitish, 'stable/')
     runs-on: ubuntu-latest
+<<<<<<< HEAD
+=======
+    timeout-minutes: 60
+    needs: [validate_workflow_ref]
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      source_ref: ${{ steps.source.outputs.ref }}
+      source_sha: ${{ steps.source.outputs.sha }}
+      app_version: ${{ steps.version.outputs.raw }}
+      stable_version: ${{ steps.version.outputs.stable }}
+      release_dir: ${{ steps.version.outputs.release_dir }}
+      marketing_available: ${{ steps.marketing.outputs.available }}
+      deploy_action: ${{ steps.worker_action.outputs.action }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      plan_artifact_name: production-artifacts-${{ steps.source.outputs.sha }}
+    steps:
+      - name: Resolve production source
+        id: source
+        env:
+          GHA_EVENT_NAME: ${{ github.event_name }}
+          GHA_TAG_NAME: ${{ github.event.release.tag_name }}
+          GHA_INPUT_REF: ${{ inputs.ref }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GHA_EVENT_NAME" = "release" ]; then
+            REF="$GHA_TAG_NAME"
+          elif [ -n "$GHA_INPUT_REF" ] && [ "$GHA_INPUT_REF" != auto ]; then
+            if ! printf '%s' "$GHA_INPUT_REF" | grep -Eq '^(stable/[0-9]+(\.[0-9]+)?\.x|v[0-9]+(\.[0-9]+(\.[0-9]+)?)?)$'; then
+              echo "::error::Manual production deploys must target a stable/X.x branch or supported stable release tag." >&2; exit 1
+            fi
+            REF="$GHA_INPUT_REF"
+          else
+            REF=$(gh api "repos/${REPOSITORY}/branches?per_page=100" --paginate --jq '.[].name' | grep -E '^stable/[0-9]+(\.[0-9]+)?\.x$' | sort -V | tail -n1)
+            test -n "$REF" || { echo '::error::No stable branch exists.'; exit 1; }
+          fi
+          SHA=$(git ls-remote "https://github.com/${REPOSITORY}.git" "refs/heads/${REF}" "refs/tags/${REF}" "refs/tags/${REF}^{}" | awk -v ref="$REF" '$2=="refs/heads/"ref || $2=="refs/tags/"ref"^{}" {sha=$1} END {print sha}')
+          if [ -z "$SHA" ]; then SHA=$(git ls-remote "https://github.com/${REPOSITORY}.git" "refs/tags/${REF}" | awk '{print $1}'); fi
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Could not resolve immutable source ${REF}."; exit 1; fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - name: Checkout immutable source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout deployment tools from the workflow revision
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .worker-tools
+          persist-credentials: false
+      - name: Resolve Worker deployment action before approval
+        id: worker_action
+        env:
+          DEPLOY_ACTION: ${{ inputs.deploy_action || '' }}
+        run: |
+          set -euo pipefail
+          SCRIPT=.worker-tools/scripts/resolve-production-deploy-action.mjs
+          if [ ! -f "$SCRIPT" ]; then
+            echo '::error::Worker deployment action resolver is missing.'
+            exit 1
+          fi
+          ACTION=$(node "$SCRIPT")
+          case "$ACTION" in
+            live|stage|none) ;;
+            *) echo '::error::Worker deployment action must resolve to live, stage, or none.'; exit 1 ;;
+          esac
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+      - name: Verify source and stable version
+        id: version
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          RAW=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
+          if [[ "$SOURCE_REF" == v* ]] || [ -n "$RELEASE_TAG" ]; then
+            TAG="${RELEASE_TAG:-$SOURCE_REF}"
+          if [ -f scripts/lib/stable-release-tag.mjs ]; then
+            node --input-type=module -e "import {stableTagMatchesVersion} from './scripts/lib/stable-release-tag.mjs'; if (!stableTagMatchesVersion(process.argv[1], process.argv[2])) { console.error('Release tag does not match package.json version.'); process.exit(1); }" "$TAG" "$RAW"
+          else
+            test "v${RAW}" = "$TAG" || { echo "Release tag does not match package.json version."; exit 1; }
+          fi
+          fi
+          if ! [[ "$RAW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Production requires a stable package version: ${RAW}"; exit 1; fi
+          STABLE="$RAW"
+          RELEASE_DIR=$(node -e "console.log(process.argv[1].replace(/[^0-9A-Za-z.-]+/g, '_'))" "$STABLE")
+          echo "raw=$RAW" >> "$GITHUB_OUTPUT"
+          echo "stable=$STABLE" >> "$GITHUB_OUTPUT"
+          echo "release_dir=$RELEASE_DIR" >> "$GITHUB_OUTPUT"
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint and typecheck
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+          pnpm run typecheck:tooling
+          pnpm run typecheck:test
+          pnpm run typecheck:e2e
+      - name: Run unit, server, and script tests
+        run: |
+          set -euo pipefail
+          if node -e "process.exit(require('./package.json').scripts?.['test:all'] ? 0 : 1)"; then
+            if node -e "process.exit(require('./package.json').scripts?.['test:server'] ? 0 : 1)"; then
+              npm ci --prefix server
+            fi
+            pnpm run test:all
+          else
+            # Older stable rollback refs predate test:all; run the suites they expose.
+            pnpm run test
+            if node -e "process.exit(require('./package.json').scripts?.['test:scripts'] ? 0 : 1)"; then
+              pnpm run test:scripts
+            fi
+            if [ -f server/package.json ] && node -e "process.exit(require('./server/package.json').scripts?.test ? 0 : 1)"; then
+              npm ci --prefix server
+              npm test --prefix server
+            fi
+          fi
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run end-to-end tests
+        run: pnpm run test:e2e
+      - name: Build production app with hidden maps and no Sentry upload credentials
+        run: pnpm run build
+        env:
+          # Older stable tags require all three values to enable Sentry debug-ID stamping.
+          # These fixed sentinels are not credentials; upload remains disabled in the Vite plugin.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
+          PUBLIC_URL: https://app.gfcweather.com
+          VITE_BUILD_TARGET: production
+          VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: production
+          VITE_SENTRY_SOURCEMAPS: 'true'
+          CI: false
+      - name: Write production version and banner artifacts
+        run: |
+          if [ -f scripts/write-version.mjs ]; then
+            node scripts/write-version.mjs build/version.json
+          else
+            node -e "const fs=require('node:fs');const p=require('./package.json');fs.writeFileSync('build/version.json',JSON.stringify({version:p.version},null,2)+'\\n')"
+          fi
+          if [ -f scripts/write-derived-alert-banner.mjs ]; then
+            BANNER_SURFACE=live node scripts/write-derived-alert-banner.mjs
+            cp build/alert-banner.json build/alert-banner-live.json
+            cp build/alert-banner-live.json production-banner-phase-live.json
+            BANNER_SURFACE=live-pre-promote node scripts/write-derived-alert-banner.mjs
+            mv build/alert-banner.json build/alert-banner-live-pre.json
+            cp build/alert-banner-live-pre.json production-banner-phase-live-pre.json
+            mv build/alert-banner-live.json build/alert-banner.json
+          fi
+      - name: Build staging app artifact
+        run: |
+          mv build build-production
+          pnpm run build
+          mv build build-staging
+          mv build-production build
+        env:
+          # Older stable tags require all three values to enable debug-ID stamping.
+          # These fixed sentinels are not credentials; sourcemap upload stays disabled.
+          SENTRY_AUTH_TOKEN: 'preflight-no-upload'
+          SENTRY_ORG: 'preflight-no-upload'
+          SENTRY_PROJECT: 'preflight-no-upload'
+          VITE_BUILD_TARGET: staging
+          VITE_MESOSCALE_WORKER_URL_STAGING: ${{ vars.MESOSCALE_WORKER_URL }}
+          PUBLIC_URL: https://staging-gfc.weatherboysuper.com
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: staging
+          VITE_SENTRY_SOURCEMAPS: 'true'
+          CI: false
+      - name: Build marketing artifact
+        id: marketing
+        if: hashFiles('cloudflare/marketing-worker.mjs', 'cloudflare/wrangler.marketing.jsonc', 'scripts/marketing/build.mjs') != ''
+        run: |
+          pnpm run marketing:build
+          echo 'available=true' >> "$GITHUB_OUTPUT"
+      - name: Load last successful Worker deployment state
+        id: worker_state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: node .worker-tools/scripts/load-production-worker-state.mjs production-plan/worker-state.json
+      - name: Build and publish the Stage A deployment plan
+        id: plan
+        env:
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          APP_VERSION: ${{ steps.version.outputs.raw }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DEPLOY_ACTION: ${{ steps.worker_action.outputs.action }}
+          DEPLOY_WORKERS: ${{ steps.worker_action.outputs.action == 'live' && (github.event_name == 'release' || inputs.deploy_worker) }}
+          WORKER_SELECTION: ${{ github.event_name == 'release' && 'changed' || (inputs.deploy_worker && 'all' || 'disabled') }}
+          WORKER_FRONTENDS_ENABLED: ${{ github.event_name == 'release' || inputs.deploy_worker }}
+          MARKETING_AVAILABLE: ${{ steps.marketing.outputs.available || 'false' }}
+          DEPLOY_VPS_FRONTEND: ${{ inputs.deploy_vps_frontend || 'false' }}
+          BASELINE_STATE_FILE: production-plan/worker-state.json
+          PLAN_OUTPUT_DIR: production-plan
+        run: node .worker-tools/scripts/build-production-deployment-plan.mjs
+      - name: Verify local Sentry debug ID alignment before approval
+        run: |
+          node --input-type=module -e "import {verifyLocalDebugIdAlignment} from './scripts/lib/sentry-debug-id-alignment.mjs'; for (const dir of ['build','build-staging']) { const r=verifyLocalDebugIdAlignment(dir); console.log(dir+': '+JSON.stringify(r)); if(!r.ok || r.checked===0) process.exitCode=1; }"
+      - name: Hash completed deploy artifacts
+        run: |
+          PATHS=(build build-staging production-plan)
+          if [ -d marketing/dist ]; then PATHS+=(marketing/dist); fi
+          if [ -f production-banner-phase-live.json ]; then PATHS+=(production-banner-phase-live.json); fi
+          if [ -f production-banner-phase-live-pre.json ]; then PATHS+=(production-banner-phase-live-pre.json); fi
+          find "${PATHS[@]}" -type f -print0 | sort -z | xargs -0 sha256sum > production-artifacts.sha256
+      - name: Upload artifacts from exact source SHA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-artifacts-${{ steps.source.outputs.sha }}
+          path: |
+            build/
+            build-staging/
+            marketing/dist/
+            production-banner-phase-live.json
+            production-banner-phase-live-pre.json
+            production-plan/
+            production-artifacts.sha256
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+  deploy:
+    if: >-
+      needs.validate_workflow_ref.result == 'success' && needs.preflight.result == 'success' &&
+      needs.preflight.outputs.deploy_action != 'none' &&
+      (github.event_name == 'workflow_dispatch' || startsWith(github.event.release.target_commitish, 'stable/'))
+    runs-on: ubuntu-latest
+>>>>>>> d048fa17 (Merge pull request #2148 from WxboySuper/docs/security-policy)
     timeout-minutes: 30
     # Every production deploy, manual or release-triggered, waits for an approval click.
     environment: production-promote
