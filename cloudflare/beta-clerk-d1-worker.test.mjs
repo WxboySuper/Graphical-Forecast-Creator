@@ -88,9 +88,9 @@ const tstmBucketWith = (objects = {}) => {
   };
 };
 
-/** Beta env with Auto-TSTM enabled against the given fake bucket. */
-const tstmEnv = (bucket) => ({
-  ...createEnv(),
+/** Beta env with Auto-TSTM enabled against the given fake bucket and D1 mock. */
+const tstmEnv = (bucket, db = new D1Mock()) => ({
+  ...createEnv(db),
   TSTM_GENERATION_ENABLED: 'true',
   TSTM_BUCKET: bucket,
   CORS_ALLOWED_ORIGINS: 'https://beta.gfcweather.com',
@@ -2093,11 +2093,16 @@ test('TSTM status cron tears down tracked Better Stack state when deployment-dis
 });
 
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
-  let dbTouched = false;
+  const dbQueries = [];
   const db = {
-    prepare: () => {
-      dbTouched = true;
-      return { run: async () => { throw new Error('retention should not run'); } };
+    prepare: (sql) => {
+      dbQueries.push(sql);
+      if (!sql.includes('tstm_status_sync_locks')) throw new Error('retention should not run');
+      const statement = {
+        bind: () => statement,
+        run: async () => ({ meta: { changes: 1 } }),
+      };
+      return statement;
     },
   };
   let bucketReads = 0;
@@ -2133,7 +2138,11 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   } finally { globalThis.fetch = originalFetch; }
-  assert.equal(dbTouched, false);
+  assert.ok(dbQueries.length >= 1);
+  assert.ok(
+    dbQueries.every((sql) => sql.includes('tstm_status_sync_locks')),
+    'TSTM cron must only touch the sync lease in D1',
+  );
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
   assert.ok(
     calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
@@ -2305,8 +2314,9 @@ test('TSTM status sync trigger runs sync and closes late reports after fresh pub
   });
   const writes = new Map();
   bucket.put = async (key, body) => { writes.set(key, body); };
+  const db = new D1Mock();
   const env = {
-    ...tstmEnv(bucket),
+    ...tstmEnv(bucket, db),
     ...betterStackEnv,
     OPS_HEARTBEAT_SECRET: 'trigger-secret',
   };
@@ -2323,6 +2333,7 @@ test('TSTM status sync trigger runs sync and closes late reports after fresh pub
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(db.tstmStatusSyncLocks.size, 0);
   const updates = calls.filter((call) => call.path.endsWith('/late-open/status-updates'));
   assert.equal(updates.length, 1);
   assert.match(updates[0].body.message, /fresh again/);
@@ -2335,6 +2346,114 @@ test('TSTM status sync trigger runs sync and closes late reports after fresh pub
     monitorOutageReportId: null,
     trackedMonitorIncidentId: null,
   });
+});
+
+test('TSTM status sync trigger and cron skip while another run holds the D1 lease', async () => {
+  const db = new D1Mock();
+  const lockName = 'betterstack-status-sync';
+  db.tstmStatusSyncLocks.set(lockName, {
+    lock_name: lockName,
+    owner: 'other-run',
+    expires_at: Date.now() + 60_000,
+  });
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let triggerResponse;
+  try {
+    triggerResponse = await postTstmStatusSync(env);
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(triggerResponse.status, 200);
+  assert.deepEqual(await triggerResponse.json(), { ok: true, skipped: true });
+  assert.equal(bucket.reads.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(db.tstmStatusSyncLocks.get(lockName).owner, 'other-run');
+});
+
+test('TSTM status sync trigger takes over an expired D1 lease and releases it', async () => {
+  const db = new D1Mock();
+  const lockName = 'betterstack-status-sync';
+  db.tstmStatusSyncLocks.set(lockName, {
+    lock_name: lockName,
+    owner: 'stale-run',
+    expires_at: Date.now() - 1,
+  });
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(calls.map((call) => `${call.method} ${call.path}`), ['GET /api/v8/incidents']);
+  assert.equal(db.tstmStatusSyncLocks.size, 0);
+});
+
+test('TSTM status sync trigger reports skipped when the bucket cannot persist or ops state is unreadable', async () => {
+  const corrupt = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': 'not-json',
+  });
+  corrupt.put = async () => {};
+  const readOnly = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  let fetchCalls = 0;
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  console.error = () => {};
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [], pagination: { page: 1, total_pages: 1 } });
+  };
+  try {
+    for (const bucket of [corrupt, readOnly]) {
+      const env = {
+        ...tstmEnv(bucket),
+        ...betterStackEnv,
+        OPS_HEARTBEAT_SECRET: 'trigger-secret',
+      };
+      delete env.STRIPE_SECRET_KEY;
+      const response = await postTstmStatusSync(env);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true, skipped: true });
+    }
+  } finally {
+    console.error = originalError;
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(fetchCalls, 0);
 });
 
 test('TSTM status sync trigger respects disabled capability with tracked-state teardown only', async () => {

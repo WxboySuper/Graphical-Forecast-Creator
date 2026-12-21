@@ -703,6 +703,26 @@ test('sync skips when entries are empty or bucket cannot persist state', async (
   assert.equal(fetchCalls, 0);
 });
 
+test('runTstmStatusSync reports whether it ran or skipped', async () => {
+  const entries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+  ];
+  const fetchImpl = mockFetch([
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+  ]);
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(await runTstmStatusSync({ env: baseEnv(bucketWith({})), now: NOW, entries: [], fetchImpl }), false);
+    assert.equal(await runTstmStatusSync({ env: baseEnv({ get: async () => null }), now: NOW, entries, fetchImpl }), false);
+    const unreadable = bucketWith({ [TSTM_OPS_STATE_KEY]: 'not-json' });
+    assert.equal(await runTstmStatusSync({ env: baseEnv(unreadable), now: NOW, entries, fetchImpl }), false);
+    assert.equal(await runTstmStatusSync({ env: baseEnv(bucketWith({})), now: NOW, entries, fetchImpl }), true);
+  } finally {
+    console.error = originalError;
+  }
+});
+
 test('runTstmStatusSync rethrows a late-data section failure without skipping monitor sync', async () => {
   let monitorRecovery = 0;
   const fetchImpl = mockFetch([
