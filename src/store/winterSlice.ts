@@ -182,6 +182,10 @@ const winterSlice = createSlice({
       recordEdit(state);
       state.forecast.areas = action.payload;
     },
+    /** Replaces areas for a coalesced follow-up edit without adding another undo step. */
+    coalesceWinterAreas(state, action: PayloadAction<WinterArea[]>) {
+      state.forecast.areas = action.payload;
+    },
     addWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) { addEntry(state.forecast.timeline, action.payload); },
     updateWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) { updateEntry(state.forecast.timeline, action.payload); },
     setWinterTimelineEntries(state, action: PayloadAction<WinterTimelineEntry[]>) { state.forecast.timeline = action.payload; },
@@ -209,7 +213,7 @@ export const {
   addWinterWindow, updateWinterWindow, setWinterWindows, removeWinterWindow,
   addWinterLayer, updateWinterLayer, setWinterLayers, renameWinterLayer, reorderWinterLayer, setWinterLayerVisibility, setWinterLayerThresholds, removeWinterLayer,
   addWinterCategory, updateWinterCategory, removeWinterCategory,
-  addWinterArea, updateWinterArea, setWinterAreas, removeWinterArea,
+  addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea,
   addWinterTimelineEntry, updateWinterTimelineEntry, setWinterTimelineEntries, removeWinterTimelineEntry,
   setWinterDiscussion, setWinterAmountUnit, undoWinterEdit, redoWinterEdit,
   replaceWinterForecast, resetWinterForecast,

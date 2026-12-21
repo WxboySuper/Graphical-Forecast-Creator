@@ -92,10 +92,10 @@ export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WIN
 // @codescene(disable:"Bumpy Road Ahead")
 export const getCanvasBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
   const bounds: CanvasBounds = { ...WINTER_DOMAIN };
-  if (!windowId) return bounds;
   const visibleLayerIds = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id));
   for (const area of doc.areas) {
-    if (area.windowId !== windowId || !visibleLayerIds.has(area.layerId)) continue;
+    if (area.windowId !== null && area.windowId !== windowId) continue;
+    if (!visibleLayerIds.has(area.layerId)) continue;
     for (const ring of area.geometry.coordinates ?? []) {
       for (const position of ring) {
         bounds.west = Math.min(bounds.west, position[0]);
@@ -227,14 +227,14 @@ export interface CanvasShape {
 /** Visible areas for a window, bottom layer first so top layers draw over lower ones. */
 // @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead")
 export const getCanvasShapes = (doc: WinterForecastDoc, windowId: string | null): CanvasShape[] => {
-  if (!windowId) return [];
   const bounds = getCanvasBounds(doc, windowId);
   const orderedLayers = [...doc.layers].reverse();
   const shapes: CanvasShape[] = [];
   for (const layer of orderedLayers) {
     if (!layer.visible) continue;
     for (const area of doc.areas) {
-      if (area.windowId !== windowId || area.layerId !== layer.id) continue;
+      if (area.layerId !== layer.id) continue;
+      if (area.windowId !== null && area.windowId !== windowId) continue;
       const category = findCategory(layer, area.categoryId);
       const rings = canvasRingsForArea(area, bounds);
       shapes.push({
@@ -259,9 +259,9 @@ export const usedCategoriesForWindow = (doc: WinterForecastDoc, windowId: string
     if (!layer.visible) continue;
     const counts = new Map<string, number>();
     for (const area of doc.areas) {
-      if (area.windowId === windowId && area.layerId === layer.id && area.categoryId) {
-        counts.set(area.categoryId, (counts.get(area.categoryId) ?? 0) + 1);
-      }
+      if (area.layerId !== layer.id || !area.categoryId) continue;
+      if (area.windowId !== null && area.windowId !== windowId) continue;
+      counts.set(area.categoryId, (counts.get(area.categoryId) ?? 0) + 1);
     }
     for (const category of layer.categories) {
       const count = counts.get(category.id) ?? 0;
@@ -470,18 +470,42 @@ const numberOr = (value: unknown, fallback: number | null): number | null => {
   return Number.isFinite(parsed) ? parsed : (fallback === null ? null : fallback);
 };
 
+/** Options for reading a stored draft: stored ids stay stable so the Redux envelope still lines up. */
+export interface SanitizeWinterDocOptions {
+  preserveIds?: boolean;
+}
+
+const isMissingWindowId = (value: unknown): boolean => value === null || value === undefined;
+
+/** Resolves a stored area's window link, keeping unlinked areas as null and dropping stale links. */
+const resolveStoredAreaWindowId = (
+  value: unknown,
+  windowMap: Map<string, string>,
+): string | null | undefined => {
+  if (isMissingWindowId(value)) return null;
+  if (value === '') return null;
+  return windowMap.get(String(value));
+};
+
 /** Validates and re-keys an imported or stored JSON document; returns null if the shape is unusable. */
-export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
+export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOptions = {}): WinterForecastDoc | null => {
   if (!raw || typeof raw !== 'object') return null;
   const source = raw as Record<string, unknown>;
   if (source.format !== undefined && source.format !== WINTER_EXPORT_FORMAT) return null;
   if (!Array.isArray(source.windows) || !Array.isArray(source.layers)) return null;
+  const preserveIds = options.preserveIds === true;
+  const pickId = (oldId: string, prefix: string, used: Set<string>): string => {
+    const id = preserveIds && oldId && !used.has(oldId) ? oldId : newId(prefix);
+    used.add(id);
+    return id;
+  };
 
+  const windowIds = new Set<string>();
   const windowMap = new Map<string, string>();
   const windows: WinterWindow[] = source.windows.map((item) => {
     const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     const oldId = String(record.id ?? '');
-    const id = newId('w');
+    const id = pickId(oldId, 'w', windowIds);
     if (oldId) windowMap.set(oldId, id);
     return {
       id,
@@ -492,21 +516,23 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     };
   });
 
+  const layerIds = new Set<string>();
   const layerMap = new Map<string, string>();
   const categoryMap = new Map<string, string>();
   // @codescene(disable:"Complex Method")
   const layers: WinterLayer[] = source.layers.map((item) => {
     const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
     const oldId = String(record.id ?? '');
-    const id = newId('l');
+    const id = pickId(oldId, 'l', layerIds);
     if (oldId) layerMap.set(oldId, id);
     const kind = record.kind === 'ice' ? 'ice' : 'snow';
     const mode = record.mode === 'probabilistic' ? 'probabilistic' : 'categorical';
     const rawCategories = Array.isArray(record.categories) ? record.categories : [];
+    const categoryIds = new Set<string>();
     const categories: WinterCategory[] = rawCategories.map((categoryItem) => {
       const categoryRecord = (categoryItem && typeof categoryItem === 'object' ? categoryItem : {}) as Record<string, unknown>;
       const oldCategoryId = String(categoryRecord.id ?? '');
-      const categoryId = newId('c');
+      const categoryId = pickId(oldCategoryId, 'c', categoryIds);
       if (oldCategoryId) categoryMap.set(`${oldId}::${oldCategoryId}`, categoryId);
       return {
         id: categoryId,
@@ -530,6 +556,7 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     };
   });
 
+  const areaIds = new Set<string>();
   const areas: WinterArea[] = [];
   if (Array.isArray(source.areas)) {
     for (const item of source.areas) {
@@ -537,14 +564,14 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
       const record = item as Record<string, unknown>;
       const geometry = record.geometry;
       if (!isValidPolygon(geometry)) continue;
-      const windowId = windowMap.get(String(record.windowId ?? ''));
+      const windowId = resolveStoredAreaWindowId(record.windowId, windowMap);
       const layerId = layerMap.get(String(record.layerId ?? ''));
-      if (!windowId || !layerId) continue;
+      if (windowId === undefined || !layerId) continue;
       const oldLayerId = String(record.layerId ?? '');
       const oldCategoryId = String(record.categoryId ?? '');
       const categoryId = categoryMap.get(`${oldLayerId}::${oldCategoryId}`) ?? null;
       areas.push({
-        id: newId('p'),
+        id: pickId(String(record.id ?? ''), 'p', areaIds),
         windowId,
         layerId,
         categoryId,
@@ -557,12 +584,13 @@ export const sanitizeWinterDoc = (raw: unknown): WinterForecastDoc | null => {
     }
   }
 
+  const timelineIds = new Set<string>();
   const timeline: WinterTimelineEntry[] = Array.isArray(source.timeline)
     ? source.timeline.map((item) => {
       const record = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
       const linked = String(record.windowId ?? '');
       return {
-        id: newId('t'),
+        id: pickId(String(record.id ?? ''), 't', timelineIds),
         time: String(record.time ?? 'Time TBD').slice(0, 80),
         title: String(record.title ?? 'Untitled entry').slice(0, 120),
         note: String(record.note ?? '').slice(0, 400),

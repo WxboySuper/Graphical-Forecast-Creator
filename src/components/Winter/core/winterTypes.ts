@@ -43,7 +43,8 @@ export interface WinterLayer {
 
 export interface WinterArea {
   id: string;
-  windowId: string;
+  /** Null means the area is not tied to one time window. */
+  windowId: string | null;
   layerId: string;
   categoryId: string | null;
   /** Stored in EPSG:4326 longitude/latitude, like other GFC products. */

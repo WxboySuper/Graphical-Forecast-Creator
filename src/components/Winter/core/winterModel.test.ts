@@ -136,6 +136,14 @@ describe('winterModel', () => {
     expect(farShape?.points.every(([x]) => x >= 0 && x <= CANVAS_WIDTH)).toBe(true);
   });
 
+  it('keeps unlinked legacy areas through sanitization', () => {
+    const doc = createExampleDoc();
+    doc.areas = [{ ...doc.areas[0], id: 'unlinked', windowId: null }];
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.areas).toHaveLength(1);
+    expect(sanitized?.areas[0]?.windowId).toBeNull();
+  });
+
   it('preserves polygon holes in canvas shapes', () => {
     const doc = createExampleDoc();
     const layer = doc.layers[0];
