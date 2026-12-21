@@ -126,7 +126,8 @@ const winterSlice = createSlice({
     },
     setWinterLayerThresholds(state, action: PayloadAction<{ layerId: string; thresholds: number[] }>) {
       const layer = getLayer(state, action.payload.layerId);
-      if (!layer) return;
+      if (!layer || (layer.thresholds.length === action.payload.thresholds.length
+        && layer.thresholds.every((threshold, index) => threshold === action.payload.thresholds[index]))) return;
       recordEdit(state);
       layer.thresholds = action.payload.thresholds;
     },
@@ -146,7 +147,9 @@ const winterSlice = createSlice({
       const category = layer?.categories.find((item) => item.id === action.payload.categoryId);
       if (!category) return;
       recordEdit(state);
-      Object.assign(category, action.payload.changes);
+      Object.entries(action.payload.changes).forEach(([key, value]) => {
+        if (value !== undefined) Object.assign(category, { [key]: value });
+      });
     },
     removeWinterCategory(state, action: PayloadAction<{ layerId: string; categoryId: string }>) {
       const layer = getLayer(state, action.payload.layerId);
