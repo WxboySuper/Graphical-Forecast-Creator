@@ -616,13 +616,19 @@ const shouldShowVerificationReport = (
 };
 
 /** Renders the visible storm reports as points on the verification map. */
-const syncVerificationStormReports = (
-  reports: StormReport[],
-  reportsVisible: boolean,
-  filterByType: Record<ReportType, boolean>,
-  activeOutlookType: VerificationOutlookType,
-  stormReportsSourceRef: React.RefObject<VectorSource>,
-): void => {
+const syncVerificationStormReports = ({
+  reports,
+  reportsVisible,
+  filterByType,
+  activeOutlookType,
+  stormReportsSourceRef,
+}: {
+  reports: StormReport[];
+  reportsVisible: boolean;
+  filterByType: Record<ReportType, boolean>;
+  activeOutlookType: VerificationOutlookType;
+  stormReportsSourceRef: React.RefObject<VectorSource>;
+}): void => {
   const source = stormReportsSourceRef.current;
   source.clear();
   if (!reportsVisible) return;
@@ -872,13 +878,13 @@ const OpenLayersVerificationMap = ({
   }, [activeFeatures, activeOutlookType]);
 
   useEffect(() => {
-    syncVerificationStormReports(
+    syncVerificationStormReports({
       reports,
       reportsVisible,
       filterByType,
       activeOutlookType,
       stormReportsSourceRef,
-    );
+    });
   }, [reports, reportsVisible, filterByType, activeOutlookType]);
 
   useEffect(() => {
