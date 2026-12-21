@@ -150,6 +150,12 @@ test('redirects plain HTTP marketing requests to HTTPS before serving content', 
   assert.equal(assetFetches, 0);
 });
 
+test('leaves non-marketing hosts on HTTP for local Worker development', async () => {
+  const response = await worker.fetch(new Request('http://localhost:8787/pricing?q=1'), env());
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'site');
+});
+
 test('forwards API method and body through service binding and strips spoofed trusted headers', async () => {
   let forwarded = null;
   const request = new Request('https://gfcweather.com/api/stripe/webhook?x=1', {

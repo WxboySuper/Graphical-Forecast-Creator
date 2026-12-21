@@ -22,7 +22,10 @@ const redirect = (url, hostname) => {
   return Response.redirect(target, 308);
 };
 
-const isAllowedMarketingHost = (url, env) => [env.CANONICAL_HOST, env.WWW_HOST].some((host) => url.hostname.toLowerCase() === host.toLowerCase());
+const isAllowedMarketingHost = (url, env) => {
+  if (!isMarketingHost(env?.CANONICAL_HOST) || !isMarketingHost(env?.WWW_HOST)) return false;
+  return [env.CANONICAL_HOST, env.WWW_HOST].some((host) => url.hostname.toLowerCase() === host.toLowerCase());
+};
 
 const legacyRedirect = (url, env, appOrigin) => {
   if (!isLegacyPath(url.pathname)) return null;
@@ -37,7 +40,8 @@ const canonicalRedirect = (url, env) => {
 
 const httpsRedirect = (url, env) => {
   if (url.protocol === 'https:') return null;
-  const isWww = isMarketingHost(env?.CANONICAL_HOST) && isMarketingHost(env?.WWW_HOST) && url.hostname.toLowerCase() === env.WWW_HOST.toLowerCase();
+  if (!isAllowedMarketingHost(url, env)) return null;
+  const isWww = url.hostname.toLowerCase() === env.WWW_HOST.toLowerCase();
   return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
 };
 
