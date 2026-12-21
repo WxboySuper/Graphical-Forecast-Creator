@@ -71,9 +71,7 @@
 }
 
 .forecast-menu__card:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--focus-ring-halo);
+  box-shadow: 0 0 0 2px rgba(var(--forecast-menu-accent), 0.45), 0 0 0 4px var(--focus-ring-halo);
 }
 
 .forecast-menu__card.is-current {
@@ -262,9 +260,7 @@
 }
 
 .forecast-menu__other:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--focus-ring-halo);
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.45), 0 0 0 4px var(--focus-ring-halo);
 }
 
 .forecast-menu__otherIcon {
