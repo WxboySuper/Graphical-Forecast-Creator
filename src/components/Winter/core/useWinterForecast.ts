@@ -12,6 +12,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../../../store';
 import type { WinterForecast } from '../../../types/winter';
 import {
+  coalesceWinterAreas,
   redoWinterEdit,
   replaceWinterForecast,
   selectWinterCanRedo,
@@ -33,7 +34,10 @@ import {
   legacyDocToStoredForecast,
   legacyLayersToStored,
   projectWinterDoc,
+  projectWinterDocParts,
+  storedAreasToLegacy,
   storedForecastToLegacyFields,
+  storedLayersToLegacy,
   syncOverridesWithEdit,
   type ActiveCategoryOverrides,
   type ThresholdOverrides,
@@ -42,6 +46,7 @@ import {
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
+const AREA_COALESCE_WINDOW_MS = 1500;
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
 
@@ -80,10 +85,24 @@ interface WinterRestoreState {
   thresholds: ThresholdOverrides;
 }
 
+interface AreaCoalesceMarker {
+  key: string;
+  at: number;
+}
+
+const shouldCoalesceAreas = (last: AreaCoalesceMarker | null, key: string | undefined, now: number): boolean =>
+  Boolean(key) && last !== null && last.key === key && now - last.at < AREA_COALESCE_WINDOW_MS;
+
+const legacyMatchesEnvelope = (doc: WinterForecastDoc, forecast: WinterForecast): boolean =>
+  isEqual(legacyLayersToStored(doc.layers, forecast.layers), forecast.layers)
+  && isEqual(legacyAreasToStored(doc.areas, forecast.areas), forecast.areas);
+
 const resolveWinterRestore = (userId?: string | null): WinterRestoreState => {
   const legacyOutcome = loadWinterDocOutcome(userId);
   const envelopeOutcome = loadWinterAutosaveOutcome(userId);
-  const useEnvelope = hasStoredEnvelope(userId) && !envelopeOutcome.rejectedStoredSave;
+  const envelopeStored = hasStoredEnvelope(userId) && !envelopeOutcome.rejectedStoredSave;
+  const legacyMatches = legacyOutcome.stored && legacyMatchesEnvelope(legacyOutcome.doc, envelopeOutcome.forecast);
+  const useEnvelope = envelopeStored && (!legacyOutcome.stored || legacyMatches);
   const forecast = useEnvelope
     ? envelopeOutcome.forecast
     : legacyDocToStoredForecast(legacyOutcome.doc, envelopeOutcome.forecast);
@@ -122,9 +141,17 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   );
   const restoredScopeRef = useRef<string | null>(null);
   const displayForecast = restoredScopeRef.current === null && initialRestore ? initialRestore.forecast : forecast;
+  const projectedLayers = useMemo(
+    () => storedLayersToLegacy(displayForecast.layers, activeCategories, thresholds),
+    [displayForecast.layers, activeCategories, thresholds],
+  );
+  const projectedAreas = useMemo(
+    () => storedAreasToLegacy(displayForecast.areas),
+    [displayForecast.areas],
+  );
   const doc = useMemo(
-    () => projectWinterDoc(editor, displayForecast, activeCategories, thresholds),
-    [editor, displayForecast, activeCategories, thresholds],
+    () => projectWinterDocParts(editor, projectedLayers, projectedAreas),
+    [editor, projectedLayers, projectedAreas],
   );
 
   const [tool, setToolState] = useState<WinterTool>('select');
@@ -136,6 +163,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const [lastSaved, setLastSaved] = useState<Date>(() => new Date());
   const dirtyRef = useRef(false);
   const previousUserRef = useRef<string | null | undefined>(userId);
+  const areaCoalesceRef = useRef<AreaCoalesceMarker | null>(null);
   const docRef = useRef(doc);
   const forecastRef = useRef(displayForecast);
   const activeCategoriesRef = useRef(activeCategories);
@@ -156,6 +184,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     }
     const restore = resolveWinterRestore(userId);
     dirtyRef.current = false;
+    areaCoalesceRef.current = null;
     forecastRef.current = restore.forecast;
     activeCategoriesRef.current = restore.activeCategories;
     thresholdsRef.current = restore.thresholds;
@@ -230,34 +259,46 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       dispatch(setWinterAreas(nextAreas));
       nextForecast = { ...nextForecast, areas: nextAreas };
     }
-    const nextOverrides = syncOverridesWithEdit(
+    const syncedOverrides = syncOverridesWithEdit(
       activeCategoriesRef.current,
       thresholdsRef.current,
       currentDoc.layers,
       nextDoc.layers,
     );
+    const nextActiveCategories = isEqual(activeCategoriesRef.current, syncedOverrides.activeCategories)
+      ? activeCategoriesRef.current
+      : syncedOverrides.activeCategories;
+    const nextThresholds = isEqual(thresholdsRef.current, syncedOverrides.thresholds)
+      ? thresholdsRef.current
+      : syncedOverrides.thresholds;
     const nextEditor = editorFieldsFromDoc(nextDoc);
-    const projected = projectWinterDoc(nextEditor, nextForecast, nextOverrides.activeCategories, nextOverrides.thresholds);
+    const projected = projectWinterDoc(nextEditor, nextForecast, nextActiveCategories, nextThresholds);
     forecastRef.current = nextForecast;
-    activeCategoriesRef.current = nextOverrides.activeCategories;
-    thresholdsRef.current = nextOverrides.thresholds;
+    activeCategoriesRef.current = nextActiveCategories;
+    thresholdsRef.current = nextThresholds;
     docRef.current = projected;
     setEditor(nextEditor);
-    setActiveCategories(nextOverrides.activeCategories);
-    setThresholds(nextOverrides.thresholds);
+    setActiveCategories(nextActiveCategories);
+    setThresholds(nextThresholds);
     dirtyRef.current = true;
     return projected;
   }, [dispatch]);
 
   // skipcq: JS-D1001
-  const commitAreas = useCallback((updater: (areas: WinterArea[]) => WinterArea[], _coalesceKey?: string): boolean => {
+  const commitAreas = useCallback((updater: (areas: WinterArea[]) => WinterArea[], coalesceKey?: string): boolean => {
     const currentDoc = docRef.current;
     const nextAreasLegacy = updater(currentDoc.areas);
     if (nextAreasLegacy === currentDoc.areas) return false;
     const previousForecast = forecastRef.current;
     const nextAreas = legacyAreasToStored(nextAreasLegacy, previousForecast.areas);
     if (isEqual(previousForecast.areas, nextAreas)) return false;
-    dispatch(setWinterAreas(nextAreas));
+    const now = Date.now();
+    if (shouldCoalesceAreas(areaCoalesceRef.current, coalesceKey, now)) {
+      dispatch(coalesceWinterAreas(nextAreas));
+    } else {
+      dispatch(setWinterAreas(nextAreas));
+    }
+    areaCoalesceRef.current = coalesceKey ? { key: coalesceKey, at: now } : null;
     const nextForecast = { ...previousForecast, areas: nextAreas };
     forecastRef.current = nextForecast;
     const projected = projectWinterDoc(
@@ -285,6 +326,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     setActiveCategories(nextOverrides.activeCategories);
     setThresholds(nextOverrides.thresholds);
     dirtyRef.current = true;
+    areaCoalesceRef.current = null;
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
@@ -295,6 +337,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const undo = useCallback(() => {
     if (!canUndo) return;
     dispatch(undoWinterEdit());
+    areaCoalesceRef.current = null;
     dirtyRef.current = true;
   }, [canUndo, dispatch]);
 
@@ -302,6 +345,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const redo = useCallback(() => {
     if (!canRedo) return;
     dispatch(redoWinterEdit());
+    areaCoalesceRef.current = null;
     dirtyRef.current = true;
   }, [canRedo, dispatch]);
 

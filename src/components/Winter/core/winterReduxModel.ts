@@ -14,7 +14,7 @@ import { legacyAreasToStored, storedAreasToLegacy } from './winterAreaMapping';
 import type { ActiveCategoryOverrides, ThresholdOverrides, WinterEditorFields } from './winterEditorTypes';
 import { editorOverridesFromLayers, syncOverridesWithEdit } from './winterEditorOverrides';
 import { legacyLayersToStored, storedLayersToLegacy } from './winterLayerMapping';
-import type { WinterForecastDoc, WinterTimelineEntry, WinterWindow } from './winterTypes';
+import type { WinterForecastDoc, WinterArea, WinterLayer, WinterTimelineEntry, WinterWindow } from './winterTypes';
 
 export { isEqual } from './winterValueEquality';
 export { parseThresholds, formatThresholds, legacyLayersToStored, storedLayersToLegacy } from './winterLayerMapping';
@@ -58,23 +58,34 @@ export const storedForecastToLegacyFields = (forecast: WinterForecast): WinterEd
   discussion: forecast.discussion,
 });
 
-/** Builds the legacy document the existing Winter components render from Redux state. */
-export const projectWinterDoc = (
+/** Builds the legacy document from precomputed layer and area projections. */
+export const projectWinterDocParts = (
   editor: WinterEditorFields,
-  forecast: WinterForecast,
-  activeCategories: ActiveCategoryOverrides,
-  thresholds: ThresholdOverrides,
+  layers: WinterLayer[],
+  areas: WinterArea[],
 ): WinterForecastDoc => ({
   version: 1,
   title: editor.title,
   activeWindowId: editor.activeWindowId,
   activeLayerId: editor.activeLayerId,
   windows: editor.windows,
-  layers: storedLayersToLegacy(forecast.layers, activeCategories, thresholds),
-  areas: storedAreasToLegacy(forecast.areas),
+  layers,
+  areas,
   timeline: editor.timeline,
   discussion: editor.discussion,
 });
+
+/** Builds the legacy document the existing Winter components render from Redux state. */
+export const projectWinterDoc = (
+  editor: WinterEditorFields,
+  forecast: WinterForecast,
+  activeCategories: ActiveCategoryOverrides,
+  thresholds: ThresholdOverrides,
+): WinterForecastDoc => projectWinterDocParts(
+  editor,
+  storedLayersToLegacy(forecast.layers, activeCategories, thresholds),
+  storedAreasToLegacy(forecast.areas),
+);
 
 /** Extracts the legacy editor fields from a document. */
 export const editorFieldsFromDoc = (doc: WinterForecastDoc): WinterEditorFields => ({

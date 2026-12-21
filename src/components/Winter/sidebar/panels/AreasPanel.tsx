@@ -35,7 +35,9 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
 }) => {
   const activeWindow = getActiveWindow(doc);
   const activeLayer = getActiveLayer(doc);
-  const windowAreas = doc.areas.filter((area) => area.windowId === null || area.windowId === activeWindow?.id);
+  const areasInActiveWindow = activeWindow ? doc.areas.filter((area) => area.windowId === activeWindow.id) : [];
+  const unlinkedAreas = doc.areas.filter((area) => area.windowId === null);
+  const listedAreas = activeWindow ? [...areasInActiveWindow, ...unlinkedAreas] : unlinkedAreas;
   const selected = doc.areas.find((area) => area.id === selectedAreaId) ?? null;
   const selectedLayer = selected ? getLayerById(doc, selected.layerId) : null;
   const selectedWindow = selected ? getWindowById(doc, selected.windowId) : null;
@@ -58,7 +60,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
         <div className="winter-section__head">
           <div>
             <h2 className="winter-section__title">
-              {activeWindow ? `Areas in ${activeWindow.name} (${windowAreas.length})` : 'Areas'}
+              {activeWindow ? `Areas in ${activeWindow.name} (${areasInActiveWindow.length})` : 'Areas'}
             </h2>
             <p className="winter-section__hint">
               {activeWindow ? `Draw with ${activeLayer ? activeLayer.name : 'a layer'} selected. Click an area to edit it.` : 'Areas belong to a time window.'}
@@ -69,30 +71,30 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
         {notice ? <p className="winter-notice" role="status">{notice}</p> : null}
 
 
-        {windowAreas.length === 0 ? (
-          !activeWindow ? (
-            <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
-          ) : (
-            <div className="winter-empty">
-              <p>No areas in this window yet. Draw one around the feature you want to call out, then pick its category.</p>
-              <button
-                type="button"
-                className="winter-state-action winter-state-action--compact"
-                disabled={!canDraw}
-                onClick={() => onSetTool('draw')}
-              >
-                <Pentagon aria-hidden="true" /> Draw an area
-              </button>
-            </div>
-          )
-        ) : (
+        {activeWindow && areasInActiveWindow.length === 0 ? (
+          <div className="winter-empty">
+            <p>No areas in this window yet. Draw one around the feature you want to call out, then pick its category.</p>
+            <button
+              type="button"
+              className="winter-state-action winter-state-action--compact"
+              disabled={!canDraw}
+              onClick={() => onSetTool('draw')}
+            >
+              <Pentagon aria-hidden="true" /> Draw an area
+            </button>
+          </div>
+        ) : null}
+        {!activeWindow && unlinkedAreas.length === 0 ? (
+          <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
+        ) : null}
+        {listedAreas.length > 0 ? (
           <ul className="winter-area-list">
-            {windowAreas.map((area) => {
+            {listedAreas.map((area) => {
               const layer = getLayerById(doc, area.layerId);
               const category = findCategory(layer, area.categoryId);
               const isSelected = area.id === selectedAreaId;
               const meta = layer
-                ? `${layer.name}${category ? ` · ${category.label}` : ' · no category'}${layer.visible ? '' : ' · hidden layer'}`
+                ? `${layer.name}${category ? ` · ${category.label}` : ' · no category'}${layer.visible ? '' : ' · hidden layer'}${area.windowId === null ? ' · any window' : ''}`
                 : 'Missing layer';
               return (
                 <li key={area.id}>
@@ -112,7 +114,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
               );
             })}
           </ul>
-        )}
+        ) : null}
 
         {selected ? (
           <div className="winter-form winter-area-editor" aria-label="Selected area">
