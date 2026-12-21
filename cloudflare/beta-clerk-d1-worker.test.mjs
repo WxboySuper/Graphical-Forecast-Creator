@@ -2280,6 +2280,20 @@ test('TSTM status sync trigger only accepts POST', async () => {
   assert.equal(fetchCalls, 0);
 });
 
+const freshSyncFetch = (calls) => async (input, init) => {
+  const url = new URL(String(input));
+  const method = init?.method ?? 'GET';
+  const body = init?.body ? JSON.parse(init.body) : null;
+  calls.push({ method, path: url.pathname, body });
+  const route = {
+    'GET /api/v8/incidents': () => Response.json({ data: [], pagination: { page: 1, total_pages: 1 } }),
+    'POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates': () => new Response('{}', { status: 201 }),
+    'POST /api/v8/incidents/late-inc/resolve': () => new Response('{}', { status: 200 }),
+  }[`${method} ${url.pathname}`];
+  if (!route) throw new Error(`unexpected ${method} ${url.pathname}`);
+  return route();
+};
+
 test('TSTM status sync trigger runs sync and closes late reports after fresh publish', async () => {
   const bucket = tstmBucketWith({
     'tstm/v1/day1/full.json': storedTstm(),
@@ -2299,22 +2313,7 @@ test('TSTM status sync trigger runs sync and closes late reports after fresh pub
   delete env.STRIPE_SECRET_KEY;
   const calls = [];
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
-    const method = init?.method ?? 'GET';
-    const body = init?.body ? JSON.parse(init.body) : null;
-    calls.push({ method, path: url.pathname, body });
-    if (method === 'GET' && url.pathname === '/api/v8/incidents') {
-      return Response.json({ data: [], pagination: { page: 1, total_pages: 1 } });
-    }
-    if (method === 'POST' && url.pathname === '/api/v4/status-pages/sp-1/status-reports/late-open/status-updates') {
-      return new Response('{}', { status: 201 });
-    }
-    if (method === 'POST' && url.pathname === '/api/v8/incidents/late-inc/resolve') {
-      return new Response('{}', { status: 200 });
-    }
-    throw new Error(`unexpected ${method} ${url.pathname}`);
-  };
+  globalThis.fetch = freshSyncFetch(calls);
   let response;
   try {
     response = await postTstmStatusSync(env);
