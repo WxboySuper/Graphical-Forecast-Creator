@@ -174,7 +174,7 @@ function loadMaps(){if(mapsLoaded)return;if(mapsLoading)return;
  if(!isMapAsset(mapModule)||!isMapAsset(mapCss)){console.warn('MapLibre asset URLs are missing or invalid.');return}
  if(!document.querySelector('.ml'))return;
  mapsLoading=true;
- Promise.all([cssReady(),import(new URL(mapModule,location.href).href)]).then(([,m])=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib);mapsLoaded=true}).catch(err=>{mapsLoading=false;mapsLoaded=false;console.warn('Hero map unavailable; showing the static background.',err)})}
+ Promise.all([cssReady(),import(new URL(mapModule,location.href).href)]).then(([,m])=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib);mapsLoaded=true}).catch(err=>{console.warn('Hero map unavailable; showing the static background.',err)})}
 function watchMaps(){const boxes=[...document.querySelectorAll('.appbox')].filter(b=>b.querySelector('.ml'));if(!boxes.length)return;
  if(typeof IntersectionObserver!=='function'){loadMaps();return}
  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();loadMaps()}},{rootMargin:'200px 0px'});

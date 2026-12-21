@@ -1,8 +1,11 @@
 const origin = process.env.MARKETING_ORIGIN || 'https://gfcweather.com';
 const response = await fetch(`${origin}/`, { redirect: 'manual' });
 if (!response.ok) throw new Error(`Marketing homepage returned ${response.status}`);
-const plain = await fetch('http://gfcweather.com/', { redirect: 'manual' });
-if (plain.status !== 308 || plain.headers.get('location') !== 'https://gfcweather.com/') {
+const plainUrl = new URL('/', origin);
+const secureUrl = plainUrl.href;
+plainUrl.protocol = 'http:';
+const plain = await fetch(plainUrl, { redirect: 'manual' });
+if (plain.status !== 308 || plain.headers.get('location') !== secureUrl) {
   throw new Error(`Plain HTTP redirect failed: ${plain.status} ${plain.headers.get('location')}`);
 }
 const www = await fetch('https://www.gfcweather.com/pricing?source=smoke', { redirect: 'manual' });
