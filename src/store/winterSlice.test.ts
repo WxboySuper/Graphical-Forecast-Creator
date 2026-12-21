@@ -228,4 +228,20 @@ describe('winter slice', () => {
     expect(selectWinterAreasForLayer(root, 'layer-1')).toBe(selectWinterAreasForLayer(root, 'layer-1'));
     expect(selectWinterCategories(root, 'missing-layer')).toBe(selectWinterCategories(root, 'missing-layer'));
   });
+
+  test('does not add history for identical threshold values', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterArea(area));
+    state = reducer(state, undoWinterEdit());
+    const historyLength = state.past.length;
+    state = reducer(state, setWinterLayerThresholds({ layerId: 'layer-1', thresholds: layer.thresholds }));
+    expect(state.past).toHaveLength(historyLength);
+    expect(selectWinterCanRedo({ winter: state })).toBe(true);
+  });
+
+  test('ignores undefined category updates', () => {
+    const initial = reducer(undefined, addWinterLayer(layer));
+    const updated = reducer(initial, updateWinterCategory({ layerId: 'layer-1', categoryId: 'cat-1', changes: { label: undefined } }));
+    expect(updated.forecast.layers[0].categories[0]).toEqual(layer.categories[0]);
+  });
 });
