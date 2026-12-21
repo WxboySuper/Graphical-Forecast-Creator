@@ -1,0 +1,19 @@
+scripts/deploy-production-rollback.test.mjs
+  s_0a780546c9467d::t_44f8860a348813 67-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d06673cf53f8a54c3d7ddf0381203d7d46c51a94",
+  "prompts": {},
+  "sessions": {
+    "s_0a780546c9467d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2996e-abaa-7ae2-a94c-355e8f6ed8b2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
