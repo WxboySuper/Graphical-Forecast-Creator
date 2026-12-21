@@ -1,14 +1,14 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
-import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
+import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
-import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
-import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
+import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -1552,8 +1552,128 @@ function requestTimeoutError(error) {
   return timedOut ? json({ error: 'The beta API request timed out while contacting a billing provider.' }, 504) : null;
 }
 
-/** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
+const TSTM_STATUS_SYNC_LOCK_NAME = 'betterstack-status-sync';
+const TSTM_STATUS_SYNC_LOCK_LEASE_MS = 5 * 60 * 1000;
+
+/** Acquires the cross-instance D1 lease that serializes cron and publish-triggered status syncs. */
+async function acquireTstmStatusSyncLock(env) {
+  const db = env?.DB;
+  if (!db || typeof db.prepare !== 'function') throw new Error('TSTM status sync lease requires the D1 binding');
+  const owner = crypto.randomUUID();
+  const now = Date.now();
+  const result = await db.prepare(
+    `INSERT INTO tstm_status_sync_locks (lock_name, owner, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(lock_name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+     WHERE expires_at <= ?`,
+  ).bind(TSTM_STATUS_SYNC_LOCK_NAME, owner, now + TSTM_STATUS_SYNC_LOCK_LEASE_MS, now).run();
+  return result?.meta?.changes === 1 ? owner : null;
+}
+
+async function releaseTstmStatusSyncLock(env, owner) {
+  await env.DB.prepare('DELETE FROM tstm_status_sync_locks WHERE lock_name = ? AND owner = ?')
+    .bind(TSTM_STATUS_SYNC_LOCK_NAME, owner)
+    .run();
+}
+
+/** Releases the lease, logging rather than failing the run when D1 refuses. */
+async function releaseTstmStatusSyncLockSafely(env, owner, label) {
+  try {
+    await releaseTstmStatusSyncLock(env, owner);
+  } catch (error) {
+    console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
+  }
+}
+
+/** Takes the status sync lease if it can. `busy` means another run holds it. */
+async function claimTstmStatusSyncLease(env, label) {
+  // Unconfigured deployments have nothing to sync and must not touch D1.
+  if (!readBetterStackConfig(env)) return { owner: null, busy: false };
+  try {
+    const owner = await acquireTstmStatusSyncLock(env);
+    return { owner, busy: !owner };
+  } catch (error) {
+    // The lease only prevents duplicates; a D1 problem must not stop status reporting.
+    console.warn(`[beta-worker] ${label} status sync running without a lease`, formatErrorForLog(error));
+    return { owner: null, busy: false };
+  }
+}
+
+/** Closes tracked Better Stack state on deployments where Auto-TSTM is disabled. */
+async function runDisabledTstmTeardown(env, ctx, sourcePrefix, disabledReason) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const reason = scrubBetaWorkerText(disabledReason ?? 'unspecified');
+  const lease = await claimTstmStatusSyncLease(env, label);
+  if (lease.busy) {
+    console.info(`[beta-worker] ${label} status teardown skipped: another sync is running`);
+    return { ran: false, failed: false };
+  }
+  try {
+    await runTrackedOpsStateTeardown({ env });
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-teardown-failed`,
+      `[beta-worker] ${label} status teardown failed`,
+      error,
+    );
+    console.error(`[beta-worker] ${label} status sync skipped; tracked-state teardown failed`, reason);
+    return { ran: false, failed: true };
+  } finally {
+    if (lease.owner) await releaseTstmStatusSyncLockSafely(env, lease.owner, label);
+  }
+  console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
+  return { ran: false, failed: false };
+}
+
+/**
+ * Runs the beta Auto-TSTM status task for either the cron backup or the authenticated publish trigger.
+ * @returns {Promise<{ ran: boolean, failed: boolean }>}
+ */
+async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const capability = getBetaTstmCapability(env);
+  if (!capability.available) return runDisabledTstmTeardown(env, ctx, sourcePrefix, capability.reason);
+  let lockOwner = null;
+  try {
+    const lease = await claimTstmStatusSyncLease(env, label);
+    lockOwner = lease.owner;
+    if (lease.busy) {
+      console.info(`[beta-worker] ${label} status sync skipped: another sync is running`);
+      return { ran: false, failed: false };
+    }
+    const ran = await runTstmStatusSyncFromEnv(env);
+    return { ran, failed: false };
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-sync-failed`,
+      `[beta-worker] ${label} status sync failed`,
+      error,
+    );
+    return { ran: false, failed: true };
+  } finally {
+    if (lockOwner) {
+      await releaseTstmStatusSyncLockSafely(env, lockOwner, label);
+    }
+  }
+}
+
+/** Handles the bearer-authenticated publish trigger for the Auto-TSTM status sync. Fails closed when unset. */
+async function handleTstmStatusSyncTrigger(request, env, ctx) {
+  if (request.method !== 'POST') return json({ ok: false }, 405, { Allow: 'POST' });
+  const secret = String(env?.OPS_HEARTBEAT_SECRET || '').trim();
+  const presented = readBearer(request).trim();
+  if (!secret || !(await timingSafeStringEqual(presented, secret))) return json({ ok: false }, 403);
+  const result = await runTstmStatusSyncTask(env, ctx, 'triggered');
+  if (result.failed) return json({ ok: false }, 500);
+  return result.ran ? json({ ok: true }) : json({ ok: true, skipped: true });
+}
+
+/** Routes a beta API request to the internal trigger, Clerk webhook handler, or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url, ctx) {
+  if (url.pathname === '/api/internal/tstm-status-sync') return handleTstmStatusSyncTrigger(request, env, ctx);
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
   try { return await handleApi(request, env, ctx); }
   catch (error) { return workerErrorResponse(error, env, ctx); }
@@ -1570,34 +1690,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
-      try {
-        const capability = getBetaTstmCapability(env);
-        if (!capability.available) {
-          let teardownFailed = false;
-          try {
-            await runTrackedOpsStateTeardown({ env });
-          } catch (error) {
-            teardownFailed = true;
-            await reportScheduledFailure(
-              ctx,
-              env,
-              'scheduled-tstm-status-teardown-failed',
-              '[beta-worker] TSTM status teardown failed',
-              error,
-            );
-          }
-          const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
-          if (teardownFailed) {
-            console.error('[beta-worker] TSTM status sync skipped; tracked-state teardown failed', reason);
-          } else {
-            console.info('[beta-worker] TSTM status sync skipped after tracked-state teardown', reason);
-          }
-          return;
-        }
-        await tstmWorker.scheduled(controller, env, ctx);
-      } catch (error) {
-        await reportScheduledFailure(ctx, env, 'scheduled-tstm-status-sync-failed', '[beta-worker] TSTM status sync failed', error);
-      }
+      await runTstmStatusSyncTask(env, ctx, 'scheduled');
       return;
     }
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
