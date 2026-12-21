@@ -115,6 +115,9 @@ const usablePreviousEnd = ({ previous, start }: PreviousEndRequest): PreviousEnd
 const eventEndResolution = ({ previous, start }: PreviousEndRequest): WindowTimeResolution => {
   if (!previous) return { instant: start, text: null };
   if (previous.kind !== 'event') return { instant: start, text: null };
+  const previousStart = parseStoredTime({ value: previous.startsAt });
+  if (!previousStart) return { instant: start, text: null };
+  if (!sameInstant({ first: start, second: previousStart })) return { instant: start, text: null };
   const previousEnd = usablePreviousEnd({ previous, start });
   if (!previousEnd) return { instant: start, text: null };
   return { instant: previousEnd.instant, text: previousEnd.text };
@@ -137,6 +140,7 @@ const laterInstant = ({ first, second }: SameInstantRequest): WinterTimeInstant 
 const unchangedEndResolution = ({ window, previous, previousLabel, start }: WindowEndContext): WindowTimeResolution | null => {
   if (!previous) return null;
   if (!previousLabel) return null;
+  if (window.type === 'event') return null;
   if (window.ends !== previousLabel.ends) return null;
   if (window.type !== previous.kind) return null;
   const previousEnd = usablePreviousEnd({ previous, start });
