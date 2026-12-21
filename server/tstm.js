@@ -79,24 +79,39 @@ const parseGeneratorResult = (code, stdout, stderr) => {
   }
 };
 
+/** Reads a non-negative SIGKILL grace period, falling back to the default. */
+const resolveKillGraceMs = (value) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_KILL_GRACE_MS;
+  return parsed;
+};
+
+/** Builds the Python command, arguments, and spawn options for the generator. */
+const buildGeneratorSpawnConfig = (env, options) => {
+  const script = path.join(__dirname, 'weather', 'generate_tstm.py');
+  const args = options.ingestionMode ? [script, '--ingestion-mode'] : [script];
+  return {
+    command: getPythonCommand(env),
+    args,
+    spawnOptions: {
+      cwd: __dirname,
+      env: {
+        ...env,
+        HERBIE_DIR: env.HERBIE_DIR || path.join(__dirname, 'cache', 'herbie'),
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  };
+};
+
 /** Executes the preserved GRIB2 generator while the capability is enabled. */
 const runTstmGenerator = (payload, options = {}) => new Promise((resolve, reject) => {
   const env = options.env || process.env;
   const spawnProcess = options.spawnProcess || spawn;
   const timeoutMs = readPositiveNumberEnv(env.TSTM_GENERATION_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
-  const killGraceMs = Number.isFinite(Number(options.killGraceMs)) && Number(options.killGraceMs) >= 0
-    ? Number(options.killGraceMs)
-    : DEFAULT_KILL_GRACE_MS;
-  const script = path.join(__dirname, 'weather', 'generate_tstm.py');
-  const args = options.ingestionMode ? [script, '--ingestion-mode'] : [script];
-  const child = spawnProcess(getPythonCommand(env), args, {
-    cwd: __dirname,
-    env: {
-      ...env,
-      HERBIE_DIR: env.HERBIE_DIR || path.join(__dirname, 'cache', 'herbie'),
-    },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const killGraceMs = resolveKillGraceMs(options.killGraceMs);
+  const { command, args, spawnOptions } = buildGeneratorSpawnConfig(env, options);
+  const child = spawnProcess(command, args, spawnOptions);
 
   let stdout = '';
   let stderr = '';
@@ -165,39 +180,32 @@ const runTstmGenerator = (payload, options = {}) => new Promise((resolve, reject
   child.stdin.end(JSON.stringify(payload));
 });
 
-/** Handles GET /api/tstm/latest — serves pre-cached ingestion data. */
-const handleLatestRequest = (env, target) => async (req, res) => {
-  const day = Number(req.query.day);
+const CACHE_STATE_ERRORS = {
+  miss: { message: 'No cached TSTM data available.', reason: TSTM_ERROR_REASON.CACHE_MISS },
+  corrupt: { message: 'Cached TSTM data is unavailable.', reason: TSTM_ERROR_REASON.CACHE_CORRUPT },
+};
+
+/** Validates day and period query params for GET /api/tstm/latest. */
+const parseLatestParams = (query) => {
+  const day = Number(query.day);
   if (!isSupportedDay(day)) {
-    res.status(400).json({ error: 'day must be 1 or 2.' });
-    return;
+    return { error: 'day must be 1 or 2.' };
   }
-  const period = typeof req.query.period === 'string' ? req.query.period : 'full';
+  const period = typeof query.period === 'string' ? query.period : 'full';
   if (!isValidPeriod(period)) {
-    res.status(400).json({ error: 'period must be full, 4hr, or 1hr.' });
+    return { error: 'period must be full, 4hr, or 1hr.' };
+  }
+  return { day, period };
+};
+
+/** Sends a cached TSTM payload or the corresponding 404 cache error. */
+const sendCachedTstmResponse = (res, entry) => {
+  const stateError = CACHE_STATE_ERRORS[entry.state];
+  if (stateError) {
+    sendTstmApiError(res, 404, stateError.message, stateError.reason);
     return;
   }
-  const entry = await readCacheState(target, day, period, env);
-  if (entry.state === 'miss') {
-    sendTstmApiError(
-      res,
-      404,
-      'No cached TSTM data available.',
-      TSTM_ERROR_REASON.CACHE_MISS,
-    );
-    return;
-  }
-  if (entry.state === 'corrupt') {
-    sendTstmApiError(
-      res,
-      404,
-      'Cached TSTM data is unavailable.',
-      TSTM_ERROR_REASON.CACHE_CORRUPT,
-    );
-    return;
-  }
-  const cached = entry.data;
-  if (isCacheExpired(cached)) {
+  if (isCacheExpired(entry.data)) {
     sendTstmApiError(
       res,
       404,
@@ -206,7 +214,18 @@ const handleLatestRequest = (env, target) => async (req, res) => {
     );
     return;
   }
-  res.json(cached);
+  res.json(entry.data);
+};
+
+/** Handles GET /api/tstm/latest — serves pre-cached ingestion data. */
+const handleLatestRequest = (env, target) => async (req, res) => {
+  const parsed = parseLatestParams(req.query);
+  if (parsed.error) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  const entry = await readCacheState(target, parsed.day, parsed.period, env);
+  sendCachedTstmResponse(res, entry);
 };
 
 /** Handles GET /api/tstm/status — public operational cache health. */

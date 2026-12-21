@@ -39,42 +39,26 @@ const cacheDir = (target, env = process.env) =>
 const cacheFilePath = (target, day, period, env = process.env) =>
   path.join(cacheDir(target, env), `day${day}`, `${period}.json`);
 
-/** Reads cache and reports miss, corrupt, or hit without exposing internal paths. */
-const readCacheState = async (target, day, period, env = process.env) => {
-  if (!isValidPeriod(period)) {
-    return { state: 'miss' };
-  }
+/** Returns true when a memory-cached entry matches the file's current mtime and size. */
+const isMemoryCacheMatch = (cached, stats) => {
+  if (!cached) return false;
+  if (cached.mtimeMs !== stats.mtimeMs) return false;
+  return cached.size === stats.size;
+};
 
-  const filePath = cacheFilePath(target, day, period, env);
-  let stats;
-  try {
-    stats = await fsPromises.stat(filePath);
-  } catch (error) {
-    memoryCache.delete(filePath);
-    if (error?.code === 'ENOENT') {
-      return { state: 'miss' };
-    }
-    return { state: 'corrupt' };
-  }
+/** Evicts a failed cache path from memory and maps ENOENT to miss, others to corrupt. */
+const classifyReadError = (filePath, error) => {
+  memoryCache.delete(filePath);
+  return { state: error?.code === 'ENOENT' ? 'miss' : 'corrupt' };
+};
 
-  const cached = memoryCache.get(filePath);
-  if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
-    return {
-      state: 'hit',
-      data: cached.data,
-      metadata: cached.metadata,
-    };
-  }
-
+/** Reads, parses, and caches a TSTM file from disk for the given stat snapshot. */
+const loadCacheFromDisk = async (filePath, stats) => {
   let raw;
   try {
     raw = await fsPromises.readFile(filePath, 'utf8');
   } catch (error) {
-    memoryCache.delete(filePath);
-    if (error?.code === 'ENOENT') {
-      return { state: 'miss' };
-    }
-    return { state: 'corrupt' };
+    return classifyReadError(filePath, error);
   }
 
   let data;
@@ -98,6 +82,32 @@ const readCacheState = async (target, day, period, env = process.env) => {
     data,
     metadata,
   };
+};
+
+/** Reads cache and reports miss, corrupt, or hit without exposing internal paths. */
+const readCacheState = async (target, day, period, env = process.env) => {
+  if (!isValidPeriod(period)) {
+    return { state: 'miss' };
+  }
+
+  const filePath = cacheFilePath(target, day, period, env);
+  let stats;
+  try {
+    stats = await fsPromises.stat(filePath);
+  } catch (error) {
+    return classifyReadError(filePath, error);
+  }
+
+  const cached = memoryCache.get(filePath);
+  if (isMemoryCacheMatch(cached, stats)) {
+    return {
+      state: 'hit',
+      data: cached.data,
+      metadata: cached.metadata,
+    };
+  }
+
+  return loadCacheFromDisk(filePath, stats);
 };
 
 /** Reads cached TSTM data for a target/day/period. Returns null on any error. */
