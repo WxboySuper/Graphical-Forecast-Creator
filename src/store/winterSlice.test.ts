@@ -188,12 +188,13 @@ describe('winter slice', () => {
     expect(state.forecast.discussion).toBe('Updated after drawing.');
     expect(state.forecast.amountUnit).toBe('centimeters');
 
+    state = reducer(state, setWinterDiscussion('Edited again after undo.'));
     state = reducer(state, redoWinterEdit());
     expect(state.forecast.layers).toEqual([layer]);
     expect(state.forecast.areas).toEqual([area]);
     expect(state.forecast.windows).toEqual([windowEntry]);
     expect(state.forecast.timeline).toEqual([timelineEntry]);
-    expect(state.forecast.discussion).toBe('Updated after drawing.');
+    expect(state.forecast.discussion).toBe('Edited again after undo.');
     expect(state.forecast.amountUnit).toBe('centimeters');
   });
 
@@ -201,5 +202,20 @@ describe('winter slice', () => {
     const withLayer = reducer(undefined, addWinterLayer(layer));
     const cleared = reducer(withLayer, setWinterLayers([]));
     expect(cleared.forecast.layers).toEqual([]);
+  });
+
+  test('does not clear redo when bulk setters receive their current collections', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterArea(area));
+    state = reducer(state, undoWinterEdit());
+    expect(selectWinterCanRedo({ winter: state })).toBe(true);
+
+    const currentLayers = state.forecast.layers;
+    state = reducer(state, setWinterLayers(currentLayers));
+    expect(selectWinterCanRedo({ winter: state })).toBe(true);
+
+    const currentAreas = state.forecast.areas;
+    state = reducer(state, setWinterAreas(currentAreas));
+    expect(selectWinterCanRedo({ winter: state })).toBe(true);
   });
 });
