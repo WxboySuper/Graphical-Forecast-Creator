@@ -50,6 +50,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Dependencies
 
+- **App libraries:** Updated Clerk (3.40.0 backend, 6.22.3 React) for sign-in, Radix UI dialogs, menus, popovers, tabs, and tooltips, Sentry React 11.28.0 for error reporting, Firebase 13.5.1 for account data, Immer 11.2.15, Lucide 1.94.0 icons, React Router 8.5.5 for navigation, and related build and font tooling with no forecast workflow changes.
 - **Server libraries:** Updated Sentry Node to 11.27.0, express-rate-limit to 8.7.6, Firebase Admin to 14.6.0, and Stripe to 23.3.0 to keep hosted error monitoring, abuse protection, account data access, and premium checkout reliable with no forecast workflow changes.
 - **App libraries:** Updated Clerk backend to 3.36.0 and Clerk React to 6.20.1, Redux Toolkit to 2.16.0, Sentry React to 11.23.0, Turf to 7.5.1, Immer to 11.2.14, Lucide icons to 1.87.0, map styling to 13.10.0, and Tailwind merging to 3.7.3 with related build and test tools while keeping forecast, discussion, monitor, and verification behavior unchanged.
 - **Server error reporting:** Updated the server Sentry SDK from 11.19.0 to 11.23.0 to keep hosted error monitoring reliable with no forecast workflow changes.
