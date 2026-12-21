@@ -845,11 +845,16 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
         payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
-    const runCycleWrite = (id, limit) => cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', '{}', '{}', 2, 'created', 'updated', 'user_sqlite', id, 'user_sqlite', limit);
-    runCycleWrite('cycle-1', 1);
+    const runCycleWrite = (id, limit, metadataJson = '{}', createdAt = 'created', updatedAt = 'updated') =>
+      cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', metadataJson, '{}', 2, createdAt, updatedAt, 'user_sqlite', id, 'user_sqlite', limit);
+    runCycleWrite('cycle-1', 1, JSON.stringify({ createdAt: '2026-10-15T00:00:00.000Z', updatedAt: '2026-10-15T00:00:00.000Z' }), '2026-10-15T00:00:00.000Z', '2026-10-15T00:00:00.000Z');
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
-    const noOpRetry = runCycleWrite('cycle-1', 1);
+    const noOpRetry = runCycleWrite('cycle-1', 1, JSON.stringify({ createdAt: '2026-10-15T05:00:00.000Z', updatedAt: '2026-10-15T05:00:00.000Z' }), '2026-10-15T05:00:00.000Z', '2026-10-15T05:00:00.000Z');
     assert.equal(noOpRetry.changes, 1);
+    const updatedRow = sqlite.prepare('SELECT created_at, updated_at, metadata_json FROM cloud_cycles WHERE user_id = ? AND id = ?').get('user_sqlite', 'cycle-1');
+    assert.equal(updatedRow.created_at, '2026-10-15T00:00:00.000Z');
+    assert.equal(updatedRow.updated_at, '2026-10-15T05:00:00.000Z');
+    assert.equal(JSON.parse(updatedRow.metadata_json).createdAt, '2026-10-15T00:00:00.000Z');
     runCycleWrite('cycle-2', 1);
     assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
     const directCycle = sqlite.prepare(`INSERT INTO cloud_cycles
