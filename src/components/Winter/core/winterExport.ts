@@ -33,6 +33,7 @@ export const buildJsonExport = (doc: WinterForecastDoc): Record<string, unknown>
   exportedAt: new Date().toISOString(),
   unofficialNotice: WINTER_UNOFFICIAL_NOTICE,
   title: doc.title,
+  amountUnit: doc.amountUnit,
   activeWindowId: doc.activeWindowId,
   activeLayerId: doc.activeLayerId,
   windows: doc.windows,
@@ -75,7 +76,7 @@ export const buildLegendLines = (doc: WinterForecastDoc): Array<{ type: 'header'
     const threshold = layer.threshold ? ` · ≥ ${layer.threshold}` : '';
     lines.push({ type: 'header', text: `${layer.name} (${kindLabel(layer)} · ${modeLabel(layer)}${threshold})` });
     for (const category of layer.categories) {
-      lines.push({ type: 'category', color: normalizeHex(category.color, '#94a3b8'), label: category.label, range: formatRange(category, layer.mode) });
+      lines.push({ type: 'category', color: normalizeHex(category.color, '#94a3b8'), label: category.label, range: formatRange(category, layer.mode, doc.amountUnit) });
     }
   }
   if (lines.length === 0) lines.push({ type: 'note', text: 'No visible categories yet' });

@@ -170,11 +170,11 @@ export const TabbedToolbarActionGroup: React.FC<{
   return (
     <div
       className={cn(
-        'tabbed-integrated-toolbar__action-group flex items-center gap-2',
+        'tabbed-integrated-toolbar__action-group flex shrink-0 flex-nowrap items-center gap-2.5',
         tone === 'danger' && 'tabbed-integrated-toolbar__action-group--danger',
       )}
     >
-      <span className="tabbed-integrated-toolbar__action-group-label">{label}</span>
+      <span className="tabbed-integrated-toolbar__action-group-label shrink-0">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         {items.map((item) => <TabbedToolbarActionTile key={item.key} item={item} />)}
       </div>
