@@ -28,8 +28,10 @@ export const createAccessibleMapConfig = ({
   zoomOnlyControls = false,
   ...rest
 }: AccessibleMapConfigOptions): MapOptions => {
-  const resolvedControls =
-    controls !== undefined ? controls : zoomOnlyControls ? [new Zoom()] : undefined;
+  let resolvedControls = controls;
+  if (resolvedControls === undefined && zoomOnlyControls) {
+    resolvedControls = [new Zoom()];
+  }
 
   return {
     ...rest,
