@@ -112,6 +112,8 @@ test('redirects plain HTTP marketing requests to HTTPS before serving content', 
     ['http://gfcweather.com/', 'https://gfcweather.com/'],
     ['http://gfcweather.com/pricing/?q=1', 'https://gfcweather.com/pricing/?q=1'],
     ['http://www.gfcweather.com/pricing?q=1', 'https://gfcweather.com/pricing?q=1'],
+    ['http://gfcweather.com/forecast?from=old', 'https://app.gfcweather.com/forecast?from=old'],
+    ['http://www.gfcweather.com/forecast?from=old', 'https://app.gfcweather.com/forecast?from=old'],
   ];
   for (const [requestUrl, location] of cases) {
     const response = await worker.fetch(new Request(requestUrl), env({ ASSETS: assets }));

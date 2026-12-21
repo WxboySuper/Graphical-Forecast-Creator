@@ -78,6 +78,42 @@ test('marketing homepage loads MapLibre only after load and near a map', async (
   }
 });
 
+test('marketing homepage waits to load MapLibre until a map is near the viewport', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      addEventListener('load', () => {
+        document.documentElement.style.scrollBehavior = 'auto';
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+    });
+
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(500);
+
+    const before = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      maplibre: performance.getEntriesByType('resource')
+        .filter((entry) => /maplibre-gl\.(?:mjs|css)/.test(entry.name))
+        .map((entry) => entry.name),
+    }));
+    expect(before.scrollY).toBeGreaterThan(0);
+    expect(before.maplibre).toHaveLength(0);
+
+    await page.locator('#storyBox').scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator('.maplibregl-map').count()).toBeGreaterThan(0);
+    const after = await page.evaluate(() => performance.getEntriesByType('resource')
+      .filter((entry) => /maplibre-gl\.(?:mjs|css)/.test(entry.name))
+      .map((entry) => entry.name));
+    expect(after.filter((name) => name.endsWith('/maplibre-gl.mjs'))).toHaveLength(1);
+    expect(after.filter((name) => name.endsWith('/maplibre-gl.css'))).toHaveLength(1);
+  } finally {
+    await context.close();
+  }
+});
+
 test('marketing homepage falls back to loading MapLibre without IntersectionObserver', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
