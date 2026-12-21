@@ -11,6 +11,7 @@ import {
   intersectionAreaKm2,
   observedFootprint,
   unionAll,
+  type AreaPolygon,
   type ProductContour,
 } from './neighborhood';
 
@@ -22,11 +23,13 @@ const tiersFrom = (contours: ProductContour[]): number[] =>
 /** Armchair-style area CSI averaged across probability tiers. */
 export const scoreSpatialContingency = (
   contours: ProductContour[],
-  reports: StormReport[]
+  reports: StormReport[],
+  precomputedObserved?: AreaPolygon | null
 ): ComponentScore => {
   const paintableContours = contours.filter((contour) => contour.probability > 0);
   const forecastUnion = unionAll(paintableContours.map((contour) => contour.polygon));
-  const observed = observedFootprint(reports);
+  const observed =
+    precomputedObserved === undefined ? observedFootprint(reports) : precomputedObserved;
 
   if (!forecastUnion && !observed) {
     return notEvaluatedComponent('spatialContingency', 'No forecast area and no observed footprint.');
@@ -35,8 +38,20 @@ export const scoreSpatialContingency = (
   const observedArea = areaKm2(observed);
   const tiers = tiersFrom(contours);
 
+  const unionHit = intersectionAreaKm2(forecastUnion, observed);
+  const unionArea = areaKm2(forecastUnion);
+  const unionFalseAlarm = Math.max(0, unionArea - unionHit);
+  const unionMiss = Math.max(0, observedArea - unionHit);
+  const unionDenom = unionHit + unionFalseAlarm + unionMiss;
+  const unionCsi = unionDenom > 0 ? unionHit / unionDenom : 0;
+
   const perTierCsi: number[] = [];
-  for (const tier of tiers) {
+  for (let index = 0; index < tiers.length; index += 1) {
+    if (index === 0) {
+      perTierCsi.push(unionCsi);
+      continue;
+    }
+    const tier = tiers[index];
     const tierUnion = unionAll(
       contours.filter((contour) => contour.probability >= tier).map((contour) => contour.polygon)
     );
@@ -47,13 +62,6 @@ export const scoreSpatialContingency = (
     const denom = hit + falseAlarm + miss;
     perTierCsi.push(denom > 0 ? hit / denom : 0);
   }
-
-  const unionHit = intersectionAreaKm2(forecastUnion, observed);
-  const unionArea = areaKm2(forecastUnion);
-  const unionFalseAlarm = Math.max(0, unionArea - unionHit);
-  const unionMiss = Math.max(0, observedArea - unionHit);
-  const unionDenom = unionHit + unionFalseAlarm + unionMiss;
-  const unionCsi = unionDenom > 0 ? unionHit / unionDenom : 0;
 
   const score = perTierCsi.length > 0
     ? perTierCsi.reduce((sum, value) => sum + value, 0) / perTierCsi.length
