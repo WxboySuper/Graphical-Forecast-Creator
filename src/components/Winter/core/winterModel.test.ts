@@ -147,6 +147,15 @@ describe('winterModel', () => {
     expect(sanitized?.areas[0]?.windowId).toBeNull();
   });
 
+  it('keeps areas whose layer or category no longer resolves', () => {
+    const doc = createExampleDoc();
+    doc.areas = [{ ...doc.areas[0], id: 'orphan', layerId: 'missing-layer', categoryId: 'missing-category' }];
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.areas).toHaveLength(1);
+    expect(sanitized?.areas[0]?.layerId).toBe('missing-layer');
+    expect(sanitized?.areas[0]?.categoryId).toBe('missing-category');
+  });
+
   it('keeps unit, open lower bounds, probability values, and area probability values through sanitization', () => {
     const doc = createExampleDoc();
     doc.amountUnit = 'centimeters';

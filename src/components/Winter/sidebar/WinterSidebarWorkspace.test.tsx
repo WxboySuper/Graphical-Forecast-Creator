@@ -219,6 +219,12 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show legend' }));
     expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Load the sample storm' }));
+    expect(screen.getByLabelText('Amount units')).toHaveValue('inches');
+    expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
   });
 
   it('edits and deletes a layer while keeping its areas for undo', () => {

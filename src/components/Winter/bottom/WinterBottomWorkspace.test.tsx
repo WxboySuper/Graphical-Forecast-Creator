@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
@@ -99,6 +99,19 @@ describe('WinterBottomWorkspace', () => {
     render(<WinterBottomWorkspace />);
     fireEvent.change(screen.getByLabelText('Drawing layer'), { target: { value: '' } });
     expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
+  });
+
+  it('loads the sample with its native inches unit instead of the current unit', () => {
+    jest.mocked(useWinterForecast).mockReturnValue({
+      ...mockController,
+      doc: { ...createExampleDoc(), amountUnit: 'centimeters' },
+    } as unknown as ReturnType<typeof useWinterForecast>);
+    jest.mocked(mockController.replaceDoc).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save / JSON' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Load the sample storm' }));
+    expect(mockController.replaceDoc).toHaveBeenCalledWith(expect.objectContaining({ amountUnit: 'inches' }));
   });
 
   it('exposes unit and layer controls and edits area probability in the bottom layout', async () => {
