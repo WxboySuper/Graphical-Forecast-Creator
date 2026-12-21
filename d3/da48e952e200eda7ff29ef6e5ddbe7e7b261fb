@@ -1,0 +1,23 @@
+src/components/ui/dropdown-menu.tsx
+  s_7f248774e04a10::t_ae63c54fabf1d9 1
+src/components/ui/dialog.tsx
+  s_7f248774e04a10::t_4dceb9e2fb10f7 1
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_7f248774e04a10::t_6fb66aaa59d2e4 1,254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3da48e952e200eda7ff29ef6e5ddbe7e7b261fb",
+  "prompts": {},
+  "sessions": {
+    "s_7f248774e04a10": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6545dadeffevilvXCMLjmB1M9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
