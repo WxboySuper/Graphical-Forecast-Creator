@@ -176,4 +176,55 @@ describe('marketing site build', () => {
     assert.match(read('index.html'), /href="\/assets\/h\/site\.[0-9a-f]{10}\.css"/);
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);
   });
+
+  it('renders the homepage search copy, social tags, and section keyword lines', () => {
+    const home = read('index.html');
+    const title = 'Graphical Forecast Creator: Make Your Own Weather Forecast';
+    const description = 'Make your own weather forecast, free. Draw it on a map, write your discussion, track radar and alerts, and verify how it held up. For anyone, at any skill level.';
+    assert.ok(home.includes(`<title>${title}</title>`));
+    assert.ok(home.includes(`<meta name="description" content="${description}">`));
+    assert.ok(home.includes(`<meta property="og:title" content="${title}">`));
+    assert.ok(home.includes(`<meta property="og:description" content="${description}">`));
+    assert.ok(home.includes(`<meta name="twitter:title" content="${title}">`));
+    assert.ok(home.includes(`<meta name="twitter:description" content="${description}">`));
+    assert.ok(home.includes('<h1><span>The place to</span> <span class="light">make forecasts.</span></h1>'));
+    assert.ok(home.includes('<p class="sub">Free weather forecasting tools for everyone, at any skill level.</p>'));
+    const keywords = [
+      ['Forecast outlook types', 'Pick the day. Pick the product.'],
+      ['Draw a weather forecast map', 'Draw it on the map.'],
+      ['Write a forecast discussion', 'Explain your reasoning.'],
+      ['Live radar, satellite and alerts', 'Monitor the day.'],
+      ['Forecast verification', 'See what held up.'],
+      ['Weather forecasting for every skill level', 'Built for your first forecast and your hundredth.'],
+    ];
+    for (const [keyword, heading] of keywords) {
+      assert.match(home, new RegExp(`<div class="eyebrow keyword">${keyword}</div>\\s*<h2`), `${keyword} keyword line is missing`);
+      assert.ok(home.includes(`>${heading}</h2>`), `${heading} heading changed`);
+    }
+    assert.doesNotMatch(home, /for weather people/i);
+    assert.doesNotMatch(home, /\bmaker\b/i);
+  });
+
+  it('minifies the emitted stylesheet and scripts', () => {
+    const home = read('index.html');
+    const cssHref = /href="(\/assets\/h\/site\.[0-9a-f]{10}\.css)"/.exec(home)?.[1];
+    const jsHref = /src="(\/assets\/h\/site\.[0-9a-f]{10}\.js)"/.exec(home)?.[1];
+    const css = read(cssHref.slice(1));
+    const js = read(jsHref.slice(1));
+    assert.match(css, /^@font-face\{font-family:Bricolage Grotesque/);
+    assert.ok(!css.includes('\n'), 'stylesheet should be on one line');
+    assert.ok(!js.includes('/* Shared behavior'), 'script comments should be stripped');
+    assert.ok(!js.includes('\n  const root'), 'script indentation should be removed');
+  });
+
+  it('keeps MapLibre CSS and JS out of the initial homepage load', () => {
+    const home = read('index.html');
+    assert.doesNotMatch(home, /<link[^>]+href="\/assets\/h\/maplibre-[^"]+"/);
+    const moduleUrl = /data-maplibre-module="([^"]+)"/.exec(home)?.[1];
+    const cssUrl = /data-maplibre-css="([^"]+)"/.exec(home)?.[1];
+    assert.match(moduleUrl ?? '', /^\/assets\/h\/maplibre-[^/]+\/maplibre-gl\.mjs$/);
+    assert.match(cssUrl ?? '', /^\/assets\/h\/maplibre-[^/]+\/maplibre-gl\.css$/);
+    assert.ok(existsSync(path.join(outDir, ...moduleUrl.slice(1).split('/'))));
+    assert.ok(existsSync(path.join(outDir, ...cssUrl.slice(1).split('/'))));
+  });
 });

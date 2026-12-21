@@ -105,6 +105,28 @@ test('redirects www static marketing routes to apex before asset handling', asyn
   assert.equal(assetFetches, 0);
 });
 
+test('redirects plain HTTP marketing requests to HTTPS before serving content', async () => {
+  let assetFetches = 0;
+  const assets = { fetch: async () => { assetFetches += 1; return new Response('site'); } };
+  const cases = [
+    ['http://gfcweather.com/', 'https://gfcweather.com/'],
+    ['http://gfcweather.com/pricing/?q=1', 'https://gfcweather.com/pricing/?q=1'],
+    ['http://www.gfcweather.com/pricing?q=1', 'https://gfcweather.com/pricing?q=1'],
+  ];
+  for (const [requestUrl, location] of cases) {
+    const response = await worker.fetch(new Request(requestUrl), env({ ASSETS: assets }));
+    assert.equal(response.status, 308, requestUrl);
+    assert.equal(response.headers.get('location'), location, requestUrl);
+  }
+  assert.equal(assetFetches, 0);
+});
+
+test('leaves non-marketing hosts on HTTP for local Worker development', async () => {
+  const response = await worker.fetch(new Request('http://localhost:8787/pricing?q=1'), env());
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'site');
+});
+
 test('forwards API method and body through service binding and strips spoofed trusted headers', async () => {
   let forwarded = null;
   const request = new Request('https://gfcweather.com/api/stripe/webhook?x=1', {

@@ -164,6 +164,20 @@ window.__mapsPending=0;
 function mkMap(maplibregl,el,style){window.__mapsPending++;const m=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/'+style,center:[-97.4,37.7226],zoom:Math.log2(MS*360/512),interactive:false,attributionControl:false,fadeDuration:0});let d=0;const ready=()=>{if(!d){d=1;window.__mapsPending--}};m.on('error',ready);m.on('idle',()=>{ready()})}
 (window.requestIdleCallback||setTimeout)(()=>renderRadar(u=>u&&document.querySelectorAll('image.radar').forEach(i=>i.setAttribute('href',u))));
 function initMaps(maplibregl){document.querySelectorAll('.ml').forEach(el=>{if(el.dataset.s==='mon'){const a=document.createElement('div'),b=document.createElement('div');a.className='lt';b.className='dk';el.append(a,b);mkMap(maplibregl,a,'positron');mkMap(maplibregl,b,'dark')}else mkMap(maplibregl,el,'liberty')})}
-// maplibre-gl 6 ships as an ES module; the build preloads it and this loads it without an inline script
-const mapLink=document.querySelector('link[rel=modulepreload][data-maplibre]'),mapUrl=mapLink&&new URL(mapLink.href);if(mapUrl&&mapUrl.origin===location.origin&&mapUrl.pathname.startsWith('/assets/h/maplibre-'))import(mapUrl.href).then(m=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib)}).catch(err=>console.warn('Hero map unavailable; showing the static background.',err))
+// maplibre-gl 6 ships as an ES module; load its CSS and module only when a map illustration nears the viewport
+const mapOpts=document.body.dataset,mapModule=mapOpts.maplibreModule,mapCss=mapOpts.maplibreCss;
+const isMapAsset=u=>{try{const x=new URL(u,location.href);return x.origin===location.origin&&x.pathname.startsWith('/assets/h/maplibre-')}catch{return false}};
+let mapsLoading=false,mapsLoaded=false;
+function cssReady(){const existing=document.querySelector('link[rel=stylesheet][data-maplibre]');if(existing)return Promise.resolve();
+ return new Promise((resolve,reject)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';l.onload=resolve;l.onerror=()=>{l.remove();reject(new Error('MapLibre stylesheet failed to load'))};document.head.append(l)})}
+function loadMaps(){if(mapsLoaded)return;if(mapsLoading)return;
+ if(!isMapAsset(mapModule)||!isMapAsset(mapCss)){console.warn('MapLibre asset URLs are missing or invalid.');return}
+ if(!document.querySelector('.ml'))return;
+ mapsLoading=true;
+ Promise.all([cssReady(),import(new URL(mapModule,location.href).href)]).then(([,m])=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib);mapsLoaded=true}).catch(err=>{console.warn('Hero map unavailable; showing the static background.',err)})}
+function watchMaps(){const boxes=[...document.querySelectorAll('.appbox')].filter(b=>b.querySelector('.ml'));if(!boxes.length)return;
+ if(typeof IntersectionObserver!=='function'){loadMaps();return}
+ const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();loadMaps()}},{rootMargin:'200px 0px'});
+ boxes.forEach(b=>io.observe(b))}
+if(document.readyState==='complete')watchMaps();else addEventListener('load',watchMaps,{once:true});
 })();
