@@ -1,7 +1,7 @@
 /** Categories section for the selected Winter layer: custom labels, colors, and ranges. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { formatRange, newId, normalizeHex, unitForMode } from '../../core/winterModel';
+import { amountUnitLabel, formatRange, newId, normalizeHex, unitForMode } from '../../core/winterModel';
 import type { WinterCategory, WinterForecastDoc, WinterNotify } from '../../core/winterTypes';
 
 const CATEGORY_PALETTE = ['#38bdf8', '#2563eb', '#6d28d9', '#ec4899', '#f59e0b', '#10b981'];
@@ -57,7 +57,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
         editId: category.id,
         label: category.label,
         color: normalizeHex(category.color, '#38bdf8'),
-        min: String(category.min),
+        min: category.min === null ? '' : String(category.min),
         max: category.max === null ? '' : String(category.max),
       });
     } else {
@@ -84,15 +84,15 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
       setCatError('Give the category a label.');
       return;
     }
-    if (minRaw === '' || !Number.isFinite(Number(minRaw))) {
-      setCatError('Enter a number for Min.');
+    if (minRaw !== '' && !Number.isFinite(Number(minRaw))) {
+      setCatError('Enter a number for Min, or leave it blank for no lower limit.');
       return;
     }
     if (maxRaw !== '' && !Number.isFinite(Number(maxRaw))) {
       setCatError('Enter a number for Max, or leave it blank for no upper limit.');
       return;
     }
-    const min = Number(minRaw);
+    const min = minRaw === '' ? null : Number(minRaw);
     const max = maxRaw === '' ? null : Number(maxRaw);
     const color = normalizeHex(catDraft.color, '#38bdf8');
     const editId = catDraft.editId;
@@ -149,7 +149,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
   };
 
   const activeCategory = activeLayer?.categories.find((category) => category.id === activeLayer.activeCategoryId) ?? null;
-  const unit = activeLayer ? unitForMode(activeLayer.mode) : 'in';
+  const unit = activeLayer ? unitForMode(activeLayer.mode, doc.amountUnit) : 'in';
 
   return (
     <section className="winter-section" aria-label="Categories">
@@ -197,7 +197,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
                       <span className="winter-cat__swatch" style={{ background: normalizeHex(category.color, '#38bdf8') }} aria-hidden="true" />
                       <span className="winter-cat__text">
                         <span className="winter-cat__label">{category.label}</span>
-                        <span className="winter-cat__range">{formatRange(category, activeLayer.mode)}</span>
+                        <span className="winter-cat__range">{formatRange(category, activeLayer.mode, doc.amountUnit)}</span>
                       </span>
                     </button>
                     <button
@@ -252,7 +252,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
                     step="any"
                     inputMode="decimal"
                     value={catDraft.min}
-                    placeholder="0"
+                    placeholder="No min"
                     onChange={(event) => setCatDraft((draft) => ({ ...draft, min: event.target.value }))}
                   />
                 </label>
@@ -270,7 +270,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
               </div>
               <div className="winter-form__hint">
                 <span className="winter-color-readout">{normalizeHex(catDraft.color, '#38bdf8')}</span>
-                <span>Ranges are in {activeLayer.mode === 'probabilistic' ? 'percent' : 'inches'}. Overlaps and gaps are allowed.</span>
+                <span>Ranges are in {activeLayer.mode === 'probabilistic' ? 'percent' : amountUnitLabel(doc.amountUnit)}. Overlaps and gaps are allowed.</span>
               </div>
               {catError ? <p className="winter-form__error" role="alert">{catError}</p> : null}
               <div className="winter-form__actions">

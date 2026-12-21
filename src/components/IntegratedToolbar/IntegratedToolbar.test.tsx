@@ -248,6 +248,22 @@ describe('TabbedIntegratedToolbar layout scaffolding', () => {
     expect(ghostSection).not.toHaveClass('lg:min-w-[620px]');
     expect(baseMapSection).not.toHaveClass('min-w-[330px]');
   });
+
+  test('Tools tab action groups preserve shrink-0, flex-nowrap, gap-2.5, and non-shrinking labels', async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+
+    await user.click(screen.getByRole('tab', { name: /Tools/i }));
+
+    const groups = document.querySelectorAll('.tabbed-integrated-toolbar__action-group');
+    expect(groups.length).toBeGreaterThan(0);
+
+    groups.forEach((group) => {
+      expect(group).toHaveClass('shrink-0', 'flex-nowrap', 'items-center', 'gap-2.5');
+      const label = group.querySelector('.tabbed-integrated-toolbar__action-group-label');
+      expect(label).toHaveClass('shrink-0');
+    });
+  });
   /* eslint-enable testing-library/no-node-access */
 });
 
