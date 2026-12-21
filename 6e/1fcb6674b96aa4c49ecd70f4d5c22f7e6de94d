@@ -1,0 +1,19 @@
+cloudflare/tstm-betterstack.test.mjs
+  s_ebb0f7489d74c4::t_68d16292f3bd6f 446-450,462-490
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e1fcb6674b96aa4c49ecd70f4d5c22f7e6de94d",
+  "prompts": {},
+  "sessions": {
+    "s_ebb0f7489d74c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d668f4429ffetb0irzXkazxks0",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
