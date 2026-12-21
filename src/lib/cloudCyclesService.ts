@@ -463,12 +463,16 @@ const getOwnedCloudCycleMetadata = async ({ userId, cycleId }: UserCycleLookupPa
   }
 
   const rawRecord = existingSnapshot.data();
+  if (!isPlainObject(rawRecord)) {
+    return null;
+  }
+
   const metadata = normalizeCloudCycleMetadataRecord({
     cycleId,
     rawRecord,
     fallbackUserId: userId,
   });
-  if (!metadata || metadata.userId !== userId || !isPlainObject(rawRecord)) {
+  if (!metadata || metadata.userId !== userId) {
     return null;
   }
 

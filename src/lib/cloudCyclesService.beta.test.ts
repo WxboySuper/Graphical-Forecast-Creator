@@ -60,6 +60,37 @@ const createNearLimitPayload = (): GFCForecastSaveData => {
 
 const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
 
+const formatBetaApiCall = ([path, init]: [string, RequestInit?]): string =>
+  `${init?.method ?? 'GET'} ${path}`;
+
+const parsePostedCycle = (body: BodyInit | null | undefined) =>
+  JSON.parse(String(body ?? '{}')) as { id: string; metadata: { createdAt: string } };
+
+const setupBetaSaveHarness = (largePayload: GFCForecastSaveData, storedPayloadBytes: number) => {
+  let storedCreatedAt: string | null = null;
+  let downloadedPayloadBytes = 0;
+
+  fetchBetaApiMock.mockImplementation(async (path, init) => {
+    const requestKey = formatBetaApiCall([path, init]);
+    if (requestKey === 'POST /api/cloud-cycles') {
+      const parsedBody = parsePostedCycle(init?.body);
+      // Mirror writeCloudCycle SQL ON CONFLICT preservation of createdAt.
+      storedCreatedAt ??= parsedBody.metadata.createdAt;
+      return response({ success: true, data: parsedBody.id });
+    }
+    if (requestKey.startsWith('GET /api/cloud-cycles/')) {
+      downloadedPayloadBytes += storedPayloadBytes;
+      return response({ cycle: { ...cycle('cycle-1'), payload: largePayload } });
+    }
+    throw new Error(`Unexpected request: ${requestKey}`);
+  });
+
+  return {
+    getStoredCreatedAt: () => storedCreatedAt,
+    getDownloadedPayloadBytes: () => downloadedPayloadBytes,
+  };
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -85,26 +116,7 @@ test('beta saveCloudCycle sends only POST without pre-reading payload bytes and 
   expect(storedPayloadBytes).toBeGreaterThan(700_000);
   expect(storedPayloadBytes).toBeLessThan(750_000);
 
-  let storedCreatedAt: string | null = null;
-  let downloadedPayloadBytes = 0;
-
-  fetchBetaApiMock.mockImplementation(async (path, init) => {
-    const method = init?.method ?? 'GET';
-    if (path === '/api/cloud-cycles' && method === 'POST') {
-      const parsedBody = JSON.parse(String(init?.body ?? '{}')) as {
-        id: string;
-        metadata: { createdAt: string };
-      };
-      // Mirror writeCloudCycle SQL ON CONFLICT preservation of createdAt.
-      storedCreatedAt ??= parsedBody.metadata.createdAt;
-      return response({ success: true, data: parsedBody.id });
-    }
-    if (path.startsWith('/api/cloud-cycles/') && method === 'GET') {
-      downloadedPayloadBytes += storedPayloadBytes;
-      return response({ cycle: { ...cycle('cycle-1'), payload: largePayload } });
-    }
-    throw new Error(`Unexpected request: ${method} ${path}`);
-  });
+  const harness = setupBetaSaveHarness(largePayload, storedPayloadBytes);
 
   const firstSave = await saveCloudCycle({
     userId: 'clerk-user',
@@ -125,9 +137,9 @@ test('beta saveCloudCycle sends only POST without pre-reading payload bytes and 
 
   expect(firstSave).toEqual({ success: true, data: 'cycle-1' });
   expect(secondSave).toEqual({ success: true, data: 'cycle-1' });
-  expect(storedCreatedAt).toBeTruthy();
-  expect(downloadedPayloadBytes).toBe(0);
-  expect(fetchBetaApiMock.mock.calls.map(([path, init]) => `${init?.method ?? 'GET'} ${path}`)).toEqual([
+  expect(harness.getStoredCreatedAt()).toBeTruthy();
+  expect(harness.getDownloadedPayloadBytes()).toBe(0);
+  expect(fetchBetaApiMock.mock.calls.map(formatBetaApiCall)).toEqual([
     'POST /api/cloud-cycles',
     'POST /api/cloud-cycles',
   ]);
@@ -150,7 +162,7 @@ test('beta renameCloudCycle and deleteCloudCycle make zero GET payload reads', a
 
   expect(renameResult).toEqual({ success: true });
   expect(deleteResult).toEqual({ success: true });
-  expect(fetchBetaApiMock.mock.calls.map(([path, init]) => `${init?.method ?? 'GET'} ${path}`)).toEqual([
+  expect(fetchBetaApiMock.mock.calls.map(formatBetaApiCall)).toEqual([
     'PATCH /api/cloud-cycles/cycle-1',
     'DELETE /api/cloud-cycles/cycle-1',
   ]);

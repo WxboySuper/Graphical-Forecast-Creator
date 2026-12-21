@@ -47,13 +47,16 @@ interface MockRef {
   parts: unknown[];
 }
 
+const isMockRef = (value: unknown): value is MockRef => {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'parts' in value;
+};
+
 const flattenRefPath = (ref: unknown): string[] => {
-  if (!ref || typeof ref !== 'object' || !('parts' in ref)) return [];
-  const { parts } = ref as MockRef;
-  return parts.flatMap((part) => {
+  if (!isMockRef(ref)) return [];
+  return ref.parts.flatMap((part) => {
     if (typeof part === 'string') return [part];
-    if (part && typeof part === 'object' && 'parts' in part) return flattenRefPath(part);
-    return [];
+    return isMockRef(part) ? flattenRefPath(part) : [];
   });
 };
 
@@ -187,23 +190,52 @@ test('Firestore saveCloudCycle update reads only parent metadata and downloads z
   expect(postedBody.metadata.label).toBe('Updated Label');
 });
 
-test('Firestore saveCloudCycle rejects updates to another user cycle without reading payload', async () => {
+test.each([
+  {
+    name: 'saveCloudCycle rejects updates to another user cycle without reading payload',
+    invoke: (payload: GFCForecastSaveData) =>
+      saveCloudCycle({
+        userId: 'attacker-2',
+        label: 'Hijacked',
+        cycleDate: '2026-10-16',
+        stats: { forecastDays: 1, totalOutlooks: 1, totalFeatures: 0 },
+        payload,
+        existingId: 'cycle-1',
+      }),
+    expectedResult: { success: false, error: 'Cloud cycle not found' },
+    getWriteMock: () => globalThis.fetch as jest.Mock,
+  },
+  {
+    name: 'renameCloudCycle rejects another user cycle without reading payload or writing',
+    invoke: () =>
+      renameCloudCycle({
+        userId: 'attacker-2',
+        cycleId: 'cycle-1',
+        newLabel: 'Unauthorized Rename',
+      }),
+    expectedResult: { success: false, error: 'Cloud cycle not found' },
+    getWriteMock: () => mockSetDoc,
+  },
+  {
+    name: 'deleteCloudCycle skips deletion for another user cycle without reading payload',
+    invoke: () =>
+      deleteCloudCycle({
+        userId: 'attacker-2',
+        cycleId: 'cycle-1',
+      }),
+    expectedResult: { success: true },
+    getWriteMock: () => mockDeleteDoc,
+  },
+])('Firestore $name', async ({ invoke, expectedResult, getWriteMock }) => {
   const payload = createNearLimitPayload();
   const harness = setupFirestoreHarness('owner-1', 'cycle-1', payload);
 
-  const result = await saveCloudCycle({
-    userId: 'attacker-2',
-    label: 'Hijacked',
-    cycleDate: '2026-10-16',
-    stats: { forecastDays: 1, totalOutlooks: 1, totalFeatures: 0 },
-    payload,
-    existingId: 'cycle-1',
-  });
+  const result = await invoke(payload);
 
-  expect(result).toEqual({ success: false, error: 'Cloud cycle not found' });
+  expect(result).toEqual(expectedResult);
   expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1']);
   expect(harness.getDownloadedPayloadBytes()).toBe(0);
-  expect(globalThis.fetch).not.toHaveBeenCalled();
+  expect(getWriteMock()).not.toHaveBeenCalled();
 });
 
 test('Firestore renameCloudCycle reads only parent metadata and preserves payloadBytes, payloadHash, and workflowMetadata', async () => {
@@ -235,22 +267,6 @@ test('Firestore renameCloudCycle reads only parent metadata and preserves payloa
   expect(writtenDoc.updatedAt).not.toBe('2026-10-15T13:00:00.000Z');
 });
 
-test('Firestore renameCloudCycle rejects another user cycle without reading payload or writing', async () => {
-  const payload = createNearLimitPayload();
-  const harness = setupFirestoreHarness('owner-1', 'cycle-1', payload);
-
-  const result = await renameCloudCycle({
-    userId: 'attacker-2',
-    cycleId: 'cycle-1',
-    newLabel: 'Unauthorized Rename',
-  });
-
-  expect(result).toEqual({ success: false, error: 'Cloud cycle not found' });
-  expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1']);
-  expect(harness.getDownloadedPayloadBytes()).toBe(0);
-  expect(mockSetDoc).not.toHaveBeenCalled();
-});
-
 test('Firestore deleteCloudCycle reads only parent metadata before deleting payload and parent documents', async () => {
   const payload = createNearLimitPayload();
   const harness = setupFirestoreHarness('user-1', 'cycle-1', payload);
@@ -267,21 +283,6 @@ test('Firestore deleteCloudCycle reads only parent metadata before deleting payl
     'cloudCycles/cycle-1/payload/payload',
     'cloudCycles/cycle-1',
   ]);
-});
-
-test('Firestore deleteCloudCycle skips deletion for another user cycle without reading payload', async () => {
-  const payload = createNearLimitPayload();
-  const harness = setupFirestoreHarness('owner-1', 'cycle-1', payload);
-
-  const result = await deleteCloudCycle({
-    userId: 'attacker-2',
-    cycleId: 'cycle-1',
-  });
-
-  expect(result).toEqual({ success: true });
-  expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1']);
-  expect(harness.getDownloadedPayloadBytes()).toBe(0);
-  expect(mockDeleteDoc).not.toHaveBeenCalled();
 });
 
 test('Firestore loadCloudCycle still reads and validates the full payload subcollection document', async () => {
