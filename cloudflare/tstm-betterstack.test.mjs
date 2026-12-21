@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   BETTERSTACK_REQUEST_TIMEOUT_MS,
   betterStackFetch,
+  createInternalIncident,
   isAlreadyResolvedOrClosed,
   listOpenMonitorIncidents,
   resolveInternalIncident,
@@ -395,4 +396,80 @@ test('Better Stack client requests use the shared timeout budget', async () => {
   }, 'https://example.invalid');
   assert.ok(captured.signal instanceof AbortSignal);
   assert.equal(captured.signal.aborted, false);
+});
+
+test('createInternalIncident sends only documented Better Stack fields', async () => {
+  let captured;
+  const fetchImpl = async (url, init) => {
+    captured = { url: String(url), method: init.method, headers: init.headers, body: JSON.parse(init.body) };
+    return new Response(JSON.stringify({ data: { id: 'inc-123' } }), { status: 201 });
+  };
+  const id = await createInternalIncident({
+    token: 'api-token',
+    requesterEmail: 'ops@example.com',
+    summary: 'summary',
+    description: 'description',
+  }, fetchImpl);
+  assert.equal(id, 'inc-123');
+  assert.equal(captured.url, 'https://incidents.betterstack.com/api/v8/incidents');
+  assert.equal(captured.method, 'POST');
+  assert.equal(captured.headers.Authorization, 'Bearer api-token');
+  assert.deepEqual(captured.body, {
+    summary: 'summary',
+    description: 'description',
+    requester_email: 'ops@example.com',
+    email: true,
+    call: false,
+    sms: false,
+    push: false,
+    team_wait: null,
+  });
+  assert.equal(Object.hasOwn(captured.body, 'wait'), false);
+});
+
+test('createInternalIncident failure includes a bounded scrubbed response body', async () => {
+  const responseBody = {
+    errors: ['An attribute is unknown: wait'],
+    requester_email: 'ops@example.com',
+    echo: 'Bearer secret-token-value secret-token-value ops@example.com',
+  };
+  const fetchImpl = async () => new Response(JSON.stringify(responseBody), { status: 422 });
+  await assert.rejects(
+    () => createInternalIncident({
+      token: 'secret-token-value',
+      requesterEmail: 'ops@example.com',
+      summary: 'summary',
+      description: 'description',
+    }, fetchImpl),
+    (error) => {
+      assert.equal(error.httpStatus, 422);
+      assert.deepEqual(error.responseBody, responseBody);
+      assert.match(error.message, /internal incident create failed: HTTP 422/);
+      assert.match(error.message, /An attribute is unknown: wait/);
+      assert.ok(!error.message.includes('secret-token-value'));
+      assert.ok(!error.message.includes('ops@example.com'));
+      assert.match(error.message, /Bearer \[redacted\]/);
+      assert.ok(error.message.length < 500);
+      return true;
+    },
+  );
+});
+
+test('createInternalIncident failure includes sanitized non-JSON response text', async () => {
+  const fetchImpl = async () => new Response('Bad gateway for ops@example.com using secret-token-value', { status: 502 });
+  await assert.rejects(
+    () => createInternalIncident({
+      token: 'secret-token-value',
+      requesterEmail: 'ops@example.com',
+      summary: 'summary',
+      description: 'description',
+    }, fetchImpl),
+    (error) => {
+      assert.match(error.message, /internal incident create failed: HTTP 502/);
+      assert.match(error.message, /Bad gateway/);
+      assert.ok(!error.message.includes('ops@example.com'));
+      assert.ok(!error.message.includes('secret-token-value'));
+      return true;
+    },
+  );
 });

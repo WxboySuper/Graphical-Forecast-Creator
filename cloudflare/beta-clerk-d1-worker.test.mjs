@@ -2194,6 +2194,226 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
   }
 });
 
+const postTstmStatusSync = (env, {
+  authorization = 'Bearer trigger-secret',
+  method = 'POST',
+  ctx = { waitUntil: async () => {} },
+} = {}) => worker.fetch(new Request('https://beta.gfcweather.com/api/internal/tstm-status-sync', {
+  method,
+  ...(authorization === null ? {} : { headers: { Authorization: authorization } }),
+}), env, ctx);
+
+const betterStackEnv = {
+  BETTERSTACK_API_TOKEN: 'token-test',
+  BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+  BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+  BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+  BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+};
+
+test('TSTM status sync trigger rejects missing, wrong, or unset credentials without side effects', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  let fetchCalls = 0;
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const missingSecretEnv = { ...env };
+  delete missingSecretEnv.OPS_HEARTBEAT_SECRET;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [] });
+  };
+  try {
+    const cases = [
+      [env, null],
+      [env, 'Bearer wrong'],
+      [env, 'Basic trigger-secret'],
+      [env, 'Bearer '],
+      [{ ...env, OPS_HEARTBEAT_SECRET: '' }, 'Bearer trigger-secret'],
+      [missingSecretEnv, 'Bearer trigger-secret'],
+    ];
+    for (const [caseEnv, authorization] of cases) {
+      const response = await postTstmStatusSync(caseEnv, { authorization });
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.deepEqual(await response.json(), { ok: false });
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(fetchCalls, 0);
+  assert.equal(bucket.reads.length, 0);
+});
+
+test('TSTM status sync trigger only accepts POST', async () => {
+  const bucket = tstmBucketWith({});
+  let fetchCalls = 0;
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [] });
+  };
+  let response;
+  try {
+    response = await postTstmStatusSync(env, { method: 'GET' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('Allow'), 'POST');
+  assert.deepEqual(await response.json(), { ok: false });
+  assert.equal(bucket.reads.length, 0);
+  assert.equal(fetchCalls, 0);
+});
+
+test('TSTM status sync trigger runs sync and closes late reports after fresh publish', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({
+      lateDegradedReportId: 'late-open',
+      lateInternalIncidentId: 'late-inc',
+    }),
+  });
+  const writes = new Map();
+  bucket.put = async (key, body) => { writes.set(key, body); };
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? JSON.parse(init.body) : null;
+    calls.push({ method, path: url.pathname, body });
+    if (method === 'GET' && url.pathname === '/api/v8/incidents') {
+      return Response.json({ data: [], pagination: { page: 1, total_pages: 1 } });
+    }
+    if (method === 'POST' && url.pathname === '/api/v4/status-pages/sp-1/status-reports/late-open/status-updates') {
+      return new Response('{}', { status: 201 });
+    }
+    if (method === 'POST' && url.pathname === '/api/v8/incidents/late-inc/resolve') {
+      return new Response('{}', { status: 200 });
+    }
+    throw new Error(`unexpected ${method} ${url.pathname}`);
+  };
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { ok: true });
+  const updates = calls.filter((call) => call.path.endsWith('/late-open/status-updates'));
+  assert.equal(updates.length, 1);
+  assert.match(updates[0].body.message, /fresh again/);
+  assert.equal(updates[0].body.affected_resources[0].status, 'resolved');
+  assert.equal(calls.filter((call) => call.path === '/api/v8/incidents/late-inc/resolve').length, 1);
+  const saved = JSON.parse(writes.get('tstm/v1/ops/betterstack-state.json'));
+  assert.deepEqual(saved, {
+    lateDegradedReportId: null,
+    lateInternalIncidentId: null,
+    monitorOutageReportId: null,
+    trackedMonitorIncidentId: null,
+  });
+});
+
+test('TSTM status sync trigger respects disabled capability with tracked-state teardown only', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    throw new Error(`unexpected ${url.pathname}`);
+  };
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, skipped: true });
+  assert.deepEqual(calls, ['POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates']);
+});
+
+test('TSTM status sync trigger failures reach Sentry with a triggered source tag', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    SENTRY_DSN: BETA_SENTRY_DSN,
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts((input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return Promise.resolve(Response.json({ data: [], pagination: { page: 1, total_pages: 1 } }));
+    }
+    if (String(input).includes('/status-updates')) {
+      return Promise.reject(new Error('update failed with Bearer token-test'));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => { logs.push(args.join(' ')); };
+  const waits = [];
+  let response;
+  try {
+    response = await postTstmStatusSync(env, { ctx: { waitUntil: (promise) => waits.push(promise) } });
+    await Promise.all(waits);
+  } finally {
+    console.error = originalError;
+    recorder.restore();
+  }
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { ok: false });
+  assertSentryReport(recorder.calls, 'triggered-tstm-status-sync-failed', ['token-test']);
+  assert.ok(logs.some((line) => line.includes('triggered TSTM status sync failed')));
+  for (const line of logs) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
+  }
+});
+
 test('unknown scheduled cron is reported to Sentry and skips Stripe and retention cleanup', async () => {
   let retentionRuns = 0;
   let bucketReads = 0;

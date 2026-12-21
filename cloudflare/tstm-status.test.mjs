@@ -380,6 +380,7 @@ test('internal incidents are created with email enabled', async () => {
   }, fetchImpl);
   assert.equal(body.email, true);
   assert.equal(body.team_wait, null);
+  assert.equal(Object.hasOwn(body, 'wait'), false);
   await resolveInternalIncident({ token: 't', incidentId: 'i1' }, mockFetch([
     ['POST https://incidents.betterstack.com/api/v8/incidents/i1/resolve', async () => new Response('{}', { status: 200 })],
   ]));
@@ -392,6 +393,20 @@ test('wrangler registers TSTM Better Stack sync cron on gfc-beta only', () => {
   assert.doesNotMatch(tstm, /3,33 \* \* \* \*/);
   assert.doesNotMatch(tstm, /"crons"/);
   assert.equal(TSTM_STATUS_SYNC_CRON, '3,33 * * * *');
+});
+
+test('publish workflow triggers the status sync after a successful publish', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/tstm-ingest.yml', import.meta.url), 'utf8');
+  const jobStart = workflow.indexOf('\n  status-sync:\n');
+  assert.ok(jobStart >= 0, 'workflow defines a status-sync job');
+  const job = workflow.slice(jobStart + 1);
+  assert.match(job, /needs:\s*publish/);
+  assert.match(job, /if:\s*\$\{\{\s*always\(\)\s*&&\s*needs\.publish\.result == 'success'\s*\}\}/);
+  assert.match(job, /STATUS_SYNC_TRIGGER_URL:\s*\$\{\{\s*secrets\.TSTM_STATUS_SYNC_TRIGGER_URL\s*\}\}/);
+  assert.match(job, /OPS_HEARTBEAT_SECRET:\s*\$\{\{\s*secrets\.OPS_HEARTBEAT_SECRET\s*\}\}/);
+  assert.match(job, /curl[^\n]*--request POST/);
+  assert.match(job, /Authorization: Bearer \$OPS_HEARTBEAT_SECRET/);
+  assert.match(job, /"\$STATUS_SYNC_TRIGGER_URL"/);
 });
 
 test('ops state round-trips through R2', async () => {
@@ -969,6 +984,29 @@ test('failed persist after downtime report create withdraws the notice instead o
   assert.doesNotMatch(updateBody.message, /responding again|write-up/i);
   const state = await loadOpsState(bucket);
   assert.equal(state.monitorOutageReportId, null);
+});
+
+test('internal incident create failure message includes the Better Stack response body', async () => {
+  const fetchImpl = mockFetch([
+    ['GET https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ data: [] }), { status: 200 })],
+    ['POST https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports', async () => new Response(JSON.stringify({ data: { id: 'report-late' } }), { status: 201 })],
+    ['POST https://incidents.betterstack.com/api/v8/incidents', async () => new Response(JSON.stringify({ errors: ['An attribute is unknown: wait'] }), { status: 422 })],
+  ]);
+  const bucket = bucketWith({});
+  const lateEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+  ];
+  await assert.rejects(() => runTstmStatusSync({
+    env: baseEnv(bucket),
+    now: Date.parse('2026-06-15T10:00:00Z'),
+    entries: lateEntries,
+    fetchImpl,
+  }), (error) => {
+    assert.match(error.message, /HTTP 422/);
+    assert.match(error.message, /An attribute is unknown: wait/);
+    return true;
+  });
 });
 
 test('failed persist after internal incident create resolves the new incident', async () => {
