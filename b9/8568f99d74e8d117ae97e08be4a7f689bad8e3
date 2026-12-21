@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_d3578d4e0fa7a3::t_c1dff506db9fdc 20
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_d8f432cc2cb344::t_001c739d95667e 19,87-88
+src/components/ForecastGrade/ForecastGradeResultsPane.test.tsx
+  s_d8f432cc2cb344::t_d40fe81ad7b65b 5,7-8,11-83,108-149
+src/components/ForecastGrade/ForecastGradeResultsPane.tsx
+  s_d8f432cc2cb344::t_b3b5f29447e84a 13,82-128
+src/components/ForecastGrade/ForecastGradeSelect.test.tsx
+  s_d8f432cc2cb344::t_d1b4e58177d00b 1-53
+src/components/ForecastGrade/ForecastGradeSelect.tsx
+  s_d8f432cc2cb344::t_90e3cf0560f75f 2-3,5,12,20,27-40
+src/components/ForecastGrade/GradeHeadline.tsx
+  s_d8f432cc2cb344::t_1946ec07d98165 7,14-15,37-43,46,50,97-101,109,117-135
+src/components/ForecastGrade/ReportTable.test.tsx
+  s_d8f432cc2cb344::t_c3ae949f0a7a15 1-103
+src/components/ForecastGrade/ReportTable.tsx
+  s_d8f432cc2cb344::t_691f30bddf60be 43-46,55,59-72
+src/components/ForecastGrade/ScoreBreakdown.test.tsx
+  s_d8f432cc2cb344::t_134e1548c3a7a2 1-124
+src/components/ForecastGrade/ScoreBreakdown.tsx
+  s_d8f432cc2cb344::t_0b45751e12c990 33,37-49,60,63-66,84,94-96,103,108,133
+src/tailwind.generated.css
+  s_d8f432cc2cb344::t_54a455685dba6b 1661-1663,2091-2096,2100-2103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b98568f99d74e8d117ae97e08be4a7f689bad8e3",
+  "prompts": {},
+  "sessions": {
+    "s_d3578d4e0fa7a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654ece33ffeipXlWEXYLfK3AV",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
