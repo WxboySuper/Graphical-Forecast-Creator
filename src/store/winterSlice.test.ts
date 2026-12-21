@@ -15,6 +15,7 @@ import reducer, {
   replaceWinterForecast,
   resetWinterForecast,
   setWinterAmountUnit,
+  setWinterAreas,
   setWinterDiscussion,
   setWinterLayerThresholds,
   setWinterLayerVisibility,

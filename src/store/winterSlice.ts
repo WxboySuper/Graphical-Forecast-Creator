@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { current } from 'immer';
+import { current, original } from 'immer';
 import {
   createInitialWinterForecast,
   type WinterAmountUnit,
@@ -77,8 +77,9 @@ const moveLayer = (layers: WinterLayer[], layerId: string, toIndex: number): Win
   return next;
 };
 const reorderLayers = (state: WinterState, layers: WinterLayer[]): void => {
-  if (layers.length === state.forecast.layers.length
-    && layers.every((layer, index) => layer === state.forecast.layers[index])) return;
+  const baseLayers = original(state.forecast.layers) ?? state.forecast.layers;
+  if (layers.length === baseLayers.length
+    && layers.every((layer, index) => layer === baseLayers[index] || layer === state.forecast.layers[index])) return;
   recordEdit(state);
   state.forecast.layers = layers;
 };
@@ -165,7 +166,9 @@ const winterSlice = createSlice({
       state.forecast.areas = removeEntry(state.forecast.areas, action.payload);
     },
     setWinterAreas(state, action: PayloadAction<WinterArea[]>) {
-      if (action.payload === state.forecast.areas) return;
+      const baseAreas = original(state.forecast.areas) ?? state.forecast.areas;
+      if (action.payload.length === baseAreas.length
+        && action.payload.every((area, index) => area === baseAreas[index])) return;
       recordEdit(state);
       state.forecast.areas = action.payload;
     },
