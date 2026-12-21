@@ -14,6 +14,7 @@ import { flattenMonitorOutlookFeatures } from '../outlookLayers';
 import type { WmsLayerConfig } from '../wms';
 import type { MesoscaleLayerSpec, MesoscaleCatalogParameter } from '../../mesoscale';
 import { lazyWithReload } from '../../routing/lazyWithReload';
+import AccessibleMapViewport from '../../components/Map/AccessibleMapViewport';
 import { useMonitorOlMap } from './useMonitorOlMap';
 
 const MonitorMesoscaleLegend = lazyWithReload('monitor-mesoscale-legend', () => import('./MonitorMesoscaleLegend').then((module) => ({ default: module.MonitorMesoscaleLegend })));
@@ -74,8 +75,8 @@ const MonitorMap: React.FC<MonitorMapProps> = ({
   });
 
   return (
-    <div className="monitor-map" aria-label="Monitor map" translate="no">
-      <div ref={mapElementRef} className="monitor-map__viewport" />
+    <div className="monitor-map" translate="no">
+      <AccessibleMapViewport ref={mapElementRef} className="monitor-map__viewport" label="Monitor map" />
       <div className="monitor-map__badge">Read-only monitor</div>
       {referenceAttributions.length > 0 ? (
         <div className="monitor-map__attribution" aria-label="Reference layer attribution">
