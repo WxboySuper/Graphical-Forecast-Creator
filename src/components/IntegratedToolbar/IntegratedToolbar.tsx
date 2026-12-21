@@ -87,6 +87,7 @@ const TabbedToolbarTypeButton: React.FC<{
 }> = ({ controller, type }) => {
   const isActive = controller.activeOutlookType === type;
   const hasLowProb = controller.lowProbabilityOutlooks.includes(type);
+  const visibleLabel = tabbedToolbarTypeLabels[type] ?? outlookLabels[type];
 
   return (
     <ToggleButton
@@ -94,7 +95,7 @@ const TabbedToolbarTypeButton: React.FC<{
       size="none"
       pressed={isActive}
       title={hasLowProb ? `${outlookLabels[type]} (Low probability)` : outlookLabels[type]}
-      aria-label={hasLowProb ? `${outlookLabels[type]}, low probability` : undefined}
+      aria-label={hasLowProb ? `${visibleLabel}, low probability` : undefined}
       onClick={controller.outlookTypeHandlers[type]}
       className={cn(
         'tabbed-integrated-toolbar__type-button relative flex h-10 min-w-[72px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all',
@@ -109,7 +110,7 @@ const TabbedToolbarTypeButton: React.FC<{
           {outlookIcons[type]}
         </span>
         <span className="truncate text-xs font-semibold">
-          {tabbedToolbarTypeLabels[type] ?? outlookLabels[type]}
+          {visibleLabel}
         </span>
       </span>
       {hasLowProb ? (

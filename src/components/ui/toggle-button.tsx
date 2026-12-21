@@ -5,34 +5,64 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
+import { buttonVariants } from './button';
 
-const toggleButtonVariants = cva('', {
+const toggleStateVariants = cva('', {
   variants: {
     variant: {
       default:
-        'ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border bg-background text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        'text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground',
       outline:
-        'ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border bg-transparent text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        'bg-transparent text-foreground data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground',
       ghost:
-        'ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-transparent text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+        'bg-transparent text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground',
       unstyled: '',
-    },
-    size: {
-      default: 'h-10 px-4 py-2',
-      sm: 'h-9 rounded-md px-3',
-      icon: 'h-10 w-10',
-      none: '',
     },
   },
   defaultVariants: {
     variant: 'default',
-    size: 'default',
   },
 });
 
+export type ToggleButtonVariant = NonNullable<VariantProps<typeof toggleStateVariants>['variant']>;
+export type ToggleButtonSize = 'default' | 'sm' | 'icon' | 'none';
+
+const buttonBaseVariantMap: Record<Exclude<ToggleButtonVariant, 'unstyled'>, 'outline' | 'ghost'> = {
+  default: 'outline',
+  outline: 'outline',
+  ghost: 'ghost',
+};
+
+const toggleButtonVariants = ({
+  variant = 'default',
+  size = 'default',
+  className,
+}: {
+  variant?: ToggleButtonVariant | null;
+  size?: ToggleButtonSize | null;
+  className?: string;
+} = {}): string => {
+  const resolvedVariant = variant ?? 'default';
+  const resolvedSize = size ?? 'default';
+
+  if (resolvedVariant === 'unstyled') {
+    return cn(className);
+  }
+
+  return cn(
+    buttonVariants({
+      variant: buttonBaseVariantMap[resolvedVariant],
+      size: resolvedSize === 'none' ? null : resolvedSize,
+    }),
+    toggleStateVariants({ variant: resolvedVariant }),
+    className
+  );
+};
+
 export interface ToggleButtonProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'>,
-    VariantProps<typeof toggleButtonVariants> {
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> {
+  variant?: ToggleButtonVariant | null;
+  size?: ToggleButtonSize | null;
   /** Whether the toggle control is currently active/pressed. */
   pressed: boolean;
 }
@@ -42,7 +72,7 @@ const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProps>(
     <button
       ref={ref}
       type={type}
-      className={cn(toggleButtonVariants({ variant, size }), className)}
+      className={toggleButtonVariants({ variant, size, className })}
       {...props}
       aria-pressed={pressed}
       data-state={pressed ? 'on' : 'off'}

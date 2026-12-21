@@ -334,16 +334,23 @@ describe('TabbedIntegratedToolbar toggle accessibility and low-probability cues'
     expect(fivePercentButton).toHaveAttribute('data-state', 'off');
   });
 
-  test('renders a visible non-color Low badge and accessible name suffix when hasLowProb is true', () => {
+  test('renders a visible non-color Low badge and accessible name suffix matching the visible label when hasLowProb is true', () => {
     const store = createStore();
+    store.dispatch(setLowProbability({ outlookType: 'tornado', isLow: true }));
     store.dispatch(setLowProbability({ outlookType: 'wind', isLow: true }));
 
     renderToolbar(store);
 
+    const lowProbTorButton = screen.getByRole('button', { name: 'Tor, low probability' });
+    expect(lowProbTorButton).toHaveAttribute('aria-pressed', 'true');
+    expect(lowProbTorButton).toHaveAttribute('title', 'Tornado (Low probability)');
+    expect(lowProbTorButton).toHaveTextContent('Tor');
+    expect(lowProbTorButton).toHaveTextContent('Low');
+
     const lowProbWindButton = screen.getByRole('button', { name: 'Wind, low probability' });
     expect(lowProbWindButton).toHaveAttribute('aria-pressed', 'false');
     expect(lowProbWindButton).toHaveTextContent('Low');
-    expect(screen.getByRole('button', { name: 'Tor' })).not.toHaveTextContent('Low');
+    expect(screen.getByRole('button', { name: 'Hail' })).not.toHaveTextContent('Low');
   });
 
   test('exposes and updates aria-pressed on ghost layer toggles and base map buttons', async () => {
