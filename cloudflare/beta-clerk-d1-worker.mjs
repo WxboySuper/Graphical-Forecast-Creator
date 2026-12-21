@@ -1523,9 +1523,9 @@ function reportWorkerError(ctx, env, error, source) {
   }
 }
 
-/** Formats an arbitrary thrown value for scrubbed logging without losing object details. */
+/** Formats an arbitrary thrown value for scrubbed logging, keeping stacks and object details. */
 function formatScheduledError(error) {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) return error.stack || error.message;
   if (error && typeof error === 'object') {
     try { return JSON.stringify(error) ?? String(error); } catch { return String(error); }
   }
@@ -1535,7 +1535,11 @@ function formatScheduledError(error) {
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
   console.error(message, scrubBetaWorkerText(formatScheduledError(error)));
-  await reportWorkerError(ctx, env, error, source);
+  try {
+    await reportWorkerError(ctx, env, error, source);
+  } catch (reportError) {
+    console.error(message, scrubBetaWorkerText(formatScheduledError(reportError)));
+  }
 }
 
 async function workerErrorResponse(error, env, ctx) {
