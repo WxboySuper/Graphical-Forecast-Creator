@@ -111,14 +111,18 @@ function buildColorMap(config: TailwindCompatConfig): Record<string, string> {
   return map;
 }
 
-function findColorUtility(classes: string, prefix: 'bg-' | 'text-', colorMap: Record<string, string>): string {
-  const utility = classes
-    .split(/\s+/)
-    .find((token) => token.startsWith(prefix) && colorMap[token.slice(prefix.length)] !== undefined);
-  if (!utility) {
-    throw new Error(`No ${prefix} color utility found in "${classes}"`);
+function findHoverTextColor(classes: string, colorMap: Record<string, string>): string {
+  const tokens = classes.split(/\s+/);
+  const hoverText = tokens.find(
+    (token) => token.startsWith('hover:text-') && colorMap[token.slice('hover:text-'.length)] !== undefined
+  );
+  if (hoverText) {
+    return colorMap[hoverText.slice('hover:text-'.length)];
   }
-  return utility;
+  const text = tokens.find(
+    (token) => token.startsWith('text-') && colorMap[token.slice('text-'.length)] !== undefined
+  );
+  return text ? colorMap[text.slice('text-'.length)] : colorMap.foreground;
 }
 
 const darkModeCss = fs.readFileSync(path.join(REPO_ROOT, 'src/darkMode.css'), 'utf8');
@@ -150,8 +154,7 @@ function assertHoverContrast(
   expect(hoverBgName).not.toMatch(/\/(\d+)$/);
   expect(colorMap[hoverBgName]).toBeDefined();
 
-  const textUtility = findColorUtility(classes, 'text-', colorMap);
-  const fgHex = resolveColorToken(colorMap[textUtility.slice('text-'.length)], tokens);
+  const fgHex = resolveColorToken(findHoverTextColor(classes, colorMap), tokens);
   const bgHex = resolveColorToken(colorMap[hoverBgName], tokens);
   const ratio = contrastRatio(fgHex, bgHex);
 
