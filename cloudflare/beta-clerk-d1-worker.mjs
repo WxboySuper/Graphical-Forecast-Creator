@@ -1523,9 +1523,14 @@ function reportWorkerError(ctx, env, error, source) {
   }
 }
 
-/** Formats an arbitrary thrown value for scrubbed logging, keeping stacks and object details. */
+/** Formats an arbitrary thrown value for scrubbed logging, keeping stacks and aggregated errors. */
 function formatScheduledError(error) {
-  if (error instanceof Error) return error.stack || error.message;
+  if (error instanceof Error) {
+    if (error instanceof AggregateError && Array.isArray(error.errors)) {
+      return `${error.message}: ${error.errors.map((item) => formatScheduledError(item)).join('; ')}`;
+    }
+    return error.stack || error.message;
+  }
   if (error && typeof error === 'object') {
     try { return JSON.stringify(error) ?? String(error); } catch { return String(error); }
   }

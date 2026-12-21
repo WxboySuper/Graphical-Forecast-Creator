@@ -110,7 +110,11 @@ function trimmedEnvValue(env, key, maxLength) {
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
-  const message = scrubLogText(error instanceof Error ? error.message : error ?? '') || 'Unknown error';
+  const rawMessage = error instanceof Error ? error.message : error ?? '';
+  const aggregateDetails = error instanceof AggregateError && Array.isArray(error.errors)
+    ? `: ${error.errors.map((item) => (item instanceof Error ? item.message : String(item))).join('; ')}`
+    : '';
+  const message = scrubLogText(`${rawMessage}${aggregateDetails}`) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
   const environment = trimmedEnvValue(env, 'SENTRY_ENVIRONMENT', 64) || 'beta';
