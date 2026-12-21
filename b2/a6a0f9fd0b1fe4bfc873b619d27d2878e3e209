@@ -1,0 +1,73 @@
+src/components/Map/OpenLayersForecastMap.ref.test.tsx
+  s_e851b5357c2376::t_177ce7f06ab964 1-56
+src/components/Map/OpenLayersForecastMap.tsx
+  s_e851b5357c2376::t_697e9c1f236559 10,126,130-134,402,1203
+src/components/Map/OpenLayersVerificationMap.ref.test.tsx
+  s_e851b5357c2376::t_dc616f12c10c96 1-57
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_e851b5357c2376::t_21921e07a6d840 66,76,253-740,743-751,819-833,835,838,847,852-861,863-868,881,885-891,895-900,944
+src/components/ui/badge.test.tsx
+  s_e851b5357c2376::t_699e50eb407924 1-23
+src/components/ui/badge.tsx
+  s_e851b5357c2376::t_86feec24b061a3 8,12-41
+src/components/ui/button.test.tsx
+  s_e851b5357c2376::t_ecfff17fa502ca 1-36
+src/components/ui/button.tsx
+  s_e851b5357c2376::t_11947937a734c0 48,53-69
+src/components/ui/card.test.tsx
+  s_e851b5357c2376::t_0b09070fab5c1c 1-43
+src/components/ui/card.tsx
+  s_e851b5357c2376::t_2986bccac3f6be 8,17,20-24,30,33-38,49,52-56,62,65-69,71,74-78,84
+src/components/ui/dialog.test.tsx
+  s_e851b5357c2376::t_4d09841a3e5133 1-87
+src/components/ui/dialog.tsx
+  s_e851b5357c2376::t_fadf2bce62a45f 18-26,36,63,67-73,101,104-112,114-116,120-122,125-129,138,141-145,151
+src/components/ui/dropdown-menu.tsx
+  s_e851b5357c2376::t_27c0f0d04ed1b9 27-35,48,51-110,120,123-147,149,151-177,187,190-194,200
+src/components/ui/input.test.tsx
+  s_e851b5357c2376::t_cdb35b964ec371 1-21
+src/components/ui/input.tsx
+  s_e851b5357c2376::t_be2e619344836d 8,10-22
+src/components/ui/popover.tsx
+  s_e851b5357c2376::t_d2a20513887319 18-25,39
+src/components/ui/separator.test.tsx
+  s_e851b5357c2376::t_cce97eaab10dbe 5,28-34
+src/components/ui/separator.tsx
+  s_e851b5357c2376::t_40c3815fd0b125 8-28
+src/components/ui/tabs.test.tsx
+  s_e851b5357c2376::t_8801224a0693eb 1-57
+src/components/ui/tabs.tsx
+  s_e851b5357c2376::t_454e4ad63a37f6 11-15,24,27-31,40,43-47,56
+src/components/ui/textarea.tsx
+  s_e851b5357c2376::t_f8fb72f6068c03 8,10-21
+src/components/ui/tooltip.test.tsx
+  s_e851b5357c2376::t_3ea23605e79459 1-51
+src/components/ui/tooltip.tsx
+  s_e851b5357c2376::t_38bd50b5d696c6 14-19,31
+src/store/forecastHistory.ts
+  s_e851b5357c2376::t_9c033e8ec11387 7-11,59
+src/store/forecastSlice.ts
+  s_e851b5357c2376::t_9e07a917e9fb38 1,41-56,164,611-617,622-628,737,835,849
+src/store/forecastSliceWorkspaceHelpers.ts
+  s_e851b5357c2376::t_2132e26f7dc908 1-2
+src/store/forecastSnapshotHelpers.test.ts
+  s_e851b5357c2376::t_db671d35abd210 1,10,155-284
+src/store/forecastSnapshotHelpers.ts
+  s_e851b5357c2376::t_29aa8ba4ef89e1 2,11-30,34-36,43-62,72-88,90,95,100-103,105,108,110-115,119-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b2a6a0f9fd0b1fe4bfc873b619d27d2878e3e209",
+  "prompts": {},
+  "sessions": {
+    "s_e851b5357c2376": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d653353c4ffeBv0vcML2frCcSG",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
