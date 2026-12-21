@@ -195,6 +195,34 @@ describe('neighborhood', () => {
       expect(unionAll([emptyCoords, nonFiniteCoords])).toBeNull();
     });
 
+    it('returns 0 when the second geometry is malformed instead of throwing', () => {
+      const valid = squarePolygon(-99, 34, -97, 36);
+      const nullGeometry = {
+        type: 'Feature',
+        properties: {},
+        geometry: null,
+      } as unknown as AreaPolygon;
+      const nullMultiPolygonCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiPolygon', coordinates: null },
+      } as unknown as AreaPolygon;
+      const nonArrayMultiPolygonCoords = {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'MultiPolygon', coordinates: 'malformed' },
+      } as unknown as AreaPolygon;
+
+      for (const malformed of [
+        nullGeometry,
+        nullMultiPolygonCoords,
+        nonArrayMultiPolygonCoords,
+      ]) {
+        expect(() => intersectionAreaKm2(valid, malformed)).not.toThrow();
+        expect(intersectionAreaKm2(valid, malformed)).toBe(0);
+      }
+    });
+
     it('produces geometrically equivalent observedFootprint areas for many overlapping and disjoint halos', () => {
       const reports = Array.from({ length: 40 }, (_unused, index) =>
         report({
