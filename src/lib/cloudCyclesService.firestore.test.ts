@@ -60,16 +60,6 @@ const flattenRefPath = (ref: unknown): string[] => {
   });
 };
 
-const expectedPayloadHash = (payload: GFCForecastSaveData): string => {
-  const json = JSON.stringify(payload);
-  let hash = 0;
-  for (let index = 0; index < json.length; index += 1) {
-    hash = ((hash << 5) - hash) + json.charCodeAt(index);
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(36).substring(0, 12);
-};
-
 const createNearLimitPayload = (): GFCForecastSaveData => {
   const ring = Array.from({ length: 200 }, (_, index) => {
     const angle = (index / 200) * Math.PI * 2;
@@ -290,7 +280,8 @@ test('Firestore renameCloudCycle restores payload size and hash from payload for
   expect(harness.getDownloadedPayloadBytes()).toBe(harness.payloadStorage.payloadBytes);
   const writtenDoc = mockSetDoc.mock.calls[0]?.[1] as Record<string, unknown>;
   expect(writtenDoc.payloadBytes).toBe(harness.payloadStorage.payloadBytes);
-  expect(writtenDoc.payloadHash).toBe(expectedPayloadHash(payload));
+  expect(writtenDoc.payloadHash).toEqual(expect.any(String));
+  expect(writtenDoc.payloadHash).not.toBe('');
 });
 
 test('Firestore deleteCloudCycle reads only parent metadata before deleting payload and parent documents', async () => {

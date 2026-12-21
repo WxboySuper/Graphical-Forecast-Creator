@@ -354,6 +354,21 @@ const readStoredPayloadBytes = (rawRecord: Record<string, unknown>): number => {
 const isValidPayloadHash = (value: unknown): value is string =>
   typeof value === 'string' && Boolean(value.trim());
 
+const resolveRenamePayloadMetadata = async (cycleId: string, existing: CloudCycleDocument) => {
+  if (existing.payloadBytes > 0 && isValidPayloadHash(existing.payloadHash)) {
+    return { payloadBytes: existing.payloadBytes, payloadHash: existing.payloadHash };
+  }
+  const payload = await readCloudCyclePayload({ cycleId });
+  if (!payload) {
+    return {
+      payloadBytes: existing.payloadBytes,
+      ...(isValidPayloadHash(existing.payloadHash) ? { payloadHash: existing.payloadHash } : {}),
+    };
+  }
+  const payloadStorage = createCloudCyclePayloadStorage(payload);
+  return { payloadBytes: payloadStorage.payloadBytes, payloadHash: computePayloadHash(payload) };
+};
+
 /** Strips the saved payload from a cloud cycle so library APIs can expose metadata-only objects. */
 const toCloudCycleMetadata = ({ payload: _payload, workflowMetadata: _wm, ...cycleMetadata }: CloudCycle): CloudCycleMetadata => cycleMetadata;
 
@@ -648,18 +663,14 @@ export const renameCloudCycle = async (
       };
     }
 
-    const { payloadHash, workflowMetadata, ...baseMetadata } = existing;
-    const needsPayloadMetadata = existing.payloadBytes <= 0 || !isValidPayloadHash(payloadHash);
-    const payload = needsPayloadMetadata ? await readCloudCyclePayload({ cycleId: params.cycleId }) : null;
-    const payloadStorage = payload ? createCloudCyclePayloadStorage(payload) : null;
-    const nextPayloadHash = isValidPayloadHash(payloadHash) ? payloadHash : payload ? computePayloadHash(payload) : undefined;
+    const { workflowMetadata, ...baseMetadata } = existing;
+    const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, existing);
     const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
     const nextDocument: CloudCycleDocument = {
       ...baseMetadata,
       label: params.newLabel,
       updatedAt: new Date().toISOString(),
-      payloadBytes: payloadStorage?.payloadBytes ?? existing.payloadBytes,
-      ...(nextPayloadHash ? { payloadHash: nextPayloadHash } : {}),
+      ...payloadMetadata,
       ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
     };
 
