@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_2abf15384efb9e::t_4cb6ce2392b40a 20
+docs/architecture/winter-state-contract.md
+  s_2abf15384efb9e::t_03da170c757929 13
+package.json
+  s_2abf15384efb9e::t_967f1196e53eae 3
+src/components/Map/OpenLayersForecastMap.tsx
+  s_2abf15384efb9e::t_355bb42697ec3a 50-51,359-385,1033-1037
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_2abf15384efb9e::t_a7bd7a77be64f8 48-49,368-395,397-398,736-740
+src/components/Mesoscale/Mesoscale.css
+  s_2abf15384efb9e::t_9412c3c9b40186 65-98
+src/components/Mesoscale/MesoscaleMap.tsx
+  s_2abf15384efb9e::t_f09e2cf4fc611c 12-13,60-67,107
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_2abf15384efb9e::t_423d0d4de1c8a7 143-170
+src/components/Winter/core/Winter.css
+  s_2abf15384efb9e::t_c2f83387b82d27 124-157
+src/components/Winter/core/WinterMap.tsx
+  s_2abf15384efb9e::t_4e68c5c7125be9 7,13-14,68-75,132
+src/components/Winter/core/useWinterForecast.test.ts
+  s_2abf15384efb9e::t_891f1795332a95 12,16-17,693-823
+src/components/Winter/core/useWinterForecast.ts
+  s_2abf15384efb9e::t_85c8a9f250a879 3-8,23-24,35,54-61,109-116,212-213
+src/components/Winter/core/winterEditableSync.ts
+  s_2abf15384efb9e::t_93dbcf39ed15cd 2-8,12-13,31-32,35-36,43-44,47-48,51-62,64-67,70-75,78-87,91-92,95-96
+src/components/Winter/core/winterEditorTypes.ts
+  s_2abf15384efb9e::t_9991ab3bbf5669 3-7
+src/components/Winter/core/winterModel.ts
+  s_2abf15384efb9e::t_4ec3881b468e6c 8,568,654-655
+src/components/Winter/core/winterReduxModel.ts
+  s_2abf15384efb9e::t_381feca2f51173 4-7,19-21,26-27,31-38,45-48,51-54,64-65,69,72,76,79-82,92-98
+src/components/Winter/core/winterRestore.ts
+  s_2abf15384efb9e::t_07ae56cc1ac93b 14-15,36-39
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_2abf15384efb9e::t_76059ae34c99fd 16,54,61,110,119-121,132-135
+src/monitor/components/MonitorMap.test.tsx
+  s_2abf15384efb9e::t_ac7f69f6870a94 4,14-42
+src/monitor/components/MonitorMap.tsx
+  s_2abf15384efb9e::t_514fa129385bd2 17,78-79
+src/monitor/components/useMonitorMapBootstrap.ts
+  s_2abf15384efb9e::t_cc0ebb4d8da266 20,105-124,126
+src/pages/ForecastPage.test.tsx
+  s_2abf15384efb9e::t_954f218ef62236 990-997
+src/pages/ForecastPage.tsx
+  s_2abf15384efb9e::t_4396a032be1af6 419-422,424,433-437,454
+src/utils/winterValidation.ts
+  s_2abf15384efb9e::t_5bbfe814359d6e 29-31,67-71,74-78,243-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b79066986cb57d59d8bcc0c8e6bece4826bd61c4",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
