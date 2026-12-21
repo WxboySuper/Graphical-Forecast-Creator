@@ -319,6 +319,11 @@ async function listCloudCycles(env, user, url) {
 }
 
 async function writeCloudCycle(env, user, data) {
+  if (data.updateOnly) {
+    const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?')
+      .bind(user.clerk_id, data.id).first();
+    if (!existing) return { response: json({ error: 'Cloud cycle not found' }, 404) };
+  }
   const now = new Date().toISOString();
   try {
     return await env.DB.prepare(`INSERT INTO cloud_cycles
@@ -357,7 +362,7 @@ function normalizeCloudCycleInput(body) {
   return {
     id: normalizedString(body?.id), label: normalizedString(body?.label),
     cycleDate: typeof body?.cycleDate === 'string' ? body.cycleDate : '', payloadJson,
-    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata,
+    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata, updateOnly: body?.updateOnly === true,
   };
 }
 

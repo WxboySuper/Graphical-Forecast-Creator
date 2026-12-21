@@ -130,6 +130,7 @@ const buildCloudCycleRequest = ({ cycleId, params, metadata, workflowMetadata }:
   label: params.label,
   cycleDate: params.cycleDate,
   payloadJson: JSON.stringify(params.payload),
+  ...(params.existingId ? { updateOnly: true } : {}),
   metadata: { ...metadata, ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}), ...(workflowMetadata ? { workflowMetadata } : {}) },
 });
 
