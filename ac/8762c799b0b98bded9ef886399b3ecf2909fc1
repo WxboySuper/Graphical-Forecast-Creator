@@ -1,0 +1,21 @@
+cloudflare/marketing-worker.mjs
+  s_b9a445379b041d::t_5e1cf64d7ce9e2 38-43,55-56
+scripts/smoke-test-marketing-site.mjs
+  s_b9a445379b041d::t_d59c2262df7a75 4-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac8762c799b0b98bded9ef886399b3ecf2909fc1",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
