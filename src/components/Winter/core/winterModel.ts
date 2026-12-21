@@ -5,6 +5,7 @@
  */
 import type { Polygon, Position } from 'geojson';
 import type { WinterAmountUnit } from '../../../types/winter';
+import { MAX_WINTER_NAME_LENGTH, MAX_WINTER_TIMELINE_DETAIL_LENGTH } from '../../../utils/winterValidation';
 import type {
   WinterArea,
   WinterCategory,
@@ -564,7 +565,7 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
     if (oldId) windowMap.set(oldId, id);
     return {
       id,
-      name: String(record.name ?? 'Untitled window').slice(0, 80) || 'Untitled window',
+      name: String(record.name ?? 'Untitled window').slice(0, MAX_WINTER_NAME_LENGTH) || 'Untitled window',
       type: record.type === 'event' ? 'event' : 'period',
       starts: String(record.starts ?? record.start ?? 'Time TBD').slice(0, 80),
       ends: String(record.ends ?? record.end ?? '').slice(0, 80),
@@ -650,8 +651,8 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
       return {
         id: pickId(String(record.id ?? ''), 't', timelineIds),
         time: String(record.time ?? 'Time TBD').slice(0, 80),
-        title: String(record.title ?? 'Untitled entry').slice(0, 120),
-        note: String(record.note ?? '').slice(0, 400),
+        title: String(record.title ?? 'Untitled entry').slice(0, MAX_WINTER_NAME_LENGTH),
+        note: String(record.note ?? '').slice(0, MAX_WINTER_TIMELINE_DETAIL_LENGTH),
         windowId: windowMap.get(linked) ?? null,
       };
     })

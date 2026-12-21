@@ -13,7 +13,7 @@ import { WinterSidebarWorkspace } from './WinterSidebarWorkspace';
 import { WINTER_STORAGE_KEY } from '../core/winterPersistence';
 import { WINTER_UNOFFICIAL_NOTICE } from '../core/winterExport';
 import { trackEvent } from '../../../lib/telemetry/events';
-import winterReducer from '../../../store/winterSlice';
+import winterReducer, { selectWinterTimelineEntries, selectWinterWindows } from '../../../store/winterSlice';
 
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 
@@ -51,13 +51,14 @@ const addToast = jest.fn();
 
 const renderWorkspace = () => {
   const store = configureStore({ reducer: { winter: winterReducer } });
-  return render(
+  const view = render(
     <Provider store={store}>
       <AppLayoutContext.Provider value={{ addToast }}>
         <WinterSidebarWorkspace />
       </AppLayoutContext.Provider>
     </Provider>,
   );
+  return { ...view, store };
 };
 
 const openTab = (name: RegExp | string) => {
@@ -106,7 +107,7 @@ describe('WinterSidebarWorkspace', () => {
   });
 
   it('starts a forecast from the empty state, creates a window, and adds a linked timeline entry', () => {
-    renderWorkspace();
+    const { store } = renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'Start a forecast' }));
     const windowForm = screen.getByRole('form', { name: 'New time window' });
     fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Sunday cleanup' } });
@@ -115,6 +116,9 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(within(windowForm).getByRole('button', { name: 'Create window' }));
     expect(windowCard('Sunday cleanup')).toHaveAttribute('aria-pressed', 'true');
     expect(trackEvent).toHaveBeenCalledWith('winter_window_created', 'period');
+    const sliceWindow = selectWinterWindows(store.getState()).find((window) => window.name === 'Sunday cleanup');
+    expect(sliceWindow).toMatchObject({ kind: 'period' });
+    expect(Date.parse(sliceWindow?.startsAt ?? '')).toBeLessThan(Date.parse(sliceWindow?.endsAt ?? ''));
 
     openTab(/^Timeline/);
     fireEvent.click(screen.getByRole('button', { name: /Add entry/ }));
@@ -125,6 +129,10 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(within(timelineForm).getByRole('button', { name: 'Add entry' }));
     expect(screen.getByText('Roads refreeze')).toBeInTheDocument();
     expect(screen.getByText('Sun 7:30 AM')).toBeInTheDocument();
+    expect(selectWinterTimelineEntries(store.getState())).toContainEqual(expect.objectContaining({
+      title: 'Roads refreeze',
+      windowId: sliceWindow?.id,
+    }));
     fireEvent.click(screen.getByRole('button', { name: 'Sunday cleanup' }));
     expect(screen.getByRole('button', { name: /^Forecast/ })).toHaveAttribute('aria-pressed', 'true');
   });

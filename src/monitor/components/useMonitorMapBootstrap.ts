@@ -17,6 +17,7 @@ import { apply } from 'ol-mapbox-style';
 import { buildNwsAlertStyle } from '../nwsAlerts';
 import { parseNwsAlertFromOlProperties, type NwsAlertDetails } from '../nwsAlertDetails';
 import { hideOverlay } from '../../components/Map/openLayersMapStyles';
+import { createAccessibleMapConfig } from '../../components/Map/accessibleMapConfig';
 import { clearMonitorAlertPopup } from './renderMonitorAlertPopup';
 import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../../store';
@@ -101,26 +102,28 @@ const createMonitorMap = ({
   mapView: MonitorMapView;
   layers: MonitorMapLayers;
   refs: MonitorMapRefs;
-}): OLMap => new OLMap({
-  target,
-  layers: [
-    layers.base,
-    layers.satellite,
-    layers.radar,
-    layers.mesoscaleDiscussion,
-    layers.alerts,
-    new VectorLayer({ source: refs.outlookSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.outlook }),
-    new VectorLayer({ source: refs.stormReportsSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.stormReports }),
-    new VectorLayer({ source: refs.stateOutlineSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.stateOutlines }),
-    layers.vectorReferenceGroup,
-  ],
-  view: new View({
-    center: fromLonLat([mapView.center[1], mapView.center[0]]),
-    zoom: mapView.zoom,
-    minZoom: 2,
-    maxZoom: 14,
+}): OLMap => new OLMap(
+  createAccessibleMapConfig({
+    target,
+    layers: [
+      layers.base,
+      layers.satellite,
+      layers.radar,
+      layers.mesoscaleDiscussion,
+      layers.alerts,
+      new VectorLayer({ source: refs.outlookSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.outlook }),
+      new VectorLayer({ source: refs.stormReportsSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.stormReports }),
+      new VectorLayer({ source: refs.stateOutlineSourceRef.current, zIndex: MONITOR_LAYER_Z_ORDER.stateOutlines }),
+      layers.vectorReferenceGroup,
+    ],
+    view: new View({
+      center: fromLonLat([mapView.center[1], mapView.center[0]]),
+      zoom: mapView.zoom,
+      minZoom: 2,
+      maxZoom: 14,
+    }),
   }),
-});
+);
 
 /** Persists the monitor map view after the map stops moving. */
 const createMoveEndHandler = ({ map, refs, dispatch }: {
