@@ -1,0 +1,42 @@
+src/components/Winter/core/winterTimelineMapping.ts
+  s_3d5adda80d7ae3::t_179850805c4beb 1-9,11-28,30-39,42-43,52,56-57,64,67,69-83,85-93,95-113
+  s_3d5adda80d7ae3::t_9d536bd3fead9a 10,40-41,44-51,53-55,58-63,65-66,68,84
+  s_3d5adda80d7ae3::t_19208f2c756051 29,94
+src/components/Winter/core/winterFreeTextTime.test.ts
+  s_3d5adda80d7ae3::t_353676133d10c8 1-35
+src/components/Winter/core/winterReduxModel.ts
+  s_3d5adda80d7ae3::t_0414b7c8183bc1 19-20,26-27,31-38,45-48,51-54,64-65,72,76,79-82,92-98
+src/components/Winter/core/winterRestore.ts
+  s_3d5adda80d7ae3::t_fda143a18e955c 36,39
+src/components/Winter/core/useWinterForecast.ts
+  s_3d5adda80d7ae3::t_3be7334d63683c 54-61,213
+  s_3d5adda80d7ae3::t_ea1a399a2db933 109-115
+  s_3d5adda80d7ae3::t_637fddf60c5288 35
+src/components/Winter/core/winterWindowMapping.ts
+  s_3d5adda80d7ae3::t_40696e5afbbe3a 30,146
+  s_3d5adda80d7ae3::t_2ec359bb63b161 138
+  s_3d5adda80d7ae3::t_42b80bf3d2d661 10,37-40,51-65,67-73,75-79,81-82,84,92,94-97,100-105,108-110,116-118,120-127,132,137
+  s_3d5adda80d7ae3::t_0702c868460fec 1-9,11-29,31-36,41-50,66,74,80,83,85-91,93,98-99,106-107,111-115,119,128-131,133-136,139-145,147-165
+src/components/Winter/core/winterEditableSync.ts
+  s_3d5adda80d7ae3::t_8779c238d005da 51-62,64-67,74-75
+  s_3d5adda80d7ae3::t_197f71aaad1ebd 12-13
+src/components/Winter/core/winterFreeTextTime.ts
+  s_3d5adda80d7ae3::t_27458a843cb8c5 1,6-10,13-17,19-63,69-116,118,133,135-136,140-164,166-178,182-184
+  s_3d5adda80d7ae3::t_2e983e2ad8a301 2-5,11-12,18,64-68,117,119-132,134,137-139,165,179-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e468f5353d25cc1d8231ae5886023073138bb72",
+  "prompts": {},
+  "sessions": {
+    "s_3d5adda80d7ae3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6568052cffeT94MF0IdA4MIUX",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
