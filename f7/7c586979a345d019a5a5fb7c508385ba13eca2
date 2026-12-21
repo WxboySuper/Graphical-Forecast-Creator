@@ -1,0 +1,21 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_c336634486abff::t_08fba17d98a1c8 1587-1589,1595-1596,1605,1639-1641
+cloudflare/tstm-betterstack.mjs
+  s_c336634486abff::t_71a41142e4b259 103-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f77c586979a345d019a5a5fb7c508385ba13eca2",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
