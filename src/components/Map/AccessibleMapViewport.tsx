@@ -6,7 +6,7 @@
  * instructions so screen reader and keyboard-only users can focus, pan,
  * zoom, and tab cleanly past every map workspace.
  */
-import React, { forwardRef, useId } from 'react';
+import React, { forwardRef, useEffect, useId, useRef } from 'react';
 import './AccessibleMapViewport.css';
 
 export const DEFAULT_MAP_INSTRUCTIONS =
@@ -25,11 +25,37 @@ export interface AccessibleMapViewportProps
 
 /** Keyboard-focusable OpenLayers map target paired with visually hidden usage instructions. */
 export const AccessibleMapViewport = forwardRef<HTMLDivElement, AccessibleMapViewportProps>(
-  ({ label, instructions = DEFAULT_MAP_INSTRUCTIONS, className, ...rest }, ref) => {
+  ({ label, instructions = DEFAULT_MAP_INSTRUCTIONS, className, onPointerDown, ...rest }, ref) => {
     const instructionsId = useId();
+    const releasePointerRef = useRef<(() => void) | null>(null);
     const combinedClassName = className
       ? `accessible-map-viewport ${className}`
       : 'accessible-map-viewport';
+
+    useEffect(() => () => releasePointerRef.current?.(), []);
+
+    const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
+      onPointerDown?.(event);
+      releasePointerRef.current?.();
+
+      const viewport = event.currentTarget;
+      const releasePointer = () => {
+        window.removeEventListener('pointerup', releasePointer);
+        window.removeEventListener('pointercancel', releasePointer);
+        releasePointerRef.current = null;
+        if (document.activeElement === viewport) {
+          viewport.blur();
+        }
+      };
+
+      releasePointerRef.current = () => {
+        window.removeEventListener('pointerup', releasePointer);
+        window.removeEventListener('pointercancel', releasePointer);
+        releasePointerRef.current = null;
+      };
+      window.addEventListener('pointerup', releasePointer);
+      window.addEventListener('pointercancel', releasePointer);
+    };
 
     return (
       <>
@@ -43,6 +69,7 @@ export const AccessibleMapViewport = forwardRef<HTMLDivElement, AccessibleMapVie
           aria-label={label}
           aria-describedby={instructionsId}
           data-accessible-map-viewport="true"
+          onPointerDown={handlePointerDown}
         />
         <span id={instructionsId} className="accessible-map-viewport__instructions">
           {instructions}

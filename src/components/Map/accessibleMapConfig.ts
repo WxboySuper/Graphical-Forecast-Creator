@@ -21,6 +21,19 @@ export interface AccessibleMapConfigOptions
   zoomOnlyControls?: boolean;
 }
 
+/** OpenLayers Zoom control that exposes accessible names instead of symbol glyphs. */
+class AccessibleZoom extends Zoom {
+  constructor() {
+    super();
+    this.labelButton('.ol-zoom-in', 'Zoom in');
+    this.labelButton('.ol-zoom-out', 'Zoom out');
+  }
+
+  private labelButton(selector: string, label: string): void {
+    this.element?.querySelector<HTMLButtonElement>(selector)?.setAttribute('aria-label', label);
+  }
+}
+
 /** Builds OpenLayers MapOptions with keyboardEventTarget and accessible zoom controls. */
 export const createAccessibleMapConfig = ({
   target,
@@ -30,7 +43,7 @@ export const createAccessibleMapConfig = ({
 }: AccessibleMapConfigOptions): MapOptions => {
   let resolvedControls = controls;
   if (resolvedControls === undefined && zoomOnlyControls) {
-    resolvedControls = [new Zoom()];
+    resolvedControls = [new AccessibleZoom()];
   }
 
   return {
