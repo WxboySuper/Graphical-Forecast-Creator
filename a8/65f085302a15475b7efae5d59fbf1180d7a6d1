@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_570270f45bc8d9::t_3ec05f5cf943bf 20
+src/components/DiscussionEditor/GuidedDiscussionEditor.test.tsx
+  s_7f248774e04a10::t_b4273fed3f0c38 36-114
+src/components/DiscussionEditor/GuidedDiscussionEditor.tsx
+  s_7f248774e04a10::t_8aa4172b13ba7c 5,16-17,85-108,110-111
+src/components/Map/OpenLayersForecastMap.tsx
+  s_7f248774e04a10::t_ca5d16c1a81e6b 19-21,23-24,26-27,82,85-96,100-123,317-339,388-393,468-485,494-497,555,613-620,760-773,809-813,840-842,847-851,880,927-929,931-935
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a865f085302a15475b7efae5d59fbf1180d7a6d1",
+  "prompts": {},
+  "sessions": {
+    "s_570270f45bc8d9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6541b641ffeT2M6y5H7UhMKY2",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_7f248774e04a10": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6545dadeffevilvXCMLjmB1M9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
