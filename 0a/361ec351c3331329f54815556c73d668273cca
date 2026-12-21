@@ -1,0 +1,30 @@
+src/store/winterSlice.ts
+  s_a04adf6bfbb5f3::t_74edf7bf058785 1-2,57-58,79,81-87,175,217,219,221-224
+docs/architecture/winter-state-contract.md
+  s_a04adf6bfbb5f3::t_b4b419111eca2c 5,9
+  s_c336634486abff::t_ba329fd7b1f44e 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a361ec351c3331329f54815556c73d668273cca",
+  "prompts": {},
+  "sessions": {
+    "s_a04adf6bfbb5f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299dc-4051-7ba3-b768-e0eb9264e9de",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
