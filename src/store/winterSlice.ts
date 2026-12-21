@@ -1,5 +1,5 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { current, original } from 'immer';
+import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { original } from 'immer';
 import {
   createInitialWinterForecast,
   type WinterAmountUnit,
@@ -54,8 +54,8 @@ const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
 };
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
 const snapshotEditable = (forecast: WinterForecast): WinterEditableSnapshot => ({
-  layers: current(forecast.layers),
-  areas: current(forecast.areas),
+  layers: original(forecast.layers) ?? forecast.layers,
+  areas: original(forecast.areas) ?? forecast.areas,
 });
 const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
   state.forecast.layers = snapshot.layers;
@@ -76,10 +76,15 @@ const moveLayer = (layers: WinterLayer[], layerId: string, toIndex: number): Win
   next.splice(Math.max(0, Math.min(toIndex, next.length)), 0, layer);
   return next;
 };
-const reorderLayers = (state: WinterState, layers: WinterLayer[]): void => {
+const isCurrentLayerList = (state: WinterState, layers: WinterLayer[]): boolean => {
   const baseLayers = original(state.forecast.layers) ?? state.forecast.layers;
-  if (layers.length === baseLayers.length
-    && layers.every((layer, index) => layer === baseLayers[index] || layer === state.forecast.layers[index])) return;
+  if (layers.length !== baseLayers.length) return false;
+  return layers.every((layer, index) => layer === baseLayers[index] || layer === state.forecast.layers[index]);
+};
+const isSameList = <T>(items: T[], currentItems: T[]): boolean =>
+  items.length === currentItems.length && items.every((item, index) => item === currentItems[index]);
+const reorderLayers = (state: WinterState, layers: WinterLayer[]): void => {
+  if (isCurrentLayerList(state, layers)) return;
   recordEdit(state);
   state.forecast.layers = layers;
 };
@@ -167,8 +172,7 @@ const winterSlice = createSlice({
     },
     setWinterAreas(state, action: PayloadAction<WinterArea[]>) {
       const baseAreas = original(state.forecast.areas) ?? state.forecast.areas;
-      if (action.payload.length === baseAreas.length
-        && action.payload.every((area, index) => area === baseAreas[index])) return;
+      if (isSameList(action.payload, baseAreas)) return;
       recordEdit(state);
       state.forecast.areas = action.payload;
     },
@@ -210,11 +214,14 @@ export const selectWinterWindows = (state: { winter: WinterState }): WinterTimeW
 export const selectWinterLayers = (state: { winter: WinterState }): WinterLayer[] => state.winter.forecast.layers;
 export const selectWinterLayerById = (state: { winter: WinterState }, layerId: string): WinterLayer | undefined =>
   state.winter.forecast.layers.find((layer) => layer.id === layerId);
+const EMPTY_WINTER_CATEGORIES: WinterCategory[] = [];
 export const selectWinterCategories = (state: { winter: WinterState }, layerId: string): WinterCategory[] =>
-  selectWinterLayerById(state, layerId)?.categories ?? [];
+  selectWinterLayerById(state, layerId)?.categories ?? EMPTY_WINTER_CATEGORIES;
 export const selectWinterAreas = (state: { winter: WinterState }): WinterArea[] => state.winter.forecast.areas;
-export const selectWinterAreasForLayer = (state: { winter: WinterState }, layerId: string): WinterArea[] =>
-  state.winter.forecast.areas.filter((area) => area.layerId === layerId);
+export const selectWinterAreasForLayer = createSelector(
+  [selectWinterAreas, (_state: { winter: WinterState }, layerId: string) => layerId],
+  (areas, layerId) => areas.filter((area) => area.layerId === layerId),
+);
 export const selectWinterTimelineEntries = (state: { winter: WinterState }): WinterTimelineEntry[] => state.winter.forecast.timeline;
 export const selectWinterCanUndo = (state: { winter: WinterState }): boolean => state.winter.past.length > 0;
 export const selectWinterCanRedo = (state: { winter: WinterState }): boolean => state.winter.future.length > 0;
