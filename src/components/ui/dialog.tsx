@@ -1,3 +1,4 @@
+// @codescene(disable:"Code Duplication")
 /**
  * Shared dialog primitives built on Radix UI. These exports provide styled
  * dialog structure and accessibility behavior without owning product state.

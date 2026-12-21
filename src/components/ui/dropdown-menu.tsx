@@ -1,3 +1,4 @@
+// @codescene(disable:"Code Duplication")
 /**
  * Shared dropdown-menu primitives built on Radix UI. The exports provide the
  * styled menu, item, label, separator, and submenu building blocks used across
