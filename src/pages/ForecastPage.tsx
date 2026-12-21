@@ -416,8 +416,12 @@ const handleArrowProbabilityShortcut = ({ key, context }: ShortcutInput): boolea
   return true;
 };
 
+/** Returns true when a keydown event originated inside a focusable interactive map viewport. */
+const isMapViewportTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && Boolean(target.closest('[data-accessible-map-viewport="true"]'));
+
 /** Dispatches the first matching standard shortcut handler (day, outlook type, TSTM, significant, arrow keys). */
-const handleStandardShortcuts = ({ key, context }: ShortcutInput) => {
+const handleStandardShortcuts = ({ event, key, context }: ShortcutEventInput) => {
   const shortCircuitHandlers: Array<(input: ShortcutInput) => boolean> = [
     handleDayShortcut,
     handleOutlookShortcut,
@@ -426,10 +430,11 @@ const handleStandardShortcuts = ({ key, context }: ShortcutInput) => {
   ];
 
   const input = { key, context };
-  const wasHandled = shortCircuitHandlers.some((handler) => handler(input));
-  if (!wasHandled) {
-    handleArrowProbabilityShortcut(input);
-  }
+  if (shortCircuitHandlers.some((handler) => handler(input))) return;
+  if (event.defaultPrevented) return;
+  if (isMapViewportTarget(event.target)) return;
+
+  handleArrowProbabilityShortcut(input);
 };
 
 /** Central keydown router: runs command shortcuts first, then standard shortcuts, skipping typing targets. */
@@ -446,7 +451,7 @@ export const processShortcutKeyDown = (
   if (handleCommandShortcuts(input)) return;
   if (hasAnyModifierKey(e)) return;
 
-  handleStandardShortcuts({ key, context });
+  handleStandardShortcuts(input);
 };
 
 /** Syncs the Redux active outlook type and emergency mode from build-target exposure. */
