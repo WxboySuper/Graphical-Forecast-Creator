@@ -350,6 +350,10 @@ const readStoredPayloadBytes = (rawRecord: Record<string, unknown>): number => {
   return typeof rawBytes === 'number' && Number.isInteger(rawBytes) && rawBytes >= 0 ? rawBytes : 0;
 };
 
+/** Accepts hashes produced by computePayloadHash while rejecting legacy garbage. */
+const isValidPayloadHash = (value: unknown): value is string =>
+  typeof value === 'string' && Boolean(value.trim());
+
 /** Strips the saved payload from a cloud cycle so library APIs can expose metadata-only objects. */
 const toCloudCycleMetadata = ({ payload: _payload, workflowMetadata: _wm, ...cycleMetadata }: CloudCycle): CloudCycleMetadata => cycleMetadata;
 
@@ -645,12 +649,17 @@ export const renameCloudCycle = async (
     }
 
     const { payloadHash, workflowMetadata, ...baseMetadata } = existing;
+    const needsPayloadMetadata = existing.payloadBytes <= 0 || !isValidPayloadHash(payloadHash);
+    const payload = needsPayloadMetadata ? await readCloudCyclePayload({ cycleId: params.cycleId }) : null;
+    const payloadStorage = payload ? createCloudCyclePayloadStorage(payload) : null;
+    const nextPayloadHash = isValidPayloadHash(payloadHash) ? payloadHash : payload ? computePayloadHash(payload) : undefined;
     const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
     const nextDocument: CloudCycleDocument = {
       ...baseMetadata,
       label: params.newLabel,
       updatedAt: new Date().toISOString(),
-      ...(payloadHash ? { payloadHash } : {}),
+      payloadBytes: payloadStorage?.payloadBytes ?? existing.payloadBytes,
+      ...(nextPayloadHash ? { payloadHash: nextPayloadHash } : {}),
       ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
     };
 

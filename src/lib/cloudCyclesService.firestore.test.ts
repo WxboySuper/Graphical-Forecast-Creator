@@ -67,7 +67,7 @@ const expectedPayloadHash = (payload: GFCForecastSaveData): string => {
     hash = ((hash << 5) - hash) + json.charCodeAt(index);
     hash |= 0;
   }
-  return hash.toString(16);
+  return Math.abs(hash).toString(36).substring(0, 12);
 };
 
 const createNearLimitPayload = (): GFCForecastSaveData => {
