@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Accessible button, toast, and link contrast:** Updated shared light- and dark-mode color tokens for buttons, toast notifications, footer links, header mode toggles, and muted labels so text maintains WCAG AA readability across both themes.
 - **Auto-TSTM status after publish:** The Better Stack status sync now runs soon after each successful Auto-TSTM publish instead of waiting for the next half-hour backup sync, so a fresh publish clears late guidance on the status page sooner. Cron and publish-triggered runs share a D1 lease so they cannot open duplicate reports. Late-data internal alerts now use Better Stack's documented incident fields, and sync errors carry a bounded, sanitized response body to make failures diagnosable.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 - **Missing app assets:** Requests for missing files under `/assets/` now return a 404 on beta as well as production instead of the app shell. A non-successful HTML error from the asset service is no longer replaced with a misleading 404, and the 404 keeps the site's security headers.
