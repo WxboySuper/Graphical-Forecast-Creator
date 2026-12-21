@@ -28,10 +28,15 @@ export type {
 const HISTORY_LIMIT = 100;
 
 /** Undo history stays in Redux and never enters a Winter save envelope. */
+export interface WinterEditableSnapshot {
+  layers: WinterLayer[];
+  areas: WinterArea[];
+}
+
 export interface WinterState {
   forecast: WinterForecast;
-  past: WinterForecast[];
-  future: WinterForecast[];
+  past: WinterEditableSnapshot[];
+  future: WinterEditableSnapshot[];
 }
 
 type IdEntry = { id: string };
@@ -48,8 +53,16 @@ const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
   if (index >= 0) entries[index] = entry;
 };
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
+const snapshotEditable = (forecast: WinterForecast): WinterEditableSnapshot => ({
+  layers: current(forecast.layers),
+  areas: current(forecast.areas),
+});
+const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
+  state.forecast.layers = snapshot.layers;
+  state.forecast.areas = snapshot.areas;
+};
 const recordEdit = (state: WinterState): void => {
-  state.past.push(current(state.forecast));
+  state.past.push(snapshotEditable(state.forecast));
   if (state.past.length > HISTORY_LIMIT) state.past.shift();
   state.future = [];
 };
@@ -64,7 +77,8 @@ const moveLayer = (layers: WinterLayer[], layerId: string, toIndex: number): Win
   return next;
 };
 const reorderLayers = (state: WinterState, layers: WinterLayer[]): void => {
-  if (layers.every((layer, index) => layer === state.forecast.layers[index])) return;
+  if (layers.length === state.forecast.layers.length
+    && layers.every((layer, index) => layer === state.forecast.layers[index])) return;
   recordEdit(state);
   state.forecast.layers = layers;
 };
@@ -164,14 +178,14 @@ const winterSlice = createSlice({
     undoWinterEdit(state) {
       const previous = state.past.pop();
       if (!previous) return;
-      state.future.unshift(state.forecast);
-      state.forecast = previous;
+      state.future.unshift(snapshotEditable(state.forecast));
+      restoreEditable(state, previous);
     },
     redoWinterEdit(state) {
       const next = state.future.shift();
       if (!next) return;
-      state.past.push(state.forecast);
-      state.forecast = next;
+      state.past.push(snapshotEditable(state.forecast));
+      restoreEditable(state, next);
     },
     replaceWinterForecast(_state, action: PayloadAction<WinterForecast>) { return { forecast: action.payload, past: [], future: [] }; },
     resetWinterForecast() { return initialState(); },
