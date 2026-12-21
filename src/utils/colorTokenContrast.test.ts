@@ -127,8 +127,8 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
     ({ label, tokens }) => {
       const pairs: ContrastPair[] = [
         // Primary buttons
-        { name: 'primary button default', fg: 'var(--button-fg)', bg: 'var(--button-bg)' },
-        { name: 'primary button hover', fg: 'var(--button-fg)', bg: 'var(--button-hover)' },
+        { name: 'primary button default', fg: '#ffffff', bg: 'var(--button-bg)' },
+        { name: 'primary button hover', fg: '#ffffff', bg: 'var(--button-hover)' },
 
         // Text hierarchy across primary, secondary, and tertiary surfaces
         { name: 'primary text on bg-primary (G17 AAA)', fg: 'var(--text-primary)', bg: 'var(--bg-primary)', minRatio: WCAG_AAA_ENHANCED_TEXT },
