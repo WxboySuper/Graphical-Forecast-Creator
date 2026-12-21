@@ -1,0 +1,21 @@
+src/lib/cloudCyclesService.ts
+  s_2abf15384efb9e::t_78fa3207947d03 133
+cloudflare/beta-clerk-d1-worker.mjs
+  s_2abf15384efb9e::t_78fa3207947d03 322-326,365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8cfbb50bffe6922faf457ed22a4823a5d624280",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
