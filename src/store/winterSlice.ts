@@ -1,5 +1,5 @@
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { original } from 'immer';
+import { current, original } from 'immer';
 import {
   createInitialWinterForecast,
   type WinterAmountUnit,
@@ -54,8 +54,8 @@ const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
 };
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
 const snapshotEditable = (forecast: WinterForecast): WinterEditableSnapshot => ({
-  layers: original(forecast.layers) ?? forecast.layers,
-  areas: original(forecast.areas) ?? forecast.areas,
+  layers: current(forecast.layers),
+  areas: current(forecast.areas),
 });
 const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
   state.forecast.layers = snapshot.layers;
