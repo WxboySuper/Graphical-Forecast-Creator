@@ -167,6 +167,15 @@ describe('cloneOutlookData', () => {
   });
 });
 
+/** Edits the draft's first tornado feature before a snapshot is taken. */
+const setDraftProbability = (data: OutlookData, probability: string): void => {
+  data.tornado!.get('2%')![0].properties!.probability = probability;
+};
+
+/** Takes a history snapshot and returns its first tornado feature. */
+const snapshotTornado = (data: OutlookData): Feature =>
+  cloneHistoryOutlookData(data).tornado!.get('2%')![0];
+
 describe('cloneHistoryOutlookData', () => {
   test('reuses a deep-frozen clone across sequential calls for an unmodified frozen Immer draft', () => {
     const baseFeature = createFeature('history-draft-cache', 4);
@@ -177,10 +186,10 @@ describe('cloneHistoryOutlookData', () => {
     const clones: Feature[] = [];
 
     produce(holder, (draft) => {
-      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+      clones.push(snapshotTornado(draft.data));
     });
     produce(holder, (draft) => {
-      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+      clones.push(snapshotTornado(draft.data));
     });
 
     expect(clones).toHaveLength(2);
@@ -198,12 +207,12 @@ describe('cloneHistoryOutlookData', () => {
     const clones: Feature[] = [];
 
     unfrozenImmer.produce(holder, (draft) => {
-      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+      clones.push(snapshotTornado(draft.data));
     });
     expect(Object.isFrozen(baseFeature)).toBe(false);
     baseFeature.properties = { ...baseFeature.properties, probability: '10%' };
     unfrozenImmer.produce(holder, (draft) => {
-      clones.push(cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0] as Feature);
+      clones.push(snapshotTornado(draft.data));
     });
 
     expect(clones).toHaveLength(2);
@@ -223,17 +232,14 @@ describe('cloneHistoryOutlookData', () => {
     let postMutationUnmodifiedSnapshot: Feature | undefined;
 
     produce(holder, (draft) => {
-      unmodifiedSnapshot = cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0];
+      unmodifiedSnapshot = snapshotTornado(draft.data);
     });
     produce(holder, (draft) => {
-      const draftFeature = draft.data.tornado?.get('2%')?.[0];
-      if (draftFeature?.properties) {
-        draftFeature.properties.probability = '10%';
-      }
-      mutatedSnapshot = cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0];
+      setDraftProbability(draft.data, '10%');
+      mutatedSnapshot = snapshotTornado(draft.data);
     });
     produce(holder, (draft) => {
-      postMutationUnmodifiedSnapshot = cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0];
+      postMutationUnmodifiedSnapshot = snapshotTornado(draft.data);
     });
 
     expect(unmodifiedSnapshot?.properties).toMatchObject({ probability: '2%' });
@@ -252,14 +258,11 @@ describe('cloneHistoryOutlookData', () => {
     let unmodifiedSecondSnapshot: Feature | undefined;
 
     produce(holder, (draft) => {
-      const draftFeature = draft.data.tornado?.get('2%')?.[0];
-      if (draftFeature?.properties) {
-        draftFeature.properties.probability = '15%';
-      }
-      mutatedFirstSnapshot = cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0];
+      setDraftProbability(draft.data, '15%');
+      mutatedFirstSnapshot = snapshotTornado(draft.data);
     });
     produce(holder, (draft) => {
-      unmodifiedSecondSnapshot = cloneHistoryOutlookData(draft.data).tornado?.get('2%')?.[0];
+      unmodifiedSecondSnapshot = snapshotTornado(draft.data);
     });
 
     expect(mutatedFirstSnapshot?.properties).toMatchObject({ probability: '15%' });
