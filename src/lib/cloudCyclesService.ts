@@ -130,6 +130,7 @@ const buildCloudCycleRequest = ({ cycleId, params, metadata, workflowMetadata }:
   label: params.label,
   cycleDate: params.cycleDate,
   payloadJson: JSON.stringify(params.payload),
+  ...(params.existingId ? { updateOnly: true } : {}),
   metadata: { ...metadata, ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}), ...(workflowMetadata ? { workflowMetadata } : {}) },
 });
 
@@ -335,16 +336,37 @@ const getCompatibleWorkflowMetadata = (workflowMetadata: unknown, cycleDate: str
   return isValidWorkflowMetadata(bounded) ? bounded : undefined;
 };
 
-/** Serializes a runtime cloud cycle back into the metadata-only Firestore storage format. */
-const serializeCloudCycleDocument = (cycle: CloudCycle): CloudCycleDocument => {
-  const { payload, workflowMetadata, ...metadata } = cycle;
-  const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, metadata.cycleDate);
+/** Extracts compatible workflow metadata from a raw Firestore cycle document. */
+const readStoredWorkflowMetadata = (rawRecord: Record<string, unknown>, cycleDate: string): CycleMetadata | undefined => {
+  const metadataSource = isPlainObject(rawRecord.metadata) ? rawRecord.metadata : rawRecord;
+  const rawWorkflowMetadata = rawRecord.workflowMetadata ?? metadataSource.workflowMetadata;
+  return getCompatibleWorkflowMetadata(rawWorkflowMetadata, cycleDate);
+};
 
-  return {
-    ...metadata,
-    payloadBytes: createCloudCyclePayloadStorage(payload).payloadBytes,
-    ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
-  };
+/** Extracts a stored non-negative integer payload byte count from a raw Firestore cycle document. */
+const readStoredPayloadBytes = (rawRecord: Record<string, unknown>): number => {
+  const metadataSource = isPlainObject(rawRecord.metadata) ? rawRecord.metadata : rawRecord;
+  const rawBytes = rawRecord.payloadBytes ?? metadataSource.payloadBytes;
+  return typeof rawBytes === 'number' && Number.isInteger(rawBytes) && rawBytes >= 0 ? rawBytes : 0;
+};
+
+/** Accepts hashes produced by computePayloadHash while rejecting legacy garbage. */
+const isValidPayloadHash = (value: unknown): value is string =>
+  typeof value === 'string' && Boolean(value.trim());
+
+const resolveRenamePayloadMetadata = async (cycleId: string, existing: CloudCycleDocument) => {
+  if (existing.payloadBytes > 0 && isValidPayloadHash(existing.payloadHash)) {
+    return { payloadBytes: existing.payloadBytes, payloadHash: existing.payloadHash };
+  }
+  const payload = await readCloudCyclePayload({ cycleId });
+  if (!payload) {
+    return {
+      payloadBytes: existing.payloadBytes,
+      ...(isValidPayloadHash(existing.payloadHash) ? { payloadHash: existing.payloadHash } : {}),
+    };
+  }
+  const payloadStorage = createCloudCyclePayloadStorage(payload);
+  return { payloadBytes: payloadStorage.payloadBytes, payloadHash: computePayloadHash(payload) };
 };
 
 /** Strips the saved payload from a cloud cycle so library APIs can expose metadata-only objects. */
@@ -453,25 +475,34 @@ const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): 
   return legacyMatch;
 };
 
-/** Returns an existing cloud cycle only when it belongs to the current signed-in user. */
-const getOwnedCloudCycle = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
+/** Returns existing cloud-cycle metadata only when the parent document belongs to the current signed-in user. */
+const getOwnedCloudCycleMetadata = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycleDocument | null> => {
   const existingSnapshot = await getCloudCycleDocSnapshot({ cycleId });
   if (!existingSnapshot.exists()) {
     return null;
   }
 
-  const payload = await readCloudCyclePayload({ cycleId });
-  const existingCycle = normalizeCloudCycleRecord({
-    cycleId,
-    rawRecord: existingSnapshot.data(),
-    fallbackUserId: userId,
-    payload: payload ?? undefined,
-  });
-  if (!existingCycle || existingCycle.userId !== userId) {
+  const rawRecord = existingSnapshot.data();
+  if (!isPlainObject(rawRecord)) {
     return null;
   }
 
-  return existingCycle;
+  const metadata = normalizeCloudCycleMetadataRecord({
+    cycleId,
+    rawRecord,
+    fallbackUserId: userId,
+  });
+  if (!metadata || metadata.userId !== userId) {
+    return null;
+  }
+
+  const workflowMetadata = readStoredWorkflowMetadata(rawRecord, metadata.cycleDate);
+
+  return {
+    ...metadata,
+    payloadBytes: readStoredPayloadBytes(rawRecord),
+    ...(workflowMetadata ? { workflowMetadata } : {}),
+  };
 };
 
 /**
@@ -483,13 +514,11 @@ const buildCloudCycleSaveContext = async (params: SaveCloudCycleParams) => {
   return buildFirestoreCloudCycleSaveContext(params, cycleId);
 };
 
-const buildBetaCloudCycleSaveContext = async (params: SaveCloudCycleParams, cycleId: string) => {
-  const existingMetadata = await readBetaCloudCycleMetadata(params);
-  if (existingMetadata && 'error' in existingMetadata) return existingMetadata;
+const buildBetaCloudCycleSaveContext = (params: SaveCloudCycleParams, cycleId: string) => {
   const now = new Date().toISOString();
   const metadata: CloudCycleMetadata = {
     id: cycleId, userId: params.userId, label: params.label, cycleDate: params.cycleDate,
-    createdAt: readTimestampString(existingMetadata?.createdAt, now), updatedAt: now, forecastDays: params.stats.forecastDays,
+    createdAt: now, updatedAt: now, forecastDays: params.stats.forecastDays,
     totalOutlooks: params.stats.totalOutlooks, totalFeatures: params.stats.totalFeatures,
     isReadOnly: params.isReadOnly ?? false, payloadHash: computePayloadHash(params.payload),
     workspaceId: params.workspaceId ?? DEFAULT_FORECAST_WORKSPACE,
@@ -499,14 +528,6 @@ const buildBetaCloudCycleSaveContext = async (params: SaveCloudCycleParams, cycl
 
 type ExistingBetaCycleMetadata = { createdAt: unknown };
 
-const readBetaCloudCycleMetadata = async (params: SaveCloudCycleParams): Promise<ExistingBetaCycleMetadata | { error: string } | null> => {
-  if (!params.existingId) return null;
-  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.existingId)}`);
-  const body = (await response.json().catch(() => ({}))) ?? {};
-  if (!response.ok) return { error: typeof body?.error === 'string' ? body.error : 'Unable to save cloud cycle' };
-  return readOwnedBetaCycleMetadata(body.cycle, params.userId);
-};
-
 const readOwnedBetaCycleMetadata = (cycle: unknown, userId: string): ExistingBetaCycleMetadata | { error: 'Cloud cycle not found' } => {
   if (!isPlainObject(cycle)) return { error: 'Cloud cycle not found' as const };
   const metadata = isPlainObject(cycle.metadata) ? cycle.metadata : cycle;
@@ -515,7 +536,7 @@ const readOwnedBetaCycleMetadata = (cycle: unknown, userId: string): ExistingBet
 };
 
 const buildFirestoreCloudCycleSaveContext = async (params: SaveCloudCycleParams, cycleId: string) => {
-  const existingCycle = params.existingId ? await getOwnedCloudCycle({ userId: params.userId, cycleId: params.existingId }) : null;
+  const existingCycle = params.existingId ? await getOwnedCloudCycleMetadata({ userId: params.userId, cycleId: params.existingId }) : null;
   if (params.existingId && !existingCycle) return { error: 'Cloud cycle not found' as const };
   const now = new Date().toISOString();
   const metadata: CloudCycleMetadata = {
@@ -596,7 +617,7 @@ export const deleteCloudCycle = async (
 ): Promise<CloudOperationResult> => {
   try {
     if (getSelectedAuthBackend() === 'clerk') return await deleteBetaCloudCycle(params);
-    const existingCycle = await getOwnedCloudCycle(params);
+    const existingCycle = await getOwnedCloudCycleMetadata(params);
     if (!existingCycle) {
       return { success: true };
     }
@@ -626,32 +647,8 @@ export const renameCloudCycle = async (
   params: RenameCloudCycleParams
 ): Promise<CloudOperationResult> => {
   try {
-    if (getSelectedAuthBackend() === 'clerk') {
-      const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, {
-        method: 'PATCH', body: JSON.stringify({ label: params.newLabel }),
-      });
-      if (response.ok) return { success: true };
-      const body = await response.json().catch(() => ({}));
-      return { success: false, error: body?.error || 'Cloud cycle not found' };
-    }
-    const existing = await getOwnedCloudCycle(params);
-    if (!existing) {
-      return {
-        success: false,
-        error: 'Cloud cycle not found',
-      };
-    }
-
-    const nextMetadata: CloudCycle = {
-      ...existing,
-      label: params.newLabel,
-      updatedAt: new Date().toISOString(),
-      payloadHash: computePayloadHash(existing.payload),
-    };
-
-    await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), serializeCloudCycleDocument(nextMetadata));
-
-    return { success: true };
+    if (getSelectedAuthBackend() === 'clerk') return await renameBetaCloudCycle(params);
+    return await renameFirestoreCloudCycle(params);
   } catch (error) {
     console.error('Error renaming cloud cycle:', error);
     return {
@@ -659,6 +656,39 @@ export const renameCloudCycle = async (
       error: `Failed to rename cloud cycle: ${error instanceof Error ? error.message : 'Unknown error'}`,
     };
   }
+};
+
+const renameBetaCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
+  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, {
+    method: 'PATCH', body: JSON.stringify({ label: params.newLabel }),
+  });
+  if (response.ok) return { success: true };
+  const body = await response.json().catch(() => ({}));
+  return { success: false, error: body?.error || 'Cloud cycle not found' };
+};
+
+const renameFirestoreCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
+  const existing = await getOwnedCloudCycleMetadata(params);
+  if (!existing) return { success: false, error: 'Cloud cycle not found' };
+  const nextDocument = await createRenamedCloudCycleDocument(params, existing);
+  await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), nextDocument);
+  return { success: true };
+};
+
+const createRenamedCloudCycleDocument = async (
+  params: RenameCloudCycleParams,
+  existing: CloudCycleDocument
+): Promise<CloudCycleDocument> => {
+  const { workflowMetadata, payloadHash, ...baseMetadata } = existing;
+  const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, { ...baseMetadata, payloadHash });
+  const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
+  return {
+    ...baseMetadata,
+    label: params.newLabel,
+    updatedAt: new Date().toISOString(),
+    ...payloadMetadata,
+    ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
+  };
 };
 
 /**
