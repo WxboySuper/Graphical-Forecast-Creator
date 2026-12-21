@@ -1,0 +1,127 @@
+CHANGELOG.md
+  s_2abf15384efb9e::t_8ab62c330378f6 14,20
+cloudflare/site-worker-api.mjs
+  s_2abf15384efb9e::t_858ff1275f3f6b 32,39-40,49
+cloudflare/site-worker-client-ip.mjs
+  s_2abf15384efb9e::t_747a5d0d42e5ad 21-36,38-40
+cloudflare/site-worker.test.mjs
+  s_2abf15384efb9e::t_0e6d483080e358 5,555-626
+docs/agents/reference.md
+  s_2abf15384efb9e::t_1b63253c09a258 64
+docs/architecture/winter-state-contract.md
+  s_2abf15384efb9e::t_5f2edbbf393899 13
+e2e/dialog-focus.spec.ts
+  s_2abf15384efb9e::t_66d2ec263d82b3 15-16
+package.json
+  s_d3578d4e0fa7a3::t_f5e8bf0868814a 3
+server/tstm-ingestion.js
+  s_d3578d4e0fa7a3::t_d77917559e2e36 9,13-14,22-29,42-86,88,94-98,101-102,105-106,109-110,114-115,120,122-142,146-148,150,315-325,327,329-330,332-340,342-348,350-351,353-358,360,362-369,403
+server/tstm-ingestion.test.js
+  s_d3578d4e0fa7a3::t_55df7c51c30eb2 217,219-220,224,226-228,231,233,236,238-252,255,257-262,264-345,374,428,438,444,452,560,562,572,584,592,598,609,611,616,618-619
+server/tstm.js
+  s_d3578d4e0fa7a3::t_3bf39d0304090a 82-106,112-114,183-190,192,194,196,198-205,208,217-228,232-233
+server/tstm.test.js
+  s_d3578d4e0fa7a3::t_ca009bb0a1780c 461-519
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_d3578d4e0fa7a3::t_d8189fed037ad0 19,87-88
+src/components/ForecastGrade/ForecastGradeResultsPane.test.tsx
+  s_d3578d4e0fa7a3::t_f7ca094c6c36ed 5,7-8,11-83,108-149
+src/components/ForecastGrade/ForecastGradeResultsPane.tsx
+  s_d3578d4e0fa7a3::t_662462fedde74a 13,82-128
+src/components/ForecastGrade/ForecastGradeSelect.test.tsx
+  s_2abf15384efb9e::t_c707ef394b8053 1-53
+src/components/ForecastGrade/ForecastGradeSelect.tsx
+  s_d3578d4e0fa7a3::t_17c786abcee03c 2-3,5,12,20,27-40
+src/components/ForecastGrade/GradeHeadline.tsx
+  s_d3578d4e0fa7a3::t_369e2838105083 7,14-15,37-43,46,50,97-101,109,117-135
+src/components/ForecastGrade/ReportTable.test.tsx
+  s_2abf15384efb9e::t_ad7fbac0afc090 1-103
+src/components/ForecastGrade/ReportTable.tsx
+  s_d3578d4e0fa7a3::t_839b9ff633b202 43-46,55,59-72
+src/components/ForecastGrade/ScoreBreakdown.test.tsx
+  s_2abf15384efb9e::t_e58092e9e698f7 1-124
+src/components/ForecastGrade/ScoreBreakdown.tsx
+  s_d3578d4e0fa7a3::t_a352df905b78e9 33,37-49,60,63-66,84,94-96,103,108,133
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_d3578d4e0fa7a3::t_ef2c887c53f0f9 251-266
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_d3578d4e0fa7a3::t_ca4a87342dbec7 14,36-40,467-472
+src/components/IntegratedToolbar/TabbedToolbarActions.tsx
+  s_d3578d4e0fa7a3::t_4bf44d006c2e50 173,177
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_d3578d4e0fa7a3::t_a19452f9dd6e54 136,146
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_d3578d4e0fa7a3::t_4d346698e7f701 1,104-131
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_d3578d4e0fa7a3::t_0e3bccfd873e9b 99-100
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_d3578d4e0fa7a3::t_8258cfac6d6fea 123-126,193,196
+src/components/Winter/core/Winter.css
+  s_d3578d4e0fa7a3::t_f72d109e9e675c 896-906
+src/components/Winter/core/WinterLegend.tsx
+  s_d3578d4e0fa7a3::t_a431fa898829d0 39
+src/components/Winter/core/useWinterForecast.test.ts
+  s_d3578d4e0fa7a3::t_84753f1a96edb0 13,628-707
+src/components/Winter/core/useWinterForecast.ts
+  s_d3578d4e0fa7a3::t_5aa6d2450c46e4 20,98-99,196
+src/components/Winter/core/winterAreaMapping.ts
+  s_d3578d4e0fa7a3::t_ca331d0ce42446 17,26,35
+src/components/Winter/core/winterEditableSync.ts
+  s_d3578d4e0fa7a3::t_85f76406d56931 25,54-57
+src/components/Winter/core/winterEditorOverrides.ts
+  s_d3578d4e0fa7a3::t_dc6ba821b018be 33-34,49
+src/components/Winter/core/winterExport.test.ts
+  s_d3578d4e0fa7a3::t_835a14a31d392c 44-52
+src/components/Winter/core/winterExport.ts
+  s_d3578d4e0fa7a3::t_7f3653cf20ba62 36,79
+src/components/Winter/core/winterLayerMapping.ts
+  s_d3578d4e0fa7a3::t_7425e1708cecec 17,21,25-29,31,35-44,56,71-80,85-86,99
+src/components/Winter/core/winterModel.test.ts
+  s_d3578d4e0fa7a3::t_4cc6075741d354 50-52,150-171
+src/components/Winter/core/winterModel.ts
+  s_d3578d4e0fa7a3::t_4e625d09c65795 7,140-141,144-163,166-172,413,427,499-527,596,602,609,626-627,629,635,668
+src/components/Winter/core/winterReduxModel.ts
+  s_d3578d4e0fa7a3::t_041ece89cc59cb 9,37,67,71,91
+src/components/Winter/core/winterTypes.ts
+  s_d3578d4e0fa7a3::t_ea26ef174ea2ad 7,28-29,40-41,53-54,71
+src/components/Winter/sidebar/WinterRail.tsx
+  s_d3578d4e0fa7a3::t_60fab7fd656959 34,55,111
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_d3578d4e0fa7a3::t_8a5d72d77b6e37 199-262
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_d3578d4e0fa7a3::t_a03960d265f851 256-262,268,274,387
+src/components/Winter/sidebar/panels/AreasPanel.test.tsx
+  s_d3578d4e0fa7a3::t_ba9e65f9b6d415 1,5-8,17-18,40-69
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_d3578d4e0fa7a3::t_30ce348c9f4faa 14,24,27-171,173-227,236,240-243,249,269-276
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_d3578d4e0fa7a3::t_f5d06b7e526f8e 4,60,87-88,95,152,200,255,273
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_d3578d4e0fa7a3::t_d0ebda93d6254b 3-4,14,26-80,82-83,85-379,383,386,388,394-418,422-442,447,452,463,469-485
+src/tailwind.generated.css
+  s_d3578d4e0fa7a3::t_eccf141414f26b 1661-1663,2091-2096,2100-2103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eaec1f2cfc87858a064c0180b590c7eb16daaa07",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d3578d4e0fa7a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654ece33ffeipXlWEXYLfK3AV",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
