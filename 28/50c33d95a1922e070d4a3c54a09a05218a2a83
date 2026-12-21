@@ -1,0 +1,21 @@
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_344f1acaea8023::t_1979d36eca5529 14,35-78,153-381,428,430,435,442,447,452,469-485
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_344f1acaea8023::t_9727f7ce4e49fb 14,27-60,68-171,173-227,240-243,249,269-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2850c33d95a1922e070d4a3c54a09a05218a2a83",
+  "prompts": {},
+  "sessions": {
+    "s_344f1acaea8023": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65974091ffelAdEgEbPBMOxjL",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
