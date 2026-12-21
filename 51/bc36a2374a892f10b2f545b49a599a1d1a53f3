@@ -1,0 +1,38 @@
+src/utils/winterValidation.ts
+  s_3d5adda80d7ae3::t_7145bff322e3e7 29-31
+  s_3d5adda80d7ae3::t_3d3af5d5054a23 67-71,74-78,243-247
+src/components/Winter/core/winterModel.ts
+  s_3d5adda80d7ae3::t_b8d1a2d5e46b2f 8
+  s_3d5adda80d7ae3::t_790885e027ca67 654-655
+  s_3d5adda80d7ae3::t_3da6b061aa2d75 568
+src/components/Winter/core/winterEditableSync.ts
+  s_3d5adda80d7ae3::t_ce85f8adac552c 71-75,78-87
+src/components/Winter/core/winterTimelineMapping.ts
+  s_3d5adda80d7ae3::t_a2db8991bc2e60 6,13,20,32,48-65,70,79-81,100-101,103-104,108,118,122-128
+src/components/Winter/core/winterFreeTextTime.ts
+  s_3d5adda80d7ae3::t_865dba5b6bd061 59-65,67-68,129,131-135,137,143,145,170-172
+  s_3d5adda80d7ae3::t_f9be522afdc206 66,139-141,144
+  s_3d5adda80d7ae3::t_df0a650f5d2a2d 80-81
+src/components/Winter/core/useWinterForecast.ts
+  s_3d5adda80d7ae3::t_7ba3ab24913ed9 212
+src/components/Winter/core/winterFreeTextTime.test.ts
+  s_3d5adda80d7ae3::t_769184b01ccd8d 20-27,29-31,33-34,36,39,41,43-44
+src/components/Winter/core/winterWindowMapping.ts
+  s_3d5adda80d7ae3::t_5a1f6993142d76 6,20,32,69-70,79-90,123-129,137-149,163-165,179,183-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51bc36a2374a892f10b2f545b49a599a1d1a53f3",
+  "prompts": {},
+  "sessions": {
+    "s_3d5adda80d7ae3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6568052cffeT94MF0IdA4MIUX",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
