@@ -117,7 +117,7 @@ const pageAssetTags = (meta, globals) => {
   return {
     pageScript: script ? `<script src="${script}" defer></script>` : '',
     bodyAttributes: isHome
-      ? ` data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
+      ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
       : '',
   };
 };
