@@ -1,0 +1,19 @@
+src/components/Winter/core/winterFreeTextTime.test.ts
+  s_3d5adda80d7ae3::t_d3ee7a5933595b 48-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e486512bbf05688a8ed5ef70fe56383e281cc2b0",
+  "prompts": {},
+  "sessions": {
+    "s_3d5adda80d7ae3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6568052cffeT94MF0IdA4MIUX",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
