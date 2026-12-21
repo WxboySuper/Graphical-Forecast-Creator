@@ -4,11 +4,14 @@
  * through callbacks so the local forecast document stays the single source of truth.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import 'ol/ol.css';
 import OLMap from 'ol/Map';
 import View from 'ol/View';
 import { fromLonLat, transformExtent } from 'ol/proj';
 import type { Polygon } from 'geojson';
 import { getOpenFreeMapStyleSet } from '../../../lib/openFreeMap';
+import AccessibleMapViewport from '../../Map/AccessibleMapViewport';
+import { createAccessibleMapConfig } from '../../Map/accessibleMapConfig';
 import { loadOpenFreeMapLayerGroups } from '../../Map/openLayersMapStyles';
 import { AreaLayer } from './WinterAreaLayer';
 import { WINTER_DOMAIN } from './winterModel';
@@ -62,12 +65,14 @@ const hasPositiveSize = (map: OLMap): boolean => {
 
 // skipcq: JS-D1001
 const mountWinterMap = (target: HTMLDivElement, onReady: (map: OLMap | null) => void): (() => void) => {
-  const map = new OLMap({
-    target,
-    layers: [],
-    view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
-    controls: [],
-  });
+  const map = new OLMap(
+    createAccessibleMapConfig({
+      target,
+      layers: [],
+      view: new View({ center: WINTER_CENTER, zoom: DEFAULT_ZOOM, minZoom: 4, maxZoom: 9, extent: WINTER_EXTENT_3857 }),
+      zoomOnlyControls: true,
+    }),
+  );
   onReady(map);
   let cancelled = false;
   let fitted = false;
@@ -124,7 +129,7 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
 
   return (
     <>
-      <div ref={targetRef} className="winter-map" data-testid="winter-map" role="application" aria-label="Winter forecast map" />
+      <AccessibleMapViewport ref={targetRef} className="winter-map" data-testid="winter-map" label="Winter forecast map" />
       {readyMap ? (
         <AreaLayer
           map={readyMap}
