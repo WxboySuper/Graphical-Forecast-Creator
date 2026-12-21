@@ -458,4 +458,63 @@ describe('GET /api/tstm/status', () => {
       routePath: '/api/tstm/status',
     }, 404);
   });
+
+  it('serves concurrent status and latest requests for a 4 MiB payload using cached reads', async (t) => {
+    const coords = Array.from({ length: 50 }, (_, i) => [-100 + i * 0.01, 30 + (i % 5) * 0.01]);
+    coords.push(coords[0]);
+    const largeCache = {
+      ...SAMPLE_CACHED_ROUTE,
+      features: Array.from({ length: 4700 }, (_, i) => ({
+        type: 'Feature',
+        id: `t-${i}`,
+        geometry: { type: 'Polygon', coordinates: [coords] },
+        properties: { idx: i },
+      })),
+    };
+    writeDay1FullCache(tmpDir, largeCache);
+
+    const server = await startTstmRoutesServer(
+      {
+        TSTM_GENERATION_ENABLED: 'true',
+        TSTM_CACHE_DIR: tmpDir,
+        TSTM_INGESTION_ENABLED: 'true',
+      },
+      {
+        ...allTargetsEnabledRouteOptions(),
+        readRateLimit: (_req, _res, next) => next(),
+      },
+    );
+    try {
+      const readFileSpy = t.mock.method(fs.promises, 'readFile');
+
+      // Warm memory cache with one status request.
+      const warmup = await fetch(getTstmRouteUrl(server, '/api/tstm/status'));
+      assert.equal(warmup.status, 200);
+      assert.equal(readFileSpy.mock.callCount(), 1);
+
+      const [statusResponses, latestResponses] = await Promise.all([
+        Promise.all(
+          Array.from({ length: 5 }, () => fetch(getTstmRouteUrl(server, '/api/tstm/status')))
+        ),
+        Promise.all(
+          Array.from({ length: 3 }, () => fetch(getTstmRouteUrl(server, '/api/tstm/latest', '?day=1&period=full')))
+        ),
+      ]);
+
+      for (const res of statusResponses) {
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.equal(body.cache.day1.full.available, true);
+      }
+      for (const res of latestResponses) {
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.equal(body.features.length, 4700);
+      }
+      // No additional disk reads after warmup because mtimeMs matched.
+      assert.equal(readFileSpy.mock.callCount(), 1);
+    } finally {
+      server.close();
+    }
+  });
 });
