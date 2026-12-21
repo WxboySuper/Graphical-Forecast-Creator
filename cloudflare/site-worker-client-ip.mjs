@@ -18,9 +18,26 @@ export const applyTrustedClientIp = (headers, clientIp, secret) => {
   headers.set(WORKER_SECRET_HEADER, secret);
 };
 
+const isNonBlankString = (value) => typeof value === 'string' && value.trim().length > 0;
+
+/** Compares two non-blank secret strings in constant time using SHA-256 digests. */
+const timingSafeStringEqual = async (left, right) => {
+  if (!isNonBlankString(left) || !isNonBlankString(right)) return false;
+  const [leftDigest, rightDigest] = await Promise.all([
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(left)),
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(right)),
+  ]);
+  const leftBytes = new Uint8Array(leftDigest);
+  const rightBytes = new Uint8Array(rightDigest);
+  let difference = 0;
+  for (let index = 0; index < leftBytes.length; index += 1) difference |= leftBytes[index] ^ rightBytes[index];
+  return difference === 0;
+};
+
 /** Accepts a Worker-forwarded address only when its shared secret matches this Worker. */
-export const getTrustedClientIp = (headers, secret) => {
-  if (!secret || headers.get(WORKER_SECRET_HEADER) !== secret) return null;
+export const getTrustedClientIp = async (headers, secret) => {
+  if (!isNonBlankString(secret)) return null;
+  if (!(await timingSafeStringEqual(headers.get(WORKER_SECRET_HEADER), secret))) return null;
   const trustedHeaders = new Headers();
   applyTrustedClientIp(trustedHeaders, headers.get(WORKER_CLIENT_IP_HEADER), secret);
   return trustedHeaders.get(WORKER_CLIENT_IP_HEADER);

@@ -10,6 +10,7 @@ import type { WinterArea } from './winterTypes';
 import winterReducer, {
   selectWinterAreas,
   selectWinterCanUndo,
+  selectWinterForecast,
   selectWinterLayers,
 } from '../../../store/winterSlice';
 import { createInitialWinterForecast, type WinterArea as StoredArea, type WinterForecast, type WinterLayer as StoredLayer } from '../../../types/winter';
@@ -623,5 +624,85 @@ describe('useWinterForecast', () => {
       result.current.undo();
     });
     expect(result.current.doc.areas[0]?.categoryId).toBe('c4');
+  });
+
+  it('updates the amount unit through the slice and keeps it across undo', () => {
+    const { result, store } = renderSampleHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, amountUnit: 'centimeters' }));
+    });
+    expect(result.current.doc.amountUnit).toBe('centimeters');
+    expect(selectWinterForecast(store.getState()).amountUnit).toBe('centimeters');
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('unit-area')]);
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterForecast(store.getState()).amountUnit).toBe('centimeters');
+  });
+
+  it('maps probabilistic layer thresholds and area probability values to the slice', () => {
+    const { result, store } = renderSampleHook();
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item) => (item.id === 'p8' ? { ...item, threshold: 65 } : item)));
+    });
+    expect(selectWinterAreas(store.getState()).find((item) => item.id === 'p8')?.threshold).toBe(65);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => (layer.id === 'l3' ? { ...layer, thresholds: [10, 50, 90] } : layer)),
+      }));
+    });
+    expect(selectWinterLayers(store.getState()).find((layer) => layer.id === 'l3')?.thresholds).toEqual([10, 50, 90]);
+  });
+
+  it('restores a deleted probabilistic layer threshold label through undo', () => {
+    const { result } = renderSampleHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.map((layer) => (layer.id === 'l3' ? { ...layer, thresholds: [10, 50, 90] } : layer)),
+      }));
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l3'),
+      }));
+    });
+    act(() => {
+      result.current.undo();
+    });
+    const restored = result.current.doc.layers.find((layer) => layer.id === 'l3');
+    expect(restored?.threshold).toBe('6 in');
+    expect(restored?.thresholds).toEqual([10, 50, 90]);
+  });
+
+  it('keeps probability values out of a probabilistic layer amount threshold label', () => {
+    saveWinterAutosave(storedForecast({
+      layers: [storedLayer({ displayMode: 'probabilistic', thresholds: [10, 50, 90] })],
+    }));
+    const { result } = renderWinterHook();
+    expect(result.current.doc.layers[0]?.threshold).toBe('');
+  });
+
+  it('keeps areas on a deleted layer through reload', () => {
+    const { result, unmount } = renderSampleHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l2'),
+      }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    const savedAreaIds = result.current.doc.areas.filter((area) => area.layerId === 'l2').map((area) => area.id);
+    expect(savedAreaIds.length).toBeGreaterThan(0);
+    unmount();
+    const reloaded = renderWinterHook();
+    expect(reloaded.result.current.doc.areas.filter((area) => area.layerId === 'l2').map((area) => area.id)).toEqual(savedAreaIds);
+    expect(selectWinterAreas(reloaded.store.getState()).some((area) => area.layerId === 'l2')).toBe(true);
   });
 });

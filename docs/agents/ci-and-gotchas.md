@@ -9,7 +9,7 @@
 | `typecheck` | app, tooling, test-type regression baseline, e2e | `pnpm run typecheck`, `typecheck:tooling`, `typecheck:test`, `typecheck:e2e` |
 | `lint` | ESLint | `pnpm run lint` |
 | `feature-exposure-policy` | flag registry validation, dev flags past `removeBy` | `pnpm flags check` |
-| `firestore-rules` | hostile-client rules tests (needs Java emulator) | `pnpm run test:firestore-rules` |
+| `firestore-rules` | hostile-client rules tests (needs Java 25+ for the Firebase emulator) | `pnpm run test:firestore-rules` |
 | `license-policy` | third-party license check | `node scripts/check-third-party-licenses.mjs` |
 | `dependency-maintenance` | `pnpm audit` root + server | `pnpm audit` |
 | `build-and-test` | geo asset integrity, Tailwind snapshot freshness, build, bundle budget, Jest coverage, US-timezone toolbar test, server tests | see below |

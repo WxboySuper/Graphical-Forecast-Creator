@@ -4,6 +4,7 @@
  * the inline discussion. All shapes are local JSON-friendly values.
  */
 import type { Polygon } from 'geojson';
+import type { WinterAmountUnit } from '../../../types/winter';
 
 export type WinterWindowType = 'period' | 'event';
 
@@ -24,8 +25,8 @@ export interface WinterCategory {
   id: string;
   label: string;
   color: string;
-  /** Lower bound; the unit depends on the layer mode (inches or percent). */
-  min: number;
+  /** Lower bound; null means open-ended below. */
+  min: number | null;
   /** Upper bound; null means open-ended ("12+ in"). */
   max: number | null;
 }
@@ -36,6 +37,8 @@ export interface WinterLayer {
   kind: WinterLayerKind;
   mode: WinterLayerMode;
   threshold: string;
+  /** Probability values in percent for probabilistic layers, when entered separately. */
+  thresholds?: number[];
   visible: boolean;
   activeCategoryId: string | null;
   categories: WinterCategory[];
@@ -47,6 +50,8 @@ export interface WinterArea {
   windowId: string | null;
   layerId: string;
   categoryId: string | null;
+  /** Probability percent on probabilistic layers; null when unused. */
+  threshold?: number | null;
   /** Stored in EPSG:4326 longitude/latitude, like other GFC products. */
   geometry: Polygon;
 }
@@ -63,6 +68,7 @@ export interface WinterTimelineEntry {
 export interface WinterForecastDoc {
   version: 1;
   title: string;
+  amountUnit: WinterAmountUnit;
   activeWindowId: string | null;
   activeLayerId: string | null;
   windows: WinterWindow[];
