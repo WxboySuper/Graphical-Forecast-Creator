@@ -45,4 +45,27 @@ describe('Winter free-text schedule mapping', () => {
     });
     expect(timeline[0]?.at).toBe(entry.at);
   });
+
+  it('pins an event end to the edited start instead of keeping the old end', () => {
+    const previousWindow = {
+      id: 'w-event', name: 'Event', kind: 'event' as const,
+      startsAt: '2026-12-17T19:00:00Z', endsAt: '2026-12-17T19:00:00Z',
+    };
+    const previousLabel = { id: 'w-event', name: 'Event', type: 'event' as const, starts: 'Thu Dec 17, 7:00 PM', ends: '' };
+    const editedLabel = { ...previousLabel, starts: 'Thu Dec 17, 4:00 PM' };
+    const mapped = legacyWindowsToStored({
+      windows: [editedLabel],
+      previous: [previousWindow],
+      previousWindows: [previousLabel],
+    });
+    expect(mapped[0]).toMatchObject({
+      startsAt: '2026-12-17T16:00:00.000Z',
+      endsAt: '2026-12-17T16:00:00.000Z',
+    });
+    const mappedWithoutLabels = legacyWindowsToStored({ windows: [editedLabel], previous: [previousWindow] });
+    expect(mappedWithoutLabels[0]).toMatchObject({
+      startsAt: '2026-12-17T16:00:00.000Z',
+      endsAt: '2026-12-17T16:00:00.000Z',
+    });
+  });
 });
