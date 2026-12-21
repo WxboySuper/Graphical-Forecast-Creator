@@ -26,7 +26,7 @@ describe('PrivacyPolicyModal Utils', () => {
   });
 
   test('hasAcceptedPrivacyPolicy returns true when accepted current version', () => {
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
+    localStorage.setItem('gfc-privacy-policy-accepted', '5');
     expect(hasAcceptedPrivacyPolicy()).toBe(true);
   });
 
@@ -51,14 +51,14 @@ describe('PrivacyPolicyModal Utils', () => {
     expect(isPrivacyPolicyUpgrade()).toBe(true);
   });
 
-  test('requires users with the previous semver version to accept Version 4', () => {
+  test('requires users with the previous semver version to accept Version 5', () => {
     localStorage.setItem('gfc-privacy-policy-accepted', '1.8.0');
     expect(hasAcceptedPrivacyPolicy()).toBe(false);
     expect(isPrivacyPolicyUpgrade()).toBe(true);
   });
 
   test('isPrivacyPolicyUpgrade returns false when current version was accepted', () => {
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
+    localStorage.setItem('gfc-privacy-policy-accepted', '5');
     expect(isPrivacyPolicyUpgrade()).toBe(false);
   });
 });
@@ -86,10 +86,10 @@ describe('PrivacyPolicyModal component', () => {
   test('shows last updated date and whats new when upgrading from an older policy', () => {
     localStorage.setItem('gfc-privacy-policy-accepted', '1.0.0');
     render(<PrivacyPolicyModal onAccept={onAcceptMock} />);
-    expect(screen.getByText(/Last updated November 21, 2026/u)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated December 20, 2026/u)).toBeInTheDocument();
     const note = screen.getByRole('note');
     expect(note).toBeInTheDocument();
-    expect(within(note).getByText(/What's new in version 4/u)).toBeInTheDocument();
+    expect(within(note).getByText(/What's new in version 5/u)).toBeInTheDocument();
     expect(within(note).getByText(/hosted error monitoring \(Sentry\)/u)).toBeInTheDocument();
     expect(within(note).getByText(/Google Analytics \(GA4\)/u)).toBeInTheDocument();
   });
@@ -128,14 +128,14 @@ describe('PrivacyPolicyModal component', () => {
 
   test('hides whats new for first-time users in acceptance mode', () => {
     render(<PrivacyPolicyModal onAccept={onAcceptMock} />);
-    expect(screen.getByText(/Last updated November 21, 2026/u)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated December 20, 2026/u)).toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.queryByText(/What's new in version/u)).not.toBeInTheDocument();
   });
 
   test('hides whats new in view-only mode but shows version date', () => {
     render(<PrivacyPolicyModal onAccept={onAcceptMock} viewOnly onClose={onCloseMock} />);
-    expect(screen.getByText(/Version 4 — Last updated November 21, 2026/u)).toBeInTheDocument();
+    expect(screen.getByText(/Version 5 — Last updated December 20, 2026/u)).toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.queryByText(/What's new in version/i)).not.toBeInTheDocument();
   });
@@ -216,54 +216,54 @@ describe('PrivacyPolicyModal clerk-d1 build', () => {
     clerkD1Globals.__GFC_BETA_CLERK_D1__ = false;
   });
 
-  test('shows Privacy Policy Version 5 and Clerk sign-in wording', () => {
+  test('shows Privacy Policy Version 6 and Clerk sign-in wording', () => {
     render(<PrivacyPolicyModal onAccept={onAcceptMock} viewOnly onClose={jest.fn()} />);
-    expect(screen.getByText(/Version 5 — Last updated November 27, 2026/u)).toBeInTheDocument();
+    expect(screen.getByText(/Version 6 — Last updated December 20, 2026/u)).toBeInTheDocument();
     expect(screen.getByText(/authenticate you through Clerk/u)).toBeInTheDocument();
     expect(screen.queryByText(/authenticate you via Firebase Auth/u)).not.toBeInTheDocument();
   });
 
-  test('treats Version 4 acceptance as an upgrade on clerk-d1 builds', () => {
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
+  test('treats Version 5 acceptance as an upgrade on clerk-d1 builds', () => {
+    localStorage.setItem('gfc-privacy-policy-accepted', '5');
     expect(hasAcceptedPrivacyPolicy()).toBe(false);
     expect(isPrivacyPolicyUpgrade()).toBe(true);
   });
 
-  test('shows Version 5 whats new when upgrading from Version 4 on clerk-d1', () => {
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
+  test('shows Version 6 whats new when upgrading from Version 5 on clerk-d1', () => {
+    localStorage.setItem('gfc-privacy-policy-accepted', '5');
     render(<PrivacyPolicyModal onAccept={onAcceptMock} />);
     const note = screen.getByRole('note');
-    expect(within(note).getByText(/What's new in version 5/u)).toBeInTheDocument();
-    expect(within(note).getByText(/Clerk for sign-in instead of Firebase Authentication/u)).toBeInTheDocument();
+    expect(within(note).getByText(/What's new in version 6/u)).toBeInTheDocument();
+    expect(within(note).getByText(/publish combined totals from account progress metrics/u)).toBeInTheDocument();
   });
 
-  test('stores Version 5 when accepted on clerk-d1 builds', () => {
+  test('stores Version 6 when accepted on clerk-d1 builds', () => {
     render(<PrivacyPolicyModal onAccept={onAcceptMock} />);
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByText('Accept & Continue'));
-    expect(localStorage.getItem('gfc-privacy-policy-accepted')).toBe('5');
+    expect(localStorage.getItem('gfc-privacy-policy-accepted')).toBe('6');
   });
 });
 
-describe('PrivacyPolicyModal default build stays on Version 4', () => {
+describe('PrivacyPolicyModal default build stays on Version 5', () => {
   beforeEach(() => {
     clerkD1Globals.__GFC_BETA_CLERK_D1__ = false;
   });
 
   test('default test run keeps Firebase Auth policy text', () => {
     render(<PrivacyPolicyModal onAccept={jest.fn()} viewOnly onClose={jest.fn()} />);
-    expect(screen.getByText(/Version 4 — Last updated November 21, 2026/u)).toBeInTheDocument();
+    expect(screen.getByText(/Version 5 — Last updated December 20, 2026/u)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /2\. Account & Authentication Data/u }),
     ).toBeInTheDocument();
     expect(screen.getByText(/authenticate you via Firebase Auth/u)).toBeInTheDocument();
   });
 
-  test('does not show Version 5 whats new bullets when upgrading on non-clerk builds', () => {
+  test('does not show beta-only Version 6 whats new bullets when upgrading on non-clerk builds', () => {
     localStorage.setItem('gfc-privacy-policy-accepted', '3');
     render(<PrivacyPolicyModal onAccept={jest.fn()} />);
     const note = screen.getByRole('note');
-    expect(within(note).getByText(/What's new in version 4/u)).toBeInTheDocument();
+    expect(within(note).getByText(/What's new in version 5/u)).toBeInTheDocument();
     expect(within(note).queryByText(/Clerk for sign-in instead of Firebase Authentication/u)).not.toBeInTheDocument();
   });
 });

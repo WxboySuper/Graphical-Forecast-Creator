@@ -9,12 +9,12 @@ export function isClerkD1PrivacyPolicyBuild(): boolean {
 
 /** Returns the in-app privacy policy version string for the active build. */
 export function getPrivacyPolicyVersion(): string {
-  return isClerkD1PrivacyPolicyBuild() ? '5' : '4';
+  return isClerkD1PrivacyPolicyBuild() ? '6' : '5';
 }
 
 /** Returns the human-readable last-updated date for the active in-app policy. */
 export function getPrivacyPolicyLastUpdated(): string {
-  return isClerkD1PrivacyPolicyBuild() ? 'November 27, 2026' : 'November 21, 2026';
+  return 'December 20, 2026';
 }
 
 export const PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
@@ -65,12 +65,20 @@ export const PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
     'We added your privacy rights (access, correction, deletion), a statement that we do not sell or share personal information for advertising, and a 30-day response target.',
   ],
   '5': [
+    'We added a disclosure that GFC may publish combined totals from account progress metrics when the totals do not identify anyone.',
+  ],
+};
+
+const BETA_PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
+  ...PRIVACY_POLICY_CHANGELOG,
+  '5': [
     'This update applies to the GFC beta. The production site is unchanged and still uses the previous policy.',
     'On the beta, we now use Clerk for sign-in instead of Firebase Authentication, and we store hosted account data and cloud saves on Cloudflare instead of Firestore.',
     'You can sign in with Google or with email and password. Existing beta accounts are linked by verified email. Passwords from the old Firebase sign-in do not move to Clerk, so if you used email and password before, choose Create account with the same email.',
     'Clerk uses essential session cookies to keep you signed in, may send verification or password-reset email, may host your profile image, and may use bot and fraud checks (including Cloudflare Turnstile). See Clerk’s privacy policy at https://clerk.com/legal/privacy.',
     'Deleting your beta account removes your Clerk sign-in and your data in our beta database. A migration snapshot, and any leftover Firebase sign-in from the earlier setup, may remain until we later phase Firebase out of production; we plan to remove them as part of that cleanup.',
   ],
+  '6': ['We may publish combined totals from account progress metrics when the totals do not identify anyone.'],
 };
 
 /** Compares flat or dotted privacy policy version labels for ordering. */
@@ -91,8 +99,9 @@ export function comparePolicyVersions(left: string, right: string): number {
 /** Returns the ordered list of changelog entries newer than `lastAcceptedVersion`. */
 export function getWhatsNewItems(lastAcceptedVersion: string | null): string[] {
   const activeVersion = getPrivacyPolicyVersion();
+  const changelog = isClerkD1PrivacyPolicyBuild() ? BETA_PRIVACY_POLICY_CHANGELOG : PRIVACY_POLICY_CHANGELOG;
   const items: string[] = [];
-  for (const [version, entries] of Object.entries(PRIVACY_POLICY_CHANGELOG)) {
+  for (const [version, entries] of Object.entries(changelog)) {
     if (comparePolicyVersions(version, activeVersion) > 0) continue;
     if (lastAcceptedVersion == null || comparePolicyVersions(version, lastAcceptedVersion) > 0) {
       items.push(...entries);

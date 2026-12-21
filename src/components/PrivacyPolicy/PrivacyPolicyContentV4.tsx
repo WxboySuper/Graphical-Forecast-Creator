@@ -1,7 +1,7 @@
 import React from 'react';
 import ContactEmailLink from '../ContactEmailLink';
 
-/** Firebase-era in-app privacy policy body (Version 4). */
+/** Firebase-era in-app privacy policy body (Version 5). */
 export const PrivacyPolicyContentV4: React.FC = () => (
   <>
     <p>
@@ -50,6 +50,7 @@ export const PrivacyPolicyContentV4: React.FC = () => (
     <p>
       We collect usage information in three separate layers so you can see exactly what each one does.
     </p>
+    <p>GFC may publish combined totals from account progress metrics when the totals do not identify anyone.</p>
     <p>
       <em>Always on (no cookies and no identifier stored on your device).</em> GFC counts how many people use it each day. When
       GFC opens, it sends a request to our telemetry service, which runs on Cloudflare. The service combines your IP

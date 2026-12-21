@@ -4,11 +4,11 @@ import ContactEmailLink from '../ContactEmailLink';
 const CLERK_PRIVACY_URL = 'https://clerk.com/legal/privacy';
 const CLERK_SUBPROCESSORS_URL = 'https://clerk.com/legal/subprocessors';
 
-/** Clerk+D1 beta in-app privacy policy body (Version 5). */
+/** Clerk+D1 beta in-app privacy policy body (Version 6). */
 export const PrivacyPolicyContentV5: React.FC = () => (
   <>
     <p>
-      This Version 5 applies to the GFC beta (beta.gfcweather.com). The production site remains on Version 4 and
+      This Version 6 applies to the GFC beta (beta.gfcweather.com). The production site remains on Version 5 and
       still uses Firebase Authentication and Firestore.
     </p>
 
@@ -88,6 +88,7 @@ export const PrivacyPolicyContentV5: React.FC = () => (
 
     <h3>5. Usage Counts, Optional Feature Statistics &amp; Progress Metrics</h3>
     <p>We collect usage information in three separate layers so you can see exactly what each one does.</p>
+    <p>GFC may publish combined totals from account progress metrics when the totals do not identify anyone.</p>
     <p>
       <em>Always on (no cookies and no identifier stored on your device).</em> GFC counts how many people use it each day.
       When GFC opens, it sends a request to our telemetry service, which runs on Cloudflare. The service combines your

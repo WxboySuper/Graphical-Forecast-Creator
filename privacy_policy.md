@@ -1,5 +1,5 @@
 # Privacy Policy
-**Version 4 — Last Updated: November 21, 2026**
+**Version 5 — Last Updated: December 20, 2026**
 
 This file mirrors the in-app Privacy Policy (`src/components/PrivacyPolicy/PrivacyPolicyModal.tsx`), which is the version users accept. Keep the two in sync.
 
@@ -24,6 +24,7 @@ If you subscribe to GFC Premium and actively use Cloud Saves, your forecast cycl
 All payments are processed securely by Stripe. GFC does not collect, process, or store your credit card numbers or banking details. To operate subscriptions, we store limited billing metadata such as your subscription status, billing interval, renewal/cancellation state, and Stripe-linked customer or subscription identifiers needed to unlock and manage premium features.
 
 **5. Usage Counts, Optional Feature Statistics & Progress Metrics**
+GFC may publish combined totals from account progress metrics when the totals do not identify anyone.
 We collect usage information in three separate layers so you can see exactly what each one does.
 
 *Always on (no cookies and no identifier stored on your device).* GFC counts how many people use it each day. When GFC opens, it sends a request to our telemetry service, which runs on Cloudflare. The service combines your IP address and browser user-agent with a secret value tied to the current date, turns that into a one-way fingerprint, and uses it only to count each browser once per UTC day. If you are signed in, GFC also sends a once-a-day "active" signal that is verified with your sign-in token; the service counts your account the same way, using your account identifier and the same date-based secret. The service keeps only the per-day totals. The one-way fingerprints used to avoid double counting are kept only for the current UTC day and are deleted by a scheduled job at the start of the next day. We do not store your IP address, user-agent, or account identifier in these counts, and the counts are not linked to your forecasts, your account, or the optional statistics below. Your browser keeps only the date of the last daily signal it sent, so the signal is not sent twice in a day. Cloudflare may also keep routine technical logs, such as IP address and timestamps, for requests to this service under its own policies.
