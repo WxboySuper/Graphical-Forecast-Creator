@@ -3,7 +3,9 @@
  * component scoring, product/package aggregation, and formula-version behavior
  * for the Verification grading entry point.
  */
+import { gradeProduct } from './composite';
 import { gradeForecast, runForecastGrade, validateGradeInputs } from './gradeForecast';
+import * as neighborhood from './neighborhood';
 import { scoreToLetter, type ComponentKey, type ProductGrade } from './gradeContract';
 import { FORECAST_GRADE_FORMULA_VERSION } from './formulaVersion';
 import {
@@ -273,5 +275,34 @@ describe('gfc-ver-4 staged runForecastGrade', () => {
       }
     });
     expect(fractions[fractions.length - 1]).toBe(1);
+  });
+});
+
+describe('gfc-ver-4 performance invariants', () => {
+  test('gradeProduct computes observedFootprint at most once per hazard product', () => {
+    const outlooks: OutlookData = {
+      tornado: new Map(),
+      wind: new Map([
+        ['5%', [circleContour(CENTER[0], CENTER[1], 180)]],
+        ['15%', [circleContour(CENTER[0], CENTER[1], 90)]],
+      ]),
+      hail: new Map(),
+      categorical: new Map(),
+    };
+    const reports = scatterReports('wind', CENTER[0], CENTER[1], 8, 0.3);
+    const spy = jest.spyOn(neighborhood, 'observedFootprint');
+
+    try {
+      const graded = gradeProduct('wind', outlooks, reports);
+      expect(graded.applicable).toBe(true);
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      spy.mockClear();
+      const missingProduct = gradeProduct('hail', outlooks, reports);
+      expect(missingProduct.applicable).toBe(false);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
