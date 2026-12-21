@@ -35,7 +35,7 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
 }) => {
   const activeWindow = getActiveWindow(doc);
   const activeLayer = getActiveLayer(doc);
-  const windowAreas = activeWindow ? doc.areas.filter((area) => area.windowId === activeWindow.id) : [];
+  const windowAreas = doc.areas.filter((area) => area.windowId === null || area.windowId === activeWindow?.id);
   const selected = doc.areas.find((area) => area.id === selectedAreaId) ?? null;
   const selectedLayer = selected ? getLayerById(doc, selected.layerId) : null;
   const selectedWindow = selected ? getWindowById(doc, selected.windowId) : null;
@@ -69,20 +69,22 @@ export const AreasPanel: React.FC<AreasPanelProps> = ({
         {notice ? <p className="winter-notice" role="status">{notice}</p> : null}
 
 
-        {!activeWindow ? (
-          <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
-        ) : windowAreas.length === 0 ? (
-          <div className="winter-empty">
-            <p>No areas in this window yet. Draw one around the feature you want to call out, then pick its category.</p>
-            <button
-              type="button"
-              className="winter-state-action winter-state-action--compact"
-              disabled={!canDraw}
-              onClick={() => onSetTool('draw')}
-            >
-              <Pentagon aria-hidden="true" /> Draw an area
-            </button>
-          </div>
+        {windowAreas.length === 0 ? (
+          !activeWindow ? (
+            <p className="winter-empty">No active time window. Pick or create one in the Windows tab.</p>
+          ) : (
+            <div className="winter-empty">
+              <p>No areas in this window yet. Draw one around the feature you want to call out, then pick its category.</p>
+              <button
+                type="button"
+                className="winter-state-action winter-state-action--compact"
+                disabled={!canDraw}
+                onClick={() => onSetTool('draw')}
+              >
+                <Pentagon aria-hidden="true" /> Draw an area
+              </button>
+            </div>
+          )
         ) : (
           <ul className="winter-area-list">
             {windowAreas.map((area) => {

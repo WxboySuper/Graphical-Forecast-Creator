@@ -11,35 +11,40 @@ const isPolygonArea = (area: StoredArea): area is StoredArea & { geometry: Polyg
 export const storedAreasToLegacy = (areas: StoredArea[]): WinterArea[] =>
   areas.filter(isPolygonArea).map((area) => ({
     id: area.id,
-    windowId: area.windowId ?? '',
+    windowId: area.windowId,
     layerId: area.layerId,
     categoryId: area.categoryId,
     geometry: area.geometry,
   }));
 
-const legacyWindowId = (windowId: string): string | null => (windowId === '' ? null : windowId);
-
-const areaChanged = (previous: StoredArea | undefined, area: WinterArea, windowId: string | null): boolean => {
+const areaChanged = (previous: StoredArea | undefined, area: WinterArea): boolean => {
   if (!previous) return true;
   if (previous.layerId !== area.layerId) return true;
-  if (previous.windowId !== windowId) return true;
+  if (previous.windowId !== area.windowId) return true;
   if (previous.categoryId !== area.categoryId) return true;
   return !isEqual(previous.geometry, area.geometry);
 };
 
-const toStoredArea = (area: WinterArea, previous: StoredArea | undefined, now: string): StoredArea => {
-  const windowId = legacyWindowId(area.windowId);
-  return {
-    id: area.id,
-    layerId: area.layerId,
-    windowId,
-    categoryId: area.categoryId,
-    threshold: previous?.threshold ?? null,
-    geometry: area.geometry,
-    createdAt: previous?.createdAt ?? now,
-    updatedAt: areaChanged(previous, area, windowId) ? now : (previous?.updatedAt ?? now),
-  };
-};
+const toStoredArea = (area: WinterArea, previous: StoredArea | undefined, now: string): StoredArea => ({
+  id: area.id,
+  layerId: area.layerId,
+  windowId: area.windowId,
+  categoryId: area.categoryId,
+  threshold: previous?.threshold ?? null,
+  geometry: area.geometry,
+  createdAt: previous?.createdAt ?? now,
+  updatedAt: areaChanged(previous, area) ? now : (previous?.updatedAt ?? now),
+});
+
+const replacePreviousAreas = (previous: StoredArea[], mappedById: Map<string, StoredArea>): StoredArea[] =>
+  previous.flatMap((area) => {
+    if (!isPolygonArea(area)) return [area];
+    const replacement = mappedById.get(area.id);
+    return replacement ? [replacement] : [];
+  });
+
+const addedAreas = (mapped: StoredArea[], previousIds: Set<string>): StoredArea[] =>
+  mapped.filter((area) => !previousIds.has(area.id));
 
 /** Maps legacy editor areas to stored areas, preserving stored-only fields and MultiPolygons. */
 export const legacyAreasToStored = (
@@ -49,6 +54,7 @@ export const legacyAreasToStored = (
 ): StoredArea[] => {
   const previousById = new Map(previous.map((area) => [area.id, area]));
   const mapped = areas.map((area) => toStoredArea(area, previousById.get(area.id), now));
-  const preserved = previous.filter((area) => !isPolygonArea(area));
-  return [...mapped, ...preserved];
+  const mappedById = new Map(mapped.map((area) => [area.id, area]));
+  const ordered = replacePreviousAreas(previous, mappedById);
+  return [...ordered, ...addedAreas(mapped, new Set(previousById.keys()))];
 };

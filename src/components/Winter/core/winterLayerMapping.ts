@@ -9,13 +9,13 @@ const sameNumbers = (left: number[], right: number[]): boolean =>
 
 /** Pulls the numeric threshold values out of the editor's free-text label. */
 export const parseThresholds = (value: string): number[] =>
-  (value.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number).filter(Number.isFinite);
+  (value.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g) ?? []).map(Number).filter(Number.isFinite);
 
 /** Builds the editor's threshold label for values that came from a stored forecast. */
 export const formatThresholds = (thresholds: number[]): string => thresholds.join(', ');
 
 const keepOpenMin = (previous: StoredCategory | undefined, category: WinterCategory): boolean =>
-  previous?.minAmount === null && category.min === 0 && category.max === previous.maxAmount;
+  previous?.minAmount === null && category.min === 0;
 
 const toStoredCategory = (category: WinterCategory, previous: StoredCategory | undefined): StoredCategory => ({
   id: category.id,
@@ -70,7 +70,9 @@ const resolveActiveCategoryId = (layer: StoredLayer, activeCategories: ActiveCat
 };
 
 const resolveThresholdLabel = (layer: StoredLayer, thresholdOverrides: ThresholdOverrides): string => {
-  const override = thresholdOverrides[layer.id];
+  const override = Object.prototype.hasOwnProperty.call(thresholdOverrides, layer.id)
+    ? thresholdOverrides[layer.id]
+    : undefined;
   if (override !== undefined && sameNumbers(parseThresholds(override), layer.thresholds)) return override;
   return formatThresholds(layer.thresholds);
 };

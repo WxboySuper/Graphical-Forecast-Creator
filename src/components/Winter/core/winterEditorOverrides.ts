@@ -19,6 +19,10 @@ const pruneOverrides = <T,>(overrides: Record<string, T>, layers: WinterLayer[])
 const overrideChanged = <T,>(current: T | undefined, next: T): boolean =>
   current === undefined || current !== next;
 
+const setOverride = <T,>(overrides: Record<string, T>, key: string, value: T): void => {
+  Object.defineProperty(overrides, key, { value, enumerable: true, configurable: true, writable: true });
+};
+
 const syncActiveCategories = (
   current: ActiveCategoryOverrides,
   currentLayers: WinterLayer[],
@@ -28,7 +32,7 @@ const syncActiveCategories = (
   const next = { ...current };
   for (const layer of nextLayers) {
     if (overrideChanged(currentById.get(layer.id)?.activeCategoryId, layer.activeCategoryId)) {
-      next[layer.id] = layer.activeCategoryId;
+      setOverride(next, layer.id, layer.activeCategoryId);
     }
   }
   return pruneOverrides(next, nextLayers);
@@ -43,7 +47,7 @@ const syncThresholds = (
   const next = { ...current };
   for (const layer of nextLayers) {
     if (overrideChanged(currentById.get(layer.id)?.threshold, layer.threshold)) {
-      next[layer.id] = layer.threshold;
+      setOverride(next, layer.id, layer.threshold);
     }
   }
   return pruneOverrides(next, nextLayers);

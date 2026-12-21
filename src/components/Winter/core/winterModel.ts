@@ -92,10 +92,10 @@ export const canvasPointsForArea = (area: WinterArea, bounds: CanvasBounds = WIN
 // @codescene(disable:"Bumpy Road Ahead")
 export const getCanvasBounds = (doc: WinterForecastDoc, windowId: string | null): CanvasBounds => {
   const bounds: CanvasBounds = { ...WINTER_DOMAIN };
-  if (!windowId) return bounds;
   const visibleLayerIds = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id));
   for (const area of doc.areas) {
-    if (area.windowId !== windowId || !visibleLayerIds.has(area.layerId)) continue;
+    if (area.windowId !== null && area.windowId !== windowId) continue;
+    if (!visibleLayerIds.has(area.layerId)) continue;
     for (const ring of area.geometry.coordinates ?? []) {
       for (const position of ring) {
         bounds.west = Math.min(bounds.west, position[0]);
@@ -227,14 +227,14 @@ export interface CanvasShape {
 /** Visible areas for a window, bottom layer first so top layers draw over lower ones. */
 // @codescene(disable:"Complex Method", disable:"Bumpy Road Ahead")
 export const getCanvasShapes = (doc: WinterForecastDoc, windowId: string | null): CanvasShape[] => {
-  if (!windowId) return [];
   const bounds = getCanvasBounds(doc, windowId);
   const orderedLayers = [...doc.layers].reverse();
   const shapes: CanvasShape[] = [];
   for (const layer of orderedLayers) {
     if (!layer.visible) continue;
     for (const area of doc.areas) {
-      if (area.windowId !== windowId || area.layerId !== layer.id) continue;
+      if (area.layerId !== layer.id) continue;
+      if (area.windowId !== null && area.windowId !== windowId) continue;
       const category = findCategory(layer, area.categoryId);
       const rings = canvasRingsForArea(area, bounds);
       shapes.push({
@@ -259,9 +259,9 @@ export const usedCategoriesForWindow = (doc: WinterForecastDoc, windowId: string
     if (!layer.visible) continue;
     const counts = new Map<string, number>();
     for (const area of doc.areas) {
-      if (area.windowId === windowId && area.layerId === layer.id && area.categoryId) {
-        counts.set(area.categoryId, (counts.get(area.categoryId) ?? 0) + 1);
-      }
+      if (area.layerId !== layer.id || !area.categoryId) continue;
+      if (area.windowId !== null && area.windowId !== windowId) continue;
+      counts.set(area.categoryId, (counts.get(area.categoryId) ?? 0) + 1);
     }
     for (const category of layer.categories) {
       const count = counts.get(category.id) ?? 0;
@@ -545,6 +545,10 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
   });
 
   const areaIds = new Set<string>();
+  const resolveAreaWindowId = (value: unknown): string | null | undefined => {
+    if (value === null || value === undefined || value === '') return null;
+    return windowMap.get(String(value));
+  };
   const areas: WinterArea[] = [];
   if (Array.isArray(source.areas)) {
     for (const item of source.areas) {
@@ -552,9 +556,9 @@ export const sanitizeWinterDoc = (raw: unknown, options: SanitizeWinterDocOption
       const record = item as Record<string, unknown>;
       const geometry = record.geometry;
       if (!isValidPolygon(geometry)) continue;
-      const windowId = windowMap.get(String(record.windowId ?? ''));
+      const windowId = resolveAreaWindowId(record.windowId);
       const layerId = layerMap.get(String(record.layerId ?? ''));
-      if (!windowId || !layerId) continue;
+      if (windowId === undefined || !layerId) continue;
       const oldLayerId = String(record.layerId ?? '');
       const oldCategoryId = String(record.categoryId ?? '');
       const categoryId = categoryMap.get(`${oldLayerId}::${oldCategoryId}`) ?? null;

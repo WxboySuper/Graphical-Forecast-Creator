@@ -113,17 +113,14 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
   }, [map, source]);
 
   useEffect(() => {
-    if (!activeWindowId) {
-      source.clear(true);
-      return;
-    }
     const desiredIds = new Set<string>();
     // Bottom layers draw first so top layers sit above them, matching the layer list.
     const orderedLayers = [...doc.layers].reverse();
     for (const layer of orderedLayers) {
       if (!layer.visible) continue;
       for (const area of doc.areas) {
-        if (area.windowId !== activeWindowId || area.layerId !== layer.id) continue;
+        if (area.layerId !== layer.id) continue;
+        if (area.windowId !== null && area.windowId !== activeWindowId) continue;
         let geometry: Geometry | null = null;
         try {
           geometry = geoJson.readGeometry(area.geometry) as Geometry;
