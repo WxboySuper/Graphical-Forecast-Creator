@@ -68,11 +68,23 @@ const applyForecastChanges = (previous: WinterForecast, changes: ForecastChanges
 };
 
 /** Maps an edited legacy document to stored collections, keeping unchanged references. */
-export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast: WinterForecast): ForecastUpdate => {
+export const buildForecastUpdate = (
+  nextDoc: WinterForecastDoc,
+  previousForecast: WinterForecast,
+  previousDoc?: WinterForecastDoc,
+): ForecastUpdate => {
   const layers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
   const areas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
-  const windows = legacyWindowsToStored({ windows: nextDoc.windows, previous: previousForecast.windows });
-  const timeline = legacyTimelineToStored({ entries: nextDoc.timeline, previous: previousForecast.timeline });
+  const windows = legacyWindowsToStored({
+    windows: nextDoc.windows,
+    previous: previousForecast.windows,
+    previousWindows: previousDoc?.windows,
+  });
+  const timeline = legacyTimelineToStored({
+    entries: nextDoc.timeline,
+    previous: previousForecast.timeline,
+    previousEntries: previousDoc?.timeline,
+  });
   const changes: ForecastChanges = {
     layers,
     areas,

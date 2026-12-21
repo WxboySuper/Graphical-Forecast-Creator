@@ -209,7 +209,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const currentDoc = docRef.current;
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
-    const update = buildForecastUpdate(nextDoc, forecastRef.current);
+    const update = buildForecastUpdate(nextDoc, forecastRef.current, currentDoc);
     dispatchForecastUpdate(dispatch, update);
     const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,

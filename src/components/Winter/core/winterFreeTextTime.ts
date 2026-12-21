@@ -56,6 +56,16 @@ interface CalendarFields {
   clock: ClockFields;
 }
 
+interface CalendarFieldSpec {
+  pattern: RegExp;
+  month: number;
+  day: number;
+  year: number;
+  clock: number;
+  monthOffset: number;
+  monthKind: 'name' | 'number';
+}
+
 interface DayOffset {
   days: number;
   clock: ClockFields;
@@ -67,6 +77,8 @@ interface InstantPair {
 }
 
 const EMPTY_CLOCK: ClockFields = { hours: 0, minutes: 0, seconds: 0 };
+const MONTH_DAY_SPEC: CalendarFieldSpec = { pattern: MONTH_DAY, month: 1, day: 2, year: 3, clock: 4, monthOffset: 0, monthKind: 'name' };
+const NUMERIC_DATE_SPEC: CalendarFieldSpec = { pattern: NUMERIC_DATE, month: 1, day: 2, year: 3, clock: 4, monthOffset: -1, monthKind: 'number' };
 
 export const WINTER_FALLBACK_INSTANT: WinterTimeInstant = { ms: REFERENCE_SUNDAY_MS };
 
@@ -114,29 +126,23 @@ const buildCalendarInstant = (fields: CalendarFields): WinterTimeInstant | null 
   return { ms };
 };
 
-const parseMonthDay = ({ value, referenceYear = REFERENCE_YEAR }: WinterFreeTextTimeRequest): WinterTimeInstant | null => {
-  const match = value.match(MONTH_DAY);
-  if (!match) return null;
-  const clock = parseClock({ text: match[4] ?? '' });
-  if (!clock) return null;
-  const fields: CalendarFields = {
-    year: Number(match[3] ?? referenceYear),
-    month: MONTHS[match[1].slice(0, 3).toLowerCase()],
-    day: Number(match[2]),
-    clock,
-  };
-  return buildCalendarInstant(fields);
-};
+const referenceYearOf = ({ referenceYear }: WinterFreeTextTimeRequest): number => referenceYear ?? REFERENCE_YEAR;
 
-const parseNumericDate = ({ value, referenceYear = REFERENCE_YEAR }: WinterFreeTextTimeRequest): WinterTimeInstant | null => {
-  const match = value.match(NUMERIC_DATE);
+const parseCalendarDate = (
+  request: WinterFreeTextTimeRequest,
+  spec: CalendarFieldSpec,
+): WinterTimeInstant | null => {
+  const match = request.value.match(spec.pattern);
   if (!match) return null;
-  const clock = parseClock({ text: match[4] ?? '' });
+  const clock = parseClock({ text: match[spec.clock] ?? '' });
   if (!clock) return null;
+  const month = spec.monthKind === 'name'
+    ? MONTHS[match[spec.month].slice(0, 3).toLowerCase()]
+    : Number(match[spec.month]) + spec.monthOffset;
   const fields: CalendarFields = {
-    year: Number(match[3] ?? referenceYear),
-    month: Number(match[1]) - 1,
-    day: Number(match[2]),
+    year: Number(match[spec.year] ?? referenceYearOf(request)),
+    month,
+    day: Number(match[spec.day]),
     clock,
   };
   return buildCalendarInstant(fields);
@@ -161,8 +167,9 @@ const parseClockOnly = ({ value }: WinterFreeTextTimeRequest): WinterTimeInstant
 export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): WinterTimeInstant | null => {
   const value = request.value.trim();
   if (!value) return null;
-  const structured = parseMonthDay({ ...request, value })
-    ?? parseNumericDate({ ...request, value })
+  const trimmed = { ...request, value };
+  const structured = parseCalendarDate(trimmed, MONTH_DAY_SPEC)
+    ?? parseCalendarDate(trimmed, NUMERIC_DATE_SPEC)
     ?? parseWeekday({ value })
     ?? parseClockOnly({ value });
   if (structured) return structured;

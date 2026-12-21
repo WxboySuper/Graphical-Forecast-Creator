@@ -17,18 +17,31 @@ describe('Winter free-text schedule mapping', () => {
     expect(iso('Before the game')).toBeNull();
   });
 
-  it('keeps stored window and timeline times when editable free text maps to them', () => {
-    const window = { id: 'w1', name: 'Sample', kind: 'period' as const, startsAt: '2026-12-17T19:00:00Z', endsAt: '2026-12-18T07:00:00Z' };
-    const windows = legacyWindowsToStored({
-      windows: [{ id: 'w1', name: 'Sample', type: 'period', starts: '12/17 7:00 PM', ends: '12/18 7:00 AM' }],
-      previous: [window],
+  it('stores month-day windows at the exact UTC time and keeps unchanged mapped text on year rollover', () => {
+    const sampleWindow = { id: 'w1', name: 'Sample', type: 'period' as const, starts: 'Thu Dec 17, 7:00 PM', ends: 'Fri Dec 18, 7:00 AM' };
+    const fresh = legacyWindowsToStored({ windows: [sampleWindow], previous: [] });
+    expect(fresh[0]).toMatchObject({
+      startsAt: '2026-12-17T19:00:00.000Z',
+      endsAt: '2026-12-18T07:00:00.000Z',
     });
-    expect(windows[0]).toMatchObject({ startsAt: window.startsAt, endsAt: window.endsAt });
+
+    const window = { id: 'w1', name: 'Sample', kind: 'period' as const, startsAt: '2026-12-17T19:00:00Z', endsAt: '2026-12-18T07:00:00Z' };
+    const numericWindow = { ...sampleWindow, starts: '12/17 7:00 PM', ends: '12/18 7:00 AM' };
+    const rolled = legacyWindowsToStored({
+      windows: [numericWindow],
+      previous: [window],
+      previousWindows: [numericWindow],
+      referenceYear: 2030,
+    });
+    expect(rolled[0]).toMatchObject({ startsAt: window.startsAt, endsAt: window.endsAt });
 
     const entry = { id: 't1', windowId: null, at: '2026-12-17T16:00:00Z', title: 'Note' };
+    const timelineEntry = { id: 't1', time: 'Thu 4:00 PM', title: 'Note', note: '', windowId: null };
     const timeline = legacyTimelineToStored({
-      entries: [{ id: 't1', time: 'Thu 4:00 PM', title: 'Note', note: '', windowId: null }],
+      entries: [timelineEntry],
       previous: [entry],
+      previousEntries: [timelineEntry],
+      referenceYear: 2030,
     });
     expect(timeline[0]?.at).toBe(entry.at);
   });

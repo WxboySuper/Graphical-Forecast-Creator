@@ -3,18 +3,21 @@
  * stored entries back using the editor's exact free-text time overrides.
  */
 import type { WinterTimelineEntry as StoredTimelineEntry } from '../../../types/winter';
+import { MAX_WINTER_NAME_LENGTH, MAX_WINTER_TIMELINE_DETAIL_LENGTH } from '../../../utils/winterValidation';
 import {
   formatTimeInstant,
   parseStoredTime,
   parseWinterFreeTextTime,
   sameInstant,
   WINTER_FALLBACK_INSTANT,
+  type WinterTimeInstant,
 } from './winterFreeTextTime';
 import type { WinterTimelineEntry } from './winterTypes';
 
 export interface LegacyTimelineRequest {
   entries: WinterTimelineEntry[];
   previous: StoredTimelineEntry[];
+  previousEntries?: WinterTimelineEntry[];
   referenceYear?: number;
 }
 
@@ -26,6 +29,7 @@ export interface StoredTimelineProjectionRequest {
 interface TimelineContext {
   entry: WinterTimelineEntry;
   previous?: StoredTimelineEntry;
+  previousLabel?: WinterTimelineEntry;
   referenceYear?: number;
 }
 
@@ -41,21 +45,40 @@ interface TimelineTimeResolution {
   text: string;
 }
 
+interface PreviousTimelineMatchRequest {
+  entry: WinterTimelineEntry;
+  previous?: StoredTimelineEntry;
+  previousLabel?: WinterTimelineEntry;
+}
+
+const unchangedTimelineText = ({
+  entry,
+  previous,
+  previousLabel,
+}: PreviousTimelineMatchRequest): string | null => {
+  if (!previous) return null;
+  if (!previousLabel) return null;
+  if (entry.time !== previousLabel.time) return null;
+  const stored = parseStoredTime({ value: previous.at });
+  return stored ? previous.at : null;
+};
+
 const previousTimelineText = ({
   parsed,
   previous,
 }: {
-  parsed: ReturnType<typeof parseWinterFreeTextTime>;
+  parsed: WinterTimeInstant;
   previous?: StoredTimelineEntry;
 }): string | null => {
-  if (!parsed) return null;
   if (!previous) return null;
   const stored = parseStoredTime({ value: previous.at });
   if (!stored) return null;
   return sameInstant({ first: parsed, second: stored }) ? previous.at : null;
 };
 
-const resolveTimelineAt = ({ entry, previous, referenceYear }: TimelineContext): TimelineTimeResolution => {
+const resolveTimelineAt = ({ entry, previous, previousLabel, referenceYear }: TimelineContext): TimelineTimeResolution => {
+  const unchanged = unchangedTimelineText({ entry, previous, previousLabel });
+  if (unchanged !== null) return { text: unchanged };
   const parsed = parseWinterFreeTextTime({ value: entry.time, referenceYear });
   if (parsed) {
     const preserved = previousTimelineText({ parsed, previous });
@@ -74,14 +97,15 @@ const timelineWindowId = ({ value }: TimelineWindowRequest): string | null => {
   return value.slice(0, 128);
 };
 
-const timelineTitle = ({ title }: TimelineTitleRequest): string => (title.trim() ? title.slice(0, 200) : 'Untitled entry');
+const timelineTitle = ({ title }: TimelineTitleRequest): string =>
+  (title.trim() ? title.slice(0, MAX_WINTER_NAME_LENGTH) : 'Untitled entry');
 
-const toStoredTimelineEntry = ({ entry, previous, referenceYear }: TimelineContext): StoredTimelineEntry => {
-  const detail = entry.note.slice(0, 1000);
+const toStoredTimelineEntry = ({ entry, previous, previousLabel, referenceYear }: TimelineContext): StoredTimelineEntry => {
+  const detail = entry.note.slice(0, MAX_WINTER_TIMELINE_DETAIL_LENGTH);
   return {
     id: entry.id,
     windowId: timelineWindowId({ value: entry.windowId }),
-    at: resolveTimelineAt({ entry, previous, referenceYear }).text,
+    at: resolveTimelineAt({ entry, previous, previousLabel, referenceYear }).text,
     title: timelineTitle({ title: entry.title }),
     ...(detail ? { detail } : {}),
   };
@@ -91,10 +115,17 @@ const toStoredTimelineEntry = ({ entry, previous, referenceYear }: TimelineConte
 export const legacyTimelineToStored = ({
   entries,
   previous,
+  previousEntries = [],
   referenceYear,
 }: LegacyTimelineRequest): StoredTimelineEntry[] => {
   const previousById = new Map(previous.map((entry) => [entry.id, entry]));
-  return entries.map((entry) => toStoredTimelineEntry({ entry, previous: previousById.get(entry.id), referenceYear }));
+  const labelsById = new Map(previousEntries.map((entry) => [entry.id, entry]));
+  return entries.map((entry) => toStoredTimelineEntry({
+    entry,
+    previous: previousById.get(entry.id),
+    previousLabel: labelsById.get(entry.id),
+    referenceYear,
+  }));
 };
 
 /** Projects stored timeline entries into the legacy editor shape using local free-text time overrides. */
