@@ -11,7 +11,7 @@ describe('useWinterForecast', () => {
 
   it('flushes a recent edit before a layout switch reads the next workspace', () => {
     const store = configureStore({ reducer: { winter: winterReducer } });
-    const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store }, children);
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store, children });
     const { result } = renderHook(() => useWinterForecast(null, true), { wrapper });
     act(() => {
       result.current.updateDoc((doc) => ({ ...doc, discussion: '<p>recent unsaved edit</p>' }));

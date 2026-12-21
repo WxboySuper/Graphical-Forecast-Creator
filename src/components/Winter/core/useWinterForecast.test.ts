@@ -35,7 +35,7 @@ const sampleWithTitle = (title: string) => ({ ...createExampleDoc(), title });
 
 const renderWinterHook = (initialProps: { userId?: string | null; enabled?: boolean } = {}) => {
   const store = configureStore({ reducer: { winter: winterReducer } });
-  const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store }, children);
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store, children });
   const hook = renderHook(
     (props: { userId?: string | null; enabled?: boolean }) => useWinterForecast(props.userId, props.enabled ?? true),
     { initialProps, wrapper },
