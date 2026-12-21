@@ -52,6 +52,18 @@ describe('winter persistence', () => {
     setItem.mockRestore();
   });
 
+  it('keeps stored entry ids stable so saved envelopes stay aligned', () => {
+    const sample = createExampleDoc();
+    expect(saveWinterDoc(sample)).toBe(true);
+    const loaded = loadWinterDoc();
+    expect(loaded.windows.map((window) => window.id)).toEqual(sample.windows.map((window) => window.id));
+    expect(loaded.layers.map((layer) => layer.id)).toEqual(sample.layers.map((layer) => layer.id));
+    expect(loaded.areas.map((area) => area.id)).toEqual(sample.areas.map((area) => area.id));
+    expect(loaded.areas[0].windowId).toBe(sample.areas[0].windowId);
+    expect(loaded.areas[0].layerId).toBe(sample.areas[0].layerId);
+    expect(loaded.areas[0].categoryId).toBe(sample.areas[0].categoryId);
+  });
+
   it('keeps each signed-in account draft separate from anonymous and other accounts', () => {
     const first = { ...createExampleDoc(), title: 'Account A draft' };
     const second = { ...createExampleDoc(), title: 'Account B draft' };

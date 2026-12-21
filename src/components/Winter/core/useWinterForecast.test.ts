@@ -353,6 +353,47 @@ describe('useWinterForecast', () => {
     expect(loadWinterAutosave().layers).toHaveLength(createExampleDoc().layers.length);
   });
 
+  it('keeps legacy editor selections aligned with stored envelope ids', () => {
+    const sample = createExampleDoc();
+    const forecast = {
+      ...createInitialWinterForecast(),
+      layers: sample.layers.map((layer) => ({
+        id: layer.id,
+        windowId: null,
+        name: layer.name,
+        precipitationType: layer.kind,
+        displayMode: layer.mode,
+        categories: layer.categories.map((category) => ({
+          id: category.id,
+          label: category.label,
+          color: category.color,
+          minAmount: category.min,
+          maxAmount: category.max,
+        })),
+        thresholds: [],
+        visible: layer.visible,
+      })),
+      areas: sample.areas.map((item) => ({
+        id: item.id,
+        layerId: item.layerId,
+        windowId: item.windowId,
+        categoryId: item.categoryId,
+        threshold: null,
+        geometry: item.geometry,
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:00:00.000Z',
+      })),
+    };
+    saveWinterDoc(sample);
+    saveWinterAutosave(forecast);
+    const { result } = renderWinterHook();
+    expect(result.current.doc.layers.some((layer) => layer.id === result.current.doc.activeLayerId)).toBe(true);
+    expect(result.current.doc.activeWindowId).not.toBeNull();
+    expect(result.current.doc.areas.filter((item) => item.windowId === result.current.doc.activeWindowId)).toHaveLength(
+      sample.areas.filter((item) => item.windowId === sample.windows[0].id).length,
+    );
+  });
+
   it('loads a saved envelope forecast into the editor', () => {
     const forecast = {
       ...createInitialWinterForecast(),
