@@ -1,0 +1,35 @@
+import { formatTimeInstant, parseWinterFreeTextTime } from './winterFreeTextTime';
+import { legacyTimelineToStored } from './winterTimelineMapping';
+import { legacyWindowsToStored } from './winterWindowMapping';
+
+const iso = (value: string): string | null => {
+  const parsed = parseWinterFreeTextTime({ value });
+  return parsed ? formatTimeInstant(parsed) : null;
+};
+
+describe('Winter free-text schedule mapping', () => {
+  it('parses month-day, numeric, weekday, and explicit-year times deterministically', () => {
+    expect(iso('Thu Dec 17, 7:00 PM')).toBe('2026-12-17T19:00:00.000Z');
+    expect(iso('Fri Dec 18, 7:00 AM')).toBe('2026-12-18T07:00:00.000Z');
+    expect(iso('12/17 7:00 PM')).toBe('2026-12-17T19:00:00.000Z');
+    expect(iso('Sun 7:30 AM')).toBe('2026-12-13T07:30:00.000Z');
+    expect(iso('December 17, 2027 at 7:00 PM')).toBe('2027-12-17T19:00:00.000Z');
+    expect(iso('Before the game')).toBeNull();
+  });
+
+  it('keeps stored window and timeline times when editable free text maps to them', () => {
+    const window = { id: 'w1', name: 'Sample', kind: 'period' as const, startsAt: '2026-12-17T19:00:00Z', endsAt: '2026-12-18T07:00:00Z' };
+    const windows = legacyWindowsToStored({
+      windows: [{ id: 'w1', name: 'Sample', type: 'period', starts: '12/17 7:00 PM', ends: '12/18 7:00 AM' }],
+      previous: [window],
+    });
+    expect(windows[0]).toMatchObject({ startsAt: window.startsAt, endsAt: window.endsAt });
+
+    const entry = { id: 't1', windowId: null, at: '2026-12-17T16:00:00Z', title: 'Note' };
+    const timeline = legacyTimelineToStored({
+      entries: [{ id: 't1', time: 'Thu 4:00 PM', title: 'Note', note: '', windowId: null }],
+      previous: [entry],
+    });
+    expect(timeline[0]?.at).toBe(entry.at);
+  });
+});

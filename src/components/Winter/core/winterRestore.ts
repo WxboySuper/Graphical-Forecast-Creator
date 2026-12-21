@@ -33,10 +33,10 @@ const hasStoredEnvelope = (userId?: string | null): boolean => {
 };
 
 const legacyMatchesEnvelope = (doc: WinterForecastDoc, forecast: WinterForecast): boolean =>
-  isEqual(legacyWindowsToStored(doc.windows, []), forecast.windows)
+  isEqual(legacyWindowsToStored({ windows: doc.windows, previous: [] }), forecast.windows)
   && isEqual(legacyLayersToStored(doc.layers, forecast.layers), forecast.layers)
   && isEqual(legacyAreasToStored(doc.areas, forecast.areas), forecast.areas)
-  && isEqual(legacyTimelineToStored(doc.timeline, []), forecast.timeline);
+  && isEqual(legacyTimelineToStored({ entries: doc.timeline, previous: [] }), forecast.timeline);
 
 const shouldUseEnvelope = (
   userId: string | null | undefined,

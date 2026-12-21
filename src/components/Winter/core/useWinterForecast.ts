@@ -32,6 +32,7 @@ import {
   shouldCoalesceAreas,
   syncOverridesForDoc,
   type AreaCoalesceMarker,
+  type ForecastUpdate,
 } from './winterEditableSync';
 import {
   editorFieldsFromDoc,
@@ -49,6 +50,14 @@ import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
+
+const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
+  if (update.layersChanged) dispatch(setWinterLayers(update.layers));
+  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
+  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+};
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
 
@@ -97,14 +106,13 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     [displayForecast.areas],
   );
   const doc = useMemo(
-    () => projectWinterDocParts(
-      editor,
-      projectedLayers,
-      projectedAreas,
-      displayForecast.amountUnit,
-      displayForecast.windows,
-      displayForecast.timeline,
-    ),
+    () => projectWinterDocParts(editor, {
+      layers: projectedLayers,
+      areas: projectedAreas,
+      amountUnit: displayForecast.amountUnit,
+      windows: displayForecast.windows,
+      timeline: displayForecast.timeline,
+    }),
     [editor, projectedLayers, projectedAreas, displayForecast.amountUnit, displayForecast.windows, displayForecast.timeline],
   );
 
@@ -202,11 +210,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
     const update = buildForecastUpdate(nextDoc, forecastRef.current);
-    if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
-    if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-    if (update.layersChanged) dispatch(setWinterLayers(update.layers));
-    if (update.areasChanged) dispatch(setWinterAreas(update.areas));
-    if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+    dispatchForecastUpdate(dispatch, update);
     const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,
       thresholdsRef.current,

@@ -9,7 +9,8 @@ import type {
 import type { ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
 import { syncOverridesWithEdit } from './winterEditorOverrides';
 import { legacyAreasToStored, legacyLayersToStored } from './winterReduxModel';
-import { legacyTimelineToStored, legacyWindowsToStored } from './winterScheduleMapping';
+import { legacyTimelineToStored } from './winterTimelineMapping';
+import { legacyWindowsToStored } from './winterWindowMapping';
 import type { WinterArea, WinterForecastDoc, WinterLayer } from './winterTypes';
 import { isEqual } from './winterValueEquality';
 
@@ -47,24 +48,31 @@ interface ForecastChanges {
   timelineChanged: boolean;
 }
 
+const withLayers = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.layersChanged ? { ...forecast, layers: changes.layers } : forecast;
+
+const withAreas = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.areasChanged ? { ...forecast, areas: changes.areas } : forecast;
+
+const withWindows = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.windowsChanged ? { ...forecast, windows: changes.windows } : forecast;
+
+const withTimeline = (forecast: WinterForecast, changes: ForecastChanges): WinterForecast =>
+  changes.timelineChanged ? { ...forecast, timeline: changes.timeline } : forecast;
+
 const applyForecastChanges = (previous: WinterForecast, changes: ForecastChanges): WinterForecast => {
-  const changed = changes.layersChanged || changes.areasChanged || changes.windowsChanged || changes.timelineChanged;
-  if (!changed) return previous;
-  return {
-    ...previous,
-    ...(changes.layersChanged ? { layers: changes.layers } : {}),
-    ...(changes.areasChanged ? { areas: changes.areas } : {}),
-    ...(changes.windowsChanged ? { windows: changes.windows } : {}),
-    ...(changes.timelineChanged ? { timeline: changes.timeline } : {}),
-  };
+  const withLayersApplied = withLayers(previous, changes);
+  const withAreasApplied = withAreas(withLayersApplied, changes);
+  const withWindowsApplied = withWindows(withAreasApplied, changes);
+  return withTimeline(withWindowsApplied, changes);
 };
 
 /** Maps an edited legacy document to stored collections, keeping unchanged references. */
 export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast: WinterForecast): ForecastUpdate => {
   const layers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
   const areas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
-  const windows = legacyWindowsToStored(nextDoc.windows, previousForecast.windows);
-  const timeline = legacyTimelineToStored(nextDoc.timeline, previousForecast.timeline);
+  const windows = legacyWindowsToStored({ windows: nextDoc.windows, previous: previousForecast.windows });
+  const timeline = legacyTimelineToStored({ entries: nextDoc.timeline, previous: previousForecast.timeline });
   const changes: ForecastChanges = {
     layers,
     areas,
