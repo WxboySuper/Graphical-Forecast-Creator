@@ -1,0 +1,19 @@
+src/components/ForecastWorkspace/SevereWorkspaceShell.css
+  s_2abf15384efb9e::t_3adfd61b63ef1f 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0f87ae4532b88bbe6cf8408d0c7f0c8f7b73d3c",
+  "prompts": {},
+  "sessions": {
+    "s_2abf15384efb9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29aab-b0a6-73e1-9e1f-c066d2000f58",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
