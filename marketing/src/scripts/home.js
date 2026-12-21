@@ -169,7 +169,7 @@ const mapOpts=document.body.dataset,mapModule=mapOpts.maplibreModule,mapCss=mapO
 const isMapAsset=u=>{try{const x=new URL(u,location.href);return x.origin===location.origin&&x.pathname.startsWith('/assets/h/maplibre-')}catch{return false}};
 let mapsLoading=false,mapsLoaded=false;
 function cssReady(){const existing=document.querySelector('link[rel=stylesheet][data-maplibre]');if(existing)return Promise.resolve();
- return new Promise(resolve=>{const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';l.onload=resolve;l.onerror=resolve;document.head.append(l)})}
+ return new Promise((resolve,reject)=>{const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';l.onload=resolve;l.onerror=()=>{l.remove();reject(new Error('MapLibre stylesheet failed to load'))};document.head.append(l)})}
 function loadMaps(){if(mapsLoaded)return;if(mapsLoading)return;
  if(!isMapAsset(mapModule)||!isMapAsset(mapCss)){console.warn('MapLibre asset URLs are missing or invalid.');return}
  if(!document.querySelector('.ml'))return;
