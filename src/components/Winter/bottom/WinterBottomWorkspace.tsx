@@ -23,9 +23,11 @@ const WinterMap = lazy(() => import('../core/WinterMap').then((module) => ({ def
 export interface WinterBottomWorkspaceProps {
   userId?: string | null;
   authReady?: boolean;
+  /** Optional controls the host page renders in the header, such as the layout switch. */
+  headerExtra?: React.ReactNode;
 }
 
-export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ userId = null, authReady = true }) => {
+export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ userId = null, authReady = true, headerExtra }) => {
   const { addToast } = useAppLayout();
   const notify = useCallback<WinterNotify>((message, type = 'info') => addToast(message, type), [addToast]);
   const controller = useWinterForecast(userId, authReady);
@@ -72,7 +74,7 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   return (
     <div className="winter-workspace winter-bottom" data-testid="winter-bottom-workspace">
       <BottomHeader surface={surface} onSurface={setSurface} saveStatus={controller.saveStatus} lastSaved={controller.lastSaved}
-        onOpenSave={() => setSaveDialogOpen(true)} onOpenExport={() => setExportDialogOpen(true)} />
+        extra={headerExtra} onOpenSave={() => setSaveDialogOpen(true)} onOpenExport={() => setExportDialogOpen(true)} />
 
       <main className="winter-bottom__main">
         <section id="winter-surface-panel-map" role="tabpanel" aria-labelledby="winter-surface-tab-map" className="winter-bottom__map" aria-label="Winter forecast map" hidden={surface !== 'map'}>

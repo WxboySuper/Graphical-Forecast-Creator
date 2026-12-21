@@ -119,8 +119,10 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       }
     };
     window.addEventListener('pagehide', flush);
+    window.addEventListener('winter-layout-switch', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('winter-layout-switch', flush);
       flush();
     };
   }, [enabled, userId]);

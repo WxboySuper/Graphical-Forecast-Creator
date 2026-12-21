@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.
 - **Winter bottom-tab layout:** Added the full-width map workspace with Map, Discussion, and Timeline surfaces plus a bottom control dock for drawing, windows, layers, categories, and areas. On local and beta, open `/forecast/winter?winterLayout=bottom` to preview it; the sidebar stays the default.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 

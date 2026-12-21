@@ -112,6 +112,11 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setTool).toHaveBeenCalledWith('select');
   });
 
+  it('renders host header controls next to Save and Export', () => {
+    render(<WinterBottomWorkspace headerExtra={<span>Layout switch slot</span>} />);
+    expect(screen.getByText('Layout switch slot')).toBeInTheDocument();
+  });
+
   it('marks failed local saves with the error status class', () => {
     jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, saveStatus: 'error' } as unknown as ReturnType<typeof useWinterForecast>);
     render(<WinterBottomWorkspace />);
