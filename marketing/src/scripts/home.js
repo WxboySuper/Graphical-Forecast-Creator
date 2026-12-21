@@ -175,5 +175,5 @@ function watchMaps(){const boxes=[...document.querySelectorAll('.appbox')].filte
  if(typeof IntersectionObserver!=='function'){loadMaps();return}
  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();loadMaps()}},{rootMargin:'200px 0px'});
  boxes.forEach(b=>io.observe(b))}
-watchMaps();
+if(document.readyState==='complete')watchMaps();else addEventListener('load',watchMaps,{once:true});
 })();
