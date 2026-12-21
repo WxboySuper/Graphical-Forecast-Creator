@@ -20,6 +20,25 @@ const tiersFrom = (contours: ProductContour[]): number[] =>
     (a, b) => a - b
   );
 
+const computeAreaCsi = (
+  forecast: AreaPolygon | null,
+  observed: AreaPolygon | null,
+  observedArea: number
+): { csi: number; area: number; hit: number; falseAlarm: number; miss: number } => {
+  const hit = intersectionAreaKm2(forecast, observed);
+  const forecastArea = areaKm2(forecast);
+  const falseAlarm = Math.max(0, forecastArea - hit);
+  const miss = Math.max(0, observedArea - hit);
+  const denom = hit + falseAlarm + miss;
+  return {
+    csi: denom > 0 ? hit / denom : 0,
+    area: forecastArea,
+    hit,
+    falseAlarm,
+    miss,
+  };
+};
+
 /** Armchair-style area CSI averaged across probability tiers. */
 export const scoreSpatialContingency = (
   contours: ProductContour[],
@@ -37,47 +56,33 @@ export const scoreSpatialContingency = (
 
   const observedArea = areaKm2(observed);
   const tiers = tiersFrom(contours);
+  const unionStats = computeAreaCsi(forecastUnion, observed, observedArea);
 
-  const unionHit = intersectionAreaKm2(forecastUnion, observed);
-  const unionArea = areaKm2(forecastUnion);
-  const unionFalseAlarm = Math.max(0, unionArea - unionHit);
-  const unionMiss = Math.max(0, observedArea - unionHit);
-  const unionDenom = unionHit + unionFalseAlarm + unionMiss;
-  const unionCsi = unionDenom > 0 ? unionHit / unionDenom : 0;
-
-  const perTierCsi: number[] = [];
-  for (let index = 0; index < tiers.length; index += 1) {
+  const perTierCsi = tiers.map((tier, index) => {
     if (index === 0) {
-      perTierCsi.push(unionCsi);
-      continue;
+      return unionStats.csi;
     }
-    const tier = tiers[index];
     const tierUnion = unionAll(
       contours.filter((contour) => contour.probability >= tier).map((contour) => contour.polygon)
     );
-    const tierArea = areaKm2(tierUnion);
-    const hit = intersectionAreaKm2(tierUnion, observed);
-    const falseAlarm = Math.max(0, tierArea - hit);
-    const miss = Math.max(0, observedArea - hit);
-    const denom = hit + falseAlarm + miss;
-    perTierCsi.push(denom > 0 ? hit / denom : 0);
-  }
+    return computeAreaCsi(tierUnion, observed, observedArea).csi;
+  });
 
   const score = perTierCsi.length > 0
     ? perTierCsi.reduce((sum, value) => sum + value, 0) / perTierCsi.length
-    : unionCsi;
+    : unionStats.csi;
 
   return scoredComponent(
     'spatialContingency',
     score,
-    `CSI ${roundTo(unionCsi)} over ${roundTo(unionArea)} km² forecast vs ${roundTo(
+    `CSI ${roundTo(unionStats.csi)} over ${roundTo(unionStats.area)} km² forecast vs ${roundTo(
       observedArea
     )} km² observed across ${tiers.length || 1} tier(s).`,
     {
-      csi: roundTo(unionCsi),
-      hitAreaKm2: roundTo(unionHit),
-      falseAlarmAreaKm2: roundTo(unionFalseAlarm),
-      missAreaKm2: roundTo(unionMiss),
+      csi: roundTo(unionStats.csi),
+      hitAreaKm2: roundTo(unionStats.hit),
+      falseAlarmAreaKm2: roundTo(unionStats.falseAlarm),
+      missAreaKm2: roundTo(unionStats.miss),
       tiers: tiers.length,
     }
   );

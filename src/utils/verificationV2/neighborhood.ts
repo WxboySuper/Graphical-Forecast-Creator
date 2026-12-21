@@ -160,17 +160,21 @@ const mergeBounds = (a: BBox2D, b: BBox2D): BBox2D => [
   Math.max(a[3], b[3]),
 ];
 
+const appendPolygonCoords = (target: Position[][][], polygon: AreaPolygon): void => {
+  if (polygon.geometry.type === 'Polygon') {
+    target.push(polygon.geometry.coordinates);
+  } else if (polygon.geometry.type === 'MultiPolygon') {
+    target.push(...polygon.geometry.coordinates);
+  }
+};
+
 const combineDisjointPolygons = (polygons: AreaPolygon[]): AreaPolygon => {
   if (polygons.length === 1) {
     return polygons[0];
   }
   const coordinates: Position[][][] = [];
   for (const polygon of polygons) {
-    if (polygon.geometry.type === 'Polygon') {
-      coordinates.push(polygon.geometry.coordinates);
-    } else if (polygon.geometry.type === 'MultiPolygon') {
-      coordinates.push(...polygon.geometry.coordinates);
-    }
+    appendPolygonCoords(coordinates, polygon);
   }
   return {
     type: 'Feature',
@@ -182,67 +186,69 @@ const combineDisjointPolygons = (polygons: AreaPolygon[]): AreaPolygon => {
   };
 };
 
+const extendBoundsWithCoord = (coord: Position, bounds: BBox2D): boolean => {
+  if (!Array.isArray(coord) || coord.length < 2) {
+    return false;
+  }
+  const [lon, lat] = coord;
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+    return false;
+  }
+  bounds[0] = Math.min(bounds[0], lon);
+  bounds[1] = Math.min(bounds[1], lat);
+  bounds[2] = Math.max(bounds[2], lon);
+  bounds[3] = Math.max(bounds[3], lat);
+  return true;
+};
+
 const scanRingBounds = (ring: Position[], bounds: BBox2D): boolean => {
   if (!Array.isArray(ring) || ring.length < 4) {
     return false;
   }
   for (const coord of ring) {
-    if (!Array.isArray(coord) || coord.length < 2) {
+    if (!extendBoundsWithCoord(coord, bounds)) {
       return false;
     }
-    const lon = coord[0];
-    const lat = coord[1];
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
-      return false;
-    }
-    if (lon < bounds[0]) bounds[0] = lon;
-    if (lat < bounds[1]) bounds[1] = lat;
-    if (lon > bounds[2]) bounds[2] = lon;
-    if (lat > bounds[3]) bounds[3] = lat;
   }
   return true;
 };
 
-const toBoundedPolygon = (polygon: AreaPolygon): BoundedPolygon | null => {
+const scanPolygonRings = (rings: Position[][], bounds: BBox2D): boolean => {
+  if (!Array.isArray(rings) || rings.length === 0) {
+    return false;
+  }
+  return rings.every((ring) => scanRingBounds(ring, bounds));
+};
+
+const extractPolygonParts = (polygon: AreaPolygon): Position[][][] | null => {
   const geometry = polygon?.geometry;
-  if (
-    !geometry
-    || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')
-    || !Array.isArray(geometry.coordinates)
-    || geometry.coordinates.length === 0
-  ) {
+  if (!geometry || !Array.isArray(geometry.coordinates)) {
     return null;
   }
-
-  const bounds: BBox2D = [Infinity, Infinity, -Infinity, -Infinity];
+  if (geometry.coordinates.length === 0) {
+    return null;
+  }
   if (geometry.type === 'Polygon') {
-    for (const ring of geometry.coordinates) {
-      if (!scanRingBounds(ring, bounds)) {
-        return null;
-      }
-    }
-  } else {
-    for (const polyRings of geometry.coordinates) {
-      if (!Array.isArray(polyRings) || polyRings.length === 0) {
-        return null;
-      }
-      for (const ring of polyRings) {
-        if (!scanRingBounds(ring, bounds)) {
-          return null;
-        }
-      }
-    }
+    return [geometry.coordinates];
   }
+  if (geometry.type === 'MultiPolygon') {
+    return geometry.coordinates;
+  }
+  return null;
+};
 
-  if (
-    !Number.isFinite(bounds[0])
-    || !Number.isFinite(bounds[1])
-    || !Number.isFinite(bounds[2])
-    || !Number.isFinite(bounds[3])
-  ) {
+const hasFiniteBounds = (bounds: BBox2D): boolean => bounds.every(Number.isFinite);
+
+const toBoundedPolygon = (polygon: AreaPolygon): BoundedPolygon | null => {
+  const parts = extractPolygonParts(polygon);
+  if (!parts) {
     return null;
   }
-
+  const bounds: BBox2D = [Infinity, Infinity, -Infinity, -Infinity];
+  const valid = parts.every((rings) => scanPolygonRings(rings, bounds));
+  if (!valid || !hasFiniteBounds(bounds)) {
+    return null;
+  }
   return { polygon, bounds };
 };
 
@@ -272,18 +278,11 @@ const unionPair = (left: BoundedPolygon, right: BoundedPolygon): BoundedPolygon 
 const UNION_BATCH_SIZE = 16;
 
 const mergeAllBounds = (items: BoundedPolygon[]): BBox2D => {
-  let minX = items[0].bounds[0];
-  let minY = items[0].bounds[1];
-  let maxX = items[0].bounds[2];
-  let maxY = items[0].bounds[3];
+  let merged = items[0].bounds;
   for (let i = 1; i < items.length; i += 1) {
-    const b = items[i].bounds;
-    if (b[0] < minX) minX = b[0];
-    if (b[1] < minY) minY = b[1];
-    if (b[2] > maxX) maxX = b[2];
-    if (b[3] > maxY) maxY = b[3];
+    merged = mergeBounds(merged, items[i].bounds);
   }
-  return [minX, minY, maxX, maxY];
+  return merged;
 };
 
 const unionBalanced = (items: BoundedPolygon[]): BoundedPolygon => {
@@ -312,18 +311,65 @@ const unionBalanced = (items: BoundedPolygon[]): BoundedPolygon => {
   );
 };
 
-/** Unions many polygons into a single feature, tolerating malformed inputs. */
-export const unionAll = (polygons: AreaPolygon[]): AreaPolygon | null => {
+const collectBoundedPolygons = (polygons: AreaPolygon[]): BoundedPolygon[] => {
   const items: BoundedPolygon[] = [];
   for (const polygon of polygons) {
-    if (!polygon) {
-      continue;
-    }
-    const bounded = toBoundedPolygon(polygon);
+    const bounded = polygon ? toBoundedPolygon(polygon) : null;
     if (bounded) {
       items.push(bounded);
     }
   }
+  return items;
+};
+
+const findRoot = (parent: number[], index: number): number => {
+  let root = index;
+  while (parent[root] !== root) {
+    root = parent[root];
+  }
+  let current = index;
+  while (parent[current] !== root) {
+    const next = parent[current];
+    parent[current] = root;
+    current = next;
+  }
+  return root;
+};
+
+const linkOverlappingNeighbors = (
+  items: BoundedPolygon[],
+  startIndex: number,
+  parent: number[]
+): void => {
+  const baseBounds = items[startIndex].bounds;
+  const maxX = baseBounds[2];
+  for (let j = startIndex + 1; j < items.length && items[j].bounds[0] <= maxX; j += 1) {
+    if (bboxesOverlap(baseBounds, items[j].bounds)) {
+      const rootA = findRoot(parent, startIndex);
+      const rootB = findRoot(parent, j);
+      parent[rootB] = rootA;
+    }
+  }
+};
+
+const groupOverlappingComponents = (items: BoundedPolygon[]): BoundedPolygon[][] => {
+  const parent = items.map((_item, index) => index);
+  for (let i = 0; i < items.length; i += 1) {
+    linkOverlappingNeighbors(items, i, parent);
+  }
+  const components = new Map<number, BoundedPolygon[]>();
+  for (let i = 0; i < items.length; i += 1) {
+    const root = findRoot(parent, i);
+    const group = components.get(root) ?? [];
+    group.push(items[i]);
+    components.set(root, group);
+  }
+  return Array.from(components.values());
+};
+
+/** Unions many polygons into a single feature, tolerating malformed inputs. */
+export const unionAll = (polygons: AreaPolygon[]): AreaPolygon | null => {
+  const items = collectBoundedPolygons(polygons);
   if (items.length === 0) {
     return null;
   }
@@ -333,56 +379,8 @@ export const unionAll = (polygons: AreaPolygon[]): AreaPolygon | null => {
 
   // Sort by minX (then minY) for sweep-line connected-component clustering and spatially coherent merges.
   items.sort((a, b) => a.bounds[0] - b.bounds[0] || a.bounds[1] - b.bounds[1]);
-
-  const parent = items.map((_item, index) => index);
-  const find = (index: number): number => {
-    let root = index;
-    while (parent[root] !== root) {
-      root = parent[root];
-    }
-    let current = index;
-    while (parent[current] !== root) {
-      const next = parent[current];
-      parent[current] = root;
-      current = next;
-    }
-    return root;
-  };
-  const unite = (a: number, b: number): void => {
-    const rootA = find(a);
-    const rootB = find(b);
-    if (rootA !== rootB) {
-      parent[rootB] = rootA;
-    }
-  };
-
-  for (let i = 0; i < items.length; i += 1) {
-    const maxX = items[i].bounds[2];
-    for (let j = i + 1; j < items.length; j += 1) {
-      if (items[j].bounds[0] > maxX) {
-        break;
-      }
-      if (bboxesOverlap(items[i].bounds, items[j].bounds)) {
-        unite(i, j);
-      }
-    }
-  }
-
-  const components = new Map<number, BoundedPolygon[]>();
-  for (let i = 0; i < items.length; i += 1) {
-    const root = find(i);
-    const group = components.get(root);
-    if (group) {
-      group.push(items[i]);
-    } else {
-      components.set(root, [items[i]]);
-    }
-  }
-
-  const mergedComponents: AreaPolygon[] = [];
-  for (const group of components.values()) {
-    mergedComponents.push(unionBalanced(group).polygon);
-  }
+  const components = groupOverlappingComponents(items);
+  const mergedComponents = components.map((group) => unionBalanced(group).polygon);
   return combineDisjointPolygons(mergedComponents);
 };
 
@@ -398,6 +396,52 @@ export const areaKm2 = (polygon: AreaPolygon | null): number => {
   }
 };
 
+const buildPolygonFeature = (parts: Position[][][]): AreaPolygon => {
+  if (parts.length === 1) {
+    return {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: parts[0] },
+    };
+  }
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'MultiPolygon', coordinates: parts },
+  };
+};
+
+const filterOverlappingMultiPolygon = (
+  targetBounds: BBox2D,
+  candidate: AreaPolygon
+): AreaPolygon | null => {
+  if (candidate.geometry.type !== 'MultiPolygon') {
+    return candidate;
+  }
+  const parts = candidate.geometry.coordinates;
+  if (parts.length <= 1) {
+    return candidate;
+  }
+  const overlappingParts = parts.filter((partCoords) => {
+    const partBounds = toBoundedPolygon(buildPolygonFeature([partCoords]));
+    return !partBounds || bboxesOverlap(targetBounds, partBounds.bounds);
+  });
+  if (overlappingParts.length === 0) {
+    return null;
+  }
+  return overlappingParts.length < parts.length ? buildPolygonFeature(overlappingParts) : candidate;
+};
+
+const areBoundsDisjoint = (
+  a: BoundedPolygon | null,
+  b: BoundedPolygon | null
+): boolean => {
+  if (!a || !b) {
+    return false;
+  }
+  return !bboxesOverlap(a.bounds, b.bounds);
+};
+
 /** Area of the intersection of two polygons in square kilometers. */
 export const intersectionAreaKm2 = (a: AreaPolygon | null, b: AreaPolygon | null): number => {
   if (!a || !b) {
@@ -405,32 +449,13 @@ export const intersectionAreaKm2 = (a: AreaPolygon | null, b: AreaPolygon | null
   }
   const boundedA = toBoundedPolygon(a);
   const boundedB = toBoundedPolygon(b);
-  if (boundedA && boundedB && !bboxesOverlap(boundedA.bounds, boundedB.bounds)) {
+  if (areBoundsDisjoint(boundedA, boundedB)) {
     return 0;
   }
 
-  let candidateB: AreaPolygon = b;
-  if (boundedA && b.geometry.type === 'MultiPolygon' && b.geometry.coordinates.length > 1) {
-    const overlappingParts: Position[][][] = [];
-    for (const partCoords of b.geometry.coordinates) {
-      const partFeature: AreaPolygon = {
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'Polygon', coordinates: partCoords },
-      };
-      const partBounds = toBoundedPolygon(partFeature);
-      if (!partBounds || bboxesOverlap(boundedA.bounds, partBounds.bounds)) {
-        overlappingParts.push(partCoords);
-      }
-    }
-    if (overlappingParts.length === 0) {
-      return 0;
-    }
-    if (overlappingParts.length < b.geometry.coordinates.length) {
-      candidateB = overlappingParts.length === 1
-        ? { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: overlappingParts[0] } }
-        : { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: overlappingParts } };
-    }
+  const candidateB = boundedA ? filterOverlappingMultiPolygon(boundedA.bounds, b) : b;
+  if (!candidateB) {
+    return 0;
   }
 
   try {
@@ -524,46 +549,46 @@ export interface ReportNeighborhoodIndex {
   size: number;
 }
 
-/** Builds a spatial bucket index over reports sized to the neighborhood radius. */
-export const buildReportNeighborhoodIndex = (
-  reports: StormReport[],
-  radiusMiles = SPC_NEIGHBORHOOD_MILES
-): ReportNeighborhoodIndex => {
-  const latBucketDeg = (radiusMiles / MILES_PER_DEG_LAT) * 1.01;
+const collectIndexedReports = (
+  reports: StormReport[]
+): { validReports: IndexedReport[]; maxAbsLat: number } => {
   const validReports: IndexedReport[] = [];
   let maxAbsLat = 0;
-
   for (const report of reports) {
     const lon = report.longitude;
     const lat = report.latitude;
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
       continue;
     }
-    const absLat = Math.abs(lat);
-    if (absLat > maxAbsLat) {
-      maxAbsLat = absLat;
-    }
+    maxAbsLat = Math.max(maxAbsLat, Math.abs(lat));
     validReports.push({
       lon,
       lat,
       cosLat: Math.cos(lat * DEG_TO_RAD),
     });
   }
+  return { validReports, maxAbsLat };
+};
 
+/** Builds a spatial bucket index over reports sized to the neighborhood radius. */
+export const buildReportNeighborhoodIndex = (
+  reports: StormReport[],
+  radiusMiles = SPC_NEIGHBORHOOD_MILES
+): ReportNeighborhoodIndex => {
+  const latBucketDeg = (radiusMiles / MILES_PER_DEG_LAT) * 1.01;
+  const { validReports, maxAbsLat } = collectIndexedReports(reports);
   const boundedMaxLat = Math.min(89, maxAbsLat + latBucketDeg);
   const lonBucketDeg = latBucketDeg / Math.max(Math.cos(boundedMaxLat * DEG_TO_RAD), 0.01);
   const buckets = new Map<number, IndexedReport[]>();
 
   for (const indexed of validReports) {
-    const bx = Math.floor(indexed.lon / lonBucketDeg);
-    const by = Math.floor(indexed.lat / latBucketDeg);
-    const key = bucketKey(bx, by);
-    const bucket = buckets.get(key);
-    if (bucket) {
-      bucket.push(indexed);
-    } else {
-      buckets.set(key, [indexed]);
-    }
+    const key = bucketKey(
+      Math.floor(indexed.lon / lonBucketDeg),
+      Math.floor(indexed.lat / latBucketDeg)
+    );
+    const bucket = buckets.get(key) ?? [];
+    bucket.push(indexed);
+    buckets.set(key, bucket);
   }
 
   return {
@@ -589,6 +614,27 @@ const sphericalDistanceMiles = (
   return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) * TURF_MILES_PER_RADIAN;
 };
 
+const NEIGHBOR_BUCKET_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [-1, -1], [0, -1], [1, -1],
+  [-1, 0], [0, 0], [1, 0],
+  [-1, 1], [0, 1], [1, 1],
+];
+
+const bucketContainsNearbyReport = (
+  bucket: IndexedReport[] | undefined,
+  lon: number,
+  lat: number,
+  cosLat: number,
+  radiusMiles: number
+): boolean => {
+  if (!bucket) {
+    return false;
+  }
+  return bucket.some(
+    (report) => sphericalDistanceMiles(lon, lat, cosLat, report) <= radiusMiles
+  );
+};
+
 /** True when a point lies within 25 miles of any of the supplied reports. */
 export const isWithinNeighborhood = (
   position: Position,
@@ -608,17 +654,10 @@ export const isWithinNeighborhood = (
   const centerBx = Math.floor(lon / index.lonBucketDeg);
   const centerBy = Math.floor(lat / index.latBucketDeg);
 
-  for (let dy = -1; dy <= 1; dy += 1) {
-    for (let dx = -1; dx <= 1; dx += 1) {
-      const bucket = index.buckets.get(bucketKey(centerBx + dx, centerBy + dy));
-      if (!bucket) {
-        continue;
-      }
-      for (const report of bucket) {
-        if (sphericalDistanceMiles(lon, lat, cosLat, report) <= index.radiusMiles) {
-          return true;
-        }
-      }
+  for (const [dx, dy] of NEIGHBOR_BUCKET_OFFSETS) {
+    const bucket = index.buckets.get(bucketKey(centerBx + dx, centerBy + dy));
+    if (bucketContainsNearbyReport(bucket, lon, lat, cosLat, index.radiusMiles)) {
+      return true;
     }
   }
 
