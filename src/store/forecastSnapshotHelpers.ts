@@ -1,5 +1,5 @@
 import '../immerSetup';
-import { isDraft, original } from 'immer';
+import { current, isDraft, original } from 'immer';
 import type { Feature } from 'geojson';
 
 import type { OutlookData } from '../types/outlooks';
@@ -41,13 +41,22 @@ const getFeatureCacheKey = (feature: Feature): object => {
 };
 
 /**
- * Returns a stable cache key only when the source feature is immutable (an
- * Immer draft's frozen base object, or an already-frozen feature). Mutable
- * plain objects return undefined so they are never aliased across calls.
+ * Returns the frozen immutable source feature when safe to cache across
+ * history snapshots:
+ * - Non-drafts must already be frozen.
+ * - Immer drafts must have a frozen base object and remain unmodified
+ *   (`current(feature) === base`, which is O(1) when unchanged).
+ * Mutable or edited features return undefined so they are never aliased or
+ * served stale across calls.
  */
-const getImmutableFeatureCacheKey = (feature: Feature): object | undefined => {
-  if (isDraft(feature)) return original(feature);
-  return Object.isFrozen(feature) ? feature : undefined;
+const getImmutableFeatureSource = (feature: Feature): Feature | undefined => {
+  if (!isDraft(feature)) {
+    return Object.isFrozen(feature) ? feature : undefined;
+  }
+  const base = original(feature);
+  if (!base) return undefined;
+  if (!Object.isFrozen(base)) return undefined;
+  return current(feature) === base ? base : undefined;
 };
 
 /** Clones a feature once per stable source identity within one isolated snapshot. */
@@ -66,12 +75,12 @@ const cloneFeatureCached = (feature: Feature, featureCloneCache: WeakMap<object,
  * immutable and unchanged.
  */
 const cloneHistoryFeatureCached = (feature: Feature): Feature => {
-  const cacheKey = getImmutableFeatureCacheKey(feature);
-  if (!cacheKey) return cloneFeature(feature);
-  const cached = historyFeatureCloneCache.get(cacheKey);
+  const immutableSource = getImmutableFeatureSource(feature);
+  if (!immutableSource) return cloneFeature(feature);
+  const cached = historyFeatureCloneCache.get(immutableSource);
   if (cached) return cached;
-  const cloned = deepFreezeFeature(cloneFeature(feature));
-  historyFeatureCloneCache.set(cacheKey, cloned);
+  const cloned = deepFreezeFeature(cloneFeature(immutableSource));
+  historyFeatureCloneCache.set(immutableSource, cloned);
   return cloned;
 };
 
