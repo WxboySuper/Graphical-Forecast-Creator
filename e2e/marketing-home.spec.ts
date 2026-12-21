@@ -97,3 +97,18 @@ test('marketing homepage falls back to loading MapLibre without IntersectionObse
     await context.close();
   }
 });
+
+test('marketing homepage keeps the static illustration when the MapLibre stylesheet fails', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.route('**/maplibre-gl.css', (route) => route.abort());
+    const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/maplibre-gl.css'));
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await failed;
+    await page.waitForTimeout(2000);
+    expect(await page.locator('.maplibregl-map').count()).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
