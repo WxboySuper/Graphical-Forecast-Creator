@@ -1,0 +1,33 @@
+src/components/PrivacyPolicy/PrivacyPolicyModal.test.tsx
+  s_78f5d678782251::t_b9820dac479b52 29,54
+  s_78f5d678782251::t_2afc26ce962c05 61,89,92,131,138,219,221,226-227,232-233,236-237,240,244,248,255,262,266
+src/components/PrivacyPolicy/PrivacyPolicyContentV4.tsx
+  s_78f5d678782251::t_2afc26ce962c05 4
+  s_78f5d678782251::t_2318f6b3a7bb61 53,193
+src/components/PrivacyPolicy/privacyPolicyConfig.ts
+  s_78f5d678782251::t_2318f6b3a7bb61 12,17,111
+  s_78f5d678782251::t_ce54fe5a2ec193 70-73,81,102,104
+  s_78f5d678782251::t_2afc26ce962c05 68
+  s_78f5d678782251::t_55e4637b853a0f 67
+  s_78f5d678782251::t_758fcc7b663a7e 69
+src/components/PrivacyPolicy/PrivacyPolicyContentV5.tsx
+  s_78f5d678782251::t_2318f6b3a7bb61 7,11,91,239
+privacy_policy.md
+  s_78f5d678782251::t_2318f6b3a7bb61 2,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98ec7cbf7c6d3c91c601db451f542b9fe22cc74a",
+  "prompts": {},
+  "sessions": {
+    "s_78f5d678782251": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296f9-f084-7ae2-a8cc-71162ca8b945",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
