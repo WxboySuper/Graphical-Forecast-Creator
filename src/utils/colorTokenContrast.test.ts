@@ -96,6 +96,10 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
   const darkModeCss = fs.readFileSync(path.join(REPO_ROOT, 'src/darkMode.css'), 'utf8');
   const toastCss = fs.readFileSync(path.join(REPO_ROOT, 'src/components/Toast/Toast.css'), 'utf8');
   const appCss = fs.readFileSync(path.join(REPO_ROOT, 'src/App.css'), 'utf8');
+  const verificationPanelCss = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/Verification/VerificationPanel.css'),
+    'utf8'
+  );
   const tailwindConfig = require(path.join(REPO_ROOT, 'tailwind.compat.config.js')) as TailwindCompatConfig;
 
   const lightTokens = parseCssCustomProperties(darkModeCss, ':root');
@@ -234,5 +238,15 @@ describe('Accessible semantic color tokens (WCAG 2.2 SC 1.4.3)', () => {
     expect(darkModeCss).toMatch(/\.dark-mode\s+\.App-footer\s+a\s*\{[^}]*var\(--link-color\)/);
     expect(darkModeCss).not.toMatch(/\.dark-mode\s+\.toast\b/);
     expect(darkModeCss).not.toMatch(/\.dark-mode\s+\.(save|load|cycle-history|copy-previous|discussion|export)-button[^{]*\{[^}]*!important/);
+
+    const genericDarkButtonSelectors = darkModeCss.match(/\.dark-mode\s+button:not\([^\n{]+/g) ?? [];
+    expect(genericDarkButtonSelectors.length).toBeGreaterThanOrEqual(2);
+    for (const selector of genericDarkButtonSelectors) {
+      expect(selector).toContain(':not(.save-button)');
+      expect(selector).toContain(':not(.load-button)');
+      expect(selector).toContain(':not(.clear-button)');
+    }
+
+    expect(verificationPanelCss).not.toMatch(/\.dark-mode\s+\.(load|clear)-button\b/);
   });
 });
