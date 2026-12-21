@@ -443,13 +443,46 @@ test('createInternalIncident failure includes a bounded scrubbed response body',
     }, fetchImpl),
     (error) => {
       assert.equal(error.httpStatus, 422);
-      assert.deepEqual(error.responseBody, responseBody);
+      assert.deepEqual(error.responseBody.errors, ['An attribute is unknown: wait']);
+      assert.equal(error.responseBody.requester_email, '[redacted]');
+      const serialized = JSON.stringify(error);
+      assert.ok(!serialized.includes('secret-token-value'));
+      assert.ok(!serialized.includes('ops@example.com'));
       assert.match(error.message, /internal incident create failed: HTTP 422/);
       assert.match(error.message, /An attribute is unknown: wait/);
       assert.ok(!error.message.includes('secret-token-value'));
       assert.ok(!error.message.includes('ops@example.com'));
       assert.match(error.message, /Bearer \[redacted\]/);
       assert.ok(error.message.length < 500);
+      return true;
+    },
+  );
+});
+
+test('createInternalIncident failure with an empty response body has no null suffix', async () => {
+  const fetchImpl = async () => new Response('', { status: 500 });
+  await assert.rejects(
+    () => createInternalIncident({
+      token: 'secret-token-value',
+      requesterEmail: 'ops@example.com',
+      summary: 'summary',
+      description: 'description',
+    }, fetchImpl),
+    (error) => {
+      assert.equal(error.message, 'Better Stack internal incident create failed: HTTP 500');
+      assert.equal(error.responseBody, undefined);
+      return true;
+    },
+  );
+});
+
+test('resolveInternalIncident failure does not redact non-secret API mentions', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ errors: ['Invalid API token'] }), { status: 500 });
+  await assert.rejects(
+    () => resolveInternalIncident({ token: 't', incidentId: 'inc-1' }, fetchImpl),
+    (error) => {
+      assert.match(error.message, /Invalid API token/);
+      assert.ok(!error.message.includes('[redacted] token'));
       return true;
     },
   );
