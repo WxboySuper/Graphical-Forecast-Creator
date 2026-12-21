@@ -5,7 +5,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { buttonVariants } from './button';
 import { Badge } from './badge';
 
@@ -139,33 +139,36 @@ const themes: Array<{ label: string; tokens: Record<string, string> }> = [
   { label: 'dark (.dark-mode)', tokens: darkTokens },
 ];
 
-function assertHoverContrast(
+function checkHoverContrast(
   component: string,
   variant: string,
   classes: string,
   tokens: Record<string, string>
-): void {
+): string[] {
   const hoverUtility = classes
     .split(/\s+/)
     .find((token) => token.startsWith('hover:bg-'));
-  expect(hoverUtility).toBeDefined();
+  if (!hoverUtility) {
+    return [`[${component} ${variant}] missing hover background utility`];
+  }
 
-  const hoverBgName = hoverUtility!.slice('hover:bg-'.length);
-  expect(hoverBgName).not.toMatch(/\/(\d+)$/);
-  expect(colorMap[hoverBgName]).toBeDefined();
+  const hoverBgName = hoverUtility.slice('hover:bg-'.length);
+  if (/\/(\d+)$/.test(hoverBgName)) {
+    return [`[${component} ${variant}] hover fill uses alpha modifier: ${hoverUtility}`];
+  }
+  if (colorMap[hoverBgName] === undefined) {
+    return [`[${component} ${variant}] hover fill has no Tailwind color token: ${hoverUtility}`];
+  }
 
   const fgHex = resolveColorToken(findHoverTextColor(classes, colorMap), tokens);
   const bgHex = resolveColorToken(colorMap[hoverBgName], tokens);
   const ratio = contrastRatio(fgHex, bgHex);
-
-  expect({
-    component,
-    variant,
-    fgHex,
-    bgHex,
-    ratio: Number(ratio.toFixed(2)),
-    passesAA: ratio >= WCAG_AA_NORMAL_TEXT,
-  }).toMatchObject({ passesAA: true });
+  if (ratio < WCAG_AA_NORMAL_TEXT) {
+    return [
+      `[${component} ${variant}] hover ${fgHex} on ${bgHex} is ${ratio.toFixed(2)}:1 (expected >= ${WCAG_AA_NORMAL_TEXT.toFixed(1)}:1)`,
+    ];
+  }
+  return [];
 }
 
 describe('Semantic Button and Badge hover contrast', () => {
@@ -190,24 +193,27 @@ describe('Semantic Button and Badge hover contrast', () => {
   const badgeVariantsList = ['default', 'secondary', 'destructive', 'success', 'warning', 'outline'] as const;
 
   test.each(themes)('Button hover fills are solid AA tokens in $label', ({ tokens }) => {
+    const failures: string[] = [];
     for (const variant of buttonVariantsList) {
       const classes = buttonVariants({ variant });
       if (!/\bhover:bg-/.test(classes)) {
         continue;
       }
-      assertHoverContrast('Button', variant, classes, tokens);
+      failures.push(...checkHoverContrast('Button', variant, classes, tokens));
     }
+    expect(failures).toEqual([]);
   });
 
   test.each(themes)('Badge hover fills are solid AA tokens in $label', ({ tokens }) => {
+    const failures: string[] = [];
     for (const variant of badgeVariantsList) {
-      const { container, unmount } = render(<Badge variant={variant}>Badge</Badge>);
-      const element = container.firstElementChild as HTMLElement;
-      const classes = element.className;
+      render(<Badge variant={variant}>Badge</Badge>);
+      const classes = screen.getByText('Badge').className;
       if (/\bhover:bg-/.test(classes)) {
-        assertHoverContrast('Badge', variant, classes, tokens);
+        failures.push(...checkHoverContrast('Badge', variant, classes, tokens));
       }
-      unmount();
+      cleanup();
     }
+    expect(failures).toEqual([]);
   });
 });
