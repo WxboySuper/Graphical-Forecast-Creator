@@ -1,0 +1,33 @@
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_c8d598ffc74537::t_2597d24d74a0ec 38,72-87
+src/components/Winter/core/winterLayerMapping.ts
+  s_c8d598ffc74537::t_556e9ab36c4a62 12,18,73-75
+src/components/Winter/core/winterEditorOverrides.ts
+  s_c8d598ffc74537::t_eb476ae9fb813d 22-25,35,50
+src/components/Winter/core/winterModel.ts
+  s_c8d598ffc74537::t_648e7d8f685c19 97-98
+  s_c8d598ffc74537::t_8d3f0fcb43c2fa 237,262-264,548-551,559,561
+  s_c8d598ffc74537::t_71ad37416d430a 236
+src/components/Winter/core/winterTypes.ts
+  s_c8d598ffc74537::t_0d6a668577ac74 46-47
+src/components/Winter/core/winterAreaMapping.ts
+  s_c8d598ffc74537::t_d01b755f2ed84c 14,20,23,28-47,57-59
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_c8d598ffc74537::t_dec806864fedd8 122-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb5af8cc2ea5dc313b1663631859f64fc535942f",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
