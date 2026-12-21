@@ -187,6 +187,14 @@ describe('winter slice', () => {
     expect(state.forecast.timeline).toEqual([timelineEntry]);
     expect(state.forecast.discussion).toBe('Updated after drawing.');
     expect(state.forecast.amountUnit).toBe('centimeters');
+
+    state = reducer(state, redoWinterEdit());
+    expect(state.forecast.layers).toEqual([layer]);
+    expect(state.forecast.areas).toEqual([area]);
+    expect(state.forecast.windows).toEqual([windowEntry]);
+    expect(state.forecast.timeline).toEqual([timelineEntry]);
+    expect(state.forecast.discussion).toBe('Updated after drawing.');
+    expect(state.forecast.amountUnit).toBe('centimeters');
   });
 
   test('clears all layers when setWinterLayers receives an empty list', () => {
