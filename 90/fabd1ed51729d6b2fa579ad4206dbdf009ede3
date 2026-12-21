@@ -1,0 +1,19 @@
+src/store/forecastSnapshotHelpers.test.ts
+  s_c336634486abff::t_bf27f704e474a8 170-178,189,192,210,215,235,238-239,242,261-262,265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90fabd1ed51729d6b2fa579ad4206dbdf009ede3",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
