@@ -168,9 +168,13 @@ function initMaps(maplibregl){document.querySelectorAll('.ml').forEach(el=>{if(e
 const mapOpts=document.body.dataset,mapModule=mapOpts.maplibreModule,mapCss=mapOpts.maplibreCss;
 const isMapAsset=u=>{try{const x=new URL(u,location.href);return x.origin===location.origin&&x.pathname.startsWith('/assets/h/maplibre-')}catch{return false}};
 let mapsLoading=false,mapsLoaded=false;
-function loadMaps(){if(mapsLoading||mapsLoaded||!isMapAsset(mapModule)||!isMapAsset(mapCss)||!document.querySelector('.ml'))return;mapsLoading=true;
- if(!document.querySelector('link[rel=stylesheet][data-maplibre]')){const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';document.head.append(l)}
- import(new URL(mapModule,location.href).href).then(m=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');mapsLoaded=true;initMaps(lib)}).catch(err=>{mapsLoading=false;console.warn('Hero map unavailable; showing the static background.',err)})}
+function cssReady(){const existing=document.querySelector('link[rel=stylesheet][data-maplibre]');if(existing)return Promise.resolve();
+ return new Promise(resolve=>{const l=document.createElement('link');l.rel='stylesheet';l.href=new URL(mapCss,location.href).href;l.dataset.maplibre='';l.onload=resolve;l.onerror=resolve;document.head.append(l)})}
+function loadMaps(){if(mapsLoaded)return;if(mapsLoading)return;
+ if(!isMapAsset(mapModule)||!isMapAsset(mapCss)){console.warn('MapLibre asset URLs are missing or invalid.');return}
+ if(!document.querySelector('.ml'))return;
+ mapsLoading=true;
+ Promise.all([cssReady(),import(new URL(mapModule,location.href).href)]).then(([,m])=>{const lib=m.default||m;if(typeof lib.Map!=='function')throw new Error('Unexpected maplibre-gl module shape');initMaps(lib);mapsLoaded=true}).catch(err=>{mapsLoading=false;mapsLoaded=false;console.warn('Hero map unavailable; showing the static background.',err)})}
 function watchMaps(){const boxes=[...document.querySelectorAll('.appbox')].filter(b=>b.querySelector('.ml'));if(!boxes.length)return;
  if(typeof IntersectionObserver!=='function'){loadMaps();return}
  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();loadMaps()}},{rootMargin:'200px 0px'});
