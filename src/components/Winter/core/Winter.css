@@ -121,6 +121,40 @@
   background: #dfe9f2;
 }
 
+.winter-map .ol-zoom {
+  top: auto;
+  left: auto;
+  right: 12px;
+  bottom: 44px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+
+.winter-map .ol-zoom button {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.winter-map .ol-zoom button:hover {
+  background: var(--bg-tertiary);
+}
+
 .winter-map--loading {
   display: flex;
   align-items: center;
