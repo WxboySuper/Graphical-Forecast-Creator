@@ -4,6 +4,7 @@
   "appUrl": "https://app.gfcweather.com",
   "betaUrl": "https://beta.gfcweather.com",
   "contactEmail": "contact@gfcweather.com",
+  "securityEmail": "security@gfcweather.com",
   "versionLabel": "v2",
   "description": "Make your own weather forecast, free. Draw it on a map, write your discussion, track radar and alerts, and verify how it held up. For anyone, at any skill level.",
   "monthlyPrice": "$3",

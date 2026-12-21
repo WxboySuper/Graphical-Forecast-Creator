@@ -199,6 +199,22 @@ const assertUniqueOutputs = (records) => {
   }
 };
 
+/**
+ * RFC 9116 security.txt. Expires is one year after the build, so every production deploy refreshes it.
+ */
+export const securityTxt = (site, now = new Date()) => {
+  const expires = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return [
+    `Contact: mailto:${site.securityEmail}`,
+    `Contact: ${site.repoUrl}/security/advisories/new`,
+    `Expires: ${expires}`,
+    `Policy: ${site.repoUrl}/blob/main/SECURITY.md`,
+    `Canonical: ${site.siteUrl}/.well-known/security.txt`,
+    'Preferred-Languages: en',
+    '',
+  ].join('\n');
+};
+
 /** Builds the marketing site into outDir and returns the rendered page routes. */
 export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', 'dist') } = {}) => {
   const srcDir = path.join(root, 'marketing', 'src');
@@ -230,6 +246,8 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
     writeFileSync(target, record.html);
   }
   writeFileSync(path.join(outDir, 'sitemap.xml'), sitemapXml(site.siteUrl, records));
+  mkdirSync(path.join(outDir, '.well-known'), { recursive: true });
+  writeFileSync(path.join(outDir, '.well-known', 'security.txt'), securityTxt(site));
   writeFileSync(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${site.siteUrl}/sitemap.xml\n`);
   return records.map((record) => record.route);
 };

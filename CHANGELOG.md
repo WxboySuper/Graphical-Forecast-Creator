@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Security reports:** The contact page now lists how to report a security problem privately by email or through GitHub, and gfcweather.com publishes a security.txt file and security policy.
+
 <!-- Add stable-line changes here. -->
 
 #### Changed
