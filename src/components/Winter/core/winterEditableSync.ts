@@ -1,0 +1,82 @@
+/** Pure helpers that turn editor edits into stored forecast updates and override state. */
+import type { WinterArea as StoredArea, WinterForecast, WinterLayer as StoredLayer } from '../../../types/winter';
+import type { ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
+import { syncOverridesWithEdit } from './winterEditorOverrides';
+import { legacyAreasToStored, legacyLayersToStored } from './winterReduxModel';
+import type { WinterArea, WinterForecastDoc, WinterLayer } from './winterTypes';
+import { isEqual } from './winterValueEquality';
+
+const AREA_COALESCE_WINDOW_MS = 1500;
+
+export interface AreaCoalesceMarker {
+  key: string;
+  at: number;
+}
+
+export const shouldCoalesceAreas = (last: AreaCoalesceMarker | null, key: string | undefined, now: number): boolean =>
+  Boolean(key) && last !== null && last.key === key && now - last.at < AREA_COALESCE_WINDOW_MS;
+
+export interface ForecastUpdate {
+  forecast: WinterForecast;
+  layers: StoredLayer[];
+  areas: StoredArea[];
+  layersChanged: boolean;
+  areasChanged: boolean;
+}
+
+interface ForecastChanges {
+  layers: StoredLayer[];
+  areas: StoredArea[];
+  layersChanged: boolean;
+  areasChanged: boolean;
+}
+
+const applyForecastChanges = (previous: WinterForecast, changes: ForecastChanges): WinterForecast => {
+  if (!changes.layersChanged && !changes.areasChanged) return previous;
+  return {
+    ...previous,
+    ...(changes.layersChanged ? { layers: changes.layers } : {}),
+    ...(changes.areasChanged ? { areas: changes.areas } : {}),
+  };
+};
+
+/** Maps an edited legacy document to the stored layers and areas, keeping unchanged references. */
+export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast: WinterForecast): ForecastUpdate => {
+  const layers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
+  const areas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
+  const changes: ForecastChanges = {
+    layers,
+    areas,
+    layersChanged: !isEqual(previousForecast.layers, layers),
+    areasChanged: !isEqual(previousForecast.areas, areas),
+  };
+  return { ...changes, forecast: applyForecastChanges(previousForecast, changes) };
+};
+
+/** Maps an edited legacy area list to stored areas, keeping the previous forecast when unchanged. */
+export const buildAreasUpdate = (
+  nextAreasLegacy: WinterArea[],
+  previousForecast: WinterForecast,
+): { forecast: WinterForecast; areas: StoredArea[]; areasChanged: boolean } => {
+  const areas = legacyAreasToStored(nextAreasLegacy, previousForecast.areas);
+  const areasChanged = !isEqual(previousForecast.areas, areas);
+  return {
+    forecast: areasChanged ? { ...previousForecast, areas } : previousForecast,
+    areas,
+    areasChanged,
+  };
+};
+
+/** Keeps override objects stable when an edit did not change them. */
+export const syncOverridesForDoc = (
+  activeCategories: ActiveCategoryOverrides,
+  thresholds: ThresholdOverrides,
+  currentLayers: WinterLayer[],
+  nextLayers: WinterLayer[],
+): { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides } => {
+  const synced = syncOverridesWithEdit(activeCategories, thresholds, currentLayers, nextLayers);
+  return {
+    activeCategories: isEqual(activeCategories, synced.activeCategories) ? activeCategories : synced.activeCategories,
+    thresholds: isEqual(thresholds, synced.thresholds) ? thresholds : synced.thresholds,
+  };
+};

@@ -25,17 +25,20 @@ import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
 import { createBlankDoc } from './winterModel';
 import { getWinterStorageKey, saveWinterDoc } from './winterPersistence';
 import {
+  buildAreasUpdate,
+  buildForecastUpdate,
+  shouldCoalesceAreas,
+  syncOverridesForDoc,
+  type AreaCoalesceMarker,
+} from './winterEditableSync';
+import {
   editorFieldsFromDoc,
   editorOverridesFromLayers,
-  isEqual,
-  legacyAreasToStored,
   legacyDocToStoredForecast,
-  legacyLayersToStored,
   projectWinterDoc,
   projectWinterDocParts,
   storedAreasToLegacy,
   storedLayersToLegacy,
-  syncOverridesWithEdit,
   type ActiveCategoryOverrides,
   type ThresholdOverrides,
   type WinterEditorFields,
@@ -44,7 +47,6 @@ import { resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 
 const AUTOSAVE_DELAY_MS = 450;
-const AREA_COALESCE_WINDOW_MS = 1500;
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
 
@@ -67,14 +69,6 @@ export interface WinterForecastController {
   lastSaved: Date;
   discussionResetKey: number;
 }
-
-interface AreaCoalesceMarker {
-  key: string;
-  at: number;
-}
-
-const shouldCoalesceAreas = (last: AreaCoalesceMarker | null, key: string | undefined, now: number): boolean =>
-  Boolean(key) && last !== null && last.key === key && now - last.at < AREA_COALESCE_WINDOW_MS;
 
 // @codescene(disable:"Complex Method", disable:"Large Method", disable:"Overall Code Complexity")
 // skipcq: JS-D1001
@@ -203,39 +197,24 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const currentDoc = docRef.current;
     const nextDoc = updater(currentDoc);
     if (nextDoc === currentDoc) return nextDoc;
-    const previousForecast = forecastRef.current;
-    const nextLayers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
-    const nextAreas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
-    let nextForecast = previousForecast;
-    if (!isEqual(previousForecast.layers, nextLayers)) {
-      dispatch(setWinterLayers(nextLayers));
-      nextForecast = { ...nextForecast, layers: nextLayers };
-    }
-    if (!isEqual(previousForecast.areas, nextAreas)) {
-      dispatch(setWinterAreas(nextAreas));
-      nextForecast = { ...nextForecast, areas: nextAreas };
-    }
-    const syncedOverrides = syncOverridesWithEdit(
+    const update = buildForecastUpdate(nextDoc, forecastRef.current);
+    if (update.layersChanged) dispatch(setWinterLayers(update.layers));
+    if (update.areasChanged) dispatch(setWinterAreas(update.areas));
+    const nextOverrides = syncOverridesForDoc(
       activeCategoriesRef.current,
       thresholdsRef.current,
       currentDoc.layers,
       nextDoc.layers,
     );
-    const nextActiveCategories = isEqual(activeCategoriesRef.current, syncedOverrides.activeCategories)
-      ? activeCategoriesRef.current
-      : syncedOverrides.activeCategories;
-    const nextThresholds = isEqual(thresholdsRef.current, syncedOverrides.thresholds)
-      ? thresholdsRef.current
-      : syncedOverrides.thresholds;
     const nextEditor = editorFieldsFromDoc(nextDoc);
-    const projected = projectWinterDoc(nextEditor, nextForecast, nextActiveCategories, nextThresholds);
-    forecastRef.current = nextForecast;
-    activeCategoriesRef.current = nextActiveCategories;
-    thresholdsRef.current = nextThresholds;
+    const projected = projectWinterDoc(nextEditor, update.forecast, nextOverrides.activeCategories, nextOverrides.thresholds);
+    forecastRef.current = update.forecast;
+    activeCategoriesRef.current = nextOverrides.activeCategories;
+    thresholdsRef.current = nextOverrides.thresholds;
     docRef.current = projected;
     setEditor(nextEditor);
-    setActiveCategories(nextActiveCategories);
-    setThresholds(nextThresholds);
+    setActiveCategories(nextOverrides.activeCategories);
+    setThresholds(nextOverrides.thresholds);
     dirtyRef.current = true;
     return projected;
   }, [dispatch]);
@@ -245,25 +224,22 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const currentDoc = docRef.current;
     const nextAreasLegacy = updater(currentDoc.areas);
     if (nextAreasLegacy === currentDoc.areas) return false;
-    const previousForecast = forecastRef.current;
-    const nextAreas = legacyAreasToStored(nextAreasLegacy, previousForecast.areas);
-    if (isEqual(previousForecast.areas, nextAreas)) return false;
+    const update = buildAreasUpdate(nextAreasLegacy, forecastRef.current);
+    if (!update.areasChanged) return false;
     const now = Date.now();
     if (shouldCoalesceAreas(areaCoalesceRef.current, coalesceKey, now)) {
-      dispatch(coalesceWinterAreas(nextAreas));
+      dispatch(coalesceWinterAreas(update.areas));
     } else {
-      dispatch(setWinterAreas(nextAreas));
+      dispatch(setWinterAreas(update.areas));
     }
     areaCoalesceRef.current = coalesceKey ? { key: coalesceKey, at: now } : null;
-    const nextForecast = { ...previousForecast, areas: nextAreas };
-    forecastRef.current = nextForecast;
-    const projected = projectWinterDoc(
+    forecastRef.current = update.forecast;
+    docRef.current = projectWinterDoc(
       editorFieldsFromDoc(currentDoc),
-      nextForecast,
+      update.forecast,
       activeCategoriesRef.current,
       thresholdsRef.current,
     );
-    docRef.current = projected;
     dirtyRef.current = true;
     return true;
   }, [dispatch]);
