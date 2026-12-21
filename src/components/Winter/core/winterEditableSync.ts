@@ -22,6 +22,7 @@ export interface ForecastUpdate {
   areas: StoredArea[];
   layersChanged: boolean;
   areasChanged: boolean;
+  amountUnitChanged: boolean;
 }
 
 interface ForecastChanges {
@@ -50,7 +51,10 @@ export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast
     layersChanged: !isEqual(previousForecast.layers, layers),
     areasChanged: !isEqual(previousForecast.areas, areas),
   };
-  return { ...changes, forecast: applyForecastChanges(previousForecast, changes) };
+  const amountUnitChanged = nextDoc.amountUnit !== previousForecast.amountUnit;
+  const withCollections = applyForecastChanges(previousForecast, changes);
+  const forecast = amountUnitChanged ? { ...withCollections, amountUnit: nextDoc.amountUnit } : withCollections;
+  return { ...changes, amountUnitChanged, forecast };
 };
 
 /** Maps an edited legacy area list to stored areas, keeping the previous forecast when unchanged. */

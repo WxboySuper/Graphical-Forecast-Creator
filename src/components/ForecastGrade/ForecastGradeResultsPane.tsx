@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import type { StormReport } from '../../types/stormReports';
 import type { GradeCard } from '../../types/forecastGrade';
 import type { ComponentKey, PackageGrade, ProductGrade, ProductKind } from '../../utils/verificationV2';
+import { TabsContent } from '../ui/tabs';
 import GradeHeadline from './GradeHeadline';
 import ScoreBreakdown from './ScoreBreakdown';
 import DataQualityPanel from './DataQualityPanel';
@@ -78,33 +79,53 @@ const ForecastGradeResultsPane: React.FC<ForecastGradeResultsPaneProps> = ({
     )}
 
     {result && (
-      <div className="mt-3">
-        <GradeHeadline pkg={result} activeProduct={grade.activeProduct} onSelectProduct={onSelectProduct} />
-        {activeProductGrade && (
-          <ScoreBreakdown
-            product={activeProductGrade}
-            activeComponent={activeComponent}
-            onSelectComponent={onSelectComponent}
-            open={openSection === 'breakdown'}
-            onToggle={() => toggleSection('breakdown')}
-          />
-        )}
-        <DataQualityPanel pkg={result} open={openSection === 'quality'} onToggle={() => toggleSection('quality')} />
-        <ReportTable
-          reports={grade.reports}
-          product={grade.activeProduct}
-          selectedId={selectedReportId}
-          onSelect={onSelectReport}
-          open={openSection === 'reports'}
-          onToggle={() => toggleSection('reports')}
-        />
-        <DatEvidencePanel
-          evidence={grade.datEvidence}
-          error={grade.datError}
-          open={openSection === 'dat'}
-          onToggle={() => toggleSection('dat')}
-        />
-      </div>
+      <GradeHeadline
+        pkg={result}
+        activeProduct={grade.activeProduct}
+        onSelectProduct={onSelectProduct}
+        className="mt-3"
+      >
+        {result.products.map((product) => (
+          <TabsContent
+            key={product.product}
+            value={product.product}
+            className="fg-product-tabpanel mt-0"
+          >
+            {product.product === grade.activeProduct && (
+              <>
+                {activeProductGrade && (
+                  <ScoreBreakdown
+                    product={activeProductGrade}
+                    activeComponent={activeComponent}
+                    onSelectComponent={onSelectComponent}
+                    open={openSection === 'breakdown'}
+                    onToggle={() => toggleSection('breakdown')}
+                  />
+                )}
+                <DataQualityPanel
+                  pkg={result}
+                  open={openSection === 'quality'}
+                  onToggle={() => toggleSection('quality')}
+                />
+                <ReportTable
+                  reports={grade.reports}
+                  product={grade.activeProduct}
+                  selectedId={selectedReportId}
+                  onSelect={onSelectReport}
+                  open={openSection === 'reports'}
+                  onToggle={() => toggleSection('reports')}
+                />
+                <DatEvidencePanel
+                  evidence={grade.datEvidence}
+                  error={grade.datError}
+                  open={openSection === 'dat'}
+                  onToggle={() => toggleSection('dat')}
+                />
+              </>
+            )}
+          </TabsContent>
+        ))}
+      </GradeHeadline>
     )}
 
     {grade.tier !== 'signed-out' && (
