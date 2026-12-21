@@ -33,7 +33,7 @@
 .toast {
   padding: 12px 20px;
   border-radius: 4px;
-  color: white;
+  color: var(--toast-fg, #ffffff);
   font-size: 0.9rem;
   font-weight: 500;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
@@ -78,19 +78,23 @@
 }
 
 .toast-info {
-  background-color: #3f51b5;
+  background-color: var(--toast-info-bg, #3f51b5);
+  color: var(--toast-fg, #ffffff);
 }
 
 .toast-success {
-  background-color: #4caf50;
+  background-color: var(--toast-success-bg, #1b7a3d);
+  color: var(--toast-fg, #ffffff);
 }
 
 .toast-warning {
-  background-color: #ff9800;
+  background-color: var(--toast-warning-bg, #b25000);
+  color: var(--toast-fg, #ffffff);
 }
 
 .toast-error {
-  background-color: #f44336;
+  background-color: var(--toast-error-bg, #c62828);
+  color: var(--toast-fg, #ffffff);
 }
 
 @keyframes slideIn {
@@ -113,21 +117,4 @@
     transform: translateX(100%);
     opacity: 0;
   }
-}
-
-/* Dark mode overrides — tones down brightness on dark backgrounds */
-.dark-mode .toast-info {
-  background-color: #303f9f;
-}
-
-.dark-mode .toast-success {
-  background-color: #388e3c;
-}
-
-.dark-mode .toast-warning {
-  background-color: #f57c00;
-}
-
-.dark-mode .toast-error {
-  background-color: #d32f2f;
 }
