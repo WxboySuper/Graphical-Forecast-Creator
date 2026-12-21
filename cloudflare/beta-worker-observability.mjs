@@ -108,11 +108,24 @@ function trimmedEnvValue(env, key, maxLength) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, maxLength) : null;
 }
 
+const MAX_AGGREGATE_ERROR_PARTS = 5;
+
+/** @param {unknown} item */
+function formatAggregateDetailItem(item) {
+  try {
+    if (item instanceof Error) return item.message;
+    if (item && typeof item === 'object') return JSON.stringify(item) ?? '[object]';
+    return String(item);
+  } catch {
+    return '[unstringifiable]';
+  }
+}
+
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
 function buildSentryEvent(env, error, source, eventId) {
   const rawMessage = error instanceof Error ? error.message : error ?? '';
-  const aggregateDetails = error instanceof AggregateError && Array.isArray(error.errors)
-    ? `: ${error.errors.map((item) => (item instanceof Error ? item.message : String(item))).join('; ')}`
+  const aggregateDetails = error instanceof AggregateError && Array.isArray(error.errors) && error.errors.length
+    ? `: ${error.errors.slice(0, MAX_AGGREGATE_ERROR_PARTS).map(formatAggregateDetailItem).join('; ')}${error.errors.length > MAX_AGGREGATE_ERROR_PARTS ? '; …' : ''}`
     : '';
   const message = scrubLogText(`${rawMessage}${aggregateDetails}`) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';

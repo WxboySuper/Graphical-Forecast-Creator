@@ -1585,22 +1585,22 @@ export default {
       try {
         const capability = getBetaTstmCapability(env);
         if (!capability.available) {
-          if (capability.reason !== 'emergency_disabled') {
-            try {
-              await runTrackedOpsStateTeardown({ env });
-            } catch (error) {
-              await reportScheduledFailure(
-                ctx,
-                env,
-                'scheduled-tstm-status-teardown-failed',
-                '[beta-worker] TSTM status teardown failed',
-                error,
-              );
-            }
-            console.info('[beta-worker] TSTM status sync skipped', scrubBetaWorkerText(capability.reason ?? 'unspecified'));
-            return;
+          try {
+            await runTrackedOpsStateTeardown({ env });
+          } catch (error) {
+            await reportScheduledFailure(
+              ctx,
+              env,
+              'scheduled-tstm-status-teardown-failed',
+              '[beta-worker] TSTM status teardown failed',
+              error,
+            );
           }
-          console.info('[beta-worker] TSTM status sync reconciling tracked state during emergency disable');
+          console.info(
+            '[beta-worker] TSTM status sync skipped after tracked-state teardown',
+            scrubBetaWorkerText(capability.reason ?? 'unspecified'),
+          );
+          return;
         }
         await tstmWorker.scheduled(controller, env, ctx);
       } catch (error) {
