@@ -1,16 +1,32 @@
 import reducer, {
   addWinterArea,
+  addWinterCategory,
   addWinterLayer,
   addWinterTimelineEntry,
   addWinterWindow,
   removeWinterArea,
+  removeWinterCategory,
   removeWinterLayer,
   removeWinterTimelineEntry,
   removeWinterWindow,
+  renameWinterLayer,
+  reorderWinterLayer,
+  redoWinterEdit,
   replaceWinterForecast,
   resetWinterForecast,
   setWinterAmountUnit,
   setWinterDiscussion,
+  setWinterLayerThresholds,
+  setWinterLayerVisibility,
+  selectWinterCanRedo,
+  selectWinterCanUndo,
+  selectWinterAreasForLayer,
+  selectWinterCategories,
+  selectWinterForecast,
+  selectWinterLayerById,
+  undoWinterEdit,
+  updateWinterArea,
+  updateWinterCategory,
   updateWinterWindow,
 } from './winterSlice';
 import { createInitialWinterForecast } from '../types/winter';
@@ -54,7 +70,7 @@ const timelineEntry = {
 
 describe('winter slice', () => {
   test('starts from an empty forecast in inches', () => {
-    expect(reducer(undefined, { type: 'init' })).toEqual(createInitialWinterForecast());
+    expect(selectWinterForecast({ winter: reducer(undefined, { type: 'init' }) })).toEqual(createInitialWinterForecast());
   });
 
   test('adds windows, layers, areas, and timeline entries without mutating the previous state', () => {
@@ -64,21 +80,21 @@ describe('winter slice', () => {
     next = reducer(next, addWinterArea(area));
     next = reducer(next, addWinterTimelineEntry(timelineEntry));
 
-    expect(initial).toEqual(createInitialWinterForecast());
-    expect(next.windows).toEqual([windowEntry]);
-    expect(next.layers).toEqual([layer]);
-    expect(next.areas).toEqual([area]);
-    expect(next.timeline).toEqual([timelineEntry]);
+    expect(initial.forecast).toEqual(createInitialWinterForecast());
+    expect(next.forecast.windows).toEqual([windowEntry]);
+    expect(next.forecast.layers).toEqual([layer]);
+    expect(next.forecast.areas).toEqual([area]);
+    expect(next.forecast.timeline).toEqual([timelineEntry]);
   });
 
   test('ignores a second entry with an existing ID and updates by ID', () => {
     const withWindow = reducer(undefined, addWinterWindow(windowEntry));
     const duplicate = reducer(withWindow, addWinterWindow({ ...windowEntry, name: 'Copy' }));
-    expect(duplicate.windows).toEqual([windowEntry]);
+    expect(duplicate.forecast.windows).toEqual([windowEntry]);
 
     const renamed = { ...windowEntry, name: 'Sunday event' };
-    expect(reducer(duplicate, updateWinterWindow(renamed)).windows).toEqual([renamed]);
-    expect(reducer(duplicate, updateWinterWindow({ ...windowEntry, id: 'missing' })).windows).toEqual([windowEntry]);
+    expect(reducer(duplicate, updateWinterWindow(renamed)).forecast.windows).toEqual([renamed]);
+    expect(reducer(duplicate, updateWinterWindow({ ...windowEntry, id: 'missing' })).forecast.windows).toEqual([windowEntry]);
   });
 
   test('removes entries by ID', () => {
@@ -91,24 +107,64 @@ describe('winter slice', () => {
     next = reducer(next, removeWinterArea('area-1'));
     next = reducer(next, removeWinterTimelineEntry('entry-1'));
 
-    expect(next.windows).toEqual([]);
-    expect(next.layers).toEqual([]);
-    expect(next.areas).toEqual([]);
-    expect(next.timeline).toEqual([]);
+    expect(next.forecast.windows).toEqual([]);
+    expect(next.forecast.layers).toEqual([]);
+    expect(next.forecast.areas).toEqual([]);
+    expect(next.forecast.timeline).toEqual([]);
   });
 
   test('sets the discussion and the amount unit', () => {
     let next = reducer(undefined, setWinterDiscussion('Snow spreads from west to east overnight.'));
     next = reducer(next, setWinterAmountUnit('centimeters'));
 
-    expect(next.discussion).toBe('Snow spreads from west to east overnight.');
-    expect(next.amountUnit).toBe('centimeters');
+    expect(next.forecast.discussion).toBe('Snow spreads from west to east overnight.');
+    expect(next.forecast.amountUnit).toBe('centimeters');
   });
 
   test('replaces the whole forecast and resets to the initial one', () => {
     const forecast = { ...createInitialWinterForecast(), discussion: 'Loaded forecast.' };
     const replaced = reducer(undefined, replaceWinterForecast(forecast));
-    expect(replaced).toEqual(forecast);
-    expect(reducer(replaced, resetWinterForecast())).toEqual(createInitialWinterForecast());
+    expect(replaced.forecast).toEqual(forecast);
+    expect(reducer(replaced, resetWinterForecast()).forecast).toEqual(createInitialWinterForecast());
+  });
+
+  test('edits layer order, visibility, categories, thresholds, and area geometry', () => {
+    const second = { ...layer, id: 'layer-2', name: 'Ice' };
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterLayer(second));
+    state = reducer(state, renameWinterLayer({ layerId: 'layer-1', name: 'Snow totals' }));
+    state = reducer(state, reorderWinterLayer({ layerId: 'layer-2', toIndex: 0 }));
+    state = reducer(state, setWinterLayerVisibility({ layerId: 'layer-1', visible: false }));
+    state = reducer(state, addWinterCategory({ layerId: 'layer-1', category: { id: 'cat-3', label: 'Custom', color: '#123456', minAmount: -3, maxAmount: 400 } }));
+    state = reducer(state, updateWinterCategory({ layerId: 'layer-1', categoryId: 'cat-3', changes: { label: 'Updated', color: '#abcdef', minAmount: 10, maxAmount: 2 } }));
+    state = reducer(state, setWinterLayerThresholds({ layerId: 'layer-1', thresholds: [-5, 140] }));
+    state = reducer(state, addWinterArea(area));
+    const changedArea = { ...area, geometry: { type: 'Polygon' as const, coordinates: [[[-98, 34], [-96, 34], [-96, 36], [-98, 34]]] } };
+    state = reducer(state, updateWinterArea(changedArea));
+    state = reducer(state, removeWinterCategory({ layerId: 'layer-1', categoryId: 'cat-3' }));
+
+    expect(state.forecast.layers.map((entry) => entry.id)).toEqual(['layer-2', 'layer-1']);
+    expect(state.forecast.layers[1]).toMatchObject({ name: 'Snow totals', visible: false, thresholds: [-5, 140] });
+    expect(state.forecast.layers[1].categories).toEqual(layer.categories);
+    expect(state.forecast.areas[0].geometry).toEqual(changedArea.geometry);
+    expect(selectWinterLayerById({ winter: state }, 'layer-1')?.name).toBe('Snow totals');
+    expect(selectWinterCategories({ winter: state }, 'layer-1')).toEqual(layer.categories);
+    expect(selectWinterAreasForLayer({ winter: state }, 'layer-1')).toEqual([changedArea]);
+  });
+
+  test('undoes and redoes edits, and drops redo history after a new edit', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, renameWinterLayer({ layerId: 'layer-1', name: 'Updated' }));
+    expect(state.forecast.layers[0].name).toBe('Updated');
+    expect(selectWinterCanUndo({ winter: state })).toBe(true);
+    state = reducer(state, undoWinterEdit());
+    expect(state.forecast.layers[0].name).toBe(layer.name);
+    expect(selectWinterCanRedo({ winter: state })).toBe(true);
+    state = reducer(state, redoWinterEdit());
+    expect(state.forecast.layers[0].name).toBe('Updated');
+    state = reducer(state, undoWinterEdit());
+    state = reducer(state, setWinterLayerVisibility({ layerId: 'layer-1', visible: false }));
+    expect(selectWinterCanRedo({ winter: state })).toBe(false);
+    expect(state.forecast.layers[0].visible).toBe(false);
   });
 });

@@ -1,0 +1,9 @@
+# Winter forecast state contract
+
+Winter keeps its editable forecast in `WinterForecast`. The persisted envelope remains `{ schemaVersion, workspaceId: 'winter', forecast }`, so version 1 saves continue to load and newly added editor state does not enter local or cloud payloads.
+
+`winterSlice` holds the forecast together with in-memory `past` and `future` snapshots. Layer, category, and polygon area actions record an undo step. Undo and redo restore the forecast snapshot; a new edit after undo clears the redo path. History is capped at 100 snapshots and resets when a forecast is restored or reset.
+
+Layers remain in user order in the `layers` array. Categories belong to their layer, and polygon areas remain in the top-level `areas` array with `layerId` references. Removing a layer or category does not rewrite those references. This preserves the existing contract that saved stale references load and leaves cleanup to an editor.
+
+Persistence checks the shape and finite numeric values. It does not constrain category ranges, threshold values, ordering, overlaps, or gaps. Those values belong to the forecaster.
