@@ -1,0 +1,21 @@
+src/components/Winter/sidebar/panels/AreasPanel.test.tsx
+  s_c8d598ffc74537::t_d06df88c16d639 1-35
+src/components/Winter/core/useWinterForecast.test.ts
+  s_c8d598ffc74537::t_20f935d1f06c59 8,576-626
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "654c636c4996ec788a7374ad07f173ff7e2e33d4",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
