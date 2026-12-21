@@ -3,12 +3,14 @@
  */
 import * as turf from '@turf/turf';
 import type { StormReport } from '../../types/stormReports';
+import { SPC_NEIGHBORHOOD_MILES } from './constants';
 import {
   evaluateGrid,
   isGradableEvaluation,
   roundTo,
   type GridEvaluation,
 } from './gridEvaluation';
+import * as neighborhood from './neighborhood';
 import type { ProductContour, VerificationGrid } from './neighborhood';
 
 const squarePolygon = (
@@ -119,6 +121,47 @@ describe('gridEvaluation', () => {
 
       expect(evaluation.observed).toEqual([1, 1, 0]);
       expect(evaluation.observedFrequency).toBeCloseTo(2 / 3, 5);
+    });
+
+    it('matches Turf 25-mile threshold at boundary distances', () => {
+      const origin = report({ latitude: 42, longitude: -93 });
+      const justInside = turf.destination([-93, 42], SPC_NEIGHBORHOOD_MILES - 0.01, 45, {
+        units: 'miles',
+      }).geometry.coordinates as [number, number];
+      const justOutside = turf.destination([-93, 42], SPC_NEIGHBORHOOD_MILES + 0.01, 45, {
+        units: 'miles',
+      }).geometry.coordinates as [number, number];
+
+      const evaluation = evaluateGrid(grid([justInside, justOutside]), [], [origin]);
+      expect(evaluation.observed).toEqual([1, 0]);
+    });
+
+    it('builds the spatial report index once and passes it to isWithinNeighborhood instead of raw arrays', () => {
+      const reports = [
+        report({ id: 'r1', latitude: 35, longitude: -97 }),
+        report({ id: 'r2', latitude: 36, longitude: -98 }),
+      ];
+      const points: [number, number][] = [
+        [-97, 35],
+        [-98, 36],
+        [-120, 45],
+      ];
+
+      const buildSpy = jest.spyOn(neighborhood, 'buildReportNeighborhoodIndex');
+      const checkSpy = jest.spyOn(neighborhood, 'isWithinNeighborhood');
+
+      try {
+        const evaluation = evaluateGrid(grid(points), [], reports);
+        expect(evaluation.observed).toEqual([1, 1, 0]);
+        expect(buildSpy).toHaveBeenCalledTimes(1);
+        expect(checkSpy).toHaveBeenCalledTimes(points.length);
+        for (const [, arg] of checkSpy.mock.calls) {
+          expect(Array.isArray(arg)).toBe(false);
+        }
+      } finally {
+        buildSpy.mockRestore();
+        checkSpy.mockRestore();
+      }
     });
   });
 
