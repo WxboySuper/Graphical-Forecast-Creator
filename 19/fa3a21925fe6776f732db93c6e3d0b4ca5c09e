@@ -4,6 +4,7 @@ src/components/Map/AccessibleMapViewport.css
   s_9eae3d2335167f::t_afa878925d0555 7,17,21
 src/components/Map/accessibleMapConfig.ts
   s_9eae3d2335167f::t_efe168ccdb08d3 24-36,51
+  s_9eae3d2335167f::t_1b181c24dd84e6 44,49-50,52
 ---
 {
   "schema_version": "authorship/3.0.0",
