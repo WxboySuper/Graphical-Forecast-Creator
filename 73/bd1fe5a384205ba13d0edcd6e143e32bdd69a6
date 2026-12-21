@@ -1,0 +1,19 @@
+cloudflare/marketing-worker.mjs
+  s_6bac04c375daf6::t_8bfb2fde1e2b6c 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73bd1fe5a384205ba13d0edcd6e143e32bdd69a6",
+  "prompts": {},
+  "sessions": {
+    "s_6bac04c375daf6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d697a841fffe2gU8So12rKflNQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
