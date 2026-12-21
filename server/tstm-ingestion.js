@@ -6,8 +6,11 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+
+const fsPromises = fs.promises;
 
 const { getServerTarget } = require('./lib/serverTarget');
 
@@ -16,6 +19,14 @@ const DEFAULT_BUFFER_HOURS = 2;
 const DEFAULT_EXPIRATION_HOURS = 6;
 const SUPPORTED_DAYS = [1, 2];
 const VALID_PERIODS = ['full', '4hr', '1hr'];
+const memoryCache = new Map();
+
+/** Extracts status-relevant metadata fields from a parsed cache payload. */
+const extractCacheMetadata = (data) => ({
+  run: data?.run,
+  ingestedAt: data?.ingestedAt,
+  effectiveEnd: data?.effectiveEnd,
+});
 
 /** Returns true when the period string is a known SPC thunder period. */
 const isValidPeriod = (period) => VALID_PERIODS.includes(period);
@@ -29,45 +40,104 @@ const cacheFilePath = (target, day, period, env = process.env) =>
   path.join(cacheDir(target, env), `day${day}`, `${period}.json`);
 
 /** Reads cache and reports miss, corrupt, or hit without exposing internal paths. */
-const readCacheState = (target, day, period, env = process.env) => {
+const readCacheState = async (target, day, period, env = process.env) => {
   if (!isValidPeriod(period)) {
     return { state: 'miss' };
   }
 
   const filePath = cacheFilePath(target, day, period, env);
-  if (!fs.existsSync(filePath)) {
-    return { state: 'miss' };
-  }
-
+  let stats;
   try {
-    return {
-      state: 'hit',
-      data: JSON.parse(fs.readFileSync(filePath, 'utf8')),
-    };
-  } catch {
+    stats = await fsPromises.stat(filePath);
+  } catch (error) {
+    memoryCache.delete(filePath);
+    if (error?.code === 'ENOENT') {
+      return { state: 'miss' };
+    }
     return { state: 'corrupt' };
   }
+
+  const cached = memoryCache.get(filePath);
+  if (cached && cached.mtimeMs === stats.mtimeMs && cached.size === stats.size) {
+    return {
+      state: 'hit',
+      data: cached.data,
+      metadata: cached.metadata,
+    };
+  }
+
+  let raw;
+  try {
+    raw = await fsPromises.readFile(filePath, 'utf8');
+  } catch (error) {
+    memoryCache.delete(filePath);
+    if (error?.code === 'ENOENT') {
+      return { state: 'miss' };
+    }
+    return { state: 'corrupt' };
+  }
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    memoryCache.delete(filePath);
+    return { state: 'corrupt' };
+  }
+
+  const metadata = extractCacheMetadata(data);
+  memoryCache.set(filePath, {
+    mtimeMs: stats.mtimeMs,
+    size: stats.size,
+    data,
+    metadata,
+  });
+
+  return {
+    state: 'hit',
+    data,
+    metadata,
+  };
 };
 
 /** Reads cached TSTM data for a target/day/period. Returns null on any error. */
-const readCache = (target, day, period, env = process.env) => {
-  const entry = readCacheState(target, day, period, env);
+const readCache = async (target, day, period, env = process.env) => {
+  const entry = await readCacheState(target, day, period, env);
   return entry.state === 'hit' ? entry.data : null;
 };
 
 /** Atomically writes TSTM data to the cache (write-to-temp, then rename). */
-const writeCache = ({ target, day, period, data, env = process.env }) => {
+const writeCache = async ({ target, day, period, data, env = process.env }) => {
   const filePath = cacheFilePath(target, day, period, env);
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  await fsPromises.mkdir(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try {
+    await fsPromises.writeFile(tmpPath, JSON.stringify(data), 'utf8');
+    await fsPromises.rename(tmpPath, filePath);
+    const stats = await fsPromises.stat(filePath);
+    memoryCache.set(filePath, {
+      mtimeMs: stats.mtimeMs,
+      size: stats.size,
+      data,
+      metadata: extractCacheMetadata(data),
+    });
+  } catch (error) {
+    memoryCache.delete(filePath);
+    try {
+      await fsPromises.unlink(tmpPath);
+    } catch {
+      // Ignore cleanup failures when temp file was never created or already moved.
+    }
+    throw error;
+  }
 };
 
 /** Removes a cache entry. Used only for explicit invalidation. */
-const deleteCache = (target, day, period, env = process.env) => {
+const deleteCache = async (target, day, period, env = process.env) => {
+  const filePath = cacheFilePath(target, day, period, env);
+  memoryCache.delete(filePath);
   try {
-    fs.unlinkSync(cacheFilePath(target, day, period, env));
+    await fsPromises.unlink(filePath);
   } catch {
     // Ignore — file may not exist.
   }
@@ -232,52 +302,61 @@ const buildCacheData = (result, day, period) => ({
 });
 
 /** Summarizes cache availability for each supported day and period. */
-const getTstmCacheHealth = (target, env = process.env, now = Date.now()) => {
+const getTstmCacheHealth = async (target, env = process.env, now = Date.now()) => {
+  const pairs = SUPPORTED_DAYS.flatMap((day) =>
+    VALID_PERIODS.map((period) => ({ day, period }))
+  );
+  const entries = await Promise.all(
+    pairs.map(async ({ day, period }) => ({
+      day,
+      period,
+      entry: await readCacheState(target, day, period, env),
+    }))
+  );
+
   const cache = {};
-
   for (const day of SUPPORTED_DAYS) {
+    cache[`day${day}`] = {};
+  }
+
+  for (const { day, period, entry } of entries) {
     const dayKey = `day${day}`;
-    cache[dayKey] = {};
-
-    for (const period of VALID_PERIODS) {
-      const entry = readCacheState(target, day, period, env);
-      if (entry.state === 'miss') {
-        cache[dayKey][period] = {
-          available: false,
-          reason: 'cache_miss',
-        };
-        continue;
-      }
-
-      if (entry.state === 'corrupt') {
-        cache[dayKey][period] = {
-          available: false,
-          reason: 'cache_corrupt',
-        };
-        continue;
-      }
-
-      const cached = entry.data;
-      if (isCacheExpired(cached, now)) {
-        cache[dayKey][period] = {
-          available: false,
-          stale: true,
-          reason: 'cache_stale',
-          run: cached.run,
-          ingestedAt: cached.ingestedAt,
-          effectiveEnd: cached.effectiveEnd,
-        };
-        continue;
-      }
-
+    if (entry.state === 'miss') {
       cache[dayKey][period] = {
-        available: true,
-        stale: false,
-        run: cached.run,
-        ingestedAt: cached.ingestedAt,
-        effectiveEnd: cached.effectiveEnd,
+        available: false,
+        reason: 'cache_miss',
       };
+      continue;
     }
+
+    if (entry.state === 'corrupt') {
+      cache[dayKey][period] = {
+        available: false,
+        reason: 'cache_corrupt',
+      };
+      continue;
+    }
+
+    const metadata = entry.metadata || extractCacheMetadata(entry.data);
+    if (isCacheExpired(metadata, now)) {
+      cache[dayKey][period] = {
+        available: false,
+        stale: true,
+        reason: 'cache_stale',
+        run: metadata.run,
+        ingestedAt: metadata.ingestedAt,
+        effectiveEnd: metadata.effectiveEnd,
+      };
+      continue;
+    }
+
+    cache[dayKey][period] = {
+      available: true,
+      stale: false,
+      run: metadata.run,
+      ingestedAt: metadata.ingestedAt,
+      effectiveEnd: metadata.effectiveEnd,
+    };
   }
 
   return {
@@ -311,7 +390,7 @@ const runIngestionCycle = async (options = {}) => {
         continue;
       }
 
-      writeCache({ target, day, period, data: buildCacheData(result, day, period), env });
+      await writeCache({ target, day, period, data: buildCacheData(result, day, period), env });
       log.info?.(`[tstm-ingest] run ${run} day ${day} cached (${result.features.length} features)`);
     } catch (err) {
       log.info?.(`[tstm-ingest] run ${run} day ${day} skipped: ${err.message}`);

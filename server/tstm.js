@@ -166,7 +166,7 @@ const runTstmGenerator = (payload, options = {}) => new Promise((resolve, reject
 });
 
 /** Handles GET /api/tstm/latest — serves pre-cached ingestion data. */
-const handleLatestRequest = (env, target) => (req, res) => {
+const handleLatestRequest = (env, target) => async (req, res) => {
   const day = Number(req.query.day);
   if (!isSupportedDay(day)) {
     res.status(400).json({ error: 'day must be 1 or 2.' });
@@ -177,7 +177,7 @@ const handleLatestRequest = (env, target) => (req, res) => {
     res.status(400).json({ error: 'period must be full, 4hr, or 1hr.' });
     return;
   }
-  const entry = readCacheState(target, day, period, env);
+  const entry = await readCacheState(target, day, period, env);
   if (entry.state === 'miss') {
     sendTstmApiError(
       res,
@@ -210,8 +210,8 @@ const handleLatestRequest = (env, target) => (req, res) => {
 };
 
 /** Handles GET /api/tstm/status — public operational cache health. */
-const handleStatusRequest = (env, target) => (_req, res) => {
-  res.json(getTstmCacheHealth(target, env));
+const handleStatusRequest = (env, target) => async (_req, res) => {
+  res.json(await getTstmCacheHealth(target, env));
 };
 
 /** Registers public cached-read routes in a fail-closed, default-off state. */
