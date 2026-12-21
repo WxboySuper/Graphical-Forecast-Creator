@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_c336634486abff::t_8769c1c0f802e2 20
+src/components/ui/badge.tsx
+  s_c336634486abff::t_920f4bbf183a2a 8,12-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c4e475e995b86ae5ad76ebe801dece08cd1baf59",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
