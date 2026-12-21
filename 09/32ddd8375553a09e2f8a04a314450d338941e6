@@ -1,0 +1,31 @@
+marketing/src/pages/contact.html
+  s_6bac04c375daf6::t_c37fa0b03cd057 19
+CHANGELOG.md
+  s_6bac04c375daf6::t_c37fa0b03cd057 18-19
+marketing/src/data/site.json
+  s_6bac04c375daf6::t_c37fa0b03cd057 7
+scripts/marketing/build.mjs
+  s_6bac04c375daf6::t_c37fa0b03cd057 202-217,249-250
+scripts/marketing/build.test.mjs
+  s_6bac04c375daf6::t_c37fa0b03cd057 175-185
+scripts/smoke-test-marketing-site.mjs
+  s_6bac04c375daf6::t_c37fa0b03cd057 19-22
+SECURITY.md
+  s_6bac04c375daf6::t_c37fa0b03cd057 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0932ddd8375553a09e2f8a04a314450d338941e6",
+  "prompts": {},
+  "sessions": {
+    "s_6bac04c375daf6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d697a841fffe2gU8So12rKflNQ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
