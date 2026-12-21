@@ -1,0 +1,19 @@
+public/_headers
+  s_78f5d678782251::t_e65f59bcc9247e 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f5d60605017abf77fb957aa4c736a1bb553be4d1",
+  "prompts": {},
+  "sessions": {
+    "s_78f5d678782251": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296f9-f084-7ae2-a8cc-71162ca8b945",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
