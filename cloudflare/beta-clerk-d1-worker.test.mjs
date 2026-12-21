@@ -1977,7 +1977,7 @@ test('TSTM status cron is skipped when Auto-TSTM is disabled on the deployment',
   assert.equal(dbTouched, false);
 });
 
-test('TSTM status cron still reconciles tracked state while emergency-disabled', async () => {
+test('TSTM status cron tears down tracked state while emergency-disabled without full sync', async () => {
   const bucket = tstmBucketWith({
     'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
   });
@@ -2009,10 +2009,14 @@ test('TSTM status cron still reconciles tracked state while emergency-disabled',
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   } finally { globalThis.fetch = originalFetch; }
-  assert.ok(bucketReads > 0, 'emergency-disabled sync must still read tracked state');
+  assert.ok(bucketReads > 0, 'emergency-disabled cron must still read tracked state');
   assert.ok(
     calls.some((call) => call.method === 'POST' && call.path.endsWith('/status-updates')),
-    'emergency-disabled sync must reconcile tracked reports',
+    'emergency-disabled cron must resolve tracked reports',
+  );
+  assert.ok(
+    !calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
+    'emergency-disabled cron must not run full Better Stack sync',
   );
 });
 
