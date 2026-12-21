@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../store';
 import { replaceWinterForecast, selectWinterForecast } from '../store/winterSlice';
@@ -48,8 +48,13 @@ const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, preser
   }, [enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId]);
 };
 
+export interface WinterAutoSaveController {
+  /** Aligns the rejected-save baseline with the forecast the controller restored. */
+  syncRestoredBaseline: (forecast: WinterForecast) => void;
+}
+
 /** Restores the Winter session and flushes pending edits before account-scope changes. */
-export const useWinterAutoSave = (userId?: string | null, enabled = true): void => {
+export const useWinterAutoSave = (userId?: string | null, enabled = true): WinterAutoSaveController => {
   const dispatch = useDispatch<AppDispatch>();
   const forecast = useSelector(selectWinterForecast);
   const previousScope = useRef<Scope>({ userId, enabled });
@@ -67,7 +72,7 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
     latestForecast.current = forecast;
   }, [userId, enabled, forecast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (enabled) {
       const scopeKey = getWinterStorageKey(userId);
       if (restoredScope.current !== scopeKey) {
@@ -79,6 +84,10 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
       }
     }
   }, [dispatch, enabled, userId]);
+
+  const syncRestoredBaseline = useCallback((restoredForecast: WinterForecast) => {
+    writeBaseline.current = restoredForecast;
+  }, []);
 
   useWinterPageHideFlush({ enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId });
 
@@ -97,6 +106,8 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
       }
     };
   }, [enabled, forecast, userId]);
+
+  return { syncRestoredBaseline };
 };
 
 /** Returns the storage key this hook autosaves under. */

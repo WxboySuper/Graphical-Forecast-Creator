@@ -7,9 +7,10 @@
  * The legacy local draft stays readable and the Redux envelope autosaves
  * through `useWinterAutoSave`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../../../store';
+import type { WinterForecast } from '../../../types/winter';
 import {
   redoWinterEdit,
   replaceWinterForecast,
@@ -72,26 +73,58 @@ const hasStoredEnvelope = (userId?: string | null): boolean => {
   }
 };
 
+interface WinterRestoreState {
+  forecast: WinterForecast;
+  editor: WinterEditorFields;
+  activeCategories: ActiveCategoryOverrides;
+  thresholds: ThresholdOverrides;
+}
+
+const resolveWinterRestore = (userId?: string | null): WinterRestoreState => {
+  const legacyOutcome = loadWinterDocOutcome(userId);
+  const envelopeOutcome = loadWinterAutosaveOutcome(userId);
+  const useEnvelope = hasStoredEnvelope(userId) && !envelopeOutcome.rejectedStoredSave;
+  const forecast = useEnvelope
+    ? envelopeOutcome.forecast
+    : legacyDocToStoredForecast(legacyOutcome.doc, envelopeOutcome.forecast);
+  const editor = legacyOutcome.stored
+    ? editorFieldsFromDoc(legacyOutcome.doc)
+    : (useEnvelope ? storedForecastToLegacyFields(forecast) : editorFieldsFromDoc(legacyOutcome.doc));
+  const overrides = legacyOutcome.stored
+    ? editorOverridesFromLayers(legacyOutcome.doc.layers)
+    : { activeCategories: {}, thresholds: {} };
+  return {
+    forecast,
+    editor,
+    activeCategories: overrides.activeCategories,
+    thresholds: overrides.thresholds,
+  };
+};
+
 // @codescene(disable:"Complex Method", disable:"Large Method", disable:"Overall Code Complexity")
 // skipcq: JS-D1001
 export const useWinterForecast = (userId?: string | null, enabled = true): WinterForecastController => {
   const dispatch = useDispatch<AppDispatch>();
-  useWinterAutoSave(userId, enabled);
+  const { syncRestoredBaseline } = useWinterAutoSave(userId, enabled);
   const forecast = useSelector(selectWinterForecast);
   const canUndo = useSelector(selectWinterCanUndo);
   const canRedo = useSelector(selectWinterCanRedo);
 
-  const [initialLegacy] = useState<WinterForecastDoc>(() => (enabled ? loadWinterDocOutcome(userId).doc : createBlankDoc()));
-  const [editor, setEditor] = useState<WinterEditorFields>(() => editorFieldsFromDoc(initialLegacy));
+  const [initialRestore] = useState<WinterRestoreState | null>(() => (enabled ? resolveWinterRestore(userId) : null));
+  const [editor, setEditor] = useState<WinterEditorFields>(
+    () => initialRestore?.editor ?? editorFieldsFromDoc(createBlankDoc()),
+  );
   const [activeCategories, setActiveCategories] = useState<ActiveCategoryOverrides>(
-    () => editorOverridesFromLayers(initialLegacy.layers).activeCategories,
+    () => initialRestore?.activeCategories ?? {},
   );
   const [thresholds, setThresholds] = useState<ThresholdOverrides>(
-    () => editorOverridesFromLayers(initialLegacy.layers).thresholds,
+    () => initialRestore?.thresholds ?? {},
   );
+  const restoredScopeRef = useRef<string | null>(null);
+  const displayForecast = restoredScopeRef.current === null && initialRestore ? initialRestore.forecast : forecast;
   const doc = useMemo(
-    () => projectWinterDoc(editor, forecast, activeCategories, thresholds),
-    [editor, forecast, activeCategories, thresholds],
+    () => projectWinterDoc(editor, displayForecast, activeCategories, thresholds),
+    [editor, displayForecast, activeCategories, thresholds],
   );
 
   const [tool, setToolState] = useState<WinterTool>('select');
@@ -102,19 +135,18 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   const [saveStatus, setSaveStatus] = useState<WinterSaveStatus>('saved');
   const [lastSaved, setLastSaved] = useState<Date>(() => new Date());
   const dirtyRef = useRef(false);
-  const restoredScopeRef = useRef<string | null>(null);
   const previousUserRef = useRef<string | null | undefined>(userId);
   const docRef = useRef(doc);
-  const forecastRef = useRef(forecast);
+  const forecastRef = useRef(displayForecast);
   const activeCategoriesRef = useRef(activeCategories);
   const thresholdsRef = useRef(thresholds);
   docRef.current = doc;
-  forecastRef.current = forecast;
+  forecastRef.current = displayForecast;
   activeCategoriesRef.current = activeCategories;
   thresholdsRef.current = thresholds;
 
-  // Restore the account's draft when auth becomes ready or the signed-in account changes.
-  useEffect(() => {
+  // Restore the account's draft before paint when auth becomes ready or the signed-in account changes.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const scopeKey = getWinterStorageKey(userId);
     if (restoredScopeRef.current === scopeKey) return;
@@ -122,34 +154,24 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     if (restoredScopeRef.current !== null && dirtyRef.current) {
       previousSaveFailed = !saveWinterDoc(docRef.current, previousUserRef.current);
     }
-    const legacyOutcome = loadWinterDocOutcome(userId);
-    const envelopeOutcome = loadWinterAutosaveOutcome(userId);
-    const useEnvelope = hasStoredEnvelope(userId) && !envelopeOutcome.rejectedStoredSave;
-    const nextForecast = useEnvelope
-      ? envelopeOutcome.forecast
-      : legacyDocToStoredForecast(legacyOutcome.doc, envelopeOutcome.forecast);
-    const nextEditor = legacyOutcome.stored
-      ? editorFieldsFromDoc(legacyOutcome.doc)
-      : (useEnvelope ? storedForecastToLegacyFields(nextForecast) : editorFieldsFromDoc(legacyOutcome.doc));
-    const nextOverrides = legacyOutcome.stored
-      ? editorOverridesFromLayers(legacyOutcome.doc.layers)
-      : { activeCategories: {}, thresholds: {} };
+    const restore = resolveWinterRestore(userId);
     dirtyRef.current = false;
-    forecastRef.current = nextForecast;
-    activeCategoriesRef.current = nextOverrides.activeCategories;
-    thresholdsRef.current = nextOverrides.thresholds;
-    docRef.current = projectWinterDoc(nextEditor, nextForecast, nextOverrides.activeCategories, nextOverrides.thresholds);
-    dispatch(replaceWinterForecast(nextForecast));
-    setEditor(nextEditor);
-    setActiveCategories(nextOverrides.activeCategories);
-    setThresholds(nextOverrides.thresholds);
+    forecastRef.current = restore.forecast;
+    activeCategoriesRef.current = restore.activeCategories;
+    thresholdsRef.current = restore.thresholds;
+    docRef.current = projectWinterDoc(restore.editor, restore.forecast, restore.activeCategories, restore.thresholds);
+    dispatch(replaceWinterForecast(restore.forecast));
+    syncRestoredBaseline(restore.forecast);
+    setEditor(restore.editor);
+    setActiveCategories(restore.activeCategories);
+    setThresholds(restore.thresholds);
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
     setSaveStatus(previousSaveFailed ? 'error' : 'saved');
     restoredScopeRef.current = scopeKey;
     previousUserRef.current = userId;
-  }, [dispatch, enabled, userId]);
+  }, [dispatch, enabled, syncRestoredBaseline, userId]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
   useEffect(() => {
