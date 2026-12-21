@@ -7,7 +7,7 @@ import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
-import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
@@ -1575,6 +1575,57 @@ async function releaseTstmStatusSyncLock(env, owner) {
     .run();
 }
 
+/** Releases the lease, logging rather than failing the run when D1 refuses. */
+async function releaseTstmStatusSyncLockSafely(env, owner, label) {
+  try {
+    await releaseTstmStatusSyncLock(env, owner);
+  } catch (error) {
+    console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
+  }
+}
+
+/** Takes the lease for a teardown. `busy` means another run holds it. */
+async function claimTstmTeardownLease(env, label) {
+  // Unconfigured deployments have nothing to tear down and must not touch D1.
+  if (!readBetterStackConfig(env)) return { owner: null, busy: false };
+  try {
+    const owner = await acquireTstmStatusSyncLock(env);
+    return { owner, busy: !owner };
+  } catch (error) {
+    // A disabled environment may lack the lease table or binding; teardown must still happen.
+    console.warn(`[beta-worker] ${label} status teardown running without a lease`, formatErrorForLog(error));
+    return { owner: null, busy: false };
+  }
+}
+
+/** Closes tracked Better Stack state on deployments where Auto-TSTM is disabled. */
+async function runDisabledTstmTeardown(env, ctx, sourcePrefix, disabledReason) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const reason = scrubBetaWorkerText(disabledReason ?? 'unspecified');
+  const lease = await claimTstmTeardownLease(env, label);
+  if (lease.busy) {
+    console.info(`[beta-worker] ${label} status teardown skipped: another sync is running`);
+    return { ran: false, failed: false };
+  }
+  try {
+    await runTrackedOpsStateTeardown({ env });
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-teardown-failed`,
+      `[beta-worker] ${label} status teardown failed`,
+      error,
+    );
+    console.error(`[beta-worker] ${label} status sync skipped; tracked-state teardown failed`, reason);
+    return { ran: false, failed: true };
+  } finally {
+    if (lease.owner) await releaseTstmStatusSyncLockSafely(env, lease.owner, label);
+  }
+  console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
+  return { ran: false, failed: false };
+}
+
 /**
  * Runs the beta Auto-TSTM status task for either the cron backup or the authenticated publish trigger.
  * @returns {Promise<{ ran: boolean, failed: boolean }>}
@@ -1582,24 +1633,7 @@ async function releaseTstmStatusSyncLock(env, owner) {
 async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
   const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
   const capability = getBetaTstmCapability(env);
-  if (!capability.available) {
-    const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
-    try {
-      await runTrackedOpsStateTeardown({ env });
-    } catch (error) {
-      await reportScheduledFailure(
-        ctx,
-        env,
-        `${sourcePrefix}-tstm-status-teardown-failed`,
-        `[beta-worker] ${label} status teardown failed`,
-        error,
-      );
-      console.error(`[beta-worker] ${label} status sync skipped; tracked-state teardown failed`, reason);
-      return { ran: false, failed: true };
-    }
-    console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
-    return { ran: false, failed: false };
-  }
+  if (!capability.available) return runDisabledTstmTeardown(env, ctx, sourcePrefix, capability.reason);
   let lockOwner = null;
   try {
     lockOwner = await acquireTstmStatusSyncLock(env);
@@ -1620,11 +1654,7 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
     return { ran: false, failed: true };
   } finally {
     if (lockOwner) {
-      try {
-        await releaseTstmStatusSyncLock(env, lockOwner);
-      } catch (error) {
-        console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
-      }
+      await releaseTstmStatusSyncLockSafely(env, lockOwner, label);
     }
   }
 }
