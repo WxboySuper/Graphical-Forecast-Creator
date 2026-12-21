@@ -1,0 +1,23 @@
+src/components/DiscussionEditor/GuidedDiscussionEditor.test.tsx
+  s_d8f432cc2cb344::t_0a36de5bfcdc60 36-114
+src/components/DiscussionEditor/GuidedDiscussionEditor.tsx
+  s_d8f432cc2cb344::t_0a36de5bfcdc60 5,16-17,85-108,110-111
+CHANGELOG.md
+  s_d8f432cc2cb344::t_0a36de5bfcdc60 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e65dec6d0a33431b876a820ac6a5ae6dcbf089e9",
+  "prompts": {},
+  "sessions": {
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
