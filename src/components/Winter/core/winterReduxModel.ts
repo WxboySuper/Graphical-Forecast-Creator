@@ -1,9 +1,10 @@
 /**
  * Translates between the Winter editor's legacy document shapes and the
  * stored `WinterForecast` contract in `src/types/winter.ts`. The Redux slice
- * owns layers, categories, and areas; editor-only values (active category,
- * free-text threshold label, selections) stay on the UI side and are projected
- * back when the legacy components read the document.
+ * owns layers, categories, areas, windows, and timeline entries; editor-only
+ * values (active category, free-text threshold and time labels, selections)
+ * stay on the UI side and are projected back when the legacy components read
+ * the document.
  */
 import type {
   WinterAmountUnit,
@@ -15,11 +16,23 @@ import { legacyAreasToStored, storedAreasToLegacy } from './winterAreaMapping';
 import type { ActiveCategoryOverrides, ThresholdOverrides, WinterEditorFields } from './winterEditorTypes';
 import { editorOverridesFromLayers, syncOverridesWithEdit } from './winterEditorOverrides';
 import { legacyLayersToStored, storedLayersToLegacy } from './winterLayerMapping';
-import type { WinterForecastDoc, WinterArea, WinterLayer, WinterTimelineEntry, WinterWindow } from './winterTypes';
+import {
+  legacyTimelineToStored,
+  legacyWindowsToStored,
+  storedTimelineToLegacy,
+  storedWindowsToLegacy,
+} from './winterScheduleMapping';
+import type { WinterForecastDoc, WinterArea, WinterLayer } from './winterTypes';
 
 export { isEqual } from './winterValueEquality';
 export { parseThresholds, formatThresholds, legacyLayersToStored, storedLayersToLegacy } from './winterLayerMapping';
 export { storedAreasToLegacy, legacyAreasToStored } from './winterAreaMapping';
+export {
+  legacyTimelineToStored,
+  legacyWindowsToStored,
+  storedTimelineToLegacy,
+  storedWindowsToLegacy,
+} from './winterScheduleMapping';
 export { editorOverridesFromLayers, syncOverridesWithEdit };
 export type { WinterEditorFields, ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
 
@@ -29,10 +42,10 @@ export const legacyDocToStoredForecast = (
   previous: WinterForecast,
   preservePrevious = true,
 ): WinterForecast => ({
-  windows: [],
+  windows: legacyWindowsToStored(doc.windows, preservePrevious ? previous.windows : []),
   layers: legacyLayersToStored(doc.layers, preservePrevious ? previous.layers : []),
   areas: legacyAreasToStored(doc.areas, preservePrevious ? previous.areas : []),
-  timeline: [],
+  timeline: legacyTimelineToStored(doc.timeline, preservePrevious ? previous.timeline : []),
   discussion: doc.discussion.slice(0, 50000),
   amountUnit: doc.amountUnit ?? previous.amountUnit,
 });
@@ -42,39 +55,29 @@ export const storedForecastToLegacyFields = (forecast: WinterForecast): WinterEd
   title: '',
   activeWindowId: forecast.windows[0]?.id ?? null,
   activeLayerId: forecast.layers[0]?.id ?? null,
-  windows: forecast.windows.map((window: StoredWindow): WinterWindow => ({
-    id: window.id,
-    name: window.name,
-    type: window.kind,
-    starts: window.startsAt,
-    ends: window.kind === 'event' ? '' : window.endsAt,
-  })),
-  timeline: forecast.timeline.map((entry: StoredTimelineEntry): WinterTimelineEntry => ({
-    id: entry.id,
-    time: entry.at,
-    title: entry.title,
-    note: entry.detail ?? '',
-    windowId: entry.windowId,
-  })),
+  windows: storedWindowsToLegacy(forecast.windows, []),
+  timeline: storedTimelineToLegacy(forecast.timeline, []),
   discussion: forecast.discussion,
 });
 
-/** Builds the legacy document from precomputed layer and area projections. */
+/** Builds the legacy document from precomputed layer, area, window, and timeline projections. */
 export const projectWinterDocParts = (
   editor: WinterEditorFields,
   layers: WinterLayer[],
   areas: WinterArea[],
   amountUnit: WinterAmountUnit,
+  windows: StoredWindow[],
+  timeline: StoredTimelineEntry[],
 ): WinterForecastDoc => ({
   version: 1,
   title: editor.title,
   amountUnit,
   activeWindowId: editor.activeWindowId,
   activeLayerId: editor.activeLayerId,
-  windows: editor.windows,
+  windows: storedWindowsToLegacy(windows, editor.windows),
   layers,
   areas,
-  timeline: editor.timeline,
+  timeline: storedTimelineToLegacy(timeline, editor.timeline),
   discussion: editor.discussion,
 });
 
@@ -89,6 +92,8 @@ export const projectWinterDoc = (
   storedLayersToLegacy(forecast.layers, activeCategories, thresholds),
   storedAreasToLegacy(forecast.areas),
   forecast.amountUnit,
+  forecast.windows,
+  forecast.timeline,
 );
 
 /** Extracts the legacy editor fields from a document. */

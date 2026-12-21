@@ -1,8 +1,15 @@
 /** Pure helpers that turn editor edits into stored forecast updates and override state. */
-import type { WinterArea as StoredArea, WinterForecast, WinterLayer as StoredLayer } from '../../../types/winter';
+import type {
+  WinterArea as StoredArea,
+  WinterForecast,
+  WinterLayer as StoredLayer,
+  WinterTimelineEntry as StoredTimelineEntry,
+  WinterTimeWindow as StoredWindow,
+} from '../../../types/winter';
 import type { ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
 import { syncOverridesWithEdit } from './winterEditorOverrides';
 import { legacyAreasToStored, legacyLayersToStored } from './winterReduxModel';
+import { legacyTimelineToStored, legacyWindowsToStored } from './winterScheduleMapping';
 import type { WinterArea, WinterForecastDoc, WinterLayer } from './winterTypes';
 import { isEqual } from './winterValueEquality';
 
@@ -20,36 +27,53 @@ export interface ForecastUpdate {
   forecast: WinterForecast;
   layers: StoredLayer[];
   areas: StoredArea[];
+  windows: StoredWindow[];
+  timeline: StoredTimelineEntry[];
   layersChanged: boolean;
   areasChanged: boolean;
+  windowsChanged: boolean;
+  timelineChanged: boolean;
   amountUnitChanged: boolean;
 }
 
 interface ForecastChanges {
   layers: StoredLayer[];
   areas: StoredArea[];
+  windows: StoredWindow[];
+  timeline: StoredTimelineEntry[];
   layersChanged: boolean;
   areasChanged: boolean;
+  windowsChanged: boolean;
+  timelineChanged: boolean;
 }
 
 const applyForecastChanges = (previous: WinterForecast, changes: ForecastChanges): WinterForecast => {
-  if (!changes.layersChanged && !changes.areasChanged) return previous;
+  const changed = changes.layersChanged || changes.areasChanged || changes.windowsChanged || changes.timelineChanged;
+  if (!changed) return previous;
   return {
     ...previous,
     ...(changes.layersChanged ? { layers: changes.layers } : {}),
     ...(changes.areasChanged ? { areas: changes.areas } : {}),
+    ...(changes.windowsChanged ? { windows: changes.windows } : {}),
+    ...(changes.timelineChanged ? { timeline: changes.timeline } : {}),
   };
 };
 
-/** Maps an edited legacy document to the stored layers and areas, keeping unchanged references. */
+/** Maps an edited legacy document to stored collections, keeping unchanged references. */
 export const buildForecastUpdate = (nextDoc: WinterForecastDoc, previousForecast: WinterForecast): ForecastUpdate => {
   const layers = legacyLayersToStored(nextDoc.layers, previousForecast.layers);
   const areas = legacyAreasToStored(nextDoc.areas, previousForecast.areas);
+  const windows = legacyWindowsToStored(nextDoc.windows, previousForecast.windows);
+  const timeline = legacyTimelineToStored(nextDoc.timeline, previousForecast.timeline);
   const changes: ForecastChanges = {
     layers,
     areas,
+    windows,
+    timeline,
     layersChanged: !isEqual(previousForecast.layers, layers),
     areasChanged: !isEqual(previousForecast.areas, areas),
+    windowsChanged: !isEqual(previousForecast.windows, windows),
+    timelineChanged: !isEqual(previousForecast.timeline, timeline),
   };
   const amountUnitChanged = nextDoc.amountUnit !== previousForecast.amountUnit;
   const withCollections = applyForecastChanges(previousForecast, changes);
