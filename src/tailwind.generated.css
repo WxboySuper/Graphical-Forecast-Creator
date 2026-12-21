@@ -2233,6 +2233,11 @@
     flex-shrink: 0;
   }
 }
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: var(--focus-ring-offset-color, #ffffff);
+  }
+}
 @property --tw-translate-x {
   syntax: "*";
   inherits: false;

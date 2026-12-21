@@ -100,9 +100,10 @@ describe('Unified focus-visible token and ring system', () => {
     }
   });
 
-  test('wires Tailwind ring color to var(--focus-ring-color) and regenerates tailwind.generated.css', () => {
+  test('wires Tailwind ring and ring-offset colors to focus tokens and regenerates tailwind.generated.css', () => {
     expect(tailwindConfig).toMatch(/ring:\s*'var\(--focus-ring-color\)'/);
     expect(tailwindGenerated).toContain('--tw-ring-color: var(--focus-ring-color)');
+    expect(tailwindGenerated).toContain('--tw-ring-offset-color: var(--focus-ring-offset-color');
     expect(tailwindGenerated).toContain('.focus-visible\\:ring-inset:focus-visible');
   });
 

@@ -109,12 +109,6 @@
   box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
-.dark-mode .toolbar-button:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--focus-ring-halo);
-}
-
 .dark-mode .diy-textarea {
   color: rgb(241, 245, 249);
 }
