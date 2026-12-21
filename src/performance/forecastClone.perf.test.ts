@@ -77,7 +77,7 @@ describe('forecast snapshot clone performance', () => {
     reportComparison('forecast snapshot clone (256 features)', baseline, optimized);
   });
 
-  test('measures repeated history snapshots with unchanged features', () => {
+  test('measures repeated isolated history snapshots with unchanged features', () => {
     if (process.env.GFC_PERF !== '1') return;
 
     const features = Array.from({ length: 256 }, (_, index) => createFeature(index));
@@ -86,17 +86,18 @@ describe('forecast snapshot clone performance', () => {
       state = forecastReducer(state, addFeature({ feature }));
     }
 
-    const cachedHistory = measure(() => {
+    const isolatedHistory = measure(() => {
       state = forecastReducer(state, setOutlookOpacity({ outlookType: 'tornado', opacity: 0.75 }));
     }, { iterations: 16, samples: 7, warmup: 3 });
 
     console.log(
       `forecast history snapshots (256 features, 16 unchanged edits): `
-        + `${cachedHistory.medianMs.toFixed(2)} ms`,
+        + `${isolatedHistory.medianMs.toFixed(2)} ms`,
     );
     const { previousSnapshot, latestSnapshot, liveFeature } = getLatestSnapshotFeatures(state);
 
-    expect(latestSnapshot).toBe(previousSnapshot);
+    expect(latestSnapshot).toEqual(previousSnapshot);
+    expect(latestSnapshot).not.toBe(previousSnapshot);
     expect(latestSnapshot).not.toBe(liveFeature);
   });
 });
