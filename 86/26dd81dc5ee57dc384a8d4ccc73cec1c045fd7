@@ -1,0 +1,42 @@
+docs/agents/release-ops.md
+  s_ebb0f7489d74c4::t_0f2f6b5376354f 31
+cloudflare/tstm-betterstack.mjs
+  s_ebb0f7489d74c4::t_f4f4e0ad5f3aab 214,216
+  s_ebb0f7489d74c4::t_9853ed0204e449 266-267,269,277
+  s_ebb0f7489d74c4::t_2dd37fb620f64a 6-7,12,142-143,145
+  s_ebb0f7489d74c4::t_be63c54021e3a9 308
+  s_ebb0f7489d74c4::t_c9a9befba9125c 26,80-95,100,102-104
+  s_ebb0f7489d74c4::t_d85678d84c94bd 171-172,195-196,198
+  s_ebb0f7489d74c4::t_09b390974ca6ca 20-25,27,29,31
+cloudflare/beta-clerk-d1-worker.mjs
+  s_ebb0f7489d74c4::t_82b48ac58a2c8c 11
+  s_ebb0f7489d74c4::t_0c2b9f13a529d0 1555-1559,1561-1570,1572-1573,1575-1576,1578-1587,1589-1606,1608,1625
+  s_ebb0f7489d74c4::t_2c5301a7773a2f 1560,1571,1574,1577,1588
+  s_ebb0f7489d74c4::t_32c15f42033235 3
+cloudflare/tstm-worker.mjs
+  s_ebb0f7489d74c4::t_c8d0ff7371db7e 248-275,279
+cloudflare/tstm-status.test.mjs
+  s_ebb0f7489d74c4::t_984a9c9997b675 400
+CHANGELOG.md
+  s_ebb0f7489d74c4::t_3eb9aa4297758b 18
+docs/operations/auto-tstm-operations.md
+  s_ebb0f7489d74c4::t_dcb50e8e1bb6f8 29-31,132,141-143,150,154,158
+.github/workflows/tstm-ingest.yml
+  s_ebb0f7489d74c4::t_b6d723d8883493 68-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8626dd81dc5ee57dc384a8d4ccc73cec1c045fd7",
+  "prompts": {},
+  "sessions": {
+    "s_ebb0f7489d74c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d668f4429ffetb0irzXkazxks0",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
