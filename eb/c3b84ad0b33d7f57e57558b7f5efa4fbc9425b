@@ -1,0 +1,34 @@
+cloudflare/migrations/0005_tstm_status_sync_lock.sql
+  s_ebb0f7489d74c4::t_0e802001514fcb 1-5
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_ebb0f7489d74c4::t_36a5de2c39c0b1 768,773,780
+  s_ebb0f7489d74c4::t_af030807c11236 797-798
+cloudflare/beta-clerk-d1-worker.mjs
+  s_ebb0f7489d74c4::t_cb3dba88b2b698 1555-1577,1603,1605-1609,1621-1628
+docs/operations/auto-tstm-operations.md
+  s_ebb0f7489d74c4::t_477b2791eb5f95 132
+CHANGELOG.md
+  s_ebb0f7489d74c4::t_3d6922e6bb4c43 18
+cloudflare/tstm-status-sync.mjs
+  s_ebb0f7489d74c4::t_d4be13d9a51947 496,503,509,514,520
+  s_ebb0f7489d74c4::t_ebe7d90f4fa57c 572
+cloudflare/tstm-worker.mjs
+  s_ebb0f7489d74c4::t_9874d2c8f14667 250
+  s_ebb0f7489d74c4::t_bc7ca34949d37b 268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebc3b84ad0b33d7f57e57558b7f5efa4fbc9425b",
+  "prompts": {},
+  "sessions": {
+    "s_ebb0f7489d74c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d668f4429ffetb0irzXkazxks0",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
