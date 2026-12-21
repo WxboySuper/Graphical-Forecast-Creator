@@ -43,6 +43,7 @@ const canonicalRedirect = (url, env) => {
 const httpsRedirect = (url, env) => {
   if (url.protocol === 'https:') return null;
   if (!isAllowedMarketingHost(url, env)) return null;
+  if (isLegacyPath(url.pathname)) return null;
   const isWww = hostMatches(url, env.WWW_HOST);
   return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
 };
