@@ -1,0 +1,21 @@
+cloudflare/marketing-worker.mjs
+  s_c336634486abff::t_1430c50f6d7b18 25-26,29,46
+marketing/src/scripts/home.js
+  s_c336634486abff::t_7545f20b38a023 172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bd725f285d9c11c4bcfe213b47fc10c43fda672",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
