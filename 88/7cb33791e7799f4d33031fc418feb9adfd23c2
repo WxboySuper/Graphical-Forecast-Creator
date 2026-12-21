@@ -1,0 +1,19 @@
+src/store/forecastSlice.test.ts
+  s_d3578d4e0fa7a3::t_8d9dcace084fa4 569,588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "887cb33791e7799f4d33031fc418feb9adfd23c2",
+  "prompts": {},
+  "sessions": {
+    "s_d3578d4e0fa7a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654ece33ffeipXlWEXYLfK3AV",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

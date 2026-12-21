@@ -1,0 +1,23 @@
+src/store/forecastSnapshotHelpers.test.ts
+  s_d3578d4e0fa7a3::t_0498450c63aee9 101
+  s_d3578d4e0fa7a3::t_4f0cc0b3d5a139 66,71
+src/store/forecastSnapshotHelpers.ts
+  s_d3578d4e0fa7a3::t_16a0f20fa85cfa 24-25,35,39,44-51
+  s_d3578d4e0fa7a3::t_a81aba6f8acf9a 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e86be5832476b2873af6ba8482ed00d5047c4f3",
+  "prompts": {},
+  "sessions": {
+    "s_d3578d4e0fa7a3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654ece33ffeipXlWEXYLfK3AV",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
