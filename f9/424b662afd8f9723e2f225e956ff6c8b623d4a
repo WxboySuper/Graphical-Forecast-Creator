@@ -1,0 +1,19 @@
+src/store/winterSlice.test.ts
+  s_a04adf6bfbb5f3::t_284157cd8e24f8 231-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9424b662afd8f9723e2f225e956ff6c8b623d4a",
+  "prompts": {},
+  "sessions": {
+    "s_a04adf6bfbb5f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299dc-4051-7ba3-b768-e0eb9264e9de",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
