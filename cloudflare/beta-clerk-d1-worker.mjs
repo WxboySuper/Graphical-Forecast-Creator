@@ -1585,12 +1585,12 @@ export default {
               error,
             );
           }
-          console.info(
-            teardownFailed
-              ? '[beta-worker] TSTM status teardown failed; skipping status sync'
-              : '[beta-worker] TSTM status sync skipped after tracked-state teardown',
-            scrubBetaWorkerText(capability.reason ?? 'unspecified'),
-          );
+          const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
+          if (teardownFailed) {
+            console.error('[beta-worker] TSTM status sync skipped; tracked-state teardown failed', reason);
+          } else {
+            console.info('[beta-worker] TSTM status sync skipped after tracked-state teardown', reason);
+          }
           return;
         }
         await tstmWorker.scheduled(controller, env, ctx);

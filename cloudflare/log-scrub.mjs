@@ -107,7 +107,8 @@ export function formatErrorForLog(error, maxLength = 2048, depth = 0) {
       const stack = error.stack ? ` [stack: ${error.stack}]` : '';
       return scrubLogText(`${error.message} (${details})${stack}`, maxLength);
     }
-    return scrubLogText(error.stack || error.message, maxLength);
+    const stack = error.stack ? ` | ${error.stack}` : '';
+    return scrubLogText(`${error.message}${stack}`, maxLength);
   }
   if (error && typeof error === 'object') {
     try {

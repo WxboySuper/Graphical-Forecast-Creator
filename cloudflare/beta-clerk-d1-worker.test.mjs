@@ -1996,13 +1996,16 @@ test('TSTM status teardown failures reach Sentry and log a distinct skip', async
   const recorder = recordSentryPosts(() => Promise.reject(new Error('update failed')));
   const logs = [];
   const originalInfo = console.info;
+  const originalError = console.error;
   console.info = (...args) => { logs.push(args.join(' ')); };
+  console.error = (...args) => { logs.push(args.join(' ')); };
   const waits = [];
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: (promise) => waits.push(promise) });
     await Promise.all(waits);
   } finally {
     console.info = originalInfo;
+    console.error = originalError;
     recorder.restore();
   }
   assertSentryReport(recorder.calls, 'scheduled-tstm-status-teardown-failed');
