@@ -1,0 +1,32 @@
+src/utils/winterPersistence.test.ts
+  s_a04adf6bfbb5f3::t_0f83d055e334a0 136,150-151
+docs/README.md
+  s_a04adf6bfbb5f3::t_2d19018d7c8ce5 81
+src/store/winterSlice.ts
+  s_a04adf6bfbb5f3::t_69b11b9f312bf0 66-70,91,99,153-156,183,194-197,199-200
+  s_a04adf6bfbb5f3::t_be3f4692685cc4 2,52,107-111
+  s_a04adf6bfbb5f3::t_14f6df2a75175a 7,28-35,38-40,42,44,50-51,53-65,74,76-79,81-83,86-90,92-98,100-106,114-135,138-140,143-146,149-151,157-177,184,187,191-193,198,201-203
+src/utils/winterValidation.ts
+  s_a04adf6bfbb5f3::t_0d92ecbe45f035 78-79,172,174,191,193,214
+docs/architecture/winter-state-contract.md
+  s_a04adf6bfbb5f3::t_a911497c34e1d9 1-9
+src/store/winterSlice.test.ts
+  s_a04adf6bfbb5f3::t_60af6e1f468dac 3,8,12-14,19-22,25,27-29,73,83-87,93,96-97,110-113,120-121,127-149,153-168
+  s_a04adf6bfbb5f3::t_5c9dbb89aab82c 23-24,26,150-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a8bb2c002488b180e8d4a363403cbd35ad3a9bfa",
+  "prompts": {},
+  "sessions": {
+    "s_a04adf6bfbb5f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299dc-4051-7ba3-b768-e0eb9264e9de",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
