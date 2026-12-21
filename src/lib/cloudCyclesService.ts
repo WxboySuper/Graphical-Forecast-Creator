@@ -647,36 +647,8 @@ export const renameCloudCycle = async (
   params: RenameCloudCycleParams
 ): Promise<CloudOperationResult> => {
   try {
-    if (getSelectedAuthBackend() === 'clerk') {
-      const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, {
-        method: 'PATCH', body: JSON.stringify({ label: params.newLabel }),
-      });
-      if (response.ok) return { success: true };
-      const body = await response.json().catch(() => ({}));
-      return { success: false, error: body?.error || 'Cloud cycle not found' };
-    }
-    const existing = await getOwnedCloudCycleMetadata(params);
-    if (!existing) {
-      return {
-        success: false,
-        error: 'Cloud cycle not found',
-      };
-    }
-
-    const { workflowMetadata, ...baseMetadata } = existing;
-    const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, existing);
-    const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
-    const nextDocument: CloudCycleDocument = {
-      ...baseMetadata,
-      label: params.newLabel,
-      updatedAt: new Date().toISOString(),
-      ...payloadMetadata,
-      ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
-    };
-
-    await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), nextDocument);
-
-    return { success: true };
+    if (getSelectedAuthBackend() === 'clerk') return await renameBetaCloudCycle(params);
+    return await renameFirestoreCloudCycle(params);
   } catch (error) {
     console.error('Error renaming cloud cycle:', error);
     return {
@@ -684,6 +656,39 @@ export const renameCloudCycle = async (
       error: `Failed to rename cloud cycle: ${error instanceof Error ? error.message : 'Unknown error'}`,
     };
   }
+};
+
+const renameBetaCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
+  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, {
+    method: 'PATCH', body: JSON.stringify({ label: params.newLabel }),
+  });
+  if (response.ok) return { success: true };
+  const body = await response.json().catch(() => ({}));
+  return { success: false, error: body?.error || 'Cloud cycle not found' };
+};
+
+const renameFirestoreCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
+  const existing = await getOwnedCloudCycleMetadata(params);
+  if (!existing) return { success: false, error: 'Cloud cycle not found' };
+  const nextDocument = await createRenamedCloudCycleDocument(params, existing);
+  await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), nextDocument);
+  return { success: true };
+};
+
+const createRenamedCloudCycleDocument = async (
+  params: RenameCloudCycleParams,
+  existing: CloudCycleDocument
+): Promise<CloudCycleDocument> => {
+  const { workflowMetadata, ...baseMetadata } = existing;
+  const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, existing);
+  const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
+  return {
+    ...baseMetadata,
+    label: params.newLabel,
+    updatedAt: new Date().toISOString(),
+    ...payloadMetadata,
+    ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
+  };
 };
 
 /**

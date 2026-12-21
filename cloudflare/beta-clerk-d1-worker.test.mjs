@@ -744,7 +744,7 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   });
 });
 
-test('cloud cycle quota check rejects writes at the limit', async () => {
+const cloudCycleQuotaDatabase = () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   for (let index = 0; index < 100; index += 1) {
@@ -754,6 +754,11 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
       payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
     });
   }
+  return db;
+};
+
+test('cloud cycle quota check rejects writes at the limit', async () => {
+  const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
       id: 'new-cycle', label: 'New', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
@@ -763,16 +768,7 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
 });
 
 test('cloud cycle update-only writes return not found before checking quota', async () => {
-  const db = new D1Mock();
-  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  for (let index = 0; index < 100; index += 1) {
-    const id = `existing-${index}`;
-    db.cloudCycles.set(`user_beta_test:${id}`, {
-      id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
-      payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
-    });
-  }
-
+  const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
       id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
