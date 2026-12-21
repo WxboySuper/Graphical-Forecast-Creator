@@ -1,0 +1,91 @@
+src/components/Winter/core/winterAreaMapping.ts
+  s_344f1acaea8023::t_c3479151211159 17,26,35
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_344f1acaea8023::t_cef4090a0fce02 3-4,25-35,37-38,40-85,92,94,100-124,128-133,136-138,141-160,192,198-205,264-276,278,320-330,332-335
+  s_344f1acaea8023::t_74c8cb165587ed 89
+src/components/Winter/core/winterReduxModel.ts
+  s_344f1acaea8023::t_d3ef5ae69ec3e1 9,37,67,71,91
+src/components/Winter/sidebar/panels/AreasPanel.test.tsx
+  s_344f1acaea8023::t_39208e94ac7b92 1,5-8,17-18,40-42,46,63-69
+  s_344f1acaea8023::t_a66b83286a533a 43-45,47-62
+src/components/Winter/core/winterExport.test.ts
+  s_344f1acaea8023::t_9b0e000d2cddce 44-52
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_344f1acaea8023::t_a35e8c718c7a52 104-118
+src/components/Winter/sidebar/panels/AreasPanel.tsx
+  s_344f1acaea8023::t_3e2ed774bc1484 24,27-33,43,138-166
+src/components/Winter/core/winterExport.ts
+  s_344f1acaea8023::t_962f070dd9ed6c 36,79
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_344f1acaea8023::t_b103a130f6a055 255
+  s_344f1acaea8023::t_ff6fd2f38f64bf 273
+  s_344f1acaea8023::t_62551422d8dacd 87-88,95
+  s_344f1acaea8023::t_485e33febe8f00 152
+  s_344f1acaea8023::t_01b6620ffeadae 200
+  s_344f1acaea8023::t_6c7751bbfcf53a 4,60
+src/components/Winter/core/WinterLegend.tsx
+  s_344f1acaea8023::t_08641eae2a2d90 39
+src/components/Winter/core/winterModel.test.ts
+  s_344f1acaea8023::t_c2e271ff7a79e4 50-52,151-153,155-158,160-162
+  s_344f1acaea8023::t_43b69a31fdf6f4 150,154,159
+src/components/Winter/sidebar/WinterRail.tsx
+  s_344f1acaea8023::t_93a4ded1d7a667 55
+  s_344f1acaea8023::t_b6c1be0d490c41 34,111
+src/components/Winter/core/useWinterForecast.ts
+  s_344f1acaea8023::t_158d7e3f076dbf 20,98-99,196
+src/components/Winter/core/winterTypes.ts
+  s_344f1acaea8023::t_e4711a35e0868c 7,28-29,40-41,53-54
+  s_344f1acaea8023::t_5348e703236758 71
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_344f1acaea8023::t_2571eeb67dac18 99-100
+src/components/Winter/core/winterEditableSync.ts
+  s_344f1acaea8023::t_2fcf8013a40c21 25,54-57
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_344f1acaea8023::t_0adc5a017f1cbc 186,190,193,196
+  s_344f1acaea8023::t_daafa9374b970b 123-126
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_344f1acaea8023::t_8547b445a1209d 199-256
+CHANGELOG.md
+  s_344f1acaea8023::t_56a4e9a2a472a6 14
+src/components/Winter/core/winterModel.ts
+  s_344f1acaea8023::t_53645472d86a36 405,419
+  s_344f1acaea8023::t_d9e3045437ed3d 7,140-141,144-157,159-161
+  s_344f1acaea8023::t_1e00a67277791a 491-495
+  s_344f1acaea8023::t_677c2388b3ece8 496-498,573,580
+  s_344f1acaea8023::t_97c0a0f4351238 606,639
+  s_344f1acaea8023::t_54dfc804e57308 567
+  s_344f1acaea8023::t_dd6111bdbadaee 162
+docs/architecture/winter-state-contract.md
+  s_344f1acaea8023::t_13ebf77740e233 13
+docs/agents/reference.md
+  s_344f1acaea8023::t_23d61afe9fb3b8 64
+src/components/Winter/core/winterLayerMapping.ts
+  s_344f1acaea8023::t_7bc15460543080 17,21,25-29,31,35-44,56,92
+  s_344f1acaea8023::t_9641dd86e1bb72 75-78
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_344f1acaea8023::t_efa700f6935b7f 387
+  s_344f1acaea8023::t_8ca0efd268c3e9 268,274,277,284
+  s_344f1acaea8023::t_feb198d9f9e377 256-262
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_344f1acaea8023::t_b670cd32ad3206 136,146
+src/components/Winter/core/useWinterForecast.test.ts
+  s_344f1acaea8023::t_66d56d1e587546 13,628-658
+src/components/Winter/core/Winter.css
+  s_344f1acaea8023::t_14efa8f9d9dac5 896-906
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09e2ac4f035605607b946c0b7d7cfb7f11238d24",
+  "prompts": {},
+  "sessions": {
+    "s_344f1acaea8023": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65974091ffelAdEgEbPBMOxjL",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
