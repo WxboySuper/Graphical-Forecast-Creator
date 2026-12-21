@@ -762,6 +762,26 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   });
 });
 
+test('cloud cycle update-only writes return not found before checking quota', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  for (let index = 0; index < 100; index += 1) {
+    const id = `existing-${index}`;
+    db.cloudCycles.set(`user_beta_test:${id}`, {
+      id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
+      payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
+    });
+  }
+
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: 'Cloud cycle not found' });
+  });
+});
+
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
