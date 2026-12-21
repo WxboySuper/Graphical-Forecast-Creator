@@ -1,0 +1,19 @@
+THIRD_PARTY_NOTICES.md
+  s_24561614972db9::t_2c153400906d33 7-8,11-13,16-24,26-28,37-38,49,53,58,62-64,68,72,78,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "899ae276db015f542a203609d79ce155b8624d58",
+  "prompts": {},
+  "sessions": {
+    "s_24561614972db9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a299e6-edaa-7c52-9066-2fd249b535fb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
