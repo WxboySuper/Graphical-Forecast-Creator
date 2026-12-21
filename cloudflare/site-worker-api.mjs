@@ -29,14 +29,15 @@ const resolveApiOrigin = (env) => {
   return { apiOrigin: parsed.url, workerSecret: selected.workerSecret };
 };
 
-const buildApiRequest = (request, requestUrl, { apiOrigin, workerSecret }) => {
+const buildApiRequest = async (request, requestUrl, { apiOrigin, workerSecret }) => {
   apiOrigin.pathname = `${apiOrigin.pathname.replace(/\/$/, '')}${requestUrl.pathname}`;
   apiOrigin.search = requestUrl.search;
   apiOrigin.hash = '';
   const headers = new Headers(request.headers);
   headers.delete(WORKER_CLIENT_IP_HEADER);
   headers.delete(WORKER_SECRET_HEADER);
-  applyTrustedClientIp(headers, getTrustedClientIp(request.headers, workerSecret) || request.headers.get('cf-connecting-ip'), workerSecret);
+  const trustedClientIp = await getTrustedClientIp(request.headers, workerSecret);
+  applyTrustedClientIp(headers, trustedClientIp || request.headers.get('cf-connecting-ip'), workerSecret);
   return new Request(apiOrigin, new Request(request, { headers }));
 };
 
@@ -45,7 +46,7 @@ export const proxySiteApi = async (request, requestUrl, env) => {
   if (origin.error) return origin.error;
   let apiResponse;
   try {
-    apiResponse = await fetch(buildApiRequest(request, requestUrl, origin), { cf: { cacheTtl: 0 } });
+    apiResponse = await fetch(await buildApiRequest(request, requestUrl, origin), { cf: { cacheTtl: 0 } });
   } catch {
     return Response.json({ error: 'The API is temporarily unavailable.' }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
   }

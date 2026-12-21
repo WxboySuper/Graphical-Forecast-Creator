@@ -41,6 +41,15 @@ describe('winter exports', () => {
     expect(svg).toContain('Map extent');
   });
 
+  it('uses the forecast unit in JSON metadata and SVG legend ranges', () => {
+    const doc = createExampleDoc();
+    doc.amountUnit = 'centimeters';
+    doc.layers[0].categories[0] = { ...doc.layers[0].categories[0], min: 2, max: 5 };
+    expect(buildJsonExport(doc).amountUnit).toBe('centimeters');
+    expect(buildLegendLines(doc).some((line) => line.range === '2-5 cm')).toBe(true);
+    expect(buildWinterExportSvg(doc)).toContain('2-5 cm');
+  });
+
   it('keeps the export legend above the notice bar', () => {
     const svg = buildWinterExportSvg(createExampleDoc());
     const noticeY = Number((svg.match(/<rect x="0" y="(\d+)" width="1000" height="50" fill="#0f172a"/) || [])[1]);

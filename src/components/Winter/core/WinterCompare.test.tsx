@@ -10,6 +10,7 @@ import type { WinterForecastDoc } from './winterTypes';
 const createDoc = (activeWindowId: string): WinterForecastDoc => ({
   version: 1,
   title: 'Winter storm',
+  amountUnit: 'inches',
   activeWindowId,
   activeLayerId: null,
   windows: [

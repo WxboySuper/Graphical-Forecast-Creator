@@ -6,6 +6,7 @@
  * back when the legacy components read the document.
  */
 import type {
+  WinterAmountUnit,
   WinterForecast,
   WinterTimelineEntry as StoredTimelineEntry,
   WinterTimeWindow as StoredWindow,
@@ -33,7 +34,7 @@ export const legacyDocToStoredForecast = (
   areas: legacyAreasToStored(doc.areas, preservePrevious ? previous.areas : []),
   timeline: [],
   discussion: doc.discussion.slice(0, 50000),
-  amountUnit: previous.amountUnit,
+  amountUnit: doc.amountUnit ?? previous.amountUnit,
 });
 
 /** Builds editor fields from a stored forecast when no legacy draft exists. */
@@ -63,9 +64,11 @@ export const projectWinterDocParts = (
   editor: WinterEditorFields,
   layers: WinterLayer[],
   areas: WinterArea[],
+  amountUnit: WinterAmountUnit,
 ): WinterForecastDoc => ({
   version: 1,
   title: editor.title,
+  amountUnit,
   activeWindowId: editor.activeWindowId,
   activeLayerId: editor.activeLayerId,
   windows: editor.windows,
@@ -85,6 +88,7 @@ export const projectWinterDoc = (
   editor,
   storedLayersToLegacy(forecast.layers, activeCategories, thresholds),
   storedAreasToLegacy(forecast.areas),
+  forecast.amountUnit,
 );
 
 /** Extracts the legacy editor fields from a document. */

@@ -51,7 +51,7 @@ to each.
 - **eslint-plugin-react-hooks** ^7.1.1 (root (pnpm)) — MIT — allowed
 - **eslint-plugin-testing-library** ^7.16.3 (root (pnpm)) — MIT — allowed
 - **firebase** ^13.5.1 (root (pnpm)) — Apache-2.0 — allowed
-- **firebase-tools** 15.38.1 (root (pnpm)) — MIT — allowed
+- **firebase-tools** 16.0.1 (root (pnpm)) — MIT — allowed
 - **globals** ^17.15.0 (root (pnpm)) — MIT — allowed
 - **html2canvas** ^1.4.1 (root (pnpm)) — MIT — allowed
 - **identity-obj-proxy** ^3.0.0 (root (pnpm)) — MIT — allowed
