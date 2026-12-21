@@ -93,6 +93,13 @@ describe("CloudLibraryPage", () => {
     expect(screen.getByText(/No cloud cycles saved yet/i)).toBeTruthy();
   });
 
+  it("does not tell a signed-in free user to sign in", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    renderPage();
+    expect(screen.queryByText(/signing in restores access/i)).toBeNull();
+    expect(screen.getByText(/saving to the cloud needs Premium/i)).toBeTruthy();
+  });
+
   it("shows an expired-premium notice when entitlement lapsed from Stripe", () => {
     mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
     mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "stripe" });
