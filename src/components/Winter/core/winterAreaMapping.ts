@@ -14,6 +14,7 @@ export const storedAreasToLegacy = (areas: StoredArea[]): WinterArea[] =>
     windowId: area.windowId,
     layerId: area.layerId,
     categoryId: area.categoryId,
+    threshold: area.threshold,
     geometry: area.geometry,
   }));
 
@@ -22,6 +23,7 @@ const areaChanged = (previous: StoredArea | undefined, area: WinterArea): boolea
   if (previous.layerId !== area.layerId) return true;
   if (previous.windowId !== area.windowId) return true;
   if (previous.categoryId !== area.categoryId) return true;
+  if ((previous.threshold ?? null) !== (area.threshold ?? null)) return true;
   return !isEqual(previous.geometry, area.geometry);
 };
 
@@ -30,7 +32,7 @@ const toStoredArea = (area: WinterArea, previous: StoredArea | undefined, now: s
   layerId: area.layerId,
   windowId: area.windowId,
   categoryId: area.categoryId,
-  threshold: previous?.threshold ?? null,
+  threshold: area.threshold === undefined ? (previous?.threshold ?? null) : area.threshold,
   geometry: area.geometry,
   createdAt: previous?.createdAt ?? now,
   updatedAt: areaChanged(previous, area) ? now : (previous?.updatedAt ?? now),
