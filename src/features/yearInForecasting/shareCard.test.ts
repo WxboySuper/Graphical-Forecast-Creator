@@ -2,8 +2,8 @@ import { deriveYear } from './model';
 import { YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
 import { buildShareCardModel, drawShareCard, type ShareCardModel } from './shareCard';
 
-/** Draws a card into a fake context and returns every string painted on it. */
-const paintedText = (model: ShareCardModel): string[] => {
+/** Draws one card format into a fake context and returns every string painted on it. */
+const paintedText = (model: ShareCardModel, format: 'post' | 'story'): string[] => {
   const painted: string[] = [];
   const gradient = { addColorStop: jest.fn() };
   const ctx = new Proxy({} as Record<string | symbol, unknown>, {
@@ -19,8 +19,7 @@ const paintedText = (model: ShareCardModel): string[] => {
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  drawShareCard(ctx, model, 'post', null);
-  drawShareCard(ctx, model, 'story', null);
+  drawShareCard(ctx, model, format, null);
   return painted;
 };
 
@@ -29,13 +28,13 @@ describe('share card grades', () => {
     global.Path2D = class {} as unknown as typeof Path2D;
   });
 
-  it('keeps saved grades on the card when the year has no hazard mix', () => {
+  it.each(['post', 'story'] as const)('keeps saved grades on the %s card when the year has no hazard mix', (format) => {
     const data = {
       ...YEAR_IN_FORECASTING_FIXTURES.sparse,
       gradedForecasts: 2,
       bestGradedDay: { month: 4, day: 19, grade: 'A-', hazard: 'hail' as const },
     };
-    const painted = paintedText(buildShareCardModel(data, deriveYear(data)));
+    const painted = paintedText(buildShareCardModel(data, deriveYear(data)), format);
 
     expect(painted).toContain('BEST GRADED DAY');
     expect(painted).toContain('A-');
