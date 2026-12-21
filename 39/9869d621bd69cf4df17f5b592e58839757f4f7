@@ -1,0 +1,19 @@
+src/store/forecastSnapshotHelpers.ts
+  s_d8f432cc2cb344::t_ad2685fe616ecd 13-18,21,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "399869d621bd69cf4df17f5b592e58839757f4f7",
+  "prompts": {},
+  "sessions": {
+    "s_d8f432cc2cb344": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d654d83ceffee68NRoz30VPJ5l",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
