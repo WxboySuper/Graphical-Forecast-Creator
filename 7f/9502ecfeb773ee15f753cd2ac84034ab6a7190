@@ -1,0 +1,21 @@
+src/components/Winter/core/winterModel.ts
+  s_c8d598ffc74537::t_d53a9ee4192f20 473-477,479,484-489,491,496,507,514,519,523,547,562,575,581
+src/components/Winter/core/winterPersistence.ts
+  s_c8d598ffc74537::t_4c96e07a215d4d 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f9502ecfeb773ee15f753cd2ac84034ab6a7190",
+  "prompts": {},
+  "sessions": {
+    "s_c8d598ffc74537": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d65ee42dfffe6DNB40aDeRQUs9",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
