@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_b9a445379b041d::t_6934828e1e756f 62
+docs/agents/release-ops.md
+  s_b9a445379b041d::t_c7f5093766624d 105
+docs/operations/release-workflow.md
+  s_b9a445379b041d::t_09f0589abf753b 149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63b430748d1dfb5b880bd3cdc277f1f3b199fd46",
+  "prompts": {},
+  "sessions": {
+    "s_b9a445379b041d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d69e16ea2ffevIhVvTjsNEjAFl",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
