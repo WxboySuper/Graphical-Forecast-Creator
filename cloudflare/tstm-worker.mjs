@@ -247,7 +247,7 @@ const cachedRoute = async (request, env, ctx, now) => {
 
 /**
  * Runs the Better Stack status sync from Worker bindings.
- * Returns false when the bucket or Better Stack config is absent, and rethrows sync failures after logging.
+ * Returns false when the sync skipped, and rethrows sync failures after logging.
  *
  * @param {object} env
  * @returns {Promise<boolean>}
@@ -265,8 +265,7 @@ export const runTstmStatusSyncFromEnv = async (env) => {
   try {
     const now = Date.now();
     const entries = await collectTstmHealthEntries(bucket, now);
-    await runTstmStatusSync({ env, now, entries });
-    return true;
+    return await runTstmStatusSync({ env, now, entries });
   } catch (error) {
     console.error('[tstm-worker] status sync error', scrubLogText(error instanceof Error ? error.message : String(error)));
     throw error;

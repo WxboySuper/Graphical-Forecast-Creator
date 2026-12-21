@@ -15,7 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
-- **Auto-TSTM status after publish:** The Better Stack status sync now runs soon after each successful Auto-TSTM publish instead of waiting for the next half-hour backup sync, so a fresh publish clears late guidance on the status page sooner. Late-data internal alerts now use Better Stack's documented incident fields, and sync errors carry a bounded, sanitized response body to make failures diagnosable.
+- **Auto-TSTM status after publish:** The Better Stack status sync now runs soon after each successful Auto-TSTM publish instead of waiting for the next half-hour backup sync, so a fresh publish clears late guidance on the status page sooner. Cron and publish-triggered runs share a D1 lease so they cannot open duplicate reports. Late-data internal alerts now use Better Stack's documented incident fields, and sync errors carry a bounded, sanitized response body to make failures diagnosable.
 - **Missing app assets:** Requests for missing files under `/assets/` now return a 404 on beta as well as production instead of the app shell. A non-successful HTML error from the asset service is no longer replaced with a misleading 404, and the 404 keeps the site's security headers.
 - **Winter bottom layout space:** The bottom control dock now sizes to its content instead of reserving a tall empty strip, so the map keeps the room on the Draw tab and on phones.
 - **Beta saved-data manifest check:** Beta sign-in now checks the migration manifest before importing saved data. A snapshot whose manifest is missing or incomplete, or that is not listed for the sign-in email hash, is rejected with nothing imported.

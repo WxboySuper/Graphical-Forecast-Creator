@@ -1552,6 +1552,29 @@ function requestTimeoutError(error) {
   return timedOut ? json({ error: 'The beta API request timed out while contacting a billing provider.' }, 504) : null;
 }
 
+const TSTM_STATUS_SYNC_LOCK_NAME = 'betterstack-status-sync';
+const TSTM_STATUS_SYNC_LOCK_LEASE_MS = 5 * 60 * 1000;
+
+/** Acquires the cross-instance D1 lease that serializes cron and publish-triggered status syncs. */
+async function acquireTstmStatusSyncLock(env) {
+  const db = env?.DB;
+  if (!db || typeof db.prepare !== 'function') throw new Error('TSTM status sync lease requires the D1 binding');
+  const owner = crypto.randomUUID();
+  const now = Date.now();
+  const result = await db.prepare(
+    `INSERT INTO tstm_status_sync_locks (lock_name, owner, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(lock_name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+     WHERE expires_at <= ?`,
+  ).bind(TSTM_STATUS_SYNC_LOCK_NAME, owner, now + TSTM_STATUS_SYNC_LOCK_LEASE_MS, now).run();
+  return result?.meta?.changes === 1 ? owner : null;
+}
+
+async function releaseTstmStatusSyncLock(env, owner) {
+  await env.DB.prepare('DELETE FROM tstm_status_sync_locks WHERE lock_name = ? AND owner = ?')
+    .bind(TSTM_STATUS_SYNC_LOCK_NAME, owner)
+    .run();
+}
+
 /**
  * Runs the beta Auto-TSTM status task for either the cron backup or the authenticated publish trigger.
  * @returns {Promise<{ ran: boolean, failed: boolean }>}
@@ -1577,7 +1600,13 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
     console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
     return { ran: false, failed: false };
   }
+  let lockOwner = null;
   try {
+    lockOwner = await acquireTstmStatusSyncLock(env);
+    if (!lockOwner) {
+      console.info(`[beta-worker] ${label} status sync skipped: another sync is running`);
+      return { ran: false, failed: false };
+    }
     const ran = await runTstmStatusSyncFromEnv(env);
     return { ran, failed: false };
   } catch (error) {
@@ -1589,6 +1618,14 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
       error,
     );
     return { ran: false, failed: true };
+  } finally {
+    if (lockOwner) {
+      try {
+        await releaseTstmStatusSyncLock(env, lockOwner);
+      } catch (error) {
+        console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
+      }
+    }
   }
 }
 

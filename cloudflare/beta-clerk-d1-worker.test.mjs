@@ -765,17 +765,19 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
   sqlite.exec(workflowLimitMigration);
   sqlite.exec(cyclePayloadLimitMigration);
   sqlite.exec(deletedBillingMigration);
+  sqlite.exec(tstmLockMigration);
   return { sqlite, schema, workerSource };
 }
 
@@ -792,7 +794,8 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
       (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
       (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
       (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events,
-      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing`).get());
+      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing,
+      (SELECT 1 FROM tstm_status_sync_locks LIMIT 1) AS tstm_status_sync_locks`).get());
   } finally { sqlite.close(); }
 });
 
