@@ -64,3 +64,18 @@ test('production dispatch accepts flat stable branches and padded stable tags on
   assert.equal(accepts('v2.0.0'), true);
   assert.equal(accepts('v2.0.0-beta.16'), false);
 });
+
+test('production deploy accepts flat stable release tags', () => {
+  const refValidation = workflow.split('\n').find((line) => line.includes('GHA_INPUT_REF') && line.includes('grep -Eq'));
+  const pattern = refValidation?.match(/grep -Eq '([^']+)'/)?.[1];
+  assert.ok(pattern, 'production ref validation pattern must exist');
+  /** Check that the dispatch input only accepts supported stable refs. */
+  const accepts = (ref) => new RegExp(pattern).test(ref);
+
+  assert.equal(accepts('v2'), true);
+  assert.equal(accepts('v2.6'), true);
+  assert.equal(accepts('v2.0.0'), true);
+  assert.equal(accepts('v2.0.0-beta.16'), false);
+  const verifyStep = workflow.match(/- name: Verify stable release tag matches package\.json([\s\S]*?)(?=\n {6}- name:)/)?.[1] ?? '';
+  assert.match(verifyStep, /stableTagMatchesVersion/);
+});
