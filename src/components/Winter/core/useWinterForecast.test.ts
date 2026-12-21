@@ -9,9 +9,12 @@ import { legacyDocToStoredForecast } from './winterReduxModel';
 import type { WinterArea } from './winterTypes';
 import winterReducer, {
   selectWinterAreas,
+  selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterForecast,
   selectWinterLayers,
+  selectWinterTimelineEntries,
+  selectWinterWindows,
 } from '../../../store/winterSlice';
 import { createInitialWinterForecast, type WinterArea as StoredArea, type WinterForecast, type WinterLayer as StoredLayer } from '../../../types/winter';
 import {
@@ -685,6 +688,137 @@ describe('useWinterForecast', () => {
     }));
     const { result } = renderWinterHook();
     expect(result.current.doc.layers[0]?.threshold).toBe('');
+  });
+
+  it('writes windows and timeline entries to the slice while keeping free-text labels', () => {
+    const { result, store } = renderSampleHook();
+    const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+    expect(selectWinterWindows(store.getState())).toHaveLength(3);
+    expect(selectWinterTimelineEntries(store.getState())).toHaveLength(5);
+    for (const window of selectWinterWindows(store.getState())) {
+      expect(window.startsAt).toMatch(iso);
+      expect(window.endsAt).toMatch(iso);
+      expect(Date.parse(window.startsAt)).toBeLessThanOrEqual(Date.parse(window.endsAt));
+    }
+    expect(result.current.doc.windows[0]).toMatchObject({ starts: 'Thu Dec 17, 7:00 PM', ends: 'Fri Dec 18, 7:00 AM' });
+    expect(result.current.doc.timeline[0]?.time).toBe('Thu 4:00 PM');
+
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: [...previous.windows, { id: 'w-free', name: 'Free form', type: 'period', starts: 'Before the game', ends: 'After the game' }],
+      }));
+    });
+    const freeWindow = selectWinterWindows(store.getState()).find((window) => window.id === 'w-free');
+    expect(freeWindow).toMatchObject({ name: 'Free form', kind: 'period' });
+    expect(freeWindow?.startsAt).toMatch(iso);
+    expect(freeWindow?.endsAt).toMatch(iso);
+    expect(result.current.doc.windows.find((window) => window.id === 'w-free')).toMatchObject({
+      starts: 'Before the game',
+      ends: 'After the game',
+    });
+
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        timeline: [...previous.timeline, {
+          id: 't-new', time: 'Sun 7:30 AM', title: 'Roads refreeze', note: 'Watch bridges', windowId: 'w-free',
+        }],
+      }));
+    });
+    const entry = selectWinterTimelineEntries(store.getState()).find((item) => item.id === 't-new');
+    expect(entry).toMatchObject({ title: 'Roads refreeze', detail: 'Watch bridges', windowId: 'w-free' });
+    expect(entry?.at).toMatch(iso);
+    expect(result.current.doc.timeline.find((item) => item.id === 't-new')?.time).toBe('Sun 7:30 AM');
+  });
+
+  it('keeps window and timeline edits out of drawing undo history', () => {
+    const { result, store } = renderSampleHook();
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('p-history')]);
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: [...previous.windows, { id: 'w-history', name: 'Late band', type: 'event', starts: 'Sun 9:00 PM', ends: '' }],
+        timeline: [...previous.timeline, { id: 't-history', time: 'Sun 9:00 PM', title: 'Band exits', note: '', windowId: 'w-history' }],
+      }));
+    });
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.areas.some((item) => item.id === 'p-history')).toBe(true);
+    expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-history')).toBe(true);
+    expect(selectWinterTimelineEntries(store.getState()).some((item) => item.id === 't-history')).toBe(true);
+    expect(result.current.doc.windows.some((window) => window.id === 'w-history')).toBe(true);
+    expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
+  });
+
+  it('migrates legacy windows and timeline into the envelope and keeps newer legacy windows', () => {
+    const sample = createExampleDoc();
+    saveWinterDoc({ ...sample, windows: [...sample.windows, { id: 'w-extra', name: 'Late band', type: 'event', starts: 'Sun 9:00 PM', ends: '' }] });
+    saveWinterAutosave(legacyDocToStoredForecast(sample, storedForecast()));
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.windows.some((window) => window.id === 'w-extra')).toBe(true);
+    expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-extra')).toBe(true);
+    expect(selectWinterTimelineEntries(store.getState())).toHaveLength(sample.timeline.length);
+    expect(result.current.doc.windows[0]?.starts).toBe('Thu Dec 17, 7:00 PM');
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(loadWinterAutosave().windows.some((window) => window.id === 'w-extra')).toBe(true);
+    expect(loadWinterAutosave().timeline).toHaveLength(sample.timeline.length);
+  });
+
+  it('loads envelope-only windows and timeline into the slice without rewriting their times', () => {
+    const windows = [{
+      id: 'w-env', name: 'Envelope window', kind: 'period' as const,
+      startsAt: '2026-12-12T18:00:00Z', endsAt: '2026-12-13T06:00:00Z',
+    }];
+    const timeline = [{ id: 't-env', windowId: 'w-env', at: '2026-12-13T00:00:00Z', title: 'Sleet', detail: 'Watch bridges' }];
+    saveWinterAutosave(storedForecast({ windows, timeline }));
+    const { result, store } = renderWinterHook();
+    expect(selectWinterWindows(store.getState())).toEqual(windows);
+    expect(selectWinterTimelineEntries(store.getState())).toEqual(timeline);
+    expect(result.current.doc.windows[0]).toMatchObject({ name: 'Envelope window', starts: windows[0].startsAt, ends: windows[0].endsAt });
+    expect(result.current.doc.timeline[0]).toMatchObject({ time: timeline[0].at, title: 'Sleet', note: 'Watch bridges', windowId: 'w-env' });
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Unrelated title' }));
+    });
+    expect(selectWinterWindows(store.getState())).toEqual(windows);
+    expect(selectWinterTimelineEntries(store.getState())).toEqual(timeline);
+  });
+
+  it('keeps a long envelope timeline note after a title edit and reload', () => {
+    const longNote = 'n'.repeat(500);
+    const timeline = [{
+      id: 't-long', windowId: null, at: '2026-12-13T00:00:00Z', title: 'Long note', detail: longNote,
+    }];
+    saveWinterAutosave(storedForecast({ timeline }));
+    const first = renderWinterHook();
+    expect(first.result.current.doc.timeline[0]?.note).toBe(longNote);
+    act(() => {
+      first.result.current.updateDoc((previous) => ({ ...previous, title: 'Edited title' }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().timeline[0]?.detail).toBe(longNote);
+    first.unmount();
+    const second = renderWinterHook();
+    expect(second.result.current.doc.timeline[0]?.note).toBe(longNote);
+    act(() => {
+      second.result.current.updateDoc((previous) => ({ ...previous, title: 'Second edit' }));
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().timeline[0]?.detail).toBe(longNote);
   });
 
   it('keeps areas on a deleted layer through reload', () => {

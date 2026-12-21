@@ -26,6 +26,9 @@ import { isRecord } from './forecastWorkspaceEnvelope';
 
 export const MAX_WINTER_DISCUSSION_LENGTH = 50000;
 export const MAX_WINTER_AREA_VERTICES = 5000;
+export const MAX_WINTER_NAME_LENGTH = 200;
+export const MAX_WINTER_LABEL_LENGTH = 120;
+export const MAX_WINTER_TIMELINE_DETAIL_LENGTH = 1000;
 
 const FORECAST_KEYS = ['windows', 'layers', 'areas', 'timeline', 'discussion', 'amountUnit'];
 const WINDOW_KEYS = ['id', 'name', 'kind', 'startsAt', 'endsAt'];
@@ -61,12 +64,18 @@ const isId = (value: unknown): value is string =>
 const isNullableId = (value: unknown): boolean => value === null || isId(value);
 
 /** True when value is a non-empty name within the length limit. */
-const isName = (value: unknown): boolean =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+const isName = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  if (value.trim().length === 0) return false;
+  return value.length <= MAX_WINTER_NAME_LENGTH;
+};
 
 /** True when value is a non-empty label within the length limit. */
-const isLabel = (value: unknown): boolean =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= 120;
+const isLabel = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  if (value.trim().length === 0) return false;
+  return value.length <= MAX_WINTER_LABEL_LENGTH;
+};
 
 /** True when value is a #rrggbb color string. */
 const isHexColor = (value: unknown): boolean => typeof value === 'string' && HEX_COLOR.test(value);
@@ -231,8 +240,11 @@ const isTimelineIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isNullableId(value.windowId), isIsoTime(value.at), isName(value.title)].every(Boolean);
 
 /** True when detail is absent or short text. */
-const isTimelineDetail = (value: WinterRecord): boolean =>
-  value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= 1000);
+const isTimelineDetail = (value: WinterRecord): boolean => {
+  if (value.detail === undefined) return true;
+  if (typeof value.detail !== 'string') return false;
+  return value.detail.length <= MAX_WINTER_TIMELINE_DETAIL_LENGTH;
+};
 
 /** True when value is a valid Winter timeline entry. */
 export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEntry => {

@@ -140,6 +140,34 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setTool).toHaveBeenCalledWith('select');
   });
 
+  it('adds windows and linked timeline entries through the shared controller update', () => {
+    jest.mocked(mockController.updateDoc).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Bottom window' } });
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: 'Fri 7:00 PM' } });
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: 'Sat 1:00 AM' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create window' }));
+    const windowUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    const nextDoc = windowUpdater?.(mockController.doc);
+    expect(nextDoc?.windows).toContainEqual(expect.objectContaining({
+      name: 'Bottom window', type: 'period', starts: 'Fri 7:00 PM', ends: 'Sat 1:00 AM',
+    }));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add entry/ }));
+    const timelineForm = screen.getByRole('form', { name: 'New timeline entry' });
+    fireEvent.change(within(timelineForm).getByLabelText('When'), { target: { value: 'Sat 2:00 AM' } });
+    fireEvent.change(within(timelineForm).getByLabelText('Entry'), { target: { value: 'Bottom note' } });
+    fireEvent.change(within(timelineForm).getByLabelText(/Linked window/), { target: { value: 'w3' } });
+    fireEvent.click(within(timelineForm).getByRole('button', { name: 'Add entry' }));
+    const timelineUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    expect(timelineUpdater?.(mockController.doc).timeline).toContainEqual(expect.objectContaining({
+      title: 'Bottom note', time: 'Sat 2:00 AM', windowId: 'w3',
+    }));
+  });
+
   it('renders host header controls next to Save and Export', () => {
     render(<WinterBottomWorkspace headerExtra={<span>Layout switch slot</span>} />);
     expect(screen.getByText('Layout switch slot')).toBeInTheDocument();
