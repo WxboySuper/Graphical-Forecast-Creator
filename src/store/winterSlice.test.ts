@@ -219,4 +219,13 @@ describe('winter slice', () => {
     state = reducer(state, setWinterAreas(currentAreas));
     expect(selectWinterCanRedo({ winter: state })).toBe(true);
   });
+
+  test('keeps derived selector results stable when their inputs do not change', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, addWinterArea(area));
+    const root = { winter: state };
+
+    expect(selectWinterAreasForLayer(root, 'layer-1')).toBe(selectWinterAreasForLayer(root, 'layer-1'));
+    expect(selectWinterCategories(root, 'missing-layer')).toBe(selectWinterCategories(root, 'missing-layer'));
+  });
 });
