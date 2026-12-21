@@ -10,6 +10,7 @@ const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
 const INCIDENTS_PER_PAGE = 50;
 const INCIDENTS_MAX_PAGES = 20;
 const ERROR_BODY_MAX_LENGTH = 300;
+const MIN_REDACT_SECRET_LENGTH = 6;
 
 const authHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
@@ -81,15 +82,28 @@ export const isTerminalBetterStackStateError = (error) => {
 const redactSecrets = (value, secrets) => {
   let text = String(value ?? '');
   for (const secret of secrets) {
-    if (typeof secret !== 'string' || !secret) continue;
+    if (typeof secret !== 'string' || secret.length < MIN_REDACT_SECRET_LENGTH) continue;
     text = text.split(secret).join('[redacted]');
   }
   return text;
 };
 
+/** Recursively scrubs strings in a parsed response body before attaching it to an error. */
+const sanitizeBody = (value, secrets) => {
+  if (typeof value === 'string') return scrubLogText(redactSecrets(value, secrets), Number.POSITIVE_INFINITY);
+  if (Array.isArray(value)) return value.map((item) => sanitizeBody(item, secrets));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeBody(item, secrets)]));
+  }
+  return value;
+};
+
 /** Builds a bounded, readable, scrubbed snippet of an API response body for error messages. */
 const bodySnippet = (body, text = '', secrets = []) => {
-  const raw = typeof text === 'string' && text.trim() ? text : JSON.stringify(body ?? null);
+  const raw = typeof text === 'string' && text.trim()
+    ? text
+    : body === undefined || body === null ? '' : JSON.stringify(body);
+  if (!raw) return '';
   return scrubLogText(redactSecrets(raw, secrets), ERROR_BODY_MAX_LENGTH);
 };
 
@@ -103,7 +117,7 @@ const apiError = (label, status, body, { text = '', secrets = [] } = {}) => {
   const snippet = bodySnippet(body, text, secrets);
   const error = new Error(snippet ? `${label}: HTTP ${status}: ${snippet}` : `${label}: HTTP ${status}`);
   error.httpStatus = status;
-  error.responseBody = body;
+  error.responseBody = sanitizeBody(body, secrets);
   return error;
 };
 

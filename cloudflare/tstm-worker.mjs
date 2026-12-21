@@ -255,11 +255,11 @@ const cachedRoute = async (request, env, ctx, now) => {
 export const runTstmStatusSyncFromEnv = async (env) => {
   const bucket = env?.TSTM_BUCKET;
   if (!bucket || typeof bucket.get !== 'function') {
-    console.error('[tstm-worker] scheduled sync skipped: TSTM_BUCKET missing');
+    console.error('[tstm-worker] status sync skipped: TSTM_BUCKET missing');
     return false;
   }
   if (!readBetterStackConfig(env)) {
-    console.info('[tstm-worker] scheduled sync skipped: Better Stack config missing');
+    console.info('[tstm-worker] status sync skipped: Better Stack config missing');
     return false;
   }
   try {
