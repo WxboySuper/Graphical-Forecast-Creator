@@ -81,6 +81,19 @@ const renderWinterHook = (initialProps: { userId?: string | null; enabled?: bool
   return { ...hook, store };
 };
 
+/** Mounts one Probe per layout key, so switching the key remounts the hook in one commit like a layout switch. */
+const mountLayouts = () => {
+  const store = createTestStore();
+  const seen: { current: WinterForecastController | null } = { current: null };
+  const Probe = () => {
+    seen.current = useWinterForecast(null, true);
+    return null;
+  };
+  const tree = (layout: 'sidebar' | 'bottom') => createElement(TestProvider, { store }, createElement(Probe, { key: layout }));
+  const view = render(tree('sidebar'));
+  return { store, seen, switchTo: (layout: 'sidebar' | 'bottom') => view.rerender(tree(layout)) };
+};
+
 const renderSampleHook = () => {
   const hook = renderWinterHook();
   act(() => {
@@ -989,16 +1002,49 @@ describe('useWinterForecast', () => {
       createElement(Probe, { key: layout, onResult: (controller: WinterForecastController) => { seen.current = controller; } }),
     );
     const view = render(tree('sidebar'));
-    const windowId = createExampleDoc().windows[0].id;
+    const windowId = createExampleDoc().windows[1].id;
     act(() => {
       seen.current!.replaceDoc(createExampleDoc());
     });
+    expect(seen.current!.doc.activeWindowId).not.toBe(windowId);
     act(() => {
       seen.current!.setActiveWindowId(windowId);
     });
     expect(seen.current!.doc.activeWindowId).toBe(windowId);
     view.rerender(tree('bottom'));
     expect(seen.current!.doc.activeWindowId).toBe(windowId);
+  });
+
+  it('saves an edit made before a layout switch even when a rejected stored save is preserved', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const rejected = JSON.stringify({ schemaVersion: 2, workspaceId: 'winter', forecast: createInitialWinterForecast() });
+    localStorage.setItem(getEnvelopeStorageKey(), rejected);
+    const { seen, switchTo } = mountLayouts();
+    act(() => {
+      seen.current!.updateDoc((previous) => ({ ...previous, title: 'Edited before switch' }));
+    });
+    act(() => {
+      switchTo('bottom');
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    const envelope = JSON.parse(localStorage.getItem(getEnvelopeStorageKey()) ?? 'null');
+    expect(envelope?.forecast?.title).toBe('Edited before switch');
+  });
+
+  it('does not overwrite a rejected stored save when the layout switches without an edit', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const rejected = JSON.stringify({ schemaVersion: 2, workspaceId: 'winter', forecast: createInitialWinterForecast() });
+    localStorage.setItem(getEnvelopeStorageKey(), rejected);
+    const { switchTo } = mountLayouts();
+    act(() => {
+      switchTo('bottom');
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).toBe(rejected);
   });
 
   it('reloads the saved draft when the Winter page is left and opened again', async () => {
