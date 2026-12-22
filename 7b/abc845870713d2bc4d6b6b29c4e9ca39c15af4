@@ -1,0 +1,25 @@
+src/utils/verificationV2/sources.ts
+  s_98a3622b5c8ce3::t_476e0e5e0c67a4 21-26,190-195,201-202,209-212
+CHANGELOG.md
+  s_98a3622b5c8ce3::t_476e0e5e0c67a4 25
+src/utils/verificationV2/sources.test.ts
+  s_98a3622b5c8ce3::t_476e0e5e0c67a4 10,19,27-31,33,292-325
+docs/data/noaa-dat.md
+  s_98a3622b5c8ce3::t_476e0e5e0c67a4 30-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7babc845870713d2bc4d6b6b29c4e9ca39c15af4",
+  "prompts": {},
+  "sessions": {
+    "s_98a3622b5c8ce3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97c8db32-0dda-484c-b96c-d0f9289cc3d5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
