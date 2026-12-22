@@ -138,8 +138,8 @@ export const formatNum = (value: number | null | undefined): string => {
 };
 
 const CM_PER_INCH = 2.54;
-/** Rounds converted amounts to 6 decimals so repeated unit toggles stay exact. */
-const roundConvertedAmount = (value: number): number => Math.round(value * 1e6) / 1e6;
+/** Rounds converted amounts to 10 significant digits so a round trip returns the typed value. */
+const roundConvertedAmount = (value: number): number => Number(value.toPrecision(10));
 
 /**
  * Converts one categorical amount to the other unit so the physical value stays the same.
