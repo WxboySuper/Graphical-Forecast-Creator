@@ -864,6 +864,18 @@ test('cloud cycle saves reject an unknown workspaceId', async () => {
   });
 });
 
+test('cloud cycle saves reject a workspaceId that is not text', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'array-workspace', label: 'Array', cycleDate: '2026-10-15', metadata: { workspaceId: ['severe'] }, payloadJson: '{}',
+    } });
+    assert.equal(response.status, 400);
+    assert.equal(db.cloudCycles.size, 0);
+  });
+});
+
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
