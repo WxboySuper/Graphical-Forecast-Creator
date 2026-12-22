@@ -84,6 +84,10 @@ describe('isReversedWinterRange', () => {
     expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'Sun 7:00 AM' })).toBe(false);
   });
 
+  it('keeps a window that runs from Saturday evening into Monday morning', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 7:00 PM', ends: 'Mon 1:00 AM' })).toBe(false);
+  });
+
   it('keeps a range across a month boundary', () => {
     expect(isReversedWinterRange({ starts: '12/30 7:00 PM', ends: '1/2 7:00 AM' })).toBe(false);
   });
