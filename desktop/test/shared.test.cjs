@@ -73,6 +73,7 @@ test('only sign-in hosts may open a popup', () => {
   assert.equal(isPopupAllowed('https://clerk.gfcweather.com/v1/client'), true);
   assert.equal(isPopupAllowed('https://some-project.firebaseapp.com/__/auth/handler'), false);
   assert.equal(isPopupAllowed('https://some-project.firebaseapp.com/__/auth/handler', ['some-project.firebaseapp.com']), true);
+  assert.equal(isPopupAllowed('https://some-project.firebaseapp.com/x', ['Some-Project.firebaseapp.com']), true);
   assert.equal(isPopupAllowed('http://accounts.google.com/'), false);
   assert.equal(isPopupAllowed('https://evilgoogle.com/'), false);
   assert.equal(isPopupAllowed('https://accounts.google.com.evil.example/'), false);

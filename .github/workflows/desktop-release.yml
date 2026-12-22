@@ -126,6 +126,25 @@ jobs:
             echo "app_origin=https://app.gfcweather.com" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Require the sign-in settings
+        shell: bash
+        env:
+          BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          # A missing value would build an app with sign-in silently turned off.
+          if [ "$BUILD_TARGET" = "beta" ]; then
+            [ -n "$CLERK_PUBLISHABLE_KEY" ] || { echo "::error::BETA_CLERK_PUBLISHABLE_KEY is required for a beta build."; exit 1; }
+          else
+            for name in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID; do
+              [ -n "${!name}" ] || { echo "::error::The VITE_${name} secret is required for a production build."; exit 1; }
+            done
+          fi
+
       - name: Build the web app
         working-directory: web
         env:

@@ -67,7 +67,7 @@ const isPopupAllowed = (value, extraHosts = []) => {
     return false;
   }
   if (url.protocol !== 'https:') return false;
-  if (POPUP_EXACT_HOSTS.includes(url.hostname) || extraHosts.includes(url.hostname)) return true;
+  if (POPUP_EXACT_HOSTS.includes(url.hostname) || extraHosts.some((host) => host.toLowerCase() === url.hostname)) return true;
   return POPUP_HOST_SUFFIXES.some((suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`));
 };
 
@@ -86,7 +86,6 @@ const normalizeAppOrigin = (value) => {
 
 module.exports = {
   CHANNELS,
-  DEFAULT_APP_ORIGIN,
   cleanUserAgent,
   isPopupAllowed,
   normalizeAppOrigin,

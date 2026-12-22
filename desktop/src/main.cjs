@@ -46,19 +46,23 @@ const log = (message) => {
 
 let mainWindow = null;
 
-/** Serves the packaged web app for its own origin. Everything else goes to the network untouched. */
-const handleHttpsRequest = async (request) => {
+/** Answers a page or asset request for the app origin from disk, or with a 404 when the file is missing. */
+const serveLocalFile = async (url) => {
   try {
-    const url = new URL(request.url);
-    if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) {
-      const file = resolveAppFile(webRoot, url.pathname);
-      if (file) return await net.fetch(pathToFileURL(file).toString());
-    }
-    return await net.fetch(request, { bypassCustomProtocolHandlers: true });
+    const file = resolveAppFile(webRoot, url.pathname);
+    if (!file) return new Response('Not found', { status: 404 });
+    return await net.fetch(pathToFileURL(file).toString());
   } catch (error) {
-    log(`request failed ${request.url}: ${error && error.message}`);
-    return new Response('Desktop shell error', { status: 502 });
+    log(`local file failed ${url.pathname}: ${error && error.message}`);
+    return new Response('Desktop shell error', { status: 500 });
   }
+};
+
+/** Serves the packaged web app for its own origin. Everything else goes to the network untouched. */
+const handleHttpsRequest = (request) => {
+  const url = new URL(request.url);
+  if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
+  return net.fetch(request, { bypassCustomProtocolHandlers: true });
 };
 
 const isAppUrl = (value) => {
@@ -103,16 +107,20 @@ const createWindow = () => {
   mainWindow.webContents.on('did-create-window', (child) => {
     // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    child.webContents.on('will-navigate', (event, url) => {
+    const guard = (event, url) => {
       if (!isAppUrl(url) && !isSignInUrl(url)) event.preventDefault();
-    });
+    };
+    child.webContents.on('will-navigate', guard);
+    child.webContents.on('will-redirect', guard);
   });
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  const guardMainNavigation = (event, url) => {
     // Redirect-style sign-in (Clerk's Google button) navigates the main window to the sign-in host and back.
     if (isAppUrl(url) || isSignInUrl(url)) return;
     event.preventDefault();
     openExternalIfSafe(url);
-  });
+  };
+  mainWindow.webContents.on('will-navigate', guardMainNavigation);
+  mainWindow.webContents.on('will-redirect', guardMainNavigation);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

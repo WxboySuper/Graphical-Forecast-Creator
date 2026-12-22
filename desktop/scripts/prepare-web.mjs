@@ -24,7 +24,12 @@ if (!origin || origin.protocol !== 'https:') {
   console.error(`The app origin must be an https URL, got "${appOrigin}".`);
   process.exit(1);
 }
-const authHosts = authHostsArg.split(',').map((host) => host.trim()).filter((host) => /^[a-z0-9.-]+$/i.test(host));
+const authHosts = authHostsArg.split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
+const invalidHost = authHosts.find((host) => !/^[a-z0-9.-]+$/.test(host));
+if (invalidHost) {
+  console.error(`The auth host must be a bare hostname, got "${invalidHost}".`);
+  process.exit(1);
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'web');
