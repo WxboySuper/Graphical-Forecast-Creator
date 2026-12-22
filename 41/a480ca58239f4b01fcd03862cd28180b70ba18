@@ -1,0 +1,19 @@
+.github/workflows/desktop-release.yml
+  s_2af8aa71418ec8::t_ef2d83652ad18c 22-24,42-43,46,57-64,90,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41a480ca58239f4b01fcd03862cd28180b70ba18",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
