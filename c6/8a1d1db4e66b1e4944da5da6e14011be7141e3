@@ -1,0 +1,21 @@
+desktop/pnpm-workspace.yaml
+  s_9df0d3cddf7a1b::t_d5a6429537a73c 8-15
+desktop/pnpm-lock.yaml
+  s_9df0d3cddf7a1b::t_1ed2e00f4b079a 7-12,74-75,685-687,925-927,1122,1138,1273,1278-1279,1538,1859,1861,1896,2098
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c68a1d1db4e66b1e4944da5da6e14011be7141e3",
+  "prompts": {},
+  "sessions": {
+    "s_9df0d3cddf7a1b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dde5fe9f-373a-4ee9-96c2-848d892ac57f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
