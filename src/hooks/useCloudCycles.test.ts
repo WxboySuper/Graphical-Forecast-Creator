@@ -475,6 +475,18 @@ describe('useCloudCycles Winter load guard', () => {
     expect(result.current.error).toMatch(/Winter workspace/);
   });
 
+  it('refuses a cycle it cannot match to the library list, failing closed for Severe consumers', async () => {
+    const { result } = renderHook(() => useCloudCycles());
+
+    let loaded: unknown;
+    await act(async () => {
+      loaded = await result.current.loadCycle('not-in-library');
+    });
+
+    expect(loaded).toBeNull();
+    expect(mockLoadCloudCycle).not.toHaveBeenCalled();
+  });
+
   it('loads a Winter cycle for the Cloud Library when the caller opts in', async () => {
     mockLoadCloudCycle.mockResolvedValue({
       success: true,

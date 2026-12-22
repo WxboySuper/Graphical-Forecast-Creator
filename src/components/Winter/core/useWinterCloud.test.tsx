@@ -39,6 +39,7 @@ const stageCopy = (title: string, meta: unknown = { id: 'cycle-1', label: title 
 describe('useWinterCloud', () => {
   let saveCycle: jest.Mock;
   let markAsCurrent: jest.Mock;
+  let clearCurrent: jest.Mock;
   let notify: jest.MockedFunction<WinterNotify>;
   let replaceStoredForecast: jest.Mock;
 
@@ -49,7 +50,8 @@ describe('useWinterCloud', () => {
     notify = jest.fn() as jest.MockedFunction<WinterNotify>;
     replaceStoredForecast = jest.fn();
     jest.mocked(trackEvent).mockClear();
-    jest.mocked(useCloudCycles).mockReturnValue({ saveCycle, markAsCurrent } as unknown as ReturnType<typeof useCloudCycles>);
+    clearCurrent = jest.fn();
+    jest.mocked(useCloudCycles).mockReturnValue({ saveCycle, markAsCurrent, clearCurrent } as unknown as ReturnType<typeof useCloudCycles>);
     jest.mocked(useEntitlement).mockReturnValue({ premiumActive: true, effectiveSource: 'stripe' } as unknown as ReturnType<typeof useEntitlement>);
   });
 
@@ -106,6 +108,24 @@ describe('useWinterCloud', () => {
     expect(notify).toHaveBeenCalledWith('Could not save to the cloud. Your forecast is still saved on this device.', 'error');
     expect(trackEvent).not.toHaveBeenCalledWith('winter_cloud_saved');
     expect(result.current.cloudState.saving).toBe(false);
+  });
+
+  it('plans an account with Stripe billing history as lapsed, even though the Clerk worker reports no source', () => {
+    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', stripeCustomerId: 'cus_1' } as unknown as ReturnType<typeof useEntitlement>);
+    const { result } = renderHook(
+      () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),
+      { wrapper: wrapperFor(buildStore()) },
+    );
+    expect(result.current.cloudState.plan).toBe('lapsed');
+  });
+
+  it('forgets the open cloud copy so a new forecast saves as a new cycle', () => {
+    const { result } = renderHook(
+      () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),
+      { wrapper: wrapperFor(buildStore()) },
+    );
+    act(() => result.current.forgetCloudCopy());
+    expect(clearCurrent).toHaveBeenCalledTimes(1);
   });
 
   it('plans free accounts as free rather than lapsed', () => {
