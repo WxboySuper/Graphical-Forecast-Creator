@@ -83,6 +83,7 @@ Conventional Commits: `feat|fix|chore|docs|style|refactor(scope): message`. Exam
 | Out of scope and valid | Open a GitHub issue through the GraphQL API (`gh api graphql`) with every field filled the way the repo organizes issues (labels, type, status, project, milestone, tracker link). Reply "Out of scope for this PR, tracked in #N", then resolve |
 | Out of scope and not valid | Reply with why, resolve the thread |
 
+- `ocr-review` gate: an open OCR thread blocks the merge until it is addressed (fixed, tracked in a new issue, or answered, then resolved). A high or critical OCR finding also needs a fix commit that changes the flagged file. Resolving the thread alone never clears it, and a rerun of the same head does not clear it either. Medium and lower findings never fail `ocr-review` itself; their open threads block through the branch ruleset. See [CI and gotchas](ci-and-gotchas.md).
 - If `ocr-review` stays red after every thread is handled this way, stop and ask the owner how to clear it. Do not widen the PR or push unrelated fixes to make the check pass.
 - OCR runs are expensive and share OpenCode usage with other work: batch fixes into one push per review round, and keep review rounds to about two.
 - Push back on architecture you think is wrong. Product value and users come first.
