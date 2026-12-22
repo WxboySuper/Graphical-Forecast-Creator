@@ -181,3 +181,39 @@ describe('cloud-cycle server contract', () => {
     });
   });
 });
+
+describe('cloud-cycle legacy Severe payloads', () => {
+  const legacySeverePayload = JSON.stringify({
+    version: '1.0.0',
+    type: 'forecast-cycle',
+    timestamp: '2026-09-08T00:00:00.000Z',
+    forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-09-08' },
+    mapView: { center: [-98, 39], zoom: 4 },
+  });
+
+  it('accepts an untagged Severe save without metadata workspaceId', () => {
+    const cycle = readCloudCycleRequest({
+      id: 'cycle-legacy',
+      userId: 'user-1',
+      label: 'Legacy Severe',
+      cycleDate: '2026-09-08',
+      payloadJson: legacySeverePayload,
+      metadata: { id: 'cycle-legacy', userId: 'user-1' },
+    }, 'user-1');
+    assert.ok(cycle);
+    assert.equal(cycle.payloadJson, legacySeverePayload);
+  });
+
+  it('accepts a Severe envelope whose metadata workspaceId matches', () => {
+    const payloadJson = JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: JSON.parse(legacySeverePayload) });
+    const cycle = readCloudCycleRequest({
+      id: 'cycle-severe',
+      userId: 'user-1',
+      label: 'Severe envelope',
+      cycleDate: '2026-09-08',
+      payloadJson,
+      metadata: { id: 'cycle-severe', userId: 'user-1', workspaceId: 'severe' },
+    }, 'user-1');
+    assert.ok(cycle);
+  });
+});
