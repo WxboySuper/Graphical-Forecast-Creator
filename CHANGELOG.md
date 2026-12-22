@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Severe tabs no longer overwrite each other's autosave:** When another tab changes the saved Severe forecast, this tab pauses autosave and asks you to choose: load the other tab's version, or keep this tab's version.
 - **Forecast Grade after a day change:** Changing the day, report date, or "use today" while a grade is still loading now discards that run, so the result always matches the day you selected. Press Grade again to grade the new day.
 - **Forecast Grade map on phones:** The verification map now fills its pane on phones and narrow windows (640px wide and under) instead of showing a blank grey box.
 - **Forecast Grade damage surveys:** NOAA DAT damage surveys are now matched to the same SPC report day (12Z to 12Z) as storm reports, for both "use today" and a chosen report date. Surveys filed between 00Z and 12Z are no longer counted for the wrong day, so grades that use DAT evidence can change.

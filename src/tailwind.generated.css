@@ -606,6 +606,9 @@
   .min-h-0 {
     min-height: 0px;
   }
+  .min-h-11 {
+    min-height: calc(var(--spacing) * 11);
+  }
   .min-h-\[80px\] {
     min-height: 80px;
   }
@@ -2131,6 +2134,9 @@
     .sm\:inline {
       display: inline;
     }
+    .sm\:min-h-9 {
+      min-height: calc(var(--spacing) * 9);
+    }
     .sm\:max-w-lg {
       max-width: var(--container-lg);
     }
@@ -2139,6 +2145,12 @@
     }
     .sm\:flex-row {
       flex-direction: row;
+    }
+    .sm\:items-center {
+      align-items: center;
+    }
+    .sm\:justify-between {
+      justify-content: space-between;
     }
     .sm\:justify-end {
       justify-content: flex-end;

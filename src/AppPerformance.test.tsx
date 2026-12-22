@@ -41,6 +41,7 @@ jest.mock('./components/Toast/Toast', () => ({
   ToastManager: () => <div>ToastManager</div>
 }));
 jest.mock('./hooks/useAutoSave', () => ({
+  ...jest.requireActual('./hooks/useAutoSave'),
   useAutoSave: jest.fn(),
 }));
 jest.mock('./hooks/useAutoCategorical', () => jest.fn());
