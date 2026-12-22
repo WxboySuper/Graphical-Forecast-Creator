@@ -1,0 +1,20 @@
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_88c49523ee68bc::t_47da065ba52f93 22,357-368,370-378
+  s_88c49523ee68bc::t_0c3ea63a361ab5 369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79ba1b150e8ffd913c6d4aa4ff4dc666c1429dd4",
+  "prompts": {},
+  "sessions": {
+    "s_88c49523ee68bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb5a2e7a-d0b9-487c-9664-41d757a3617b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
