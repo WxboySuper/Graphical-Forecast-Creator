@@ -19,6 +19,8 @@ import {
 import { readLocalTestAccount } from '../lib/localTestAccount';
 import type { CloudCycle } from '../types/cloudCycles';
 import { getForecastDataFromWorkspacePayload } from '../utils/forecastWorkspaceEnvelope';
+import { serializeWinterWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
+import { createInitialWinterForecast } from '../types/winter';
 import type { GFCForecastSaveData } from '../types/outlooks';
 
 jest.mock('../auth/AuthProvider', () => ({
@@ -429,5 +431,97 @@ describe('useCloudCycles stale completions', () => {
     expect(mockSaveCloudCycle).toHaveBeenCalledWith(expect.objectContaining({ existingId: 'cycle-2' }));
     expect(result.current.currentCloud?.id).toBe('cycle-2');
     expect(result.current.currentCloud?.syncState).toBe('saved');
+  });
+});
+
+describe('useCloudCycles Winter load guard', () => {
+  const winterCycle = {
+    id: 'winter-1',
+    userId: 'user-1',
+    label: 'Ice storm',
+    cycleDate: '2026-12-21',
+    createdAt: '2026-12-21T00:00:00.000Z',
+    updatedAt: '2026-12-21T00:00:00.000Z',
+    forecastDays: 1,
+    totalOutlooks: 0,
+    totalFeatures: 0,
+    isReadOnly: false,
+    payloadBytes: 10,
+    workspaceId: 'winter',
+  };
+  const winterEnvelope = serializeWinterWorkspace({ ...createInitialWinterForecast(), title: 'Ice storm' });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockReadLocalTestAccount.mockReturnValue(null);
+    mockUseAuth.mockReturnValue({ user: { uid: 'user-1' } } as ReturnType<typeof useAuth>);
+    mockUseEntitlement.mockReturnValue({ premiumActive: true } as ReturnType<typeof useEntitlement>);
+    mockSubscribe.mockImplementation(({ onUpdate }: { onUpdate: (cycles: unknown[]) => void }) => {
+      onUpdate([winterCycle]);
+      return jest.fn();
+    });
+  });
+
+  it('refuses a Winter cycle for Severe consumers without calling the cloud service', async () => {
+    const { result } = renderHook(() => useCloudCycles());
+
+    let loaded: unknown;
+    await act(async () => {
+      loaded = await result.current.loadCycle('winter-1');
+    });
+
+    expect(loaded).toBeNull();
+    expect(mockLoadCloudCycle).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/Winter workspace/);
+  });
+
+  it('loads a Severe cycle that this instance has not listed yet', async () => {
+    const severePayload = { version: '1.0.0', forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-12-21' } };
+    mockLoadCloudCycle.mockResolvedValue({
+      success: true,
+      data: { ...winterCycle, id: 'severe-1', workspaceId: 'severe', payload: severePayload } as unknown as CloudCycle,
+    });
+    mockSubscribe.mockImplementation(() => jest.fn());
+    const { result } = renderHook(() => useCloudCycles());
+
+    await act(async () => {
+      await result.current.loadCycle('severe-1');
+    });
+
+    expect(mockLoadCloudCycle).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBeNull();
+  });
+
+  it('refuses an unlisted cycle once its payload turns out to be Winter', async () => {
+    mockLoadCloudCycle.mockResolvedValue({
+      success: true,
+      data: { ...winterCycle, payload: winterEnvelope } as unknown as CloudCycle,
+    });
+    mockSubscribe.mockImplementation(() => jest.fn());
+    const { result } = renderHook(() => useCloudCycles());
+
+    let loaded: unknown;
+    await act(async () => {
+      loaded = await result.current.loadCycle('winter-1');
+    });
+
+    expect(loaded).toBeNull();
+    expect(result.current.error).toMatch(/Winter workspace/);
+  });
+
+  it('loads a Winter cycle for the Cloud Library when the caller opts in', async () => {
+    mockLoadCloudCycle.mockResolvedValue({
+      success: true,
+      data: { ...winterCycle, payload: winterEnvelope } as unknown as CloudCycle,
+    });
+    const { result } = renderHook(() => useCloudCycles());
+
+    let loaded: unknown;
+    await act(async () => {
+      loaded = await result.current.loadCycle('winter-1', { allowWinter: true });
+    });
+
+    expect(mockLoadCloudCycle).toHaveBeenCalledTimes(1);
+    expect(loaded).toEqual(winterEnvelope);
   });
 });

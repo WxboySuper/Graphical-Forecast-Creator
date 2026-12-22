@@ -14,8 +14,12 @@ import { WINTER_STORAGE_KEY } from '../core/winterPersistence';
 import { WINTER_UNOFFICIAL_NOTICE } from '../core/winterExport';
 import { trackEvent } from '../../../lib/telemetry/events';
 import winterReducer, { selectWinterTimelineEntries, selectWinterWindows } from '../../../store/winterSlice';
+import { useWinterCloud } from '../core/useWinterCloud';
+
+const activeCloud = { cloudState: { plan: 'active' as const, lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() };
 
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../core/useWinterCloud', () => ({ useWinterCloud: jest.fn() }));
 
 jest.mock('../core/WinterMap', () => ({
   WinterMap: (props: {
@@ -76,6 +80,7 @@ describe('WinterSidebarWorkspace', () => {
     window.sessionStorage.clear();
     addToast.mockClear();
     jest.mocked(trackEvent).mockClear();
+    jest.mocked(useWinterCloud).mockReturnValue(activeCloud);
   });
 
   afterEach(() => {
@@ -352,11 +357,17 @@ describe('WinterSidebarWorkspace', () => {
     const saveDialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
     fireEvent.click(within(saveDialog).getByRole('button', { name: 'Export JSON' }));
     expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'json');
-    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Lapsed account' }));
+  });
+
+  it('shows the lapsed cloud state with no save action', () => {
+    jest.mocked(useWinterCloud).mockReturnValue({ ...activeCloud, cloudState: { plan: 'lapsed', lastCloudSave: null, saving: false } });
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
+    const saveDialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
     expect(within(saveDialog).getByText(/Your Premium cloud save has lapsed/)).toBeInTheDocument();
-    fireEvent.click(within(saveDialog).getByRole('button', { name: /Delete cloud copy/ }));
-    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Delete permanently' }));
-    expect(addToast).toHaveBeenCalledWith('Cloud copy deleted. Your local forecast is untouched.', 'info');
+    expect(within(saveDialog).queryByRole('button', { name: /Save now to cloud/ })).toBeNull();
+    expect(within(saveDialog).queryByRole('button', { name: /Delete cloud copy/ })).toBeNull();
   });
 
   it('collapses and reopens the sidebar so the map can take the full stage', () => {
