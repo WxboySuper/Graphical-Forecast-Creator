@@ -158,9 +158,11 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
           APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
+          # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
+          AUTH_HOSTS: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
         run: |
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
-          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN"
+          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS"
 
       - name: Build the installer
         working-directory: shell/desktop

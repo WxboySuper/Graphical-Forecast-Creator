@@ -8,16 +8,10 @@ const DEFAULT_CHANNEL = 'stable';
 const RELEASES_BASE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download';
 const DEFAULT_APP_ORIGIN = 'https://app.gfcweather.com';
 
-/** Hosts that may open a sign-in popup (Firebase, Google, Clerk, Apple and our own domains). */
-const POPUP_HOST_SUFFIXES = Object.freeze([
-  'firebaseapp.com',
-  'web.app',
-  'google.com',
-  'gfcweather.com',
-  'clerk.accounts.dev',
-  'clerk.com',
-  'apple.com',
-]);
+/** Sign-in hosts that are always allowed. Build info adds the Firebase auth domain. */
+const POPUP_EXACT_HOSTS = Object.freeze(['accounts.google.com', 'appleid.apple.com']);
+/** Our own domains and Clerk's development accounts domain, including their subdomains. */
+const POPUP_HOST_SUFFIXES = Object.freeze(['gfcweather.com', 'clerk.accounts.dev']);
 
 /** Returns a known channel name, falling back to stable. */
 const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_CHANNEL);
@@ -64,8 +58,8 @@ const writeChannel = (settingsFile, channel) => {
 /** Chromium's user agent without the Electron and app tokens. Google refuses sign-in from embedded apps that show them. */
 const cleanUserAgent = (userAgent) => userAgent.replace(/\s(?:Electron|gfc-desktop|graphical-forecast-creator|GraphicalForecastCreator)\/\S+/gi, '');
 
-/** True for popup targets that belong to a sign-in flow. */
-const isPopupAllowed = (value) => {
+/** True for sign-in pages the app may open or navigate to. `extraHosts` are exact hosts recorded at build time. */
+const isPopupAllowed = (value, extraHosts = []) => {
   let url;
   try {
     url = new URL(value);
@@ -73,6 +67,7 @@ const isPopupAllowed = (value) => {
     return false;
   }
   if (url.protocol !== 'https:') return false;
+  if (POPUP_EXACT_HOSTS.includes(url.hostname) || extraHosts.includes(url.hostname)) return true;
   return POPUP_HOST_SUFFIXES.some((suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`));
 };
 

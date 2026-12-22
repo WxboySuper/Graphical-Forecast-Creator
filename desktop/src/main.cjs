@@ -31,6 +31,8 @@ const readBuildInfo = () => {
 const buildInfo = readBuildInfo();
 // The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
 const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
+const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
+const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
 const logFile = () => path.join(app.getPath('userData'), 'desktop.log');
 
@@ -89,7 +91,7 @@ const createWindow = () => {
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     // Sign-in popups need their opener, so they stay in the app. Other links open in the browser.
-    if (isPopupAllowed(url)) {
+    if (isSignInUrl(url)) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: { width: 520, height: 700, parent: mainWindow, autoHideMenuBar: true, icon: iconFile },
@@ -98,8 +100,16 @@ const createWindow = () => {
     openExternalIfSafe(url);
     return { action: 'deny' };
   });
+  mainWindow.webContents.on('did-create-window', (child) => {
+    // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    child.webContents.on('will-navigate', (event, url) => {
+      if (!isAppUrl(url) && !isSignInUrl(url)) event.preventDefault();
+    });
+  });
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url)) return;
+    // Redirect-style sign-in (Clerk's Google button) navigates the main window to the sign-in host and back.
+    if (isAppUrl(url) || isSignInUrl(url)) return;
     event.preventDefault();
     openExternalIfSafe(url);
   });
