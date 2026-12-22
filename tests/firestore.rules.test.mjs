@@ -429,6 +429,15 @@ describe('cloudCycles entitlement boundary', () => {
     );
   });
 
+  test('denies moving an existing cycle to another workspace', async () => {
+    await seed((db) => setEntitlement(db, ALICE, true));
+    const ref = doc(dbFor(ALICE), 'cloudCycles', 'cycle-1');
+
+    await assertSucceeds(setDoc(ref, cloudCycle()));
+    await assertFails(updateDoc(ref, { workspaceId: 'winter' }));
+    await assertSucceeds(updateDoc(ref, { workspaceId: 'severe' }));
+  });
+
   test('rejects an unknown workspaceId on cloud cycle create', async () => {
     await seed((db) => setEntitlement(db, ALICE, true));
 
