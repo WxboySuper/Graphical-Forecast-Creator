@@ -2,6 +2,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   canvasToLonLat,
+  convertAmount,
   createBlankDoc,
   createExampleDoc,
   formatRange,
@@ -188,5 +189,42 @@ describe('winterModel', () => {
     const shape = getCanvasShapes(doc, doc.windows[0].id)[0];
     expect(shape.rings).toHaveLength(2);
     expect(shape.rings[1].length).toBeGreaterThan(2);
+  });
+});
+
+describe('convertAmount', () => {
+  it('keeps open bounds open and leaves same-unit values unchanged', () => {
+    expect(convertAmount(null, 'inches', 'centimeters')).toBeNull();
+    expect(convertAmount(6, 'inches', 'inches')).toBe(6);
+  });
+
+  it('converts between inches and centimeters without drift over repeated toggles', () => {
+    for (const value of [0, 0.05, 0.1, 0.25, 1, 1.75, 2.5, 6, 12, 12.7]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'inches', 'centimeters');
+        current = convertAmount(current, 'centimeters', 'inches');
+      }
+      expect(current).toBe(value);
+    }
+  });
+
+  it('uses 2.54 centimeters per inch in both directions', () => {
+    expect(convertAmount(10, 'inches', 'centimeters')).toBe(25.4);
+    expect(convertAmount(25.4, 'centimeters', 'inches')).toBe(10);
+    expect(convertAmount(1, 'inches', 'centimeters')).toBe(2.54);
+    expect(convertAmount(2.54, 'centimeters', 'inches')).toBe(1);
+    expect(convertAmount(0.5, 'centimeters', 'inches')).toBe(0.1968503937);
+  });
+
+  it('keeps centimeter amounts exact when they are toggled to inches and back', () => {
+    for (const value of [1, 2.54, 5, 7.62, 15.24, 30.48, 0.5, 12.7, 1.23]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'centimeters', 'inches');
+        current = convertAmount(current, 'inches', 'centimeters');
+      }
+      expect(current).toBe(value);
+    }
   });
 });
