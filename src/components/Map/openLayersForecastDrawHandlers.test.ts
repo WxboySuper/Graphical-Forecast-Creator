@@ -14,7 +14,13 @@ import {
   type OneOffCustomLayer,
 } from "../../types/customProducts";
 import { asCustomLayerId } from "../../lib/customProducts";
-import { addCustomFeature } from "../../store/forecastSlice";
+import { configureStore } from "@reduxjs/toolkit";
+import forecastReducer, {
+  addCustomFeature,
+  setActiveOutlookType,
+  setActiveProbability,
+  setForecastDay,
+} from "../../store/forecastSlice";
 import { handleForecastDrawEnd, type DrawnFeatureHandlerOptions } from "./openLayersForecastDrawHandlers";
 
 jest.mock("@sentry/react", () => ({ captureException: jest.fn() }));
@@ -204,5 +210,47 @@ describe("handleForecastDrawEnd", () => {
     expect(options.dispatch).toHaveBeenCalledTimes(1);
     const action = options.dispatch.mock.calls[0][0] as { payload: { feature: { geometry: { type: string } } } };
     expect(action.payload.feature.geometry.type).toBe("MultiPolygon");
+  });
+});
+
+describe("handleForecastDrawEnd with a day change during trimming", () => {
+  test("a significant polygon drawn on Day 1 keeps its significance when the day switches to Day 4 before trimming resolves", async () => {
+    const store = configureStore({
+      reducer: { forecast: forecastReducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware({
+        serializableCheck: false,
+        immutableCheck: false,
+      }),
+    });
+    store.dispatch(setForecastDay(1));
+    store.dispatch(setActiveOutlookType("tornado"));
+    store.dispatch(setActiveProbability("10%#"));
+    expect(store.getState().forecast.drawingState.isSignificant).toBe(true);
+
+    let resolveTrim: ((geometry: GeoJsonPolygon) => void) | undefined;
+    const trimGeometryForAutoDraw = jest.fn((geometry: GeoJsonPolygon) => new Promise<GeoJsonPolygon>((resolve) => {
+      resolveTrim = () => resolve(geometry);
+    }));
+
+    handleForecastDrawEnd({ feature: polygonFeature() }, baseOptions({
+      currentDay: 1,
+      activeOutlookType: "tornado",
+      activeProbability: "10%#",
+      isSignificant: true,
+      trimGeometryForAutoDraw,
+      dispatch: store.dispatch,
+    }));
+
+    // Switching to Day 4 resets the drawing state; tornado is not allowed there.
+    store.dispatch(setForecastDay(4));
+    expect(store.getState().forecast.drawingState.isSignificant).toBe(false);
+
+    resolveTrim?.({ type: "Polygon", coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] });
+    await flush();
+
+    const day1Tornado = store.getState().forecast.forecastCycle.days[1]?.data.tornado;
+    const saved = day1Tornado?.get("10%") ?? [];
+    expect(saved).toHaveLength(1);
+    expect(saved[0].properties?.isSignificant).toBe(true);
   });
 });
