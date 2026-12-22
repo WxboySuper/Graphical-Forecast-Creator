@@ -110,6 +110,61 @@ const buildCategoricalMap = (
   return categoricalMap;
 };
 
+/** Returns whether the day has probabilistic polygons that automatic categorical generation reads. */
+const hasProbabilisticSource = (outlooks: OutlookData, currentDay: number): boolean => {
+  if (currentDay === 1 || currentDay === 2) {
+    return ['tornado', 'wind', 'hail'].some((type) => {
+      const map = outlooks[type as keyof typeof outlooks];
+      return map instanceof Map && map.size > 0;
+    });
+  }
+  if (currentDay === 3) {
+    return outlooks.totalSevere instanceof Map ? outlooks.totalSevere.size > 0 : false;
+  }
+  return false;
+};
+
+/**
+ * Removes only generated categorical features (derivedFrom 'auto-generated').
+ * Manual TSTM and imported categorical areas stay. Returns null when nothing
+ * generated is present, so callers can skip a no-op dispatch.
+ */
+export const removeGeneratedCategorical = (
+  categorical: Map<string, GeoJSON.Feature[]>
+): Map<string, GeoJSON.Feature[]> | null => {
+  let removed = false;
+  const kept = new Map<string, GeoJSON.Feature[]>();
+  categorical.forEach((features, probability) => {
+    const manual = features.filter((feature) => {
+      if (feature.properties?.derivedFrom === 'auto-generated') {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    if (manual.length > 0) {
+      kept.set(probability, manual);
+    }
+  });
+  return removed ? kept : null;
+};
+
+/**
+ * Clears generated categorical areas whose probabilistic source is gone. The
+ * recovery error is cleared with them, since it describes geometry that no
+ * longer exists.
+ */
+const clearStaleGeneratedCategorical = (
+  dispatch: ReturnType<typeof useDispatch>,
+  categorical: OutlookData['categorical']
+): void => {
+  if (!(categorical instanceof Map)) return;
+  const kept = removeGeneratedCategorical(categorical);
+  if (!kept) return;
+  dispatch(applyAutoCategoricalSync({ map: kept }));
+  dispatch(setAutoCategoricalError(null));
+};
+
 /**
  * Hook that automatically generates categorical outlooks based on probabilistic outlooks.
  * Note: General Thunderstorm (TSTM) areas must be drawn manually in categorical mode.
@@ -145,38 +200,20 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
       return;
     }
 
+    // With nothing to derive from, record the baseline and clear any generated
+    // areas that outlived their source polygons. This runs before the unchanged
+    // hash check: an empty Day 3 has the same '' signature as the initial baseline,
+    // so a fresh mount would otherwise skip the cleanup.
+    if (!hasProbabilisticSource(outlooks, currentDay)) {
+      lastProcessedRef.current = currentHash;
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical);
+      return;
+    }
+
     // A successful derivation already handled this probabilistic state. The
     // generated categorical map changes Redux state, so checking hasChanges
     // here would start the same derivation again.
     if (currentHash === lastProcessedRef.current) {
-      return;
-    }
-
-    // Skip if there are no changes to process
-    let hasChanges = false;
-    if (currentDay === 1 || currentDay === 2) {
-      hasChanges = ['tornado', 'wind', 'hail'].some(type => {
-        const map = outlooks[type as keyof typeof outlooks];
-        return map instanceof Map && map.size > 0;
-      });
-    } else if (currentDay === 3) {
-      hasChanges = outlooks.totalSevere instanceof Map ? outlooks.totalSevere.size > 0 : false;
-    }
-
-    // With nothing to process, record the baseline and skip derivation so an
-    // empty mount does not spawn work that races with a follow-up edit.
-    if (!hasChanges) {
-      lastProcessedRef.current = currentHash;
-      // Generated categorical areas come only from probabilistic polygons. When
-      // the last one is deleted, they are stale and must be cleared; manual
-      // TSTM geometry is kept. Dispatch only when generated areas exist so an
-      // already-clear map does not mark the forecast unsaved.
-      const categorical = outlooks.categorical;
-      if (categorical instanceof Map
-        && Array.from(categorical.keys()).some((probability) => probability !== 'TSTM')) {
-        const manualTstm = categorical.get('TSTM') || [];
-        dispatch(applyAutoCategoricalSync({ map: buildCategoricalMap(manualTstm, []) }));
-      }
       return;
     }
 
