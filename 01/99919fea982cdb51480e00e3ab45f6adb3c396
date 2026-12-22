@@ -1,0 +1,22 @@
+e2e/forecast-grade-phone-map.spec.ts
+  s_e56f0bc307ea6a::t_3cdba8cab29fc0 1-31
+e2e/fixtures/forecast-grade-minimal-package.json
+  s_e56f0bc307ea6a::t_d5de90346d79b2 9-17
+  s_e56f0bc307ea6a::t_ef613107a51bc6 1-8,18-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0199919fea982cdb51480e00e3ab45f6adb3c396",
+  "prompts": {},
+  "sessions": {
+    "s_e56f0bc307ea6a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9bef762-d5be-4cef-b4c0-2cd97e5c56bf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
