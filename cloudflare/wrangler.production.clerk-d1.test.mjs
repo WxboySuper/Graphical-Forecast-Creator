@@ -12,6 +12,7 @@ const productionSource = await readConfig('./wrangler.production.clerk-d1.jsonc'
 const production = parseJsonc(productionSource);
 
 const bindingNames = (list) => list.map((entry) => entry.binding).sort();
+const byBinding = (list, key) => Object.fromEntries(list.map((entry) => [entry.binding, entry[key]]));
 
 test('production Clerk+D1 config runs the same Worker entry point and compatibility date as beta', () => {
   assert.equal(production.main, beta.main);
@@ -22,7 +23,7 @@ test('production Clerk+D1 config runs the same Worker entry point and compatibil
 
 test('production Clerk+D1 config binds the same D1, R2 and asset bindings as beta', () => {
   assert.deepEqual(bindingNames(production.d1_databases), bindingNames(beta.d1_databases));
-  assert.equal(production.d1_databases[0].migrations_dir, beta.d1_databases[0].migrations_dir);
+  assert.deepEqual(byBinding(production.d1_databases, 'migrations_dir'), byBinding(beta.d1_databases, 'migrations_dir'));
   assert.deepEqual(bindingNames(production.r2_buckets), bindingNames(beta.r2_buckets));
   assert.equal(production.assets.binding, beta.assets.binding);
 });
@@ -68,6 +69,10 @@ test('production Clerk+D1 config keeps Auto-TSTM off and registers only the dail
 });
 
 test('production Clerk+D1 config uses D1 and R2 names that differ from beta', () => {
-  assert.notEqual(production.d1_databases[0].database_name, beta.d1_databases[0].database_name);
-  assert.notEqual(production.r2_buckets[0].bucket_name, beta.r2_buckets[0].bucket_name);
+  for (const [list, key] of [['d1_databases', 'database_name'], ['r2_buckets', 'bucket_name']]) {
+    const betaNames = byBinding(beta[list], key);
+    for (const [binding, name] of Object.entries(byBinding(production[list], key))) {
+      assert.notEqual(name, betaNames[binding], binding);
+    }
+  }
 });

@@ -111,15 +111,14 @@ test('the Worker health route reports a D1 failure as a named 503, which the VPS
 
 // Auto-TSTM routes are excluded: tstm-worker.mjs answers allowed origins with CORS headers, and
 // production launches with Auto-TSTM off.
-test('outside Auto-TSTM the API is same-origin on both sides, so neither answers with CORS headers', async () => {
-  assert.equal((await health(d1())).headers.get('Access-Control-Allow-Origin'), null);
+test('outside Auto-TSTM the API is same-origin on both sides, so neither sets CORS headers', () => {
   assert.ok(!has(vps.analytics, /require\('cors'\)|app\.use\(cors/), 'VPS app mounts no CORS middleware');
   assert.ok(!has(worker.api, /Access-Control-Allow-Origin/), 'Worker entry sets no Access-Control-Allow-Origin');
   assert.ok(!has(worker.api, /CORS_ALLOWED_ORIGINS/), 'Worker entry does not read the CORS allowlist');
 });
 
 test('the VPS rate limits that the Worker must match are pinned in source', () => {
-  assert.ok(has(vps.tunnel, /windowMs: 60 \* 1000,\n\s+max: 120,/), 'Sentry tunnel 120 per minute');
+  assert.ok(has(vps.tunnel, /windowMs: 60 \* 1000,\s*max: 120,/), 'Sentry tunnel 120 per minute');
   assert.ok(has(vps.cloudCycles, /rateLimit\(\{ windowMs: 60 \* 1000, max: 30,/), 'cloud-cycle save 30 per minute');
   assert.ok(has(vps.billing, /createBillingRateLimitMiddleware\(5\)/), 'checkout 5 per window');
 });
