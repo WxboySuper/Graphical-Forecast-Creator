@@ -1,0 +1,63 @@
+src/components/Winter/core/winterFreeTextTime.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 180-233
+src/monitor/components/monitorMapFeatureSync.test.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 54-67
+docs/data/noaa-dat.md
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 30-32
+src/monitor/nwsAlertFeatureGuard.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 1-22
+package.json
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 3
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_98a3622b5c8ce3::t_24fde89d6c013f 5,38,52-56,154,157
+src/monitor/components/monitorMapFeatureSync.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 101-110
+src/store/forecastOutlookReducers.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 18-19,91-106
+src/components/Winter/core/winterFreeTextTime.test.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 1,72-158
+src/utils/verificationV2/sources.test.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 324-325
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 10,19,27-31,33,292-323
+e2e/winter-phone-layout.spec.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 1-105
+src/components/Winter/core/Winter.css
+  s_98a3622b5c8ce3::t_24fde89d6c013f 2023-2033
+src/hooks/autoCategoricalCleanup.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 1-66
+src/utils/verificationV2/sources.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 21-26,190-195,201-202,209-212
+docs/architecture/winter-state-contract.md
+  s_98a3622b5c8ce3::t_24fde89d6c013f 17-18
+src/store/forecastDayOutlookType.test.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 1-86
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_98a3622b5c8ce3::t_24fde89d6c013f 434-459
+src/monitor/nwsAlerts.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 7,49,114-116
+CHANGELOG.md
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 25-28,33
+src/hooks/useAutoCategorical.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 8,12,128,151-160,209
+src/monitor/nwsAlerts.test.ts
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 153-216
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_98a3622b5c8ce3::t_24fde89d6c013f 468-470
+  s_98a3622b5c8ce3::t_c9d74fd44e4305 22-30,365-467
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c88f5859f3f8163e95437a60447346df4011d9e",
+  "prompts": {},
+  "sessions": {
+    "s_98a3622b5c8ce3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97c8db32-0dda-484c-b96c-d0f9289cc3d5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
