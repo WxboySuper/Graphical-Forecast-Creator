@@ -7,6 +7,9 @@
 const { getAdminDb, hasFirebaseAdminConfig } = require('./firebase-admin');
 const { verifyFirebaseToken } = require('./firebase-auth');
 const { normalizeMetadata } = require('./cloud-cycle-metadata');
+const { isValidCloudCyclePayload } = require('./cloud-cycle-payload');
+const { resolveFlag } = require('./lib/flags');
+const { getServerTarget } = require('./lib/serverTarget');
 const MAX_CLOUD_CYCLES = 100;
 const MAX_PAYLOAD_BYTES = 750000;
 
@@ -29,6 +32,8 @@ const readCloudCycleRequest = (body, uid) => {
   if (!hasValidCyclePayload({ cycleDate, payloadJson })) return null;
   const normalizedMetadata = normalizeMetadata(metadata);
   if (!normalizedMetadata) return null;
+  const winterEnabled = resolveFlag('winterWorkspace', getServerTarget()) === true;
+  if (!isValidCloudCyclePayload({ payloadJson, metadata: normalizedMetadata, winterEnabled })) return null;
   return { id, label, cycleDate, payloadJson, payloadBytes: getPayloadBytes(payloadJson), metadata: normalizedMetadata };
 };
 

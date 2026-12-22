@@ -217,3 +217,51 @@ describe('cloud-cycle legacy Severe payloads', () => {
     assert.ok(cycle);
   });
 });
+
+describe('cloud-cycle Winter payloads', () => {
+  const winterPayload = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: {
+      discussion: '',
+      amountUnit: 'inches',
+      windows: [],
+      layers: [],
+      areas: [],
+      timeline: [],
+    },
+  });
+  const request = (metadata, payloadJson = winterPayload) => ({
+    id: 'cycle-winter',
+    userId: 'user-1',
+    label: 'Winter cycle',
+    cycleDate: '2026-12-21',
+    payloadJson,
+    metadata: { id: 'cycle-winter', userId: 'user-1', ...metadata },
+  });
+
+  it('accepts a valid Winter envelope whose metadata names winter', () => {
+    const cycle = readCloudCycleRequest(request({ workspaceId: 'winter' }), 'user-1');
+    assert.ok(cycle);
+    assert.equal(cycle.metadata.workspaceId, 'winter');
+  });
+
+  it('rejects a Winter envelope whose metadata omits or changes the workspace', () => {
+    assert.equal(readCloudCycleRequest(request({}), 'user-1'), null);
+    assert.equal(readCloudCycleRequest(request({ workspaceId: 'severe' }), 'user-1'), null);
+  });
+
+  it('rejects a Winter payload that is not a valid Winter envelope', () => {
+    const invalid = JSON.stringify({ schemaVersion: 1, workspaceId: 'winter', forecast: { discussion: 1 } });
+    assert.equal(readCloudCycleRequest(request({ workspaceId: 'winter' }, invalid), 'user-1'), null);
+  });
+
+  it('keeps the 750 KB payload limit for every cloud payload, Winter included', () => {
+    const oversized = JSON.stringify({
+      schemaVersion: 1,
+      workspaceId: 'winter',
+      forecast: { discussion: '', amountUnit: 'inches', windows: [], layers: [], areas: [], timeline: [], padding: 'x'.repeat(750001) },
+    });
+    assert.equal(readCloudCycleRequest(request({ workspaceId: 'winter' }, oversized), 'user-1'), null);
+  });
+});
