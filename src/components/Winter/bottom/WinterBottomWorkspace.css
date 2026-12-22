@@ -120,6 +120,12 @@
   background: #132033;
 }
 
+/* The dock fills the lower screen in this layout, so toasts drop below the Winter header instead of covering dock controls. */
+body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+  top: calc(var(--app-header-height, 64px) + 70px);
+  bottom: auto;
+}
+
 .winter-bottom__dock {
   z-index: 2;
   display: flex;
