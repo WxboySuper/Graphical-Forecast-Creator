@@ -1,0 +1,27 @@
+desktop/src/updater.cjs
+  s_2af8aa71418ec8::t_839a08f3c8529e 11,38-40,45-47,65-69,84,95
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_839a08f3c8529e 21-22,61-71,92,117-122
+desktop/test/shared.test.cjs
+  s_2af8aa71418ec8::t_839a08f3c8529e 10-12,15,47-49
+eslint.config.mjs
+  s_2af8aa71418ec8::t_839a08f3c8529e 80
+desktop/electron-builder.yml
+  s_2af8aa71418ec8::t_839a08f3c8529e 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c78227fc35969422d708b3603d25144e19e16057",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
