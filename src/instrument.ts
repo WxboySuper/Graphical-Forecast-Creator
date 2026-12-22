@@ -12,6 +12,7 @@ import {
   scrubSensitiveEvent,
   scrubTransactionEvent,
 } from './instrument-privacy';
+import { isChunkLoadError } from './routing/lazyWithReload';
 import {
   useLocation,
   useNavigationType,
@@ -45,6 +46,8 @@ const REQUEST_LIFECYCLE_MESSAGES = [
 ];
 const CSP_UNSAFE_EVAL_MESSAGE = /^(?:Evaluating a string as JavaScript violates the following Content Security Policy directive because|Refused to evaluate a string as JavaScript because) 'unsafe-eval' is not an allowed source of script\b/i;
 const NON_APP_CSP_EVAL_FRAME = /^(?:<anonymous>$|native$|(?:https?:)?\/\/apis\.google\.com(?:[/:?#]|$)|[a-z][a-z0-9+.-]*-extension:\/\/)/i;
+const SERVER_REACHABILITY_PROBE_URL = '/version.json';
+const SERVER_REACHABILITY_PROBE_TIMEOUT_MS = 3000;
 
 /** Returns the Sentry DSN baked in at build time, or an empty string when monitoring is off. */
 function getSentryDsn(): string {
@@ -296,6 +299,56 @@ function isExpectedMonitorReferenceOutage(event: Sentry.Event): boolean {
   return event.tags?.[EXPECTED_MONITOR_REFERENCE_OUTAGE_TAG] === 'true';
 }
 
+/** True when the event's exception is a hashed chunk or asset load failure. */
+function isChunkLoadEvent(event: Sentry.Event): boolean {
+  const values = event.exception?.values ?? [];
+  if (values.length === 0) {
+    return isChunkLoadError(event.message);
+  }
+  return values.some(
+    (value) => isChunkLoadError(value.value) || isChunkLoadError(value.type)
+  );
+}
+
+/**
+ * Checks whether the app's own server answers a same-origin version request.
+ * Offline browsers skip the request; other failures only mean no response
+ * arrived before the short timeout, which is the unreachable signal.
+ */
+async function isAppServerReachable(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+
+  const controller = new AbortController();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      fetch(SERVER_REACHABILITY_PROBE_URL, {
+        cache: 'no-store',
+        signal: controller.signal,
+      }),
+      new Promise<never>((_resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Server reachability probe timed out'));
+        }, SERVER_REACHABILITY_PROBE_TIMEOUT_MS);
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
+}
+
+/** Drops chunk load errors only while the app server is unreachable; keeps scrubbed failures otherwise. */
+async function filterChunkLoadEvent(event: Sentry.ErrorEvent): Promise<Sentry.ErrorEvent | null> {
+  if (!(await isAppServerReachable())) return null;
+  return scrubSensitiveEvent(event);
+}
+
 /** Keeps expected-outage breadcrumb diagnostics useful without recording arbitrary error messages. */
 function getSafeMonitorReferenceError(error: unknown): Record<string, boolean | string> {
   if (!(error instanceof Error)) {
@@ -310,9 +363,13 @@ function getSafeMonitorReferenceError(error: unknown): Record<string, boolean | 
 }
 
 /** Drops known no-stack browser noise while preserving actionable stacked errors. */
-export function beforeSend(event: Sentry.ErrorEvent, _hint: Sentry.EventHint): Sentry.ErrorEvent | null {
+export function beforeSend(
+  event: Sentry.ErrorEvent,
+  _hint: Sentry.EventHint,
+): Sentry.ErrorEvent | null | Promise<Sentry.ErrorEvent | null> {
   if (isKnownBrowserNoise(event)) return null;
   if (isExpectedMonitorReferenceOutage(event)) return null;
+  if (isChunkLoadEvent(event)) return filterChunkLoadEvent(event);
   return scrubSensitiveEvent(event);
 }
 
