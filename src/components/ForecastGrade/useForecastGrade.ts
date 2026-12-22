@@ -304,6 +304,11 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
       return;
     }
 
+    // A discarded run must stop before DAT work: its abort would cancel the newer run's DAT request.
+    if (generation !== runGeneration.current) {
+      return;
+    }
+
     try {
       loadedDatEvidence = await loadDatEvidenceWithTimeout(effectiveDate);
     } catch (loadError) {
@@ -341,7 +346,11 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
 
     const pkg = await runForecastGrade(
       { outlooks, reports: loadedReports, datEvidence: loadedDatEvidence ?? undefined },
-      setProgress,
+      (nextProgress) => {
+        if (generation === runGeneration.current) {
+          setProgress(nextProgress);
+        }
+      },
     );
     if (generation !== runGeneration.current) {
       return;
