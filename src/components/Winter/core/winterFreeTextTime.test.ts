@@ -79,6 +79,23 @@ describe('isReversedWinterRange', () => {
     expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri noon' })).toBe(false);
   });
 
+  it('keeps a weekend or overnight wrap that ends on the next day', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 7:00 PM', ends: 'Sun 1:00 AM' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'Sun 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a range across a month boundary', () => {
+    expect(isReversedWinterRange({ starts: '12/30 7:00 PM', ends: '1/2 7:00 AM' })).toBe(false);
+  });
+
+  it('does not judge a word time such as evening', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
+  });
+
+  it('does not judge clock-only times', () => {
+    expect(isReversedWinterRange({ starts: '10:00 PM', ends: '2:00 AM' })).toBe(false);
+  });
+
   it('does not judge text that has no usable time', () => {
     expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'End TBD' })).toBe(false);
   });
