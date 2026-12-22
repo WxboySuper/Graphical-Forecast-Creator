@@ -1,0 +1,19 @@
+src/components/Winter/core/winterFreeTextTime.ts
+  s_a8df8914a2d6f8::t_0eb4066d862076 180-181,184-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "469416f2d6edfe20c9a4928c19adbb92a6d83d87",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
