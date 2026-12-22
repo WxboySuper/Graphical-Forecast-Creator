@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatThresholds, parseThresholds } from '../../core/winterReduxModel';
-import { kindLabel, layerSwatchColor, modeLabel, newId } from '../../core/winterModel';
+import { convertDocAmounts, kindLabel, layerSwatchColor, modeLabel, newId } from '../../core/winterModel';
 import type {
   WinterCategory,
   WinterForecastDoc,
@@ -13,6 +13,7 @@ import type {
 } from '../../core/winterTypes';
 import type { WinterAmountUnit } from '../../../../types/winter';
 import { CategoriesSection } from './CategoriesSection';
+import { toastName } from '../../core/winterToastText';
 
 export type { WinterNotify };
 
@@ -171,10 +172,7 @@ const removeLayerFromDoc = (doc: WinterForecastDoc, layerId: string): WinterFore
 const nextAmountUnit = (value: string): WinterAmountUnit =>
   (value === 'centimeters' ? 'centimeters' : 'inches');
 
-const withAmountUnit = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => {
-  if (doc.amountUnit === amountUnit) return doc;
-  return { ...doc, amountUnit };
-};
+const withAmountUnit = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => convertDocAmounts(doc, amountUnit);
 
 const withLayerVisibility = (doc: WinterForecastDoc, layerId: string): WinterForecastDoc => ({
   ...doc,
@@ -434,7 +432,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
   const removeLayer = (layer: WinterLayer): void => {
     updateDoc((previous) => removeLayerFromDoc(previous, layer.id));
     if (layerForm.editId === layer.id) closeLayerForm();
-    notify(`Removed layer "${layer.name}". Undo is available.`, 'info');
+    notify(`Removed layer "${toastName(layer.name)}". Undo is available.`, 'info');
   };
 
   // skipcq: JS-D1001
@@ -485,7 +483,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
         />
       </section>
 
-      <CategoriesSection doc={doc} updateDoc={updateDoc} notify={notify} />
+      {/* A unit change converts the saved bounds; remounting drops any open category form that holds the old numbers. */}
+      <CategoriesSection key={doc.amountUnit} doc={doc} updateDoc={updateDoc} notify={notify} />
     </div>
   );
 };

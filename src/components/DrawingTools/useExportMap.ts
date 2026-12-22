@@ -25,6 +25,8 @@ export interface UseExportMapParams {
   hiddenSelectors?: string[];
   /** Runs after a successful download so a workspace can record its own export event. */
   onExported?: () => void;
+  /** Prepares the map before capture and returns a restore callback that runs after it. */
+  prepareCapture?: (map: OLMap) => () => void;
 }
 
 interface PerformExportOptions {
@@ -33,6 +35,29 @@ interface PerformExportOptions {
   exportRootSelector?: string;
   hiddenSelectors?: string[];
   onExported?: () => void;
+  prepareCapture?: (map: OLMap) => () => void;
+}
+
+/** Captures the map image, running the optional prepareCapture hook around the capture only. */
+async function captureForExport(
+  map: OLMap,
+  title: string | undefined,
+  options: PerformExportOptions
+): Promise<string> {
+  const restoreCapture = options.prepareCapture?.(map);
+  try {
+    return await exportMapAsImage(map, {
+      title: title || undefined,
+      format: 'jpeg',
+      quality: 0.92,
+      includeLegendAndStatus: true,
+      legendSelector: options.legendSelector,
+      exportRootSelector: options.exportRootSelector,
+      hiddenSelectors: options.hiddenSelectors,
+    });
+  } finally {
+    restoreCapture?.();
+  }
 }
 
 /**
@@ -46,15 +71,7 @@ async function performExport(
   options: PerformExportOptions = {}
 ): Promise<void> {
   try {
-    const dataUrl = await exportMapAsImage(map, {
-      title: title || undefined,
-      format: 'jpeg',
-      quality: 0.92,
-      includeLegendAndStatus: true,
-      legendSelector: options.legendSelector,
-      exportRootSelector: options.exportRootSelector,
-      hiddenSelectors: options.hiddenSelectors,
-    });
+    const dataUrl = await captureForExport(map, title, options);
 
     const filename = `${options.filenamePrefix ?? 'forecast-outlook'}-${getFormattedDate()}.jpg`;
     downloadDataUrl(dataUrl, filename);
@@ -111,6 +128,7 @@ export const useExportMap = ({
   exportRootSelector,
   hiddenSelectors,
   onExported,
+  prepareCapture,
 }: UseExportMapParams) => {
   const [isExporting, setIsExporting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -139,13 +157,14 @@ export const useExportMap = ({
         exportRootSelector,
         hiddenSelectors,
         onExported,
+        prepareCapture,
       });
     } catch {
       // performExport already handles user-facing error toasts
     } finally {
       setIsExporting(false);
     }
-  }, [mapRef, isExportDisabled, addToast, filenamePrefix, legendSelector, exportRootSelector, hiddenSelectors, onExported]);
+  }, [mapRef, isExportDisabled, addToast, filenamePrefix, legendSelector, exportRootSelector, hiddenSelectors, onExported, prepareCapture]);
 
   const cancelExport = useCallback(() => {
     setIsModalOpen(false);
