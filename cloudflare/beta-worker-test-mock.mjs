@@ -445,22 +445,35 @@ function saveCloudCycle(db, sql, params) {
   const key = `${user_id}:${id}`;
   const previous = db.cloudCycles.get(key);
   if (isMissingUpdateOnlyCloudCycle(sql, previous, params)) return result(0);
-  if (cloudCycleQuotaExceeded({ db, sql, userId: user_id, previous, params })) return result(0);
+  if (movesCloudCycleWorkspace(sql, previous, metadata_json)) return result(0);
+  if (cloudCycleQuotaExceeded({ db, sql, userId: user_id, metadataJson: metadata_json, previous, params })) return result(0);
   if (!shouldWriteCloudCycle(sql, previous)) return result();
   const row = buildMockCloudCycle({ sql, id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at, previous });
   db.cloudCycles.set(key, row);
   return result();
 }
 
-function isMissingUpdateOnlyCloudCycle(sql, previous, params) {
-  if (previous) return false;
-  // Mirrors writeCloudCycle's trailing binds: [..., updateOnly ? 1 : 0, userId, MAX_CLOUD_CYCLES].
-  return sql.includes('? = 0 AND') && params.at(-3) === 1;
+function movesCloudCycleWorkspace(sql, previous, metadataJson) {
+  if (!previous || !sql.includes('ON CONFLICT')) return false;
+  return mockCloudCycleWorkspace(previous) !== mockCloudCycleWorkspace({ metadata_json: metadataJson });
 }
 
-function cloudCycleQuotaExceeded({ db, sql, userId, previous, params }) {
+function mockCloudCycleWorkspace({ metadata_json: metadataJson }) {
+  return JSON.parse(metadataJson || '{}').workspaceId ?? 'severe';
+}
+
+function isMissingUpdateOnlyCloudCycle(sql, previous, params) {
+  if (previous) return false;
+  // Mirrors writeCloudCycle's binds: the updateOnly flag sits after the nine row values and the existing-row probe (index 12).
+  return sql.includes('? = 0 AND') && params[12] === 1;
+}
+
+function cloudCycleQuotaExceeded({ db, sql, userId, metadataJson, previous, params }) {
   if (!sql.includes('SELECT ?') || previous) return false;
-  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId && row.migration_import !== 1).length;
+  const workspaceId = mockCloudCycleWorkspace({ metadata_json: metadataJson });
+  const count = [...db.cloudCycles.values()].filter((row) => row.user_id === userId && row.migration_import !== 1
+    && mockCloudCycleWorkspace(row) === workspaceId).length;
+  // The quota is the final bind: [..., userId, workspaceId, quota].
   return count >= params.at(-1);
 }
 

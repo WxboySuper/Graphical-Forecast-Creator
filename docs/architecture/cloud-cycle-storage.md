@@ -29,9 +29,13 @@ agree:
 
 ## Bounded operations
 
-The save endpoint checks the per-user quota with a `limit(MAX_CLOUD_CYCLES + 1)`
-query. It never downloads payload documents or scans an unbounded tenancy-wide
-set while saving one cycle. Admin storage metrics use Firestore count and sum
+The save endpoint checks each workspace's quota (`CLOUD_CYCLE_QUOTA_BY_WORKSPACE`
+in `server/cloud-cycle-quota.js`) with one metadata-only query, bounded by
+`MAX_CLOUD_CYCLES_TOTAL + 1`. It never downloads payload documents or scans an
+unbounded tenancy-wide set while saving one cycle. A cycle with no `workspaceId`
+is legacy Severe and counts against Severe. A cycle cannot move to another
+workspace on overwrite (409), so a move cannot bypass the target cap. The D1
+Worker enforces the same caps in SQL (`cloudflare/migrations/0006`). Admin storage metrics use Firestore count and sum
 aggregates. The capped scan is an emulator/test-double fallback only and is
 limited to 1,001 documents.
 

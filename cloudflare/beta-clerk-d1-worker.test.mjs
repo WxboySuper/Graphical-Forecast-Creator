@@ -12,6 +12,7 @@ import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
+import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -821,15 +822,60 @@ test('cloud cycle update-only writes do not recreate deleted cycles when below q
   });
 });
 
+test('cloud cycle quota is per workspace: Severe filling up does not block another workspace', async () => {
+  const db = cloudCycleQuotaDatabase();
+  await withClerkFetch(async () => {
+    const otherWorkspace = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'mesoscale-cycle', label: 'Mesoscale', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}',
+    } });
+    assert.equal(otherWorkspace.status, 200);
+
+    const severe = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'severe-over', label: 'Severe', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
+    } });
+    assert.equal(severe.status, 409);
+  });
+});
+
+test('an existing cycle cannot move to another workspace, even as an update-only save', async () => {
+  const db = cloudCycleQuotaDatabase(1);
+  await withClerkFetch(async () => {
+    for (const updateOnly of [false, true]) {
+      const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+        id: 'existing-0', label: 'Moved', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}', updateOnly,
+      } });
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { error: 'Cloud cycle belongs to another workspace.' });
+    }
+    assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'existing-0');
+    assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:existing-0').metadata_json).workspaceId, undefined);
+  });
+});
+
+for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a workspaceId that is not text', ['severe']]]) {
+  test(`cloud cycle saves reject ${name}`, async () => {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+    await withClerkFetch(async () => {
+      const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+        id: 'bad-workspace', label: 'Bad', cycleDate: '2026-10-15', metadata: { workspaceId }, payloadJson: '{}',
+      } });
+      assert.equal(response.status, 400);
+      assert.equal(db.cloudCycles.size, 0);
+    });
+  });
+}
+
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -837,14 +883,19 @@ async function createD1SQLite() {
   sqlite.exec(cyclePayloadLimitMigration);
   sqlite.exec(deletedBillingMigration);
   sqlite.exec(tstmLockMigration);
-  return { sqlite, schema, workerSource };
+  sqlite.exec(cycleWorkspaceQuotaMigration);
+  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration };
 }
 
 test('the D1 schema and Worker quota constants agree in SQLite', async () => {
-  const { sqlite, schema, workerSource } = await createD1SQLite();
+  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration } = await createD1SQLite();
   try {
     assert.equal(MAX_PRODUCT_METRIC_DAILY_EVENTS, 500);
-    for (const [constant, limit] of [['MAX_CLOUD_CYCLES', 100], ['MAX_CUSTOM_PRODUCTS', 16], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
+    assert.match(workerSource, /from '\.\.\/server\/cloud-cycle-quota\.js'/);
+    for (const cap of new Set(Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE))) {
+      assert.ok(cycleWorkspaceQuotaMigration.includes(`>= ${cap}`), `cloud cycle SQL quota should remain ${cap}`);
+    }
+    for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 16], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
       assert.ok(schema.includes(`>= ${limit}`), `${constant} SQL quota should remain ${limit}`);
     }
@@ -858,18 +909,35 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
   } finally { sqlite.close(); }
 });
 
+test('the D1 cloud-cycle trigger caps each workspace separately', async () => {
+  const { sqlite } = await createD1SQLite();
+  try {
+    sqlite.prepare('INSERT INTO users (clerk_id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)')
+      .run('user_caps', 'caps@example.com', '2026-10-15', '2026-10-15');
+    const insertCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES (?, 'user_caps', 'cycle', '2026-10-15', ?, '{}', 2, 'created', 'updated')`);
+    for (let index = 0; index < 100; index += 1) insertCycle.run(`winter-${index}`, '{"workspaceId":"winter"}');
+    assert.throws(() => insertCycle.run('winter-over', '{"workspaceId":"winter"}'), /cloud_cycle_quota_reached/);
+    assert.doesNotThrow(() => insertCycle.run('severe-legacy', '{}'));
+    assert.doesNotThrow(() => insertCycle.run('severe-explicit', '{"workspaceId":"severe"}'));
+  } finally { sqlite.close(); }
+});
+
 /** Verifies cloud_cycles upsert, updateOnly guard, createdAt preservation, and quota triggers in SQLite. */
 function assertCloudCycleSqliteWrites(sqlite) {
+  const workspaceSql = "COALESCE(json_extract(metadata_json, '$.workspaceId'), 'severe')";
   const cycleWrite = sqlite.prepare(`INSERT INTO cloud_cycles
     (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-      OR (? = 0 AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${workspaceSql} = ?)
+      OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
+        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${workspaceSql} = ?) < ?)
     ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
       metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
       payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
   const runCycleWrite = (id, limit, { metadataJson = '{}', createdAt = 'created', updatedAt = 'updated', updateOnly = 0 } = {}) =>
-    cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', metadataJson, '{}', 2, createdAt, updatedAt, 'user_sqlite', id, updateOnly, 'user_sqlite', limit);
+    cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', metadataJson, '{}', 2, createdAt, updatedAt,
+      'user_sqlite', id, 'severe', updateOnly, 'user_sqlite', id, 'user_sqlite', 'severe', limit);
   const countUserCycles = () => sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count;
 
   runCycleWrite('cycle-1', 1, {

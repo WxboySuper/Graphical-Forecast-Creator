@@ -1,6 +1,7 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
+import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
 import { resolveFlag } from '../server/lib/flags.js';
 import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
@@ -17,7 +18,6 @@ export const STRIPE_CLEANUP_CRON = '0 4 * * *';
 
 const API_PREFIX = '/api';
 export const STRIPE_PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
-const MAX_CLOUD_CYCLES = 100;
 const MAX_CUSTOM_PRODUCTS = 16;
 const MAX_USER_RECORDS = 200;
 const MAX_WORKFLOW_RECORDS = 200;
@@ -320,19 +320,29 @@ async function listCloudCycles(env, user, url) {
   }), nextPage: rows.length === MAX_LIST_PAGE_SIZE ? page + 1 : null });
 }
 
-// An update-only save (data.updateOnly) must match an existing row; only new saves count against the quota.
+// Same SQL expression as the 0001/0006 quota trigger: a missing workspaceId is legacy Severe.
+const CLOUD_CYCLE_WORKSPACE_SQL = `COALESCE(json_extract(metadata_json, '$.workspaceId'), '${LEGACY_CLOUD_CYCLE_WORKSPACE}')`;
+
+// An update-only save (data.updateOnly) must match an existing row in the same workspace.
+// A new save counts only against its own workspace's cap; an existing cycle cannot move workspaces.
 async function writeCloudCycle(env, user, data) {
   const now = new Date().toISOString();
+  const workspaceId = getCloudCycleWorkspace(data.metadata);
   try {
     return await env.DB.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        OR (? = 0 AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?)
+        OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
+          AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?) < ?)
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
         payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`)
       .bind(data.id, user.clerk_id, data.label, data.cycleDate, JSON.stringify({ ...data.metadata, userId: user.clerk_id }),
-        data.payloadJson, data.bytes, now, now, user.clerk_id, data.id, data.updateOnly ? 1 : 0, user.clerk_id, MAX_CLOUD_CYCLES).run();
+        data.payloadJson, data.bytes, now, now,
+        user.clerk_id, data.id, workspaceId,
+        data.updateOnly ? 1 : 0,
+        user.clerk_id, data.id,
+        user.clerk_id, workspaceId, getCloudCycleQuota(workspaceId)).run();
   } catch (error) {
     const response = cloudCycleWriteError(error);
     if (response) return { response };
@@ -372,6 +382,7 @@ const WINTER_WORKSPACE_ENABLED = resolveFlag('winterWorkspace', 'beta') === true
 function hasValidCloudCycleFields(data) {
   return hasValidCloudCycleId(data.id) && hasValidCloudCycleLabel(data.label)
     && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata)
+    && getCloudCycleQuota(getCloudCycleWorkspace(data.metadata)) > 0
     && isValidCloudCyclePayload({ payloadJson: data.payloadJson, metadata: data.metadata, winterEnabled: WINTER_WORKSPACE_ENABLED });
 }
 
@@ -391,15 +402,15 @@ async function requirePremiumCustomProducts(env, user) {
   return entitlement?.premiumActive === true ? null : json({ error: 'Premium is required to create or edit custom products.' }, 403);
 }
 
+// Zero changes means no row matched: an existing cycle is in another workspace, otherwise it is missing or over its cap.
 async function cloudCycleSaveResult(env, user, id, saved, updateOnly) {
   if (saved.response) return saved.response;
-  if (!saved.meta.changes) {
-    const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
-    if (!existing) return updateOnly
-      ? json({ error: 'Cloud cycle not found.' }, 404)
-      : json({ error: 'Cloud storage quota reached.' }, 409);
-  }
-  return json({ success: true, data: id });
+  if (saved.meta.changes) return json({ success: true, data: id });
+  const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
+  if (existing) return json({ error: 'Cloud cycle belongs to another workspace.' }, 409);
+  return updateOnly
+    ? json({ error: 'Cloud cycle not found.' }, 404)
+    : json({ error: 'Cloud storage quota reached.' }, 409);
 }
 
 async function saveCloudCycle(request, env, user) {

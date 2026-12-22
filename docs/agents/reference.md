@@ -45,7 +45,7 @@ Python Auto-TSTM generator: `server/weather/` (tests: `python -m unittest discov
 
 ## Limits seen in code
 
-`MAX_CLOUD_CYCLES = 100` per user, `MAX_PAYLOAD_BYTES = 750000` per cloud cycle, `MAX_DAILY_DEVICES_PER_ACCOUNT = 5`, custom products 20 slots, 1-12 categories per custom layer. CI's JS bundle budgets track eager route loads and the total raw bundle size; see [CI and gotchas](ci-and-gotchas.md#javascript-bundle-budgets).
+per-workspace cloud-cycle caps (`CLOUD_CYCLE_QUOTA_BY_WORKSPACE` in `server/cloud-cycle-quota.js`, 100 each; a missing `workspaceId` counts as Severe), `MAX_PAYLOAD_BYTES = 750000` per cloud cycle, `MAX_DAILY_DEVICES_PER_ACCOUNT = 5`, custom products 20 slots, 1-12 categories per custom layer. CI's JS bundle budgets track eager route loads and the total raw bundle size; see [CI and gotchas](ci-and-gotchas.md#javascript-bundle-budgets).
 
 ## Browser storage keys
 
