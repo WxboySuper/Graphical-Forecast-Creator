@@ -475,16 +475,38 @@ describe('useCloudCycles Winter load guard', () => {
     expect(result.current.error).toMatch(/Winter workspace/);
   });
 
-  it('refuses a cycle it cannot match to the library list, failing closed for Severe consumers', async () => {
+  it('loads a Severe cycle that this instance has not listed yet', async () => {
+    const severePayload = { version: '1.0.0', forecastCycle: { days: {}, currentDay: 1, cycleDate: '2026-12-21' } };
+    mockLoadCloudCycle.mockResolvedValue({
+      success: true,
+      data: { ...winterCycle, id: 'severe-1', workspaceId: 'severe', payload: severePayload } as unknown as CloudCycle,
+    });
+    mockSubscribe.mockImplementation(() => jest.fn());
+    const { result } = renderHook(() => useCloudCycles());
+
+    await act(async () => {
+      await result.current.loadCycle('severe-1');
+    });
+
+    expect(mockLoadCloudCycle).toHaveBeenCalledTimes(1);
+    expect(result.current.error).not.toMatch(/no longer in your library/);
+  });
+
+  it('refuses an unlisted cycle once its payload turns out to be Winter', async () => {
+    mockLoadCloudCycle.mockResolvedValue({
+      success: true,
+      data: { ...winterCycle, payload: winterEnvelope } as unknown as CloudCycle,
+    });
+    mockSubscribe.mockImplementation(() => jest.fn());
     const { result } = renderHook(() => useCloudCycles());
 
     let loaded: unknown;
     await act(async () => {
-      loaded = await result.current.loadCycle('not-in-library');
+      loaded = await result.current.loadCycle('winter-1');
     });
 
     expect(loaded).toBeNull();
-    expect(mockLoadCloudCycle).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/Winter workspace/);
   });
 
   it('loads a Winter cycle for the Cloud Library when the caller opts in', async () => {
