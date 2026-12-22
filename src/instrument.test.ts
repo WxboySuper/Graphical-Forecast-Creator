@@ -688,4 +688,130 @@ describe('instrument', () => {
       }));
     });
   });
+
+  describe('chunk load errors while the app server is unreachable', () => {
+    const originalFetch = global.fetch;
+    let fetchMock: jest.Mock;
+
+    const mockNavigatorOnline = (online: boolean) => {
+      jest.spyOn(globalThis.navigator, 'onLine', 'get').mockReturnValue(online);
+    };
+
+    const callBeforeSend = <T extends object>(createEvent: () => T) => {
+      let result: unknown;
+      jest.isolateModules(() => {
+        const beforeSend = loadBeforeSend();
+        result = beforeSend(createEvent() as Parameters<typeof beforeSend>[0], {});
+      });
+      return result;
+    };
+
+    const createChunkLoadEvent = (
+      value = 'Failed to fetch dynamically imported module: https://app.gfcweather.com/assets/ForecastPage-abc.js',
+      options: { message?: string } = {},
+    ) => ({
+      message: options.message ?? 'Chunk load failed',
+      user: { email: 'meteor@example.com' },
+      request: { url: 'https://app.gfcweather.com/forecast?uid=secret' },
+      exception: {
+        values: [{ type: 'TypeError', value }],
+      },
+    });
+
+    beforeEach(() => {
+      mockNavigatorOnline(true);
+      fetchMock = jest.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      'Unable to preload CSS for https://app.gfcweather.com/assets/ForecastMap-2yPt00pt.css',
+      'Failed to fetch dynamically imported module: https://app.gfcweather.com/assets/ForecastPage-abc.js',
+      'Importing a module script failed.',
+    ])('drops a chunk load error while offline without probing: %s', async (message) => {
+      mockNavigatorOnline(false);
+
+      await expect(callBeforeSend(() => createChunkLoadEvent(message))).resolves.toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('drops a chunk load error when the same-origin version probe rejects', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+      await expect(callBeforeSend(() => createChunkLoadEvent())).resolves.toBeNull();
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/version.json',
+        expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) })
+      );
+    });
+
+    it('drops a chunk load error when the version probe times out', async () => {
+      jest.useFakeTimers();
+      try {
+        fetchMock.mockImplementation(
+          (_url: string, init?: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(new DOMException('Aborted', 'AbortError'))
+              );
+            })
+        );
+
+        const result = callBeforeSend(() => createChunkLoadEvent());
+        expect(result).toBeInstanceOf(Promise);
+        jest.advanceTimersByTime(3000);
+
+        await expect(result).resolves.toBeNull();
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/version.json',
+          expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) })
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each([
+      ['a successful response', { ok: true, status: 200 }],
+      ['an error response', { ok: false, status: 503 }],
+    ])('keeps a scrubbed chunk load error when the probe answers with %s', async (_label, response) => {
+      fetchMock.mockResolvedValue(response);
+
+      const event = createChunkLoadEvent(undefined, {
+        message: 'Chunk load failed for meteor@example.com',
+      });
+      const result = callBeforeSend(() => event);
+
+      await expect(result).resolves.toBe(event);
+      expect(event.user).toBeUndefined();
+      expect(event.request).toBeUndefined();
+      expect(event.message).toBe('Chunk load failed for [redacted-email]');
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/version.json',
+        expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) })
+      );
+    });
+
+    it.each([true, false])(
+      'keeps unrelated errors synchronous without probing when navigator.onLine is %s',
+      (online) => {
+        mockNavigatorOnline(online);
+        const event = {
+          message: 'Cannot read properties of undefined',
+          exception: { values: [{ type: 'TypeError', value: 'Cannot read properties of undefined' }] },
+        };
+
+        const result = callBeforeSend(() => event);
+
+        expect(result).toBe(event);
+        expect(result).not.toBeInstanceOf(Promise);
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+    );
+  });
 });
