@@ -5,20 +5,25 @@
  * undo/redo, discussion, the Save/JSON and Export dialogs, legend collapsing,
  * the sidebar toggle, and the Winter usage events.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { AppLayoutContext } from '../../Layout/AppLayout';
 import { WinterSidebarWorkspace } from './WinterSidebarWorkspace';
 import { WINTER_STORAGE_KEY } from '../core/winterPersistence';
-import { WINTER_UNOFFICIAL_NOTICE } from '../core/winterExport';
 import { trackEvent } from '../../../lib/telemetry/events';
+import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
 import winterReducer, { selectWinterTimelineEntries, selectWinterWindows } from '../../../store/winterSlice';
 import { useWinterCloud } from '../core/useWinterCloud';
 
 const activeCloud = { cloudState: { plan: 'active' as const, lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() };
 
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../../../utils/exportUtils', () => ({
+  exportMapAsImage: jest.fn(),
+  downloadDataUrl: jest.fn(),
+  getFormattedDate: jest.fn(() => '2026-04-22 15:49'),
+}));
 jest.mock('../core/useWinterCloud', () => ({ useWinterCloud: jest.fn() }));
 
 jest.mock('../core/WinterMap', () => ({
@@ -42,6 +47,7 @@ jest.mock('../core/WinterMap', () => ({
           Stub draw area
         </button>
         <button type="button" onClick={() => props.onSelectArea(props.doc.areas[0]?.id ?? null)}>Stub select first area</button>
+        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
       </div>
     );
   },
@@ -80,6 +86,9 @@ describe('WinterSidebarWorkspace', () => {
     window.sessionStorage.clear();
     addToast.mockClear();
     jest.mocked(trackEvent).mockClear();
+    jest.mocked(exportMapAsImage).mockReset();
+    jest.mocked(downloadDataUrl).mockClear();
+    jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
     jest.mocked(useWinterCloud).mockReturnValue(activeCloud);
   });
 
@@ -330,7 +339,52 @@ describe('WinterSidebarWorkspace', () => {
     expect(windowCard('Thursday night')).toBeInTheDocument();
   });
 
-  it('previews the export image with a legend and the unofficial notice, and handles the lapsed cloud state', () => {
+  it('exports a map image through the shared modal with the expanded legend and unofficial badge', async () => {
+    jest.mocked(exportMapAsImage).mockResolvedValue('data:image/jpeg;base64,winter');
+    renderWorkspace();
+    loadSample();
+    await screen.findByTestId('winter-map-stub');
+    fireEvent.click(screen.getByRole('button', { name: 'Ready map' }));
+    expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    const exportRoot = screen.getByTestId('winter-map-export-root');
+    const legend = within(exportRoot).getByRole('complementary', { name: 'Map legend', hidden: true });
+    expect(legend).toHaveTextContent('Snowfall total');
+    expect(legend).toHaveTextContent('Heavy');
+    expect(within(exportRoot).getByRole('button', { name: 'Hide legend', hidden: true })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(exportRoot).getByLabelText('This is an unofficial forecast for educational purposes only')).toBeInTheDocument();
+
+    fireEvent.change(within(exportDialog).getByLabelText('Image Title (optional)'), { target: { value: 'Great Lakes snow' } });
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(exportMapAsImage).toHaveBeenCalledTimes(1));
+    expect(exportMapAsImage).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        title: 'Great Lakes snow',
+        format: 'jpeg',
+        quality: 0.92,
+        includeLegendAndStatus: true,
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+      }),
+    );
+    expect(downloadDataUrl).toHaveBeenCalledWith(
+      'data:image/jpeg;base64,winter',
+      'winter-forecast-map-2026-04-22 15:49.jpg',
+    );
+    expect(trackEvent).toHaveBeenCalledWith('forecast_exported', 'jpeg');
+    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'jpeg');
+    expect(addToast).toHaveBeenCalledWith('Forecast exported successfully!', 'success');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Export Forecast Image' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument());
+    expect(within(screen.getByTestId('winter-map-export-root')).getByRole('button', { name: 'Show legend' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('cancels the shared export modal without exporting and keeps JSON export working', () => {
     const createObjectURL = jest.fn(() => 'blob:mock');
     const revokeObjectURL = jest.fn();
     Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
@@ -340,22 +394,16 @@ describe('WinterSidebarWorkspace', () => {
     renderWorkspace();
     loadSample();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const exportDialog = screen.getByRole('dialog', { name: 'Export map image' });
-    expect(within(exportDialog).getAllByText(WINTER_UNOFFICIAL_NOTICE).length).toBeGreaterThan(0);
-    const previewImg = within(exportDialog).getByRole('img', { name: 'Exported winter forecast map' });
-    const previewSvg = decodeURIComponent(previewImg.getAttribute('src') ?? '');
-    expect(previewImg.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(previewSvg).toContain(WINTER_UNOFFICIAL_NOTICE);
-    expect(previewSvg).toContain('Snowfall total');
-    expect(previewSvg).toContain('Heavy');
-    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Download SVG' }));
-    expect(clickSpy).toHaveBeenCalled();
-    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'svg');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Export Forecast Image' })).not.toBeInTheDocument();
+    expect(exportMapAsImage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
     const saveDialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
     fireEvent.click(within(saveDialog).getByRole('button', { name: 'Export JSON' }));
+    expect(clickSpy).toHaveBeenCalled();
     expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'json');
   });
 

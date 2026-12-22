@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
 import type { WinterArea } from '../core/winterTypes';
+import { trackEvent } from '../../../lib/telemetry/events';
+import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
 
 const drawnPolygon = { type: 'Polygon', coordinates: [[[-100, 42], [-99, 42], [-99, 43], [-100, 42]]] } as const;
@@ -33,16 +35,38 @@ jest.mock('../core/useWinterCloud', () => ({
 }));
 jest.mock('../../Layout', () => ({ useAppLayout: () => ({ addToast: jest.fn() }) }));
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
-jest.mock('../../Map/UnofficialBadge', () => () => <div>Unofficial forecast</div>);
+jest.mock('../../../utils/exportUtils', () => ({
+  exportMapAsImage: jest.fn(),
+  downloadDataUrl: jest.fn(),
+  getFormattedDate: jest.fn(() => '2026-04-22 15:49'),
+}));
+jest.mock('../../Map/UnofficialBadge', () => () => (
+  <div className="unofficial-badge" aria-label="This is an unofficial forecast for educational purposes only">
+    <div className="unofficial-badge-inner">Unofficial forecast</div>
+  </div>
+));
 jest.mock('../core/WinterMap', () => ({
-  WinterMap: ({ onAreaDrawn }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void }) => (
-    <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
-  ),
+  WinterMap: ({ onAreaDrawn, onMapReady }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void; onMapReady?: (map: unknown) => void }) => {
+    const React = require('react') as typeof import('react');
+    React.useEffect(() => {
+      onMapReady?.({});
+    }, [onMapReady]);
+    return (
+      <>
+        <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
+        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
+      </>
+    );
+  },
 }));
 
 describe('WinterBottomWorkspace', () => {
   beforeEach(() => {
     jest.mocked(useWinterForecast).mockReturnValue(mockController as unknown as ReturnType<typeof useWinterForecast>);
+    jest.mocked(trackEvent).mockClear();
+    jest.mocked(exportMapAsImage).mockReset();
+    jest.mocked(downloadDataUrl).mockClear();
+    jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
   });
 
   it('renders the workspace and switches map controls and surfaces', async () => {
@@ -174,6 +198,40 @@ describe('WinterBottomWorkspace', () => {
   it('renders host header controls next to Save and Export', () => {
     render(<WinterBottomWorkspace headerExtra={<span>Layout switch slot</span>} />);
     expect(screen.getByText('Layout switch slot')).toBeInTheDocument();
+  });
+
+  it('exports the bottom layout map through the shared modal with the expanded legend', async () => {
+    jest.mocked(exportMapAsImage).mockResolvedValue('data:image/jpeg;base64,bottom');
+    render(<WinterBottomWorkspace />);
+    await screen.findByRole('button', { name: 'Finish map drawing' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ready map' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    const exportRoot = screen.getByTestId('winter-map-export-root');
+    const legend = within(exportRoot).getByRole('complementary', { name: 'Map legend', hidden: true });
+    expect(legend).toHaveTextContent('Snowfall total');
+    expect(within(exportRoot).getByRole('button', { name: 'Hide legend', hidden: true })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(exportRoot).getByLabelText('This is an unofficial forecast for educational purposes only')).toBeInTheDocument();
+
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(exportMapAsImage).toHaveBeenCalledTimes(1));
+    expect(exportMapAsImage).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        title: undefined,
+        format: 'jpeg',
+        includeLegendAndStatus: true,
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+      }),
+    );
+    expect(downloadDataUrl).toHaveBeenCalledWith(
+      'data:image/jpeg;base64,bottom',
+      'winter-forecast-map-2026-04-22 15:49.jpg',
+    );
+    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'jpeg');
   });
 
   it('marks failed local saves with the error status class', () => {

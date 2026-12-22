@@ -12,4 +12,11 @@ describe('Winter.css', () => {
     const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
     expect(css).toMatch(/\.winter-rail\s*\{[^}]*width:\s*288px/);
   });
+
+  it('keeps the exported legend panel background html2canvas-safe', () => {
+    const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
+    const panelRule = css.match(/\.winter-legend__panel\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(panelRule).toContain('background: var(--bg-primary);');
+    expect(panelRule).not.toContain('color-mix');
+  });
 });

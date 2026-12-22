@@ -1,22 +1,14 @@
 /**
  * Winter dialogs built from the app's shared Dialog and Button primitives:
  * Save / JSON (local autosave, import/export, and the simulated Premium cloud
- * path) and the map image export preview. Every exported map carries the
- * unofficial forecast notice.
+ * path). Map-image capture uses the shared export modal and pipeline.
  */
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { AlertTriangle, CheckCircle2, CloudUpload, Download, FileDown, RotateCcw, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { MAX_WINTER_TITLE_LENGTH } from '../../../utils/winterValidation';
 import { Button } from '../../ui/button';
-import {
-  WINTER_UNOFFICIAL_NOTICE,
-  buildWinterExportSvg,
-  downloadBlob,
-  downloadJsonExport,
-  downloadSvgExport,
-  renderWinterExportPng,
-} from './winterExport';
+import { WINTER_UNOFFICIAL_NOTICE, downloadJsonExport } from './winterExport';
 import type { WinterSaveStatus } from './useWinterForecast';
 import type { WinterCloudState, WinterForecastDoc, WinterNotify } from './winterTypes';
 
@@ -188,80 +180,6 @@ export const WinterSaveDialog: React.FC<WinterSaveDialogProps> = ({
               </>
             )}
           </section>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-export interface WinterExportDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  doc: WinterForecastDoc;
-  notify: WinterNotify;
-  onExported?: (format: 'svg' | 'png') => void;
-}
-
-// skipcq: JS-D1001
-export const WinterExportDialog: React.FC<WinterExportDialogProps> = ({ open, onOpenChange, doc, notify, onExported }) => {
-  const [exporting, setExporting] = useState(false);
-  const svg = open ? buildWinterExportSvg(doc) : '';
-  const previewSrc = svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : '';
-
-  // skipcq: JS-D1001
-  const downloadSvg = (): void => {
-    try {
-      downloadSvgExport(doc);
-      onExported?.('svg');
-      notify('Downloaded winter-forecast-map.svg (unofficial forecast notice included)', 'success');
-    } catch {
-      notify('SVG export failed. Try again or export JSON to keep your work.', 'error');
-    }
-  };
-
-  // skipcq: JS-D1001
-  const downloadPng = (): void => {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const markup = buildWinterExportSvg(doc);
-      renderWinterExportPng(markup)
-        .then((blob) => {
-          downloadBlob('winter-forecast-map.png', blob);
-          onExported?.('png');
-          notify('Downloaded winter-forecast-map.png (unofficial forecast notice included)', 'success');
-        })
-        .catch(() => {
-          notify('PNG export failed. Try downloading SVG instead.', 'error');
-        })
-        .finally(() => setExporting(false));
-    } catch {
-      setExporting(false);
-      notify('PNG export failed. Try downloading SVG instead.', 'error');
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="winter-dialog winter-dialog--wide">
-        <DialogHeader>
-          <DialogTitle className="winter-dialog__title">Export map image</DialogTitle>
-          <DialogDescription>
-            PNG or SVG of the active window, with a legend built from your categories and the unofficial forecast notice.
-          </DialogDescription>
-        </DialogHeader>
-        {/* skipcq: JS-0415 */}
-        <p className="winter-export-notice" role="note">{WINTER_UNOFFICIAL_NOTICE}</p>
-        <div className="winter-export-preview">
-          {previewSrc ? <img className="winter-export-preview__image" src={previewSrc} alt="Exported winter forecast map" /> : null}
-        </div>
-        <p className="winter-section__hint">
-          The legend lists every visible layer and its categories, including your labels, colors, and ranges. Hidden layers are left out.
-        </p>
-        <div className="winter-dialog__actions">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-          <Button type="button" variant="outline" onClick={downloadSvg}>Download SVG</Button>
-          <Button type="button" onClick={downloadPng} disabled={exporting}>{exporting ? 'Rendering PNG…' : 'Download PNG'}</Button>
         </div>
       </DialogContent>
     </Dialog>

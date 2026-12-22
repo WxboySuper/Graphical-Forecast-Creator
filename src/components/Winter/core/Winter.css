@@ -115,6 +115,11 @@
   overflow: hidden;
 }
 
+.winter-map-export-root {
+  position: absolute;
+  inset: 0;
+}
+
 .winter-map {
   position: absolute;
   inset: 0;
@@ -1403,7 +1408,7 @@ button.winter-timeline__link:hover {
   padding: 10px 12px;
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-primary) 96%, transparent);
+  background: var(--bg-primary);
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(8px);
 }
@@ -1768,10 +1773,6 @@ button.winter-timeline__link:hover {
   max-width: min(480px, calc(100vw - 1.5rem)) !important;
 }
 
-.winter-dialog--wide {
-  max-width: min(760px, calc(100vw - 1.5rem)) !important;
-}
-
 .winter-dialog__title {
   display: flex;
   align-items: center;
@@ -1800,19 +1801,6 @@ button.winter-timeline__link:hover {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
-}
-
-.winter-export-notice {
-  margin: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.04em;
-  text-align: center;
 }
 
 .winter-dialog__actions {
@@ -1919,20 +1907,6 @@ button.winter-timeline__link:hover {
   font-weight: 600;
   line-height: 1.45;
   color: var(--error-text);
-}
-
-.winter-export-preview {
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  background: #ffffff;
-}
-
-.winter-export-preview svg,
-.winter-export-preview__image {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 
 .winter-save-state.is-error {

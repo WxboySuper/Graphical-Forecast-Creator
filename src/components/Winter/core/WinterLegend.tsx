@@ -5,25 +5,26 @@ import { formatRange, getLegendLayers, kindLabel, modeLabel, normalizeHex } from
 import type { WinterForecastDoc } from './winterTypes';
 
 // skipcq: JS-D1001
-export const WinterLegend: React.FC<{ doc: WinterForecastDoc }> = ({ doc }) => {
+export const WinterLegend: React.FC<{ doc: WinterForecastDoc; forceOpen?: boolean }> = ({ doc, forceOpen = false }) => {
   const [open, setOpen] = useState(false);
   const layers = getLegendLayers(doc);
   if (layers.length === 0) return null;
+  const expanded = forceOpen || open;
   return (
     <div className="winter-legend">
       <button
         type="button"
         className="winter-legend__toggle"
-        aria-expanded={open}
+        aria-expanded={expanded}
         aria-controls="winter-legend-panel"
-        aria-label={open ? 'Hide legend' : 'Show legend'}
+        aria-label={expanded ? 'Hide legend' : 'Show legend'}
         onClick={() => setOpen((value) => !value)}
       >
         <Layers aria-hidden="true" />
         <span>Legend</span>
         <span className="winter-legend__count" aria-hidden="true">{layers.length}</span>
       </button>
-      {open ? (
+      {expanded ? (
         <aside id="winter-legend-panel" className="winter-legend__panel" aria-label="Map legend">
           <ul className="winter-legend__list">
             {layers.map(({ layer, categories }) => (
