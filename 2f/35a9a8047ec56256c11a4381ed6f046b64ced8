@@ -1,0 +1,19 @@
+src/hooks/useAutoSave.conflict.test.tsx
+  s_5098f600b93e21::t_fe9d4b4b5f5ace 20,134,142-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f35a9a8047ec56256c11a4381ed6f046b64ced8",
+  "prompts": {},
+  "sessions": {
+    "s_5098f600b93e21": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "802e77a4-6fb5-4971-8033-4e7503fcd616",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
