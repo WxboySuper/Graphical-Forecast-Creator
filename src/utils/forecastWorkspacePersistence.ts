@@ -30,11 +30,15 @@ export type ForecastWorkspaceClassification =
   | { ok: false; reason: 'invalid' | 'unknown-workspace' | 'unsupported-legacy-payload' };
 
 /** True when a value is a complete Winter envelope: the Winter schema version, owner, and a valid Winter forecast. */
+const WINTER_ENVELOPE_KEYS = ['schemaVersion', 'workspaceId', 'forecast'];
+
+const hasWinterEnvelopeIdentity = (value: Record<string, unknown>): boolean =>
+  [value.schemaVersion === FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION, value.workspaceId === 'winter'].every(Boolean);
+
 export const isWinterWorkspaceSave = (value: unknown): value is WinterWorkspaceSaveEnvelope =>
   isRecord(value) &&
-  Object.keys(value).every((key) => ['schemaVersion', 'workspaceId', 'forecast'].includes(key)) &&
-  value.schemaVersion === FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION &&
-  value.workspaceId === 'winter' &&
+  Object.keys(value).every((key) => WINTER_ENVELOPE_KEYS.includes(key)) &&
+  hasWinterEnvelopeIdentity(value) &&
   validateWinterForecast(value.forecast);
 
 export interface ForecastWorkspaceLegacyValidators {

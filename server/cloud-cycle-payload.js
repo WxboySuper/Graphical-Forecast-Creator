@@ -42,40 +42,63 @@ const isAmount = (value) => value === null || isFiniteNumber(value);
 const isIsoTime = (value) => typeof value === 'string' && ISO_TIME.test(value) && Number.isFinite(Date.parse(value));
 const hasUniqueIds = (entries) => new Set(entries.map((entry) => entry.id)).size === entries.length;
 const isCollection = (value, check) => Array.isArray(value) && value.every(check) && hasUniqueIds(value);
+const allTrue = (checks) => checks.every(Boolean);
 
+/** Windows: identity and times. Overlaps and gaps are the forecaster's call. */
+const hasWindowIdentity = (value) => allTrue([
+  isId(value.id),
+  isBoundedText(value.name, MAX_WINTER_NAME_LENGTH),
+  isEnum(value.kind, ['period', 'event']),
+]);
+const hasWindowTimes = (value) => allTrue([
+  isIsoTime(value.startsAt),
+  isIsoTime(value.endsAt),
+  isIsoTime(value.startsAt) && isIsoTime(value.endsAt) && Date.parse(value.startsAt) <= Date.parse(value.endsAt),
+]);
 const isWinterWindow = (value) => isRecord(value)
   && hasOnlyKeys(value, WINDOW_KEYS)
-  && isId(value.id)
-  && isBoundedText(value.name, MAX_WINTER_NAME_LENGTH)
-  && isEnum(value.kind, ['period', 'event'])
-  && isIsoTime(value.startsAt)
-  && isIsoTime(value.endsAt)
-  && Date.parse(value.startsAt) <= Date.parse(value.endsAt);
+  && hasWindowIdentity(value)
+  && hasWindowTimes(value);
 
+/** Categories: identity, color, and open-or-finite bounds. */
 const isWinterCategory = (value) => isRecord(value)
   && hasOnlyKeys(value, CATEGORY_KEYS)
-  && isId(value.id)
-  && isBoundedText(value.label, MAX_WINTER_LABEL_LENGTH)
-  && typeof value.color === 'string' && HEX_COLOR.test(value.color)
-  && isAmount(value.minAmount)
-  && isAmount(value.maxAmount);
+  && allTrue([
+    isId(value.id),
+    isBoundedText(value.label, MAX_WINTER_LABEL_LENGTH),
+    typeof value.color === 'string' && HEX_COLOR.test(value.color),
+    isAmount(value.minAmount),
+    isAmount(value.maxAmount),
+  ]);
 
+/** Layers: identity, settings, then the category and threshold lists. */
+const hasLayerIdentity = (value) => allTrue([
+  isId(value.id),
+  isNullableId(value.windowId),
+  isBoundedText(value.name, MAX_WINTER_NAME_LENGTH),
+]);
+const hasLayerSettings = (value) => allTrue([
+  isEnum(value.precipitationType, ['snow', 'ice']),
+  isEnum(value.displayMode, ['probabilistic', 'categorical']),
+  typeof value.visible === 'boolean',
+]);
+const hasLayerContents = (value) => allTrue([
+  isCollection(value.categories, isWinterCategory),
+  Array.isArray(value.thresholds) && value.thresholds.every(isFiniteNumber),
+]);
 const isWinterLayer = (value) => isRecord(value)
   && hasOnlyKeys(value, LAYER_KEYS)
-  && isId(value.id)
-  && isNullableId(value.windowId)
-  && isBoundedText(value.name, MAX_WINTER_NAME_LENGTH)
-  && isEnum(value.precipitationType, ['snow', 'ice'])
-  && isEnum(value.displayMode, ['probabilistic', 'categorical'])
-  && typeof value.visible === 'boolean'
-  && isCollection(value.categories, isWinterCategory)
-  && Array.isArray(value.thresholds)
-  && value.thresholds.every(isFiniteNumber);
+  && hasLayerIdentity(value)
+  && hasLayerSettings(value)
+  && hasLayerContents(value);
 
+/** Geometry: closed rings inside lon/lat bounds, within one shared vertex budget per area. */
 const isPosition = (position) => Array.isArray(position)
   && position.length === 2
-  && isFiniteNumber(position[0]) && position[0] >= -180 && position[0] <= 180
-  && isFiniteNumber(position[1]) && position[1] >= -90 && position[1] <= 90;
+  && allTrue([
+    isFiniteNumber(position[0]) && position[0] >= -180 && position[0] <= 180,
+    isFiniteNumber(position[1]) && position[1] >= -90 && position[1] <= 90,
+  ]);
 
 const isClosedRing = (ring) => Array.isArray(ring)
   && ring.length >= 4
@@ -86,49 +109,71 @@ const isRingSet = (polygon) => Array.isArray(polygon) && polygon.length > 0 && p
 
 const countVertices = (rings) => rings.reduce((total, ring) => total + (Array.isArray(ring) ? ring.length : 0), 0);
 
-const isWinterGeometry = (value) => {
-  if (!isRecord(value) || !hasOnlyKeys(value, GEOMETRY_KEYS)) return false;
-  if (!Array.isArray(value.coordinates) || value.coordinates.length === 0) return false;
-  if (value.type === 'Polygon') {
-    return value.coordinates.every(isClosedRing) && countVertices(value.coordinates) <= MAX_WINTER_AREA_VERTICES;
-  }
-  if (value.type === 'MultiPolygon') {
-    const total = value.coordinates.reduce((sum, polygon) => sum + countVertices(Array.isArray(polygon) ? polygon : []), 0);
-    return value.coordinates.every(isRingSet) && total <= MAX_WINTER_AREA_VERTICES;
-  }
-  return false;
+const isWithinVertexBudget = (count) => count <= MAX_WINTER_AREA_VERTICES;
+
+const isPolygonCoordinates = (coordinates) => coordinates.every(isClosedRing)
+  && isWithinVertexBudget(countVertices(coordinates));
+
+const isMultiPolygonCoordinates = (coordinates) => coordinates.every(isRingSet)
+  && isWithinVertexBudget(coordinates.reduce((total, polygon) => total + countVertices(polygon), 0));
+
+const GEOMETRY_CHECKS = {
+  Polygon: isPolygonCoordinates,
+  MultiPolygon: isMultiPolygonCoordinates,
 };
 
+const isWinterGeometry = (value) => isRecord(value)
+  && hasOnlyKeys(value, GEOMETRY_KEYS)
+  && Array.isArray(value.coordinates)
+  && value.coordinates.length > 0
+  && Object.prototype.hasOwnProperty.call(GEOMETRY_CHECKS, value.type)
+  && GEOMETRY_CHECKS[value.type](value.coordinates);
+
+/** Areas: identity links, then audit times and geometry. Stale links load, as the client allows. */
+const hasAreaIdentity = (value) => allTrue([
+  isId(value.id),
+  isId(value.layerId),
+  isNullableId(value.windowId),
+  isNullableId(value.categoryId),
+  value.threshold === null || isFiniteNumber(value.threshold),
+]);
 const isWinterArea = (value) => isRecord(value)
   && hasOnlyKeys(value, AREA_KEYS)
-  && isId(value.id)
-  && isId(value.layerId)
-  && isNullableId(value.windowId)
-  && isNullableId(value.categoryId)
-  && (value.threshold === null || isFiniteNumber(value.threshold))
+  && hasAreaIdentity(value)
   && isIsoTime(value.createdAt)
   && isIsoTime(value.updatedAt)
   && isWinterGeometry(value.geometry);
 
+/** Timeline entries: identity, time, and optional short detail. */
+const isTimelineDetail = (value) => value === undefined
+  || (typeof value === 'string' && value.length <= MAX_WINTER_TIMELINE_DETAIL_LENGTH);
 const isWinterTimelineEntry = (value) => isRecord(value)
   && hasOnlyKeys(value, TIMELINE_KEYS)
-  && isId(value.id)
-  && isNullableId(value.windowId)
-  && isIsoTime(value.at)
-  && isBoundedText(value.title, MAX_WINTER_NAME_LENGTH)
-  && (value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= MAX_WINTER_TIMELINE_DETAIL_LENGTH));
+  && allTrue([
+    isId(value.id),
+    isNullableId(value.windowId),
+    isIsoTime(value.at),
+    isBoundedText(value.title, MAX_WINTER_NAME_LENGTH),
+    isTimelineDetail(value.detail),
+  ]);
 
+/** Forecast header: amount unit, discussion, and an optional title. */
 const isWinterTitle = (value) => value === undefined || (typeof value === 'string' && value.length <= MAX_WINTER_TITLE_LENGTH);
-
+const hasForecastHeader = (value) => allTrue([
+  isEnum(value.amountUnit, ['inches', 'centimeters']),
+  typeof value.discussion === 'string' && value.discussion.length <= MAX_WINTER_DISCUSSION_LENGTH,
+  isWinterTitle(value.title),
+]);
+const hasForecastCollections = (value) => allTrue([
+  isCollection(value.windows, isWinterWindow),
+  isCollection(value.layers, isWinterLayer),
+  isCollection(value.areas, isWinterArea),
+  isCollection(value.timeline, isWinterTimelineEntry),
+]);
 const isWinterForecast = (value) => isRecord(value)
   && hasOnlyKeys(value, FORECAST_KEYS)
-  && isEnum(value.amountUnit, ['inches', 'centimeters'])
-  && typeof value.discussion === 'string' && value.discussion.length <= MAX_WINTER_DISCUSSION_LENGTH
-  && isWinterTitle(value.title)
-  && isCollection(value.windows, isWinterWindow)
-  && isCollection(value.layers, isWinterLayer)
-  && isCollection(value.areas, isWinterArea)
-  && isCollection(value.timeline, isWinterTimelineEntry);
+  && hasForecastHeader(value)
+  && hasForecastCollections(value);
 
 /** True when a parsed payload is a complete Winter envelope with a valid forecast. */
 const isWinterEnvelope = (payload) => isRecord(payload)
@@ -147,6 +192,19 @@ const parsePayloadObject = (payloadJson) => {
   }
 };
 
+/** A tagged payload's owner must be a registered workspace. */
+const isKnownWorkspace = (owner) => WORKSPACE_IDS.includes(owner);
+
+/** A tagged non-Winter payload agrees with metadata when metadata names a workspace. */
+const agreesWithMetadata = (payloadOwner, metadataOwner) => metadataOwner === undefined || metadataOwner === payloadOwner;
+
+/** A tagged Winter payload needs Winter metadata, the flag on, and a valid Winter envelope. */
+const isValidWinterPayload = ({ payload, metadataOwner, winterEnabled }) => allTrue([
+  winterEnabled === true,
+  metadataOwner === 'winter',
+  isWinterEnvelope(payload),
+]);
+
 /**
  * Checks a cloud-cycle payload against its metadata.
  *
@@ -163,11 +221,9 @@ const isValidCloudCyclePayload = ({ payloadJson, metadata, winterEnabled = false
   const metadataOwner = metadata?.workspaceId;
   if (!('workspaceId' in payload)) return metadataOwner !== 'winter';
   const payloadOwner = payload.workspaceId;
-  if (!WORKSPACE_IDS.includes(payloadOwner)) return false;
-  if (payloadOwner === 'winter') {
-    return winterEnabled === true && metadataOwner === 'winter' && isWinterEnvelope(payload);
-  }
-  return metadataOwner === undefined || metadataOwner === payloadOwner;
+  if (!isKnownWorkspace(payloadOwner)) return false;
+  if (payloadOwner === 'winter') return isValidWinterPayload({ payload, metadataOwner, winterEnabled });
+  return agreesWithMetadata(payloadOwner, metadataOwner);
 };
 
 module.exports = {
