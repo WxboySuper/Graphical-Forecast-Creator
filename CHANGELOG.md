@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Stale categorical outlooks:** Deleting the last probabilistic tornado, wind, hail, or Day 3 total severe polygon now clears the auto-generated categorical risk areas instead of leaving them behind, while preserving manual TSTM and imported categorical areas.
+- **Stale derivation errors:** Removing the last probabilistic source also clears any leftover automatic categorical generation error, including errors from an initial failed derivation.
 - **Error reports:** A file that fails to load because your connection dropped is no longer reported as an app error. Failures while GFC's server is reachable are still reported.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 
