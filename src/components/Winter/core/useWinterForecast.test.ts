@@ -958,4 +958,21 @@ describe('useWinterForecast', () => {
     expect(restored?.thresholds).toEqual(before?.thresholds);
     expect(restored?.activeCategoryId).toBe(before?.activeCategoryId);
   });
+
+  it('reloads the saved draft when the Winter page is left and opened again', async () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const first = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      first.result.current.replaceDoc(createExampleDoc());
+    });
+    first.unmount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    saveWinterDoc({ ...createExampleDoc(), title: 'Saved in another tab' }, null);
+    const reopened = renderHook(() => useWinterForecast(null, true), { wrapper });
+    expect(reopened.result.current.doc.title).toBe('Saved in another tab');
+  });
 });
