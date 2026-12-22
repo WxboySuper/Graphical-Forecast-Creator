@@ -189,17 +189,23 @@ test('the embedded github-script bodies parse', () => {
 // ---- Merge gate behaviour ----
 //
 // The gate script runs here for real, with a fake GitHub client, a fake
-// result file, and a fake commit comparison. That is what pins the rules:
-// the text of the script alone cannot show that a resolved high thread
-// still blocks.
+// result file, and fake file contents. That is what pins the rules: the text
+// of the script alone cannot show that a resolved high thread still blocks.
 
 const HEAD = 'b'.repeat(40);
 const ORIGIN = 'a'.repeat(40);
+const FILE = 'src/lib/forecast.js';
 const gateStep = stepById('ocr-gate');
 const AsyncFunction = Object.getPrototypeOf(async function asyncGateProbe() { await Promise.resolve(); }).constructor;
 
+// Blob ids of a file at the finding's commit and at head. A missing key is a
+// path that does not exist at that commit.
+const SAME = { [`${FILE}@${ORIGIN}`]: 'old-blob', [`${FILE}@${HEAD}`]: 'old-blob' };
+const CHANGED = { [`${FILE}@${ORIGIN}`]: 'old-blob', [`${FILE}@${HEAD}`]: 'new-blob' };
+const REMOVED = { [`${FILE}@${ORIGIN}`]: 'old-blob' };
+
 const botThread = ({
-  path = 'src/lib/forecast.js',
+  path = FILE,
   severity = 'high',
   resolved = false,
   originOid = ORIGIN,
@@ -207,7 +213,7 @@ const botThread = ({
   typename = 'Bot',
   body,
 } = {}) => ({
-  id: `thread-${path}-${severity}-${resolved}`,
+  id: `thread-${path}-${severity}-${resolved}-${originOid}`,
   isResolved: resolved,
   path,
   comments: {
@@ -219,7 +225,7 @@ const botThread = ({
   },
 });
 
-const finding = (severity, filePath = 'src/lib/forecast.js') => ({
+const finding = (severity, filePath = FILE) => ({
   path: filePath,
   line: 10,
   severity,
@@ -227,42 +233,53 @@ const finding = (severity, filePath = 'src/lib/forecast.js') => ({
   content: 'The guard is missing.',
 });
 
+// A fake GitHub client. `contents` maps `path@ref` to a blob id; a missing key
+// answers 404, the way the contents API does for a path absent at that ref.
+function fakeGithub({ pages, contents, contentsError, calls }) {
+  const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
+  return {
+    graphql: async (_query, variables) => {
+      calls.graphql += 1;
+      return { repository: { pullRequest: { reviewThreads: readPage(variables.cursor) } } };
+    },
+    rest: {
+      repos: {
+        getContent: async ({ path, ref }) => {
+          calls.contents += 1;
+          if (contentsError) throw Object.assign(new Error('Server Error'), { status: 500 });
+          const key = `${path}@${ref}`;
+          if (!(key in contents)) throw Object.assign(new Error('Not Found'), { status: 404 });
+          return { data: { sha: contents[key] } };
+        },
+      },
+    },
+  };
+}
+
 async function runGate({
   outcome = 'success',
   skipped = 'false',
   result = { comments: [] },
   threads = [],
   pages,
-  compare = {},
-  compareError = false,
+  contents = SAME,
+  contentsError = false,
   failed = '0',
   routed = '0',
 } = {}) {
-  const calls = { graphql: 0, compare: 0 };
+  const calls = { graphql: 0, contents: 0 };
   const failures = [];
   const fakeFs = {
     readFileSync() {
-      if (result === undefined) throw new Error('ENOENT: no such file');
       return typeof result === 'string' ? result : JSON.stringify(result);
     },
   };
-  const pageList = pages ?? [{ nodes: threads, pageInfo: { hasNextPage: false, endCursor: null } }];
-  const github = {
-    graphql: async (_query, variables) => {
-      calls.graphql += 1;
-      const index = variables.cursor ? Number(variables.cursor) : 0;
-      return { repository: { pullRequest: { reviewThreads: pageList[index] } } };
-    },
-    rest: {
-      repos: {
-        compareCommitsWithBasehead: async ({ basehead }) => {
-          calls.compare += 1;
-          if (compareError) throw new Error('Not Found');
-          return { data: { files: compare[basehead] ?? [] } };
-        },
-      },
-    },
-  };
+  const github = fakeGithub({
+    pages: pages ?? [{ nodes: threads, pageInfo: { hasNextPage: false, endCursor: null } }],
+    contents,
+    contentsError,
+    calls,
+  });
   const core = {
     info() {},
     warning() {},
@@ -322,7 +339,7 @@ test('a high or critical finding in this run fails the gate', async () => {
 test('a resolved high thread still blocks the head when the review does not report it again', async () => {
   // The model may stay silent on a rerun. Resolving the thread must not be
   // what clears the check.
-  const { failures } = await runGate({ threads: [botThread({ resolved: true })] });
+  const { failures } = await runGate({ threads: [botThread({ resolved: true })], contents: SAME });
   assert.equal(failures.length, 1);
 });
 
@@ -330,53 +347,43 @@ test('a rerun of the same head keeps an unfixed high thread blocking', async () 
   // The finding was posted on this very head, so no commit has come after it.
   const { failures } = await runGate({
     threads: [botThread({ originOid: HEAD })],
-    compare: {},
+    contents: { [`${FILE}@${HEAD}`]: 'old-blob' },
   });
   assert.equal(failures.length, 1);
 });
 
 test('a trivial follow-up commit that leaves the flagged file alone does not clear a high thread', async () => {
-  const { failures } = await runGate({
-    threads: [botThread()],
-    compare: { [`${ORIGIN}...${HEAD}`]: [{ filename: 'README.md' }] },
-  });
+  const { failures } = await runGate({ threads: [botThread()], contents: SAME });
   assert.equal(failures.length, 1);
 });
 
 test('a later commit that changed the flagged file clears a high thread', async () => {
-  const { failures } = await runGate({
-    threads: [botThread()],
-    compare: { [`${ORIGIN}...${HEAD}`]: [{ filename: 'src/lib/forecast.js' }] },
-  });
+  const { failures } = await runGate({ threads: [botThread()], contents: CHANGED });
   assert.deepEqual(failures, []);
 });
 
-test('a renamed flagged file counts as changed', async () => {
-  const { failures } = await runGate({
-    threads: [botThread()],
-    compare: {
-      [`${ORIGIN}...${HEAD}`]: [{ filename: 'src/lib/forecast-v2.js', previous_filename: 'src/lib/forecast.js' }],
-    },
-  });
+test('a flagged file that a later commit removed or renamed counts as changed', async () => {
+  const { failures } = await runGate({ threads: [botThread()], contents: REMOVED });
   assert.deepEqual(failures, []);
 });
 
 test('a critical thread follows the same rule as a high one', async () => {
-  const { failures } = await runGate({ threads: [botThread({ severity: 'critical' })] });
+  const { failures } = await runGate({ threads: [botThread({ severity: 'critical' })], contents: SAME });
   assert.equal(failures.length, 1);
 });
 
 test('a thread a human wrote, even with the marker, is not trusted', async () => {
   const { failures } = await runGate({
     threads: [botThread({ login: 'someone', typename: 'User' })],
+    contents: SAME,
   });
   assert.deepEqual(failures, []);
 });
 
 test('a bot thread that is medium stays out of this check', async () => {
-  const { failures, calls } = await runGate({ threads: [botThread({ severity: 'medium' })] });
+  const { failures, calls } = await runGate({ threads: [botThread({ severity: 'medium' })], contents: SAME });
   assert.deepEqual(failures, []);
-  assert.equal(calls.compare, 0);
+  assert.equal(calls.contents, 0);
 });
 
 test('high threads on every page of review threads are checked', async () => {
@@ -385,13 +392,22 @@ test('high threads on every page of review threads are checked', async () => {
       { nodes: [botThread({ severity: 'medium' })], pageInfo: { hasNextPage: true, endCursor: '1' } },
       { nodes: [botThread({ severity: 'high', path: 'src/lib/other.js' })], pageInfo: { hasNextPage: false, endCursor: null } },
     ],
-    compare: { [`${ORIGIN}...${HEAD}`]: [{ filename: 'src/lib/forecast.js' }] },
+    contents: { ...CHANGED, [`src/lib/other.js@${ORIGIN}`]: 'a', [`src/lib/other.js@${HEAD}`]: 'a' },
   });
   assert.equal(failures.length, 1);
 });
 
-test('a high thread whose commit comparison cannot be read fails closed', async () => {
-  const { failures } = await runGate({ threads: [botThread()], compareError: true });
+test('two high threads on one file read that file once at each commit', async () => {
+  const { failures, calls } = await runGate({
+    threads: [botThread(), botThread({ resolved: true })],
+    contents: CHANGED,
+  });
+  assert.deepEqual(failures, []);
+  assert.equal(calls.contents, 2);
+});
+
+test('a high thread whose file contents cannot be read fails closed', async () => {
+  const { failures } = await runGate({ threads: [botThread()], contentsError: true });
   assert.equal(failures.length, 1);
 });
 
@@ -399,6 +415,15 @@ test('a medium-or-higher finding that could not be posted inline fails the gate'
   const { failures } = await runGate({
     result: { comments: [finding('medium')] },
     failed: '1',
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a missing posting count fails closed when a medium finding exists', async () => {
+  // An action output that arrives empty is not a zero: it is unknown.
+  const { failures } = await runGate({
+    result: { comments: [finding('medium')] },
+    failed: '',
   });
   assert.equal(failures.length, 1);
 });
