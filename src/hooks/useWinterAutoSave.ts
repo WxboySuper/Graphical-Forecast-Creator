@@ -23,6 +23,24 @@ export const markWinterAccountLoaded = (store: object, userId?: string | null): 
   loadedAccountByStore.set(store, userId ?? '');
 };
 
+/**
+ * Loads the stored envelope into the slice on mount. A layout switch keeps the live
+ * forecast (and its undo history) for the same account; the returned baseline is the
+ * forecast the rejected-save check compares against.
+ */
+const restoreWinterAutosave = (
+  store: { getState: () => { winter: WinterState } },
+  dispatch: AppDispatch,
+  userId?: string | null,
+): { baseline: WinterForecast; rejectedStoredSave: boolean } => {
+  const outcome = loadWinterAutosaveOutcome(userId);
+  if (isWinterAccountLoaded(store, userId)) {
+    return { baseline: store.getState().winter.forecast, rejectedStoredSave: outcome.rejectedStoredSave };
+  }
+  dispatch(replaceWinterForecast(outcome.forecast));
+  return { baseline: outcome.forecast, rejectedStoredSave: outcome.rejectedStoredSave };
+};
+
 /** True when pending edits belong to a scope that is ending. */
 const shouldFlushScope = (previous: Scope, userId: string | null | undefined, enabled: boolean): boolean =>
   previous.enabled && (previous.userId !== userId || !enabled);
@@ -92,11 +110,9 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): Winte
     if (enabled) {
       const scopeKey = getWinterStorageKey(userId);
       if (restoredScope.current !== scopeKey) {
-        const outcome = loadWinterAutosaveOutcome(userId);
-        const keepsLiveForecast = isWinterAccountLoaded(store, userId);
-        if (!keepsLiveForecast) dispatch(replaceWinterForecast(outcome.forecast));
-        writeBaseline.current = keepsLiveForecast ? store.getState().winter.forecast : outcome.forecast;
-        preserveStoredSave.current = outcome.rejectedStoredSave;
+        const restored = restoreWinterAutosave(store, dispatch, userId);
+        writeBaseline.current = restored.baseline;
+        preserveStoredSave.current = restored.rejectedStoredSave;
         restoredScope.current = scopeKey;
       }
     }
