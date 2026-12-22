@@ -55,19 +55,25 @@ import type { WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
 
+const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
+  if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
+  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
+  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
+  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+};
+
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  // A unit change carries its converted layers in the same undo step.
   if (update.amountUnitChanged) {
     dispatch(changeWinterAmountUnit({
       amountUnit: update.forecast.amountUnit,
       layers: update.layersChanged ? update.layers : undefined,
     }));
+  } else if (update.layersChanged) {
+    dispatch(setWinterLayers(update.layers));
   }
-  if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
-  if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
-  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.layersChanged && !update.amountUnitChanged) dispatch(setWinterLayers(update.layers));
-  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
-  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+  dispatchFieldUpdates(dispatch, update);
 };
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
