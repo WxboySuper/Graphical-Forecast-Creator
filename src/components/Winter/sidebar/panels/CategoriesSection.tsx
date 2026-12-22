@@ -23,6 +23,15 @@ export interface CategoriesSectionProps {
 }
 
 /** Renders the selected layer's categories and its inline add/edit form. */
+/** Returns the message for a category range that cannot be saved, or null when it is valid. */
+const validateCategoryRange = (mode: string, min: number | null, max: number | null): string | null => {
+  const outOfProbability = mode === 'probabilistic'
+    && [min, max].some((bound) => bound !== null && (bound < 0 || bound > 100));
+  if (outOfProbability) return 'Probabilities must be between 0 and 100%.';
+  if (min !== null && max !== null && min > max) return 'Min cannot be above Max.';
+  return null;
+};
+
 export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updateDoc, notify }) => {
   const activeLayer = doc.layers.find((layer) => layer.id === doc.activeLayerId) ?? null;
   const [catFormOpen, setCatFormOpen] = useState(false);
@@ -94,6 +103,11 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     }
     const min = minRaw === '' ? null : Number(minRaw);
     const max = maxRaw === '' ? null : Number(maxRaw);
+    const rangeError = validateCategoryRange(activeLayer.mode, min, max);
+    if (rangeError) {
+      setCatError(rangeError);
+      return;
+    }
     const color = normalizeHex(catDraft.color, '#38bdf8');
     const editId = catDraft.editId;
     updateDoc((previous) => ({
