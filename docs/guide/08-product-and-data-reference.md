@@ -35,7 +35,7 @@ flowchart LR
 | Monitor, Verification | Yes | Yes | Yes |
 | One-off custom layers (in the file) | Yes | Yes | Yes |
 | Settings sync | - | Yes | Yes |
-| Cloud cycle library (max 100 cycles) | - | - | Yes |
+| Cloud cycle library (max 100 cycles per workspace) | - | - | Yes |
 | Reusable custom products (20 slots) | - | - | Yes |
 
 Price shown in the public billing schema example is $3/month or $30/year; the live values come from Stripe settings, so check the Pricing page for what users actually see. Built-in Rainfall and Tropical AOI styles are available to every tier.
