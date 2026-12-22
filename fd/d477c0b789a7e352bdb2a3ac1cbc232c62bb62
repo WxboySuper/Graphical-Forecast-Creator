@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_4c69402241b126::t_5e0d297d018b27 24-26
+docs/architecture/winter-state-contract.md
+  s_4c69402241b126::t_b668b08c9b130f 11-15
+src/components/Winter/core/winterCategoryRange.ts
+  s_4c69402241b126::t_1b0eadbadc3f88 1-13
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_4c69402241b126::t_ab5afc9e514598 459-523
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_4c69402241b126::t_09124907cbba17 5,99-103
+src/utils/winterValidation.test.ts
+  s_4c69402241b126::t_13cd2cba285a65 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fdd477c0b789a7e352bdb2a3ac1cbc232c62bb62",
+  "prompts": {},
+  "sessions": {
+    "s_4c69402241b126": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "958237c5-48b8-46f8-875d-a48bb507fc15",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
