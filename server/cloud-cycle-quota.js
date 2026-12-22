@@ -24,7 +24,7 @@ const MAX_CLOUD_CYCLES_TOTAL = Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE).red
 const getCloudCycleWorkspace = (metadata) => metadata?.workspaceId ?? LEGACY_CLOUD_CYCLE_WORKSPACE;
 
 /** Returns the cycle cap for a workspace id, or 0 for an unknown id. */
-const getCloudCycleQuota = (workspaceId) => CLOUD_CYCLE_QUOTA_BY_WORKSPACE[workspaceId] ?? 0;
+const getCloudCycleQuota = (workspaceId) => (Object.hasOwn(CLOUD_CYCLE_QUOTA_BY_WORKSPACE, workspaceId) ? CLOUD_CYCLE_QUOTA_BY_WORKSPACE[workspaceId] : 0);
 
 module.exports = {
   CLOUD_CYCLE_QUOTA_BY_WORKSPACE,
