@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { healthJson } from './health-checks.mjs';
+import { handleHealthCheck } from './beta-worker-observability.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 
 // Parity between the Clerk+D1 Worker (the production target) and the VPS API it replaces.
@@ -82,24 +82,40 @@ test('the Worker and VPS tunnels both wait 5 seconds for Sentry before failing',
   assert.ok(has(worker.observability, /setTimeout\(\(\) => controller\.abort\(\), 5_000\)/));
 });
 
-test('health answers 200 with the same body and a 60 second public cache on both sides', () => {
-  const workerHealth = healthJson(true, [], 60);
-  assert.equal(workerHealth.status, 200);
-  assert.equal(workerHealth.headers.get('Cache-Control'), 'public, max-age=60');
+// The health route probes D1 with one SELECT and one no-op DELETE.
+const d1 = ({ fails = false } = {}) => ({
+  prepare: () => {
+    const run = async () => {
+      if (fails) throw new Error('D1 is down');
+      return {};
+    };
+    return { first: run, run };
+  },
+});
+const health = (db) => handleHealthCheck(new Request('https://example.test/api/health'), { DB: db });
+
+test('health answers 200 with the same body and a 60 second public cache on both sides', async () => {
+  const response = await health(d1());
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=60');
+  assert.deepEqual(await response.json(), { ok: true });
   assert.ok(has(vps.analytics, /app\.get\('\/api\/health', \(_req, res\) => res\.set\('Cache-Control', 'public, max-age=60'\)\.status\(200\)\.json\(\{ ok: true \}\)\);/), 'VPS health route is pinned');
 });
 
-test('the Worker health route reports failures as a named 503, which the VPS health route never does', async () => {
-  const failing = healthJson(false, ['beta.d1'], 5);
-  assert.equal(failing.status, 503);
-  assert.deepEqual(await failing.json(), { ok: false, failing: ['beta.d1'] });
+test('the Worker health route reports a D1 failure as a named 503, which the VPS health route never does', async () => {
+  const response = await health(d1({ fails: true }));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=5');
+  assert.deepEqual(await response.json(), { ok: false, failing: ['beta.d1'] });
 });
 
-test('the API is same-origin on both sides, so neither answers with CORS headers', () => {
-  assert.equal(healthJson(true, [], 60).headers.get('Access-Control-Allow-Origin'), null);
+// Auto-TSTM routes are excluded: tstm-worker.mjs answers allowed origins with CORS headers, and
+// production launches with Auto-TSTM off.
+test('outside Auto-TSTM the API is same-origin on both sides, so neither answers with CORS headers', async () => {
+  assert.equal((await health(d1())).headers.get('Access-Control-Allow-Origin'), null);
   assert.ok(!has(vps.analytics, /require\('cors'\)|app\.use\(cors/), 'VPS app mounts no CORS middleware');
-  assert.ok(!has(worker.api, /Access-Control-Allow-Origin/), 'Worker API sets no Access-Control-Allow-Origin');
-  assert.ok(!has(worker.api, /CORS_ALLOWED_ORIGINS/), 'Worker API does not read the CORS allowlist');
+  assert.ok(!has(worker.api, /Access-Control-Allow-Origin/), 'Worker entry sets no Access-Control-Allow-Origin');
+  assert.ok(!has(worker.api, /CORS_ALLOWED_ORIGINS/), 'Worker entry does not read the CORS allowlist');
 });
 
 test('the VPS rate limits that the Worker must match are pinned in source', () => {

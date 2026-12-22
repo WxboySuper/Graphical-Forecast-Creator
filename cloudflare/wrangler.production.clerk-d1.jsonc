@@ -46,7 +46,7 @@
   "r2_buckets": [
     {
       "binding": "FIRESTORE_SNAPSHOT",
-      "bucket_name": "gfc-production-firestore-migration-snapshot"
+      "bucket_name": "SET_PRODUCTION_SNAPSHOT_BUCKET"
     },
     {
       "binding": "TSTM_BUCKET",

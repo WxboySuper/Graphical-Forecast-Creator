@@ -8,8 +8,8 @@ import { parseJsonc } from './jsonc-test-helper.mjs';
 
 const readConfig = async (name) => readFile(new URL(name, import.meta.url), 'utf8');
 const beta = parseJsonc(await readConfig('./wrangler.beta.clerk-d1.jsonc'));
-const production = parseJsonc(await readConfig('./wrangler.production.clerk-d1.jsonc'));
 const productionSource = await readConfig('./wrangler.production.clerk-d1.jsonc');
+const production = parseJsonc(productionSource);
 
 const bindingNames = (list) => list.map((entry) => entry.binding).sort();
 
@@ -55,6 +55,7 @@ test('production Clerk+D1 config uses only the placeholders that cutover must re
   assert.deepEqual(placeholders, [
     'SET_AFTER_CREATING_PRODUCTION_D1',
     'SET_PRODUCTION_CLERK_D1_HOSTNAME',
+    'SET_PRODUCTION_SNAPSHOT_BUCKET',
     'SET_PRODUCTION_TSTM_BUCKET',
   ]);
   assert.equal(production.d1_databases[0].database_id, 'SET_AFTER_CREATING_PRODUCTION_D1');
