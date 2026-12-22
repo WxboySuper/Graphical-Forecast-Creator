@@ -1,0 +1,20 @@
+scripts/lib/ocr-review-workflow.test.mjs
+  s_bc8dda8929d8c9::t_28dc1b19e247ea 428
+  s_bc8dda8929d8c9::t_2113d39ea35d3e 8-9,60-69,162-177,188-427,429-436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4f6f1f15988aeb438a5acea94845f8027f01e72",
+  "prompts": {},
+  "sessions": {
+    "s_bc8dda8929d8c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8e9ceb7-376e-43fb-8b81-cfdf467b5ca1",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
