@@ -107,6 +107,28 @@ describe("CloudLibraryPage", () => {
     expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
   });
 
+  it("keeps Delete but hides Rename for a lapsed premium user", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "stripe" });
+    mockUseCloudCycles.mockReturnValue(
+      cloudCyclesResult({ cycles: [{ id: "severe-1", workspaceId: "severe", label: "Severe save" }] })
+    );
+    renderPage();
+    expect(screen.getByRole("button", { name: /^Delete$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Rename$/ })).toBeNull();
+  });
+
+  it("shows Rename and Delete to an active premium user", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: true, effectiveSource: "stripe" });
+    mockUseCloudCycles.mockReturnValue(
+      cloudCyclesResult({ cycles: [{ id: "severe-1", workspaceId: "severe", label: "Severe save" }] })
+    );
+    renderPage();
+    expect(screen.getByRole("button", { name: /^Rename$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Delete$/ })).toBeInTheDocument();
+  });
+
   it("shows a feedback card when an error is present", () => {
     mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
     mockUseCloudCycles.mockReturnValue(cloudCyclesResult({ error: "Failed to load cloud cycles" }));

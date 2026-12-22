@@ -832,15 +832,16 @@ function useCloudLoadCycle({
 /** Returns the delete callback for hosted cloud cycles. */
 function useCloudDeleteCycle({
   userId,
-  canWrite,
   localFixtureActive,
   currentCloudRef,
   setCurrentCloud,
   setError,
-}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & CloudAccessContext) {
+}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & Pick<CloudAccessContext, 'userId' | 'localFixtureActive'>) {
   return useCloudCycleMutation<[string]>({
     userId,
-    canWrite,
+    // Delete is not a premium write: lapsed accounts keep it, as the server and
+    // Firestore rules do. Save and rename still require premium.
+    canWrite: true,
     localFixtureActive,
     setError,
     fallbackError: 'Failed to delete cloud cycle',
