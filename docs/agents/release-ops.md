@@ -66,7 +66,7 @@ The `production-promote` environment currently has no environment secrets, while
 | `deploy-workers.yml` | Shared beta and selected production Worker deploy workflow | `target=beta|production`; manual redeploy supports a selected Worker |
 | `prepare-stable-promotion.yml` | Promotion PR into `main` | `source_ref=main`, `version=auto` |
 | `bootstrap-stable-release.yml` | Create `stable/X.x` at the approved main commit | |
-| `release-stable.yml` | Manually create a stable/hotfix release after a clean final audit; publishing triggers production deploy | `line=auto` or `N.x`, `dry_run`, optional `previous_tag`, `baseline_ref` |
+| `release-stable.yml` | Manually create a stable/hotfix release after a clean final audit; publishing triggers production deploy | `line=auto` or `N.x`, `dry_run`, optional `previous_tag`, `baseline_ref`, `auth_backend` (`firebase` default; `clerk-d1` fails the run until cutover, #1914) |
 | `deploy-main-to-vps.yml` | Preflight tests/builds, then gated production Worker frontend and VPS API deploy; optional VPS frontend for rollback | `ref=auto` selects the highest stable branch; approval remains before mutation |
 | `backport.yml` | `backport-2.x` label -> PR against `stable/2.x`; conflicts create a draft PR | PR number and optional line for manual runs |
 | `opencode-changelog-audit.yml` | Changelog vs code audit (weekly + release preflight; stateless, baseline = last release tag or `baseline_ref`) | `baseline_ref` bounds range |
@@ -94,6 +94,8 @@ lint+test -> resolve version, validate next-major lane has real content -> pre-b
 
 Production mutations wait for the single Stage B approval in `production-promote`. `deploy-main-to-vps.yml` consumes the approved plan for feedback/telemetry and app/marketing Workers, then performs its VPS work. `release-stable.yml` remains manually dispatched and does not require a separate approval to publish; stable-line resolution, the final changelog audit, and release checks must pass first. Beta stays ungated. The separate `production` environment (15-minute wait timer, no reviewer) is not used.
 
+The `auth_backend` input is the stable counterpart of the beta input. `firebase` is the default and the only value that can release. `scripts/resolve-production-auth-backend.mjs` runs in `resolve_line`, before any version, push or tag step. `clerk-d1` stops the run with an error until the production Clerk+D1 deploy path exists. Stable and production Firebase behavior is unchanged.
+
 Stable promotion: click Prepare Main Stable Promotion, review and merge its PR, then click Bootstrap Stable Release Line. Bootstrap creates `stable/N.x` at the approved commit and opens a reviewed PR that starts `main` at `(N+1).0.0-beta.1`. Then run Actions -> Release | Stable -> Run workflow with `auto` (or a line such as `2.x`); the final audit and release checks then run without an approval gate. The version is inferred: a beta package version becomes its stable version, an untagged stable version releases as is, and an already-tagged one advances to the next minor; the stable changelog lane moves into the new version section and resets. Use `dry_run` to see the decision first. Publication triggers Deploy | Production, where the stable source is pinned to a full commit SHA and tests/builds run before the remaining production approval gate. Hotfix: branch from stable -> PR into stable with a hotfix changelog entry -> merge -> Create Stable Release. Backports use the label-driven backport workflow. A production-only fix stays on stable and is not carried to `main`. For a fix that applies to both, merge to `main` first and use `backport-2.x` to open its stable PR. See [workflow rules](workflow.md#backports).
 
 GitHub Release notes: beta = native PR list + changelog link; stable = curated changelog + PR list; hotfix = curated hotfix entry + short PR list.
@@ -109,6 +111,12 @@ Publishing creates the immutable release `desktop-v<version>`, always marked as 
 Builds are unsigned. Windows shows a SmartScreen warning and updates still install. Signing is a separate funding decision.
 
 ## Production Worker and rollback
+
+### Production Clerk+D1 config (not deployed)
+
+`cloudflare/wrangler.production.clerk-d1.jsonc` is the production counterpart of the beta Clerk+D1 config. It names Worker `gfc-production-clerk-d1` and keeps the beta entry point, D1/R2/asset bindings, asset routing and observability. It commits no account id; `CLOUDFLARE_ACCOUNT_ID` supplies one at deploy time. Resource names and the hostname are `SET_*` placeholders, and Wrangler refuses to deploy while any remains. Cutover (#1914) replaces them and adds the deploy step. `gfc-production` still owns `app.gfcweather.com`, so the Clerk+D1 Worker needs its own hostname until traffic moves.
+
+Parity with the VPS API is pinned by `cloudflare/production-api-parity.test.mjs`. Health, the Sentry tunnel body cap and timeout, and the same-origin CORS stance are checked. The Worker lacks the VPS rate limits, and its Sentry DSN region rule is wider. Both are `todo` entries tracked in #1910.
 
 `release-stable.yml` publishes a stable release before `deploy-main-to-vps.yml` starts. The deploy workflow runs checks, builds artifacts, and publishes its plan before the approval gate. After approval it deploys the planned feedback/telemetry Workers, publishes Sentry maps, deploys the VPS API, deploys `gfc-production` to `app.gfcweather.com`, builds and deploys `gfc-marketing` to the apex and `www`, then smoke-tests both Workers. It skips marketing when the approved plan has no marketing artifact. `action=stage` prepares the VPS staging preview and timed VPS rollout. The VPS cron cannot activate a Worker, so Workers change only when the production workflow runs with `action=live`.
 
