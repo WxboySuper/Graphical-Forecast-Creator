@@ -98,6 +98,9 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
       const defaultProbability = DEFAULT_PROBABILITIES[nextType];
       if (defaultProbability) {
         state.drawingState.activeProbability = defaultProbability;
+        // Significance comes from the probability string, as in setActiveProbability.
+        // A carried-over '#' flag would otherwise mark the next polygon significant.
+        state.drawingState.isSignificant = typeof defaultProbability === 'string' && defaultProbability.includes('#');
       }
     }
     state.isSaved = false;
