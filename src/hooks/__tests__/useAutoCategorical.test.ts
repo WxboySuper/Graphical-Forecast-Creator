@@ -424,6 +424,56 @@ describe('processOutlooksToCategorical', () => {
     expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['copied-day3']);
   });
 
+  test('a Day 3 area copied onto Day 1 is ordinary content, not auto-generated output', () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('copied-editable'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+
+    // Auto-generated areas are read-only in the editor and skipped by trimming.
+    // Day 1 has no totalSevere to regenerate a copy, so it must not carry the marker.
+    const copied = store.getState().forecast.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+    expect(copied?.id).toBe('copied-editable');
+    expect(copied?.properties?.derivedFrom).not.toBe('auto-generated');
+  });
+
+  test('a generated area copied within the same day group is still removed when its source is gone', async () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(2));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('same-group'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 2,
+      targetDay: 1,
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+      expect(categorical?.get('MRGL')).toBeUndefined();
+    });
+  });
+
   test('clears stale generated categorical areas on a fresh Day 3 mount with no total severe polygons', async () => {
     const store = createStore();
     store.dispatch(setForecastDay(3));
