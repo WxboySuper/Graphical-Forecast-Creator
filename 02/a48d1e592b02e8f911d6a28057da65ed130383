@@ -1,0 +1,63 @@
+.github/workflows/ocr-review.yml
+  s_f3f5710dadde57::t_c24f89c7402ded 11-27,356,392,399-402,430-566,569-571
+CHANGELOG.md
+  s_f3f5710dadde57::t_9632253d3ebae6 19-23
+docs/agents/ci-and-gotchas.md
+  s_f3f5710dadde57::t_c22b32363a9074 30-35
+docs/agents/workflow.md
+  s_f3f5710dadde57::t_a26728205cf13d 70-82
+docs/data/noaa-dat.md
+  s_f3f5710dadde57::t_6c71e1474be9c2 30-32
+e2e/fixtures/forecast-grade-minimal-package.json
+  s_df1fc77acdf9da::t_93b8687f64f43d 1-22
+e2e/forecast-grade-phone-map.spec.ts
+  s_df1fc77acdf9da::t_4a4477158e7949 1-27
+scripts/lib/ocr-review-workflow.test.mjs
+  s_f3f5710dadde57::t_b7f1660cd390ce 8-9,60-69,162-177,188-485
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_f3f5710dadde57::t_9ec83b1d887e53 110-118
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_f3f5710dadde57::t_6d33c898f4d58a 583-752,781-806
+src/components/ForecastGrade/useForecastGrade.ts
+  s_f3f5710dadde57::t_605cdb63b08041 158-159,227-239,242,244,247,249,251-253,265,313-317,355-359,483,486,492
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_f3f5710dadde57::t_a3272724248da0 732
+src/monitor/components/monitorMapFeatureSync.test.ts
+  s_f3f5710dadde57::t_2c76c886678caa 54-67
+src/monitor/components/monitorMapFeatureSync.ts
+  s_f3f5710dadde57::t_f7528758fef82a 101-110
+src/monitor/nwsAlertFeatureGuard.ts
+  s_df1fc77acdf9da::t_86ef51746dc073 1-22
+src/monitor/nwsAlerts.test.ts
+  s_f3f5710dadde57::t_59c31c175499b8 153-216
+src/monitor/nwsAlerts.ts
+  s_f3f5710dadde57::t_2b5af3f2240463 7,49,114-116
+src/utils/verificationV2/sources.test.ts
+  s_df1fc77acdf9da::t_77efce3e637d44 10,19,27-31,33,292-325
+src/utils/verificationV2/sources.ts
+  s_df1fc77acdf9da::t_0a77b4a1b20aa8 21-26,190-195,201-202,209-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02a48d1e592b02e8f911d6a28057da65ed130383",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_f3f5710dadde57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a878e2bb-ae82-401c-b557-c42aeb8889c8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
