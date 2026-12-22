@@ -1,0 +1,21 @@
+src/store/forecastOutlookReducers.ts
+  s_789d55b3ee325c::t_d7acdf182c2bcf 141-147,167-172
+src/components/Map/openLayersForecastDrawHandlers.ts
+  s_789d55b3ee325c::t_d7acdf182c2bcf 83-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d183ee27a3d76729fb958f5e45ca88dd035ccb33",
+  "prompts": {},
+  "sessions": {
+    "s_789d55b3ee325c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc80fb19-cc23-49b9-9861-7257059bbf36",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
