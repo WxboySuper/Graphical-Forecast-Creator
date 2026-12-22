@@ -2726,3 +2726,41 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
   } finally { recorder.restore(); }
   assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });
+
+test('cloud cycle writes accept a Winter envelope only when metadata names the same workspace', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'inches', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  const cycle = { id: 'winter-1', label: 'Winter', cycleDate: '2026-12-21', payloadJson };
+  await withClerkFetch(async () => {
+    const untagged = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: {} } });
+    assert.equal(untagged.status, 400);
+    const mismatched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'severe' } } });
+    assert.equal(mismatched.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-1'), false);
+    const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'winter' } } });
+    assert.equal(matched.status, 200, await matched.clone().text());
+    assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:winter-1').metadata_json).workspaceId, 'winter');
+  });
+});
+
+test('cloud cycle writes reject a Winter envelope that breaks the Winter schema', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'miles', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: { id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', payloadJson, metadata: { workspaceId: 'winter' } } });
+    assert.equal(response.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-bad'), false);
+  });
+});

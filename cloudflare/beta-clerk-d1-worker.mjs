@@ -1,5 +1,7 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
+import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
+import { resolveFlag } from '../server/lib/flags.js';
 import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
@@ -364,9 +366,13 @@ function normalizeCloudCycleInput(body) {
 
 function normalizedString(value) { return typeof value === 'string' ? value.trim() : ''; }
 
+// This Worker is the beta deployment, so the Winter payload follows the beta flag value.
+const WINTER_WORKSPACE_ENABLED = resolveFlag('winterWorkspace', 'beta') === true;
+
 function hasValidCloudCycleFields(data) {
   return hasValidCloudCycleId(data.id) && hasValidCloudCycleLabel(data.label)
-    && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata);
+    && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata)
+    && isValidCloudCyclePayload({ payloadJson: data.payloadJson, metadata: data.metadata, winterEnabled: WINTER_WORKSPACE_ENABLED });
 }
 
 function hasValidCloudCycleId(id) { return Boolean(id && id.length <= 128 && !id.includes('/')); }
