@@ -1,0 +1,19 @@
+src/components/ui/toggle-button.tsx
+  s_ae5770e0e4e185::t_e7ffd052f51460 63,70-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9769245d480f1c400a287ec6ea6958a757d894dc",
+  "prompts": {},
+  "sessions": {
+    "s_ae5770e0e4e185": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d64f347a7ffeCPiiAikZrfzMrw",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
