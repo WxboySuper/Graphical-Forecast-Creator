@@ -1,0 +1,23 @@
+src/monitor/outlookSources.ts
+  s_090e8574f39efd::t_5d2d908c0d164c 7,99
+src/components/ForecastGrade/CloudSourcePicker.tsx
+  s_090e8574f39efd::t_5d2d908c0d164c 8,12-13
+src/utils/severeCloudCycles.ts
+  s_090e8574f39efd::t_5d2d908c0d164c 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d632e4217ad81f49f39d90419e8e7d1527feda3",
+  "prompts": {},
+  "sessions": {
+    "s_090e8574f39efd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "980d9990-fda4-4485-a541-5b45969fcbec",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
