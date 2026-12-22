@@ -1,0 +1,21 @@
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_bc8dda8929d8c9::t_554c12b07b5a80 114
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_bc8dda8929d8c9::t_ce4907d5de4254 732
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e2b3eabe24ea5aa5c17863f4fb2841bbf890aae0",
+  "prompts": {},
+  "sessions": {
+    "s_bc8dda8929d8c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e8e9ceb7-376e-43fb-8b81-cfdf467b5ca1",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
