@@ -349,7 +349,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'userId', 'label', 'cycleDate', 'createdAt', 'updatedAt',
           'forecastDays', 'totalOutlooks', 'totalFeatures', 'isReadOnly',
-          'payloadHash', 'payloadBytes', 'workflowMetadata'
+          'payloadHash', 'payloadBytes', 'workflowMetadata', 'workspaceId'
         ]) &&
         data.keys().hasAll([
           'id', 'userId', 'label', 'cycleDate', 'createdAt', 'updatedAt',
@@ -367,6 +367,8 @@ service cloud.firestore {
         data.totalOutlooks is int && data.totalOutlooks >= 0 && data.totalOutlooks <= 100000 &&
         data.totalFeatures is int && data.totalFeatures >= 0 && data.totalFeatures <= 100000 &&
         data.isReadOnly is bool &&
+        (!('workspaceId' in data) ||
+          data.workspaceId in ['severe', 'mesoscale', 'custom', 'tropical', 'winter']) &&
         data.payloadBytes is int && data.payloadBytes >= 0 &&
         (!('payloadHash' in data) ||
           (data.payloadHash is string && data.payloadHash.size() <= 128)) &&
