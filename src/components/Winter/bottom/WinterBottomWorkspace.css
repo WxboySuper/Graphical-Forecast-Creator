@@ -120,10 +120,28 @@
   background: #132033;
 }
 
-/* The dock fills the lower screen in this layout, so toasts drop below the Winter header instead of covering dock controls. */
+/*
+ * The dock fills the lower screen in this layout. Toasts sit in the map area between the
+ * header and the dock, so a stack can grow down to the dock but never into it. The bottom
+ * offsets mirror the dock's max-height rules further down this file.
+ */
 body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
   top: calc(var(--app-header-height, 64px) + 70px);
-  bottom: auto;
+  bottom: calc(min(34vh, 300px) + 20px);
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+    bottom: calc(38vh + 20px);
+  }
+}
+
+@media (max-height: 480px) {
+  body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+    top: calc(var(--app-header-height, 64px) + 8px);
+    bottom: calc(50vh + 20px);
+  }
 }
 
 .winter-bottom__dock {
