@@ -60,24 +60,30 @@ const toggleButtonVariants = ({
 };
 
 export interface ToggleButtonProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-pressed'> {
+  extends Omit<React.ComponentProps<'button'>, 'aria-pressed'> {
   variant?: ToggleButtonVariant | null;
   size?: ToggleButtonSize | null;
   /** Whether the toggle control is currently active/pressed. */
   pressed: boolean;
 }
 
-const ToggleButton = React.forwardRef<HTMLButtonElement, ToggleButtonProps>(
-  ({ className, variant, size, pressed, type = 'button', ...props }, ref) => (
-    <button
-      ref={ref}
-      type={type}
-      className={toggleButtonVariants({ variant, size, className })}
-      {...props}
-      aria-pressed={pressed}
-      data-state={pressed ? 'on' : 'off'}
-    />
-  )
+const ToggleButton = ({
+  className,
+  variant,
+  size,
+  pressed,
+  type = 'button',
+  ref,
+  ...props
+}: ToggleButtonProps) => (
+  <button
+    ref={ref}
+    type={type}
+    className={toggleButtonVariants({ variant, size, className })}
+    {...props}
+    aria-pressed={pressed}
+    data-state={pressed ? 'on' : 'off'}
+  />
 );
 ToggleButton.displayName = 'ToggleButton';
 
