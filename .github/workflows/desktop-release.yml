@@ -19,8 +19,9 @@ on:
         type: string
         required: true
       web_ref:
-        description: Web app ref to package. Use a stable line for the stable channel.
-        type: string
+        description: Web app ref to package. The stable channel only accepts a stable line.
+        type: choice
+        options: [stable/2.x, main]
         default: stable/2.x
       publish:
         description: Publish the release and update the channel feed. Off builds artifacts only.
@@ -38,8 +39,11 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      web_ref: ${{ steps.check.outputs.web_ref }}
     steps:
       - name: Check inputs
+        id: check
         env:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
@@ -49,12 +53,15 @@ jobs:
             printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$' || { echo "A beta version looks like 0.2.0-beta.1"; exit 1; }
           else
             printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "A stable version looks like 0.1.0"; exit 1; }
-            case "$WEB_REF" in
-              stable/*|v[0-9]*) ;;
-              *) echo "The stable channel packages a stable ref (stable/2.x or a v tag), not $WEB_REF"; exit 1 ;;
-            esac
           fi
-          printf '%s' "$WEB_REF" | grep -Eq '^[A-Za-z0-9._/-]+$' || { echo "Unexpected characters in web_ref"; exit 1; }
+          # Map the choice to a literal so no caller-controlled text reaches a checkout.
+          case "$WEB_REF" in
+            stable/2.x) echo "web_ref=stable/2.x" >> "$GITHUB_OUTPUT" ;;
+            main)
+              [ "$CHANNEL" = "beta" ] || { echo "The stable channel packages a stable line, not main"; exit 1; }
+              echo "web_ref=main" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported web_ref $WEB_REF"; exit 1 ;;
+          esac
 
   build:
     needs: validate
@@ -80,7 +87,7 @@ jobs:
       - name: Checkout web app
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: ${{ inputs.web_ref }}
+          ref: ${{ needs.validate.outputs.web_ref }}
           path: web
           persist-credentials: false
 
@@ -113,7 +120,7 @@ jobs:
         shell: bash
         env:
           CHANNEL: ${{ inputs.channel }}
-          WEB_REF: ${{ inputs.web_ref }}
+          WEB_REF: ${{ needs.validate.outputs.web_ref }}
         run: |
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
           node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION"
