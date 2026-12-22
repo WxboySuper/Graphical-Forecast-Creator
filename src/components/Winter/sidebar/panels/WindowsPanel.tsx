@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Columns2, Plus } from 'lucide-react';
 import { formatWindowTime } from '../../core/winterModel';
+import { isReversedWinterRange } from '../../core/winterFreeTextTime';
 import type { WinterForecastDoc, WinterWindowType } from '../../core/winterTypes';
 
 export interface NewWindowInput {
@@ -34,6 +35,7 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   const [type, setType] = useState<WinterWindowType>('period');
   const [starts, setStarts] = useState('');
   const [ends, setEnds] = useState('');
+  const [formError, setFormError] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -47,6 +49,11 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
 
   const submitWindow = (event: React.FormEvent): void => {
     event.preventDefault();
+    if (type === 'period' && isReversedWinterRange({ starts, ends })) {
+      setFormError('This window ends before it starts. Check the Starts and Ends times.');
+      return;
+    }
+    setFormError('');
     onAddWindow({
       name: name.trim() || `Window ${doc.windows.length + 1}`,
       type,
@@ -144,9 +151,10 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
               </label>
             </div>
           )}
+          {formError && type === 'period' && isReversedWinterRange({ starts, ends }) ? <p className="winter-form__error" role="alert">{formError}</p> : null}
           <div className="winter-form__actions">
             <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">Create window</button>
-            <button type="button" className="winter-btn winter-btn--small" onClick={() => setWindowFormOpen(false)}>Cancel</button>
+            <button type="button" className="winter-btn winter-btn--small" onClick={() => { setWindowFormOpen(false); setFormError(''); }}>Cancel</button>
           </div>
         </form>
       ) : null}
