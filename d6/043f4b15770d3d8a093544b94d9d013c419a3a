@@ -1,0 +1,23 @@
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_78981b5997076c 133-140,144
+desktop/src/window-state.cjs
+  s_2af8aa71418ec8::t_6a05a181c68421 26-32
+desktop/test/window-state.test.cjs
+  s_2af8aa71418ec8::t_98d2b11e57e247 74-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6043f4b15770d3d8a093544b94d9d013c419a3a",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
