@@ -5,9 +5,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '../store';
 import { applyAutoCategoricalSync, selectCurrentOutlooks, selectCurrentDay, setAutoCategoricalError } from '../store/forecastSlice';
 import { OutlookData } from '../types/outlooks';
 import { createDerivationController } from './categoricalWorker';
+import { clearStaleGeneratedCategorical, hasProbabilisticSource } from './autoCategoricalCleanup';
 import { toDerivationErrorMessage } from './categoricalErrors';
 
 const geometryIds = new WeakMap<object, number>();
@@ -110,61 +112,6 @@ const buildCategoricalMap = (
   return categoricalMap;
 };
 
-/** Returns whether the day has probabilistic polygons that automatic categorical generation reads. */
-const hasProbabilisticSource = (outlooks: OutlookData, currentDay: number): boolean => {
-  if (currentDay === 1 || currentDay === 2) {
-    return ['tornado', 'wind', 'hail'].some((type) => {
-      const map = outlooks[type as keyof typeof outlooks];
-      return map instanceof Map && map.size > 0;
-    });
-  }
-  if (currentDay === 3) {
-    return outlooks.totalSevere instanceof Map ? outlooks.totalSevere.size > 0 : false;
-  }
-  return false;
-};
-
-/**
- * Removes only generated categorical features (derivedFrom 'auto-generated').
- * Manual TSTM and imported categorical areas stay. Returns null when nothing
- * generated is present, so callers can skip a no-op dispatch.
- */
-export const removeGeneratedCategorical = (
-  categorical: Map<string, GeoJSON.Feature[]>
-): Map<string, GeoJSON.Feature[]> | null => {
-  let removed = false;
-  const kept = new Map<string, GeoJSON.Feature[]>();
-  categorical.forEach((features, probability) => {
-    const manual = features.filter((feature) => {
-      if (feature.properties?.derivedFrom === 'auto-generated') {
-        removed = true;
-        return false;
-      }
-      return true;
-    });
-    if (manual.length > 0) {
-      kept.set(probability, manual);
-    }
-  });
-  return removed ? kept : null;
-};
-
-/**
- * Clears generated categorical areas whose probabilistic source is gone. The
- * recovery error is cleared with them, since it describes geometry that no
- * longer exists.
- */
-const clearStaleGeneratedCategorical = (
-  dispatch: ReturnType<typeof useDispatch>,
-  categorical: OutlookData['categorical']
-): void => {
-  if (!(categorical instanceof Map)) return;
-  const kept = removeGeneratedCategorical(categorical);
-  if (!kept) return;
-  dispatch(applyAutoCategoricalSync({ map: kept }));
-  dispatch(setAutoCategoricalError(null));
-};
-
 /**
  * Hook that automatically generates categorical outlooks based on probabilistic outlooks.
  * Note: General Thunderstorm (TSTM) areas must be drawn manually in categorical mode.
@@ -178,6 +125,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
   const dispatch = useDispatch();
   const outlooks = useSelector(selectCurrentOutlooks);
   const currentDay = useSelector(selectCurrentDay);
+  const autoCategoricalError = useSelector((state: RootState) => state.forecast.autoCategoricalError);
   const processingRef = useRef(false);
   const lastProcessedRef = useRef<string>('');
   const latestHashRef = useRef<string>('');
@@ -206,7 +154,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
     // so a fresh mount would otherwise skip the cleanup.
     if (!hasProbabilisticSource(outlooks, currentDay)) {
       lastProcessedRef.current = currentHash;
-      clearStaleGeneratedCategorical(dispatch, outlooks.categorical);
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError);
       return;
     }
 
@@ -258,7 +206,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
           }
         }
       });
-  }, [controller, dispatch, outlooks, currentDay, processingRevision]);
+  }, [controller, dispatch, outlooks, currentDay, processingRevision, autoCategoricalError]);
 
   useEffect(() => () => controller.dispose(), [controller]);
 
