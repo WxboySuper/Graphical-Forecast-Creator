@@ -1,4 +1,4 @@
-import { formatTimeInstant, parseWinterFreeTextTime } from './winterFreeTextTime';
+import { formatTimeInstant, isReversedWinterRange, parseWinterFreeTextTime } from './winterFreeTextTime';
 import { legacyTimelineToStored } from './winterTimelineMapping';
 import { legacyWindowsToStored } from './winterWindowMapping';
 
@@ -67,5 +67,19 @@ describe('Winter free-text schedule mapping', () => {
       startsAt: '2026-12-17T16:00:00.000Z',
       endsAt: '2026-12-17T16:00:00.000Z',
     });
+  });
+});
+
+describe('isReversedWinterRange', () => {
+  it('flags an end before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'Fri 7:00 AM' })).toBe(true);
+  });
+
+  it('keeps a forward range that ends at noon', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri noon' })).toBe(false);
+  });
+
+  it('does not judge text that has no usable time', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'End TBD' })).toBe(false);
   });
 });
