@@ -2,6 +2,7 @@ import { test, expect, type Locator } from '@playwright/test';
 import { prepareAppState } from './testSetup';
 
 const WINTER_SIDEBAR_URL = '/forecast/winter?localBetaBypass=true&winterLayout=sidebar';
+const WINTER_BOTTOM_URL = '/forecast/winter?localBetaBypass=true&winterLayout=bottom';
 const PHONE_VIEWPORT = { width: 390, height: 844 } as const;
 
 const boxesOverlap = (
@@ -42,6 +43,21 @@ test.describe('Winter phone layout', () => {
     await page.setViewportSize(PHONE_VIEWPORT);
     await prepareAppState(page);
     await page.goto(WINTER_SIDEBAR_URL);
+
+    const heading = page.getByRole('heading', { name: 'Forecast snow and ice your way' });
+    await expect(heading).toBeVisible({ timeout: 15_000 });
+
+    const card = page.locator('.winter-empty-card');
+    const toolbar = page.locator('.winter-toolbar');
+    await expect(toolbar).toBeVisible();
+
+    expect(boxesOverlap(await requireBox(card), await requireBox(toolbar)), 'intro card is covered by the map toolbar').toBe(false);
+  });
+
+  test('the intro card does not cover the phone map toolbar in the bottom layout at 390px', async ({ page }) => {
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await prepareAppState(page);
+    await page.goto(WINTER_BOTTOM_URL);
 
     const heading = page.getByRole('heading', { name: 'Forecast snow and ice your way' });
     await expect(heading).toBeVisible({ timeout: 15_000 });
