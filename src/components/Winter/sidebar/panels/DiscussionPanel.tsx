@@ -22,6 +22,17 @@ export interface DiscussionPanelProps {
  * A refused change is rolled back to the last accepted text, so the editor never shows text autosave would
  * reject. Returns false when the change was refused.
  */
+/** Moves the caret to the end of the editor's text, where a forecaster who hit the limit is typing. */
+const placeCaretAtEnd = (editor: HTMLDivElement): void => {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+};
+
 const syncEditor = (editor: HTMLDivElement, onChange: (html: string) => void, lastAccepted: string): boolean => {
   if ((editor.textContent ?? '').trim() === '' && editor.innerHTML !== '') {
     editor.innerHTML = '';
@@ -30,6 +41,7 @@ const syncEditor = (editor: HTMLDivElement, onChange: (html: string) => void, la
   const growsPastLimit = sanitized.length > MAX_WINTER_DISCUSSION_LENGTH && sanitized.length > lastAccepted.length;
   if (growsPastLimit) {
     editor.innerHTML = lastAccepted;
+    placeCaretAtEnd(editor);
     return false;
   }
   if (sanitized !== editor.innerHTML) editor.innerHTML = sanitized;
