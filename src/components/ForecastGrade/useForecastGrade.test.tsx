@@ -580,6 +580,176 @@ describe('useForecastGrade', () => {
       expect(result.current.forecast).toEqual(secondCycle);
     });
 
+    test('a discarded run does not start DAT work when its SPC load resolves late', async () => {
+      const resolveStaleReports = beginInFlightReportLoad();
+      const { result } = renderWithPackage();
+
+      let staleRun: Promise<void> | undefined;
+      act(() => {
+        staleRun = result.current.run();
+      });
+
+      // Changing the report date discards the stale run while its SPC load is pending.
+      act(() => {
+        result.current.setReportDate('2026-07-28');
+      });
+
+      // The newer run's DAT request stays pending so its abort signal can be checked.
+      let freshDatSignal: AbortSignal | undefined;
+      let resolveFreshDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        (_date, signal) =>
+          new Promise((resolve) => {
+            freshDatSignal = signal;
+            resolveFreshDat = resolve;
+          }) as never
+      );
+
+      let freshRun: Promise<void> | undefined;
+      await act(async () => {
+        freshRun = result.current.run();
+      });
+      expect(mockLoadDatEvidenceForDate).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolveStaleReports();
+        await staleRun;
+      });
+
+      expect(mockLoadDatEvidenceForDate).toHaveBeenCalledTimes(1);
+      expect(freshDatSignal?.aborted).toBe(false);
+
+      await act(async () => {
+        resolveFreshDat?.({ tracks: [], damagePoints: [], damagePolygons: [], loadedAt: '2026-07-28T00:00:00.000Z' });
+        await freshRun;
+      });
+    });
+
+    test('changing the report date while a restored snapshot loads keeps its DAT evidence', async () => {
+      mockResolveNativeFileContent.mockReturnValueOnce({
+        forecastCycle: sampleCycle,
+        workspaceId: 'severe',
+        mapView: undefined,
+        cycleMetadata: undefined,
+      } as never);
+      let restoreDatSignal: AbortSignal | undefined;
+      let resolveRestoreDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        (_date, signal) =>
+          new Promise((resolve) => {
+            restoreDatSignal = signal;
+            resolveRestoreDat = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      const snapshot = {
+        card: { id: 'card-snap', sourceLabel: 'Cloud snapshot' },
+        package: samplePackage,
+        forecast: { kind: 'serialized-snap' },
+        reportDate: '2026-07-28',
+      } as never;
+      act(() => {
+        result.current.applyGradeSnapshot(snapshot);
+      });
+
+      // Editing the date discards any grade run; it must not cancel the restore's DAT request.
+      act(() => {
+        result.current.setReportDate('2026-07-27');
+      });
+      expect(restoreDatSignal?.aborted).toBe(false);
+
+      const restoredDat = {
+        tracks: [],
+        damagePoints: [],
+        damagePolygons: [],
+        loadedAt: '2026-07-28T00:00:00.000Z',
+      };
+      await act(async () => {
+        resolveRestoreDat?.(restoredDat);
+      });
+
+      expect(result.current.datError).toBeNull();
+      expect(result.current.datEvidence).toEqual(restoredDat);
+    });
+
+    test('changing the day while a restored snapshot loads drops its late DAT evidence', async () => {
+      mockResolveNativeFileContent.mockReturnValueOnce({
+        forecastCycle: sampleCycle,
+        workspaceId: 'severe',
+        mapView: undefined,
+        cycleMetadata: undefined,
+      } as never);
+      let resolveRestoreDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRestoreDat = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      act(() => {
+        result.current.applyGradeSnapshot({
+          card: { id: 'card-snap', sourceLabel: 'Cloud snapshot' },
+          package: samplePackage,
+          forecast: { kind: 'serialized-snap' },
+          reportDate: '2026-07-28',
+        } as never);
+      });
+      act(() => {
+        result.current.setSelectedDay(2);
+      });
+      await act(async () => {
+        resolveRestoreDat?.({
+          tracks: [],
+          damagePoints: [],
+          damagePolygons: [],
+          loadedAt: '2026-07-28T00:00:00.000Z',
+        });
+      });
+
+      expect(result.current.datEvidence).toBeNull();
+    });
+
+    test('a discarded run cannot replace the progress of a newer run', async () => {
+      let staleProgress: ((value: { fraction: number; label: string }) => void) | undefined;
+      let resolveStaleGrade: ((value: unknown) => void) | undefined;
+      mockRunForecastGrade.mockImplementationOnce(
+        (_input, onProgress) =>
+          new Promise((resolve) => {
+            staleProgress = onProgress as typeof staleProgress;
+            resolveStaleGrade = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      let staleRun: Promise<void> | undefined;
+      await act(async () => {
+        staleRun = result.current.run();
+      });
+      expect(mockRunForecastGrade).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        result.current.setReportDate('2026-07-28');
+      });
+      expect(result.current.progress).toBeNull();
+
+      // The paused calculation reports a stage after it was discarded.
+      act(() => {
+        staleProgress?.({ fraction: 0.5, label: 'Old product stage' });
+      });
+
+      expect(result.current.progress).toBeNull();
+
+      await act(async () => {
+        resolveStaleGrade?.(samplePackage);
+        await staleRun;
+      });
+      expect(result.current.phase).toBe('idle');
+      expect(result.current.result).toBeNull();
+    });
+
     test('applyGradeSnapshot during an in-flight run ignores the late completion', async () => {
       const resolveLoad = beginInFlightReportLoad();
       const { result } = renderWithPackage();
@@ -606,6 +776,32 @@ describe('useForecastGrade', () => {
 
       expect(result.current.phase).toBe('complete');
       expect(result.current.result).not.toBeNull();
+    });
+
+    test.each([
+      ['the selected day', (grade: ReturnType<typeof useForecastGrade>) => grade.setSelectedDay(2)],
+      ['the report date', (grade: ReturnType<typeof useForecastGrade>) => grade.setReportDate('2026-07-28')],
+      ['use today', (grade: ReturnType<typeof useForecastGrade>) => grade.setUseToday(false)],
+    ])('changing %s during an in-flight run discards the late completion', async (_label, change) => {
+      const resolveLoad = beginInFlightReportLoad();
+      const { result } = renderWithPackage();
+
+      let runPromise: Promise<void> | undefined;
+      act(() => {
+        runPromise = result.current.run();
+      });
+
+      act(() => {
+        change(result.current);
+      });
+
+      await act(async () => {
+        resolveLoad();
+        await runPromise;
+      });
+
+      expect(result.current.phase).toBe('idle');
+      expect(result.current.result).toBeNull();
     });
 
     test('applyGradeSnapshot shows the restored evidence even when visibility was toggled off', async () => {
