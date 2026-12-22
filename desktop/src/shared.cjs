@@ -6,7 +6,12 @@ const path = require('node:path');
 const CHANNELS = Object.freeze(['stable', 'beta']);
 const DEFAULT_CHANNEL = 'stable';
 const RELEASES_BASE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download';
-const DEFAULT_API_ORIGIN = 'https://app.gfcweather.com';
+const DEFAULT_APP_ORIGIN = 'https://app.gfcweather.com';
+
+/** Sign-in hosts that are always allowed. Build info adds the Firebase auth domain and the Clerk frontend host. */
+const POPUP_EXACT_HOSTS = Object.freeze(['accounts.google.com', 'appleid.apple.com']);
+/** Our own domains, including subdomains. */
+const POPUP_HOST_SUFFIXES = Object.freeze(['gfcweather.com']);
 
 /** Returns a known channel name, falling back to stable. */
 const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_CHANNEL);
@@ -50,9 +55,41 @@ const writeChannel = (settingsFile, channel) => {
   fs.writeFileSync(settingsFile, JSON.stringify({ channel: normalizeChannel(channel) }));
 };
 
+/** Chromium's user agent without the Electron and app tokens. Google refuses sign-in from embedded apps that show them. */
+const cleanUserAgent = (userAgent) => userAgent.replace(/\s(?:Electron|gfc-desktop|graphical-forecast-creator|GraphicalForecastCreator)\/\S+/gi, '');
+
+/** True for sign-in pages the app may open or navigate to. `extraHosts` are exact hosts recorded at build time. */
+const isPopupAllowed = (value, extraHosts = []) => {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (POPUP_EXACT_HOSTS.includes(url.hostname) || extraHosts.some((host) => host.toLowerCase() === url.hostname)) return true;
+  return POPUP_HOST_SUFFIXES.some((suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`));
+};
+
+/** The app is served from disk under its real origin. API, auth handler and other server paths stay on the network. */
+const shouldServeLocally = (pathname) => !pathname.startsWith('/api/') && !pathname.startsWith('/__/');
+
+/** Reads the app origin recorded at build time, falling back to production. */
+const normalizeAppOrigin = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.origin : DEFAULT_APP_ORIGIN;
+  } catch {
+    return DEFAULT_APP_ORIGIN;
+  }
+};
+
 module.exports = {
   CHANNELS,
-  DEFAULT_API_ORIGIN,
+  cleanUserAgent,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  shouldServeLocally,
   feedUrlForChannel,
   normalizeChannel,
   readChannel,

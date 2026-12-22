@@ -13,6 +13,7 @@ import type {
 } from '../../core/winterTypes';
 import type { WinterAmountUnit } from '../../../../types/winter';
 import { CategoriesSection } from './CategoriesSection';
+import { toastName } from '../../core/winterToastText';
 
 export type { WinterNotify };
 
@@ -434,7 +435,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
   const removeLayer = (layer: WinterLayer): void => {
     updateDoc((previous) => removeLayerFromDoc(previous, layer.id));
     if (layerForm.editId === layer.id) closeLayerForm();
-    notify(`Removed layer "${layer.name}". Undo is available.`, 'info');
+    notify(`Removed layer "${toastName(layer.name)}". Undo is available.`, 'info');
   };
 
   // skipcq: JS-D1001
