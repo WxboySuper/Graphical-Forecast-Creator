@@ -177,15 +177,23 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
   return Number.isFinite(ms) ? { ms } : null;
 };
 
-const UNJUDGED_CLOCK_WORDS = /\b(noon|midnight)\b/i;
+/** Weekday names, month names, and numeric dates: text that anchors a time to a day. */
+const HAS_DAY = /\b(sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+\/\d+/i;
 
-/** True only when both typed times parse and the end falls before the start. Unparseable text is not judged here. */
+/**
+ * True when the typed end falls before the typed start by less than six days. Only times that carry
+ * a clock and a day are judged: word times ("noon", "evening") and clock-only times are not. A gap of
+ * six days or more is a wrap across the reference week or year, such as Sat 7 PM to Sun 1 AM or
+ * 12/30 to 1/2, so it is not reversed.
+ */
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
-  // The clock parser reads "noon" and "midnight" as 0:00, so those words are not judged here.
-  if (UNJUDGED_CLOCK_WORDS.test(starts) || UNJUDGED_CLOCK_WORDS.test(ends)) return false;
+  const judged = [starts, ends].every((text) => HAS_DIGIT.test(text) && HAS_DAY.test(text));
+  if (!judged) return false;
   const start = parseWinterFreeTextTime({ value: starts });
   const end = parseWinterFreeTextTime({ value: ends });
-  return start !== null && end !== null && end.ms < start.ms;
+  if (start === null || end === null) return false;
+  const backwards = start.ms - end.ms;
+  return backwards > 0 && backwards < 6 * DAY_MS;
 };
 
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
