@@ -1,0 +1,23 @@
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_ae5770e0e4e185::t_cead37f13cc9ff 122-123
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_ae5770e0e4e185::t_4b0485d2f45da4 9,225-230
+src/tailwind.generated.css
+  s_ae5770e0e4e185::t_82e4a8f0a3d4ef 1266-1267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "75c7d174c138f1e0bfbb870943382d3ea4205c08",
+  "prompts": {},
+  "sessions": {
+    "s_ae5770e0e4e185": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d64f347a7ffeCPiiAikZrfzMrw",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
