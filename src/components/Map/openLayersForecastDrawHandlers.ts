@@ -80,7 +80,11 @@ export const handleForecastDrawEnd = (
           isSignificant: options.isSignificant,
         },
       };
-      options.dispatch(addFeature({ feature, day: options.currentDay }));
+      options.dispatch(addFeature({
+        feature,
+        day: options.currentDay,
+        isSignificant: options.isSignificant,
+      }));
     } catch (error) {
       captureException(error, { tags: { featureOperation: "draw-outlook" } });
     }
