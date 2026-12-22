@@ -55,7 +55,7 @@ export const legacyDocToStoredForecast = (
     entries: doc.timeline,
     previous: preservePrevious ? previous.timeline : [],
   }),
-  discussion: doc.discussion.slice(0, 50000),
+  discussion: doc.discussion,
   amountUnit: doc.amountUnit ?? previous.amountUnit,
 });
 
