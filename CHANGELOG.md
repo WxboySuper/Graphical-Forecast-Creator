@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Severe tabs no longer overwrite each other's autosave:** When another tab changes the saved Severe forecast, this tab pauses autosave and asks you to choose: load the other tab's version, or keep this tab's version.
 - **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
 - **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
 - **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
