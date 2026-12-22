@@ -4,7 +4,7 @@
  * of being dropped without feedback.
  */
 import type { Feature, Polygon } from 'geojson';
-import reducer, { addFeature, setActiveOutlookType, setForecastDay } from './forecastSlice';
+import reducer, { addFeature, setActiveOutlookType, setActiveProbability, setForecastDay, toggleSignificant } from './forecastSlice';
 import { getOutlookConstraints } from '../utils/outlookConstraints';
 import type { DayType } from '../types/outlooks';
 
@@ -52,6 +52,18 @@ describe('day switch keeps the active outlook type valid', () => {
     const day3 = state.forecastCycle.days[3]?.data;
 
     expect(day3?.totalSevere?.get('5%')?.length).toBe(1);
+  });
+
+  test('a significant flag from the previous day does not carry into the fallback type', () => {
+    let state = reducer(undefined, setForecastDay(1));
+    state = reducer(state, setActiveOutlookType('tornado'));
+    state = reducer(state, setActiveProbability('10%'));
+    state = reducer(state, toggleSignificant());
+    expect(state.drawingState.isSignificant).toBe(true);
+
+    state = reducer(state, setForecastDay(3));
+    expect(state.drawingState.activeOutlookType).toBe('totalSevere');
+    expect(state.drawingState.isSignificant).toBe(false);
   });
 
   test('a valid type is kept when switching between day 1 and day 2', () => {
