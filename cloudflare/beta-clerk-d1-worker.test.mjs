@@ -11,6 +11,7 @@ import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
+import { resolveFlag } from '../server/lib/flags.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -2725,4 +2726,47 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
+});
+
+test('cloud cycle writes accept a Winter envelope only when metadata names the same workspace', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'inches', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  const cycle = { id: 'winter-1', label: 'Winter', cycleDate: '2026-12-21', payloadJson };
+  await withClerkFetch(async () => {
+    const untagged = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: {} } });
+    assert.equal(untagged.status, 400);
+    const mismatched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'severe' } } });
+    assert.equal(mismatched.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-1'), false);
+    const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'winter' } } });
+    // Follow the live beta flag: when winterWorkspace is off for beta, a Winter save must be refused.
+    const winterEnabled = resolveFlag('winterWorkspace', 'beta') === true;
+    assert.equal(matched.status, winterEnabled ? 200 : 400, await matched.clone().text());
+    if (winterEnabled) assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:winter-1').metadata_json).workspaceId, 'winter');
+  });
+});
+
+// Only reachable while winterWorkspace is on for beta: with the flag off the flag gate refuses first and the schema is never exercised.
+// The schema itself is covered with winterEnabled set in server/cloud-cycle-payload.test.js.
+const winterFlagOnForBeta = resolveFlag('winterWorkspace', 'beta') === true;
+test('cloud cycle writes reject a Winter envelope that breaks the Winter schema', { skip: winterFlagOnForBeta ? false : 'winterWorkspace is off for beta; schema covered in server/cloud-cycle-payload.test.js' }, async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'miles', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: { id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', payloadJson, metadata: { workspaceId: 'winter' } } });
+    assert.equal(response.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-bad'), false);
+  });
 });
