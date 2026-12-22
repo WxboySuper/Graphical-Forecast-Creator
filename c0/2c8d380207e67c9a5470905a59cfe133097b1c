@@ -1,0 +1,35 @@
+src/components/Winter/core/useWinterCloud.ts
+  s_a8df8914a2d6f8::t_4d876879c1ba44 33,93
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_a8df8914a2d6f8::t_4d876879c1ba44 18,154
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_a8df8914a2d6f8::t_4d876879c1ba44 36,225
+src/components/Winter/core/winterToastText.ts
+  s_a8df8914a2d6f8::t_4d876879c1ba44 1-8
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_35bbbc9a6a744c 39,50
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_35bbbc9a6a744c 52,57
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_a8df8914a2d6f8::t_4d876879c1ba44 6,130,149
+src/components/Winter/core/winterToastText.test.ts
+  s_a8df8914a2d6f8::t_4d876879c1ba44 1-16
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_a8df8914a2d6f8::t_4d876879c1ba44 16,438
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c02c8d380207e67c9a5470905a59cfe133097b1c",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
