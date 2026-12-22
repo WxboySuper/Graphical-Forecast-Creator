@@ -1,0 +1,23 @@
+src/utils/forecastWorkspacePersistenceAdapter.ts
+  s_6000ec4732faac::t_41a7b6a0d91be5 46-47
+  s_6000ec4732faac::t_46b90898f013bb 3,10,14-15,33-45,48
+  s_6000ec4732faac::t_e5286e9d35523b 49
+src/utils/winterCloudPayload.test.ts
+  s_6000ec4732faac::t_41a7b6a0d91be5 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "916db8b80c3769deee0162a86994244f17f50b4c",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
