@@ -22,10 +22,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Severe drawing after a day switch:** Switching to Day 3 or Days 4-8 now resets an outlook type that day does not allow (for example Tornado), so a polygon drawn right after the switch is saved instead of silently dropped.
+- **Severe categorical after deleting polygons:** Deleting the last probabilistic polygon for a day now clears the automatically generated categorical areas (MRGL, SLGT and the rest) instead of leaving them in the forecast.
 - **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
 - **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
 - **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
 - **Draft compatibility:** Previously saved categories with out-of-range or inverted bounds still load unchanged, and editing one shows the validation message until corrected.
+- **Winter time windows:** A period window is blocked with a message only when its typed times are unambiguously reversed: both ends carry a calendar date and the end is at most 60 days before the start (any other dated pair, such as 12/30 to 1/2 or Oct 15 to Apr 20, is allowed), or both ends name the same weekday and the end time is earlier than the start time. Other combinations, including different weekdays, a dated end with a weekday start, clock-only times, and word times, are allowed.
 - **Premium-expired notice on beta:** After a Premium subscription ends on beta, Cloud Library now shows the expired-premium notice, and Winter treats an account as lapsed only after a subscription has existed, so an abandoned checkout no longer shows a lapsed Premium state.
 - **Cloud Library after Premium ends:** Saved forecasts can now be deleted without an active Premium subscription. Saving and renaming still need Premium.
 - **Toolbar and map toggle status cues:** Forecast toolbar outlook, probability, ghost layer, and base map buttons, map drawing and edit mode buttons, and Winter comparison window buttons now announce their pressed state to screen readers, low-probability outlook buttons show a visible Low badge alongside screen-reader text instead of a color-only dot, and Year in Forecasting scene jump buttons announce the current scene.
