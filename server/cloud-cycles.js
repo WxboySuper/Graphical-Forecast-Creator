@@ -53,6 +53,19 @@ const assertSameWorkspace = (existingData, workspaceId) => {
   throw Object.assign(new Error('CLOUD_CYCLE_WORKSPACE_CONFLICT'), { code: 'CLOUD_CYCLE_WORKSPACE_CONFLICT' });
 };
 
+/** Throws when another account owns the existing cycle. */
+const assertOwnedBy = (existingData, uid) => {
+  if (existingData?.userId === uid) return;
+  throw Object.assign(new Error('CLOUD_CYCLE_OWNERSHIP_CONFLICT'), { code: 'CLOUD_CYCLE_OWNERSHIP_CONFLICT' });
+};
+
+/** An existing cycle must be the owner's and stay in its workspace; a new one needs room under the cap. */
+const assertCycleWritable = async (db, transaction, existing, uid, workspaceId) => {
+  if (!existing.exists) return assertWorkspaceHasRoom(db, transaction, uid, workspaceId);
+  assertOwnedBy(existing.data(), uid);
+  return assertSameWorkspace(existing.data(), workspaceId);
+};
+
 /** Persists a cloud cycle and its payload atomically. */
 const saveCloudCycle = async (db, uid, cycle) => {
   const cycleRef = db.collection('cloudCycles').doc(cycle.id);
@@ -60,13 +73,7 @@ const saveCloudCycle = async (db, uid, cycle) => {
   const workspaceId = getCloudCycleWorkspace(cycle.metadata);
   await db.runTransaction(async (transaction) => {
     const existing = await transaction.get(cycleRef);
-    if (existing.exists && existing.data()?.userId !== uid) {
-      throw Object.assign(new Error('CLOUD_CYCLE_OWNERSHIP_CONFLICT'), {
-        code: 'CLOUD_CYCLE_OWNERSHIP_CONFLICT',
-      });
-    }
-    if (existing.exists) assertSameWorkspace(existing.data(), workspaceId);
-    else await assertWorkspaceHasRoom(db, transaction, uid, workspaceId);
+    await assertCycleWritable(db, transaction, existing, uid, workspaceId);
     transaction.set(cycleRef, { ...cycle.metadata, id: cycle.id, userId: uid, label: cycle.label, cycleDate: cycle.cycleDate, payloadBytes: cycle.payloadBytes });
     transaction.set(payloadRef, { payloadJson: cycle.payloadJson, payloadBytes: cycle.payloadBytes });
   });

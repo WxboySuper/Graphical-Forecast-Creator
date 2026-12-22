@@ -445,12 +445,17 @@ function saveCloudCycle(db, sql, params) {
   const key = `${user_id}:${id}`;
   const previous = db.cloudCycles.get(key);
   if (isMissingUpdateOnlyCloudCycle(sql, previous, params)) return result(0);
-  if (previous && sql.includes('ON CONFLICT') && mockCloudCycleWorkspace(previous) !== mockCloudCycleWorkspace({ metadata_json })) return result(0);
+  if (movesCloudCycleWorkspace(sql, previous, metadata_json)) return result(0);
   if (cloudCycleQuotaExceeded({ db, sql, userId: user_id, metadataJson: metadata_json, previous, params })) return result(0);
   if (!shouldWriteCloudCycle(sql, previous)) return result();
   const row = buildMockCloudCycle({ sql, id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at, previous });
   db.cloudCycles.set(key, row);
   return result();
+}
+
+function movesCloudCycleWorkspace(sql, previous, metadataJson) {
+  if (!previous || !sql.includes('ON CONFLICT')) return false;
+  return mockCloudCycleWorkspace(previous) !== mockCloudCycleWorkspace({ metadata_json: metadataJson });
 }
 
 function mockCloudCycleWorkspace({ metadata_json: metadataJson }) {
