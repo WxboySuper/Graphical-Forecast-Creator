@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Day-switch outlook reset:** Switching to a forecast day that does not support the currently selected outlook type now selects an allowed type with its default probability and clears any carried-over significant flag, so the next drawn polygon is saved.
 - **Error reports:** A file that fails to load because your connection dropped is no longer reported as an app error. Failures while GFC's server is reachable are still reported.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 
