@@ -1,0 +1,19 @@
+tests/firestore.rules.test.mjs
+  s_51bcd464ac8201::t_f628e0c447c8a0 418-439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "af351554b82eb9054b640dfaac5e07294577a4e1",
+  "prompts": {},
+  "sessions": {
+    "s_51bcd464ac8201": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3b8b35f2-5715-4ba2-9b40-e2d76031a65e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
