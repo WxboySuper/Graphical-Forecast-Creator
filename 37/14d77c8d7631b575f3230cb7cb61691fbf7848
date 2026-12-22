@@ -1,0 +1,19 @@
+src/components/Map/OpenLayersForecastMap.tsx
+  s_789d55b3ee325c::t_1cef21b5e8da3f 997-999
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3714d77c8d7631b575f3230cb7cb61691fbf7848",
+  "prompts": {},
+  "sessions": {
+    "s_789d55b3ee325c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc80fb19-cc23-49b9-9861-7257059bbf36",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
