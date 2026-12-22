@@ -21,6 +21,8 @@ import forecastReducer, {
   setActiveProbability,
   setForecastDay,
 } from "../../store/forecastSlice";
+import type { Probability } from "../../types/outlooks";
+import type { LandMaskStrategy } from "../../utils/outlookPolygonMasking/types";
 import { handleForecastDrawEnd, type DrawnFeatureHandlerOptions } from "./openLayersForecastDrawHandlers";
 
 jest.mock("@sentry/react", () => ({ captureException: jest.fn() }));
@@ -224,11 +226,17 @@ describe("handleForecastDrawEnd with a day change during trimming", () => {
     });
     store.dispatch(setForecastDay(1));
     store.dispatch(setActiveOutlookType("tornado"));
-    store.dispatch(setActiveProbability("10%#"));
+    // "#" marks a significant probability; the app passes it through this string.
+    store.dispatch(setActiveProbability("10%#" as Probability));
     expect(store.getState().forecast.drawingState.isSignificant).toBe(true);
 
-    let resolveTrim: ((geometry: GeoJsonPolygon) => void) | undefined;
-    const trimGeometryForAutoDraw = jest.fn((geometry: GeoJsonPolygon) => new Promise<GeoJsonPolygon>((resolve) => {
+    let resolveTrim: (() => void) | undefined;
+    const trimGeometryForAutoDraw = jest.fn((
+      geometry: GeoJsonPolygon | GeoJsonMultiPolygon,
+      _strategy: LandMaskStrategy,
+      _autoOnDraw: boolean,
+      _previewOnly: boolean,
+    ) => new Promise<GeoJsonPolygon | GeoJsonMultiPolygon | null>((resolve) => {
       resolveTrim = () => resolve(geometry);
     }));
 
@@ -245,7 +253,7 @@ describe("handleForecastDrawEnd with a day change during trimming", () => {
     store.dispatch(setForecastDay(4));
     expect(store.getState().forecast.drawingState.isSignificant).toBe(false);
 
-    resolveTrim?.({ type: "Polygon", coordinates: [[[0, 0], [10, 0], [10, 10], [0, 0]]] });
+    resolveTrim?.();
     await flush();
 
     const day1Tornado = store.getState().forecast.forecastCycle.days[1]?.data.tornado;
