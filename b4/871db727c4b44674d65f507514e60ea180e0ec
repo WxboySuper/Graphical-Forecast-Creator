@@ -1,0 +1,19 @@
+docs/architecture/winter-state-contract.md
+  s_a8df8914a2d6f8::t_40b860f6af2531 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4871db727c4b44674d65f507514e60ea180e0ec",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
