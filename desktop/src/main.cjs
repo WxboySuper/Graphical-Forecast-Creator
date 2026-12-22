@@ -131,7 +131,7 @@ const createWindow = () => {
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
   if (saved.maximized) mainWindow.maximize();
   const saveWindowState = () => {
-    if (!mainWindow || mainWindow.isMinimized() || mainWindow.isFullScreen()) return;
+    if (!mainWindow || mainWindow.isFullScreen()) return;
     try {
       writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
     } catch (error) {

@@ -5,7 +5,7 @@ const test = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { DEFAULT_SIZE, readState, restoreState, writeState } = require('../src/window-state.cjs');
+const { DEFAULT_SIZE, MIN_SIZE, readState, restoreState, writeState } = require('../src/window-state.cjs');
 
 const display = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 
@@ -26,13 +26,18 @@ test('falls back for missing or broken state', () => {
 
 test('never restores a window smaller than the minimum size', () => {
   const state = restoreState({ x: 0, y: 0, width: 300, height: 200 }, [display]);
-  assert.equal(state.width, 960);
-  assert.equal(state.height, 600);
+  assert.equal(state.width, MIN_SIZE.width);
+  assert.equal(state.height, MIN_SIZE.height);
 });
 
-test('rejects a window whose title bar is on a display that is gone', () => {
-  const above = restoreState({ x: 100, y: -700, width: 1200, height: 800 }, [display]);
-  assert.deepEqual(above, { ...DEFAULT_SIZE, maximized: false });
+test('pulls a window that sits above the display back down', () => {
+  for (const y of [-20, -700]) {
+    const state = restoreState({ x: 100, y, width: 1200, height: 800 }, [display]);
+    assert.deepEqual(state, { x: 100, y: 0, width: 1200, height: 800, maximized: false });
+  }
+});
+
+test('resets a window left on a display that is gone', () => {
   const left = restoreState({ x: -1500, y: 100, width: 1200, height: 800 }, [display]);
   assert.deepEqual(left, { ...DEFAULT_SIZE, maximized: false });
 });
@@ -56,13 +61,13 @@ test('keeps a window on a secondary display at negative coordinates', () => {
   assert.deepEqual(state, { x: -1800, y: 100, width: 1200, height: 800, maximized: false });
 });
 
-test('writes state to a new folder and reads it back; bad files read as null', () => {
+test('writes state to a new folder and reads it back; bad files read as null', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfc-window-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'nested', 'window-state.json');
   assert.equal(readState(file), null);
   writeState(file, { x: 1, y: 2, width: 3, height: 4, maximized: false });
   assert.deepEqual(readState(file), { x: 1, y: 2, width: 3, height: 4, maximized: false });
   fs.writeFileSync(file, '{"x":');
   assert.equal(readState(file), null);
-  fs.rmSync(dir, { recursive: true, force: true });
 });

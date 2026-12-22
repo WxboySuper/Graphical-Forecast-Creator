@@ -8,15 +8,15 @@ const MIN_SIZE = Object.freeze({ width: 960, height: 600 });
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
-const TITLE_BAR_HEIGHT = 40;
+/** How much of a saved window must overlap a display for it to count as still being on that display. */
+const MIN_OVERLAP = Object.freeze({ x: 200, y: 100 });
 
-/** Returns the display whose work area shows the window's title bar, or null when none does. */
+/** Returns the display the saved window still overlaps, or null when its display is gone. */
 const findDisplay = (bounds, displays) =>
   displays.find(({ workArea }) => {
     const overlapX = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x);
-    const titleBarOverlap =
-      Math.min(bounds.y + TITLE_BAR_HEIGHT, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
-    return overlapX >= 200 && titleBarOverlap >= 30;
+    const overlapY = Math.min(bounds.y + bounds.height, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
+    return overlapX >= MIN_OVERLAP.x && overlapY >= MIN_OVERLAP.y;
   }) || null;
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
@@ -33,7 +33,7 @@ const restoreState = (saved, displays) => {
   };
   const display = findDisplay(bounds, displays);
   if (!display) return fallback;
-  // A window saved on a bigger display must still fit the one it comes back on.
+  // Pull the whole window inside that display, so the title bar is always reachable and the size fits.
   const { workArea } = display;
   const width = Math.min(bounds.width, workArea.width);
   const height = Math.min(bounds.height, workArea.height);
