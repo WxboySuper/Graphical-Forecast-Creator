@@ -19,7 +19,15 @@ import { OutlookData } from '../../types/outlooks';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
 import { captureException } from '@sentry/react';
-import forecastReducer, { addFeature, undoLastEdit, updateFeature } from '../../store/forecastSlice';
+import forecastReducer, {
+  addFeature,
+  applyAutoCategoricalSync,
+  removeFeature,
+  setAutoCategoricalError,
+  setForecastDay,
+  undoLastEdit,
+  updateFeature,
+} from '../../store/forecastSlice';
 
 const mockUuid = jest.fn(() => 'mock-uuid');
 
@@ -351,6 +359,112 @@ describe('processOutlooksToCategorical', () => {
 
     await waitFor(() => {
       expect((getCategoricalFeatures(store)[0].geometry as Polygon).coordinates[0][0]).toEqual([0, 0]);
+    });
+  });
+
+  test('deleting the last probabilistic polygon clears generated categorical areas', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+      expect(categorical?.get('ENH')).toBeUndefined();
+      expect(Array.from(categorical?.keys() || []).filter((key) => key !== 'TSTM')).toEqual([]);
+    });
+  });
+
+  test('keeps imported categorical areas when a day has no probabilistic polygons', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    store.dispatch(addFeature({
+      feature: { ...makeFeature('imported-mrgl'), properties: { outlookType: 'categorical', probability: 'MRGL' } },
+    }));
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+    expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['imported-mrgl']);
+  });
+
+  test('clears stale generated categorical areas on a fresh Day 3 mount with no total severe polygons', async () => {
+    const store = createStore();
+    store.dispatch(setForecastDay(3));
+    store.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('stale-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[3]?.data.categorical;
+      expect(categorical?.get('MRGL')).toBeUndefined();
+    });
+  });
+
+  test('clears a stale derivation error when the generated areas it described are removed', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+    act(() => {
+      store.dispatch(setAutoCategoricalError('Previous categorical geometry was preserved.'));
+    });
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      expect(store.getState().forecast.autoCategoricalError).toBeNull();
+    });
+  });
+
+  test('clears a derivation error from a first failed derivation once its polygons are deleted', async () => {
+    const store = createStore();
+    const controlled = createControlledController();
+    const ProviderComponent = Provider as unknown as React.ComponentType<{ store: ReturnType<typeof createStore>; children?: React.ReactNode }>;
+    render(React.createElement(
+      ProviderComponent,
+      { store },
+      React.createElement(HookHarness, { controllerFactory: () => controlled.controller }),
+    ));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(1));
+    await act(async () => {
+      controlled.requests[0].resolve({ ok: false, error: 'controlled derivation failure' });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      expect(store.getState().forecast.autoCategoricalError).toBeNull();
     });
   });
 
