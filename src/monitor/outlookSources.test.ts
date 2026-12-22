@@ -25,6 +25,31 @@ const makeCycle = (cycleDate: string): ForecastCycle => ({
 });
 
 describe('monitor outlook sources', () => {
+  test('leaves Winter cloud copies out of the Monitor cloud outlook options', () => {
+    const today = '2026-04-28';
+    const cloudBase = {
+      userId: 'user-1',
+      createdAt: '',
+      updatedAt: '',
+      forecastDays: 1,
+      totalOutlooks: 1,
+      totalFeatures: 1,
+      isReadOnly: false,
+    };
+    const options = buildMonitorOutlookOptions({
+      currentCycle: makeCycle(today),
+      savedCycles: [],
+      cloudCycles: [
+        { ...cloudBase, id: 'severe-cloud', label: 'Severe Cloud', cycleDate: today, workspaceId: 'severe' },
+        { ...cloudBase, id: 'legacy-cloud', label: 'Legacy Cloud', cycleDate: today },
+        { ...cloudBase, id: 'winter-cloud', label: 'Winter Cloud', cycleDate: today, workspaceId: 'winter' },
+      ],
+      today,
+    });
+
+    expect(options.map((option) => option.id)).toEqual(['current', 'severe-cloud', 'legacy-cloud']);
+  });
+
   test('includes same-day current, local, and cloud options while filtering old cycles', () => {
     const today = '2026-04-28';
     const options = buildMonitorOutlookOptions({
