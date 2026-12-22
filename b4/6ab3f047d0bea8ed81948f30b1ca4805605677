@@ -1,0 +1,21 @@
+server/cloud-cycle-payload.js
+  s_6000ec4732faac::t_036d7debe0e9c5 45-57,60-61,63,66-88,91-93,95,98-101,112-122,125-139,142,147-149,152-160,162-172,175-176,195-207,224-226
+src/utils/forecastWorkspacePersistence.ts
+  s_6000ec4732faac::t_1fe16b8acfc46a 33-37,40-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b46ab3f047d0bea8ed81948f30b1ca4805605677",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
