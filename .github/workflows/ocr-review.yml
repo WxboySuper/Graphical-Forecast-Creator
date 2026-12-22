@@ -449,18 +449,18 @@ jobs:
             }
 
             // Rule 4: a medium-or-higher finding that no thread carries cannot
-            // be blocked by anything. comments_failed and comments_routed count
-            // every severity, so only unposted findings beyond the number of low
-            // findings can be medium or higher. The action's outputs arrive as
-            // strings. An empty or non-numeric value is unknown, not zero, so it
-            // fails closed when a medium-or-higher finding exists.
+            // be blocked by anything. comments_failed and comments_routed are
+            // totals across every severity, and they do not say which finding
+            // was left unposted. So any unposted finding fails the gate while a
+            // medium-or-higher finding exists: the gate cannot prove the medium
+            // one was posted. The action's outputs arrive as strings. An empty
+            // or non-numeric value is unknown, not zero, so it counts as unposted.
             const countOf = (value) => {
               const text = String(value ?? '').trim();
               return /^\d+$/.test(text) ? Number(text) : Infinity;
             };
-            const lowCount = comments.filter((comment) => severityOf(comment) === 'low').length;
             const unposted = countOf(process.env.OCR_COMMENTS_FAILED) + countOf(process.env.OCR_COMMENTS_ROUTED);
-            if (comments.some(isMediumOrHigher) && unposted > lowCount) {
+            if (comments.some(isMediumOrHigher) && unposted > 0) {
               problems.push('OCR could not confirm that every medium-or-higher finding was posted as an inline thread, so one may have no thread to block it. Re-run the review.');
             }
 
