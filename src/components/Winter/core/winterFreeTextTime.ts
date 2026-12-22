@@ -178,7 +178,6 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
 };
 
 const WEEKDAY = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i;
-const YEAR_MS = 365 * DAY_MS;
 const isCalendarDated = (text: string): boolean =>
   parseCalendarDate({ value: text }, MONTH_DAY_SPEC) !== null
   || parseCalendarDate({ value: text }, NUMERIC_DATE_SPEC) !== null;
@@ -192,19 +191,11 @@ const weekdayOf = (text: string): string | null => {
 /** Time of day in milliseconds, for instants built on the midnight UTC reference day. */
 const clockMsOf = (ms: number): number => ((ms % DAY_MS) + DAY_MS) % DAY_MS;
 
-/**
- * Conservative check for a window whose end is unambiguously before its start. Only two cases are
- * judged, and everything else is allowed:
- * - both texts carry a calendar date: the end is before the start, with a year wrap such as 12/30 to
- *   1/2 still read as forward;
- * - neither text carries a date, both name the same weekday, and the end clock is earlier than the
- *   start clock on that day.
- * Different weekdays, a dated text paired with a weekday text, clock-only times, and word times such
- * as "evening" are never judged. Leading and trailing spaces are ignored.
- */
-const isYearReversed = (start: WinterTimeInstant, end: WinterTimeInstant): boolean => {
-  const forward = ((end.ms - start.ms) % YEAR_MS + YEAR_MS) % YEAR_MS;
-  return forward > YEAR_MS / 2;
+/** A dated end is reversed only when it falls at most this far before its start. */
+const MAX_DATED_REVERSAL_MS = 60 * DAY_MS;
+const isDatedReversed = (start: WinterTimeInstant, end: WinterTimeInstant): boolean => {
+  const delta = end.ms - start.ms;
+  return delta < 0 && delta >= -MAX_DATED_REVERSAL_MS;
 };
 
 const isSameWeekdayReversed = (startText: string, endText: string, start: WinterTimeInstant, end: WinterTimeInstant): boolean => {
@@ -213,6 +204,17 @@ const isSameWeekdayReversed = (startText: string, endText: string, start: Winter
   return clockMsOf(end.ms) < clockMsOf(start.ms);
 };
 
+/**
+ * Conservative check for a window whose end is unambiguously before its start. Only two cases are
+ * judged, and everything else is allowed:
+ * - both texts carry a calendar date: the end is at most sixty days before the start (signed
+ *   difference between -60 days and 0). Any other dated pair, including a year wrap such as 12/30 to
+ *   1/2 or a window months long such as Oct 15 to Apr 20, is allowed;
+ * - neither text carries a date, both name the same weekday, and the end clock is earlier than the
+ *   start clock on that day.
+ * Different weekdays, a dated text paired with a weekday text, clock-only times, and word times such
+ * as "evening" are never judged. Leading and trailing spaces are ignored.
+ */
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
   const startText = starts.trim();
   const endText = ends.trim();
@@ -222,7 +224,7 @@ export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: 
   const start = parseWinterFreeTextTime({ value: startText });
   const end = parseWinterFreeTextTime({ value: endText });
   if (start === null || end === null) return false;
-  return startDated ? isYearReversed(start, end) : isSameWeekdayReversed(startText, endText, start, end);
+  return startDated ? isDatedReversed(start, end) : isSameWeekdayReversed(startText, endText, start, end);
 };
 
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
