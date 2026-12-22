@@ -930,4 +930,32 @@ describe('useWinterForecast', () => {
     });
     expect(bottom.result.current.doc.areas.some((item) => item.id === 'p-layout')).toBe(false);
   });
+
+  it('keeps layer threshold overrides when undoing a layer delete across a layout switch', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    const before = sidebar.result.current.doc.layers.find((layer) => layer.id === 'l3');
+    expect(before?.thresholds).toBeDefined();
+    act(() => {
+      sidebar.result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l3'),
+      }));
+    });
+    expect(sidebar.result.current.doc.layers.some((layer) => layer.id === 'l3')).toBe(false);
+    sidebar.unmount();
+
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      bottom.result.current.undo();
+    });
+    const restored = bottom.result.current.doc.layers.find((layer) => layer.id === 'l3');
+    expect(restored).toBeDefined();
+    expect(restored?.thresholds).toEqual(before?.thresholds);
+    expect(restored?.activeCategoryId).toBe(before?.activeCategoryId);
+  });
 });
