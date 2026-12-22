@@ -435,20 +435,20 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New window' }));
     const form = screen.getByRole('form', { name: 'New time window' });
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Reversed' } });
-    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Sat 1:00 PM' } });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Fri 1:00 PM' } });
     fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Fri 7:00 AM' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
     expect(screen.getByRole('alert')).toHaveTextContent('ends before it starts');
     expect(screen.getByRole('form', { name: 'New time window' })).toBeInTheDocument();
     expect(addToast).not.toHaveBeenCalledWith(expect.stringMatching(/Created window "Reversed"/), expect.anything());
-    expect(screen.queryByText(/Sat 1:00 PM - Fri 7:00 AM/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fri 1:00 PM - Fri 7:00 AM/)).not.toBeInTheDocument();
   });
 
   it('clears the reversed-window message once the times are corrected', () => {
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'New window' }));
     const form = screen.getByRole('form', { name: 'New time window' });
-    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Sat 1:00 PM' } });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Fri 1:00 PM' } });
     fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Fri 7:00 AM' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
     expect(screen.getByRole('alert')).toHaveTextContent('ends before it starts');

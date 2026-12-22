@@ -177,34 +177,49 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
   return Number.isFinite(ms) ? { ms } : null;
 };
 
-/** Weekday names, month names, and numeric dates: text that anchors a time to a day. */
-const HAS_DAY = /\b(sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+\/\d+/i;
-const WEEK_MS = 7 * DAY_MS;
+const WEEKDAY = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i;
 const YEAR_MS = 365 * DAY_MS;
 const isCalendarDated = (text: string): boolean =>
   parseCalendarDate({ value: text }, MONTH_DAY_SPEC) !== null
   || parseCalendarDate({ value: text }, NUMERIC_DATE_SPEC) !== null;
 
+/** Weekday of a text such as "Fri 7 PM", as its first three lowercase letters, or null. */
+const weekdayOf = (text: string): string | null => {
+  const match = text.match(WEEKDAY);
+  return match ? match[1].toLowerCase() : null;
+};
+
+/** Time of day in milliseconds, for instants built on the midnight UTC reference day. */
+const clockMsOf = (ms: number): number => ((ms % DAY_MS) + DAY_MS) % DAY_MS;
+
 /**
- * True when the typed end falls behind the typed start, measured around a cycle so a window that
- * wraps past its end is still read as forward. Texts with a calendar date use a year-long cycle, so
- * Dec 17 to Dec 22 is a five-day forward range and Dec 22 to Dec 17 is reversed. Weekday-only texts
- * carry no week, so they use a seven-day cycle and count as reversed only when they are more than
- * three days behind: Sat 7 PM to Mon 1 AM is allowed, while Sat 1 PM to Fri 7 AM is reversed. Only
- * times with both a clock and a day are judged; word times such as "evening" and clock-only times
- * are not.
+ * Conservative check for a window whose end is unambiguously before its start. Only two cases are
+ * judged, and everything else is allowed:
+ * - both texts carry a calendar date: the end is before the start, with a year wrap such as 12/30 to
+ *   1/2 still read as forward;
+ * - neither text carries a date, both name the same weekday, and the end clock is earlier than the
+ *   start clock on that day.
+ * Different weekdays, a dated text paired with a weekday text, clock-only times, and word times such
+ * as "evening" are never judged. Leading and trailing spaces are ignored.
  */
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
-  const judged = [starts, ends].every((text) => HAS_DIGIT.test(text) && HAS_DAY.test(text));
-  if (!judged) return false;
-  const start = parseWinterFreeTextTime({ value: starts });
-  const end = parseWinterFreeTextTime({ value: ends });
+  const startText = starts.trim();
+  const endText = ends.trim();
+  if (!HAS_DIGIT.test(startText) || !HAS_DIGIT.test(endText)) return false;
+  const startDated = isCalendarDated(startText);
+  const endDated = isCalendarDated(endText);
+  if (startDated !== endDated) return false;
+  const start = parseWinterFreeTextTime({ value: startText });
+  const end = parseWinterFreeTextTime({ value: endText });
   if (start === null || end === null) return false;
-  const dated = isCalendarDated(starts) && isCalendarDated(ends);
-  const cycle = dated ? YEAR_MS : WEEK_MS;
-  const limit = dated ? cycle / 2 : 3 * DAY_MS;
-  const forward = ((end.ms - start.ms) % cycle + cycle) % cycle;
-  return forward > limit;
+  if (startDated) {
+    const cycle = YEAR_MS;
+    const forward = ((end.ms - start.ms) % cycle + cycle) % cycle;
+    return forward > cycle / 2;
+  }
+  const startDay = weekdayOf(startText);
+  if (startDay === null || startDay !== weekdayOf(endText)) return false;
+  return clockMsOf(end.ms) < clockMsOf(start.ms);
 };
 
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
