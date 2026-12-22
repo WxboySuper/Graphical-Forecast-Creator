@@ -29,7 +29,7 @@ const mockController = {
 
 jest.mock('../core/useWinterForecast', () => ({ useWinterForecast: jest.fn() }));
 jest.mock('../core/useWinterCloud', () => ({
-  useWinterCloud: jest.fn(() => ({ cloudState: { plan: 'active', lastCloudSave: null, saving: false }, saveToCloud: jest.fn() })),
+  useWinterCloud: jest.fn(() => ({ cloudState: { plan: 'active', lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() })),
 }));
 jest.mock('../../Layout', () => ({ useAppLayout: () => ({ addToast: jest.fn() }) }));
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));

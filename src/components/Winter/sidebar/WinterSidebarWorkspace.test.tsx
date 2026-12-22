@@ -16,7 +16,7 @@ import { trackEvent } from '../../../lib/telemetry/events';
 import winterReducer, { selectWinterTimelineEntries, selectWinterWindows } from '../../../store/winterSlice';
 import { useWinterCloud } from '../core/useWinterCloud';
 
-const activeCloud = { cloudState: { plan: 'active' as const, lastCloudSave: null, saving: false }, saveToCloud: jest.fn() };
+const activeCloud = { cloudState: { plan: 'active' as const, lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() };
 
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 jest.mock('../core/useWinterCloud', () => ({ useWinterCloud: jest.fn() }));

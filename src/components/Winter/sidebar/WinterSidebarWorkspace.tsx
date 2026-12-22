@@ -62,6 +62,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
 
   const controller = useWinterForecast(userId, authReady);
   const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
+  const { forgetCloudCopy } = cloud;
   const {
     doc,
     updateDoc,
@@ -259,22 +260,24 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
 
   const handleNewBlank = useCallback(() => {
     replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });
+    forgetCloudCopy();
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
-  }, [doc.amountUnit, notify, replaceDoc]);
+  }, [forgetCloudCopy, doc.amountUnit, notify, replaceDoc]);
 
   const handleLoadSample = useCallback(() => {
     replaceDoc(createExampleDoc());
+    forgetCloudCopy();
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [notify, replaceDoc]);
+  }, [forgetCloudCopy, notify, replaceDoc]);
 
   const handleStartForecast = useCallback(() => {
     setRailOpen(true);
@@ -296,12 +299,13 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
         return;
       }
       replaceDoc(sanitized);
+      forgetCloudCopy();
       setCompareOpen(false);
       notify('Imported forecast JSON', 'success');
     } catch {
       notify('Could not import that file. Choose a Winter forecast JSON export.', 'error');
     }
-  }, [notify, replaceDoc]);
+  }, [forgetCloudCopy, notify, replaceDoc]);
 
   const handleExportDialogExported = useCallback((format: 'svg' | 'png') => {
     trackEvent('winter_exported', format);

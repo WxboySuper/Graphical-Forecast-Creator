@@ -40,8 +40,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   const [map, setMap] = useState<OLMap | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  const actions = useWinterBottomActions({ controller, notify, map, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen });
   const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
+  const actions = useWinterBottomActions({ controller, notify, map, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen, forgetCloudCopy: cloud.forgetCloudCopy });
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const canDraw = Boolean(doc.activeWindowId && getActiveLayer(doc));

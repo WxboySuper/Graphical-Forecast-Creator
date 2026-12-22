@@ -27,6 +27,8 @@ interface UiSetters {
 }
 
 interface Args extends UiSetters {
+  /** Detaches the open cloud copy when a new, sample, or imported forecast replaces the document. */
+  forgetCloudCopy: () => void;
   controller: ReturnType<typeof useWinterForecast>;
   notify: WinterNotify;
   map: OLMap | null;
@@ -165,7 +167,7 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<Args, 'c
 }
 
 /** Sample/blank docs and JSON import/export. Cloud save and open live in useWinterCloud. */
-function useDocActions({ controller, notify, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen }: Omit<Args, 'map'>) {
+function useDocActions({ controller, notify, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen, forgetCloudCopy }: Omit<Args, 'map'>) {
   const { doc, replaceDoc } = controller;
 
   const resetView = useCallback((tab: BottomTab) => {
@@ -177,16 +179,18 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
 
   const handleLoadSample = useCallback(() => {
     replaceDoc(createExampleDoc());
+    forgetCloudCopy();
     resetView('draw');
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [notify, replaceDoc, resetView]);
+  }, [forgetCloudCopy, notify, replaceDoc, resetView]);
 
   const handleNewBlank = useCallback(() => {
     replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });
+    forgetCloudCopy();
     resetView('windows');
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
-  }, [doc.amountUnit, notify, replaceDoc, resetView]);
+  }, [doc.amountUnit, forgetCloudCopy, notify, replaceDoc, resetView]);
 
   const handleExportJson = useCallback(() => {
     downloadJsonExport(doc);
@@ -199,12 +203,13 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
       const sanitized = sanitizeWinterDoc(JSON.parse(text) as unknown);
       if (!sanitized) throw new Error('Invalid Winter document');
       replaceDoc(sanitized);
+      forgetCloudCopy();
       setCompareOpen(false);
       notify('Imported forecast JSON', 'success');
     } catch {
       notify('Could not import that file. Choose a Winter forecast JSON export.', 'error');
     }
-  }, [notify, replaceDoc, setCompareOpen]);
+  }, [forgetCloudCopy, notify, replaceDoc, setCompareOpen]);
 
   return { handleLoadSample, handleNewBlank, handleExportJson, handleImportJsonText };
 }
