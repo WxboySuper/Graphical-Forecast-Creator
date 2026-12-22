@@ -1,0 +1,19 @@
+src/store/forecastDayOutlookType.test.ts
+  s_88c49523ee68bc::t_8be6eee4f457f8 7,57-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb2a4df3b448e2b5ab59fe0fb1a0416da41d336e",
+  "prompts": {},
+  "sessions": {
+    "s_88c49523ee68bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb5a2e7a-d0b9-487c-9664-41d757a3617b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
