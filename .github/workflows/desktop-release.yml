@@ -183,7 +183,7 @@ jobs:
         run: |
           if [ -n "$CLERK_PUBLISHABLE_KEY" ]; then
             # A Clerk publishable key is pk_<mode>_ plus the base64 of its frontend host and a trailing $.
-            CLERK_HOST=$(printf '%s' "${CLERK_PUBLISHABLE_KEY#pk_*_}" | base64 -d 2>/dev/null | tr -d '$\r\n')
+            CLERK_HOST=$(KEY="$CLERK_PUBLISHABLE_KEY" node -e "const p=process.env.KEY.split('_').slice(2).join('_');process.stdout.write(Buffer.from(p,'base64').toString('utf8').replace(/[\\\$\\r\\n]/g,''))" || true)
             printf '%s' "$CLERK_HOST" | grep -Eq '^[A-Za-z0-9.-]+$' || { echo "::error::Could not read the Clerk frontend host from the publishable key."; exit 1; }
             AUTH_HOSTS="${AUTH_HOSTS},${CLERK_HOST}"
           fi
