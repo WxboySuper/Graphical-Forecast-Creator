@@ -22,6 +22,10 @@ export const isWinterAccountLoaded = (store: object, userId?: string | null): bo
 export const markWinterAccountLoaded = (store: object, userId?: string | null): void => {
   loadedAccountByStore.set(store, userId ?? '');
 };
+/** Forgets the loaded account so the next mount reads the saved draft again. */
+export const forgetWinterAccountLoaded = (store: object): void => {
+  loadedAccountByStore.delete(store);
+};
 
 /**
  * Loads the stored envelope into the slice on mount. A layout switch keeps the live

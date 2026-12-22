@@ -967,12 +967,15 @@ describe('useWinterForecast', () => {
       first.result.current.replaceDoc(createExampleDoc());
     });
     first.unmount();
-    await act(async () => {
-      await Promise.resolve();
+    // The account mark is cleared after the layout commit, on a later task.
+    act(() => {
+      jest.runOnlyPendingTimers();
     });
 
-    saveWinterDoc({ ...createExampleDoc(), title: 'Saved in another tab' }, null);
+    const savedTitle = 'Saved in another tab';
+    saveWinterDoc({ ...createExampleDoc(), title: savedTitle }, null);
+    saveWinterAutosave({ ...store.getState().winter.forecast, title: savedTitle }, null);
     const reopened = renderHook(() => useWinterForecast(null, true), { wrapper });
-    expect(reopened.result.current.doc.title).toBe('Saved in another tab');
+    expect(reopened.result.current.doc.title).toBe(savedTitle);
   });
 });

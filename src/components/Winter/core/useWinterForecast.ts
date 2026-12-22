@@ -11,7 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
 import type { WinterState } from '../../../store/winterSlice';
-import { isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
+import { forgetWinterAccountLoaded, isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
   redoWinterEdit,
@@ -195,11 +195,14 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   }, [dispatch, enabled, store, syncRestoredBaseline, userId]);
 
   // Remember the overrides when this layout unmounts so the next layout can continue the same session.
+  // A layout switch mounts the other layout in the same commit, before this timer runs, so it keeps
+  // the live forecast. Leaving the Winter page clears the mark, so reopening it reads the saved draft.
   useLayoutEffect(() => () => {
     liveOverridesByStore.set(store, {
       activeCategories: activeCategoriesRef.current,
       thresholds: thresholdsRef.current,
     });
+    setTimeout(() => forgetWinterAccountLoaded(store), 0);
   }, [store]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
