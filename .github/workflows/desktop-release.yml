@@ -192,8 +192,8 @@ jobs:
           set -euo pipefail
           TAG="desktop-v${VERSION}"
           FEED_TAG="desktop-channel-${CHANNEL}"
-          PRERELEASE_FLAG=""
-          [ "$CHANNEL" = "beta" ] && PRERELEASE_FLAG="--prerelease"
+          # Always a prerelease. A non-prerelease fires the `released` event, which starts the production deploy workflow.
+          PRERELEASE_FLAG="--prerelease"
           NOTES="Desktop ${VERSION} (${CHANNEL} channel). Web app source: ${WEB_REF}. Shell commit: ${SHELL_SHA}."
 
           if gh release view "$TAG" >/dev/null 2>&1; then

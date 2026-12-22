@@ -16,7 +16,14 @@ if (!fs.existsSync(path.join(buildDir, 'index.html'))) {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const target = path.join(root, 'web');
+const source = path.resolve(buildDir);
+if (source === target || source.startsWith(`${target}${path.sep}`) || target.startsWith(`${source}${path.sep}`)) {
+  console.error(`Refusing to prepare web: ${source} overlaps ${target}.`);
+  process.exit(1);
+}
+const infoFile = path.join(root, 'build-info.json');
+fs.rmSync(infoFile, { force: true });
 fs.rmSync(target, { recursive: true, force: true });
-fs.cpSync(buildDir, target, { recursive: true });
-fs.writeFileSync(path.join(root, 'build-info.json'), `${JSON.stringify({ channel, webRef, webVersion })}\n`);
+fs.cpSync(source, target, { recursive: true });
+fs.writeFileSync(infoFile, `${JSON.stringify({ channel, webRef, webVersion })}\n`);
 console.log(`Prepared ${target} for the ${channel} channel from ${webRef}.`);
