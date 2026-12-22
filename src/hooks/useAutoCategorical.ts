@@ -126,11 +126,10 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
   const outlooks = useSelector(selectCurrentOutlooks);
   const currentDay = useSelector(selectCurrentDay);
   const autoCategoricalError = useSelector((state: RootState) => state.forecast.autoCategoricalError);
-  // Changes on every whole-cycle replacement (load, restore, reset, import).
-  const cycleGeneration = useSelector((state: RootState) => state.forecast.cycleGeneration);
-  // "<cycleGeneration>:<day>" keys whose probabilistic source this session has seen.
-  // Only a source going away from one of these keys may clear generated areas.
-  const sourcedDaysRef = useRef(new Set<string>());
+  // Feature objects this session's derivations committed. Only these may be
+  // removed as stale generated output; generated-marked areas from saved cycles or
+  // copies are not in the set.
+  const sessionDerivedRef = useRef(new WeakSet<object>());
   const processingRef = useRef(false);
   const lastProcessedRef = useRef<string>('');
   const latestHashRef = useRef<string>('');
@@ -153,24 +152,14 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
       return;
     }
 
-    // The cycle and day key scopes "source seen" to this editing session. A day
-    // switch or cycle load never counts as a source going away.
-    const sourceKey = `${cycleGeneration}:${currentDay}`;
-
-    // With nothing to derive from, record the baseline. Generated areas are
-    // removed only when this session saw this day's source go away, so legacy
-    // copies on a loaded or newly selected day are kept. The error is still
-    // cleared. This runs before the unchanged hash check: an empty Day 3 has the
-    // same '' signature as the initial baseline, so a fresh mount would otherwise
-    // skip the error cleanup.
+    // With nothing to derive from, record the baseline and clean up. This runs
+    // before the unchanged hash check: an empty Day 3 has the same '' signature as
+    // the initial baseline, so a fresh mount would otherwise skip the cleanup.
     if (!hasProbabilisticSource(outlooks, currentDay)) {
       lastProcessedRef.current = currentHash;
-      const sourceWentAway = sourcedDaysRef.current.delete(sourceKey);
-      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError, sourceWentAway);
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError, sessionDerivedRef.current);
       return;
     }
-
-    sourcedDaysRef.current.add(sourceKey);
 
     // A successful derivation already handled this probabilistic state. The
     // generated categorical map changes Redux state, so checking hasChanges
@@ -208,6 +197,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
         // Advance the baseline only after a successful derivation so a failure
         // or timeout can be retried on the next effect run.
         lastProcessedRef.current = currentHash;
+        result.features.forEach((feature) => sessionDerivedRef.current.add(feature));
         const categoricalMap = buildCategoricalMap(tstmFeatures, result.features);
         dispatch(applyAutoCategoricalSync({ map: categoricalMap }));
         dispatch(setAutoCategoricalError(null));
@@ -220,7 +210,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
           }
         }
       });
-  }, [controller, dispatch, outlooks, currentDay, cycleGeneration, processingRevision, autoCategoricalError]);
+  }, [controller, dispatch, outlooks, currentDay, processingRevision, autoCategoricalError]);
 
   useEffect(() => () => controller.dispose(), [controller]);
 
