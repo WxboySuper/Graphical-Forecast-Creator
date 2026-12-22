@@ -145,7 +145,7 @@ describe('useAutoSave cross-tab conflicts', () => {
 
   test('starting a fresh cycle while signed in also clears a conflicted base key', () => {
     const userKey = getAutoSaveStorageKey('alice', 'severe');
-    const baseKey = 'forecastData:severe';
+    const baseKey = 'forecastData';
     // This tab saw the base key at zoom 4; another tab then replaced it with zoom 9.
     writeAutoSaveValue(baseKey, payloadAtZoom(4));
     act(() => writeFromOtherTab(baseKey, payloadAtZoom(9)));
