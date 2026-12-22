@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, net, screen, session, shell } = require('electron');
 const {
   cleanUserAgent,
   isPopupAllowed,
@@ -13,6 +13,7 @@ const {
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
+const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
 
 const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
@@ -34,6 +35,7 @@ const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
 const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
 const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
+const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
 const logFile = () => path.join(app.getPath('userData'), 'desktop.log');
 
 const log = (message) => {
@@ -86,11 +88,14 @@ const openExternalIfSafe = (value) => {
 };
 
 const createWindow = () => {
+  const saved = restoreState(readState(windowStateFile()), screen.getAllDisplays());
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 600,
+    x: saved.x,
+    y: saved.y,
+    width: saved.width,
+    height: saved.height,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     title: 'Graphical Forecast Creator',
     icon: iconFile,
     backgroundColor: '#0b1220',
@@ -124,6 +129,16 @@ const createWindow = () => {
   };
   mainWindow.webContents.on('will-navigate', guardMainNavigation);
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
+  if (saved.maximized) mainWindow.maximize();
+  const saveWindowState = () => {
+    if (!mainWindow || mainWindow.isMinimized() || mainWindow.isFullScreen()) return;
+    try {
+      writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
+    } catch (error) {
+      log(`saving window state failed: ${error && error.message}`);
+    }
+  };
+  mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
