@@ -15,6 +15,7 @@ import type {
 } from '../core/winterTypes';
 import type { NewWindowInput } from '../sidebar/panels/WindowsPanel';
 import type { NewTimelineInput } from '../sidebar/panels/TimelinePanel';
+import { toastName } from '../core/winterToastText';
 
 export type Surface = 'map' | 'discussion' | 'timeline';
 export type BottomTab = 'draw' | 'windows' | 'layers' | 'categories' | 'areas';
@@ -66,7 +67,7 @@ function useDrawPolygonAction(controller: Args['controller'], notify: WinterNoti
     else {
       const layer = getActiveLayer(doc);
       const category = layer?.categories.find((item) => item.id === (layer.activeCategoryId ?? layer.categories[0]?.id));
-      notify(layer && category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer?.name ?? 'the layer'}`, 'success');
+      notify(layer && category ? `Area added to ${toastName(layer.name)} as ${toastName(category.label)}` : `Area added to ${layer ? toastName(layer.name) : 'the layer'}`, 'success');
     }
     setTool('select');
   }, [addArea, doc, notify, setTool]);
@@ -150,7 +151,7 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<Args, 'c
     selectArea(null);
     setTool('select');
     trackEvent('winter_window_created', nextWindow.type);
-    notify(`Created window "${nextWindow.name}"`, 'success');
+    notify(`Created window "${toastName(nextWindow.name)}"`, 'success');
   }, [notify, selectArea, setCompareOpen, setTool, updateDoc]);
 
   const handleAddTimelineEntry = useCallback((input: NewTimelineInput) => {

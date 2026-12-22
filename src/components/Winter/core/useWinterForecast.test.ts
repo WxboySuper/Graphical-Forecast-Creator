@@ -2,7 +2,8 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, renderHook } from '@testing-library/react';
-import { useWinterForecast } from './useWinterForecast';
+import { useWinterForecast, type WinterForecastController } from './useWinterForecast';
+import { isWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import { legacyDocToStoredForecast } from './winterReduxModel';
@@ -78,6 +79,19 @@ const renderWinterHook = (initialProps: { userId?: string | null; enabled?: bool
     { initialProps, wrapper },
   );
   return { ...hook, store };
+};
+
+/** Mounts one Probe per layout key, so switching the key remounts the hook in one commit like a layout switch. */
+const mountLayouts = () => {
+  const store = createTestStore();
+  const seen: { current: WinterForecastController | null } = { current: null };
+  const Probe = () => {
+    seen.current = useWinterForecast(null, true);
+    return null;
+  };
+  const tree = (layout: 'sidebar' | 'bottom') => createElement(TestProvider, { store }, createElement(Probe, { key: layout }));
+  const view = render(tree('sidebar'));
+  return { store, seen, switchTo: (layout: 'sidebar' | 'bottom') => view.rerender(tree(layout)) };
 };
 
 const renderSampleHook = () => {
@@ -907,5 +921,208 @@ describe('useWinterForecast', () => {
     const reloaded = renderWinterHook();
     expect(reloaded.result.current.doc.areas.filter((area) => area.layerId === 'l2').map((area) => area.id)).toEqual(savedAreaIds);
     expect(selectWinterAreas(reloaded.store.getState()).some((area) => area.layerId === 'l2')).toBe(true);
+  });
+
+  it('keeps drawing undo history when the other layout mounts the same forecast', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    act(() => {
+      sidebar.result.current.commitAreas((areas) => [...areas, area('p-layout')]);
+    });
+    expect(sidebar.result.current.canUndo).toBe(true);
+    sidebar.unmount();
+
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    expect(bottom.result.current.doc.areas.some((item) => item.id === 'p-layout')).toBe(true);
+    expect(bottom.result.current.canUndo).toBe(true);
+    act(() => {
+      bottom.result.current.undo();
+    });
+    expect(bottom.result.current.doc.areas.some((item) => item.id === 'p-layout')).toBe(false);
+  });
+
+  it('keeps layer threshold overrides when undoing a layer delete across a layout switch', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    const before = sidebar.result.current.doc.layers.find((layer) => layer.id === 'l3');
+    expect(before?.thresholds).toBeDefined();
+    act(() => {
+      sidebar.result.current.updateDoc((previous) => ({
+        ...previous,
+        layers: previous.layers.filter((layer) => layer.id !== 'l3'),
+      }));
+    });
+    expect(sidebar.result.current.doc.layers.some((layer) => layer.id === 'l3')).toBe(false);
+    sidebar.unmount();
+
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      bottom.result.current.undo();
+    });
+    const restored = bottom.result.current.doc.layers.find((layer) => layer.id === 'l3');
+    expect(restored).toBeDefined();
+    expect(restored?.thresholds).toEqual(before?.thresholds);
+    expect(restored?.activeCategoryId).toBe(before?.activeCategoryId);
+  });
+
+  it('keeps the loaded mark while another layout is mounted when the forget timer runs', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    sidebar.unmount();
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(isWinterAccountLoaded(store, null)).toBe(true);
+    expect(bottom.result.current.doc.layers.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the live active window when the layout switches before the draft saves', () => {
+    const store = createTestStore();
+    const seen: { current: WinterForecastController | null } = { current: null };
+    const Probe = ({ onResult }: { onResult: (controller: WinterForecastController) => void }) => {
+      onResult(useWinterForecast(null, true));
+      return null;
+    };
+    const tree = (layout: 'sidebar' | 'bottom') => createElement(
+      TestProvider,
+      { store },
+      createElement(Probe, { key: layout, onResult: (controller: WinterForecastController) => { seen.current = controller; } }),
+    );
+    const view = render(tree('sidebar'));
+    const windowId = createExampleDoc().windows[1].id;
+    act(() => {
+      seen.current!.replaceDoc(createExampleDoc());
+    });
+    expect(seen.current!.doc.activeWindowId).not.toBe(windowId);
+    act(() => {
+      seen.current!.setActiveWindowId(windowId);
+    });
+    expect(seen.current!.doc.activeWindowId).toBe(windowId);
+    view.rerender(tree('bottom'));
+    expect(seen.current!.doc.activeWindowId).toBe(windowId);
+  });
+
+  it('saves an edit made before a layout switch even when a rejected stored save is preserved', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const rejected = JSON.stringify({ schemaVersion: 2, workspaceId: 'winter', forecast: createInitialWinterForecast() });
+    localStorage.setItem(getEnvelopeStorageKey(), rejected);
+    const { seen, switchTo } = mountLayouts();
+    act(() => {
+      seen.current!.updateDoc((previous) => ({ ...previous, title: 'Edited before switch' }));
+    });
+    act(() => {
+      switchTo('bottom');
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    const envelope = JSON.parse(localStorage.getItem(getEnvelopeStorageKey()) ?? 'null');
+    expect(envelope?.forecast?.title).toBe('Edited before switch');
+  });
+
+  it('does not overwrite a rejected stored save when the layout switches without an edit', () => {
+    saveWinterDoc(sampleWithTitle('Legacy draft'));
+    const rejected = JSON.stringify({ schemaVersion: 2, workspaceId: 'winter', forecast: createInitialWinterForecast() });
+    localStorage.setItem(getEnvelopeStorageKey(), rejected);
+    const { switchTo } = mountLayouts();
+    act(() => {
+      switchTo('bottom');
+    });
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(localStorage.getItem(getEnvelopeStorageKey())).toBe(rejected);
+  });
+
+  it('reloads the saved draft when the Winter page is left and opened again', async () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const first = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      first.result.current.replaceDoc(createExampleDoc());
+    });
+    first.unmount();
+    // The account mark is cleared after the layout commit, on a later task.
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+    const savedTitle = 'Saved in another tab';
+    saveWinterDoc({ ...createExampleDoc(), title: savedTitle }, null);
+    saveWinterAutosave({ ...store.getState().winter.forecast, title: savedTitle }, null);
+    const reopened = renderHook(() => useWinterForecast(null, true), { wrapper });
+    expect(reopened.result.current.doc.title).toBe(savedTitle);
+  });
+
+  describe('keyboard undo and redo', () => {
+    const pressKey = (init: KeyboardEventInit, target: EventTarget = window) => {
+      act(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      });
+    };
+    const drawArea = (result: ReturnType<typeof renderSampleHook>['result']) => {
+      act(() => {
+        result.current.commitAreas((areas) => [...areas, area('p-key')]);
+      });
+    };
+    const hasDrawnArea = (result: ReturnType<typeof renderSampleHook>['result']) =>
+      result.current.doc.areas.some((item) => item.id === 'p-key');
+
+    it('undoes the last drawing edit with Ctrl+Z and Cmd+Z', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      pressKey({ key: 'z', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+      expect(result.current.canRedo).toBe(true);
+      drawArea(result);
+      pressKey({ key: 'Z', metaKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+    });
+
+    it('redoes with Ctrl+Y and Ctrl+Shift+Z', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      pressKey({ key: 'z', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+      pressKey({ key: 'y', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(true);
+      pressKey({ key: 'z', ctrlKey: true });
+      pressKey({ key: 'Z', ctrlKey: true, shiftKey: true });
+      expect(hasDrawnArea(result)).toBe(true);
+    });
+
+    it('leaves the shortcut to text fields and the discussion editor', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      const input = document.createElement('input');
+      const textarea = document.createElement('textarea');
+      const editor = document.createElement('div');
+      editor.setAttribute('contenteditable', 'true');
+      document.body.append(input, textarea, editor);
+      try {
+        pressKey({ key: 'z', ctrlKey: true }, input);
+        pressKey({ key: 'z', ctrlKey: true }, textarea);
+        pressKey({ key: 'z', ctrlKey: true }, editor);
+      } finally {
+        input.remove();
+        textarea.remove();
+        editor.remove();
+      }
+      expect(hasDrawnArea(result)).toBe(true);
+      expect(result.current.canUndo).toBe(true);
+    });
   });
 });

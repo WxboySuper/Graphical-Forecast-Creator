@@ -1,0 +1,80 @@
+{
+  // Production Clerk+D1 Worker target, modeled on wrangler.beta.clerk-d1.jsonc (same bindings, assets and observability).
+  //
+  // NOT DEPLOYED BY ANY WORKFLOW YET. Production stays on wrangler.production.jsonc (gfc-production, Firebase proxy)
+  // until the cutover in #1914. Nothing here changes what runs today.
+  //
+  // Every SET_* value is a placeholder for a resource that does not exist yet. Wrangler refuses to deploy while any
+  // placeholder remains, so an unfinished config cannot reach production by accident. Replace them at cutover only.
+  //
+  // The account comes from CLOUDFLARE_ACCOUNT_ID at deploy time, so no account id is committed here.
+  // The BETA_ prefix on Worker code env names (such as BETA_INVITE_TOKEN) is inherited from the shared Worker source.
+  // It does not mean this is a beta Worker.
+  //
+  // The Worker name is distinct from gfc-production (which owns app.gfcweather.com today) and gfc-beta.
+  // Cloudflare allows one Worker per custom domain, so the hostname below must be chosen at cutover.
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-production-clerk-d1",
+  "main": "./beta-clerk-d1-worker.mjs",
+  "compatibility_date": "2026-09-29",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "SET_PRODUCTION_CLERK_D1_HOSTNAME",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "../build",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/assets",
+      "/assets/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gfc-production",
+      "database_id": "SET_AFTER_CREATING_PRODUCTION_D1",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FIRESTORE_SNAPSHOT",
+      "bucket_name": "SET_PRODUCTION_SNAPSHOT_BUCKET"
+    },
+    {
+      "binding": "TSTM_BUCKET",
+      "bucket_name": "SET_PRODUCTION_TSTM_BUCKET"
+    }
+  ],
+  "vars": {
+    "PUBLIC_ORIGIN": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME",
+    // Auto-TSTM is not part of the production launch, and the Worker reports it unavailable regardless.
+    "TSTM_GENERATION_ENABLED": "false",
+    "CORS_ALLOWED_ORIGINS": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME"
+  },
+  // Daily Stripe cleanup only. Beta's TSTM status sync (gfc-beta, Better Stack) is not registered here.
+  "triggers": {
+    "crons": [
+      "0 4 * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  }
+}

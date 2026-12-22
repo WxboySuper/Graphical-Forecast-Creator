@@ -120,6 +120,33 @@
   background: #132033;
 }
 
+/*
+ * The dock fills the lower screen in this layout. Toasts sit in the map area between the
+ * header and the dock. The stack packs against the dock, so the newest toast stays visible
+ * and the oldest is clipped at the top if the area runs out. The bottom offsets mirror the
+ * dock's max-height rules further down this file.
+ */
+body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+  top: calc(var(--app-header-height, 64px) + 70px);
+  bottom: calc(min(34vh, 300px) + 20px);
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+    bottom: calc(38vh + 20px);
+  }
+}
+
+@media (max-height: 480px) {
+  /* The Winter header keeps its own 42px minimum here, so the stack starts below it. */
+  body:has(.winter-page[data-winter-layout='bottom']) .toast-container {
+    top: calc(var(--app-header-height, 64px) + 52px);
+    bottom: calc(50vh + 20px);
+  }
+}
+
 .winter-bottom__dock {
   z-index: 2;
   display: flex;
