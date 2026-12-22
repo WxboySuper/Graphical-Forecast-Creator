@@ -8,8 +8,10 @@
  * Redux envelope autosaves through `useWinterAutoSave`.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
+import type { WinterState } from '../../../store/winterSlice';
+import { forgetWinterAccountLoaded, isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
   redoWinterEdit,
@@ -17,7 +19,7 @@ import {
   selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterForecast,
-  setWinterAmountUnit,
+  changeWinterAmountUnit,
   setWinterAreas,
   setWinterDiscussion,
   setWinterLayers,
@@ -49,21 +51,61 @@ import {
   type ThresholdOverrides,
   type WinterEditorFields,
 } from './winterReduxModel';
-import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
+import { resolveInitialWinterState, resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import { useWinterHistoryShortcuts } from './winterHistoryShortcuts';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 import type { WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
 
-const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
-  if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+/**
+ * Layer overrides (category, threshold) from the last mounted layout. The saved draft has no
+ * overrides for layers deleted in this session, so a layout switch must carry them over too.
+ */
+// Counts mounted Winter layouts per store, so a layout switch does not forget the loaded mark.
+const mountedLayoutsByStore = new WeakMap<object, number>();
+const liveOverridesByStore = new WeakMap<
+  object,
+  { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides; editor: WinterEditorFields }
+>();
+
+/** Picks the forecast and overrides to show after a restore: the live copy on a same-account remount, else the saved draft. */
+const resolveRestoredState = (
+  store: { getState: () => { winter: WinterState } },
+  keepsLiveForecast: boolean,
+  restore: WinterRestoreState,
+) => {
+  // A layout switch keeps the live editor fields too: the saved draft may lag behind unsaved edits.
+  const live = keepsLiveForecast ? liveOverridesByStore.get(store) : undefined;
+  return {
+    forecast: keepsLiveForecast ? store.getState().winter.forecast : restore.forecast,
+    editor: live?.editor ?? restore.editor,
+    overrides: live ?? {
+      activeCategories: restore.activeCategories,
+      thresholds: restore.thresholds,
+    },
+  };
+};
+
+const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
   if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.layersChanged) dispatch(setWinterLayers(update.layers));
   if (update.areasChanged) dispatch(setWinterAreas(update.areas));
   if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+};
+
+const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  // A unit change carries its converted layers in the same undo step.
+  if (update.amountUnitChanged) {
+    dispatch(changeWinterAmountUnit({
+      amountUnit: update.forecast.amountUnit,
+      layers: update.layersChanged ? update.layers : undefined,
+    }));
+  } else if (update.layersChanged) {
+    dispatch(setWinterLayers(update.layers));
+  }
+  dispatchFieldUpdates(dispatch, update);
 };
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
@@ -94,6 +136,7 @@ export interface WinterForecastController {
 // skipcq: JS-D1001
 export const useWinterForecast = (userId?: string | null, enabled = true): WinterForecastController => {
   const dispatch = useDispatch<AppDispatch>();
+  const store = useStore<{ winter: WinterState }>();
   const { syncRestoredBaseline } = useWinterAutoSave(userId, enabled);
   const forecast = useSelector(selectWinterForecast);
   const canUndo = useSelector(selectWinterCanUndo);
@@ -156,24 +199,47 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       previousSaveFailed = !saveWinterDoc(docRef.current, previousUserRef.current);
     }
     const restore = resolveWinterRestore(userId);
+    // A layout switch remounts this hook for the same account: keep the live forecast, its overrides and its undo history.
+    const keepsLiveForecast = isWinterAccountLoaded(store, userId);
+    const { forecast: restoredForecast, editor: restoredEditor, overrides } = resolveRestoredState(store, keepsLiveForecast, restore);
+    if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
+    markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
     areaCoalesceRef.current = null;
-    forecastRef.current = restore.forecast;
-    activeCategoriesRef.current = restore.activeCategories;
-    thresholdsRef.current = restore.thresholds;
-    docRef.current = projectWinterDoc(restore.editor, restore.forecast, restore.activeCategories, restore.thresholds);
-    dispatch(replaceWinterForecast(restore.forecast));
-    syncRestoredBaseline(restore.forecast);
-    setEditor(restore.editor);
-    setActiveCategories(restore.activeCategories);
-    setThresholds(restore.thresholds);
+    forecastRef.current = restoredForecast;
+    activeCategoriesRef.current = overrides.activeCategories;
+    thresholdsRef.current = overrides.thresholds;
+    docRef.current = projectWinterDoc(restoredEditor, restoredForecast, overrides.activeCategories, overrides.thresholds);
+    syncRestoredBaseline(restoredForecast);
+    setEditor(restoredEditor);
+    setActiveCategories(overrides.activeCategories);
+    setThresholds(overrides.thresholds);
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
     setSaveStatus(previousSaveFailed ? 'error' : 'saved');
     restoredScopeRef.current = scopeKey;
     previousUserRef.current = userId;
-  }, [dispatch, enabled, syncRestoredBaseline, userId]);
+  }, [dispatch, enabled, store, syncRestoredBaseline, userId]);
+
+  // Remember the overrides when this layout unmounts so the next layout can continue the same session.
+  // A layout switch mounts the other layout in the same commit, before this timer runs, so it keeps
+  // the live forecast. Leaving the Winter page clears the mark, so reopening it reads the saved draft.
+  useLayoutEffect(() => {
+    mountedLayoutsByStore.set(store, (mountedLayoutsByStore.get(store) ?? 0) + 1);
+    return () => {
+      liveOverridesByStore.set(store, {
+        activeCategories: activeCategoriesRef.current,
+        thresholds: thresholdsRef.current,
+        editor: editorFieldsFromDoc(docRef.current),
+      });
+      mountedLayoutsByStore.set(store, (mountedLayoutsByStore.get(store) ?? 1) - 1);
+      // Forget the mark only if no layout is still mounted on this store when the timer runs.
+      setTimeout(() => {
+        if ((mountedLayoutsByStore.get(store) ?? 0) === 0) forgetWinterAccountLoaded(store);
+      }, 0);
+    };
+  }, [store]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
   useEffect(() => {

@@ -31,6 +31,8 @@ const HISTORY_LIMIT = 100;
 export interface WinterEditableSnapshot {
   layers: WinterLayer[];
   areas: WinterArea[];
+  /** Set only on steps that change the unit; ordinary edits leave the unit alone on undo. */
+  amountUnit?: WinterAmountUnit;
 }
 
 export interface WinterState {
@@ -53,16 +55,18 @@ const updateEntry = <T extends IdEntry>(entries: T[], entry: T): void => {
   if (index >= 0) entries[index] = entry;
 };
 const removeEntry = <T extends IdEntry>(entries: T[], id: string): T[] => entries.filter((existing) => existing.id !== id);
-const snapshotEditable = (forecast: WinterForecast): WinterEditableSnapshot => ({
+const snapshotEditable = (forecast: WinterForecast, withUnit: boolean): WinterEditableSnapshot => ({
   layers: current(forecast.layers),
   areas: current(forecast.areas),
+  ...(withUnit ? { amountUnit: forecast.amountUnit } : {}),
 });
 const restoreEditable = (state: WinterState, snapshot: WinterEditableSnapshot): void => {
   state.forecast.layers = snapshot.layers;
   state.forecast.areas = snapshot.areas;
+  if (snapshot.amountUnit) state.forecast.amountUnit = snapshot.amountUnit;
 };
-const recordEdit = (state: WinterState): void => {
-  state.past.push(snapshotEditable(state.forecast));
+const recordEdit = (state: WinterState, withUnit = false): void => {
+  state.past.push(snapshotEditable(state.forecast, withUnit));
   if (state.past.length > HISTORY_LIMIT) state.past.shift();
   state.future = [];
 };
@@ -193,16 +197,22 @@ const winterSlice = createSlice({
     setWinterTitle(state, action: PayloadAction<string>) { state.forecast.title = action.payload; },
     setWinterDiscussion(state, action: PayloadAction<string>) { state.forecast.discussion = action.payload; },
     setWinterAmountUnit(state, action: PayloadAction<WinterAmountUnit>) { state.forecast.amountUnit = action.payload; },
+    /** One undo step for a unit change together with its converted layers. */
+    changeWinterAmountUnit(state, action: PayloadAction<{ amountUnit: WinterAmountUnit; layers?: WinterLayer[] }>) {
+      recordEdit(state, true);
+      state.forecast.amountUnit = action.payload.amountUnit;
+      if (action.payload.layers) state.forecast.layers = action.payload.layers;
+    },
     undoWinterEdit(state) {
       const previous = state.past.pop();
       if (!previous) return;
-      state.future.unshift(snapshotEditable(state.forecast));
+      state.future.unshift(snapshotEditable(state.forecast, previous.amountUnit !== undefined));
       restoreEditable(state, previous);
     },
     redoWinterEdit(state) {
       const next = state.future.shift();
       if (!next) return;
-      state.past.push(snapshotEditable(state.forecast));
+      state.past.push(snapshotEditable(state.forecast, next.amountUnit !== undefined));
       restoreEditable(state, next);
     },
     replaceWinterForecast(_state, action: PayloadAction<WinterForecast>) { return { forecast: action.payload, past: [], future: [] }; },
@@ -216,7 +226,7 @@ export const {
   addWinterCategory, updateWinterCategory, removeWinterCategory,
   addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea,
   addWinterTimelineEntry, updateWinterTimelineEntry, setWinterTimelineEntries, removeWinterTimelineEntry,
-  setWinterTitle, setWinterDiscussion, setWinterAmountUnit, undoWinterEdit, redoWinterEdit,
+  setWinterTitle, setWinterDiscussion, setWinterAmountUnit, changeWinterAmountUnit, undoWinterEdit, redoWinterEdit,
   replaceWinterForecast, resetWinterForecast,
 } = winterSlice.actions;
 
