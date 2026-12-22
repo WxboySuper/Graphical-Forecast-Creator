@@ -94,7 +94,7 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     const allowedTypes = getOutlookConstraints(newDay).outlookTypes as readonly OutlookType[];
     const activeType = state.drawingState.activeOutlookType;
     if (allowedTypes.length > 0 && !allowedTypes.includes(activeType)) {
-      const nextType = allowedTypes.find(isOutlookTypeExposed) ?? allowedTypes[0];
+      const nextType = allowedTypes.find((type) => isOutlookTypeExposed(type)) ?? allowedTypes[0];
       state.drawingState.activeOutlookType = nextType;
       const defaultProbability = DEFAULT_PROBABILITIES[nextType];
       if (defaultProbability) {
