@@ -300,18 +300,31 @@ const getCollectionError = <T>(value: WinterRecord, spec: CollectionErrorSpec<T>
  * layer or category that is not there. Editors clean those links up. Loading
  * a forecast must not reject one over a stale link.
  */
+const getTitleError = (value: WinterRecord): string | null => {
+  if (value.title === undefined) return null;
+  if (typeof value.title !== 'string') return 'Winter title must be text.';
+  return value.title.length > MAX_WINTER_TITLE_LENGTH ? `Winter title exceeds ${MAX_WINTER_TITLE_LENGTH} characters.` : null;
+};
+
+/** Returns why the discussion text fails validation, or null when it passes. */
+const getDiscussionError = (value: WinterRecord): string | null => {
+  if (typeof value.discussion !== 'string') return 'Winter discussion must be text.';
+  return value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH
+    ? `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`
+    : null;
+};
+
+/** Returns the header problem: amount unit, title, or discussion. */
+const getHeaderError = (value: WinterRecord): string | null => {
+  if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return 'Winter amount unit is unsupported.';
+  return getTitleError(value) ?? getDiscussionError(value);
+};
+
 export const getWinterValidationError = (value: unknown): string | null => {
   if (!isRecord(value)) return 'Winter forecast must be an object.';
   if (!hasOnlyKeys(value, FORECAST_KEYS)) return 'Winter forecast contains unsupported fields.';
-  if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return 'Winter amount unit is unsupported.';
-  if (value.title !== undefined && typeof value.title !== 'string') return 'Winter title must be text.';
-  if (typeof value.title === 'string' && value.title.length > MAX_WINTER_TITLE_LENGTH) {
-    return `Winter title exceeds ${MAX_WINTER_TITLE_LENGTH} characters.`;
-  }
-  if (typeof value.discussion !== 'string') return 'Winter discussion must be text.';
-  if (value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH) {
-    return `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`;
-  }
+  const headerError = getHeaderError(value);
+  if (headerError) return headerError;
   const errors = [
     getCollectionError(value, { key: 'windows', check: isWinterTimeWindow, label: 'windows', singularLabel: 'window' }),
     getCollectionError(value, { key: 'layers', check: isWinterLayer, label: 'layers', singularLabel: 'layer' }),
