@@ -2,6 +2,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   canvasToLonLat,
+  convertAmount,
   createBlankDoc,
   createExampleDoc,
   formatRange,
@@ -188,5 +189,23 @@ describe('winterModel', () => {
     const shape = getCanvasShapes(doc, doc.windows[0].id)[0];
     expect(shape.rings).toHaveLength(2);
     expect(shape.rings[1].length).toBeGreaterThan(2);
+  });
+});
+
+describe('convertAmount', () => {
+  it('keeps open bounds open and leaves same-unit values unchanged', () => {
+    expect(convertAmount(null, 'inches', 'centimeters')).toBeNull();
+    expect(convertAmount(6, 'inches', 'inches')).toBe(6);
+  });
+
+  it('converts between inches and centimeters without drift over repeated toggles', () => {
+    for (const value of [0, 0.05, 0.1, 0.25, 1, 1.75, 2.5, 6, 12, 12.7]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'inches', 'centimeters');
+        current = convertAmount(current, 'centimeters', 'inches');
+      }
+      expect(current).toBe(value);
+    }
   });
 });

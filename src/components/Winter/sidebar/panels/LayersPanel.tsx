@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatThresholds, parseThresholds } from '../../core/winterReduxModel';
-import { kindLabel, layerSwatchColor, modeLabel, newId } from '../../core/winterModel';
+import { convertDocAmounts, kindLabel, layerSwatchColor, modeLabel, newId } from '../../core/winterModel';
 import type {
   WinterCategory,
   WinterForecastDoc,
@@ -171,10 +171,7 @@ const removeLayerFromDoc = (doc: WinterForecastDoc, layerId: string): WinterFore
 const nextAmountUnit = (value: string): WinterAmountUnit =>
   (value === 'centimeters' ? 'centimeters' : 'inches');
 
-const withAmountUnit = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => {
-  if (doc.amountUnit === amountUnit) return doc;
-  return { ...doc, amountUnit };
-};
+const withAmountUnit = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => convertDocAmounts(doc, amountUnit);
 
 const withLayerVisibility = (doc: WinterForecastDoc, layerId: string): WinterForecastDoc => ({
   ...doc,

@@ -137,6 +137,37 @@ export const formatNum = (value: number | null | undefined): string => {
   return String(Math.round(value * 1000) / 1000);
 };
 
+const CM_PER_INCH = 2.54;
+/** Rounds converted amounts to 6 decimals so repeated unit toggles stay exact. */
+const roundConvertedAmount = (value: number): number => Math.round(value * 1e6) / 1e6;
+
+/**
+ * Converts one categorical amount to the other unit so the physical value stays the same.
+ * Null (open bound) stays null. Probability values never go through this.
+ */
+export const convertAmount = (value: number | null, from: WinterAmountUnit, to: WinterAmountUnit): number | null => {
+  if (value === null || from === to) return value;
+  return roundConvertedAmount(to === 'centimeters' ? value * CM_PER_INCH : value / CM_PER_INCH);
+};
+
+/**
+ * Returns the document in the new unit with every categorical category bound converted.
+ * Probabilistic layers keep their percent values.
+ */
+export const convertDocAmounts = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => {
+  if (doc.amountUnit === amountUnit) return doc;
+  const from = doc.amountUnit;
+  const layers = doc.layers.map((layer) => (layer.mode === 'probabilistic' ? layer : {
+    ...layer,
+    categories: layer.categories.map((category) => ({
+      ...category,
+      min: convertAmount(category.min, from, amountUnit),
+      max: convertAmount(category.max, from, amountUnit),
+    })),
+  }));
+  return { ...doc, amountUnit, layers };
+};
+
 // skipcq: JS-D1001
 export const unitForMode = (mode: WinterLayerMode, amountUnit: WinterAmountUnit = 'inches'): string =>
   (mode === 'probabilistic' ? '%' : amountUnit === 'centimeters' ? 'cm' : 'in');
