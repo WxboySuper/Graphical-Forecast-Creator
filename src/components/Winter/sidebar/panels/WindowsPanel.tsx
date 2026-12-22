@@ -151,7 +151,7 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
               </label>
             </div>
           )}
-          {formError ? <p className="winter-form__error" role="alert">{formError}</p> : null}
+          {formError && type === 'period' && isReversedWinterRange({ starts, ends }) ? <p className="winter-form__error" role="alert">{formError}</p> : null}
           <div className="winter-form__actions">
             <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">Create window</button>
             <button type="button" className="winter-btn winter-btn--small" onClick={() => { setWindowFormOpen(false); setFormError(''); }}>Cancel</button>
