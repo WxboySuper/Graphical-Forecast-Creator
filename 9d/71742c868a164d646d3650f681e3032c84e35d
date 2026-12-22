@@ -1,0 +1,35 @@
+src/monitor/nwsAlertFeatureGuard.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 1-22
+docs/data/noaa-dat.md
+  s_7a969ea01218aa::t_c5433e4ae18c83 30-32
+src/utils/verificationV2/sources.test.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 10,19,27-31,33,292-325
+src/monitor/components/monitorMapFeatureSync.test.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 54-67
+src/utils/verificationV2/sources.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 21-26,190-195,201-202,209-212
+src/monitor/nwsAlerts.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 7,49,114-116
+src/monitor/components/monitorMapFeatureSync.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 101-110
+CHANGELOG.md
+  s_7a969ea01218aa::t_c5433e4ae18c83 19-20
+src/monitor/nwsAlerts.test.ts
+  s_7a969ea01218aa::t_c5433e4ae18c83 153-216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d71742c868a164d646d3650f681e3032c84e35d",
+  "prompts": {},
+  "sessions": {
+    "s_7a969ea01218aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ecdb7dbf-81a6-4ecf-8347-746d94718077",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
