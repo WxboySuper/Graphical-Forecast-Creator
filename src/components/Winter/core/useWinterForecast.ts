@@ -19,7 +19,7 @@ import {
   selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterForecast,
-  setWinterAmountUnit,
+  changeWinterAmountUnit,
   setWinterAreas,
   setWinterDiscussion,
   setWinterLayers,
@@ -87,14 +87,25 @@ const resolveRestoredState = (
   };
 };
 
-const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
-  if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
   if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.layersChanged) dispatch(setWinterLayers(update.layers));
   if (update.areasChanged) dispatch(setWinterAreas(update.areas));
   if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+};
+
+const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
+  // A unit change carries its converted layers in the same undo step.
+  if (update.amountUnitChanged) {
+    dispatch(changeWinterAmountUnit({
+      amountUnit: update.forecast.amountUnit,
+      layers: update.layersChanged ? update.layers : undefined,
+    }));
+  } else if (update.layersChanged) {
+    dispatch(setWinterLayers(update.layers));
+  }
+  dispatchFieldUpdates(dispatch, update);
 };
 
 export type WinterSaveStatus = 'saved' | 'saving' | 'error';
