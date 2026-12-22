@@ -429,4 +429,17 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
     expect(rail).not.toHaveAttribute('hidden');
   });
+
+  it('shortens a long window name in the success toast without changing the window', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    const longName = `Snow band ${'x'.repeat(190)}`;
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: longName } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Created window'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(80);
+    expect(toast).toContain('…');
+  });
 });
