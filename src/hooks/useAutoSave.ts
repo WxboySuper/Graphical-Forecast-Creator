@@ -10,9 +10,21 @@ import { getScopedStorageKey, getStorageScope } from '../utils/storageScope';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { serializeForecastWorkspace, withDiscussionDrafts } from '../utils/forecastWorkspacePersistenceAdapter';
 import { runExitPublishers } from '../utils/autoSaveExit';
+import {
+  observeAutoSaveStorage,
+  rememberAutoSaveVersion,
+  resolveAutoSaveConflict,
+  writeAutoSaveValue,
+} from './autoSaveVersionGuard';
+export {
+  isAutoSaveConflicted,
+  resolveAutoSaveConflict,
+  subscribeAutoSaveConflicts,
+} from './autoSaveVersionGuard';
 
 const AUTOSAVE_DELAY = 5000; // 5 seconds debounce
 const AUTO_SAVE_CLEARED_EVENT = 'gfc:autosave-cleared';
+const AUTO_SAVE_RESUMED_EVENT = 'gfc:autosave-resumed';
 
 interface AutoSaveClearedDetail {
   userId?: string | null;
@@ -121,7 +133,7 @@ const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflow
       serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata),
       discussionDraftsByScope,
     );
-    localStorage.setItem(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
+    writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
   } catch {
     // Auto-save silently fails to avoid disrupting editing.
   }
@@ -147,7 +159,22 @@ export const markAutoSaveRestored = (
   userId?: string | null,
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
 ): void => {
-  restoredScopes.add(getAutoSaveStorageKey(userId, workspaceId));
+  const key = getAutoSaveStorageKey(userId, workspaceId);
+  restoredScopes.add(key);
+  rememberAutoSaveVersion(key);
+};
+
+/** Resumes this tab's autosave after the user keeps this tab's version, and saves that version now. */
+export const keepThisTabAutoSave = (
+  userId?: string | null,
+  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
+): void => {
+  resolveAutoSaveConflict(getAutoSaveStorageKey(userId, workspaceId));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<AutoSaveScope>(AUTO_SAVE_RESUMED_EVENT, {
+      detail: { userId, workspaceId },
+    }));
+  }
 };
 
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
@@ -156,9 +183,9 @@ export const clearAutoSave = (
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
 ): void => {
   try {
-    localStorage.removeItem(getAutoSaveStorageKey(userId, workspaceId));
+    writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), null);
     if (userId) {
-      localStorage.removeItem(getWorkspaceAutoSaveBaseKey(workspaceId));
+      writeAutoSaveValue(getWorkspaceAutoSaveBaseKey(workspaceId), null);
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent<AutoSaveClearedDetail>(AUTO_SAVE_CLEARED_EVENT, {
@@ -221,8 +248,8 @@ const promoteAnonymousSnapshot = ({
 }: SnapshotStorageState): void => {
   if (scopedValue !== null) return;
   if (legacyValue === null) return;
-  localStorage.setItem(scopedKey, legacyValue);
-  localStorage.removeItem(anonymousKey);
+  if (!writeAutoSaveValue(scopedKey, legacyValue)) return;
+  writeAutoSaveValue(anonymousKey, null);
 };
 
 /** Reconciles live editor state with scoped storage without overwriting existing account data. */
@@ -237,10 +264,10 @@ const reconcileLiveSessionSnapshot = ({
   const liveValue = liveSession == null ? null : JSON.stringify(liveSession) ?? null;
   const preferred = pickNewestAutoSaveValue(legacyValue, liveValue);
   if (preferred !== null) {
-    localStorage.setItem(scopedKey, preferred);
+    writeAutoSaveValue(scopedKey, preferred);
   }
   if (legacyValue !== null) {
-    localStorage.removeItem(anonymousKey);
+    writeAutoSaveValue(anonymousKey, null);
   }
 };
 
@@ -582,6 +609,34 @@ const useAutoSaveExitHandlers = (
   }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
 };
 
+/**
+ * Watches this scope's key for writes from other tabs, and saves this tab's
+ * latest state when the user keeps it after a conflict.
+ */
+const useCrossTabAutoSaveGuard = (
+  userId: string | null | undefined,
+  workspaceId: ForecastWorkspaceId,
+  latestSnapshotRef: { current: ForecastSnapshot },
+): void => {
+  useEffect(() => {
+    const storageKey = getAutoSaveStorageKey(userId, workspaceId);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === storageKey) observeAutoSaveStorage(storageKey);
+    };
+    const handleResumed = (event: Event) => {
+      const detail = (event as CustomEvent<AutoSaveScope>).detail;
+      if (!detail || (detail.userId ?? null) !== (userId ?? null) || detail.workspaceId !== workspaceId) return;
+      persistAutoSave(createPendingAutoSave({ userId, workspaceId }, latestSnapshotRef.current));
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(AUTO_SAVE_RESUMED_EVENT, handleResumed);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(AUTO_SAVE_RESUMED_EVENT, handleResumed);
+    };
+  }, [userId, workspaceId, latestSnapshotRef]);
+};
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 export const useAutoSave = (
   userId?: string | null,
@@ -641,4 +696,5 @@ export const useAutoSave = (
     saveTimeoutRef,
     saveGenerationRef,
   });
+  useCrossTabAutoSaveGuard(userId, workspaceId, latestSnapshotRef);
 };

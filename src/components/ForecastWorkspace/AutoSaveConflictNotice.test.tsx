@@ -7,10 +7,11 @@ import { Provider } from 'react-redux';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView } from '../../store/forecastSlice';
-import { getAutoSaveStorageKey, markAutoSaveRestored, useAutoSave } from '../../hooks/useAutoSave';
+import { getAutoSaveStorageKey, markAutoSaveRestored, resolveAutoSaveConflict, useAutoSave } from '../../hooks/useAutoSave';
 import { serializeForecast } from '../../utils/fileUtils';
 import { trackEvent } from '../../lib/telemetry/events';
 import { reloadAutoSaveFromOtherTab } from '../../pages/forecastPageController';
+import { resetAutoSaveVersionGuard } from '../../hooks/autoSaveVersionGuard';
 import { AutoSaveConflictNotice } from './AutoSaveConflictNotice';
 
 jest.mock('../../utils/fileUtils', () => ({
@@ -47,20 +48,28 @@ describe('AutoSaveConflictNotice', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     localStorage.clear();
+    resetAutoSaveVersionGuard();
     jest.mocked(trackEvent).mockClear();
-    jest.mocked(reloadAutoSaveFromOtherTab).mockReset().mockReturnValue(true);
+    jest.mocked(reloadAutoSaveFromOtherTab).mockReset().mockImplementation(() => {
+      resolveAutoSaveConflict(KEY);
+      return true;
+    });
     addToast.mockClear();
     (serializeForecast as jest.Mock).mockReset().mockImplementation(
       (_cycle: unknown, mapView: { zoom: number }) => ({ zoom: mapView.zoom }),
     );
     store = createStore();
+  });
+
+  /** Mounts this tab's editor for a case and records its restored (empty) baseline. */
+  const mountTab = () => {
     render(
       <Provider store={store}>
         <Harness />
       </Provider>,
     );
     markAutoSaveRestored(undefined, 'severe');
-  });
+  };
 
   afterEach(() => {
     jest.useRealTimers();
@@ -82,6 +91,7 @@ describe('AutoSaveConflictNotice', () => {
   };
 
   test('stays hidden for a single tab', () => {
+    mountTab();
     act(() => {
       store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
       jest.advanceTimersByTime(5000);
@@ -92,6 +102,7 @@ describe('AutoSaveConflictNotice', () => {
   });
 
   test('appears with both recovery choices and records that it was shown', () => {
+    mountTab();
     causeConflict();
 
     const notice = screen.getByRole('alert');
@@ -102,6 +113,7 @@ describe('AutoSaveConflictNotice', () => {
   });
 
   test("Load other tab's version loads the other version and hides the notice", () => {
+    mountTab();
     causeConflict();
 
     fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
@@ -115,6 +127,7 @@ describe('AutoSaveConflictNotice', () => {
   });
 
   test("Load other tab's version keeps the notice when the other version cannot be read", () => {
+    mountTab();
     causeConflict();
     jest.mocked(reloadAutoSaveFromOtherTab).mockReturnValue(false);
 
@@ -125,6 +138,7 @@ describe('AutoSaveConflictNotice', () => {
   });
 
   test("Keep this tab's version saves this tab's state, hides the notice and records the choice", () => {
+    mountTab();
     causeConflict();
     act(() => {
       store.dispatch(setMapView({ center: [35, -97], zoom: 7 }));

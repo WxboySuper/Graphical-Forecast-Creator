@@ -68,6 +68,7 @@ import { useLegacyForecastNotice } from '../hooks/useLegacyForecastNotice';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import ForecastWorkflowPanel from '../components/ForecastWorkflow/ForecastWorkflowPanel';
 import { ForecastWorkspaceSurfaces } from '../components/ForecastWorkspace/ForecastWorkspaceSurfaces';
+import { AutoSaveConflictNotice } from '../components/ForecastWorkspace/AutoSaveConflictNotice';
 import { ALL_WORKSPACE_SURFACES, useWorkspaceSurface, type WorkspaceSurface } from '../components/ForecastWorkspace/useWorkspaceSurface';
 
 /** Custom has no Review surface; a stale review link falls back to the map. */
@@ -855,6 +856,7 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
           </span>
         </div>
       ) : null}
+      <AutoSaveConflictNotice userId={user?.uid} workspaceId={workspaceId} addToast={addToast} />
       <div ref={workspaceRef} role="region" tabIndex={-1} aria-label="Forecast workspace" className="forecast-page-workspace" data-testid="forecast-page-workspace">
         <ForecastWorkspaceSurfaces
           workspaceId={workspaceId}

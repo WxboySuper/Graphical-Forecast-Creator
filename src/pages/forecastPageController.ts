@@ -36,7 +36,8 @@ export { getForecastImportWorkspaceError };
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastDataFromWorkspacePayload, type ForecastWorkspacePayload } from '../utils/forecastWorkspacePersistence';
 import type { ForecastImportResult } from '../utils/forecastTransfer';
-import { getAutoSaveStorageKey, markAutoSaveRestored, migrateWorkspaceAutoSaves, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
+import { getAutoSaveStorageKey, markAutoSaveRestored, migrateWorkspaceAutoSaves, resolveAutoSaveConflict, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
+import { writeAutoSaveValue } from '../hooks/autoSaveVersionGuard';
 import {
   DAY_ROLLOVER_CHECK_INTERVAL_MS,
   DAY_ROLLOVER_LAST_ACTIVE_KEY,
@@ -467,8 +468,8 @@ const shouldSkipLocalRestore = (
 
 const copyLegacyAutoSaveToScopedStorage = (scopedKey: string, legacyValue: string | null): void => {
   if (legacyValue === null) return;
-  localStorage.setItem(scopedKey, legacyValue);
-  localStorage.removeItem('forecastData');
+  if (!writeAutoSaveValue(scopedKey, legacyValue)) return;
+  writeAutoSaveValue('forecastData', null);
 };
 
 interface LocalRestoreCandidate {
@@ -537,6 +538,34 @@ const restoreAvailableSession = (
     || restoreLocalSession({ dispatch, addToast, currentSession, userId, workspaceId });
 };
 
+/**
+ * Loads the other tab's saved version of this scope into the editor after a
+ * cross-tab conflict. Returns false, and keeps the conflict, when that version
+ * cannot be read.
+ */
+export const reloadAutoSaveFromOtherTab = ({
+  dispatch,
+  addToast,
+  userId,
+  workspaceId = DEFAULT_FORECAST_WORKSPACE,
+}: {
+  dispatch: ShortcutDispatch;
+  addToast: AddToastFn;
+  userId?: string | null;
+  workspaceId?: ForecastWorkspaceId;
+}): boolean => {
+  const storageKey = getAutoSaveStorageKey(userId, workspaceId);
+  const data = parseStoredForecastPayload(localStorage.getItem(storageKey), workspaceId);
+  if (!data) {
+    addToast("The other tab's version could not be loaded.", 'error');
+    return false;
+  }
+  restoreStoredForecastPayload(data, dispatch, true);
+  resolveAutoSaveConflict(storageKey);
+  addToast("Loaded the other tab's version.", 'success');
+  return true;
+};
+
 export const buildRestoreKey = (
   userId?: string | null,
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
@@ -585,7 +614,6 @@ export const useSessionRestore = (
       previousUserIdRef.current = userId;
       const restoreKey = buildRestoreKey(userId, workspaceId);
       if (appliedRestoreKeyRef.current === restoreKey) {
-        markAutoSaveRestored(userId, workspaceId);
         setRestoreAttempted(true);
         return;
       }

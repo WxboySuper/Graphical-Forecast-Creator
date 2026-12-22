@@ -17,6 +17,7 @@ import {
   useAutoSave,
 } from './useAutoSave';
 import { serializeForecast } from '../utils/fileUtils';
+import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
 
 jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(),
@@ -55,17 +56,22 @@ describe('useAutoSave cross-tab conflicts', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     localStorage.clear();
+    resetAutoSaveVersionGuard();
     (serializeForecast as jest.Mock).mockReset().mockImplementation(
       (_cycle: unknown, mapView: { zoom: number }) => ({ zoom: mapView.zoom }),
     );
     store = createStore();
+  });
+
+  /** Mounts this tab's editor for a case and records its restored (empty) baseline. */
+  const mountTab = () => {
     render(
       <Provider store={store}>
         <Harness />
       </Provider>,
     );
     markAutoSaveRestored(undefined, 'severe');
-  });
+  };
 
   afterEach(() => {
     jest.useRealTimers();
@@ -85,6 +91,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   };
 
   test('a stale tab debounced save does not overwrite a newer version from another tab', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
     expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(6));
@@ -98,6 +105,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('a stale tab notices another tab write even when no storage event arrives', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
 
@@ -110,6 +118,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('a pagehide flush does not overwrite a newer version from another tab', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
 
@@ -123,6 +132,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('clearing a conflicted autosave does not delete another tab version', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
     act(() => writeFromOtherTab(KEY, payloadAtZoom(9)));
@@ -133,6 +143,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('a single tab keeps autosaving on every debounce and never shows a conflict', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
     expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(6));
@@ -145,6 +156,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('a change to another workspace key is not a conflict for Severe', () => {
+    mountTab();
     act(() => writeFromOtherTab(CUSTOM_KEY, payloadAtZoom(3)));
 
     expect(isAutoSaveConflicted(KEY)).toBe(false);
@@ -154,6 +166,7 @@ describe('useAutoSave cross-tab conflicts', () => {
   });
 
   test('keeping this tab version overwrites the other tab version and resumes autosave', () => {
+    mountTab();
     editZoom(6);
     advanceDebounce();
     act(() => writeFromOtherTab(KEY, payloadAtZoom(9)));

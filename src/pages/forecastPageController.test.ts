@@ -31,7 +31,8 @@ import {
   useSessionRestore,
 } from './forecastPageController';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
-import { getAutoSaveStorageKey, isAutoSaveConflicted, markAutoSaveConflict } from '../hooks/useAutoSave';
+import { getAutoSaveStorageKey, isAutoSaveConflicted } from '../hooks/useAutoSave';
+import { observeAutoSaveStorage, rememberAutoSaveVersion, resetAutoSaveVersionGuard } from '../hooks/autoSaveVersionGuard';
 import type { ForecastImportResult } from '../utils/forecastTransfer';
 
 const createForecastCycle = () =>
@@ -517,6 +518,10 @@ describe('forecastPageController', () => {
 });
 
 describe('reloadAutoSaveFromOtherTab', () => {
+  beforeEach(() => {
+    resetAutoSaveVersionGuard();
+  });
+
   afterEach(() => {
     localStorage.clear();
   });
@@ -528,8 +533,9 @@ describe('reloadAutoSaveFromOtherTab', () => {
       createForecastCycle(),
       { center: [39.8, -98.5], zoom: 5 },
     );
+    rememberAutoSaveVersion(key);
     localStorage.setItem(key, JSON.stringify(otherTabPayload));
-    markAutoSaveConflict(key);
+    observeAutoSaveStorage(key);
     const dispatch = jest.fn();
     const addToast = jest.fn();
 
@@ -543,8 +549,9 @@ describe('reloadAutoSaveFromOtherTab', () => {
 
   test('keeps the conflict when the other tab version is missing or unreadable', () => {
     const key = getAutoSaveStorageKey(null, 'severe');
+    rememberAutoSaveVersion(key);
     localStorage.setItem(key, 'not json');
-    markAutoSaveConflict(key);
+    observeAutoSaveStorage(key);
     const dispatch = jest.fn();
     const addToast = jest.fn();
 
