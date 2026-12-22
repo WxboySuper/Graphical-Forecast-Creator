@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Severe drawing after a day switch:** Switching to Day 3 or Days 4-8 now resets an outlook type that day does not allow (for example Tornado), so a polygon drawn right after the switch is saved instead of silently dropped.
 - **Monitor with malformed alert data:** A single bad NWS alert, such as an empty entry or an unsupported shape, is now skipped instead of blanking the whole Monitor page. The other alerts still draw.
 - **Severe categorical after deleting polygons:** Deleting the last probabilistic polygon for a day now clears the automatically generated categorical areas (MRGL, SLGT and the rest) instead of leaving them in the forecast.
 - **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
