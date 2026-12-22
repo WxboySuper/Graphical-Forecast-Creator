@@ -625,6 +625,54 @@ describe('useForecastGrade', () => {
       });
     });
 
+    test('changing the report date while a restored snapshot loads keeps its DAT evidence', async () => {
+      mockResolveNativeFileContent.mockReturnValueOnce({
+        forecastCycle: sampleCycle,
+        workspaceId: 'severe',
+        mapView: undefined,
+        cycleMetadata: undefined,
+      } as never);
+      let restoreDatSignal: AbortSignal | undefined;
+      let resolveRestoreDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        (_date, signal) =>
+          new Promise((resolve) => {
+            restoreDatSignal = signal;
+            resolveRestoreDat = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      const snapshot = {
+        card: { id: 'card-snap', sourceLabel: 'Cloud snapshot' },
+        package: samplePackage,
+        forecast: { kind: 'serialized-snap' },
+        reportDate: '2026-07-28',
+      } as never;
+      act(() => {
+        result.current.applyGradeSnapshot(snapshot);
+      });
+
+      // Editing the date discards any grade run; it must not cancel the restore's DAT request.
+      act(() => {
+        result.current.setReportDate('2026-07-27');
+      });
+      expect(restoreDatSignal?.aborted).toBe(false);
+
+      const restoredDat = {
+        tracks: [],
+        damagePoints: [],
+        damagePolygons: [],
+        loadedAt: '2026-07-28T00:00:00.000Z',
+      };
+      await act(async () => {
+        resolveRestoreDat?.(restoredDat);
+      });
+
+      expect(result.current.datError).toBeNull();
+      expect(result.current.datEvidence).toEqual(restoredDat);
+    });
+
     test('a discarded run cannot replace the progress of a newer run', async () => {
       let staleProgress: ((value: { fraction: number; label: string }) => void) | undefined;
       let resolveStaleGrade: ((value: unknown) => void) | undefined;
