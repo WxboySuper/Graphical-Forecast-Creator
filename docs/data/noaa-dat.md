@@ -27,7 +27,9 @@ The adapter uses these layers:
 - Layer 2: damage polygons / surveyed damage areas
 
 Queries request `f=geojson`, `returnGeometry=true`, and `outSR=4326`. Date
-filters use ArcGIS epoch-millisecond `time=start,end` values. Viewport filters
+filters use ArcGIS epoch-millisecond `time=start,end` values. For Forecast
+Grade, a report date covers the SPC report day: `[D 12Z, D+1 12Z)`, the same
+window as the storm reports. "Use today" resolves to the current SPC report day. Viewport filters
 use an `esriGeometryEnvelope` in EPSG:4326. Pages are fetched until the
 service stops returning `exceededTransferLimit`; the client bounds each page
 at NOAA's advertised 2,000 records.

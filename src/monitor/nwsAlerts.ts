@@ -4,6 +4,7 @@
  */
 import type { FeatureCollection } from 'geojson';
 import { Fill, Stroke, Style } from 'ol/style';
+import { isReadableNwsAlertFeature } from './nwsAlertFeatureGuard';
 
 export const MAX_ACTIVE_ALERTS = 500;
 /** The alerts API rejects a `limit` query parameter (HTTP 400), so the cap is applied to the response instead. */
@@ -45,7 +46,7 @@ export const filterNwsAlertCollection = (
   },
 ): NwsAlertFeatureCollection => {
   const features = collection.features.filter((feature) => {
-    if (!feature.geometry) {
+    if (!feature || !feature.geometry) {
       return false;
     }
 
@@ -110,7 +111,9 @@ export const fetchActiveNwsAlerts = async (): Promise<NwsAlertFeatureCollection>
   const payload = await response.json() as NwsAlertFeatureCollection;
   return {
     type: 'FeatureCollection',
-    features: Array.isArray(payload.features) ? payload.features.slice(0, MAX_ACTIVE_ALERTS) : [],
+    features: Array.isArray(payload.features)
+      ? payload.features.filter(isReadableNwsAlertFeature).slice(0, MAX_ACTIVE_ALERTS)
+      : [],
   };
 };
 
