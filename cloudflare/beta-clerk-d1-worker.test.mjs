@@ -2856,3 +2856,59 @@ test('cloud cycle writes reject a Winter envelope that breaks the Winter schema'
     assert.equal(db.cloudCycles.has('user_beta_test:winter-bad'), false);
   });
 });
+
+// Workers Rate Limiting bindings: a refusing binding must stop the request before any D1 or Stripe work,
+// and the key must be the signed-in Clerk user, so one user's budget never spends another's.
+const refusingLimiter = (keys) => ({
+  limit: async ({ key }) => {
+    keys.push(key);
+    return { success: false };
+  },
+});
+
+test('cloud cycle saves past the save limit answer 429 before any D1 write, keyed by the signed-in user', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const keys = [];
+  const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: refusingLimiter(keys) };
+  const cycle = { id: 'cycle-limited', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: cycle });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('Retry-After'), '60');
+    assert.deepEqual(await response.json(), { error: 'Too many cloud cycle saves right now. Please wait a moment and try again.' });
+    assert.deepEqual(keys, ['user_beta_test']);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-limited'), false);
+  });
+});
+
+test('cloud cycle saves go through when the rate limit binding fails, so an outage never blocks a legitimate save', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: { limit: async () => { throw new Error('binding offline'); } } };
+  const cycle = { id: 'cycle-outage', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-outage'), true);
+  });
+});
+
+test('billing checkout past the checkout limit answers 429 before any Stripe call, keyed by the signed-in user', async () => {
+  const keys = [];
+  const env = {
+    ...createEnv(),
+    STRIPE_SECRET_KEY: 'sk_test',
+    STRIPE_PRICE_MONTHLY: 'price_monthly',
+    BILLING_CHECKOUT_RATE_LIMIT: refusingLimiter(keys),
+  };
+  await withClerkFetch(async () => {
+    await withStripeFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 429);
+      assert.equal(response.headers.get('Retry-After'), '60');
+      assert.deepEqual(keys, ['user_beta_test']);
+    }, () => {
+      throw new Error('Stripe must not be called while checkout is rate limited');
+    });
+  });
+});
