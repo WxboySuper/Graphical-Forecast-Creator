@@ -1,0 +1,45 @@
+docs/agents/feature-exposure.md
+  s_ebdbccc2479955::t_211885c05000fa 42-46
+docs/architecture/forecast-workspace-route-state-914.md
+  s_ebdbccc2479955::t_b72ffc926962ea 13,44-50,54
+docs/workflow-analytics.md
+  s_ebdbccc2479955::t_30821f833335be 7
+docs/guide/05-feature-gating.md
+  s_ebdbccc2479955::t_e9f30174764db2 20-21
+docs/guide/01-what-is-gfc.md
+  s_ebdbccc2479955::t_594f5f978a8307 31
+docs/architecture/forecast-workspace-boundaries.md
+  s_ebdbccc2479955::t_f52b78a6bd60cc 272
+  s_ebdbccc2479955::t_0e1f2f9c2d5d90 23,179-184,247-252
+docs/guide/08-product-and-data-reference.md
+  s_ebdbccc2479955::t_14c17260969659 11,35
+docs/agents/codebase.md
+  s_ebdbccc2479955::t_24ab3389b782b6 26,50
+  s_e21f514b158b36::t_4986c903cce614 51
+docs/architecture/winter-state-contract.md
+  s_ebdbccc2479955::t_89322c29835e47 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1759696147ac0fd05464f38f8530e28463d06244",
+  "prompts": {},
+  "sessions": {
+    "s_e21f514b158b36": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d63efe94cffeUKHGo6LKwzDwrc",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ebdbccc2479955": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d63c3d3d9ffeN7eviWIMoymNbs",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
