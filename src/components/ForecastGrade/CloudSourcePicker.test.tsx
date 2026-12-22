@@ -2,7 +2,6 @@
  * Cloud-source picker tests. The Grade picker lists only Severe, Custom, and legacy cloud packages
  * so a Winter copy can never be chosen where a Severe payload is expected.
  */
-import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import CloudSourcePicker from './CloudSourcePicker';
 import type { CloudCycleMetadata } from '../../types/cloudCycles';
