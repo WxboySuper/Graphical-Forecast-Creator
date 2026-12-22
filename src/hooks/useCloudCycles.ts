@@ -27,6 +27,7 @@ import { isWinterWorkspaceSave } from '../utils/forecastWorkspacePersistence';
 import { readLocalTestAccount } from '../lib/localTestAccount';
 import { trackEvent } from '../lib/telemetry';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
+import { writeOpenCloudCopy } from '../utils/cloudSessionStorage';
 
 export interface UseCloudCyclesResult {
   cycles: CloudCycleMetadata[];
@@ -573,6 +574,11 @@ async function executeCloudSave({
   const freshness = readCloudSaveFreshness({ expectedCurrentCycleId, expectedUserId, currentCloudRef, currentUserIdRef });
   if (isStaleCloudSaveCompletion(freshness)) {
     return resolveStaleCloudSaveResult(result);
+  }
+  // Record a newly created copy here, not only in component state, so a save that finishes
+  // after its workspace unmounts still leaves the next save pointing at this copy.
+  if (result.success && result.data) {
+    writeOpenCloudCopy({ userId, workspaceId }, { id: result.data, label });
   }
   return resolveCurrentCloudSaveResult({ result, savedCycleId, label, user, setError, updateSyncState, setCurrentCloud });
 }
