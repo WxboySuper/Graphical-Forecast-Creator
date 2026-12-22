@@ -207,7 +207,10 @@ jobs:
               --notes "Rolling feed the desktop app reads for updates. Download installers from the versioned desktop-v releases." \
               --prerelease --latest=false
           fi
-          for asset in $(gh release view "$FEED_TAG" --json assets --jq '.assets[].name'); do
-            gh release delete-asset "$FEED_TAG" "$asset" --yes
-          done
+          # Upload first so the feed always has valid metadata, then prune files from older versions.
           gh release upload "$FEED_TAG" artifacts/* --clobber
+          for asset in $(gh release view "$FEED_TAG" --json assets --jq '.assets[].name'); do
+            if [ ! -e "artifacts/$asset" ]; then
+              gh release delete-asset "$FEED_TAG" "$asset" --yes
+            fi
+          done
