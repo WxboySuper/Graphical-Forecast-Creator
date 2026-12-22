@@ -3,7 +3,7 @@
  * identity is what survives a workspace remount (a layout switch or a reload). A save
  * after that must update the open copy, not file a second one.
  */
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -32,6 +32,19 @@ jest.mock('../../../lib/telemetry', () => ({ trackEvent: jest.fn() }));
 
 const USER_ID = 'user-1';
 const OPEN_COPY_ID = 'cycle-open';
+const openCopyMetadata = {
+  id: OPEN_COPY_ID,
+  userId: USER_ID,
+  workspaceId: 'winter',
+  label: 'Opened storm',
+  cycleDate: '2026-12-22',
+  createdAt: '',
+  updatedAt: '',
+  forecastDays: 0,
+  totalOutlooks: 0,
+  totalFeatures: 0,
+  isReadOnly: false,
+};
 
 const buildStore = () => configureStore({ reducer: { winter: winterReducer } });
 const wrapperFor = (store: ReturnType<typeof buildStore>) =>
@@ -58,7 +71,10 @@ describe('useWinterCloud after the workspace remounts', () => {
     jest.mocked(useEntitlement).mockReturnValue({ premiumActive: true, effectiveSource: 'stripe' } as unknown as ReturnType<typeof useEntitlement>);
     jest.mocked(readLocalTestAccount).mockReturnValue(null);
     jest.mocked(listCloudCycles).mockResolvedValue({ success: true, data: [] });
-    jest.mocked(subscribeToCloudCycles).mockReturnValue(() => undefined);
+    jest.mocked(subscribeToCloudCycles).mockImplementation(({ onUpdate }) => {
+      onUpdate([openCopyMetadata]);
+      return () => undefined;
+    });
     jest.mocked(saveCloudCycle).mockResolvedValue({ success: true, data: OPEN_COPY_ID });
   });
 
@@ -108,6 +124,48 @@ describe('useWinterCloud after the workspace remounts', () => {
     await act(async () => { await after.result.current.saveToCloud(); });
 
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
+  });
+
+  it('files a new copy when the recorded copy was deleted since it was opened', async () => {
+    const store = buildStore();
+    stageOpenCopy();
+    const wrapper = wrapperFor(store);
+    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
+    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    before.unmount();
+    jest.mocked(subscribeToCloudCycles).mockImplementation(({ onUpdate }) => {
+      onUpdate([]);
+      return () => undefined;
+    });
+
+    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    await act(async () => { await after.result.current.saveToCloud(); });
+
+    expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
+  });
+
+  it('keeps the copy id when a save started before a layout switch finishes after it', async () => {
+    const store = buildStore();
+    const wrapper = wrapperFor(store);
+    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
+    let finishSave: (value: { success: true; data: string }) => void = () => undefined;
+    jest.mocked(saveCloudCycle).mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
+
+    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    let inFlight: Promise<void> = Promise.resolve();
+    act(() => { inFlight = before.result.current.saveToCloud(); });
+    await waitFor(() => expect(saveCloudCycle).toHaveBeenCalledTimes(1));
+    before.unmount();
+    await act(async () => {
+      finishSave({ success: true, data: OPEN_COPY_ID });
+      await inFlight;
+    });
+
+    jest.mocked(saveCloudCycle).mockResolvedValue({ success: true, data: OPEN_COPY_ID });
+    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    await act(async () => { await after.result.current.saveToCloud(); });
+
+    expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: OPEN_COPY_ID }));
   });
 
   it('files a new copy only when no cloud copy was opened', async () => {
