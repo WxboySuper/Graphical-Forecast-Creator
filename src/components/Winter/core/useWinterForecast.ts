@@ -50,6 +50,7 @@ import {
 } from './winterReduxModel';
 import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
+import type { WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
 
@@ -70,6 +71,8 @@ export interface WinterForecastController {
   updateDoc: (updater: (previous: WinterForecastDoc) => WinterForecastDoc) => WinterForecastDoc;
   commitAreas: (updater: (areas: WinterArea[]) => WinterArea[], coalesceKey?: string) => boolean;
   replaceDoc: (next: WinterForecastDoc) => void;
+  /** Replaces the editor with a stored Winter forecast, such as one opened from the cloud. */
+  replaceStoredForecast: (forecast: WinterForecast) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -283,6 +286,26 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   }, [dispatch, enabled]);
 
   // skipcq: JS-D1001
+  const replaceStoredForecast = useCallback((stored: WinterForecast) => {
+    const nextEditor: WinterEditorFields = { ...editorFieldsFromDoc(docRef.current), activeWindowId: null, activeLayerId: null };
+    const nextOverrides = editorOverridesFromLayers(storedLayersToLegacy(stored.layers, {}, {}));
+    forecastRef.current = stored;
+    activeCategoriesRef.current = nextOverrides.activeCategories;
+    thresholdsRef.current = nextOverrides.thresholds;
+    docRef.current = projectWinterDoc(nextEditor, stored, nextOverrides.activeCategories, nextOverrides.thresholds);
+    dispatch(replaceWinterForecast(stored));
+    setEditor(nextEditor);
+    setActiveCategories(nextOverrides.activeCategories);
+    setThresholds(nextOverrides.thresholds);
+    dirtyRef.current = true;
+    areaCoalesceRef.current = null;
+    setToolState('select');
+    setPickedAreaId(null);
+    setDiscussionResetKey((key) => key + 1);
+    setSaveStatus(enabled ? 'saving' : 'saved');
+  }, [dispatch, enabled]);
+
+  // skipcq: JS-D1001
   const undo = useCallback(() => {
     if (!canUndo) return;
     dispatch(undoWinterEdit());
@@ -323,6 +346,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     updateDoc,
     commitAreas,
     replaceDoc,
+    replaceStoredForecast,
     undo,
     redo,
     canUndo,

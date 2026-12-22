@@ -84,7 +84,9 @@ export type WinterTool = 'select' | 'draw';
 export type WinterNotify = (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 
 export interface WinterCloudState {
-  plan: 'active' | 'lapsed';
-  lastCloudSave: string;
-  copyExists: boolean;
+  /** Premium active, a lapsed Stripe subscription, or no Premium ever. */
+  plan: 'active' | 'lapsed' | 'free';
+  /** Local time of the last successful cloud save in this session, or null before one. */
+  lastCloudSave: string | null;
+  saving: boolean;
 }

@@ -18,6 +18,7 @@ import { WinterCompare } from '../core/WinterCompare';
 import { WinterRail, type WinterRailTab } from './WinterRail';
 import { WinterExportDialog, WinterSaveDialog } from '../core/WinterDialogs';
 import { useWinterForecast } from '../core/useWinterForecast';
+import { useWinterCloud } from '../core/useWinterCloud';
 import type { NewTimelineInput } from './panels/TimelinePanel';
 import type { NewWindowInput } from './panels/WindowsPanel';
 import { trackEvent } from '../../../lib/telemetry/events';
@@ -32,7 +33,6 @@ import {
 } from '../core/winterModel';
 import type {
   WinterArea,
-  WinterCloudState,
   WinterForecastDoc,
   WinterNotify,
   WinterTimelineEntry,
@@ -44,7 +44,6 @@ import '../core/Winter.css';
 const WinterMap = lazy(() => import('../core/WinterMap').then((module) => ({ default: module.WinterMap })));
 
 // skipcq: JS-D1001
-const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
 
 export interface WinterSidebarWorkspaceProps {
   /** Signed-in account id, or null for the anonymous local workspace. */
@@ -63,6 +62,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   }, [addToast]);
 
   const controller = useWinterForecast(userId, authReady);
+  const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
   const {
     doc,
     updateDoc,
@@ -86,12 +86,6 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
 
-  const [cloudState, setCloudState] = useState<WinterCloudState>({
-    plan: 'active',
-    lastCloudSave: 'Today, 2:10 PM',
-    copyExists: true,
-  });
-  const [cloudSnapshot, setCloudSnapshot] = useState<WinterForecastDoc>(() => createExampleDoc());
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
@@ -289,29 +283,6 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     setWindowFormRequestKey((key) => key + 1);
   }, []);
 
-  const handleOpenCloudCopy = useCallback(() => {
-    replaceDoc(cloneDoc(cloudSnapshot));
-    setCompareOpen(false);
-    notify('Opened the cloud copy', 'success');
-  }, [cloudSnapshot, notify, replaceDoc]);
-
-  const handleSaveToCloud = useCallback(() => {
-    const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setCloudSnapshot(cloneDoc(doc));
-    setCloudState((previous) => ({
-      ...previous,
-      plan: 'active',
-      copyExists: true,
-      lastCloudSave: `Just now (${time})`,
-    }));
-    notify('Saved to the cloud', 'success');
-  }, [doc, notify]);
-
-  const handleDeleteCloudCopy = useCallback(() => {
-    setCloudState((previous) => ({ ...previous, copyExists: false }));
-    notify('Cloud copy deleted. Your local forecast is untouched.', 'info');
-  }, [notify]);
-
   const handleExportJson = useCallback(() => {
     downloadJsonExport(doc);
     trackEvent('winter_exported', 'json');
@@ -335,10 +306,6 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
 
   const handleExportDialogExported = useCallback((format: 'svg' | 'png') => {
     trackEvent('winter_exported', format);
-  }, []);
-
-  const handlePlanChange = useCallback((plan: WinterCloudState['plan']) => {
-    setCloudState((previous) => ({ ...previous, plan }));
   }, []);
 
   const handleOpenWindowFromCompare = useCallback((windowId: string) => {
@@ -477,11 +444,8 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
         updateDoc={updateDoc}
         saveStatus={controller.saveStatus}
         lastSaved={controller.lastSaved}
-        cloudState={cloudState}
-        onPlanChange={handlePlanChange}
-        onSaveToCloud={handleSaveToCloud}
-        onOpenCloudCopy={handleOpenCloudCopy}
-        onDeleteCloudCopy={handleDeleteCloudCopy}
+        cloudState={cloud.cloudState}
+        onSaveToCloud={cloud.saveToCloud}
         onExportJson={handleExportJson}
         onImportJsonText={handleImportJsonText}
         onNewBlank={handleNewBlank}

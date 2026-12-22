@@ -1,5 +1,5 @@
 /** Action handlers for the bottom layout. State lives in core; these only wire user intents to it. */
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type OLMap from 'ol/Map';
 import type { Polygon } from 'geojson';
 import { centerBoxPolygon } from '../core/mapBox';
@@ -9,7 +9,6 @@ import { createBlankDoc, createExampleDoc, getActiveLayer, newId, sanitizeWinter
 import type { useWinterForecast } from '../core/useWinterForecast';
 import type {
   WinterArea,
-  WinterCloudState,
   WinterForecastDoc,
   WinterNotify,
   WinterTimelineEntry,
@@ -20,8 +19,6 @@ import type { NewTimelineInput } from '../sidebar/panels/TimelinePanel';
 
 export type Surface = 'map' | 'discussion' | 'timeline';
 export type BottomTab = 'draw' | 'windows' | 'layers' | 'categories' | 'areas';
-
-const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
 
 interface UiSetters {
   setCompareOpen: (open: boolean) => void;
@@ -168,12 +165,9 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<Args, 'c
   return { handleSelectWindow, handleAddWindow, handleAddTimelineEntry, handleDiscussionChange };
 }
 
-/** Sample/blank docs, JSON import/export and the simulated cloud copy. */
+/** Sample/blank docs and JSON import/export. Cloud save and open live in useWinterCloud. */
 function useDocActions({ controller, notify, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen }: Omit<Args, 'map'>) {
   const { doc, replaceDoc } = controller;
-  // Known limit, tracked in #2175: this simulated cloud copy matches the sidebar layout until the real cloud contract lands.
-  const [cloudState, setCloudState] = useState<WinterCloudState>({ plan: 'active', lastCloudSave: 'Today, 2:10 PM', copyExists: true });
-  const [cloudSnapshot, setCloudSnapshot] = useState<WinterForecastDoc>(() => createExampleDoc());
 
   const resetView = useCallback((tab: BottomTab) => {
     setCompareOpen(false);
@@ -195,24 +189,6 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
   }, [doc.amountUnit, notify, replaceDoc, resetView]);
 
-  const handleSaveToCloud = useCallback(() => {
-    const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setCloudSnapshot(cloneDoc(doc));
-    setCloudState((previous) => ({ ...previous, plan: 'active', copyExists: true, lastCloudSave: `Just now (${time})` }));
-    notify('Saved to the cloud', 'success');
-  }, [doc, notify]);
-
-  const handleOpenCloudCopy = useCallback(() => {
-    replaceDoc(cloneDoc(cloudSnapshot));
-    setCompareOpen(false);
-    notify('Opened the cloud copy', 'success');
-  }, [cloudSnapshot, notify, replaceDoc, setCompareOpen]);
-
-  const handleDeleteCloudCopy = useCallback(() => {
-    setCloudState((previous) => ({ ...previous, copyExists: false }));
-    notify('Cloud copy deleted. Your local forecast is untouched.', 'info');
-  }, [notify]);
-
   const handleExportJson = useCallback(() => {
     downloadJsonExport(doc);
     trackEvent('winter_exported', 'json');
@@ -231,10 +207,7 @@ function useDocActions({ controller, notify, setCompareOpen, setSurface, setBott
     }
   }, [notify, replaceDoc, setCompareOpen]);
 
-  return {
-    cloudState, setCloudState, handleLoadSample, handleNewBlank, handleSaveToCloud,
-    handleOpenCloudCopy, handleDeleteCloudCopy, handleExportJson, handleImportJsonText,
-  };
+  return { handleLoadSample, handleNewBlank, handleExportJson, handleImportJsonText };
 }
 
 export function useWinterBottomActions(args: Args) {

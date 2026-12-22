@@ -4,8 +4,8 @@
  * path) and the map image export preview. Every exported map carries the
  * unofficial forecast notice.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, CloudUpload, Download, ExternalLink, FileDown, RotateCcw, Trash2, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, CloudUpload, Download, FileDown, RotateCcw, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { MAX_WINTER_TITLE_LENGTH } from '../../../utils/winterValidation';
 import { Button } from '../../ui/button';
@@ -28,10 +28,7 @@ export interface WinterSaveDialogProps {
   saveStatus: WinterSaveStatus;
   lastSaved: Date;
   cloudState: WinterCloudState;
-  onPlanChange: (plan: WinterCloudState['plan']) => void;
   onSaveToCloud: () => void;
-  onOpenCloudCopy: () => void;
-  onDeleteCloudCopy: () => void;
   onExportJson: () => void;
   onImportJsonText: (text: string) => void;
   onNewBlank: () => void;
@@ -50,23 +47,14 @@ export const WinterSaveDialog: React.FC<WinterSaveDialogProps> = ({
   saveStatus,
   lastSaved,
   cloudState,
-  onPlanChange,
   onSaveToCloud,
-  onOpenCloudCopy,
-  onDeleteCloudCopy,
   onExportJson,
   onImportJsonText,
   onNewBlank,
   onLoadSample,
   notify,
 }) => {
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!open) setConfirmDelete(false);
-  }, [open]);
-
-  const isLapsed = cloudState.plan === 'lapsed';
   const title = doc.title.trim() || 'Untitled winter forecast';
   const savedTime = lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now';
 
@@ -158,115 +146,45 @@ export const WinterSaveDialog: React.FC<WinterSaveDialogProps> = ({
                 Cloud save <span className="winter-premium-pill">Premium</span>
               </h3>
             </div>
-            <p className="winter-section__hint">Prototype control: preview both account states. No cloud request is sent.</p>
-            <div className="winter-segments" role="group" aria-label="Preview account state">
-              <button
-                type="button"
-                className="winter-segment"
-                aria-pressed={!isLapsed}
-                onClick={() => { setConfirmDelete(false); onPlanChange('active'); }}
-              >
-                Premium active
-              </button>
-              <button
-                type="button"
-                className="winter-segment"
-                aria-pressed={isLapsed}
-                onClick={() => { setConfirmDelete(false); onPlanChange('lapsed'); }}
-              >
-                Lapsed account
-              </button>
-            </div>
 
-            {!isLapsed ? (
+            {cloudState.plan === 'active' ? (
               <>
                 <div className="winter-state-card winter-state-card--success">
                   <div className="winter-state-card__title"><CheckCircle2 aria-hidden="true" /> Premium cloud save is on</div>
                   <p>Cloud copy: <strong>{title}</strong></p>
-                  <p className="winter-state-card__meta">Last cloud save: {cloudState.lastCloudSave}{cloudState.copyExists ? '' : ' · copy deleted'}</p>
+                  <p className="winter-state-card__meta">Last cloud save: {cloudState.lastCloudSave ?? 'not saved to the cloud yet'}</p>
                 </div>
                 <div className="winter-dialog__actions">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setConfirmDelete(false);
-                      onSaveToCloud();
-                    }}
-                  >
-                    <CloudUpload className="h-4 w-4" aria-hidden="true" /> Save now to cloud
+                  <Button type="button" size="sm" disabled={cloudState.saving} onClick={onSaveToCloud}>
+                    <CloudUpload className="h-4 w-4" aria-hidden="true" /> {cloudState.saving ? 'Saving…' : 'Save now to cloud'}
                   </Button>
                 </div>
               </>
             ) : (
               <>
                 <div className="winter-state-card winter-state-card--warning">
-                  <div className="winter-state-card__title"><AlertTriangle aria-hidden="true" /> Your Premium cloud save has lapsed</div>
-                  <p>You can still open, export, and delete this cloud forecast. Saving new edits to the cloud resumes if Premium is active again.</p>
+                  <div className="winter-state-card__title">
+                    <AlertTriangle aria-hidden="true" /> {cloudState.plan === 'lapsed' ? 'Your Premium cloud save has lapsed' : 'Cloud save needs Premium'}
+                  </div>
+                  <p>
+                    {cloudState.plan === 'lapsed'
+                      ? 'Open, export, and delete your cloud copies from the Cloud Library. Saving to the cloud resumes if Premium is active again.'
+                      : 'Upgrade to Premium to save this forecast to the cloud. It still autosaves on this device.'}
+                  </p>
                 </div>
-                <div className="winter-cloud-copy-row">
-                  <div>
-                    <strong>{title}</strong>
-                    <span>{cloudState.copyExists ? 'Cloud copy available' : 'Cloud copy deleted'}</span>
-                  </div>
+                <div className="winter-dialog__actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onExportJson();
+                      notify('Exported winter-forecast.json', 'success');
+                    }}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" /> Export JSON
+                  </Button>
                 </div>
-                {confirmDelete ? (
-                  <div className="winter-confirm-box">
-                    <p>Delete the cloud copy? This cannot be undone. Your local forecast stays on this device.</p>
-                    <div className="winter-dialog__actions">
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          setConfirmDelete(false);
-                          onDeleteCloudCopy();
-                        }}
-                      >
-                        Delete permanently
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(false)}>
-                        Keep copy
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="winter-dialog__actions winter-dialog__actions--wrap">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!cloudState.copyExists}
-                      onClick={() => {
-                        onOpenCloudCopy();
-                        onOpenChange(false);
-                      }}
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" /> Open cloud copy
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        onExportJson();
-                        notify('Exported winter-forecast.json', 'success');
-                      }}
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" /> Export JSON
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="winter-btn-danger-outline"
-                      disabled={!cloudState.copyExists}
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete cloud copy
-                    </Button>
-                  </div>
-                )}
               </>
             )}
           </section>

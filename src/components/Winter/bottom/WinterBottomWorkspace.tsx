@@ -8,6 +8,7 @@ import { WinterLegend } from '../core/WinterLegend';
 import { WinterCompare } from '../core/WinterCompare';
 import { WinterExportDialog, WinterSaveDialog } from '../core/WinterDialogs';
 import { useWinterForecast } from '../core/useWinterForecast';
+import { useWinterCloud } from '../core/useWinterCloud';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { getActiveLayer, isEmptyDoc } from '../core/winterModel';
 import type { WinterNotify } from '../core/winterTypes';
@@ -40,6 +41,7 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const actions = useWinterBottomActions({ controller, notify, map, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen });
+  const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const canDraw = Boolean(doc.activeWindowId && getActiveLayer(doc));
@@ -107,8 +109,7 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
       </main>
 
       <WinterSaveDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen} doc={doc} updateDoc={updateDoc} saveStatus={controller.saveStatus}
-        lastSaved={controller.lastSaved} cloudState={actions.cloudState} onPlanChange={(plan) => actions.setCloudState((previous) => ({ ...previous, plan }))}
-        onSaveToCloud={actions.handleSaveToCloud} onOpenCloudCopy={actions.handleOpenCloudCopy} onDeleteCloudCopy={actions.handleDeleteCloudCopy}
+        lastSaved={controller.lastSaved} cloudState={cloud.cloudState} onSaveToCloud={cloud.saveToCloud}
         onExportJson={actions.handleExportJson} onImportJsonText={actions.handleImportJsonText} onNewBlank={actions.handleNewBlank} onLoadSample={actions.handleLoadSample} notify={notify} />
       <WinterExportDialog open={exportDialogOpen} onOpenChange={setExportDialogOpen} doc={doc} notify={notify} onExported={(format) => trackEvent('winter_exported', format)} />
     </div>
