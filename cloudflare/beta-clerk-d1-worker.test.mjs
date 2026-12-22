@@ -745,6 +745,24 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   });
 });
 
+test('lapsed premium keeps cloud cycle reads and deletes but refuses rename and save', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const cycle = { id: 'cycle-lapsed', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    const renamed = await call('/api/cloud-cycles/cycle-lapsed', env, { method: 'PATCH', body: { label: 'Renamed' } });
+    assert.equal(renamed.status, 403);
+    assert.equal(db.cloudCycles.get('user_beta_test:cycle-lapsed').label, 'Morning');
+    const blockedSave = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, label: 'Afternoon' } });
+    assert.equal(blockedSave.status, 403);
+    assert.equal((await call('/api/cloud-cycles/cycle-lapsed', env)).status, 200);
+    assert.equal((await call('/api/cloud-cycles/cycle-lapsed', env, { method: 'DELETE' })).status, 200);
+  });
+});
+
 const cloudCycleQuotaDatabase = (count = 100) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
