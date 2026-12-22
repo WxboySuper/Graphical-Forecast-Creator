@@ -601,6 +601,67 @@ describe('processOutlooksToCategorical', () => {
         expect(Array.from(categorical?.keys() || []).filter((key) => key !== 'TSTM')).toEqual([]);
       });
     });
+
+    test('legacy areas kept on a day with no source become ordinary content', async () => {
+      const store = createStore();
+      store.dispatch(setForecastDay(1));
+      store.dispatch(applyAutoCategoricalSync({ map: new Map([['MRGL', [legacyFeature('legacy-day1')]]]) }));
+      renderWithStore(store);
+
+      await settle();
+      const kept = store.getState().forecast.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+      expect(kept?.id).toBe('legacy-day1');
+      expect(kept?.properties?.derivedFrom).toBeUndefined();
+    });
+
+    test('an area copied in from another day survives when it replaces the day source', async () => {
+      const sourceStore = createStore();
+      sourceStore.dispatch(setForecastDay(2));
+      sourceStore.dispatch(applyAutoCategoricalSync({ map: new Map([['MRGL', [legacyFeature('copied-day2')]]]) }));
+      const store = createStore();
+      renderWithStore(store);
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+      act(() => {
+        store.dispatch(copyFeaturesFromPrevious({
+          sourceCycle: sourceStore.getState().forecast.forecastCycle,
+          sourceDay: 2,
+          targetDay: 1,
+        }));
+      });
+
+      await settle();
+      expect(mrglIds(store, 1)).toEqual(['copied-day2']);
+    });
+
+    test('a derivation that lands after switching to a day with no source leaves no generated areas there', async () => {
+      const { controller, requests } = createControlledController();
+      const store = createStore();
+      type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+      const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+      render(React.createElement(
+        ProviderComponent,
+        { store },
+        React.createElement(HookHarness, { controllerFactory: () => controller }),
+      ));
+
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(requests.length).toBe(1));
+      act(() => { store.dispatch(setForecastDay(3)); });
+      await settle();
+
+      await act(async () => {
+        requests[0].resolve({
+          ok: true,
+          features: [{ ...makeFeature('late-day1'), properties: { outlookType: 'categorical', probability: 'ENH', derivedFrom: 'auto-generated' } }],
+        } as DerivationResult);
+      });
+
+      await waitFor(() => {
+        expect(store.getState().forecast.forecastCycle.days[3]?.data.categorical?.get('ENH')).toBeUndefined();
+      });
+    });
   });
 
   test('clears a stale derivation error when the generated areas it described are removed', async () => {
