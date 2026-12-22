@@ -167,6 +167,15 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setTool).toHaveBeenCalledWith('select');
   });
 
+  it('keeps the unofficial forecast notice visible in side-by-side compare', () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side' }));
+
+    const notices = screen.getAllByLabelText('This is an unofficial forecast for educational purposes only');
+    expect(notices.at(-1)).toBeVisible();
+  });
+
   it('adds windows and linked timeline entries through the shared controller update', () => {
     jest.mocked(mockController.updateDoc).mockClear();
     render(<WinterBottomWorkspace />);
