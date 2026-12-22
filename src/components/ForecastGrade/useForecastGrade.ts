@@ -155,6 +155,8 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   const datAbortRef = useRef<AbortController | null>(null);
 
   const runGeneration = useRef(0);
+  // Bumped when a day switch makes a restored snapshot's pending DAT evidence stale.
+  const restoreDatSeqRef = useRef(0);
 
   const abortDatLoad = useCallback(() => {
     datAbortRef.current?.abort();
@@ -247,6 +249,9 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   }, [discardInFlightRun]);
   const setSelectedDay = useCallback((day: DayType) => {
     discardInFlightRun();
+    // The switch clears the DAT evidence below, so a load still pending for the old day must not refill it.
+    restoreDatSeqRef.current += 1;
+    abortDatLoad();
     setSelectedDayState(day);
     if (forecast && !reportDateWasEditedRef.current) {
       const packageDate = resolvePackageReportDate(forecast, day);
@@ -257,7 +262,7 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
     setPhase('idle');
     setDatEvidence(null);
     setDatError(null);
-  }, [discardInFlightRun, forecast]);
+  }, [abortDatLoad, discardInFlightRun, forecast]);
 
   const canRun =
     Boolean(forecast) &&
@@ -475,15 +480,16 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
           setReportsState([]);
           dispatch(clearReports());
         });
+      const restoreDatSeq = restoreDatSeqRef.current;
       loadDatEvidenceWithTimeout(snapshot.reportDate)
         .then((loadedDatEvidence) => {
-          if (restoreSeq !== restoreSeqRef.current) {
+          if (restoreSeq !== restoreSeqRef.current || restoreDatSeq !== restoreDatSeqRef.current) {
             return;
           }
           setDatEvidence(loadedDatEvidence);
         })
         .catch((loadError) => {
-          if (restoreSeq !== restoreSeqRef.current) {
+          if (restoreSeq !== restoreSeqRef.current || restoreDatSeq !== restoreDatSeqRef.current) {
             return;
           }
           setDatEvidence(null);
