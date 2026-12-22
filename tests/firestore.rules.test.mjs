@@ -415,6 +415,28 @@ describe('cloudCycles entitlement boundary', () => {
     );
   });
 
+  test('accepts a known workspaceId on owner create and rename', async () => {
+    await seed((db) => setEntitlement(db, ALICE, true));
+    const ref = doc(dbFor(ALICE), 'cloudCycles', 'cycle-1');
+
+    await assertSucceeds(setDoc(ref, cloudCycle({ workspaceId: 'winter' })));
+    await assertSucceeds(
+      updateDoc(ref, {
+        label: 'Renamed winter cycle',
+        updatedAt: '2026-07-16T01:00:00.000Z',
+        workspaceId: 'winter',
+      })
+    );
+  });
+
+  test('rejects an unknown workspaceId on cloud cycle create', async () => {
+    await seed((db) => setEntitlement(db, ALICE, true));
+
+    await assertFails(
+      setDoc(doc(dbFor(ALICE), 'cloudCycles', 'cycle-1'), cloudCycle({ workspaceId: 'bogus' }))
+    );
+  });
+
   test('preserves bounded beta workflow metadata for entitled owners', async () => {
     await seed((db) => setEntitlement(db, ALICE, true));
     const ref = doc(dbFor(ALICE), 'cloudCycles', 'cycle-1');
