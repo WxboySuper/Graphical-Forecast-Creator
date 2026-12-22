@@ -1,0 +1,51 @@
+src/utils/exportUtils.test.ts
+  s_ebdbccc2479955::t_dcd481cfdcacc5 20,71-103,105-125
+  s_ebdbccc2479955::t_3dbc106b4541ea 104
+src/components/DrawingTools/useExportMap.ts
+  s_ebdbccc2479955::t_711633bf200050 111-112
+  s_ebdbccc2479955::t_613d10a6e019f4 12-14,17-21,26-32,35,45-46,54,59,62,78,102,105-110,113-114
+  s_ebdbccc2479955::t_f60454dc57554f 55-56,136-142,148
+  s_c336634486abff::t_810e178316955f 22-25,33-34
+src/components/DrawingTools/useExportMap.test.tsx
+  s_ebdbccc2479955::t_d5fac65e65c400 120-136,139-148,155-162
+  s_ebdbccc2479955::t_8be776aeb563ab 137-138,149-154,171,178,188
+src/utils/exportUtils.ts
+  s_ebdbccc2479955::t_145119a4b3739e 514
+  s_ebdbccc2479955::t_de92fb6170436a 550-553,559
+  s_ebdbccc2479955::t_2fcf5617be7f79 33-36,527-528
+  s_ebdbccc2479955::t_dddbd0e92b388a 31-32,210-211,497
+  s_ebdbccc2479955::t_8a301ac985ee95 591-592,597-602,613,617
+  s_e21f514b158b36::t_9d94600ce50add 498-500,503
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3e62b37b65620dbd563e11e2a57d707f776110c8",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e21f514b158b36": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d63efe94cffeUKHGo6LKwzDwrc",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ebdbccc2479955": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d63c3d3d9ffeN7eviWIMoymNbs",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
