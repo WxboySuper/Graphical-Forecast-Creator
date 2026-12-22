@@ -37,4 +37,19 @@ test.describe('Winter phone layout', () => {
     expect(boxesOverlap(await requireBox(heading), switchBox), 'heading is covered by the layout switch').toBe(false);
     expect(boxesOverlap(await requireBox(introBody), switchBox), 'intro text is covered by the layout switch').toBe(false);
   });
+
+  test('the intro card does not cover the phone map toolbar at 390px', async ({ page }) => {
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await prepareAppState(page);
+    await page.goto(WINTER_SIDEBAR_URL);
+
+    const heading = page.getByRole('heading', { name: 'Forecast snow and ice your way' });
+    await expect(heading).toBeVisible({ timeout: 15_000 });
+
+    const card = page.locator('.winter-empty-card');
+    const toolbar = page.locator('.winter-toolbar');
+    await expect(toolbar).toBeVisible();
+
+    expect(boxesOverlap(await requireBox(card), await requireBox(toolbar)), 'intro card is covered by the map toolbar').toBe(false);
+  });
 });
