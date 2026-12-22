@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, renderHook } from '@testing-library/react';
 import { useWinterForecast } from './useWinterForecast';
+import { isWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import { legacyDocToStoredForecast } from './winterReduxModel';
@@ -957,6 +958,22 @@ describe('useWinterForecast', () => {
     expect(restored).toBeDefined();
     expect(restored?.thresholds).toEqual(before?.thresholds);
     expect(restored?.activeCategoryId).toBe(before?.activeCategoryId);
+  });
+
+  it('keeps the loaded mark while another layout is mounted when the forget timer runs', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    sidebar.unmount();
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(isWinterAccountLoaded(store, null)).toBe(true);
+    expect(bottom.result.current.doc.layers.length).toBeGreaterThan(0);
   });
 
   it('reloads the saved draft when the Winter page is left and opened again', async () => {
