@@ -1,0 +1,22 @@
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_c92e6c5e93f2b9::t_cf07eafd149382 1-68,70-72
+  s_c92e6c5e93f2b9::t_173b1c2f1c1717 69
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_c92e6c5e93f2b9::t_21a3b65f99382a 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7e2f8d2aa7babdb95118d720535ce6c77354e82",
+  "prompts": {},
+  "sessions": {
+    "s_c92e6c5e93f2b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c36eb7ca-480a-4f50-aaf9-6426a46b804b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
