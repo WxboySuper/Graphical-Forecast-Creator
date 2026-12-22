@@ -208,4 +208,15 @@ describe('convertAmount', () => {
       expect(current).toBe(value);
     }
   });
+
+  it('keeps centimeter amounts exact when they are toggled to inches and back', () => {
+    for (const value of [1, 2.54, 5, 7.62, 15.24, 30.48, 0.5, 12.7, 1.23]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'centimeters', 'inches');
+        current = convertAmount(current, 'inches', 'centimeters');
+      }
+      expect(current).toBe(value);
+    }
+  });
 });
