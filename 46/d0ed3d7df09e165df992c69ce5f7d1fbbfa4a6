@@ -1,0 +1,19 @@
+src/components/Winter/core/useWinterForecast.ts
+  s_a8df8914a2d6f8::t_17266776512118 60-68,170,173-176,182-184,187-188,197-204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46d0ed3d7df09e165df992c69ce5f7d1fbbfa4a6",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
