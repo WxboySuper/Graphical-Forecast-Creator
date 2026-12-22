@@ -1,0 +1,19 @@
+e2e/winter-phone-layout.spec.ts
+  s_c011972a8780e9::t_ed74eac1e8dbc3 89-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6eddf0b1c3c8c56d73d1ac80dfb7c0350d92cd1",
+  "prompts": {},
+  "sessions": {
+    "s_c011972a8780e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "287041c7-a1c0-48f8-9997-fa780e896c99",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
