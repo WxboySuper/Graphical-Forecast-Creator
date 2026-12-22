@@ -155,6 +155,8 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   const datAbortRef = useRef<AbortController | null>(null);
 
   const runGeneration = useRef(0);
+  // Bumped when a day switch makes a restored snapshot's pending DAT evidence stale.
+  const restoreDatSeqRef = useRef(0);
 
   const abortDatLoad = useCallback(() => {
     datAbortRef.current?.abort();
@@ -222,15 +224,33 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
     [addToast, setForecastPackage]
   );
 
+  /**
+   * Drops a grade run that is still loading. Its day, report date and source
+   * were captured when it started, so its late result would not match the
+   * inputs the user now sees. This does not abort DAT loads: the shared
+   * controller may belong to a restored snapshot, and the stale run already
+   * returns at its generation checks when its load settles.
+   */
+  const discardInFlightRun = useCallback(() => {
+    runGeneration.current += 1;
+    setPhase('idle');
+    setProgress(null);
+  }, []);
+
   const setReportDate = useCallback((value: string) => {
     reportDateWasEditedRef.current = true;
+    discardInFlightRun();
     setReportDateState(value);
-  }, []);
+  }, [discardInFlightRun]);
   const setUseToday = useCallback((value: boolean) => {
     reportDateWasEditedRef.current = true;
+    discardInFlightRun();
     setUseTodayState(value);
-  }, []);
+  }, [discardInFlightRun]);
   const setSelectedDay = useCallback((day: DayType) => {
+    discardInFlightRun();
+    // The switch clears the DAT evidence below, so a load still pending for the old day must not refill it.
+    restoreDatSeqRef.current += 1;
     abortDatLoad();
     setSelectedDayState(day);
     if (forecast && !reportDateWasEditedRef.current) {
@@ -242,7 +262,7 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
     setPhase('idle');
     setDatEvidence(null);
     setDatError(null);
-  }, [abortDatLoad, forecast]);
+  }, [abortDatLoad, discardInFlightRun, forecast]);
 
   const canRun =
     Boolean(forecast) &&
@@ -290,6 +310,11 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
       return;
     }
 
+    // A discarded run must stop before DAT work: its abort would cancel the newer run's DAT request.
+    if (generation !== runGeneration.current) {
+      return;
+    }
+
     try {
       loadedDatEvidence = await loadDatEvidenceWithTimeout(effectiveDate);
     } catch (loadError) {
@@ -327,7 +352,11 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
 
     const pkg = await runForecastGrade(
       { outlooks, reports: loadedReports, datEvidence: loadedDatEvidence ?? undefined },
-      setProgress,
+      (nextProgress) => {
+        if (generation === runGeneration.current) {
+          setProgress(nextProgress);
+        }
+      },
     );
     if (generation !== runGeneration.current) {
       return;
@@ -451,15 +480,16 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
           setReportsState([]);
           dispatch(clearReports());
         });
+      const restoreDatSeq = restoreDatSeqRef.current;
       loadDatEvidenceWithTimeout(snapshot.reportDate)
         .then((loadedDatEvidence) => {
-          if (restoreSeq !== restoreSeqRef.current) {
+          if (restoreSeq !== restoreSeqRef.current || restoreDatSeq !== restoreDatSeqRef.current) {
             return;
           }
           setDatEvidence(loadedDatEvidence);
         })
         .catch((loadError) => {
-          if (restoreSeq !== restoreSeqRef.current) {
+          if (restoreSeq !== restoreSeqRef.current || restoreDatSeq !== restoreDatSeqRef.current) {
             return;
           }
           setDatEvidence(null);
