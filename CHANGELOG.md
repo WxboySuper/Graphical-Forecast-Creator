@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Severe categorical after deleting polygons:** Deleting the last probabilistic polygon for a day now clears the automatically generated categorical areas (MRGL, SLGT and the rest) instead of leaving them in the forecast.
 - **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
 - **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
 - **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
