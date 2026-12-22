@@ -1,0 +1,19 @@
+server/cloud-cycles.js
+  s_614ece76a944a2::t_aaf18e1d83547f 96-102,105-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0fa014bd963f0e9b3b939ceb88636c9e9b34aee2",
+  "prompts": {},
+  "sessions": {
+    "s_614ece76a944a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1a44ae9-4231-4c55-bccf-05cd19b24cd0",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
