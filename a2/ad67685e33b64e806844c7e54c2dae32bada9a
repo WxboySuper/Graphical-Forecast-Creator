@@ -1,0 +1,21 @@
+src/components/Winter/core/Winter.css
+  s_c336634486abff::t_f86d01a7588854 1416-1421
+src/components/Winter/core/WinterLegend.tsx
+  s_c336634486abff::t_3f09cbdcf10c66 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a2ad67685e33b64e806844c7e54c2dae32bada9a",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
