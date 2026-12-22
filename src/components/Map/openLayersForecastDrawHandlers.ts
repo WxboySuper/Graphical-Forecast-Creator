@@ -35,7 +35,11 @@ export interface DrawnFeatureHandlerOptions {
   dispatch: (action: ReturnType<typeof addFeature> | ReturnType<typeof addCustomFeature>) => unknown;
 }
 
-/** Persists a completed OpenLayers polygon as a custom or regular forecast feature. */
+/**
+ * Persists a completed OpenLayers polygon as a custom or regular forecast feature.
+ * OpenLayersForecastMap's draw end is the only caller; keep it the single path so
+ * the significance captured at draw start is always the one saved.
+ */
 export const handleForecastDrawEnd = (
   event: { feature: OLFeature<Geometry> },
   options: DrawnFeatureHandlerOptions,
@@ -80,7 +84,11 @@ export const handleForecastDrawEnd = (
           isSignificant: options.isSignificant,
         },
       };
-      options.dispatch(addFeature({ feature, day: options.currentDay }));
+      options.dispatch(addFeature({
+        feature,
+        day: options.currentDay,
+        isSignificant: options.isSignificant,
+      }));
     } catch (error) {
       captureException(error, { tags: { featureOperation: "draw-outlook" } });
     }
