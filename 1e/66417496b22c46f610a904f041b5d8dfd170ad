@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_ba24131edaf6fd::t_c09b8a4b1ada97 25
+e2e/fixtures/forecast-grade-minimal-package.json
+  s_ba24131edaf6fd::t_9528661501a0d2 1-22
+e2e/forecast-grade-phone-map.spec.ts
+  s_ba24131edaf6fd::t_51876f3b93acb8 1-27
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_ba24131edaf6fd::t_331cf7d753c439 104-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e66417496b22c46f610a904f041b5d8dfd170ad",
+  "prompts": {},
+  "sessions": {
+    "s_ba24131edaf6fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "493428ac-9f4f-4365-bdc6-10b560a6415f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
