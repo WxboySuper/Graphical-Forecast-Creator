@@ -560,7 +560,8 @@ export const reloadAutoSaveFromOtherTab = ({
     addToast("The other tab's version could not be loaded.", 'error');
     return false;
   }
-  restoreStoredForecastPayload(data, dispatch, true);
+  // Replace this tab's drafts too: the notice says loading replaces this tab's unsaved edits.
+  restoreStoredForecastPayload(data, dispatch);
   resolveAutoSaveConflict(storageKey);
   addToast("Loaded the other tab's version.", 'success');
   return true;

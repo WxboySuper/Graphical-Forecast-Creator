@@ -35,13 +35,17 @@ export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ 
   if (!conflicted) return null;
 
   const handleLoadOther = () => {
-    trackEvent('autosave_conflict_resolved', `${workspaceId}:load_other`);
-    reloadAutoSaveFromOtherTab({ dispatch, addToast, userId, workspaceId });
+    if (reloadAutoSaveFromOtherTab({ dispatch, addToast, userId, workspaceId })) {
+      trackEvent('autosave_conflict_resolved', `${workspaceId}:load_other`);
+    }
   };
 
   const handleKeepThis = () => {
+    if (!keepThisTabAutoSave(userId, workspaceId)) {
+      addToast("This tab's version could not be saved. Free up browser storage, then try again.", 'error');
+      return;
+    }
     trackEvent('autosave_conflict_resolved', `${workspaceId}:keep_this`);
-    keepThisTabAutoSave(userId, workspaceId);
     addToast("Kept this tab's version. It is now the saved forecast.", 'success');
   };
 

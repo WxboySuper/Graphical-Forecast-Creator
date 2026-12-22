@@ -182,4 +182,24 @@ describe('useAutoSave cross-tab conflicts', () => {
     advanceDebounce();
     expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(8));
   });
+
+  test("keeping this tab's version reopens the conflict when the save fails", () => {
+    mountTab();
+    editZoom(6);
+    advanceDebounce();
+    act(() => writeFromOtherTab(KEY, payloadAtZoom(9)));
+    editZoom(7);
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    let saved = true;
+    act(() => {
+      saved = keepThisTabAutoSave(undefined, 'severe');
+    });
+
+    expect(saved).toBe(false);
+    expect(isAutoSaveConflicted(KEY)).toBe(true);
+    expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(9));
+  });
 });

@@ -542,7 +542,7 @@ describe('reloadAutoSaveFromOtherTab', () => {
     const loaded = reloadAutoSaveFromOtherTab({ dispatch, addToast, userId: null, workspaceId: 'severe' });
 
     expect(loaded).toBe(true);
-    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'forecast/restoreForecastCycle' }));
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'forecast/importForecastCycle' }));
     expect(addToast).toHaveBeenCalledWith("Loaded the other tab's version.", 'success');
     expect(isAutoSaveConflicted(key)).toBe(false);
   });

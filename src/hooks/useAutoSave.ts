@@ -13,6 +13,7 @@ import { runExitPublishers } from '../utils/autoSaveExit';
 import {
   observeAutoSaveStorage,
   rememberAutoSaveVersion,
+  reopenAutoSaveConflict,
   resolveAutoSaveConflict,
   writeAutoSaveValue,
 } from './autoSaveVersionGuard';
@@ -127,15 +128,16 @@ interface DebouncedAutoSaveParams {
   >;
 }
 
-const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope }: PendingAutoSave): void => {
+const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope }: PendingAutoSave): boolean => {
   try {
     const data = withDiscussionDrafts(
       serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata),
       discussionDraftsByScope,
     );
-    writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
+    return writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
   } catch {
     // Auto-save silently fails to avoid disrupting editing.
+    return false;
   }
 };
 
@@ -164,17 +166,27 @@ export const markAutoSaveRestored = (
   rememberAutoSaveVersion(key);
 };
 
-/** Resumes this tab's autosave after the user keeps this tab's version, and saves that version now. */
+/** Scope of a keep request, plus whether the hook managed to save this tab's version. */
+interface AutoSaveResume extends AutoSaveScope {
+  saved: boolean;
+}
+
+/**
+ * Resumes this tab's autosave after the user keeps this tab's version and saves it now.
+ * Returns false, and keeps the conflict open, when the save fails.
+ */
 export const keepThisTabAutoSave = (
   userId?: string | null,
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
-): void => {
-  resolveAutoSaveConflict(getAutoSaveStorageKey(userId, workspaceId));
+): boolean => {
+  const storageKey = getAutoSaveStorageKey(userId, workspaceId);
+  resolveAutoSaveConflict(storageKey);
+  const resume: AutoSaveResume = { userId, workspaceId, saved: false };
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent<AutoSaveScope>(AUTO_SAVE_RESUMED_EVENT, {
-      detail: { userId, workspaceId },
-    }));
+    window.dispatchEvent(new CustomEvent<AutoSaveResume>(AUTO_SAVE_RESUMED_EVENT, { detail: resume }));
   }
+  if (!resume.saved) reopenAutoSaveConflict(storageKey);
+  return resume.saved;
 };
 
 /** Clears autosave snapshots before starting a deliberately fresh forecast workflow. */
@@ -183,10 +195,12 @@ export const clearAutoSave = (
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
 ): void => {
   try {
-    writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), null);
+    const removed = writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), null);
     if (userId) {
       writeAutoSaveValue(getWorkspaceAutoSaveBaseKey(workspaceId), null);
     }
+    // A refused removal leaves the stored draft in place, so listeners must not reset as if it were gone.
+    if (!removed) return;
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent<AutoSaveClearedDetail>(AUTO_SAVE_CLEARED_EVENT, {
         detail: { userId, workspaceId },
@@ -263,9 +277,7 @@ const reconcileLiveSessionSnapshot = ({
   if (scopedValue !== null) return;
   const liveValue = liveSession == null ? null : JSON.stringify(liveSession) ?? null;
   const preferred = pickNewestAutoSaveValue(legacyValue, liveValue);
-  if (preferred !== null) {
-    writeAutoSaveValue(scopedKey, preferred);
-  }
+  if (preferred !== null && !writeAutoSaveValue(scopedKey, preferred)) return;
   if (legacyValue !== null) {
     writeAutoSaveValue(anonymousKey, null);
   }
@@ -633,9 +645,9 @@ const useCrossTabAutoSaveGuard = (
       if (event.key === null || event.key === storageKey) observeAutoSaveStorage(storageKey);
     };
     const handleResumed = (event: Event) => {
-      const detail = (event as CustomEvent<AutoSaveScope>).detail;
-      if (!isResumeForScope(detail, userId, workspaceId)) return;
-      persistAutoSave(createPendingAutoSave({ userId, workspaceId }, latestSnapshotRef.current));
+      const resume = (event as CustomEvent<AutoSaveResume>).detail;
+      if (!resume || !isResumeForScope(resume, userId, workspaceId)) return;
+      resume.saved = persistAutoSave(createPendingAutoSave({ userId, workspaceId }, latestSnapshotRef.current));
     };
     window.addEventListener('storage', handleStorage);
     window.addEventListener(AUTO_SAVE_RESUMED_EVENT, handleResumed);

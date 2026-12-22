@@ -134,7 +134,7 @@ describe('AutoSaveConflictNotice', () => {
     fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    expect(trackEvent).toHaveBeenCalledWith('autosave_conflict_resolved', 'severe:load_other');
+    expect(trackEvent).not.toHaveBeenCalledWith('autosave_conflict_resolved', 'severe:load_other');
   });
 
   test("Keep this tab's version saves this tab's state, hides the notice and records the choice", () => {

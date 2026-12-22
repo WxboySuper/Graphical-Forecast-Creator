@@ -42,6 +42,13 @@ export const resetAutoSaveVersionGuard = (): void => {
 /** Returns whether autosave for this key is paused by a cross-tab conflict. */
 export const isAutoSaveConflicted = (key: string): boolean => conflictedKeys.has(key);
 
+/** Pauses a key again after a keep-save failed, so the notice stays until the user retries. */
+export const reopenAutoSaveConflict = (key: string): void => {
+  if (conflictedKeys.has(key)) return;
+  conflictedKeys.add(key);
+  notifyConflictListeners();
+};
+
 /** Records the stored value this tab now holds for a key. Does not clear a conflict. */
 export const rememberAutoSaveVersion = (key: string): void => {
   seenValues.set(key, localStorage.getItem(key));
