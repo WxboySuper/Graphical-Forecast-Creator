@@ -49,6 +49,26 @@ const getDayBucket = (day: DayType): DayBucket => {
   return 'day48';
 };
 
+/**
+ * Tags copied categorical features with the day they came from. Automatic
+ * cleanup removes generated areas whose source is gone, but a copied area keeps
+ * `derivedFrom: 'auto-generated'` while its source day is elsewhere, so the tag
+ * is what tells a deliberate copy apart from stale output.
+ */
+const markCopiedCategorical = (
+  map: Map<string, GeoJSON.Feature[]>,
+  sourceDay: DayType,
+): Map<string, GeoJSON.Feature[]> => {
+  const tagged = new Map<string, GeoJSON.Feature[]>();
+  map.forEach((features, probability) => {
+    tagged.set(probability, features.map((feature) => ({
+      ...feature,
+      properties: { ...feature.properties, copiedFromDay: sourceDay },
+    })));
+  });
+  return tagged;
+};
+
 /** Copies outlook maps allowed by the source and target day compatibility rules. */
 export const copyCompatibleOutlooks = (
   sourceData: OutlookData,
@@ -60,7 +80,10 @@ export const copyCompatibleOutlooks = (
 
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
-    if (clonedMap) targetData[targetType] = clonedMap;
+    if (!clonedMap) return;
+    targetData[targetType] = targetType === 'categorical'
+      ? markCopiedCategorical(clonedMap, sourceDay)
+      : clonedMap;
   });
 };
 
