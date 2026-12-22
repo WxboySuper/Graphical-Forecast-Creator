@@ -225,14 +225,15 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   /**
    * Drops a grade run that is still loading. Its day, report date and source
    * were captured when it started, so its late result would not match the
-   * inputs the user now sees.
+   * inputs the user now sees. This does not abort DAT loads: the shared
+   * controller may belong to a restored snapshot, and the stale run already
+   * returns at its generation checks when its load settles.
    */
   const discardInFlightRun = useCallback(() => {
     runGeneration.current += 1;
-    abortDatLoad();
     setPhase('idle');
     setProgress(null);
-  }, [abortDatLoad]);
+  }, []);
 
   const setReportDate = useCallback((value: string) => {
     reportDateWasEditedRef.current = true;
