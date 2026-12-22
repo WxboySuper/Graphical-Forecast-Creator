@@ -489,7 +489,7 @@ describe('useCloudCycles Winter load guard', () => {
     });
 
     expect(mockLoadCloudCycle).toHaveBeenCalledTimes(1);
-    expect(result.current.error).not.toMatch(/no longer in your library/);
+    expect(result.current.error).toBeNull();
   });
 
   it('refuses an unlisted cycle once its payload turns out to be Winter', async () => {

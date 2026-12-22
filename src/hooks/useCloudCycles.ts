@@ -783,6 +783,14 @@ function finishCloudLoadRequest({
   return applyCloudLoadSuccess({ cycles, cycleId, setCurrentCloud, updateSyncState, user, data: result.data });
 }
 
+const WINTER_COPY_ERROR = 'That cloud copy belongs to the Winter workspace.';
+
+/** Turns a loaded Winter copy into a failed load, so Severe consumers never receive it. */
+const refuseWinterResult = (
+  result: Awaited<ReturnType<typeof loadCloudCycle>>,
+): Awaited<ReturnType<typeof loadCloudCycle>> =>
+  isWinterWorkspaceSave(result.data?.payload) ? { success: false, error: WINTER_COPY_ERROR } : result;
+
 /** Returns the load callback for hosted cloud cycles. */
 function useCloudLoadCycle({
   userId,
@@ -806,17 +814,11 @@ function useCloudLoadCycle({
         setError(blockedError);
         return null;
       }
-      if (!options?.allowWinter) {
-        // Fail closed: a cycle that is not in the library list, or is a Winter copy, never reaches Severe consumers.
-        const listed = cycles.find((cycle) => cycle.id === cycleId);
-        if (!listed) {
-          setError('That cloud cycle is no longer in your library.');
-          return null;
-        }
-        if (listed.workspaceId === 'winter') {
-          setError('That cloud copy belongs to the Winter workspace.');
-          return null;
-        }
+      // A listed Winter copy is refused without a request. This instance may not have the list yet,
+      // so the loaded payload is checked again below.
+      if (!options?.allowWinter && cycles.some((cycle) => cycle.id === cycleId && cycle.workspaceId === 'winter')) {
+        setError(WINTER_COPY_ERROR);
+        return null;
       }
 
       const authenticatedUserId = userId as string;
@@ -829,7 +831,7 @@ function useCloudLoadCycle({
 
       const result = await loadCloudCycle({ userId: authenticatedUserId, cycleId });
       return finishCloudLoadRequest({
-        result,
+        result: options?.allowWinter ? result : refuseWinterResult(result),
         cycleId,
         requestedCycleId: cycleId,
         startSelectionId,
