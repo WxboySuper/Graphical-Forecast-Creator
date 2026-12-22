@@ -92,6 +92,14 @@ describe('isReversedWinterRange', () => {
     expect(isReversedWinterRange({ starts: '12/30 7:00 PM', ends: '1/2 7:00 AM' })).toBe(false);
   });
 
+  it('keeps a dated range longer than three days', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 17 7:00 AM', ends: 'Dec 22 7:00 AM' })).toBe(false);
+  });
+
+  it('flags a dated end that falls before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 17 7:00 AM' })).toBe(true);
+  });
+
   it('does not judge a word time such as evening', () => {
     expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
   });
