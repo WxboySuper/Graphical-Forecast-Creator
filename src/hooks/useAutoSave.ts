@@ -609,6 +609,15 @@ const useAutoSaveExitHandlers = (
   }, [latestSnapshotRef, lastScheduledSnapshotRef, pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef]);
 };
 
+/** Returns whether a resume event was dispatched for this exact storage scope. */
+const isResumeForScope = (
+  detail: AutoSaveScope | undefined,
+  userId: string | null | undefined,
+  workspaceId: ForecastWorkspaceId,
+): boolean => detail !== undefined
+  && (detail.userId ?? null) === (userId ?? null)
+  && detail.workspaceId === workspaceId;
+
 /**
  * Watches this scope's key for writes from other tabs, and saves this tab's
  * latest state when the user keeps it after a conflict.
@@ -625,7 +634,7 @@ const useCrossTabAutoSaveGuard = (
     };
     const handleResumed = (event: Event) => {
       const detail = (event as CustomEvent<AutoSaveScope>).detail;
-      if (!detail || (detail.userId ?? null) !== (userId ?? null) || detail.workspaceId !== workspaceId) return;
+      if (!isResumeForScope(detail, userId, workspaceId)) return;
       persistAutoSave(createPendingAutoSave({ userId, workspaceId }, latestSnapshotRef.current));
     };
     window.addEventListener('storage', handleStorage);
