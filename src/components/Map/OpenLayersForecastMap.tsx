@@ -30,12 +30,9 @@ import Overlay from "ol/Overlay";
 import type OLFeature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
 import { altKeyOnly, click, shiftKeyOnly, singleClick } from "ol/events/condition";
-import { v4 as uuidv4 } from "uuid";
 import { Redo2, Undo2 } from "lucide-react";
 import { captureException } from "@sentry/react";
 import {
-  addFeature,
-  addCustomFeature,
   removeFeature,
   removeCustomFeature,
   redoLastEdit,
@@ -50,7 +47,6 @@ import type { DayType } from "../../types/outlooks";
 import type { MapAdapterHandle } from "../../maps/contracts";
 import type {
   Feature as GeoJsonFeature,
-  GeoJsonProperties,
   Polygon,
   MultiPolygon,
 } from "geojson";
@@ -67,9 +63,7 @@ import {
   toOlStyle,
   toCustomOlStyle,
   getCustomFeatureIdentity,
-  isPolygonOrMultiPolygon,
   toUpdatedCustomFeature,
-  toDrawnCustomFeature,
   toGhostOlStyle,
   createLabelOverlaySource,
   hideOverlay,
@@ -105,6 +99,7 @@ import { matchesPrecisionEditTier, PAN_MODE_VERTEX_EDIT_HELP } from "./precision
 import { syncTrimPreviewSource, syncTstmPreviewSource } from "./openLayersForecastPreviews";
 import { handleForecastMapClick } from "./openLayersForecastClickHandlers";
 import { getCustomStyleSignature, removeDrawInteraction } from "./openLayersForecastUtilityHelpers";
+import { handleForecastDrawEnd } from "./openLayersForecastDrawHandlers";
 export { getCustomStyleSignature, removeDrawInteraction };
 
 type OpenLayersForecastMapProps = {
@@ -945,62 +940,20 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
           : vectorSourceRef.current;
       const draw = new Draw({ source: drawSource, type: "Polygon" });
       draw.on("drawend", (event) => {
-        const format = new GeoJSON();
-        const olGeometry = event.feature.getGeometry();
-        if (!olGeometry) {
-          return;
-        }
-        const drawDay = currentDayRef.current;
-
-      (async () => {
-          try {
-            const geometry = format.writeGeometryObject(olGeometry, {
-              dataProjection: "EPSG:4326",
-              featureProjection: "EPSG:3857",
-            });
-            if (!isPolygonOrMultiPolygon(geometry)) return;
-            const customFeature = toDrawnCustomFeature(
-              geometry,
-              activeCustomLayer,
-              activeCustomCategory,
-              customMode,
-            );
-            if (customFeature) {
-              dispatch(addCustomFeature(customFeature));
-              return;
-            }
-
-            let outlookGeometry: Polygon | MultiPolygon | null = geometry as Polygon | MultiPolygon;
-            if (outlookGeometry.type === "Polygon" || outlookGeometry.type === "MultiPolygon") {
-              outlookGeometry = await trimGeometryForAutoDraw(
-                outlookGeometry,
-                outlookTrimStrategyRef.current,
-                outlookTrimAutoOnDrawRef.current,
-                outlookTrimPreviewOnlyRef.current,
-              );
-            }
-
-            if (!outlookGeometry) {
-              return;
-            }
-
-            const feature: GeoJsonFeature<Polygon | MultiPolygon, GeoJsonProperties> = {
-              type: "Feature",
-              id: uuidv4(),
-              geometry: outlookGeometry,
-              properties: {
-                outlookType: drawingState.activeOutlookType,
-                probability: drawingState.activeProbability,
-                isSignificant: drawingState.isSignificant,
-              },
-            };
-            // Pass the significance captured at draw start: a trim can finish
-            // after a day switch has reset the drawing state.
-            dispatch(addFeature({ feature, day: drawDay, isSignificant: drawingState.isSignificant }));
-          } catch (error) {
-            captureException(error, { tags: { featureOperation: "draw-outlook" } });
-          }
-      })();
+        handleForecastDrawEnd(event, {
+          currentDay: currentDayRef.current,
+          activeOutlookType: drawingState.activeOutlookType,
+          activeProbability: drawingState.activeProbability,
+          isSignificant: drawingState.isSignificant,
+          customMode,
+          activeCustomLayer,
+          activeCustomCategory,
+          trimGeometryForAutoDraw,
+          trimStrategy: outlookTrimStrategyRef.current,
+          trimAutoOnDraw: outlookTrimAutoOnDrawRef.current,
+          trimPreviewOnly: outlookTrimPreviewOnlyRef.current,
+          dispatch,
+        });
       });
       map.addInteraction(draw);
       drawRef.current = draw;
