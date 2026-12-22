@@ -21,6 +21,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
+- **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
+- **Draft compatibility:** Previously saved categories with out-of-range or inverted bounds still load unchanged, and editing one shows the validation message until corrected.
 - **Winter time windows:** A period window is blocked with a message only when its typed times are unambiguously reversed: both ends carry a calendar date and the end is before the start (a year wrap such as 12/30 to 1/2 is allowed), or both ends name the same weekday and the end time is earlier than the start time. Other combinations, including different weekdays, a dated end with a weekday start, clock-only times, and word times, are allowed.
 - **Premium-expired notice on beta:** After a Premium subscription ends on beta, Cloud Library now shows the expired-premium notice, and Winter treats an account as lapsed only after a subscription has existed, so an abandoned checkout no longer shows a lapsed Premium state.
 - **Cloud Library after Premium ends:** Saved forecasts can now be deleted without an active Premium subscription. Saving and renaming still need Premium.
