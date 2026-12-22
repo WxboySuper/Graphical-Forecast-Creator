@@ -464,14 +464,15 @@ test('a path absent at both commits stays unfixed', async () => {
   assert.equal(failures.length, 1);
 });
 
-test('a low finding that failed to post does not fail the gate when the medium finding was posted', async () => {
-  // comments_failed counts every severity. One failed low finding cannot be
-  // the medium-or-higher finding that went unposted.
+test('a failed post fails the gate when a medium finding exists, because the counts do not say which finding failed', async () => {
+  // comments_failed and comments_routed are totals across severities. One
+  // failed post could be the medium finding, which would then have no thread
+  // to block the merge, so the gate cannot pass it.
   const { failures } = await runGate({
     result: { comments: [finding('medium'), finding('low')] },
     failed: '1',
   });
-  assert.deepEqual(failures, []);
+  assert.equal(failures.length, 1);
 });
 
 test('an unknown posting count is not reported as a number', async () => {
