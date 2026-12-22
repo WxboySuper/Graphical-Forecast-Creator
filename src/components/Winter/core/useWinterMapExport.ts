@@ -5,6 +5,7 @@
  */
 import { useMemo, type RefObject } from 'react';
 import type OLMap from 'ol/Map';
+import Modify from 'ol/interaction/Modify';
 import { isExportMapExposed } from '../../../config/productExposureSelectors';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { useExportMap } from '../../DrawingTools/useExportMap';
@@ -29,6 +30,17 @@ const createWinterMapHandle = (map: OLMap): ForecastMapHandle => ({
   },
 });
 
+/**
+ * Turns off the active vertex-edit interactions for the capture, so the selected
+ * area's vertex handles are not drawn into the image. Returns the restore callback.
+ */
+const hideVertexHandles = (map: OLMap): (() => void) => {
+  const editing = map.getInteractions().getArray()
+    .filter((interaction): interaction is Modify => interaction instanceof Modify && interaction.getActive());
+  editing.forEach((modify) => modify.setActive(false));
+  return () => editing.forEach((modify) => modify.setActive(true));
+};
+
 export const useWinterMapExport = (map: OLMap | null, notify: WinterNotify) => {
   const mapRef = useMemo<RefObject<ForecastMapHandle | null>>(
     () => ({ current: map ? createWinterMapHandle(map) : null }),
@@ -44,5 +56,6 @@ export const useWinterMapExport = (map: OLMap | null, notify: WinterNotify) => {
     exportRootSelector: WINTER_EXPORT_ROOT_SELECTOR,
     hiddenSelectors: WINTER_EXPORT_HIDDEN_SELECTORS,
     onExported,
+    prepareCapture: hideVertexHandles,
   });
 };
