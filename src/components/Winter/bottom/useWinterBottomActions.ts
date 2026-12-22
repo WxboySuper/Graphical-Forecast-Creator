@@ -67,7 +67,7 @@ function useDrawPolygonAction(controller: Args['controller'], notify: WinterNoti
     else {
       const layer = getActiveLayer(doc);
       const category = layer?.categories.find((item) => item.id === (layer.activeCategoryId ?? layer.categories[0]?.id));
-      notify(layer && category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer?.name ?? 'the layer'}`, 'success');
+      notify(layer && category ? `Area added to ${toastName(layer.name)} as ${toastName(category.label)}` : `Area added to ${layer ? toastName(layer.name) : 'the layer'}`, 'success');
     }
     setTool('select');
   }, [addArea, doc, notify, setTool]);

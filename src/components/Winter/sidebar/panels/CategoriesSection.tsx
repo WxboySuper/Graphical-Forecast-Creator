@@ -119,7 +119,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     }));
     setCatFormOpen(false);
     setCatError('');
-    notify(editId ? `Updated category "${label}"` : `Added category "${label}"`, 'success');
+    notify(editId ? `Updated category "${toastName(label)}"` : `Added category "${toastName(label)}"`, 'success');
   };
 
   // skipcq: JS-D1001

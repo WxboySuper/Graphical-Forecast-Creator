@@ -130,7 +130,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     setTool('select');
     trackEvent('winter_area_drawn', 'draw');
     const category = layer.categories.find((item) => item.id === categoryId);
-    notify(category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer.name}`, 'success');
+    notify(category ? `Area added to ${toastName(layer.name)} as ${toastName(category.label)}` : `Area added to ${toastName(layer.name)}`, 'success');
   }, [commitAreas, doc, notify, selectArea, setTool]);
 
   const handleAreaModified = useCallback((id: string, polygon: Polygon) => {
