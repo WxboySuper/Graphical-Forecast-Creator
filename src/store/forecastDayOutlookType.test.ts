@@ -6,6 +6,7 @@
 import type { Feature, Polygon } from 'geojson';
 import reducer, { addFeature, setActiveOutlookType, setActiveProbability, setForecastDay, toggleSignificant } from './forecastSlice';
 import { getOutlookConstraints } from '../utils/outlookConstraints';
+import * as exposure from '../config/productExposureSelectors';
 import type { DayType } from '../types/outlooks';
 
 const square = (offset: number): Feature<Polygon> => ({
@@ -70,6 +71,15 @@ describe('day switch keeps the active outlook type valid', () => {
     let state = reducer(undefined, setForecastDay(1));
     state = reducer(state, setActiveOutlookType('wind'));
     state = reducer(state, setForecastDay(2));
+
+    expect(state.drawingState.activeOutlookType).toBe('wind');
+  });
+
+  test('the fallback skips a hazard that this build target hides', () => {
+    const spy = jest.spyOn(exposure, 'isOutlookTypeExposed').mockImplementation((type) => type !== 'tornado');
+    let state = reducer(undefined, setForecastDay(3));
+    state = reducer(state, setForecastDay(1));
+    spy.mockRestore();
 
     expect(state.drawingState.activeOutlookType).toBe('wind');
   });
