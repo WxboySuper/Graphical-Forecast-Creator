@@ -1,0 +1,23 @@
+server/cloud-cycles.test.js
+  s_6000ec4732faac::t_90d6b05e302508 184-218
+  s_6000ec4732faac::t_8e24cd54afed6a 219
+src/utils/cloudCyclePayloadContract.test.ts
+  s_6000ec4732faac::t_38d7305711fe98 1-55,58-59
+  s_6000ec4732faac::t_c5144f9633ce2c 56-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52ca157b7bdfbf68d932a2fdd398afc822b89894",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
