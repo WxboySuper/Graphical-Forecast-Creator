@@ -37,9 +37,23 @@ test('rejects a window whose title bar is on a display that is gone', () => {
   assert.deepEqual(left, { ...DEFAULT_SIZE, maximized: false });
 });
 
-test('keeps a window that only hangs off the bottom of the display', () => {
+test('pulls a window that hangs off the bottom back onto the display', () => {
   const state = restoreState({ x: 100, y: 900, width: 1200, height: 800 }, [display]);
-  assert.equal(state.y, 900);
+  assert.equal(state.y, 1040 - 800);
+  assert.equal(state.height, 800);
+});
+
+test('shrinks a window saved on a larger display to fit the one it returns on', () => {
+  const small = { workArea: { x: 0, y: 0, width: 1366, height: 728 } };
+  const state = restoreState({ x: 0, y: 0, width: 2400, height: 1300 }, [small]);
+  assert.equal(state.width, 1366);
+  assert.equal(state.height, 728);
+});
+
+test('keeps a window on a secondary display at negative coordinates', () => {
+  const left = { workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
+  const state = restoreState({ x: -1800, y: 100, width: 1200, height: 800, maximized: false }, [display, left]);
+  assert.deepEqual(state, { x: -1800, y: 100, width: 1200, height: 800, maximized: false });
 });
 
 test('writes state to a new folder and reads it back; bad files read as null', () => {

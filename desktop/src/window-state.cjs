@@ -10,14 +10,16 @@ const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
 const TITLE_BAR_HEIGHT = 40;
 
-/** True when the top strip of the window (the title bar) is visible on some display, so the user can always drag it. */
-const isOnSomeDisplay = (bounds, displays) =>
-  displays.some(({ workArea }) => {
+/** Returns the display whose work area shows the window's title bar, or null when none does. */
+const findDisplay = (bounds, displays) =>
+  displays.find(({ workArea }) => {
     const overlapX = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x);
     const titleBarOverlap =
       Math.min(bounds.y + TITLE_BAR_HEIGHT, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
     return overlapX >= 200 && titleBarOverlap >= 30;
-  });
+  }) || null;
+
+const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
 
 /** Turns saved state into window options. Falls back to the default size when the saved position is gone. */
 const restoreState = (saved, displays) => {
@@ -29,8 +31,19 @@ const restoreState = (saved, displays) => {
     width: Math.max(MIN_SIZE.width, Math.round(saved.width)),
     height: Math.max(MIN_SIZE.height, Math.round(saved.height)),
   };
-  if (!isOnSomeDisplay(bounds, displays)) return fallback;
-  return { ...bounds, maximized: saved.maximized === true };
+  const display = findDisplay(bounds, displays);
+  if (!display) return fallback;
+  // A window saved on a bigger display must still fit the one it comes back on.
+  const { workArea } = display;
+  const width = Math.min(bounds.width, workArea.width);
+  const height = Math.min(bounds.height, workArea.height);
+  return {
+    x: clamp(bounds.x, workArea.x, workArea.x + workArea.width - width),
+    y: clamp(bounds.y, workArea.y, workArea.y + workArea.height - height),
+    width,
+    height,
+    maximized: saved.maximized === true,
+  };
 };
 
 const readState = (file) => {
