@@ -18,6 +18,7 @@ import type { Polygon } from 'geojson';
 import { removeDrawInteraction } from '../../Map/openLayersForecastUtilityHelpers';
 import { findCategory, hexToRgba, isValidPolygon, normalizeHex } from './winterModel';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
+import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
 const AREA_LAYER_Z_INDEX = 1000;
 
@@ -198,6 +199,7 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
     const feature = source.getFeatureById(selectedAreaId);
     if (!feature) return undefined;
     const modify = new Modify({ features: new Collection([feature as Feature<Geometry>]) });
+    modify.set(WINTER_VERTEX_HANDLE_KEY, true);
     const snap = new Snap({ source });
     modify.on('modifyend', () => {
       const polygon = featureToPolygon(feature as Feature<Geometry>);
