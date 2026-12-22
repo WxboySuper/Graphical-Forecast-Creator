@@ -580,6 +580,89 @@ describe('useForecastGrade', () => {
       expect(result.current.forecast).toEqual(secondCycle);
     });
 
+    test('a discarded run does not start DAT work when its SPC load resolves late', async () => {
+      const resolveStaleReports = beginInFlightReportLoad();
+      const { result } = renderWithPackage();
+
+      let staleRun: Promise<void> | undefined;
+      act(() => {
+        staleRun = result.current.run();
+      });
+
+      // Changing the report date discards the stale run while its SPC load is pending.
+      act(() => {
+        result.current.setReportDate('2026-07-28');
+      });
+
+      // The newer run's DAT request stays pending so its abort signal can be checked.
+      let freshDatSignal: AbortSignal | undefined;
+      let resolveFreshDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        (_date, signal) =>
+          new Promise((resolve) => {
+            freshDatSignal = signal;
+            resolveFreshDat = resolve;
+          }) as never
+      );
+
+      let freshRun: Promise<void> | undefined;
+      await act(async () => {
+        freshRun = result.current.run();
+      });
+      expect(mockLoadDatEvidenceForDate).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolveStaleReports();
+        await staleRun;
+      });
+
+      expect(mockLoadDatEvidenceForDate).toHaveBeenCalledTimes(1);
+      expect(freshDatSignal?.aborted).toBe(false);
+
+      await act(async () => {
+        resolveFreshDat?.({ tracks: [], damagePoints: [], damagePolygons: [], loadedAt: '2026-07-28T00:00:00.000Z' });
+        await freshRun;
+      });
+    });
+
+    test('a discarded run cannot replace the progress of a newer run', async () => {
+      let staleProgress: ((value: { fraction: number; label: string }) => void) | undefined;
+      let resolveStaleGrade: ((value: unknown) => void) | undefined;
+      mockRunForecastGrade.mockImplementationOnce(
+        (_input, onProgress) =>
+          new Promise((resolve) => {
+            staleProgress = onProgress as typeof staleProgress;
+            resolveStaleGrade = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      let staleRun: Promise<void> | undefined;
+      await act(async () => {
+        staleRun = result.current.run();
+      });
+      expect(mockRunForecastGrade).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        result.current.setReportDate('2026-07-28');
+      });
+      expect(result.current.progress).toBeNull();
+
+      // The paused calculation reports a stage after it was discarded.
+      act(() => {
+        staleProgress?.({ fraction: 0.5, label: 'Old product stage' });
+      });
+
+      expect(result.current.progress).toBeNull();
+
+      await act(async () => {
+        resolveStaleGrade?.(samplePackage);
+        await staleRun;
+      });
+      expect(result.current.phase).toBe('idle');
+      expect(result.current.result).toBeNull();
+    });
+
     test('applyGradeSnapshot during an in-flight run ignores the late completion', async () => {
       const resolveLoad = beginInFlightReportLoad();
       const { result } = renderWithPackage();
