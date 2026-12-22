@@ -61,6 +61,8 @@ const AUTOSAVE_DELAY_MS = 450;
  * Layer overrides (category, threshold) from the last mounted layout. The saved draft has no
  * overrides for layers deleted in this session, so a layout switch must carry them over too.
  */
+// Counts mounted Winter layouts per store, so a layout switch does not forget the loaded mark.
+const mountedLayoutsByStore = new WeakMap<object, number>();
 const liveOverridesByStore = new WeakMap<
   object,
   { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides }
@@ -206,12 +208,19 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   // Remember the overrides when this layout unmounts so the next layout can continue the same session.
   // A layout switch mounts the other layout in the same commit, before this timer runs, so it keeps
   // the live forecast. Leaving the Winter page clears the mark, so reopening it reads the saved draft.
-  useLayoutEffect(() => () => {
-    liveOverridesByStore.set(store, {
-      activeCategories: activeCategoriesRef.current,
-      thresholds: thresholdsRef.current,
-    });
-    setTimeout(() => forgetWinterAccountLoaded(store), 0);
+  useLayoutEffect(() => {
+    mountedLayoutsByStore.set(store, (mountedLayoutsByStore.get(store) ?? 0) + 1);
+    return () => {
+      liveOverridesByStore.set(store, {
+        activeCategories: activeCategoriesRef.current,
+        thresholds: thresholdsRef.current,
+      });
+      mountedLayoutsByStore.set(store, (mountedLayoutsByStore.get(store) ?? 1) - 1);
+      // Forget the mark only if no layout is still mounted on this store when the timer runs.
+      setTimeout(() => {
+        if ((mountedLayoutsByStore.get(store) ?? 0) === 0) forgetWinterAccountLoaded(store);
+      }, 0);
+    };
   }, [store]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
