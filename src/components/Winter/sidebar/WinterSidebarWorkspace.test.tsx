@@ -443,4 +443,25 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
     expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
   });
+
+  it('undoes a unit change and restores the old unit with the old values', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    fireEvent.change(units, { target: { value: 'centimeters' } });
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByLabelText('Amount units')).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+  });
+
+  it('closes an open category edit when the unit changes so stale values cannot be saved', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+    expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Amount units'), { target: { value: 'centimeters' } });
+    expect(screen.queryByRole('form', { name: 'Edit category' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+  });
 });
