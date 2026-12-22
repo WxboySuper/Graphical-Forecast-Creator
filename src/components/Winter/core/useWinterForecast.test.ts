@@ -759,6 +759,18 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
   });
 
+  it('writes discussion edits to the slice and the envelope', () => {
+    const { result, store } = renderWinterHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, discussion: '<p>Ridge builds late</p>' }));
+    });
+    expect(selectWinterForecast(store.getState()).discussion).toBe('<p>Ridge builds late</p>');
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().discussion).toBe('<p>Ridge builds late</p>');
+  });
+
   it('migrates legacy windows and timeline into the envelope and keeps newer legacy windows', () => {
     const sample = createExampleDoc();
     saveWinterDoc({ ...sample, windows: [...sample.windows, { id: 'w-extra', name: 'Late band', type: 'event', starts: 'Sun 9:00 PM', ends: '' }] });
