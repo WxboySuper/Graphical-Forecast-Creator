@@ -256,63 +256,52 @@ function fakeGithub({ pages, contents, contentsError, calls }) {
   };
 }
 
-async function runGate({
-  outcome = 'success',
-  skipped = 'false',
-  result = { comments: [] },
-  threads = [],
-  pages,
-  contents = SAME,
-  contentsError = false,
-  failed = '0',
-  routed = '0',
-} = {}) {
+const gateEnv = ({ outcome = 'success', skipped = 'false', failed = '0', routed = '0' } = {}) => ({
+  OCR_OUTCOME: outcome,
+  OCR_SKIPPED: skipped,
+  OCR_COMMENTS_FAILED: failed,
+  OCR_COMMENTS_ROUTED: routed,
+  GATE_HEAD_SHA: HEAD,
+  GATE_PR_NUMBER: '42',
+});
+
+// Sets the gate's env for one run and restores whatever was there before.
+async function withEnv(env, run) {
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]);
+  Object.assign(process.env, env);
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+async function runGate(options = {}) {
+  const {
+    result = { comments: [] },
+    threads = [],
+    pages,
+    contents = SAME,
+    contentsError = false,
+  } = options;
   const calls = { graphql: 0, contents: 0 };
   const failures = [];
-  const fakeFs = {
-    readFileSync() {
-      return typeof result === 'string' ? result : JSON.stringify(result);
-    },
-  };
+  const fakeFs = { readFileSync: () => (typeof result === 'string' ? result : JSON.stringify(result)) };
   const github = fakeGithub({
     pages: pages ?? [{ nodes: threads, pageInfo: { hasNextPage: false, endCursor: null } }],
     contents,
     contentsError,
     calls,
   });
-  const core = {
-    info() {},
-    warning() {},
-    setFailed(message) { failures.push(message); },
-  };
+  const core = { info() {}, warning() {}, setFailed: (message) => failures.push(message) };
   const context = { repo: { owner: 'example-owner', repo: 'example-repo' } };
   const fakeRequire = (name) => (name === 'fs' ? fakeFs : requireFromHere(name));
-  const env = {
-    OCR_OUTCOME: outcome,
-    OCR_SKIPPED: skipped,
-    OCR_COMMENTS_FAILED: failed,
-    OCR_COMMENTS_ROUTED: routed,
-    GATE_HEAD_SHA: HEAD,
-    GATE_PR_NUMBER: '42',
-  };
-  const previous = {};
-  for (const [key, value] of Object.entries(env)) {
-    previous[key] = process.env[key];
-    process.env[key] = value;
-  }
-  try {
-    await new AsyncFunction('github', 'context', 'core', 'require', gateStep.with.script)(
-      github,
-      context,
-      core,
-      fakeRequire,
-    );
-  } finally {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
+  await withEnv(gateEnv(options), () => new AsyncFunction(
+    'github', 'context', 'core', 'require', gateStep.with.script,
+  )(github, context, core, fakeRequire));
   return { failures, calls };
 }
 
