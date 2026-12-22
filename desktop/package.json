@@ -1,0 +1,24 @@
+{
+  "name": "gfc-desktop",
+  "productName": "Graphical Forecast Creator",
+  "version": "0.1.0",
+  "description": "Desktop shell for Graphical Forecast Creator",
+  "private": true,
+  "main": "src/main.cjs",
+  "author": "WxboySuper",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "prepare-web": "node scripts/prepare-web.mjs",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

@@ -1,0 +1,35 @@
+appId: com.gfcweather.desktop
+productName: Graphical Forecast Creator
+copyright: Copyright (c) 2026 WeatherboySuper
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**
+  - package.json
+extraResources:
+  - from: web
+    to: web
+  - from: build-info.json
+    to: build-info.json
+publish:
+  provider: generic
+  url: https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download/desktop-channel-stable
+  channel: latest
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: GFC-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  icon: build/icon.png
+  category: Science
+  artifactName: GFC-${version}.${ext}

@@ -1,0 +1,7 @@
+# The desktop shell is its own pnpm root so Electron stays out of the web app's install.
+packages:
+  - '.'
+allowBuilds:
+  electron: true
+  electron-winstaller: true
+  esbuild: true
