@@ -5,9 +5,10 @@
   --bg-primary: #ffffff;
   --bg-secondary: #f8f9fa;
   --bg-tertiary: #e9ecef;
+  --bg-tertiary-hover: #dde2e6;
   --text-primary: #212529;
   --text-secondary: #495057;
-  --text-tertiary: #6c757d;
+  --text-tertiary: #596169;
   --border-color: #dee2e6;
   --border-color-light: #e9ecef;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -15,8 +16,44 @@
   --shadow-lg: 0 4px 6px rgba(0, 0, 0, 0.1);
   --input-bg: #ffffff;
   --input-border: #ced4da;
-  --button-bg: #007bff;
-  --button-hover: #0056b3;
+  --button-bg: #0062cc;
+  --button-hover: #004a99;
+  --link-color: #3f51b5;
+  --link-hover: #303f9f;
+  --semantic-success-bg: #1e7e34;
+  --semantic-success-hover: #19692c;
+  --semantic-success-fg: #ffffff;
+  --semantic-warning-bg: #b25000;
+  --semantic-warning-hover: #964200;
+  --semantic-warning-fg: #ffffff;
+  --semantic-error-bg: #c62828;
+  --semantic-error-hover: #b71c1c;
+  --semantic-error-fg: #ffffff;
+  --btn-load-bg: #1565c0;
+  --btn-load-hover: #0d47a1;
+  --btn-load-fg: #ffffff;
+  --btn-cycle-bg: #007582;
+  --btn-cycle-hover: #005f6b;
+  --btn-cycle-fg: #ffffff;
+  --btn-copy-bg: #00695c;
+  --btn-copy-hover: #004d40;
+  --btn-copy-fg: #ffffff;
+  --btn-discussion-bg: #9c27b0;
+  --btn-discussion-hover: #7b1fa2;
+  --toast-fg: #ffffff;
+  --toast-info-bg: #3f51b5;
+  --toast-success-bg: #1b7a3d;
+  --toast-warning-bg: #b25000;
+  --toast-error-bg: #c62828;
+  --header-toggle-fg: #ffffff;
+  --mode-toggle-gradient-start: #4e5ec9;
+  --mode-toggle-gradient-end: #6b3fa0;
+  --mode-toggle-hover-start: #3f4eb8;
+  --mode-toggle-hover-end: #583287;
+  --dark-mode-toggle-gradient-start: #a85500;
+  --dark-mode-toggle-gradient-end: #9c4200;
+  --dark-mode-toggle-hover-start: #8f4800;
+  --dark-mode-toggle-hover-end: #823600;
   --success-bg: #d4edda;
   --success-border: #c3e6cb;
   --success-text: #155724;
@@ -42,9 +79,10 @@
   --bg-primary: #1a1a1a;
   --bg-secondary: #2d2d2d;
   --bg-tertiary: #3a3a3a;
+  --bg-tertiary-hover: #464646;
   --text-primary: #e4e4e4;
   --text-secondary: #b8b8b8;
-  --text-tertiary: #8a8a8a;
+  --text-tertiary: #a8a8a8;
   --border-color: #404040;
   --border-color-light: #4a4a4a;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -54,6 +92,14 @@
   --input-border: #404040;
   --button-bg: #2563eb;
   --button-hover: #1d4ed8;
+  --link-color: #60a5fa;
+  --link-hover: #93c5fd;
+  --semantic-error-bg: #b71c1c;
+  --semantic-error-hover: #991b1b;
+  --toast-info-bg: #303f9f;
+  --toast-success-bg: #166534;
+  --toast-warning-bg: #964200;
+  --toast-error-bg: #b71c1c;
   --button-dark-default-bg: #2f3744;
   --button-dark-default-hover: #3a4555;
   --success-bg: #1a3328;
@@ -99,7 +145,11 @@
 }
 
 .dark-mode .App-footer a {
-  color: var(--button-bg);
+  color: var(--link-color);
+}
+
+.dark-mode .App-footer a:hover {
+  color: var(--link-hover);
 }
 
 /* Inputs and form elements */
@@ -144,62 +194,13 @@
 
 /* Buttons */
 /* Clerk's sign-in widget (cl-* classes) and the auth page's own buttons style themselves. */
-.dark-mode button:not(.outlook-type-btn):not(.mode-toggle-btn):not(.integrated-toolbar-mode-toggle-btn):not(.dark-mode-toggle-btn):not(.day-btn):not(.day-tab):not(.home-day-button):not(.home-cycle-button):not(.home-utility-button):not(.home-concept-action):not(.home-concept-top-primary):not(.home-concept-top-secondary):not(.home-concept-link):not(.ui-button):not(.map-toolbar-button):not(.ol-zoom-in):not(.ol-zoom-out):not(.tabbed-integrated-toolbar__action-tile):not(.gfc-auth__switch-option):not(.gfc-auth__link-button):not([class*='cl-']) {
+.dark-mode button:not(.outlook-type-btn):not(.mode-toggle-btn):not(.integrated-toolbar-mode-toggle-btn):not(.dark-mode-toggle-btn):not(.day-btn):not(.day-tab):not(.home-day-button):not(.home-cycle-button):not(.home-utility-button):not(.home-concept-action):not(.home-concept-top-primary):not(.home-concept-top-secondary):not(.home-concept-link):not(.ui-button):not(.map-toolbar-button):not(.ol-zoom-in):not(.ol-zoom-out):not(.tabbed-integrated-toolbar__action-tile):not(.gfc-auth__switch-option):not(.gfc-auth__link-button):not(.save-button):not(.load-button):not(.clear-button):not([class*='cl-']) {
   background-color: var(--button-dark-default-bg);
   color: var(--text-primary);
 }
 
-.dark-mode button:not(.outlook-type-btn):not(.mode-toggle-btn):not(.integrated-toolbar-mode-toggle-btn):not(.dark-mode-toggle-btn):not(.day-btn):not(.day-tab):not(.home-day-button):not(.home-cycle-button):not(.home-utility-button):not(.home-concept-action):not(.home-concept-top-primary):not(.home-concept-top-secondary):not(.home-concept-link):not(.ui-button):not(.map-toolbar-button):not(.ol-zoom-in):not(.ol-zoom-out):not(.tabbed-integrated-toolbar__action-tile):not(.gfc-auth__switch-option):not(.gfc-auth__link-button):not([class*='cl-']):hover:not(:disabled) {
+.dark-mode button:not(.outlook-type-btn):not(.mode-toggle-btn):not(.integrated-toolbar-mode-toggle-btn):not(.dark-mode-toggle-btn):not(.day-btn):not(.day-tab):not(.home-day-button):not(.home-cycle-button):not(.home-utility-button):not(.home-concept-action):not(.home-concept-top-primary):not(.home-concept-top-secondary):not(.home-concept-link):not(.ui-button):not(.map-toolbar-button):not(.ol-zoom-in):not(.ol-zoom-out):not(.tabbed-integrated-toolbar__action-tile):not(.gfc-auth__switch-option):not(.gfc-auth__link-button):not(.save-button):not(.load-button):not(.clear-button):not([class*='cl-']):hover:not(:disabled) {
   background-color: var(--button-dark-default-hover);
-}
-
-/* Toolbar Button Colors - Maintain variety in dark mode */
-.dark-mode .save-button {
-  background-color: #27ae60 !important;
-}
-
-.dark-mode .save-button:hover:not(:disabled) {
-  background-color: #229954 !important;
-}
-
-.dark-mode .load-button {
-  background-color: #2196f3 !important;
-}
-
-.dark-mode .load-button:hover:not(:disabled) {
-  background-color: #1976d2 !important;
-}
-
-.dark-mode .cycle-history-button {
-  background-color: #00bcd4 !important;
-}
-
-.dark-mode .cycle-history-button:hover:not(:disabled) {
-  background-color: #0097a7 !important;
-}
-
-.dark-mode .copy-previous-button {
-  background-color: #009688 !important;
-}
-
-.dark-mode .copy-previous-button:hover:not(:disabled) {
-  background-color: #00796b !important;
-}
-
-.dark-mode .discussion-button {
-  background-color: #9c27b0 !important;
-}
-
-.dark-mode .discussion-button:hover:not(:disabled) {
-  background-color: #7b1fa2 !important;
-}
-
-.dark-mode .export-button {
-  background-color: #ff9800 !important;
-}
-
-.dark-mode .export-button:hover:not(:disabled) {
-  background-color: #f57c00 !important;
 }
 
 .dark-mode button:disabled {
@@ -386,19 +387,33 @@
 }
 
 .dark-mode .save-button:not(:disabled) {
-  background-color: #2d7a3f;
+  background-color: var(--semantic-success-bg);
+  color: var(--semantic-success-fg);
+}
+
+.dark-mode .save-button:hover:not(:disabled) {
+  background-color: var(--semantic-success-hover);
+  color: var(--semantic-success-fg);
 }
 
 .dark-mode .load-button:not(:disabled) {
-  background-color: #0d6efd;
+  background-color: var(--btn-load-bg);
+  color: var(--btn-load-fg);
+}
+
+.dark-mode .load-button:hover:not(:disabled) {
+  background-color: var(--btn-load-hover);
+  color: var(--btn-load-fg);
 }
 
 .dark-mode .clear-button {
-  background-color: #dc3545;
+  background-color: var(--semantic-error-bg);
+  color: var(--semantic-error-fg);
 }
 
 .dark-mode .clear-button:hover:not(:disabled) {
-  background-color: #c82333;
+  background-color: var(--semantic-error-hover);
+  color: var(--semantic-error-fg);
 }
 
 /* Outlook Day Selector */
@@ -609,41 +624,6 @@
   border-color: var(--border-color);
 }
 
-/* Toast notifications */
-.dark-mode .toast {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-color);
-  color: var(--text-primary);
-}
-
-.dark-mode .toast.toast-success,
-.dark-mode .toast-success {
-  background-color: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success-text);
-}
-
-.dark-mode .toast.toast-error,
-.dark-mode .toast-error {
-  background-color: var(--error-bg);
-  border-color: var(--error-border);
-  color: var(--error-text);
-}
-
-.dark-mode .toast.toast-warning,
-.dark-mode .toast-warning {
-  background-color: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning-text);
-}
-
-.dark-mode .toast.toast-info,
-.dark-mode .toast-info {
-  background-color: #1a2a3a;
-  border-color: #2d4a5a;
-  color: #88b8d8;
-}
-
 /* Confirmation Modal */
 .dark-mode .confirmation-modal-overlay {
   background-color: rgba(0, 0, 0, 0.8);
@@ -768,15 +748,6 @@
   background-color: var(--bg-secondary);
   border-color: var(--border-color);
   color: var(--text-primary);
-}
-
-/* Load button */
-.dark-mode .load-button {
-  background-color: var(--button-bg);
-}
-
-.dark-mode .load-button:hover:not(:disabled) {
-  background-color: var(--button-hover);
 }
 
 /* Display controls */
