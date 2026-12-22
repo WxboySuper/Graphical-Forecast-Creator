@@ -51,7 +51,7 @@ import {
   type ThresholdOverrides,
   type WinterEditorFields,
 } from './winterReduxModel';
-import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
+import { resolveInitialWinterState, resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 import type { WinterForecast } from '../../../types/winter';
 
@@ -65,6 +65,19 @@ const liveOverridesByStore = new WeakMap<
   object,
   { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides }
 >();
+
+/** Picks the forecast and overrides to show after a restore: the live copy on a same-account remount, else the saved draft. */
+const resolveRestoredState = (
+  store: { getState: () => { winter: WinterState } },
+  keepsLiveForecast: boolean,
+  restore: WinterRestoreState,
+) => ({
+  forecast: keepsLiveForecast ? store.getState().winter.forecast : restore.forecast,
+  overrides: (keepsLiveForecast && liveOverridesByStore.get(store)) || {
+    activeCategories: restore.activeCategories,
+    thresholds: restore.thresholds,
+  },
+});
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
@@ -169,11 +182,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const restore = resolveWinterRestore(userId);
     // A layout switch remounts this hook for the same account: keep the live forecast, its overrides and its undo history.
     const keepsLiveForecast = isWinterAccountLoaded(store, userId);
-    const restoredForecast = keepsLiveForecast ? store.getState().winter.forecast : restore.forecast;
-    const overrides = (keepsLiveForecast && liveOverridesByStore.get(store)) || {
-      activeCategories: restore.activeCategories,
-      thresholds: restore.thresholds,
-    };
+    const { forecast: restoredForecast, overrides } = resolveRestoredState(store, keepsLiveForecast, restore);
     if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
     markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
