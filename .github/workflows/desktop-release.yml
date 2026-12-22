@@ -84,10 +84,20 @@ jobs:
           path: shell
           persist-credentials: false
 
-      - name: Checkout web app
+      # One checkout step per allowed ref, each with a literal ref. No input text reaches a checkout.
+      - name: Checkout web app (stable/2.x)
+        if: needs.validate.outputs.web_ref == 'stable/2.x'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: ${{ needs.validate.outputs.web_ref }}
+          ref: stable/2.x
+          path: web
+          persist-credentials: false
+
+      - name: Checkout web app (main)
+        if: needs.validate.outputs.web_ref == 'main'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: main
           path: web
           persist-credentials: false
 
