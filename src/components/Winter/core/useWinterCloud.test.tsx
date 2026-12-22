@@ -26,7 +26,7 @@ const buildStore = () => configureStore({ reducer: { winter: winterReducer } });
 const wrapperFor = (store: ReturnType<typeof buildStore>) =>
   ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;
 
-const stagedKey = (baseKey: string) =>
+const stagedKey = (baseKey: typeof CLOUD_CYCLE_PAYLOAD_KEY | typeof CLOUD_CYCLE_META_KEY) =>
   getCloudSessionStorageKey({ baseKey, scope: { userId: USER_ID, workspaceId: 'winter' } });
 
 const stageCopy = (title: string, meta: unknown = { id: 'cycle-1', label: title }) => {

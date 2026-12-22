@@ -33,7 +33,6 @@ import {
 } from '../core/winterModel';
 import type {
   WinterArea,
-  WinterForecastDoc,
   WinterNotify,
   WinterTimelineEntry,
   WinterWindow,

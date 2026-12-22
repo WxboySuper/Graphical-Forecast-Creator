@@ -9,7 +9,6 @@ import { createBlankDoc, createExampleDoc, getActiveLayer, newId, sanitizeWinter
 import type { useWinterForecast } from '../core/useWinterForecast';
 import type {
   WinterArea,
-  WinterForecastDoc,
   WinterNotify,
   WinterTimelineEntry,
   WinterWindow,
