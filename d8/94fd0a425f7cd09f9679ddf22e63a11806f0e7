@@ -1,0 +1,21 @@
+src/hooks/useAutoCategorical.ts
+  s_e8696b286b4e9b::t_388ade34771264 129-132,155-157,160,200,213
+src/hooks/autoCategoricalCleanup.ts
+  s_e8696b286b4e9b::t_ea6778c4910796 2-13,33-40,42-45,47-49,51-52,54-58,60-62,64-65,68,72-74,80,82-84,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d894fd0a425f7cd09f9679ddf22e63a11806f0e7",
+  "prompts": {},
+  "sessions": {
+    "s_e8696b286b4e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42992629-e678-4e55-bb29-6527208c3859",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
