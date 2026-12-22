@@ -11,7 +11,7 @@ export const WinterLegend: React.FC<{ doc: WinterForecastDoc; forceOpen?: boolea
   if (layers.length === 0) return null;
   const expanded = forceOpen || open;
   return (
-    <div className="winter-legend">
+    <div className={forceOpen ? 'winter-legend winter-legend--export' : 'winter-legend'}>
       <button
         type="button"
         className="winter-legend__toggle"

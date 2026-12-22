@@ -1413,6 +1413,12 @@ button.winter-timeline__link:hover {
   backdrop-filter: blur(8px);
 }
 
+/* A map-image export captures what is on screen, so the whole legend must show without scrolling. */
+.winter-legend--export .winter-legend__panel {
+  max-height: none;
+  overflow: visible;
+}
+
 .winter-legend__list,
 .winter-legend__rows {
   display: flex;
