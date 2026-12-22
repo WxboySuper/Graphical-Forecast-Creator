@@ -53,6 +53,12 @@
       "bucket_name": "SET_PRODUCTION_TSTM_BUCKET"
     }
   ],
+  // VPS limits, enforced per Cloudflare location. Own namespaces, so production never shares counters with beta.
+  "ratelimits": [
+    { "name": "SENTRY_TUNNEL_RATE_LIMIT", "namespace_id": "2201", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CLOUD_CYCLE_SAVE_RATE_LIMIT", "namespace_id": "2202", "simple": { "limit": 30, "period": 60 } },
+    { "name": "BILLING_CHECKOUT_RATE_LIMIT", "namespace_id": "2203", "simple": { "limit": 5, "period": 60 } }
+  ],
   "vars": {
     "PUBLIC_ORIGIN": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME",
     // Auto-TSTM is not part of the production launch, and the Worker reports it unavailable regardless.

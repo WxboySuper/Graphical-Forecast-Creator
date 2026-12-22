@@ -1,4 +1,5 @@
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
+import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse } from './beta-worker-rate-limit.mjs';
 import { parseSentryDsn, parseSentryEnvelopeDsn } from './beta-sentry-utils.mjs';
 import { edgeCachedHealth, healthJson, inspectAppAssets } from './health-checks.mjs';
 import {
@@ -49,6 +50,11 @@ export function handleAppHealthCheck(request, env) {
 }
 
 export async function handleSentryTunnel(request, env) {
+  // Keyed by client address, as the VPS tunnel keys by req.ip. The client is unauthenticated, so the address is the only key.
+  const clientKey = request.headers.get('cf-connecting-ip') || 'unknown-client';
+  if (await isRateLimited(env, RATE_LIMIT_BINDINGS.sentryTunnel, clientKey)) {
+    return rateLimitedResponse('Too many Sentry envelopes right now. Please wait a moment and try again.');
+  }
   const envelopeResult = await readSentryTunnelBody(request);
   if (envelopeResult.response) return envelopeResult.response;
   const target = getSentryEnvelopeTarget(env, envelopeResult.envelope);

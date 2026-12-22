@@ -8,6 +8,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
@@ -185,6 +186,10 @@ function checkoutSessionResponse(session) {
 }
 
 async function startBillingCheckout(request, env, user) {
+  // Same 5-per-minute checkout limit as the VPS billing route, checked before any Stripe work.
+  if (await isRateLimited(env, RATE_LIMIT_BINDINGS.billingCheckout, user.clerk_id)) {
+    return rateLimitedResponse('Too many billing requests right now. Please wait a moment and try again.');
+  }
   const stripeUnavailable = getStripeUnavailableError(env);
   if (stripeUnavailable) return stripeUnavailable;
   const body = await readBody(request);
@@ -414,6 +419,10 @@ async function cloudCycleSaveResult(env, user, id, saved, updateOnly) {
 }
 
 async function saveCloudCycle(request, env, user) {
+  // Same 30-per-minute save limit as the VPS cloud-cycle route. It runs before the body is read, as the VPS does.
+  if (await isRateLimited(env, RATE_LIMIT_BINDINGS.cloudCycleSave, user.clerk_id)) {
+    return rateLimitedResponse('Too many cloud cycle saves right now. Please wait a moment and try again.');
+  }
   const input = parseCloudCycleInput(await readBody(request));
   if (input.response) return input.response;
   const accessError = await requirePremiumCloudStorage(env, user);
