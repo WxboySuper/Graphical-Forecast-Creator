@@ -2,7 +2,7 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, renderHook } from '@testing-library/react';
-import { useWinterForecast } from './useWinterForecast';
+import { useWinterForecast, type WinterForecastController } from './useWinterForecast';
 import { isWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
@@ -974,6 +974,31 @@ describe('useWinterForecast', () => {
     });
     expect(isWinterAccountLoaded(store, null)).toBe(true);
     expect(bottom.result.current.doc.layers.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the live active window when the layout switches before the draft saves', () => {
+    const store = createTestStore();
+    const seen: { current: WinterForecastController | null } = { current: null };
+    const Probe = ({ onResult }: { onResult: (controller: WinterForecastController) => void }) => {
+      onResult(useWinterForecast(null, true));
+      return null;
+    };
+    const tree = (layout: 'sidebar' | 'bottom') => createElement(
+      TestProvider,
+      { store },
+      createElement(Probe, { key: layout, onResult: (controller: WinterForecastController) => { seen.current = controller; } }),
+    );
+    const view = render(tree('sidebar'));
+    const windowId = createExampleDoc().windows[0].id;
+    act(() => {
+      seen.current!.replaceDoc(createExampleDoc());
+    });
+    act(() => {
+      seen.current!.setActiveWindowId(windowId);
+    });
+    expect(seen.current!.doc.activeWindowId).toBe(windowId);
+    view.rerender(tree('bottom'));
+    expect(seen.current!.doc.activeWindowId).toBe(windowId);
   });
 
   it('reloads the saved draft when the Winter page is left and opened again', async () => {
