@@ -1,0 +1,23 @@
+src/pages/CloudLibraryPage.tsx
+  s_c90b13f07f983e::t_b8f402cda014e0 965
+src/hooks/useCloudCycles.ts
+  s_c90b13f07f983e::t_b8f402cda014e0 49-54,803,809-812
+src/pages/CloudLibraryPage.test.tsx
+  s_c90b13f07f983e::t_8bb5b5d602dfd0 220,250,264,705
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc9c8c2db13143c885ebd77d19953cc8e449bff7",
+  "prompts": {},
+  "sessions": {
+    "s_c90b13f07f983e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e4199588-9268-491c-ac6d-611d1cee5c34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
