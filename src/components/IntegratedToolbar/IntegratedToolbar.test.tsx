@@ -138,44 +138,50 @@ function parseCssTokens(css: string, selector: ':root' | '.dark-mode'): Record<s
   return tokens;
 }
 
+function addColorGroup(palette: Record<string, string>, name: string, value: unknown): void {
+  if (typeof value === 'string') {
+    palette[name] = value;
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string'
+  );
+  for (const [key, entry] of entries) {
+    const paletteKey = key === 'DEFAULT' ? name : `${name}-${key}`;
+    palette[paletteKey] = entry;
+  }
+}
+
+function addColorGroups(palette: Record<string, string>, groups: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(groups)) addColorGroup(palette, name, value);
+}
+
 function buildColorPalette(
   config: { theme: { extend: { colors: Record<string, unknown>; textColor?: Record<string, unknown> } } },
   includeTextColor: boolean
 ): Record<string, string> {
   const palette: Record<string, string> = { white: '#ffffff', black: '#000000' };
-  const addGroup = (name: string, value: unknown) => {
-    if (typeof value === 'string') {
-      palette[name] = value;
-      return;
-    }
-    if (!value || typeof value !== 'object') return;
-    for (const [key, entry] of Object.entries(value)) {
-      if (typeof entry === 'string') {
-        palette[key === 'DEFAULT' ? name : `${name}-${key}`] = entry;
-      }
-    }
-  };
-  for (const [name, value] of Object.entries(config.theme.extend.colors)) addGroup(name, value);
-  if (includeTextColor) {
-    for (const [name, value] of Object.entries(config.theme.extend.textColor ?? {})) addGroup(name, value);
-  }
+  addColorGroups(palette, config.theme.extend.colors);
+  if (includeTextColor) addColorGroups(palette, config.theme.extend.textColor ?? {});
   return palette;
 }
 
-function resolveTokenValue(value: string, tokens: Record<string, string>, depth = 0): string {
-  if (depth > 5) throw new Error(`Exceeded var() resolution depth for "${value}"`);
-  const trimmed = value.trim().toLowerCase();
-  const varMatch = /^var\(\s*(--[a-z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)$/i.exec(trimmed);
-  if (!varMatch) {
-    if (/^#[0-9a-f]{3}$/.test(trimmed)) {
-      return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
-    }
-    if (/^#[0-9a-f]{6}$/.test(trimmed)) return trimmed;
-    throw new Error(`Unsupported color format: "${value}"`);
+function normalizeHex(value: string): string {
+  if (/^#[0-9a-f]{6}$/.test(value)) return value;
+  if (/^#[0-9a-f]{3}$/.test(value)) {
+    return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
   }
-  const resolved = tokens[varMatch[1]] ?? varMatch[2]?.trim();
+  throw new Error(`Unsupported color format: "${value}"`);
+}
+
+function resolveTokenValue(value: string, tokens: Record<string, string>): string {
+  const trimmed = value.trim().toLowerCase();
+  const varMatch = /^var\(\s*(--[a-z0-9-]+)\s*\)$/.exec(trimmed);
+  if (!varMatch) return normalizeHex(trimmed);
+  const resolved = tokens[varMatch[1]];
   if (!resolved) throw new Error(`Missing CSS custom property "${varMatch[1]}"`);
-  return resolveTokenValue(resolved, tokens, depth + 1);
+  return normalizeHex(resolved.trim().toLowerCase());
 }
 
 function relativeLuminance(hex: string): number {
