@@ -234,13 +234,14 @@ describe('WinterSidebarWorkspace', () => {
     const units = screen.getByLabelText('Amount units');
     fireEvent.change(units, { target: { value: 'centimeters' } });
     expect(units).toHaveValue('centimeters');
-    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
     expect(screen.queryByText('0-1 in')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
     expect(screen.getByText(/Ranges are in centimeters/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show legend' }));
-    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
     const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
@@ -454,6 +455,40 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('ends before it starts');
     fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Sun 7:00 AM' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps physical amounts when the unit is toggled repeatedly', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    for (let i = 0; i < 25; i += 1) {
+      fireEvent.change(units, { target: { value: 'centimeters' } });
+      fireEvent.change(units, { target: { value: 'inches' } });
+    }
+    expect(units).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
+  });
+
+  it('undoes a unit change and restores the old unit with the old values', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    fireEvent.change(units, { target: { value: 'centimeters' } });
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByLabelText('Amount units')).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+  });
+
+  it('closes an open category edit when the unit changes so stale values cannot be saved', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+    expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Amount units'), { target: { value: 'centimeters' } });
+    expect(screen.queryByRole('form', { name: 'Edit category' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
   });
 
   describe('probability category ranges', () => {

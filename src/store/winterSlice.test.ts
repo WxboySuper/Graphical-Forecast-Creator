@@ -16,6 +16,7 @@ import reducer, {
   replaceWinterForecast,
   resetWinterForecast,
   setWinterAmountUnit,
+  changeWinterAmountUnit,
   setWinterAreas,
   setWinterDiscussion,
   setWinterLayerThresholds,
@@ -260,5 +261,19 @@ describe('winter slice', () => {
       expect(next.past).toHaveLength(state.past.length);
       expect(selectWinterCanRedo({ winter: next })).toBe(true);
     }
+  });
+
+  test('undo and redo of a unit change restore the unit with its converted layers', () => {
+    let state = reducer(undefined, addWinterLayer(layer));
+    state = reducer(state, changeWinterAmountUnit({ amountUnit: 'centimeters', layers: [{ ...layer, categories: [] }] }));
+    expect(state.forecast.amountUnit).toBe('centimeters');
+
+    state = reducer(state, undoWinterEdit());
+    expect(state.forecast.amountUnit).toBe('inches');
+    expect(state.forecast.layers).toEqual([layer]);
+
+    state = reducer(state, redoWinterEdit());
+    expect(state.forecast.amountUnit).toBe('centimeters');
+    expect(state.forecast.layers).toEqual([{ ...layer, categories: [] }]);
   });
 });
