@@ -1,0 +1,31 @@
+src/components/Winter/core/useWinterCloud.ts
+  s_090e8574f39efd::t_1a048ee15c0af0 12,95,151
+CHANGELOG.md
+  s_090e8574f39efd::t_818690a0a8be8e 19
+src/billing/premiumLapse.ts
+  s_090e8574f39efd::t_1a048ee15c0af0 1-14
+src/billing/premiumLapse.test.ts
+  s_090e8574f39efd::t_91515d236254e9 1-23
+src/billing/EntitlementProvider.tsx
+  s_090e8574f39efd::t_1a048ee15c0af0 74-75,507
+src/pages/CloudLibraryPage.tsx
+  s_090e8574f39efd::t_1a048ee15c0af0 19,1058,1077
+src/pages/CloudLibraryPage.test.tsx
+  s_090e8574f39efd::t_463969bfd4aaf5 115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "922580c192ac54701d96bfac3bbe1d45b663a74c",
+  "prompts": {},
+  "sessions": {
+    "s_090e8574f39efd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "980d9990-fda4-4485-a541-5b45969fcbec",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
