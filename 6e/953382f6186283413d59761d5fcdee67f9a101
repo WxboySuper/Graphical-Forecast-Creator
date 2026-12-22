@@ -1,0 +1,21 @@
+docs/agents/release-ops.md
+  s_d4f9c3859b374e::t_3fde5da636f9e9 119
+docs/operations/auto-tstm-operations.md
+  s_d4f9c3859b374e::t_8f30493e9e6b1e 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e953382f6186283413d59761d5fcdee67f9a101",
+  "prompts": {},
+  "sessions": {
+    "s_d4f9c3859b374e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb77b4fc-7d21-4dda-ada2-0d490ad38233",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
