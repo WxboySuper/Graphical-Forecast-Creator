@@ -1,0 +1,27 @@
+.github/workflows/desktop-release.yml
+  s_2af8aa71418ec8::t_a92ba224af8d0b 129-147
+desktop/scripts/prepare-web.mjs
+  s_2af8aa71418ec8::t_a92ba224af8d0b 27-32
+desktop/src/shared.cjs
+  s_2af8aa71418ec8::t_a92ba224af8d0b 70
+desktop/test/shared.test.cjs
+  s_2af8aa71418ec8::t_a92ba224af8d0b 76
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_a92ba224af8d0b 49-50,52-54,56-57,61-67,110,112-114,116,121-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "05b654b9d0865e7f516641ab914cbef5fba348e8",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
