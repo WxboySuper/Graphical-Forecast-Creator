@@ -3,6 +3,8 @@
  * forecast actions, responsive controls, and toolbar state integration across
  * the shared editor toolbar surface.
  */
+import fs from 'fs';
+import path from 'path';
 import React, { useRef } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -120,6 +122,140 @@ const renderToolbar = (store = createStore(), workspaceId: 'severe' | 'custom' =
     </Provider>
   </MemoryRouter>
 );
+
+const REPO_ROOT = path.resolve(__dirname, '../../..');
+const LOW_BADGE_MIN_CONTRAST = 4.5;
+
+function parseCssTokens(css: string, selector: ':root' | '.dark-mode'): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  const escapedSelector = selector.replace('.', '\\.');
+  const blockPattern = new RegExp(`(?:^|\\n)\\s*${escapedSelector}\\s*\\{([^}]*)\\}`, 'g');
+  for (const blockMatch of css.matchAll(blockPattern)) {
+    for (const propMatch of blockMatch[1].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+      tokens[propMatch[1].trim()] = propMatch[2].trim();
+    }
+  }
+  return tokens;
+}
+
+function buildColorPalette(
+  config: { theme: { extend: { colors: Record<string, unknown>; textColor?: Record<string, unknown> } } },
+  includeTextColor: boolean
+): Record<string, string> {
+  const palette: Record<string, string> = { white: '#ffffff', black: '#000000' };
+  const addGroup = (name: string, value: unknown) => {
+    if (typeof value === 'string') {
+      palette[name] = value;
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    for (const [key, entry] of Object.entries(value)) {
+      if (typeof entry === 'string') {
+        palette[key === 'DEFAULT' ? name : `${name}-${key}`] = entry;
+      }
+    }
+  };
+  for (const [name, value] of Object.entries(config.theme.extend.colors)) addGroup(name, value);
+  if (includeTextColor) {
+    for (const [name, value] of Object.entries(config.theme.extend.textColor ?? {})) addGroup(name, value);
+  }
+  return palette;
+}
+
+function resolveTokenValue(value: string, tokens: Record<string, string>, depth = 0): string {
+  if (depth > 5) throw new Error(`Exceeded var() resolution depth for "${value}"`);
+  const trimmed = value.trim().toLowerCase();
+  const varMatch = /^var\(\s*(--[a-z0-9-]+)(?:\s*,\s*([^)]+))?\s*\)$/i.exec(trimmed);
+  if (!varMatch) {
+    if (/^#[0-9a-f]{3}$/.test(trimmed)) {
+      return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+    }
+    if (/^#[0-9a-f]{6}$/.test(trimmed)) return trimmed;
+    throw new Error(`Unsupported color format: "${value}"`);
+  }
+  const resolved = tokens[varMatch[1]] ?? varMatch[2]?.trim();
+  if (!resolved) throw new Error(`Missing CSS custom property "${varMatch[1]}"`);
+  return resolveTokenValue(resolved, tokens, depth + 1);
+}
+
+function relativeLuminance(hex: string): number {
+  const channels = [1, 3, 5].map((offset) => {
+    const srgb = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function findOpaqueUtilityColor(
+  classes: string,
+  prefix: 'bg-' | 'text-',
+  palette: Record<string, string>
+): { value?: string; error?: string } {
+  const matches = classes
+    .split(/\s+/)
+    .filter((token) => token.startsWith(prefix) && !token.includes('['))
+    .map((token) => {
+      const raw = token.slice(prefix.length);
+      const [name, ...modifiers] = raw.split('/');
+      return { token, name, hasAlpha: modifiers.length > 0 };
+    })
+    .filter((entry) => palette[entry.name] !== undefined);
+
+  if (matches.length !== 1) {
+    return { error: `expected exactly one ${prefix} color utility, found ${matches.map((m) => m.token).join(', ') || 'none'}` };
+  }
+  if (matches[0].hasAlpha) {
+    return { error: `${matches[0].token} uses an alpha modifier instead of an opaque pair` };
+  }
+  return { value: palette[matches[0].name] };
+}
+
+function scoreLowBadgeContrast(
+  button: HTMLElement,
+  state: string,
+  palette: { bg: Record<string, string>; text: Record<string, string> },
+  tokenSets: Array<{ label: string; tokens: Record<string, string> }>
+): string[] {
+  const badge = Array.from(button.querySelectorAll('span')).find((span) => span.textContent === 'Low');
+  if (!badge) return [`[${state}] Low badge was not rendered`];
+
+  const classes = badge.getAttribute('class') ?? '';
+  const bg = findOpaqueUtilityColor(classes, 'bg-', palette.bg);
+  const fg = findOpaqueUtilityColor(classes, 'text-', palette.text);
+  if (bg.error || !bg.value) return [`[${state}] background: ${bg.error ?? 'unresolved'}`];
+  if (fg.error || !fg.value) return [`[${state}] text: ${fg.error ?? 'unresolved'}`];
+
+  const failures: string[] = [];
+  for (const { label, tokens } of tokenSets) {
+    const fgHex = resolveTokenValue(fg.value, tokens);
+    const bgHex = resolveTokenValue(bg.value, tokens);
+    const ratio = contrastRatio(fgHex, bgHex);
+    if (ratio < LOW_BADGE_MIN_CONTRAST) {
+      failures.push(
+        `[${state} ${label}] Low badge ${fgHex} on ${bgHex} is ${ratio.toFixed(2)}:1 (expected >= ${LOW_BADGE_MIN_CONTRAST.toFixed(1)}:1)`
+      );
+    }
+  }
+  return failures;
+}
+
+const colorContrastConfig = require(path.join(REPO_ROOT, 'tailwind.compat.config.js'));
+const darkModeCssForBadge = fs.readFileSync(path.join(REPO_ROOT, 'src/darkMode.css'), 'utf8');
+const lightTokensForBadge = parseCssTokens(darkModeCssForBadge, ':root');
+const badgeTokenSets = [
+  { label: 'light', tokens: lightTokensForBadge },
+  { label: 'dark', tokens: { ...lightTokensForBadge, ...parseCssTokens(darkModeCssForBadge, '.dark-mode') } },
+];
+const badgeColorPalettes = {
+  bg: buildColorPalette(colorContrastConfig, false),
+  text: buildColorPalette(colorContrastConfig, true),
+};
 
 describe('TabbedIntegratedToolbar undo/redo buttons', () => {
   beforeEach(() => {
@@ -351,6 +487,24 @@ describe('TabbedIntegratedToolbar toggle accessibility and low-probability cues'
     expect(lowProbWindButton).toHaveAttribute('aria-pressed', 'false');
     expect(lowProbWindButton).toHaveTextContent('Low');
     expect(screen.getByRole('button', { name: 'Hail' })).not.toHaveTextContent('Low');
+  });
+
+  test('uses opaque Low badge pairs with at least 4.5:1 contrast in both states and themes', () => {
+    const store = createStore();
+    store.dispatch(setLowProbability({ outlookType: 'tornado', isLow: true }));
+    store.dispatch(setLowProbability({ outlookType: 'wind', isLow: true }));
+
+    renderToolbar(store);
+
+    const activeButton = screen.getByRole('button', { name: 'Tor, low probability' });
+    const inactiveButton = screen.getByRole('button', { name: 'Wind, low probability' });
+
+    const failures = [
+      ...scoreLowBadgeContrast(activeButton, 'active', badgeColorPalettes, badgeTokenSets),
+      ...scoreLowBadgeContrast(inactiveButton, 'inactive', badgeColorPalettes, badgeTokenSets),
+    ];
+
+    expect(failures).toEqual([]);
   });
 
   test('exposes and updates aria-pressed on ghost layer toggles and base map buttons', async () => {
