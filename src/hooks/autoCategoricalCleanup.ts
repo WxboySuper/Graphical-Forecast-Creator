@@ -1,8 +1,10 @@
 /**
- * Cleanup for categorical areas that automatic generation left behind. When a
- * day has no probabilistic polygons left, generated areas and their recovery
- * error are stale. Manual TSTM and imported categorical areas are not generated
- * and are never removed here.
+ * Cleanup for categorical areas that automatic generation left behind. When this
+ * session removes a day's last probabilistic polygon, that day's generated areas
+ * and the recovery error are stale. Generated-looking areas on a day that never
+ * had a session source (saved before #2310, copied across day groups) are user
+ * content and are kept. Manual TSTM and imported categorical areas are never
+ * removed here.
  */
 import type { useDispatch } from 'react-redux';
 import { applyAutoCategoricalSync, setAutoCategoricalError } from '../store/forecastSlice';
@@ -47,16 +49,23 @@ export const removeGeneratedCategorical = (
 };
 
 /**
- * Clears generated areas whose source is gone, and the recovery error that
- * described them. The error is cleared even when no generated area exists,
- * because a first derivation can fail before it produces any.
+ * Clears the recovery error and, only when `sourceWentAway` is true, the
+ * generated areas it described. `sourceWentAway` means this editing session saw
+ * the day's probabilistic source go away: the last polygon was deleted, an edit
+ * was undone, and so on. A loaded or newly selected day with no source is not
+ * enough. Its generated-looking areas may be legacy copies that are user content.
+ * The error is cleared even when no generated area exists, because a first
+ * derivation can fail before it produces any.
  */
 export const clearStaleGeneratedCategorical = (
   dispatch: ReturnType<typeof useDispatch>,
   categorical: OutlookData['categorical'],
-  currentError: string | null
+  currentError: string | null,
+  sourceWentAway: boolean
 ): void => {
-  const kept = categorical instanceof Map ? removeGeneratedCategorical(categorical) : null;
+  const kept = sourceWentAway && categorical instanceof Map
+    ? removeGeneratedCategorical(categorical)
+    : null;
   if (kept) {
     dispatch(applyAutoCategoricalSync({ map: kept }));
   }
