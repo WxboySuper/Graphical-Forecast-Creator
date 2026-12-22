@@ -43,6 +43,7 @@ import {
   projectWinterDoc,
   projectWinterDocParts,
   storedAreasToLegacy,
+  storedForecastToLegacyFields,
   storedLayersToLegacy,
   type ActiveCategoryOverrides,
   type ThresholdOverrides,
@@ -287,7 +288,8 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
 
   // skipcq: JS-D1001
   const replaceStoredForecast = useCallback((stored: WinterForecast) => {
-    const nextEditor: WinterEditorFields = { ...editorFieldsFromDoc(docRef.current), activeWindowId: null, activeLayerId: null };
+    // Editor fields come from the stored forecast alone, so the open document's free-text times never leak into the copy.
+    const nextEditor = storedForecastToLegacyFields(stored);
     const nextOverrides = editorOverridesFromLayers(storedLayersToLegacy(stored.layers, {}, {}));
     forecastRef.current = stored;
     activeCategoriesRef.current = nextOverrides.activeCategories;
