@@ -1,0 +1,37 @@
+.github/workflows/ocr-review.yml
+  s_789d55b3ee325c::t_cc0e544eb22e33 11-27,364,400,407-410,438-574,577-579
+CHANGELOG.md
+  s_789d55b3ee325c::t_db8765884b4961 25-26
+docs/agents/ci-and-gotchas.md
+  s_789d55b3ee325c::t_0da755568ca272 30-35
+docs/agents/workflow.md
+  s_789d55b3ee325c::t_06161c5eb23ec5 86
+e2e/fixtures/forecast-grade-minimal-package.json
+  s_789d55b3ee325c::t_b3940b7d3868d9 1-22
+e2e/forecast-grade-phone-map.spec.ts
+  s_789d55b3ee325c::t_9ff77b6f06c840 1-27
+scripts/lib/ocr-review-workflow.test.mjs
+  s_789d55b3ee325c::t_672c248cb881c2 8-9,60-69,162-177,188-485
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_789d55b3ee325c::t_10f330c887e02c 104-112
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_789d55b3ee325c::t_105aee26ac6b9e 583-752,781-806
+src/components/ForecastGrade/useForecastGrade.ts
+  s_789d55b3ee325c::t_ec7ead3607b948 158-159,227-239,242,244,247,249,251-253,265,313-317,355-359,483,486,492
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b030968001b6abc1864cc96023dbf9b20e640933",
+  "prompts": {},
+  "sessions": {
+    "s_789d55b3ee325c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc80fb19-cc23-49b9-9861-7257059bbf36",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
