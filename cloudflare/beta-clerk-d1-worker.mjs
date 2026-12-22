@@ -1,7 +1,7 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
-import { getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
+import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
 import { resolveFlag } from '../server/lib/flags.js';
 import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
@@ -321,7 +321,7 @@ async function listCloudCycles(env, user, url) {
 }
 
 // Same SQL expression as the 0001/0006 quota trigger: a missing workspaceId is legacy Severe.
-const CLOUD_CYCLE_WORKSPACE_SQL = "COALESCE(json_extract(metadata_json, '$.workspaceId'), 'severe')";
+const CLOUD_CYCLE_WORKSPACE_SQL = `COALESCE(json_extract(metadata_json, '$.workspaceId'), '${LEGACY_CLOUD_CYCLE_WORKSPACE}')`;
 
 // An update-only save (data.updateOnly) must match an existing row in the same workspace.
 // A new save counts only against its own workspace's cap; an existing cycle cannot move workspaces.
