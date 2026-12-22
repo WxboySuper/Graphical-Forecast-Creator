@@ -1,0 +1,23 @@
+cloudflare/production-api-parity.test.mjs
+  s_9df0d3cddf7a1b::t_45afac7de0fc9f 5,85-101,105-109,112-115,117-118
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_9df0d3cddf7a1b::t_717d90bc1228c2 49
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_9df0d3cddf7a1b::t_98d8dacd314eeb 12,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ad2de826a64ca55606f797c686f4b401476d3d9",
+  "prompts": {},
+  "sessions": {
+    "s_9df0d3cddf7a1b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dde5fe9f-373a-4ee9-96c2-848d892ac57f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
