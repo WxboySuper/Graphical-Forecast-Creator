@@ -57,19 +57,39 @@
 }
 
 .mode-toggle-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(
+    135deg,
+    var(--mode-toggle-gradient-start, #4e5ec9) 0%,
+    var(--mode-toggle-gradient-end, #6b3fa0) 100%
+  );
+  color: var(--header-toggle-fg, #ffffff);
 }
 
 .mode-toggle-btn:hover {
-  background: linear-gradient(135deg, #5568d3 0%, #65408a 100%);
+  background: linear-gradient(
+    135deg,
+    var(--mode-toggle-hover-start, #3f4eb8) 0%,
+    var(--mode-toggle-hover-end, #583287) 100%
+  );
+  color: var(--header-toggle-fg, #ffffff);
 }
 
 .dark-mode-toggle-btn {
-  background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+  background: linear-gradient(
+    135deg,
+    var(--dark-mode-toggle-gradient-start, #a85500) 0%,
+    var(--dark-mode-toggle-gradient-end, #9c4200) 100%
+  );
+  color: var(--header-toggle-fg, #ffffff);
 }
 
 .dark-mode-toggle-btn:hover {
-  background: linear-gradient(135deg, #e08e0b 0%, #cf6d17 100%);
+  background: linear-gradient(
+    135deg,
+    var(--dark-mode-toggle-hover-start, #8f4800) 0%,
+    var(--dark-mode-toggle-hover-end, #823600) 100%
+  );
+  color: var(--header-toggle-fg, #ffffff);
 }
 
 .dark-mode .App-header {
@@ -97,11 +117,12 @@
 }
 
 .App-footer a {
-  color: #3f51b5;
+  color: var(--link-color, #3f51b5);
   text-decoration: none;
 }
 
 .App-footer a:hover {
+  color: var(--link-hover, #1a237e);
   text-decoration: underline;
 }
 
