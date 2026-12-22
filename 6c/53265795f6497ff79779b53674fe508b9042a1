@@ -1,0 +1,21 @@
+server/cloud-cycle-payload.js
+  s_6000ec4732faac::t_3d0e78300bdf42 120-124,131
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_6000ec4732faac::t_400834850cab01 14,2748-2751
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c53265795f6497ff79779b53674fe508b9042a1",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
