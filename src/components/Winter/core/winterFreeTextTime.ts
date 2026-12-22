@@ -177,8 +177,12 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
   return Number.isFinite(ms) ? { ms } : null;
 };
 
+const UNJUDGED_CLOCK_WORDS = /\b(noon|midnight)\b/i;
+
 /** True only when both typed times parse and the end falls before the start. Unparseable text is not judged here. */
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
+  // The clock parser reads "noon" and "midnight" as 0:00, so those words are not judged here.
+  if (UNJUDGED_CLOCK_WORDS.test(starts) || UNJUDGED_CLOCK_WORDS.test(ends)) return false;
   const start = parseWinterFreeTextTime({ value: starts });
   const end = parseWinterFreeTextTime({ value: ends });
   return start !== null && end !== null && end.ms < start.ms;
