@@ -35,6 +35,24 @@ export const classifyNwsAlert = (event: string): NwsAlertCategory => {
   return 'other';
 };
 
+/** GeoJSON geometry types the alert map can read. Anything else (for example Circle) is skipped. */
+const SUPPORTED_ALERT_GEOMETRY_TYPES = new Set([
+  'Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon', 'GeometryCollection',
+]);
+
+/**
+ * Returns whether one NWS feature can be read safely. A null entry or an
+ * unsupported geometry type would throw in the filter or the map sync and
+ * blank the page, so those entries are dropped. A null geometry is kept: it
+ * is valid GeoJSON and is skipped later.
+ */
+export const isReadableNwsAlertFeature = (feature: unknown): boolean => {
+  if (!feature || typeof feature !== 'object') return false;
+  const geometry = (feature as { geometry?: { type?: unknown } | null }).geometry;
+  if (geometry === null || geometry === undefined) return true;
+  return typeof geometry.type === 'string' && SUPPORTED_ALERT_GEOMETRY_TYPES.has(geometry.type);
+};
+
 /** Filters alert polygons according to the Monitor category toggles. */
 export const filterNwsAlertCollection = (
   collection: NwsAlertFeatureCollection,
@@ -45,7 +63,7 @@ export const filterNwsAlertCollection = (
   },
 ): NwsAlertFeatureCollection => {
   const features = collection.features.filter((feature) => {
-    if (!feature.geometry) {
+    if (!feature || !feature.geometry) {
       return false;
     }
 
@@ -110,7 +128,9 @@ export const fetchActiveNwsAlerts = async (): Promise<NwsAlertFeatureCollection>
   const payload = await response.json() as NwsAlertFeatureCollection;
   return {
     type: 'FeatureCollection',
-    features: Array.isArray(payload.features) ? payload.features.slice(0, MAX_ACTIVE_ALERTS) : [],
+    features: Array.isArray(payload.features)
+      ? payload.features.filter(isReadableNwsAlertFeature).slice(0, MAX_ACTIVE_ALERTS)
+      : [],
   };
 };
 
