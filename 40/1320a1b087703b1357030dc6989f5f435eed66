@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_df1fc77acdf9da::t_4c65b0b3ef5c63 17-20
+cloudflare/tstm-freshness.mjs
+  s_df1fc77acdf9da::t_7128386a2773a1 4-5,18-24,34-36,61,75
+docs/operations/auto-tstm-operations.md
+  s_df1fc77acdf9da::t_061e90cdc4fcbf 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "401320a1b087703b1357030dc6989f5f435eed66",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
