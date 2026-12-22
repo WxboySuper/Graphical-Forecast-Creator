@@ -1,0 +1,24 @@
+src/components/Winter/core/winterFreeTextTime.ts
+  s_a8df8914a2d6f8::t_5129838059d2cf 194-198,227
+  s_a8df8914a2d6f8::t_4cde0560379567 207-217
+CHANGELOG.md
+  s_a8df8914a2d6f8::t_1f716931542d12 27
+docs/architecture/winter-state-contract.md
+  s_a8df8914a2d6f8::t_c14d86f99db375 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "459d2defce53276c7eeea89fb4e22d503d4e89fc",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
