@@ -1,0 +1,20 @@
+cloudflare/production-api-parity.test.mjs
+  s_c92e6c5e93f2b9::t_40e822b2a723b2 14-17,23,27-29,45-48,50-51,58-67,74,77,81-82,86-89,100-102,106-108,112-113
+  s_c92e6c5e93f2b9::t_428fccda6a88ea 1-13,18-22,24-26,30-44,49,52-57,68-73,75-76,78-80,83-85,90-99,103-105,109-111,114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b714f6a533a6b5188763ee104675ffbe71bcc61a",
+  "prompts": {},
+  "sessions": {
+    "s_c92e6c5e93f2b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c36eb7ca-480a-4f50-aaf9-6426a46b804b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
