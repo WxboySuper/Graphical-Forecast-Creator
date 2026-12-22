@@ -77,6 +77,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   };
   const openExport = (): void => {
     setCompareOpen(false);
+    // The capture reads the live map, so it must be on screen.
+    setSurface('map');
     initiateExport();
   };
 
