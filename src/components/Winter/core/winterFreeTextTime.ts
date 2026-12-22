@@ -177,6 +177,13 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
   return Number.isFinite(ms) ? { ms } : null;
 };
 
+/** True only when both typed times parse and the end falls before the start. Unparseable text is not judged here. */
+export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
+  const start = parseWinterFreeTextTime({ value: starts });
+  const end = parseWinterFreeTextTime({ value: ends });
+  return start !== null && end !== null && end.ms < start.ms;
+};
+
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
 export const parseStoredTime = ({ value }: WinterStoredTimeRequest): WinterTimeInstant | null => {
   if (!value) return null;
