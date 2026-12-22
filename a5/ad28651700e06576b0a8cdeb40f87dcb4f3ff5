@@ -1,0 +1,27 @@
+server/cloud-cycle-payload.js
+  s_6000ec4732faac::t_adc50d14bb1ed5 1-175
+server/cloud-cycle-payload.test.js
+  s_6000ec4732faac::t_1ccf878066acf9 1-213
+server/cloud-cycles.test.js
+  s_6000ec4732faac::t_e4fb1973b107bb 220-258,260-262,264-266
+  s_6000ec4732faac::t_9056f4242b5463 259,263
+  s_6000ec4732faac::t_d7d28f56f4c63c 267
+server/cloud-cycles.js
+  s_6000ec4732faac::t_3a7fe8e02a7146 10-12,35-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5ad28651700e06576b0a8cdeb40f87dcb4f3ff5",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
