@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_e45fe0606084a3::t_4f483d64f272c3 25
+e2e/winter-phone-layout.spec.ts
+  s_c011972a8780e9::t_2bb8a88051db19 1-105
+src/components/Winter/core/Winter.css
+  s_c011972a8780e9::t_0959f82400d236 2023-2033
+src/monitor/components/monitorMapFeatureSync.test.ts
+  s_c011972a8780e9::t_a976a5c89f342a 54-67
+src/monitor/components/monitorMapFeatureSync.ts
+  s_c011972a8780e9::t_1b484f0e8dded4 101-110
+src/monitor/nwsAlertFeatureGuard.ts
+  s_c011972a8780e9::t_dc151da9676d8e 1-22
+src/monitor/nwsAlerts.test.ts
+  s_c011972a8780e9::t_7ae1230e8c5217 153-216
+src/monitor/nwsAlerts.ts
+  s_c011972a8780e9::t_cd370d54bc4fc1 7,49,114-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d908c39b75548d71b03e7af223cf42fd941c1035",
+  "prompts": {},
+  "sessions": {
+    "s_c011972a8780e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "287041c7-a1c0-48f8-9997-fa780e896c99",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e45fe0606084a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "49fb6d14-811c-4c78-90ad-b54aafb606bd",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
