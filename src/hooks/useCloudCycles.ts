@@ -22,7 +22,8 @@ import { GFCForecastSaveData } from '../types/outlooks';
 import type { CycleMetadata } from '../types/workflow';
 import { SavedCycleStats } from '../store/forecastSlice';
 import { queueProductMetric } from '../utils/productMetrics';
-import { getForecastDataFromWorkspacePayload, isRecord, isWorkspaceSaveEnvelope, type ForecastWorkspacePayload } from '../utils/forecastWorkspaceEnvelope';
+import { getForecastDataFromWorkspacePayload, isRecord, isWorkspaceSaveEnvelope, type CloudCyclePayload } from '../utils/forecastWorkspaceEnvelope';
+import { isWinterWorkspaceSave } from '../utils/forecastWorkspacePersistence';
 import { readLocalTestAccount } from '../lib/localTestAccount';
 import { trackEvent } from '../lib/telemetry';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
@@ -41,11 +42,11 @@ export interface UseCloudCyclesResult {
     label: string,
     cycleDate: string,
     stats: SavedCycleStats,
-    payload: ForecastWorkspacePayload,
+    payload: CloudCyclePayload,
     workflowMetadata?: CycleMetadata,
     options?: { saveAsNew?: boolean; workspaceId?: ForecastWorkspaceId },
   ) => Promise<boolean>;
-  loadCycle: (cycleId: string) => Promise<ForecastWorkspacePayload | null>;
+  loadCycle: (cycleId: string) => Promise<CloudCyclePayload | null>;
   deleteCycle: (cycleId: string) => Promise<boolean>;
   renameCycle: (cycleId: string, newLabel: string) => Promise<boolean>;
   markAsCurrent: (cycleId: string, label: string) => void;
@@ -429,7 +430,7 @@ interface CloudSaveRequest {
   label: string;
   cycleDate: string;
   stats: SavedCycleStats;
-  payload: ForecastWorkspacePayload;
+  payload: CloudCyclePayload;
   workflowMetadata?: CycleMetadata;
   workspaceId: ForecastWorkspaceId;
   savedCycleId?: string;
@@ -592,7 +593,7 @@ function useCloudSaveCycle({
       label: string,
       cycleDate: string,
       stats: SavedCycleStats,
-      payload: ForecastWorkspacePayload,
+      payload: CloudCyclePayload,
       workflowMetadata?: CycleMetadata,
       options?: { saveAsNew?: boolean; workspaceId?: ForecastWorkspaceId },
     ): Promise<boolean> => {
@@ -641,11 +642,13 @@ function useCloudSaveCycle({
  */
 export const buildLoadedCloudForecastPayload = (
   record: Pick<import('../types/cloudCycles').CloudCycle, 'payload' | 'workflowMetadata'>,
-): ForecastWorkspacePayload => {
+): CloudCyclePayload => {
   const stored = record.payload;
   if (isRecord(stored) && stored.workspaceId === 'mesoscale') {
     throw new Error('Cloud storage is not supported for Mesoscale forecasts.');
   }
+  // Winter envelopes carry their own forecast and have no Severe data to merge.
+  if (isWinterWorkspaceSave(stored)) return stored;
   const inner = getForecastDataFromWorkspacePayload(stored);
   let merged: GFCForecastSaveData;
   if (record.workflowMetadata) {
@@ -713,7 +716,7 @@ function applyCloudLoadSuccess({
   cycleId: string;
   user: ReturnType<typeof useAuth>['user'];
   data: Pick<import('../types/cloudCycles').CloudCycle, 'payload' | 'workflowMetadata'>;
-}): ForecastWorkspacePayload {
+}): CloudCyclePayload {
   syncLoadedCloudSelection({ cycles, cycleId, setCurrentCloud });
   queueProductMetric({ event: 'cloud_cycle_loaded', user });
   updateSyncState('saved', undefined, cycleId);
@@ -747,7 +750,7 @@ function finishCloudLoadRequest({
   requestId: number;
   expectedUserId: string;
   user: ReturnType<typeof useAuth>['user'];
-}): ForecastWorkspacePayload | null {
+}): CloudCyclePayload | null {
   const canApply = canApplyCloudLoadResult({
     requestedCycleId,
     startSelectionId,
@@ -792,7 +795,7 @@ function useCloudLoadCycle({
     user: ReturnType<typeof useAuth>['user'];
   }) {
   return useCallback(
-    async (cycleId: string): Promise<ForecastWorkspacePayload | null> => {
+    async (cycleId: string): Promise<CloudCyclePayload | null> => {
       const blockedError = getCloudLoadBlockedError({ userId, localFixtureActive });
       if (blockedError) {
         setError(blockedError);

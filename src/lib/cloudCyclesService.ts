@@ -11,8 +11,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { firebaseAuthBackend } from '../auth/firebaseAuthBackend';
 import { CloudCycleMetadata, CloudCycle, CloudOperationResult } from '../types/cloudCycles';
 import { GFCForecastSaveData } from '../types/outlooks';
-import type { ForecastWorkspacePayload } from '../utils/forecastWorkspaceEnvelope';
+import type { CloudCyclePayload } from '../utils/forecastWorkspaceEnvelope';
 import { isWorkspaceSaveEnvelope } from '../utils/forecastWorkspaceEnvelope';
+import { isWinterWorkspaceSave } from '../utils/forecastWorkspacePersistence';
 import type { CycleMetadata } from '../types/workflow';
 import { boundWorkflowMetadataForPersistence, isValidWorkflowMetadata } from './workflowMetadataContract';
 import { SavedCycleStats } from '../store/forecastSlice';
@@ -50,7 +51,7 @@ interface NormalizeCloudCycleRecordParams {
   rawRecord: unknown;
   fallbackUserId: string;
   /** Parsed payload from the subcollection; falls back to a legacy inline value when omitted. */
-  payload?: ForecastWorkspacePayload;
+  payload?: CloudCyclePayload;
 }
 
 interface NormalizeCloudCycleMetadataRecordParams {
@@ -101,7 +102,7 @@ interface SaveCloudCycleParams {
   label: string;
   cycleDate: string;
   stats: SavedCycleStats;
-  payload: ForecastWorkspacePayload;
+  payload: CloudCyclePayload;
   workspaceId?: ForecastWorkspaceId;
   workflowMetadata?: CycleMetadata;
   isReadOnly?: boolean;
@@ -155,7 +156,7 @@ function noopUnsubscribe(): void {
  * Computes a simple hash of the cycle payload for change detection
  * Uses a simple string hash rather than cryptographic hashing
  */
-const computePayloadHash = (payload: ForecastWorkspacePayload): string => {
+const computePayloadHash = (payload: CloudCyclePayload): string => {
   const jsonStr = JSON.stringify(payload);
   let hash = 0;
   for (let i = 0; i < jsonStr.length; i++) {
@@ -171,10 +172,11 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
 /** Reads a stored cloud payload from either a JSON string or already-parsed object value. */
-export const parseCloudCyclePayload = (value: unknown): ForecastWorkspacePayload | null => {
+export const parseCloudCyclePayload = (value: unknown): CloudCyclePayload | null => {
   if (typeof value === 'string') {
     try {
       const parsed = JSON.parse(value) as unknown;
+      if (isWinterWorkspaceSave(parsed)) return parsed;
       if (isWorkspaceSaveEnvelope(parsed) && validateForecastData(parsed.forecast)) return parsed;
       return validateForecastData(parsed) ? (parsed as GFCForecastSaveData) : null;
     } catch {
@@ -182,6 +184,7 @@ export const parseCloudCyclePayload = (value: unknown): ForecastWorkspacePayload
     }
   }
 
+  if (isWinterWorkspaceSave(value)) return value;
   if (isWorkspaceSaveEnvelope(value) && validateForecastData(value.forecast)) return value;
   if (validateForecastData(value)) {
     return value as GFCForecastSaveData;
@@ -230,7 +233,7 @@ const readRequiredText = (value: unknown): string | null =>
 const readStoredCount = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
 /** Returns the serialized cloud payload plus its UTF-8 byte length for storage-safe writes. */
-export const createCloudCyclePayloadStorage = (payload: ForecastWorkspacePayload): CloudCyclePayloadDocument => {
+export const createCloudCyclePayloadStorage = (payload: CloudCyclePayload): CloudCyclePayloadDocument => {
   const payloadJson = JSON.stringify(payload);
   return {
     payloadJson,
@@ -445,7 +448,7 @@ const readCloudCyclesForUser = async ({ userId }: UserIdParams): Promise<CloudCy
 };
 
 /** Reads one cloud-cycle payload from the subcollection, or null when absent or invalid. */
-const readCloudCyclePayload = async ({ cycleId }: CycleIdParams): Promise<ForecastWorkspacePayload | null> => {
+const readCloudCyclePayload = async ({ cycleId }: CycleIdParams): Promise<CloudCyclePayload | null> => {
   const payloadSnapshot = await getDoc(getCloudCyclePayloadDocRef({ cycleId }));
   if (!payloadSnapshot.exists()) {
     return null;
