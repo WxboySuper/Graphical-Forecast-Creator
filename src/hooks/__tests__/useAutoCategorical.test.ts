@@ -22,6 +22,7 @@ import { captureException } from '@sentry/react';
 import forecastReducer, {
   addFeature,
   applyAutoCategoricalSync,
+  copyFeaturesFromPrevious,
   removeFeature,
   setAutoCategoricalError,
   setForecastDay,
@@ -396,6 +397,31 @@ describe('processOutlooksToCategorical', () => {
     await new Promise((resolve) => setTimeout(resolve, 25));
     const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
     expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['imported-mrgl']);
+  });
+
+  test('keeps Day 3 areas copied onto Day 1 when Day 1 has no probabilistic polygons', async () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('copied-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+    expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['copied-day3']);
   });
 
   test('clears stale generated categorical areas on a fresh Day 3 mount with no total severe polygons', async () => {
