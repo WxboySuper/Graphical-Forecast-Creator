@@ -1,0 +1,22 @@
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_e8696b286b4e9b::t_906e443b72dc6b 513-602
+  s_e8696b286b4e9b::t_73b6c43079923b 475
+  s_e8696b286b4e9b::t_ba316699d10a28 27,33
+  s_e8696b286b4e9b::t_0f5a4e6c50ec27 495-497,500
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81b2953b3c4eadab1830eacdd84c6d88b77e9cd1",
+  "prompts": {},
+  "sessions": {
+    "s_e8696b286b4e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42992629-e678-4e55-bb29-6527208c3859",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
