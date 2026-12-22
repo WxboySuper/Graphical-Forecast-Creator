@@ -1,4 +1,4 @@
-import { formatTimeInstant, parseWinterFreeTextTime } from './winterFreeTextTime';
+import { formatTimeInstant, isReversedWinterRange, parseWinterFreeTextTime } from './winterFreeTextTime';
 import { legacyTimelineToStored } from './winterTimelineMapping';
 import { legacyWindowsToStored } from './winterWindowMapping';
 
@@ -67,5 +67,92 @@ describe('Winter free-text schedule mapping', () => {
       startsAt: '2026-12-17T16:00:00.000Z',
       endsAt: '2026-12-17T16:00:00.000Z',
     });
+  });
+});
+
+describe('isReversedWinterRange', () => {
+  it('flags a weekday window whose end time is earlier than its start on the same day', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 1:00 PM', ends: 'Fri 7:00 AM' })).toBe(true);
+  });
+
+  it('keeps a same-day weekday window whose end is later', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri 1:00 PM' })).toBe(false);
+  });
+
+  it('keeps a Monday to Friday window', () => {
+    expect(isReversedWinterRange({ starts: 'Mon 7:00 AM', ends: 'Fri 7:00 PM' })).toBe(false);
+  });
+
+  it('keeps a Wednesday to Sunday window', () => {
+    expect(isReversedWinterRange({ starts: 'Wed 7:00 AM', ends: 'Sun 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a Friday to Monday window', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Mon 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a weekend or overnight wrap that ends on the next day', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 7:00 PM', ends: 'Sun 1:00 AM' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'Fri 7:00 AM' })).toBe(false);
+  });
+
+  it('flags a dated end that falls before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 17 7:00 AM' })).toBe(true);
+  });
+
+  it('keeps dated ranges that run months forward, including past the half-year point', () => {
+    expect(isReversedWinterRange({ starts: 'Oct 15 7:00 AM', ends: 'Apr 20 7:00 AM' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Jan 1 7:00 AM', ends: 'Nov 1 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a dated range that ends more than sixty days before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Jun 1 7:00 AM', ends: 'Mar 1 7:00 AM' })).toBe(false);
+  });
+
+  it('flags a dated end up to sixty days before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Nov 22 7:00 AM' })).toBe(true);
+  });
+
+  it('keeps a dated range longer than three days', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 17 7:00 AM', ends: 'Dec 22 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a dated range across the year wrap', () => {
+    expect(isReversedWinterRange({ starts: '12/30 7:00 PM', ends: '1/2 7:00 AM' })).toBe(false);
+  });
+
+  it('ignores leading and trailing spaces on dated text', () => {
+    expect(isReversedWinterRange({ starts: '  Dec 22 7:00 AM ', ends: ' Dec 17 7:00 AM  ' })).toBe(true);
+    expect(isReversedWinterRange({ starts: ' Dec 17 7:00 AM ', ends: '  Dec 22 7:00 AM ' })).toBe(false);
+  });
+
+  it('keeps a mixed range with a dated start and a weekday end', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Mon 1:00 AM' })).toBe(false);
+  });
+
+  it('keeps a mixed range with a weekday start and a dated end', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Dec 17 7:00 AM' })).toBe(false);
+  });
+
+  it('does not judge a word time such as evening', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
+  });
+
+  it('does not judge a dated window whose end uses a word time', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 22 evening' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 22 noon' })).toBe(false);
+  });
+
+  it('does not judge a same-weekday window whose end uses a word time', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Fri 1:00 PM', ends: 'Fri noon' })).toBe(false);
+  });
+
+  it('does not judge clock-only times', () => {
+    expect(isReversedWinterRange({ starts: '10:00 PM', ends: '2:00 AM' })).toBe(false);
+  });
+
+  it('does not judge text that has no usable time', () => {
+    expect(isReversedWinterRange({ starts: 'Sat 1:00 PM', ends: 'End TBD' })).toBe(false);
   });
 });

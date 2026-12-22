@@ -150,6 +150,70 @@ describe('nwsAlerts', () => {
     }
   });
 
+  test('drops null entries and unsupported geometry types, keeping valid alerts', async () => {
+    const originalFetch = global.fetch;
+    const validPolygon = {
+      type: 'Feature',
+      id: 'valid',
+      properties: { event: 'Tornado Warning' },
+      geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+    };
+    const circle = {
+      type: 'Feature',
+      id: 'circle',
+      properties: { event: 'Tornado Warning' },
+      geometry: { type: 'Circle', coordinates: [0, 0] },
+    };
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ type: 'FeatureCollection', features: [null, circle, validPolygon] }),
+    }) as jest.Mock;
+
+    try {
+      const collection = await fetchActiveNwsAlerts();
+      expect(collection.features.map((feature) => feature.id)).toEqual(['valid']);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('keeps null-geometry alerts so the bounding limit still counts them', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', id: 'no-geometry', properties: {}, geometry: null }],
+      }),
+    }) as jest.Mock;
+
+    try {
+      const collection = await fetchActiveNwsAlerts();
+      expect(collection.features.map((feature) => feature.id)).toEqual(['no-geometry']);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('filterNwsAlertCollection skips a null entry instead of throwing', () => {
+    const collection = {
+      type: 'FeatureCollection',
+      features: [null, {
+        type: 'Feature',
+        id: 'valid',
+        properties: { event: 'Tornado Warning' },
+        geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+      }],
+    } as unknown as NwsAlertFeatureCollection;
+
+    const filtered = filterNwsAlertCollection(collection, {
+      showWatches: true,
+      showWarnings: true,
+      showAdvisories: true,
+    });
+    expect(filtered.features.map((feature) => feature.id)).toEqual(['valid']);
+  });
+
   test('does not send a User-Agent header browsers would silently drop', async () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
