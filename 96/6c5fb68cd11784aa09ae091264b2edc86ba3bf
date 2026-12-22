@@ -1,0 +1,21 @@
+docs/agents/release-ops.md
+  s_2af8aa71418ec8::t_67f0affce9f4fb 101-110
+docs/agents/codebase.md
+  s_2af8aa71418ec8::t_67f0affce9f4fb 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "966c5fb68cd11784aa09ae091264b2edc86ba3bf",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
