@@ -1,0 +1,22 @@
+src/components/Winter/core/winterFreeTextTime.ts
+  s_a8df8914a2d6f8::t_50d827738cbec2 180-186
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_a8df8914a2d6f8::t_50d827738cbec2 5,38,52-56,154
+  s_a8df8914a2d6f8::t_8351d8ad6e7f7a 157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25d9ecf6ff975669c3ab99b6fe4e27d95d5be4f4",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
