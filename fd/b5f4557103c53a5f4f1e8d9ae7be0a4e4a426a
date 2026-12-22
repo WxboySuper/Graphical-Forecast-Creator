@@ -1,0 +1,19 @@
+src/hooks/useCloudCycles.test.ts
+  s_c90b13f07f983e::t_77bc16aef7ea81 22-23,436-493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fdb5f4557103c53a5f4f1e8d9ae7be0a4e4a426a",
+  "prompts": {},
+  "sessions": {
+    "s_c90b13f07f983e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e4199588-9268-491c-ac6d-611d1cee5c34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
