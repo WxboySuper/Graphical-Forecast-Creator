@@ -57,6 +57,15 @@ import type { WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
 
+/**
+ * Layer overrides (category, threshold) from the last mounted layout. The saved draft has no
+ * overrides for layers deleted in this session, so a layout switch must carry them over too.
+ */
+const liveOverridesByStore = new WeakMap<
+  object,
+  { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides }
+>();
+
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
@@ -158,21 +167,25 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       previousSaveFailed = !saveWinterDoc(docRef.current, previousUserRef.current);
     }
     const restore = resolveWinterRestore(userId);
-    // A layout switch remounts this hook for the same account: keep the live forecast and its undo history.
+    // A layout switch remounts this hook for the same account: keep the live forecast, its overrides and its undo history.
     const keepsLiveForecast = isWinterAccountLoaded(store, userId);
     const restoredForecast = keepsLiveForecast ? store.getState().winter.forecast : restore.forecast;
+    const overrides = (keepsLiveForecast && liveOverridesByStore.get(store)) || {
+      activeCategories: restore.activeCategories,
+      thresholds: restore.thresholds,
+    };
     if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
     markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
     areaCoalesceRef.current = null;
     forecastRef.current = restoredForecast;
-    activeCategoriesRef.current = restore.activeCategories;
-    thresholdsRef.current = restore.thresholds;
-    docRef.current = projectWinterDoc(restore.editor, restoredForecast, restore.activeCategories, restore.thresholds);
+    activeCategoriesRef.current = overrides.activeCategories;
+    thresholdsRef.current = overrides.thresholds;
+    docRef.current = projectWinterDoc(restore.editor, restoredForecast, overrides.activeCategories, overrides.thresholds);
     syncRestoredBaseline(restoredForecast);
     setEditor(restore.editor);
-    setActiveCategories(restore.activeCategories);
-    setThresholds(restore.thresholds);
+    setActiveCategories(overrides.activeCategories);
+    setThresholds(overrides.thresholds);
     setToolState('select');
     setPickedAreaId(null);
     setDiscussionResetKey((key) => key + 1);
@@ -180,6 +193,14 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     restoredScopeRef.current = scopeKey;
     previousUserRef.current = userId;
   }, [dispatch, enabled, store, syncRestoredBaseline, userId]);
+
+  // Remember the overrides when this layout unmounts so the next layout can continue the same session.
+  useLayoutEffect(() => () => {
+    liveOverridesByStore.set(store, {
+      activeCategories: activeCategoriesRef.current,
+      thresholds: thresholdsRef.current,
+    });
+  }, [store]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
   useEffect(() => {
