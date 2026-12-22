@@ -3,6 +3,7 @@ import { prepareAppState } from './testSetup';
 
 const WINTER_BOTTOM_URL = '/forecast/winter?localBetaBypass=true&winterLayout=bottom';
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 } as const;
+const SHORT_VIEWPORT = { width: 1280, height: 400 } as const;
 
 const boxesOverlap = (
   first: { x: number; y: number; width: number; height: number },
@@ -38,5 +39,26 @@ test.describe('Winter bottom layout toasts', () => {
     const dock = page.locator('.winter-bottom__dock');
     await expect(dock).toBeVisible();
     expect(boxesOverlap(await requireBox(toast), await requireBox(dock)), 'toast covers the bottom dock').toBe(false);
+  });
+
+  test('stacked toasts stay above the bottom dock in a short viewport', async ({ page }) => {
+    await page.setViewportSize(SHORT_VIEWPORT);
+    await prepareAppState(page);
+    await page.goto(WINTER_BOTTOM_URL);
+
+    await page.getByRole('button', { name: 'Start a forecast' }).click();
+    await page.getByRole('tab', { name: 'Windows' }).click();
+    for (const name of ['Late snow band', 'Early sleet band', 'Mid ice band']) {
+      await page.getByRole('button', { name: 'New window' }).click();
+      const form = page.getByRole('form', { name: 'New time window' });
+      await form.getByLabel('Name').fill(name);
+      await form.getByRole('button', { name: 'Create window' }).click();
+    }
+
+    await expect(page.locator('.toast', { hasText: 'Created window' })).toHaveCount(3);
+    const stack = page.locator('.toast-container');
+    const dock = page.locator('.winter-bottom__dock');
+    await expect(dock).toBeVisible();
+    expect(boxesOverlap(await requireBox(stack), await requireBox(dock)), 'toast stack covers the bottom dock').toBe(false);
   });
 });
