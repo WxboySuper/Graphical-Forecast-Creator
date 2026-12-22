@@ -94,6 +94,22 @@ describe('useWinterCloud after the workspace remounts', () => {
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: OPEN_COPY_ID }));
   });
 
+  it('files a new copy after the forecast is replaced and the open copy is forgotten', async () => {
+    const store = buildStore();
+    const wrapper = wrapperFor(store);
+    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
+    stageOpenCopy();
+
+    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    act(() => before.result.current.forgetCloudCopy());
+    before.unmount();
+
+    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    await act(async () => { await after.result.current.saveToCloud(); });
+
+    expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
+  });
+
   it('files a new copy only when no cloud copy was opened', async () => {
     const store = buildStore();
     const { result } = renderHook(() => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }), { wrapper: wrapperFor(store) });
