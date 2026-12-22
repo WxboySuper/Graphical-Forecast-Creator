@@ -80,7 +80,7 @@ describe('useWinterCloud', () => {
   });
 
   it('refuses a save without premium and sends no cloud request', async () => {
-    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', stripeCustomerId: 'cus_1' } as unknown as ReturnType<typeof useEntitlement>);
+    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', hasSubscriptionHistory: true } as unknown as ReturnType<typeof useEntitlement>);
     const store = buildStore();
     const { result } = renderHook(
       () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),
@@ -110,13 +110,22 @@ describe('useWinterCloud', () => {
     expect(result.current.cloudState.saving).toBe(false);
   });
 
-  it('plans an account with Stripe billing history as lapsed, even though the Clerk worker reports no source', () => {
-    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', stripeCustomerId: 'cus_1' } as unknown as ReturnType<typeof useEntitlement>);
+  it('plans a Clerk-backed account whose subscription ended as lapsed, though the worker reports no source', () => {
+    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', hasSubscriptionHistory: true } as unknown as ReturnType<typeof useEntitlement>);
     const { result } = renderHook(
       () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),
       { wrapper: wrapperFor(buildStore()) },
     );
     expect(result.current.cloudState.plan).toBe('lapsed');
+  });
+
+  it('plans an abandoned checkout, which leaves a Stripe customer but no subscription, as free', () => {
+    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', stripeCustomerId: 'cus_1', hasSubscriptionHistory: false } as unknown as ReturnType<typeof useEntitlement>);
+    const { result } = renderHook(
+      () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),
+      { wrapper: wrapperFor(buildStore()) },
+    );
+    expect(result.current.cloudState.plan).toBe('free');
   });
 
   it('forgets the open cloud copy so a new forecast saves as a new cycle', () => {

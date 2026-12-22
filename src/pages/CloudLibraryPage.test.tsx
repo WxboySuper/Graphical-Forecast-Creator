@@ -107,6 +107,21 @@ describe("CloudLibraryPage", () => {
     expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
   });
 
+  it("shows the expired-premium notice when the Clerk worker reports no source after a subscription ended", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "none", hasSubscriptionHistory: true });
+    renderPage();
+    expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Premium expired")).toBeTruthy();
+  });
+
+  it("does not show the expired-premium notice for a free account that never subscribed", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "none", hasSubscriptionHistory: false });
+    renderPage();
+    expect(screen.getByText("Free plan")).toBeTruthy();
+  });
+
   it("keeps Delete but hides Rename for a lapsed premium user", () => {
     mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
     mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "stripe" });
