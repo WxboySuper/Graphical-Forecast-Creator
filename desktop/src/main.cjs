@@ -3,17 +3,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
-const { DEFAULT_API_ORIGIN, readChannel, resolveAppFile, writeChannel } = require('./shared.cjs');
+const { app, BrowserWindow, Menu, net, screen, session, shell } = require('electron');
+const {
+  cleanUserAgent,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  readChannel,
+  resolveAppFile,
+  shouldServeLocally,
+  writeChannel,
+} = require('./shared.cjs');
+const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
-
-const SCHEME = 'gfc';
-const APP_ORIGIN = `${SCHEME}://app`;
-const API_ORIGIN = process.env.GFC_API_ORIGIN || DEFAULT_API_ORIGIN;
-
-protocol.registerSchemesAsPrivileged([
-  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
-]);
 
 const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
 const buildInfoFile = app.isPackaged ? path.join(process.resourcesPath, 'build-info.json') : path.join(__dirname, '..', 'build-info.json');
@@ -29,7 +30,12 @@ const readBuildInfo = () => {
 };
 
 const buildInfo = readBuildInfo();
+// The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
+const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
+const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
+const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
+const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
 const logFile = () => path.join(app.getPath('userData'), 'desktop.log');
 
 const log = (message) => {
@@ -42,36 +48,35 @@ const log = (message) => {
 
 let mainWindow = null;
 
-/** Forwards /api calls from the app to the hosted API. The app's relative URLs keep working unchanged. */
-const proxyApi = (request, url) => {
-  const target = new URL(`${url.pathname}${url.search}`, API_ORIGIN);
-  const headers = new Headers(request.headers);
-  headers.set('origin', API_ORIGIN);
-  headers.delete('referer');
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-  return net.fetch(target.toString(), {
-    method: request.method,
-    headers,
-    body: hasBody ? request.body : undefined,
-    duplex: hasBody ? 'half' : undefined,
-    redirect: 'manual',
-  });
-};
-
-const handleAppRequest = async (request) => {
+/** Answers a page or asset request for the app origin from disk, or with a 404 when the file is missing. */
+const serveLocalFile = async (url) => {
   try {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return await proxyApi(request, url);
     const file = resolveAppFile(webRoot, url.pathname);
     if (!file) return new Response('Not found', { status: 404 });
     return await net.fetch(pathToFileURL(file).toString());
   } catch (error) {
-    log(`request failed ${request.url}: ${error && error.message}`);
+    log(`local file failed ${url.pathname}: ${error && error.message}`);
     return new Response('Desktop shell error', { status: 500 });
   }
 };
 
-const isAppUrl = (value) => value.startsWith(`${APP_ORIGIN}/`) || value === APP_ORIGIN;
+/** Serves the packaged web app for its own origin. Everything else goes to the network untouched. */
+const handleHttpsRequest = (request) => {
+  const url = new URL(request.url);
+  if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
+  return net.fetch(request, { bypassCustomProtocolHandlers: true }).catch((error) => {
+    log(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`);
+    throw error;
+  });
+};
+
+const isAppUrl = (value) => {
+  try {
+    return new URL(value).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+};
 
 const openExternalIfSafe = (value) => {
   try {
@@ -83,25 +88,65 @@ const openExternalIfSafe = (value) => {
 };
 
 const createWindow = () => {
+  const saved = restoreState(readState(windowStateFile()), screen.getAllDisplays());
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 960,
-    minHeight: 600,
+    x: saved.x,
+    y: saved.y,
+    width: saved.width,
+    height: saved.height,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     title: 'Graphical Forecast Creator',
     icon: iconFile,
     backgroundColor: '#0b1220',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // Sign-in popups need their opener, so they stay in the app. Other links open in the browser.
+    if (isSignInUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { width: 520, height: 700, parent: mainWindow, autoHideMenuBar: true, icon: iconFile },
+      };
+    }
     openExternalIfSafe(url);
     return { action: 'deny' };
   });
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (isAppUrl(url)) return;
+  mainWindow.webContents.on('did-create-window', (child) => {
+    // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const guard = (event, url) => {
+      if (!isAppUrl(url) && !isSignInUrl(url)) event.preventDefault();
+    };
+    child.webContents.on('will-navigate', guard);
+    child.webContents.on('will-redirect', guard);
+  });
+  const guardMainNavigation = (event, url) => {
+    // Redirect-style sign-in (Clerk's Google button) navigates the main window to the sign-in host and back.
+    if (isAppUrl(url) || isSignInUrl(url)) return;
     event.preventDefault();
     openExternalIfSafe(url);
+  };
+  mainWindow.webContents.on('will-navigate', guardMainNavigation);
+  mainWindow.webContents.on('will-redirect', guardMainNavigation);
+  if (saved.maximized) mainWindow.maximize();
+  // Windows reports isMaximized() as false while minimized, so follow the events instead.
+  let maximized = saved.maximized;
+  mainWindow.on('maximize', () => {
+    maximized = true;
   });
+  mainWindow.on('unmaximize', () => {
+    maximized = false;
+  });
+  const saveWindowState = () => {
+    if (!mainWindow || mainWindow.isFullScreen()) return;
+    try {
+      writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized });
+    } catch (error) {
+      log(`saving window state failed: ${error && error.message}`);
+    }
+  };
+  mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -154,7 +199,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    protocol.handle(SCHEME, handleAppRequest);
+    session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
+    session.defaultSession.protocol.handle('https', handleHttpsRequest);
     const channel = readChannel(settingsFile(), buildInfo.channel);
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
     buildMenu(channel);

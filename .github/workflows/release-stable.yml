@@ -25,6 +25,14 @@ on:
         required: false
         default: '237df100ff54bb373b730e9bac084b8830247310'
         type: string
+      auth_backend:
+        description: 'Production auth backend for this release, the stable counterpart of the beta auth_backend input. firebase is the default and the only option that can release today. clerk-d1 fails the run before any change until the Clerk+D1 production cutover (#1914) enables it.'
+        required: true
+        default: firebase
+        type: choice
+        options:
+          - firebase
+          - clerk-d1
 
 permissions:
   contents: read
@@ -36,7 +44,22 @@ jobs:
     timeout-minutes: 10
     outputs:
       ref: ${{ steps.line.outputs.ref }}
+      auth_backend: ${{ steps.auth.outputs.auth_backend }}
     steps:
+      - name: Check out trusted auth backend resolver
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/resolve-production-auth-backend.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Resolve production auth backend
+        id: auth
+        env:
+          AUTH_BACKEND: ${{ inputs.auth_backend }}
+        run: node scripts/resolve-production-auth-backend.mjs
+
       - name: Resolve requested line
         id: line
         env:
