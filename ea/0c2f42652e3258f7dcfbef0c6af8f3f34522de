@@ -1,0 +1,26 @@
+src/components/Winter/core/useWinterForecast.test.ts
+  s_a8df8914a2d6f8::t_a4b67518cb8713 971-972
+  s_a8df8914a2d6f8::t_3f163e54ad5c25 970
+  s_a8df8914a2d6f8::t_ef9f0ace1a3b07 975-977,979
+src/components/Winter/core/useWinterForecast.ts
+  s_a8df8914a2d6f8::t_b91f51c212a57d 14,199
+  s_a8df8914a2d6f8::t_3f163e54ad5c25 198,205
+src/hooks/useWinterAutoSave.ts
+  s_a8df8914a2d6f8::t_b91f51c212a57d 25-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea0c2f42652e3258f7dcfbef0c6af8f3f34522de",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
