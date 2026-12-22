@@ -1,0 +1,35 @@
+desktop/test/shared.test.cjs
+  s_2af8aa71418ec8::t_ba589c24dc74f3 66
+  s_2af8aa71418ec8::t_3f706df0bec13e 8-18,64-65,67-91
+desktop/scripts/prepare-web.mjs
+  s_2af8aa71418ec8::t_3f706df0bec13e 1,7,9,28
+desktop/src/shared.cjs
+  s_2af8aa71418ec8::t_afb7b8a45e997a 9-20,64,66-91,94-98
+  s_2af8aa71418ec8::t_ba589c24dc74f3 65
+.github/workflows/desktop-release.yml
+  s_2af8aa71418ec8::t_ba589c24dc74f3 114-128,132-134,136-141,160,163
+docs/agents/release-ops.md
+  s_2af8aa71418ec8::t_ffc78b2fc367a7 105
+desktop/README.md
+  s_2af8aa71418ec8::t_ffc78b2fc367a7 7-8,14-15,25
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_3f706df0bec13e 6-15,32-33,47-48,51-55,58,62-68,91-97,158-159
+docs/agents/codebase.md
+  s_2af8aa71418ec8::t_de51d0f56885af 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a2376a08b5e00079b28afef0443dc68260721e2",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
