@@ -195,9 +195,14 @@ export const clearAutoSave = (
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
 ): void => {
   try {
-    const removed = writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), null);
+    // Starting a fresh workflow deliberately discards this tab's version, so drop any open conflict on every key first.
+    const storageKey = getAutoSaveStorageKey(userId, workspaceId);
+    const baseKey = getWorkspaceAutoSaveBaseKey(workspaceId);
+    resolveAutoSaveConflict(storageKey);
+    if (userId) resolveAutoSaveConflict(baseKey);
+    const removed = writeAutoSaveValue(storageKey, null);
     if (userId) {
-      writeAutoSaveValue(getWorkspaceAutoSaveBaseKey(workspaceId), null);
+      writeAutoSaveValue(baseKey, null);
     }
     // A refused removal leaves the stored draft in place, so listeners must not reset as if it were gone.
     if (!removed) return;
