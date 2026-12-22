@@ -107,6 +107,15 @@
     min-height: 12rem;
   }
 
+  /* The container height is auto here, so the map wrapper's height:100%
+     resolves to 0 and takes the OpenLayers viewport (height:100%) with it.
+     Pin the wrapper to the container's laid-out box so its percentage height
+     has a definite basis. */
+  .fg-map-canvas .forecast-map-container .forecast-map-host {
+    position: absolute;
+    inset: 0;
+  }
+
   .fg-map-canvas .fg-map-telemetry {
     position: static;
     order: -1;
