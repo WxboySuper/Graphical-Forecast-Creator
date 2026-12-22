@@ -17,6 +17,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Accessible button, toast, and link contrast:** Updated shared light- and dark-mode color tokens for buttons and their solid hover states, toast notifications, footer links, header mode toggles, and muted labels so text maintains WCAG AA readability across both themes.
+- **Error reporting while offline:** Failed page or stylesheet loads while your device is offline no longer create app error reports, while real errors and loading failures that reach GFC's server are still reported.
 - **Keyboard focus indicators:** Interactive controls, form inputs, dropdown menus, and popovers now show a consistent, high-contrast keyboard focus ring across light mode, dark mode, and Forced Colors Mode.
 - **Forecast Grade speed on active severe weather days:** Forecast Grade now computes the observed report footprint once per hazard product and uses bounding-box prefiltering and spatial indexing for report neighborhoods, so grading days with hundreds of storm reports finishes in around a second without freezing the browser while producing the same scores.
 - **Keyboard-accessible maps:** The Forecast, Verification, Monitor, Mesoscale, and Winter maps can now be focused with Tab, panned with arrow keys, and zoomed with `+`/`-` keys with a visible focus outline and screen-reader instructions, and the Mesoscale and Winter maps now include Zoom In and Zoom Out buttons.
