@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_df1fc77acdf9da::t_3313e043569598 20
+e2e/fixtures/forecast-grade-minimal-package.json
+  s_df1fc77acdf9da::t_aeff7a2dcc2c21 1-22
+e2e/forecast-grade-phone-map.spec.ts
+  s_df1fc77acdf9da::t_d638294942130f 1-27
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_df1fc77acdf9da::t_b0346d4b365492 110-118
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_df1fc77acdf9da::t_d371d65b21b1b0 732
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c53177f01b0e4206ddccc7c2230429150c334488",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
