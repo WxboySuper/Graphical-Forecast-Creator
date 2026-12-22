@@ -19,4 +19,13 @@ describe('Winter.css', () => {
     expect(panelRule).toContain('background: var(--bg-primary);');
     expect(panelRule).not.toContain('color-mix');
   });
+
+  it('lets the whole legend show in a map-image export instead of scrolling', () => {
+    const css = readFileSync(path.join(__dirname, 'Winter.css'), 'utf8');
+    const rule = /\.winter-legend--export \.winter-legend__panel\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+
+    expect(rule).toContain('max-height: none');
+    expect(rule).toContain('overflow: visible');
+    expect(readFileSync(path.join(__dirname, 'WinterLegend.tsx'), 'utf8')).toContain('winter-legend--export');
+  });
 });
