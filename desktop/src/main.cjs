@@ -3,17 +3,17 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron');
-const { DEFAULT_API_ORIGIN, readChannel, resolveAppFile, writeChannel } = require('./shared.cjs');
+const { app, BrowserWindow, Menu, net, session, shell } = require('electron');
+const {
+  cleanUserAgent,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  readChannel,
+  resolveAppFile,
+  shouldServeLocally,
+  writeChannel,
+} = require('./shared.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
-
-const SCHEME = 'gfc';
-const APP_ORIGIN = `${SCHEME}://app`;
-const API_ORIGIN = process.env.GFC_API_ORIGIN || DEFAULT_API_ORIGIN;
-
-protocol.registerSchemesAsPrivileged([
-  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
-]);
 
 const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
 const buildInfoFile = app.isPackaged ? path.join(process.resourcesPath, 'build-info.json') : path.join(__dirname, '..', 'build-info.json');
@@ -29,6 +29,8 @@ const readBuildInfo = () => {
 };
 
 const buildInfo = readBuildInfo();
+// The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
+const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
 const logFile = () => path.join(app.getPath('userData'), 'desktop.log');
 
@@ -42,36 +44,28 @@ const log = (message) => {
 
 let mainWindow = null;
 
-/** Forwards /api calls from the app to the hosted API. The app's relative URLs keep working unchanged. */
-const proxyApi = (request, url) => {
-  const target = new URL(`${url.pathname}${url.search}`, API_ORIGIN);
-  const headers = new Headers(request.headers);
-  headers.set('origin', API_ORIGIN);
-  headers.delete('referer');
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-  return net.fetch(target.toString(), {
-    method: request.method,
-    headers,
-    body: hasBody ? request.body : undefined,
-    duplex: hasBody ? 'half' : undefined,
-    redirect: 'manual',
-  });
-};
-
-const handleAppRequest = async (request) => {
+/** Serves the packaged web app for its own origin. Everything else goes to the network untouched. */
+const handleHttpsRequest = async (request) => {
   try {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return await proxyApi(request, url);
-    const file = resolveAppFile(webRoot, url.pathname);
-    if (!file) return new Response('Not found', { status: 404 });
-    return await net.fetch(pathToFileURL(file).toString());
+    if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) {
+      const file = resolveAppFile(webRoot, url.pathname);
+      if (file) return await net.fetch(pathToFileURL(file).toString());
+    }
+    return await net.fetch(request, { bypassCustomProtocolHandlers: true });
   } catch (error) {
     log(`request failed ${request.url}: ${error && error.message}`);
-    return new Response('Desktop shell error', { status: 500 });
+    return new Response('Desktop shell error', { status: 502 });
   }
 };
 
-const isAppUrl = (value) => value.startsWith(`${APP_ORIGIN}/`) || value === APP_ORIGIN;
+const isAppUrl = (value) => {
+  try {
+    return new URL(value).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+};
 
 const openExternalIfSafe = (value) => {
   try {
@@ -94,6 +88,13 @@ const createWindow = () => {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // Sign-in popups need their opener, so they stay in the app. Other links open in the browser.
+    if (isPopupAllowed(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { width: 520, height: 700, parent: mainWindow, autoHideMenuBar: true, icon: iconFile },
+      };
+    }
     openExternalIfSafe(url);
     return { action: 'deny' };
   });
@@ -154,7 +155,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    protocol.handle(SCHEME, handleAppRequest);
+    session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
+    session.defaultSession.protocol.handle('https', handleHttpsRequest);
     const channel = readChannel(settingsFile(), buildInfo.channel);
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
     buildMenu(channel);

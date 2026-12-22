@@ -5,7 +5,17 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { feedUrlForChannel, normalizeChannel, readChannel, resolveAppFile, writeChannel } = require('../src/shared.cjs');
+const {
+  cleanUserAgent,
+  feedUrlForChannel,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  normalizeChannel,
+  readChannel,
+  resolveAppFile,
+  shouldServeLocally,
+  writeChannel,
+} = require('../src/shared.cjs');
 
 const tempDirs = [];
 test.after(() => tempDirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
@@ -50,4 +60,32 @@ test('remembers the chosen channel and falls back to the build default', () => {
   assert.equal(readChannel(file, 'beta'), 'beta');
   writeChannel(file, 'stable');
   assert.equal(readChannel(file, 'beta'), 'stable');
+});
+
+test('strips the Electron tokens from the user agent', () => {
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) gfc-desktop/0.1.1 GraphicalForecastCreator/0.1.1 Chrome/146.0.0.0 Electron/45.8.2 Safari/537.36';
+  assert.equal(cleanUserAgent(ua), 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36');
+});
+
+test('only sign-in hosts may open a popup', () => {
+  assert.equal(isPopupAllowed('https://accounts.google.com/o/oauth2/auth'), true);
+  assert.equal(isPopupAllowed('https://gfc-prod.firebaseapp.com/__/auth/handler'), true);
+  assert.equal(isPopupAllowed('https://app.gfcweather.com/__/auth/handler'), true);
+  assert.equal(isPopupAllowed('http://accounts.google.com/'), false);
+  assert.equal(isPopupAllowed('https://evilgoogle.com/'), false);
+  assert.equal(isPopupAllowed('https://google.com.evil.example/'), false);
+  assert.equal(isPopupAllowed('not a url'), false);
+});
+
+test('API and auth handler paths are never served from disk', () => {
+  assert.equal(shouldServeLocally('/api/cloud-cycles'), false);
+  assert.equal(shouldServeLocally('/__/auth/handler'), false);
+  assert.equal(shouldServeLocally('/assets/app.js'), true);
+  assert.equal(shouldServeLocally('/'), true);
+});
+
+test('app origin falls back to production unless it is a valid https origin', () => {
+  assert.equal(normalizeAppOrigin('https://beta.gfcweather.com/x'), 'https://beta.gfcweather.com');
+  assert.equal(normalizeAppOrigin('http://beta.gfcweather.com'), 'https://app.gfcweather.com');
+  assert.equal(normalizeAppOrigin(undefined), 'https://app.gfcweather.com');
 });

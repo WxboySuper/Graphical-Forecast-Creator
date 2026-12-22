@@ -6,7 +6,18 @@ const path = require('node:path');
 const CHANNELS = Object.freeze(['stable', 'beta']);
 const DEFAULT_CHANNEL = 'stable';
 const RELEASES_BASE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download';
-const DEFAULT_API_ORIGIN = 'https://app.gfcweather.com';
+const DEFAULT_APP_ORIGIN = 'https://app.gfcweather.com';
+
+/** Hosts that may open a sign-in popup (Firebase, Google, Clerk, Apple and our own domains). */
+const POPUP_HOST_SUFFIXES = Object.freeze([
+  'firebaseapp.com',
+  'web.app',
+  'google.com',
+  'gfcweather.com',
+  'clerk.accounts.dev',
+  'clerk.com',
+  'apple.com',
+]);
 
 /** Returns a known channel name, falling back to stable. */
 const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_CHANNEL);
@@ -50,9 +61,41 @@ const writeChannel = (settingsFile, channel) => {
   fs.writeFileSync(settingsFile, JSON.stringify({ channel: normalizeChannel(channel) }));
 };
 
+/** Chromium's user agent without the Electron and app tokens. Google refuses sign-in from embedded apps that show them. */
+const cleanUserAgent = (userAgent) => userAgent.replace(/\s(?:Electron|gfc-desktop|graphical-forecast-creator|GraphicalForecastCreator)\/\S+/gi, '');
+
+/** True for popup targets that belong to a sign-in flow. */
+const isPopupAllowed = (value) => {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  return POPUP_HOST_SUFFIXES.some((suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`));
+};
+
+/** The app is served from disk under its real origin. API, auth handler and other server paths stay on the network. */
+const shouldServeLocally = (pathname) => !pathname.startsWith('/api/') && !pathname.startsWith('/__/');
+
+/** Reads the app origin recorded at build time, falling back to production. */
+const normalizeAppOrigin = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.origin : DEFAULT_APP_ORIGIN;
+  } catch {
+    return DEFAULT_APP_ORIGIN;
+  }
+};
+
 module.exports = {
   CHANNELS,
-  DEFAULT_API_ORIGIN,
+  DEFAULT_APP_ORIGIN,
+  cleanUserAgent,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  shouldServeLocally,
   feedUrlForChannel,
   normalizeChannel,
   readChannel,

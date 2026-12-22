@@ -111,13 +111,34 @@ jobs:
         with:
           node-version: '24.x'
 
+      - name: Choose the build target
+        id: target
+        shell: bash
+        env:
+          WEB_REF: ${{ needs.validate.outputs.web_ref }}
+        run: |
+          # The stable line is the Firebase production app. main is the Clerk beta app.
+          if [ "$WEB_REF" = "main" ]; then
+            echo "build_target=beta" >> "$GITHUB_OUTPUT"
+            echo "app_origin=https://beta.gfcweather.com" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_target=production" >> "$GITHUB_OUTPUT"
+            echo "app_origin=https://app.gfcweather.com" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build the web app
         working-directory: web
         env:
-          # The production target gives the packaged app the production feature flags.
-          # Firebase and Sentry values stay empty on purpose: sign-in is not supported in the desktop app yet.
-          VITE_BUILD_TARGET: production
+          # These are the same public client settings the hosted app ships with. The installed app
+          # serves this build under the hosted origin, so sign-in works the way it does on the site.
+          VITE_BUILD_TARGET: ${{ steps.target.outputs.build_target }}
           VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
         run: |
           pnpm install --frozen-lockfile
           pnpm run build
@@ -136,9 +157,10 @@ jobs:
         env:
           CHANNEL: ${{ inputs.channel }}
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
+          APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
         run: |
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
-          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION"
+          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN"
 
       - name: Build the installer
         working-directory: shell/desktop
