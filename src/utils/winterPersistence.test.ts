@@ -7,6 +7,7 @@ import {
   importWinterJson,
   loadWinterAutosave,
   loadWinterAutosaveOutcome,
+  restoreWinterSave,
   saveWinterAutosave,
 } from './winterPersistence';
 
@@ -191,5 +192,24 @@ describe('Winter persistence', () => {
     expect(loadWinterAutosave(null)).toEqual(createInitialWinterForecast());
     localStorage.setItem(getWinterStorageKey(null), 'not json');
     expect(loadWinterAutosave(null)).toEqual(createInitialWinterForecast());
+  });
+});
+
+describe('Winter title in the save envelope', () => {
+  it('loads a save written before titles existed with an empty title', () => {
+    const { title: _title, ...untitled } = createInitialWinterForecast();
+    const envelope = { schemaVersion: 1, workspaceId: 'winter', forecast: untitled };
+    expect(classifyWinterSave(envelope).ok).toBe(true);
+    expect(restoreWinterSave(envelope).title).toBe('');
+  });
+
+  it('keeps a title written by the editor through save and restore', () => {
+    const forecast = { ...createInitialWinterForecast(), title: 'Lake effect' };
+    expect(restoreWinterSave(JSON.parse(JSON.stringify(createWinterSave(forecast)))).title).toBe('Lake effect');
+  });
+
+  it('rejects a title longer than the saved limit', () => {
+    const forecast = { ...createInitialWinterForecast(), title: 'x'.repeat(121) };
+    expect(classifyWinterSave({ schemaVersion: 1, workspaceId: 'winter', forecast }).ok).toBe(false);
   });
 });

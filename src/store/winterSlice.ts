@@ -190,6 +190,7 @@ const winterSlice = createSlice({
     updateWinterTimelineEntry(state, action: PayloadAction<WinterTimelineEntry>) { updateEntry(state.forecast.timeline, action.payload); },
     setWinterTimelineEntries(state, action: PayloadAction<WinterTimelineEntry[]>) { state.forecast.timeline = action.payload; },
     removeWinterTimelineEntry(state, action: PayloadAction<string>) { state.forecast.timeline = removeEntry(state.forecast.timeline, action.payload); },
+    setWinterTitle(state, action: PayloadAction<string>) { state.forecast.title = action.payload; },
     setWinterDiscussion(state, action: PayloadAction<string>) { state.forecast.discussion = action.payload; },
     setWinterAmountUnit(state, action: PayloadAction<WinterAmountUnit>) { state.forecast.amountUnit = action.payload; },
     undoWinterEdit(state) {
@@ -215,7 +216,7 @@ export const {
   addWinterCategory, updateWinterCategory, removeWinterCategory,
   addWinterArea, updateWinterArea, setWinterAreas, coalesceWinterAreas, removeWinterArea,
   addWinterTimelineEntry, updateWinterTimelineEntry, setWinterTimelineEntries, removeWinterTimelineEntry,
-  setWinterDiscussion, setWinterAmountUnit, undoWinterEdit, redoWinterEdit,
+  setWinterTitle, setWinterDiscussion, setWinterAmountUnit, undoWinterEdit, redoWinterEdit,
   replaceWinterForecast, resetWinterForecast,
 } = winterSlice.actions;
 

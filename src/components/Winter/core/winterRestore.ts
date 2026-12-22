@@ -66,14 +66,24 @@ const resolveRestoreOverrides = (legacyOutcome: WinterDocLoadOutcome): {
   return { activeCategories: {}, thresholds: {} };
 };
 
+/**
+ * A stored legacy draft autosaves before the envelope does, so its title and
+ * discussion are the newer text even when the envelope's layout is chosen.
+ */
+const withLegacyText = (forecast: WinterForecast, legacyOutcome: WinterDocLoadOutcome): WinterForecast =>
+  (legacyOutcome.stored
+    ? { ...forecast, title: legacyOutcome.doc.title, discussion: legacyOutcome.doc.discussion }
+    : forecast);
+
 /** Loads the envelope or legacy draft and returns the state the editor should start from. */
 export const resolveWinterRestore = (userId?: string | null): WinterRestoreState => {
   const legacyOutcome = loadWinterDocOutcome(userId);
   const envelopeOutcome = loadWinterAutosaveOutcome(userId);
   const useEnvelope = shouldUseEnvelope(userId, legacyOutcome, envelopeOutcome);
-  const forecast = useEnvelope
+  const chosen = useEnvelope
     ? envelopeOutcome.forecast
     : legacyDocToStoredForecast(legacyOutcome.doc, envelopeOutcome.forecast);
+  const forecast = withLegacyText(chosen, legacyOutcome);
   const overrides = resolveRestoreOverrides(legacyOutcome);
   return {
     forecast,

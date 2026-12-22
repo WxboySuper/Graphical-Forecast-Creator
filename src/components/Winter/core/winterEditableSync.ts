@@ -35,6 +35,8 @@ export interface ForecastUpdate {
   windowsChanged: boolean;
   timelineChanged: boolean;
   amountUnitChanged: boolean;
+  titleChanged: boolean;
+  discussionChanged: boolean;
 }
 
 interface ForecastChanges {
@@ -96,9 +98,14 @@ export const buildForecastUpdate = (
     timelineChanged: !isEqual(previousForecast.timeline, timeline),
   };
   const amountUnitChanged = nextDoc.amountUnit !== previousForecast.amountUnit;
+  const titleChanged = nextDoc.title !== previousForecast.title;
+  const discussionChanged = nextDoc.discussion !== previousForecast.discussion;
   const withCollections = applyForecastChanges(previousForecast, changes);
-  const forecast = amountUnitChanged ? { ...withCollections, amountUnit: nextDoc.amountUnit } : withCollections;
-  return { ...changes, amountUnitChanged, forecast };
+  const withUnit = amountUnitChanged ? { ...withCollections, amountUnit: nextDoc.amountUnit } : withCollections;
+  const forecast = titleChanged || discussionChanged
+    ? { ...withUnit, title: nextDoc.title, discussion: nextDoc.discussion }
+    : withUnit;
+  return { ...changes, amountUnitChanged, titleChanged, discussionChanged, forecast };
 };
 
 /** Maps an edited legacy area list to stored areas, keeping the previous forecast when unchanged. */

@@ -19,8 +19,10 @@ import {
   selectWinterForecast,
   setWinterAmountUnit,
   setWinterAreas,
+  setWinterDiscussion,
   setWinterLayers,
   setWinterTimelineEntries,
+  setWinterTitle,
   setWinterWindows,
   undoWinterEdit,
 } from '../../../store/winterSlice';
@@ -53,6 +55,8 @@ const AUTOSAVE_DELAY_MS = 450;
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+  if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
+  if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
   if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
   if (update.layersChanged) dispatch(setWinterLayers(update.layers));
   if (update.areasChanged) dispatch(setWinterAreas(update.areas));
@@ -107,13 +111,15 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   );
   const doc = useMemo(
     () => projectWinterDocParts(editor, {
+      title: displayForecast.title,
+      discussion: displayForecast.discussion,
       layers: projectedLayers,
       areas: projectedAreas,
       amountUnit: displayForecast.amountUnit,
       windows: displayForecast.windows,
       timeline: displayForecast.timeline,
     }),
-    [editor, projectedLayers, projectedAreas, displayForecast.amountUnit, displayForecast.windows, displayForecast.timeline],
+    [editor, projectedLayers, projectedAreas, displayForecast.title, displayForecast.discussion, displayForecast.amountUnit, displayForecast.windows, displayForecast.timeline],
   );
 
   const [tool, setToolState] = useState<WinterTool>('select');

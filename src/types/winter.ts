@@ -106,6 +106,8 @@ export interface WinterTimelineEntry {
 
 /** The whole saved Winter product. One forecast holds any number of windows, layers, areas, and timeline entries. */
 export interface WinterForecast {
+  /** Forecast title. Saves written before titles existed load with an empty title. */
+  title: string;
   windows: WinterTimeWindow[];
   layers: WinterLayer[];
   areas: WinterArea[];
@@ -116,6 +118,7 @@ export interface WinterForecast {
 
 /** Returns an empty Winter forecast in inches, ready for a forecaster to fill in. */
 export const createInitialWinterForecast = (): WinterForecast => ({
+  title: '',
   windows: [],
   layers: [],
   areas: [],

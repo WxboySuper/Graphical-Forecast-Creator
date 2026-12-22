@@ -759,6 +759,75 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
   });
 
+  it('writes discussion edits to the slice and the envelope', () => {
+    const { result, store } = renderWinterHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, discussion: '<p>Ridge builds late</p>' }));
+    });
+    expect(selectWinterForecast(store.getState()).discussion).toBe('<p>Ridge builds late</p>');
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave().discussion).toBe('<p>Ridge builds late</p>');
+  });
+
+  it('keeps an imported discussion longer than the envelope cap in the working copy', () => {
+    const { result } = renderWinterHook();
+    const longDiscussion = 'a'.repeat(50001);
+    act(() => {
+      result.current.replaceDoc({ ...createExampleDoc(), discussion: longDiscussion });
+    });
+    expect(result.current.doc.discussion).toBe(longDiscussion);
+  });
+
+  it('writes the title to the slice and envelope and keeps title and discussion out of drawing undo', () => {
+    const { result, store } = renderWinterHook();
+    act(() => {
+      result.current.updateDoc((previous) => ({ ...previous, title: 'Ice storm watch', discussion: '<p>Freezing rain</p>' }));
+    });
+    expect(selectWinterForecast(store.getState())).toMatchObject({ title: 'Ice storm watch', discussion: '<p>Freezing rain</p>' });
+    act(() => {
+      result.current.commitAreas((areas) => [...areas, area('p-undo-text')]);
+    });
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.areas.some((item) => item.id === 'p-undo-text')).toBe(false);
+    expect(result.current.doc.title).toBe('Ice storm watch');
+    expect(result.current.doc.discussion).toBe('<p>Freezing rain</p>');
+    expect(selectWinterForecast(store.getState()).title).toBe('Ice storm watch');
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(loadWinterAutosave()).toMatchObject({ title: 'Ice storm watch', discussion: '<p>Freezing rain</p>' });
+  });
+
+  it('loads an envelope saved before titles existed with an empty title', () => {
+    const { title: _title, ...untitled } = storedForecast({ discussion: '<p>Older save</p>' });
+    window.localStorage.setItem(getEnvelopeStorageKey(), JSON.stringify({ schemaVersion: 1, workspaceId: 'winter', forecast: untitled }));
+    const { result, store } = renderWinterHook();
+    expect(selectWinterForecast(store.getState()).title).toBe('');
+    expect(result.current.doc.title).toBe('');
+    expect(result.current.doc.discussion).toBe('<p>Older save</p>');
+  });
+
+  it('loads envelope title and discussion into the editor when no legacy draft exists', () => {
+    saveWinterAutosave(storedForecast({ title: 'Envelope title', discussion: '<p>Envelope text</p>' }));
+    const { result } = renderWinterHook();
+    expect(result.current.doc.title).toBe('Envelope title');
+    expect(result.current.doc.discussion).toBe('<p>Envelope text</p>');
+  });
+
+  it('keeps newer legacy title and discussion over an envelope with the same layout', () => {
+    const sample = createExampleDoc();
+    saveWinterAutosave(legacyDocToStoredForecast({ ...sample, title: 'Envelope title', discussion: '<p>Stale</p>' }, storedForecast()));
+    saveWinterDoc({ ...sample, title: 'Legacy title', discussion: '<p>Newer legacy text</p>' });
+    const { result, store } = renderWinterHook();
+    expect(result.current.doc.title).toBe('Legacy title');
+    expect(result.current.doc.discussion).toBe('<p>Newer legacy text</p>');
+    expect(selectWinterForecast(store.getState())).toMatchObject({ title: 'Legacy title', discussion: '<p>Newer legacy text</p>' });
+  });
+
   it('migrates legacy windows and timeline into the envelope and keeps newer legacy windows', () => {
     const sample = createExampleDoc();
     saveWinterDoc({ ...sample, windows: [...sample.windows, { id: 'w-extra', name: 'Late band', type: 'event', starts: 'Sun 9:00 PM', ends: '' }] });

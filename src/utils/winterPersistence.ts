@@ -56,7 +56,9 @@ export const classifyWinterSave = (value: unknown): WinterSaveClassification => 
 export const restoreWinterSave = (value: unknown): WinterForecast => {
   const classification = classifyWinterSave(value);
   if (!classification.ok) throw new Error(classification.reason);
-  return classification.payload.forecast;
+  const { forecast } = classification.payload;
+  // Saves written before titles existed carry no title field; they load with an empty one.
+  return { ...forecast, title: forecast.title ?? '' };
 };
 
 /** Returns the scoped on-device storage key for Winter saves. */

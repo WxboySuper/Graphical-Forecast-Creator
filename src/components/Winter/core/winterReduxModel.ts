@@ -29,6 +29,8 @@ export { editorOverridesFromLayers, syncOverridesWithEdit };
 export type { WinterEditorFields, ActiveCategoryOverrides, ThresholdOverrides } from './winterEditorTypes';
 
 export interface WinterDocPartsInput {
+  title: string;
+  discussion: string;
   layers: WinterLayer[];
   areas: WinterArea[];
   amountUnit: WinterAmountUnit;
@@ -42,6 +44,7 @@ export const legacyDocToStoredForecast = (
   previous: WinterForecast,
   preservePrevious = true,
 ): WinterForecast => ({
+  title: doc.title,
   windows: legacyWindowsToStored({
     windows: doc.windows,
     previous: preservePrevious ? previous.windows : [],
@@ -52,18 +55,16 @@ export const legacyDocToStoredForecast = (
     entries: doc.timeline,
     previous: preservePrevious ? previous.timeline : [],
   }),
-  discussion: doc.discussion.slice(0, 50000),
+  discussion: doc.discussion,
   amountUnit: doc.amountUnit ?? previous.amountUnit,
 });
 
 /** Builds editor fields from a stored forecast when no legacy draft exists. */
 export const storedForecastToLegacyFields = (forecast: WinterForecast): WinterEditorFields => ({
-  title: '',
   activeWindowId: forecast.windows[0]?.id ?? null,
   activeLayerId: forecast.layers[0]?.id ?? null,
   windows: storedWindowsToLegacy({ windows: forecast.windows, overrides: [] }),
   timeline: storedTimelineToLegacy({ entries: forecast.timeline, overrides: [] }),
-  discussion: forecast.discussion,
 });
 
 /** Builds the legacy document from precomputed layer, area, window, and timeline projections. */
@@ -72,7 +73,7 @@ export const projectWinterDocParts = (
   parts: WinterDocPartsInput,
 ): WinterForecastDoc => ({
   version: 1,
-  title: editor.title,
+  title: parts.title,
   amountUnit: parts.amountUnit,
   activeWindowId: editor.activeWindowId,
   activeLayerId: editor.activeLayerId,
@@ -80,7 +81,7 @@ export const projectWinterDocParts = (
   layers: parts.layers,
   areas: parts.areas,
   timeline: storedTimelineToLegacy({ entries: parts.timeline, overrides: editor.timeline }),
-  discussion: editor.discussion,
+  discussion: parts.discussion,
 });
 
 /** Builds the legacy document the existing Winter components render from Redux state. */
@@ -90,6 +91,8 @@ export const projectWinterDoc = (
   activeCategories: ActiveCategoryOverrides,
   thresholds: ThresholdOverrides,
 ): WinterForecastDoc => projectWinterDocParts(editor, {
+  title: forecast.title,
+  discussion: forecast.discussion,
   layers: storedLayersToLegacy(forecast.layers, activeCategories, thresholds),
   areas: storedAreasToLegacy(forecast.areas),
   amountUnit: forecast.amountUnit,
@@ -99,10 +102,8 @@ export const projectWinterDoc = (
 
 /** Extracts the legacy editor fields from a document. */
 export const editorFieldsFromDoc = (doc: WinterForecastDoc): WinterEditorFields => ({
-  title: doc.title,
   activeWindowId: doc.activeWindowId,
   activeLayerId: doc.activeLayerId,
   windows: doc.windows,
   timeline: doc.timeline,
-  discussion: doc.discussion,
 });
