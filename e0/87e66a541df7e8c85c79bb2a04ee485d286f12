@@ -1,0 +1,27 @@
+docs/architecture/winter-state-contract.md
+  s_c90b13f07f983e::t_ed4929c0345f0a 16-17
+docs/architecture/cloud-cycle-storage.md
+  s_c90b13f07f983e::t_ed4929c0345f0a 16-29
+docs/architecture/forecast-workspace-boundaries.md
+  s_c90b13f07f983e::t_ed4929c0345f0a 179-180
+docs/workflow-analytics.md
+  s_c90b13f07f983e::t_ed4929c0345f0a 7
+src/components/Winter/core/useWinterCloud.test.tsx
+  s_c90b13f07f983e::t_fb0abe78a49116 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e087e66a541df7e8c85c79bb2a04ee485d286f12",
+  "prompts": {},
+  "sessions": {
+    "s_c90b13f07f983e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e4199588-9268-491c-ac6d-611d1cee5c34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
