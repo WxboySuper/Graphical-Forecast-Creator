@@ -852,29 +852,19 @@ test('an existing cycle cannot move to another workspace, even as an update-only
   });
 });
 
-test('cloud cycle saves reject an unknown workspaceId', async () => {
-  const db = new D1Mock();
-  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  await withClerkFetch(async () => {
-    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'bogus-workspace', label: 'Bogus', cycleDate: '2026-10-15', metadata: { workspaceId: 'bogus' }, payloadJson: '{}',
-    } });
-    assert.equal(response.status, 400);
-    assert.equal(db.cloudCycles.size, 0);
+for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a workspaceId that is not text', ['severe']]]) {
+  test(`cloud cycle saves reject ${name}`, async () => {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+    await withClerkFetch(async () => {
+      const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+        id: 'bad-workspace', label: 'Bad', cycleDate: '2026-10-15', metadata: { workspaceId }, payloadJson: '{}',
+      } });
+      assert.equal(response.status, 400);
+      assert.equal(db.cloudCycles.size, 0);
+    });
   });
-});
-
-test('cloud cycle saves reject a workspaceId that is not text', async () => {
-  const db = new D1Mock();
-  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  await withClerkFetch(async () => {
-    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'array-workspace', label: 'Array', cycleDate: '2026-10-15', metadata: { workspaceId: ['severe'] }, payloadJson: '{}',
-    } });
-    assert.equal(response.status, 400);
-    assert.equal(db.cloudCycles.size, 0);
-  });
-});
+}
 
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
