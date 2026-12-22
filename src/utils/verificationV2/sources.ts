@@ -18,7 +18,12 @@ import {
 } from '../fileUtils';
 import { resolveNativeFileContent } from '../forecastTransfer/nativeImportUtils';
 import { fetchFilteredStormReports, fetchTodayStormReports, fetchYesterdayStormReports } from '../stormReportParser';
-import { isTodayReportDate, isYesterdayReportDate, toArchiveDate } from './archiveDate';
+import {
+  getCurrentSpcReportDate,
+  isTodayReportDate,
+  isYesterdayReportDate,
+  toArchiveDate,
+} from './archiveDate';
 import type { PackageGrade, ProductKind } from './gradeContract';
 import { queryDatEvidenceForDate, type DatEvidence } from '../dat';
 
@@ -182,22 +187,29 @@ export const loadReportsForDate = async (
   }
 };
 
-/** Computes the UTC day range used for a DAT evidence request. */
-const datDateRangeFor = (reportDate: string | null): { start: number; end: number } => {
-  const date = reportDate ?? new Date().toISOString().slice(0, 10);
+/** Computes the SPC report-day (12Z to 12Z) range used for a DAT evidence request. */
+const datDateRangeFor = (
+  reportDate: string | null,
+  now: Date = new Date()
+): { start: number; end: number } => {
+  const date = reportDate ?? getCurrentSpcReportDate(now);
   const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) {
     throw new SourceLoadError('Choose a valid report date before loading NOAA DAT surveys.');
   }
   const isoDate = `${match[1]}-${match[2]}-${match[3]}`;
-  const start = Date.parse(`${isoDate}T00:00:00.000Z`);
+  // SPC report days start at 12Z, the same window the storm reports use.
+  const start = Date.parse(`${isoDate}T12:00:00.000Z`);
   if (!Number.isFinite(start) || new Date(start).toISOString().slice(0, 10) !== isoDate) {
     throw new SourceLoadError('Choose a valid report date before loading NOAA DAT surveys.');
   }
   return { start, end: start + 24 * 60 * 60 * 1000 };
 };
 
-/** Loads optional NOAA DAT evidence for the same UTC calendar day as SPC. */
+/**
+ * Loads optional NOAA DAT evidence for the SPC report day (12Z through 11:59Z
+ * the following day), the same window the storm reports use.
+ */
 export const loadDatEvidenceForDate = async (
   reportDate: string | null,
   signal?: AbortSignal,
