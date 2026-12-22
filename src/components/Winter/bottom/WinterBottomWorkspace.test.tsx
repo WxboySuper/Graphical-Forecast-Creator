@@ -195,6 +195,15 @@ describe('WinterBottomWorkspace', () => {
     }));
   });
 
+  it('returns to the map before exporting, so the capture is never of a hidden map', async () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Discussion' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+    expect(screen.getByTestId('winter-map-export-root').closest('[hidden]')).toBeNull();
+  });
+
   it('renders host header controls next to Save and Export', () => {
     render(<WinterBottomWorkspace headerExtra={<span>Layout switch slot</span>} />);
     expect(screen.getByText('Layout switch slot')).toBeInTheDocument();
