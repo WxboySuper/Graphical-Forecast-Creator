@@ -14,6 +14,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 
+#### Changed
+
+- **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
+
 #### Fixed
 
 - **Cloud Library after Premium ends:** Saved forecasts can now be deleted without an active Premium subscription. Saving and renaming still need Premium.

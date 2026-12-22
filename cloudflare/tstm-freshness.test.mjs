@@ -37,25 +37,26 @@ test('Day 1 is late about 75 minutes after the usual 06Z write', () => {
   assert.equal(isDay1RunLate(ms('2026-06-15T06:00:00Z'), now), false);
 });
 
-test('Day 1 uses longer offsets for 00Z and 18Z cycles', () => {
-  const before = ms('2026-06-15T03:24:59Z');
-  assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-14T18:00:00Z'));
-  const after = ms('2026-06-15T03:25:00Z');
-  assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T00:00:00Z'));
-});
+// Temporary (#2240): 00Z and 12Z are due 3h45 after the run, which is 9:45 PM and 9:45 AM CST.
+for (const [label, run, previousRun, deadline] of [
+  ['00Z', '2026-12-22T00:00:00Z', '2026-12-21T18:00:00Z', '2026-12-22T03:45:00Z'],
+  ['12Z', '2026-12-22T12:00:00Z', '2026-12-22T06:00:00Z', '2026-12-22T15:45:00Z'],
+]) {
+  test(`Day 1 ${label} cycle is late from 3h45 after the run`, () => {
+    const before = ms(deadline) - 60 * 1000;
+    assert.equal(newestDueDay1CycleStartMs(before), ms(previousRun));
+    assert.equal(isDay1RunLate(ms(previousRun), before), false);
+    assert.equal(newestDueDay1CycleStartMs(ms(deadline)), ms(run));
+    assert.equal(isDay1RunLate(ms(previousRun), ms(deadline)), true);
+    assert.equal(isDay1RunLate(ms(run), ms(deadline)), false);
+  });
+}
 
-test('Day 1 uses shorter offsets for 06Z and 12Z cycles', () => {
+test('Day 1 06Z cycle deadline boundary uses 2h10 plus grace', () => {
   const before = ms('2026-06-15T08:54:59Z');
   assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-15T00:00:00Z'));
   const after = ms('2026-06-15T08:55:00Z');
   assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T06:00:00Z'));
-});
-
-test('Day 1 12Z cycle deadline boundary uses 2h10 plus grace', () => {
-  const before = ms('2026-06-15T14:54:59Z');
-  assert.equal(newestDueDay1CycleStartMs(before), ms('2026-06-15T06:00:00Z'));
-  const after = ms('2026-06-15T14:55:00Z');
-  assert.equal(newestDueDay1CycleStartMs(after), ms('2026-06-15T12:00:00Z'));
 });
 
 test('Day 1 18Z cycle deadline boundary uses 2h40 plus grace', () => {
