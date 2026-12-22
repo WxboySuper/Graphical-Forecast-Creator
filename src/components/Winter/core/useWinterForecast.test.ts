@@ -771,6 +771,15 @@ describe('useWinterForecast', () => {
     expect(loadWinterAutosave().discussion).toBe('<p>Ridge builds late</p>');
   });
 
+  it('keeps an imported discussion longer than the envelope cap in the working copy', () => {
+    const { result } = renderWinterHook();
+    const longDiscussion = 'a'.repeat(50001);
+    act(() => {
+      result.current.replaceDoc({ ...createExampleDoc(), discussion: longDiscussion });
+    });
+    expect(result.current.doc.discussion).toBe(longDiscussion);
+  });
+
   it('writes the title to the slice and envelope and keeps title and discussion out of drawing undo', () => {
     const { result, store } = renderWinterHook();
     act(() => {
