@@ -448,3 +448,37 @@ test('a skipped revision passes without reading threads', async () => {
   assert.deepEqual(failures, []);
   assert.equal(calls.graphql, 0);
 });
+
+test('a flagged file absent at the finding\'s commit counts as changed once a later commit adds it', async () => {
+  // A missing path at the finding's commit is not a permanent block: the
+  // path's content differs at head, so the file has changed since.
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: { [`${FILE}@${HEAD}`]: 'new-blob' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a path absent at both commits stays unfixed', async () => {
+  const { failures } = await runGate({ threads: [botThread()], contents: {} });
+  assert.equal(failures.length, 1);
+});
+
+test('a low finding that failed to post does not fail the gate when the medium finding was posted', async () => {
+  // comments_failed counts every severity. One failed low finding cannot be
+  // the medium-or-higher finding that went unposted.
+  const { failures } = await runGate({
+    result: { comments: [finding('medium'), finding('low')] },
+    failed: '1',
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('an unknown posting count is not reported as a number', async () => {
+  const { failures } = await runGate({
+    result: { comments: [finding('medium')] },
+    failed: '',
+  });
+  assert.equal(failures.length, 1);
+  assert.doesNotMatch(failures[0], /Infinity/);
+});
