@@ -1,0 +1,21 @@
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_a8df8914a2d6f8::t_8c26fa3337677c 26-34,106-110
+docs/architecture/winter-state-contract.md
+  s_a8df8914a2d6f8::t_2340add2378515 11-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c4d399d46023443e7048ac87e75b0407689f63d8",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
