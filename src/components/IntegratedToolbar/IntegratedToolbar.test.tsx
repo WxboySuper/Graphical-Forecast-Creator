@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import React, { useRef } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router';
@@ -222,8 +222,12 @@ function scoreLowBadgeContrast(
   palette: { bg: Record<string, string>; text: Record<string, string> },
   tokenSets: Array<{ label: string; tokens: Record<string, string> }>
 ): string[] {
-  const badge = Array.from(button.querySelectorAll('span')).find((span) => span.textContent === 'Low');
-  if (!badge) return [`[${state}] Low badge was not rendered`];
+  let badge: HTMLElement;
+  try {
+    badge = within(button).getByText('Low');
+  } catch {
+    return [`[${state}] Low badge was not rendered`];
+  }
 
   const classes = badge.getAttribute('class') ?? '';
   const bg = findOpaqueUtilityColor(classes, 'bg-', palette.bg);

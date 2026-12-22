@@ -119,8 +119,8 @@ const TabbedToolbarTypeButton: React.FC<{
           className={cn(
             'shrink-0 rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide',
             isActive
-              ? 'bg-primary-foreground/20 text-primary-foreground'
-              : 'bg-success/15 text-success ring-1 ring-inset ring-success/40'
+              ? 'bg-primary-foreground text-primary'
+              : 'bg-success text-success-foreground'
           )}
         >
           Low
