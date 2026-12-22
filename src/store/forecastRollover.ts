@@ -49,6 +49,26 @@ const getDayBucket = (day: DayType): DayBucket => {
   return 'day48';
 };
 
+/**
+ * Turns generated categorical features into ordinary content on a day in another
+ * compatibility group. The probabilistic source does not travel with them, so
+ * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
+ * would leave them read-only in the editor and skipped by land trimming.
+ */
+const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string, GeoJSON.Feature[]> => {
+  const copied = new Map<string, GeoJSON.Feature[]>();
+  map.forEach((features, probability) => {
+    copied.set(probability, features.map((feature) => ({
+      ...feature,
+      // Only generated provenance is downgraded; manual areas keep theirs.
+      properties: feature.properties?.derivedFrom === 'auto-generated'
+        ? { ...feature.properties, derivedFrom: 'copied' }
+        : { ...feature.properties },
+    })));
+  });
+  return copied;
+};
+
 /** Copies outlook maps allowed by the source and target day compatibility rules. */
 export const copyCompatibleOutlooks = (
   sourceData: OutlookData,
@@ -60,7 +80,11 @@ export const copyCompatibleOutlooks = (
 
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
-    if (clonedMap) targetData[targetType] = clonedMap;
+    if (!clonedMap) return;
+    const crossesGroups = getDayBucket(sourceDay) !== getDayBucket(targetDay);
+    targetData[targetType] = targetType === 'categorical' && crossesGroups
+      ? markCopiedCategorical(clonedMap)
+      : clonedMap;
   });
 };
 

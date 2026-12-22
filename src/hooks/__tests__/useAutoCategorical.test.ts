@@ -19,7 +19,20 @@ import { OutlookData } from '../../types/outlooks';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
 import { captureException } from '@sentry/react';
+<<<<<<< HEAD
 import forecastReducer, { addFeature, undoLastEdit, updateFeature } from '../../store/forecastSlice';
+=======
+import forecastReducer, {
+  addFeature,
+  applyAutoCategoricalSync,
+  copyFeaturesFromPrevious,
+  removeFeature,
+  setAutoCategoricalError,
+  setForecastDay,
+  undoLastEdit,
+  updateFeature,
+} from '../../store/forecastSlice';
+>>>>>>> af890116 (Merge pull request #2310 from WxboySuper/fix/copied-categorical-cleared)
 
 const mockUuid = jest.fn(() => 'mock-uuid');
 
@@ -354,6 +367,212 @@ describe('processOutlooksToCategorical', () => {
     });
   });
 
+<<<<<<< HEAD
+=======
+  test('deleting the last probabilistic polygon clears generated categorical areas', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+      expect(categorical?.get('ENH')).toBeUndefined();
+      expect(Array.from(categorical?.keys() || []).filter((key) => key !== 'TSTM')).toEqual([]);
+    });
+  });
+
+  test('keeps imported categorical areas when a day has no probabilistic polygons', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    store.dispatch(addFeature({
+      feature: { ...makeFeature('imported-mrgl'), properties: { outlookType: 'categorical', probability: 'MRGL' } },
+    }));
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+    expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['imported-mrgl']);
+  });
+
+  test('keeps Day 3 areas copied onto Day 1 when Day 1 has no probabilistic polygons', async () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('copied-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+    expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['copied-day3']);
+  });
+
+  test('a Day 3 area copied onto Day 1 is ordinary content, not auto-generated output', () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('copied-editable'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+
+    // Auto-generated areas are read-only in the editor and skipped by trimming.
+    // Day 1 has no totalSevere to regenerate a copy, so it must not carry the marker.
+    const copied = store.getState().forecast.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+    expect(copied?.id).toBe('copied-editable');
+    expect(copied?.properties?.derivedFrom).not.toBe('auto-generated');
+  });
+
+  test('a manual Day 3 area copied onto Day 1 keeps its own provenance', () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('manual-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+
+    // Only auto-generated provenance is downgraded; a manual area has none to lose.
+    const copied = store.getState().forecast.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+    expect(copied?.properties?.derivedFrom).toBeUndefined();
+  });
+
+  test('a generated area copied within the same day group is still removed when its source is gone', async () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(2));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('same-group'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 2,
+      targetDay: 1,
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+      expect(categorical?.get('MRGL')).toBeUndefined();
+    });
+  });
+
+  test('clears stale generated categorical areas on a fresh Day 3 mount with no total severe polygons', async () => {
+    const store = createStore();
+    store.dispatch(setForecastDay(3));
+    store.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('stale-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+      }]]]),
+    }));
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[3]?.data.categorical;
+      expect(categorical?.get('MRGL')).toBeUndefined();
+    });
+  });
+
+  test('clears a stale derivation error when the generated areas it described are removed', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+    act(() => {
+      store.dispatch(setAutoCategoricalError('Previous categorical geometry was preserved.'));
+    });
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      expect(store.getState().forecast.autoCategoricalError).toBeNull();
+    });
+  });
+
+  test('clears a derivation error from a first failed derivation once its polygons are deleted', async () => {
+    const store = createStore();
+    const controlled = createControlledController();
+    const ProviderComponent = Provider as unknown as React.ComponentType<{ store: ReturnType<typeof createStore>; children?: React.ReactNode }>;
+    render(React.createElement(
+      ProviderComponent,
+      { store },
+      React.createElement(HookHarness, { controllerFactory: () => controlled.controller }),
+    ));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(1));
+    await act(async () => {
+      controlled.requests[0].resolve({ ok: false, error: 'controlled derivation failure' });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      expect(store.getState().forecast.autoCategoricalError).toBeNull();
+    });
+  });
+
+>>>>>>> af890116 (Merge pull request #2310 from WxboySuper/fix/copied-categorical-cleared)
   test('does not re-derive after publishing the same categorical output', async () => {
     const store = createStore();
     let categoricalUpdates = 0;
