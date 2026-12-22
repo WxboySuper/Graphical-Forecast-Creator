@@ -61,4 +61,61 @@ describe('useWinterMapExport', () => {
     expect(activeDuringCapture).toBe(false);
     expect(modify.getActive()).toBe(true);
   });
+
+  it('keeps vertex handles added during the capture hidden until it ends', async () => {
+    const map = new OLMap({});
+    const notify = jest.fn();
+    const added = new Modify({ features: new Collection() });
+    added.set(WINTER_VERTEX_HANDLE_KEY, true);
+
+    let activeDuringCapture: boolean | null = null;
+    exportMock.mockImplementation(async () => {
+      map.addInteraction(added);
+      activeDuringCapture = added.getActive();
+      return 'data:image/jpeg;base64,AAAA';
+    });
+
+    const { result } = renderHook(() => useWinterMapExport(map, notify));
+    act(() => result.current.initiateExport());
+    await act(async () => {
+      await result.current.confirmExport('');
+    });
+
+    expect(activeDuringCapture).toBe(false);
+    expect(added.getActive()).toBe(true);
+  });
+
+  it('keeps vertex handles hidden until the last of two overlapping captures ends', async () => {
+    const map = new OLMap({});
+    const notify = jest.fn();
+    const modify = new Modify({ features: new Collection() });
+    modify.set(WINTER_VERTEX_HANDLE_KEY, true);
+    map.addInteraction(modify);
+
+    const finishers: Array<() => void> = [];
+    exportMock.mockImplementation(
+      () => new Promise((resolve) => {
+        finishers.push(() => resolve('data:image/jpeg;base64,AAAA'));
+      }),
+    );
+
+    const { result } = renderHook(() => useWinterMapExport(map, jest.fn()));
+    act(() => {
+      void result.current.confirmExport('first');
+      void result.current.confirmExport('second');
+    });
+    expect(finishers).toHaveLength(2);
+
+    await act(async () => {
+      finishers[0]();
+      await Promise.resolve();
+    });
+    expect(modify.getActive()).toBe(false);
+
+    await act(async () => {
+      finishers[1]();
+      await Promise.resolve();
+    });
+    expect(modify.getActive()).toBe(true);
+  });
 });
