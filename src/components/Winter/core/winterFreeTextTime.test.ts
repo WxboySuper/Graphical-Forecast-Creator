@@ -138,6 +138,16 @@ describe('isReversedWinterRange', () => {
     expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
   });
 
+  it('does not judge a dated window whose end uses a word time', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 22 evening' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 22 noon' })).toBe(false);
+  });
+
+  it('does not judge a same-weekday window whose end uses a word time', () => {
+    expect(isReversedWinterRange({ starts: 'Fri 7:00 AM', ends: 'Fri evening' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Fri 1:00 PM', ends: 'Fri noon' })).toBe(false);
+  });
+
   it('does not judge clock-only times', () => {
     expect(isReversedWinterRange({ starts: '10:00 PM', ends: '2:00 AM' })).toBe(false);
   });
