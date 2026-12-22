@@ -222,16 +222,30 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
     [addToast, setForecastPackage]
   );
 
+  /**
+   * Drops a grade run that is still loading. Its day, report date and source
+   * were captured when it started, so its late result would not match the
+   * inputs the user now sees.
+   */
+  const discardInFlightRun = useCallback(() => {
+    runGeneration.current += 1;
+    abortDatLoad();
+    setPhase('idle');
+    setProgress(null);
+  }, [abortDatLoad]);
+
   const setReportDate = useCallback((value: string) => {
     reportDateWasEditedRef.current = true;
+    discardInFlightRun();
     setReportDateState(value);
-  }, []);
+  }, [discardInFlightRun]);
   const setUseToday = useCallback((value: boolean) => {
     reportDateWasEditedRef.current = true;
+    discardInFlightRun();
     setUseTodayState(value);
-  }, []);
+  }, [discardInFlightRun]);
   const setSelectedDay = useCallback((day: DayType) => {
-    abortDatLoad();
+    discardInFlightRun();
     setSelectedDayState(day);
     if (forecast && !reportDateWasEditedRef.current) {
       const packageDate = resolvePackageReportDate(forecast, day);
@@ -242,7 +256,7 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
     setPhase('idle');
     setDatEvidence(null);
     setDatError(null);
-  }, [abortDatLoad, forecast]);
+  }, [discardInFlightRun, forecast]);
 
   const canRun =
     Boolean(forecast) &&
