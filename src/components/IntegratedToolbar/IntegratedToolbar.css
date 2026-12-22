@@ -723,7 +723,7 @@
   }
 
   .tabbed-integrated-toolbar__section--type {
-    flex: 0 0 146px;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--probability {
@@ -1056,7 +1056,7 @@
   }
 
   .tabbed-integrated-toolbar__section--type {
-    flex-basis: 284px;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--type .tabbed-integrated-toolbar__section-content > div {
@@ -1065,9 +1065,10 @@
     gap: 6px;
   }
 
-  .tabbed-integrated-toolbar__type-button {
+  .tabbed-integrated-toolbar__section--type .tabbed-integrated-toolbar__type-button {
     min-width: 64px;
-    width: 64px;
+    width: auto;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--probability {

@@ -50,6 +50,7 @@ import UnofficialBadge from "./UnofficialBadge";
 import AccessibleMapViewport from "./AccessibleMapViewport";
 import { createAccessibleMapConfig } from "./accessibleMapConfig";
 import { isOpenFreeMapStyle } from "../../lib/openFreeMap";
+import { ToggleButton } from "../ui/toggle-button";
 import "./ForecastMap.css";
 import {
   isDrawableOutlookType,
@@ -1045,37 +1046,45 @@ const OpenLayersForecastMap = ({
               interactionMode === "edit" && paintBucketAvailable ? " map-toolbar-surface--edit-active" : ""
             }`}
           >
-            <button
-              type="button"
+            <ToggleButton
+              variant="unstyled"
+              size="none"
+              pressed={interactionMode === "pan"}
               className={`map-toolbar-button mode-pan ${interactionMode === "pan" ? "active" : ""}`}
               onClick={handleSetModePan}
               title="Pan map"
               aria-label="Pan map"
             >
               Pan
-            </button>
-            <button
-              type="button"
+            </ToggleButton>
+            <ToggleButton
+              variant="unstyled"
+              size="none"
+              pressed={interactionMode === "draw"}
               onClick={handleSetModeDraw}
               className={`map-toolbar-button mode-draw ${interactionMode === "draw" ? "active" : ""}`}
               title="Draw polygons"
               aria-label="Draw polygons"
             >
               Draw
-            </button>
-            <button
-              type="button"
+            </ToggleButton>
+            <ToggleButton
+              variant="unstyled"
+              size="none"
+              pressed={interactionMode === "delete"}
               onClick={handleSetModeDelete}
               className={`map-toolbar-button mode-delete ${interactionMode === "delete" ? "active" : ""}`}
               title="Delete polygons"
               aria-label="Delete polygons"
             >
               Delete
-            </button>
+            </ToggleButton>
             {paintBucketEnabled && (
               <>
-                <button
-                  type="button"
+                <ToggleButton
+                  variant="unstyled"
+                  size="none"
+                  pressed={interactionMode === "edit"}
                   onClick={handleSetModeEdit}
                   disabled={!paintBucketAvailable}
                   className={`map-toolbar-button mode-edit ${interactionMode === "edit" ? "active" : ""}`}
@@ -1085,53 +1094,57 @@ const OpenLayersForecastMap = ({
                   aria-label="Edit polygon risk"
                 >
                   Edit
-                </button>
+                </ToggleButton>
                 {interactionMode === "edit" && paintBucketAvailable && (
                   <div
                     className="map-toolbar-edit-toggle"
                     role="group"
                     aria-label="Edit behavior"
                   >
-                    <button
-                      type="button"
+                    <ToggleButton
+                      variant="unstyled"
+                      size="none"
+                      pressed={editBehavior === "step"}
                       className={editBehavior === "step" ? "active" : ""}
                       onClick={() => setEditBehavior("step")}
                       title="Click to raise risk; use Down or Shift+click to lower"
-                      aria-pressed={editBehavior === "step"}
                     >
                       Step
-                    </button>
+                    </ToggleButton>
                     {editBehavior === "step" && (
                       <>
-                        <button
-                          type="button"
+                        <ToggleButton
+                          variant="unstyled"
+                          size="none"
+                          pressed={stepDirection === "up"}
                           className={stepDirection === "up" ? "active" : ""}
                           onClick={() => setStepDirection("up")}
                           title="Step up on polygon click"
-                          aria-pressed={stepDirection === "up"}
                         >
                           Up
-                        </button>
-                        <button
-                          type="button"
+                        </ToggleButton>
+                        <ToggleButton
+                          variant="unstyled"
+                          size="none"
+                          pressed={stepDirection === "down"}
                           className={stepDirection === "down" ? "active" : ""}
                           onClick={() => setStepDirection("down")}
                           title="Step down on polygon click"
-                          aria-pressed={stepDirection === "down"}
                         >
                           Down
-                        </button>
+                        </ToggleButton>
                       </>
                     )}
-                    <button
-                      type="button"
+                    <ToggleButton
+                      variant="unstyled"
+                      size="none"
+                      pressed={editBehavior === "assign"}
                       className={editBehavior === "assign" ? "active" : ""}
                       onClick={() => setEditBehavior("assign")}
                       title="Click to apply the active risk level"
-                      aria-pressed={editBehavior === "assign"}
                     >
                       Set
-                    </button>
+                    </ToggleButton>
                   </div>
                 )}
               </>
