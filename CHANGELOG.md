@@ -29,6 +29,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Significant polygon after a day switch:** A significant polygon drawn on Day 1 or 2 keeps its significance if you switch to another day while automatic land trimming is still running.
 - **Monitor with malformed alert data:** A single bad NWS alert, such as an empty entry or an unsupported shape, is now skipped instead of blanking the whole Monitor page. The other alerts still draw.
 - **Severe categorical after deleting polygons:** Deleting the last probabilistic polygon for a day now clears the automatically generated categorical areas (MRGL, SLGT and the rest) instead of leaving them in the forecast.
+- **Copied categorical areas:** Copying categorical areas between Day 3 and Days 1-2 keeps them on the target day. Previously they were removed on the next edit because they looked like stale generated output.
 - **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
 - **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
 - **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
