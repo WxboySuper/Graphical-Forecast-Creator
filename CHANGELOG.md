@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Winter amount unit conversion:** Changing a Winter forecast between inches and centimeters now converts existing categorical snowfall and ice amounts so the physical values stay the same.
 - **Probability range limits:** Probabilistic category Min and Max values outside 0–100% are rejected with an error message instead of being saved.
 - **Inverted range blocking:** Categories with Min above Max are rejected with an error message and nothing is saved.
 - **Draft compatibility:** Previously saved categories with out-of-range or inverted bounds still load unchanged, and editing one shows the validation message until corrected.
