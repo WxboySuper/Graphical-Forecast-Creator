@@ -1,0 +1,58 @@
+src/components/Winter/core/Winter.css
+  s_ebdbccc2479955::t_265f1cc65e923c 118-122
+  s_ebdbccc2479955::t_2495da40841632 1411
+src/components/Winter/core/winterExport.ts
+  s_ebdbccc2479955::t_5b292d68b9b639 2-4
+  s_ebdbccc2479955::t_5956951f8e87b8 6
+src/components/Winter/core/useWinterMapExport.ts
+  s_ebdbccc2479955::t_1dbe52861fb1f3 6,33-36
+  s_ebdbccc2479955::t_d98314560ec977 1-5,7-32,37-48
+src/components/Winter/core/WinterLegend.tsx
+  s_ebdbccc2479955::t_4920286c9838c3 8,12,18,20,27
+src/components/Winter/core/winterExport.test.ts
+  s_ebdbccc2479955::t_271e167612fbd6 1,5,14-15,19-22,25,28-31,34-47
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_ebdbccc2479955::t_4a5624bdb3aff6 346
+  s_ebdbccc2479955::t_6149fbe14f6f87 89-91,342-345,348-383,387,397-401,406
+  s_ebdbccc2479955::t_3f9a581f96f2c9 8,15,22-26,50,384
+  s_ebdbccc2479955::t_68e84009b29774 347,385-386
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_ebdbccc2479955::t_aaa7eb037818c9 7-8,38-43,47,49-53,60,66-69,203-206,208-210,213,216-234
+  s_ebdbccc2479955::t_0651506f53f46a 44-46,54-59,207,211-212,214-215
+  s_ebdbccc2479955::t_95358c316a95ac 235-236
+src/components/Winter/core/Winter.css.test.ts
+  s_ebdbccc2479955::t_b63f3ad2fbd5d3 15-21
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_ebdbccc2479955::t_612aa9c3b1e3e4 370-374,376-379,381-404,418,424
+  s_ebdbccc2479955::t_885f1d993b80bf 364
+  s_ebdbccc2479955::t_969f4e1c6231c7 369
+  s_ebdbccc2479955::t_15d6f38869117f 313-316
+  s_ebdbccc2479955::t_26b77ac27245a8 90-91
+  s_ebdbccc2479955::t_f580db31ddd037 466-469
+  s_ebdbccc2479955::t_28d44635752332 19,22,27
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_ebdbccc2479955::t_85a6808e9d7184 91
+  s_ebdbccc2479955::t_dbdba4cbdeb736 44-45,123
+  s_ebdbccc2479955::t_7a77cbb0315c03 78-81,86,92-98
+  s_ebdbccc2479955::t_3ef825fa1cfe02 9,12-13
+src/components/Winter/core/WinterDialogs.tsx
+  s_ebdbccc2479955::t_e09df4948f1db4 4,6,11
+src/components/Winter/core/index.ts
+  s_ebdbccc2479955::t_cc3f1d196099fa 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6597df35dff46b72b09f88da7f1c0b8f66c17a45",
+  "prompts": {},
+  "sessions": {
+    "s_ebdbccc2479955": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d63c3d3d9ffeN7eviWIMoymNbs",
+        "model": "deepseek-v4.1-flash-free"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
