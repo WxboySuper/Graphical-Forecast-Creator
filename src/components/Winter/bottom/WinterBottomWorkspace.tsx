@@ -103,6 +103,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
                     onUndo={undo} onRedo={redo} onDelete={actions.handleDeleteSelectedArea} />
               </div>
               {compareOpen ? <WinterCompare doc={doc} onOpenWindow={openWindowFromCompare} onExit={exitCompare} /> : null}
+              {/* The export root carries its own notice; compare hides that root, so it needs one here. */}
+              {compareOpen ? <div className="winter-unofficial"><UnofficialBadge /></div> : null}
               {empty && !compareOpen ? <EmptyOverlay onStart={startForecast} onSample={actions.handleLoadSample} /> : null}
         </section>
           <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
