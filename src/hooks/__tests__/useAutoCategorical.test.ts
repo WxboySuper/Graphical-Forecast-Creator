@@ -19,7 +19,7 @@ import { OutlookData } from '../../types/outlooks';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
 import { captureException } from '@sentry/react';
-import forecastReducer, { addFeature, undoLastEdit, updateFeature } from '../../store/forecastSlice';
+import forecastReducer, { addFeature, removeFeature, undoLastEdit, updateFeature } from '../../store/forecastSlice';
 
 const mockUuid = jest.fn(() => 'mock-uuid');
 
@@ -351,6 +351,28 @@ describe('processOutlooksToCategorical', () => {
 
     await waitFor(() => {
       expect((getCategoricalFeatures(store)[0].geometry as Polygon).coordinates[0][0]).toEqual([0, 0]);
+    });
+  });
+
+  test('deleting the last probabilistic polygon clears generated categorical areas', async () => {
+    const store = createStore();
+    type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+    const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+    render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+      expect(categorical?.get('ENH')).toBeUndefined();
+      expect(Array.from(categorical?.keys() || []).filter((key) => key !== 'TSTM')).toEqual([]);
     });
   });
 
