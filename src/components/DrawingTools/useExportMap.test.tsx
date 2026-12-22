@@ -117,6 +117,49 @@ describe('useExportMap', () => {
     expect(result.current.isModalOpen).toBe(false);
   });
 
+  test('lets a workspace set the filename prefix, legend selector, and its own export event', async () => {
+    const map = { id: 'map-2' };
+    const current: MockMapHandle = {
+      getEngine: () => 'openlayers',
+      getMap: () => map,
+      getView: () => ({ center: [0, 0], zoom: 1 }),
+    };
+    const onExported = jest.fn();
+    mockExportMapAsImage.mockResolvedValue('data:image/jpeg;base64,winter');
+
+    const { result } = renderHook(() =>
+      useExportMap({
+        mapRef: createMapRef(current),
+        isExportDisabled: false,
+        addToast,
+        filenamePrefix: 'winter-forecast-map',
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+        onExported,
+      })
+    );
+
+    await act(async () => {
+      await result.current.confirmExport('Winter storm');
+    });
+
+    expect(mockExportMapAsImage).toHaveBeenCalledWith(
+      map,
+      expect.objectContaining({
+        title: 'Winter storm',
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+      })
+    );
+    expect(mockDownloadDataUrl).toHaveBeenCalledWith(
+      'data:image/jpeg;base64,winter',
+      'winter-forecast-map-2026-04-22 15:49.jpg'
+    );
+    expect(onExported).toHaveBeenCalledTimes(1);
+  });
+
   test('surfaces export failures', async () => {
     const current: MockMapHandle = {
       getEngine: () => 'openlayers',
@@ -125,12 +168,14 @@ describe('useExportMap', () => {
     };
 
     mockExportMapAsImage.mockRejectedValue(new Error('boom'));
+    const onExported = jest.fn();
 
     const { result } = renderHook(() =>
       useExportMap({
         mapRef: createMapRef(current),
         isExportDisabled: false,
         addToast,
+        onExported,
       })
     );
 
@@ -140,5 +185,6 @@ describe('useExportMap', () => {
 
     expect(addToast).toHaveBeenCalledWith('Failed to export the map. Please try again.', 'error');
     expect(trackEvent).not.toHaveBeenCalled();
+    expect(onExported).not.toHaveBeenCalled();
   });
 });

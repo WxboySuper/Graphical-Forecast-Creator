@@ -39,6 +39,11 @@ pnpm flags check           validate the registry; fails when a dev flag is past 
 
 Premium rule: if operating the feature costs money (for example cloud storage) it is a premium candidate; otherwise free. Core features are always free. A client flag never bypasses server-owned entitlement checks (`/userEntitlements/{uid}.premiumActive`, Firestore capability flags).
 
+## Workspace flags
+
+- `winterWorkspace` is a `dev` flag (`server/flags.json`): default `false`, enabled for `local` and `beta`, off and failing closed on `staging` and `production`. It gates `/forecast/winter` route registration, the Forecast menu link, the lazy `WinterPage` chunk, and server acceptance of Winter cloud saves (`server/cloud-cycle-payload.js` / the beta Worker). A direct visit while the flag is off renders the unavailable-workspace page instead of loading Winter code.
+- Inside the flag-gated Winter workspace, map-image export reuses the shared `exportMap` switch through `useExportMap`; JSON export is local-only. Neither export path adds validation limits on Winter windows, categories, or thresholds.
+
 Premium upgrade survey preview: a signed-in user can preview the one-time Premium upgrade survey by setting localStorage `gfc.premiumSurvey.preview` to `1`, or by visiting any app URL with `?premiumSurveyPreview=1`, which stores the key and strips the parameter. Preview mode waives the paid Premium check and the already-answered check, but still requires a signed-in user, the `feedback` flag, and no blocking modal, telemetry consent prompt, or post-upgrade grace. Answers submitted in preview from an account without paid Premium carry a `[Premium survey preview]` suffix so they can be excluded from survey results. Remove the key and reload to turn preview off. No account identifier is hardcoded for preview access.
 
 ## Auto-TSTM (only current server-backed capability)

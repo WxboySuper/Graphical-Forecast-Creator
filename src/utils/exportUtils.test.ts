@@ -17,6 +17,7 @@ import {
   waitForImagesLoaded,
   hideElementsInClone,
   captureContainer,
+  buildCloneCallback,
 } from './exportUtils';
 
 describe('exportUtils', () => {
@@ -65,6 +66,61 @@ describe('exportUtils', () => {
     });
 
     exportRoot.remove();
+  });
+
+  test('getExportRootAndSize supports a workspace-specific export root selector', () => {
+    const exportRoot = document.createElement('div');
+    exportRoot.className = 'winter-map-export-root';
+    const mapContainer = document.createElement('div');
+    mapContainer.className = 'winter-map';
+    Object.defineProperties(mapContainer, { clientWidth: { value: 640 }, clientHeight: { value: 480 } });
+    exportRoot.appendChild(mapContainer);
+    document.body.appendChild(exportRoot);
+
+    expect(getExportRootAndSize({ getTargetElement: () => mapContainer }, '.winter-map-export-root')).toMatchObject({
+      mapContainer,
+      exportRoot,
+      width: 640,
+      height: 480,
+    });
+
+    exportRoot.remove();
+  });
+
+  test('buildCloneCallback hides workspace controls and preserves a custom legend selector', () => {
+    const root = document.createElement('div');
+    root.innerHTML = [
+      '<button class="winter-legend__toggle">Show legend</button>',
+      '<aside class="winter-legend__panel">Snowfall total</aside>',
+      '<div class="unofficial-badge"><div class="unofficial-badge-inner">Unofficial forecast</div></div>',
+    ].join('');
+
+    buildCloneCallback({
+      includeLegendAndStatus: true,
+      legendSelector: '.winter-legend__panel',
+      hiddenSelectors: ['.winter-legend__toggle'],
+      legendClearance: 120,
+      unofficialHeight: 24,
+      unofficialText: 'Unofficial forecast',
+    })(root);
+
+    expect(root.querySelector<HTMLElement>('.winter-legend__toggle')?.style.display).toBe('none');
+    expect(root.querySelector<HTMLElement>('.winter-legend__panel')?.style.display).not.toBe('none');
+    expect(root.querySelector('.unofficial-badge')).not.toBeNull();
+    expect(root.querySelector<HTMLElement>('.unofficial-badge')?.style.display).toBe('none');
+    expect(root.querySelector('.gfc-export-unofficial-overlay')?.textContent).toContain('Unofficial forecast');
+  });
+
+  test('buildCloneCallback hides a custom legend selector when legends are excluded', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<aside class="winter-legend__panel">Snowfall total</aside>';
+
+    buildCloneCallback({
+      includeLegendAndStatus: false,
+      legendSelector: '.winter-legend__panel',
+    })(root);
+
+    expect(root.querySelector<HTMLElement>('.winter-legend__panel')?.style.display).toBe('none');
   });
 
 

@@ -16,13 +16,15 @@ import { WinterToolbar } from '../core/WinterToolbar';
 import { WinterLegend } from '../core/WinterLegend';
 import { WinterCompare } from '../core/WinterCompare';
 import { WinterRail, type WinterRailTab } from './WinterRail';
-import { WinterExportDialog, WinterSaveDialog } from '../core/WinterDialogs';
+import { WinterSaveDialog } from '../core/WinterDialogs';
 import { useWinterForecast } from '../core/useWinterForecast';
 import { useWinterCloud } from '../core/useWinterCloud';
+import { useWinterMapExport } from '../core/useWinterMapExport';
 import type { NewTimelineInput } from './panels/TimelinePanel';
 import type { NewWindowInput } from './panels/WindowsPanel';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { downloadJsonExport } from '../core/winterExport';
+import ExportModal from '../../DrawingTools/ExportModal';
 import {
   createBlankDoc,
   createExampleDoc,
@@ -85,9 +87,10 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   const [compareOpen, setCompareOpen] = useState(false);
   const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
+  const { isModalOpen: isExportModalOpen, isExporting, initiateExport, confirmExport, cancelExport } = useWinterMapExport(map, notify);
+  const forceLegendOpen = isExportModalOpen || isExporting;
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
@@ -307,9 +310,10 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     }
   }, [forgetCloudCopy, notify, replaceDoc]);
 
-  const handleExportDialogExported = useCallback((format: 'svg' | 'png') => {
-    trackEvent('winter_exported', format);
-  }, []);
+  const handleOpenExport = useCallback(() => {
+    setCompareOpen(false);
+    initiateExport();
+  }, [initiateExport]);
 
   const handleOpenWindowFromCompare = useCallback((windowId: string) => {
     setCompareOpen(false);
@@ -357,41 +361,47 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           onUpdateAreaThreshold={handleUpdateAreaThreshold}
           onDiscussionChange={handleDiscussionChange}
           onOpenSave={() => setSaveDialogOpen(true)}
-          onOpenExport={() => setExportDialogOpen(true)}
+          onOpenExport={handleOpenExport}
         />
       </aside>
 
       <div className="winter-stage">
-        <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
-          <WinterMap
-            doc={doc}
-            activeWindowId={doc.activeWindowId}
-            selectedAreaId={selectedAreaId}
-            tool={tool}
-            onSelectArea={handleSelectArea}
-            onAreaDrawn={handleAreaDrawn}
-            onAreaModified={handleAreaModified}
-            onMapReady={setMap}
-          />
-        </Suspense>
+        <div className="winter-map-export-root" data-testid="winter-map-export-root">
+          <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
+            <WinterMap
+              doc={doc}
+              activeWindowId={doc.activeWindowId}
+              selectedAreaId={selectedAreaId}
+              tool={tool}
+              onSelectArea={handleSelectArea}
+              onAreaDrawn={handleAreaDrawn}
+              onAreaModified={handleAreaModified}
+              onMapReady={setMap}
+            />
+          </Suspense>
+
+          {!compareOpen ? (
+            <>
+              <WinterLegend doc={doc} forceOpen={forceLegendOpen} />
+              <div className="winter-unofficial"><UnofficialBadge /></div>
+            </>
+          ) : null}
+        </div>
 
         {!compareOpen ? (
-          <>
-            <WinterToolbar
-              tool={tool}
-              canDraw={canDraw}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              canDelete={Boolean(selectedAreaId)}
-              onSelectTool={handleSelectTool}
-              onDrawTool={handleDrawTool}
-              onAddBox={handleAddBox}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              onDelete={handleDeleteSelectedArea}
-            />
-            <WinterLegend doc={doc} />
-          </>
+          <WinterToolbar
+            tool={tool}
+            canDraw={canDraw}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            canDelete={Boolean(selectedAreaId)}
+            onSelectTool={handleSelectTool}
+            onDrawTool={handleDrawTool}
+            onAddBox={handleAddBox}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onDelete={handleDeleteSelectedArea}
+          />
         ) : null}
 
         <button
@@ -405,15 +415,13 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           <span>{railOpen ? 'Hide tools' : 'Tools'}</span>
         </button>
 
-        {!compareOpen ? (
-          <div className="winter-unofficial"><UnofficialBadge /></div>
-        ) : (
+        {compareOpen ? (
           <WinterCompare
             doc={doc}
             onOpenWindow={handleOpenWindowFromCompare}
             onExit={handleExitCompare}
           />
-        )}
+        ) : null}
 
         {/* skipcq: JS-0415 */}
         {empty && !compareOpen ? (
@@ -455,12 +463,10 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
         onLoadSample={handleLoadSample}
         notify={notify}
       />
-      <WinterExportDialog
-        open={exportDialogOpen}
-        onOpenChange={setExportDialogOpen}
-        doc={doc}
-        notify={notify}
-        onExported={handleExportDialogExported}
+      <ExportModal
+        isOpen={isExportModalOpen}
+        onConfirm={confirmExport}
+        onCancel={cancelExport}
       />
     </div>
   );

@@ -28,6 +28,12 @@ export interface ExportImageOptions {
   format?: ExportImageFormat;
   quality?: number;
   includeLegendAndStatus?: boolean;
+  /** Live legend selector inside the export root; defaults to the shared `.map-legend`. */
+  legendSelector?: string;
+  /** Ancestor selector that defines the export root; defaults to the shared map containers. */
+  exportRootSelector?: string;
+  /** Workspace-specific controls to hide in the cloned export root. */
+  hiddenSelectors?: string[];
 }
 
 /**
@@ -201,8 +207,8 @@ const getMeasuredLegendClearance = (containerBounds: DOMRect, legendBounds: DOMR
 const hasDegenerateContainerBounds = (bounds: DOMRect) => bounds.height <= 0 || bounds.width <= 0;
 const hasDegenerateLegendBounds = (bounds: DOMRect) => bounds.height <= 0;
 
-const getLegendClearance = (container: HTMLElement) => {
-  const legend = container.querySelector<HTMLElement>('.map-legend');
+const getLegendClearance = (container: HTMLElement, legendSelector = '.map-legend') => {
+  const legend = container.querySelector<HTMLElement>(legendSelector);
   if (!legend || isLegendHidden(legend)) return 0;
 
   const containerBounds = container.getBoundingClientRect();
@@ -488,10 +494,13 @@ export const exportMapAsImage = async (
     title,
     format = 'png',
     quality = 0.92,
-    includeLegendAndStatus = false
+    includeLegendAndStatus = false,
+    legendSelector = '.map-legend',
+    exportRootSelector,
+    hiddenSelectors = [],
   } = options;
 
-  const { exportRoot, width, height } = getExportRootAndSize(map);
+  const { exportRoot, width, height } = getExportRootAndSize(map, exportRootSelector);
 
   // Snapshot overlay layout before html2canvas clones/reflows styles. The clone may have no
   // browsing context, so it cannot reliably recover stylesheet visibility or measured geometry.
@@ -502,7 +511,7 @@ export const exportMapAsImage = async (
   maybeShowTileTimeoutWarning(exportRoot, imgResult);
 
   // Take the layout snapshot after rendering and image waits, immediately before the clone.
-  const legendClearance = includeLegendAndStatus ? getLegendClearance(exportRoot) : 0;
+  const legendClearance = includeLegendAndStatus ? getLegendClearance(exportRoot, legendSelector) : 0;
   const unofficialHeight = includeLegendAndStatus
     ? getExistingUnofficialHeight(exportRoot)
     : undefined;
@@ -515,6 +524,8 @@ export const exportMapAsImage = async (
     onClone: buildCloneCallback({
       title,
       includeLegendAndStatus,
+      legendSelector,
+      hiddenSelectors,
       statusText,
       unofficialText,
       legendClearance,
@@ -536,13 +547,16 @@ export const downloadDataUrl = (dataUrl: string, filename: string) => {
 };
 
 // Helper: determine export root and dimensions for a map-like object
-export function getExportRootAndSize(map: ExportMapLike) {
+export function getExportRootAndSize(
+  map: ExportMapLike,
+  exportRootSelector = '.map-container, .forecast-map-container',
+) {
   const mapContainer = getExportContainer(map);
   if (!mapContainer) {
     throw new Error('Map container not available for export.');
   }
 
-  const exportRoot = (mapContainer.closest('.map-container, .forecast-map-container') as HTMLElement | null) || mapContainer;
+  const exportRoot = (mapContainer.closest(exportRootSelector) as HTMLElement | null) || mapContainer;
   // OpenLayers renders into this viewport, while the export root also contains
   // map controls and status overlays. Capture using the viewport dimensions so
   // html2canvas does not extend the JPEG into unused wrapper space below the map.
@@ -574,11 +588,18 @@ export function maybeShowTileTimeoutWarning(exportRoot: HTMLElement, imgResult?:
 // Options for the export clone callback. Grouped so callers pass one object.
 export interface CloneCallbackOptions extends OverlayOptions {
   includeLegendAndStatus?: boolean;
+  legendSelector?: string;
+  hiddenSelectors?: string[];
 }
 
 // Helper: build the clone callback to hide controls and add overlays (reduces branching in main function)
 export function buildCloneCallback(options: CloneCallbackOptions = {}) {
-  const { includeLegendAndStatus = false, ...overlayOptions } = options;
+  const {
+    includeLegendAndStatus = false,
+    legendSelector = '.map-legend',
+    hiddenSelectors = [],
+    ...overlayOptions
+  } = options;
   return function (clonedRoot: HTMLElement) {
     // The workspace can keep the live map mounted but hidden while Review is open.
     // Export captures the map subtree alone, so make that cloned subtree visible.
@@ -589,10 +610,11 @@ export function buildCloneCallback(options: CloneCallbackOptions = {}) {
       // Hide original overlays; recreated below with export-safe styles.
       '.gfc-status-overlay',
       '.unofficial-badge',
+      ...hiddenSelectors,
     ]);
 
     if (!includeLegendAndStatus) {
-      hideElementsInClone(clonedRoot, ['.map-legend']);
+      hideElementsInClone(clonedRoot, [legendSelector]);
     }
 
     addOverlays(clonedRoot, {

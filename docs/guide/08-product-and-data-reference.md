@@ -8,6 +8,7 @@ A decision-maker's cheat sheet: what exists, who gets it, where data goes, and w
 |------|------|----------------|
 | Home | `/` | No |
 | Forecast | `/forecast` (+ workspaces) | No |
+| Winter workspace | `/forecast/winter` (behind `winterWorkspace`; local and beta) | No |
 | Discussion | Severe: `/forecast/severe?surface=discussion` (`/discussion` redirects here). Custom, where enabled: `/forecast/custom?surface=discussion`. Mesoscale, where enabled: select the Discussion tab in `/forecast/mesoscale`. | No |
 | Monitor | `/monitor` | No |
 | Verification | `/verification` | No |
@@ -31,6 +32,7 @@ flowchart LR
 |------------|:-:|:-:|:-:|
 | Draw/edit forecasts, Days 1-8, undo/redo | Yes | Yes | Yes |
 | Local save/load, exports (JSON, PNG, ZIP, KMZ) | Yes | Yes | Yes |
+| Winter workspace (where `winterWorkspace` is on; JSON and map image with category legend) | Yes | Yes | Yes |
 | Discussion editor | Yes | Yes | Yes |
 | Monitor, Verification | Yes | Yes | Yes |
 | One-off custom layers (in the file) | Yes | Yes | Yes |
