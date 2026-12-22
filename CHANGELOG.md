@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Day-switch outlook reset:** Switching to a forecast day that does not support the currently selected outlook type now selects an allowed type with its default probability and clears any carried-over significant flag, so the next drawn polygon is saved.
 - **Stale verification grades:** Changing the forecast day, report date, or use-today setting while a grade is still loading now discards that run, so its late results and progress no longer replace the user's current selection.
 - **DAT survey requests:** A discarded grade run no longer cancels the NOAA DAT survey request started by a newer grade run.
 - **Forecast Grade map on phones:** The Forecast Grade map now has a visible height at phone and narrow widths, so the basemap and overlays render after a forecast package loads.
