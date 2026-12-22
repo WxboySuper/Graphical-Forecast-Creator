@@ -120,7 +120,13 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     state.isSaved = false;
   },
 
-  addFeature: (state: ForecastState, action: PayloadAction<{ feature: Feature; day?: DayType }>) => {
+  addFeature: (state: ForecastState, action: PayloadAction<{
+    feature: Feature;
+    day?: DayType;
+    // Significance captured when the polygon was drawn. A trim can finish after
+    // the drawing state changed, so this wins over the current drawing state.
+    isSignificant?: boolean;
+  }>) => {
     const feature = action.payload.feature;
     const outlookType = deps.computeOutlookType(feature, state);
     const dayData = state.forecastCycle.days[action.payload.day ?? state.forecastCycle.currentDay];
@@ -140,7 +146,12 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     const existingFeatures = outlookMap.get(probability) || [];
     outlookMap.set(probability, [
       ...existingFeatures,
-      deps.buildFeatureWithProps(feature, outlookType, probability, state.drawingState.isSignificant),
+      deps.buildFeatureWithProps(
+        feature,
+        outlookType,
+        probability,
+        action.payload.isSignificant ?? state.drawingState.isSignificant,
+      ),
     ]);
     deps.invalidateCompletionAcknowledgement(state);
     state.isSaved = false;
