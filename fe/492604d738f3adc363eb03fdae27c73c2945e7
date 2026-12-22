@@ -1,0 +1,90 @@
+cloudflare/production-api-parity.test.mjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-129
+e2e/winter-bottom-toasts.spec.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-67
+CHANGELOG.md
+  s_a8df8914a2d6f8::t_5cce0653c2a520 15,25-27
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_a8df8914a2d6f8::t_5cce0653c2a520 21,202
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_c095f93d6d3423 467
+  s_a8df8914a2d6f8::t_5cce0653c2a520 39,50,468-560
+desktop/src/main.cjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 6,16,38,91,93-98,132-149
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_a8df8914a2d6f8::t_5cce0653c2a520 5,7,99-103,128,136,155
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-78
+src/components/Winter/core/winterToastText.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-8
+src/components/Winter/core/useWinterMapExport.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 8,14,34-86,102
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_a8df8914a2d6f8::t_5cce0653c2a520 36,133,225
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_a8df8914a2d6f8::t_5cce0653c2a520 123-149
+src/components/Winter/core/useWinterMapExport.test.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-120
+docs/architecture/winter-state-contract.md
+  s_a8df8914a2d6f8::t_5cce0653c2a520 13-15
+desktop/pnpm-workspace.yaml
+  s_a8df8914a2d6f8::t_5cce0653c2a520 8-15
+src/components/Winter/core/winterCategoryRange.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-13
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-80
+.github/workflows/release-stable.yml
+  s_a8df8914a2d6f8::t_5cce0653c2a520 28-35,47,49-62
+docs/agents/release-ops.md
+  s_a8df8914a2d6f8::t_5cce0653c2a520 69,97-98,115-120
+src/components/Winter/core/winterVertexHandles.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-6
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_a8df8914a2d6f8::t_5cce0653c2a520 16,435
+src/components/Winter/core/useWinterCloud.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 33,93
+scripts/resolve-production-auth-backend.mjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-58
+scripts/resolve-production-auth-backend.test.mjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-110
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 18,70,154
+src/components/Winter/core/winterToastText.test.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-16
+src/components/DrawingTools/useExportMap.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 28-29,38,41-42,45-47,49,58-74,131,160,167
+src/components/Winter/core/useWinterForecast.test.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 911-969
+desktop/test/window-state.test.cjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-78
+desktop/README.md
+  s_a8df8914a2d6f8::t_5cce0653c2a520 10
+desktop/src/window-state.cjs
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-68
+src/components/Winter/core/useWinterForecast.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 53,337-339
+src/components/Winter/core/winterHistoryShortcuts.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-47
+src/utils/winterValidation.test.ts
+  s_a8df8914a2d6f8::t_5cce0653c2a520 1-9
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_5cce0653c2a520 52,57
+desktop/pnpm-lock.yaml
+  s_a8df8914a2d6f8::t_8b71bd1f6e46cd 7-12,74-75,685-687,925-927,1122,1138,1273,1278-1279,1538,1859,1861,1896,2098
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe492604d738f3adc363eb03fdae27c73c2945e7",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
