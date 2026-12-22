@@ -908,4 +908,26 @@ describe('useWinterForecast', () => {
     expect(reloaded.result.current.doc.areas.filter((area) => area.layerId === 'l2').map((area) => area.id)).toEqual(savedAreaIds);
     expect(selectWinterAreas(reloaded.store.getState()).some((area) => area.layerId === 'l2')).toBe(true);
   });
+
+  it('keeps drawing undo history when the other layout mounts the same forecast', () => {
+    const store = createTestStore();
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(TestProvider, { store }, children);
+    const sidebar = renderHook(() => useWinterForecast(null, true), { wrapper });
+    act(() => {
+      sidebar.result.current.replaceDoc(createExampleDoc());
+    });
+    act(() => {
+      sidebar.result.current.commitAreas((areas) => [...areas, area('p-layout')]);
+    });
+    expect(sidebar.result.current.canUndo).toBe(true);
+    sidebar.unmount();
+
+    const bottom = renderHook(() => useWinterForecast(null, true), { wrapper });
+    expect(bottom.result.current.doc.areas.some((item) => item.id === 'p-layout')).toBe(true);
+    expect(bottom.result.current.canUndo).toBe(true);
+    act(() => {
+      bottom.result.current.undo();
+    });
+    expect(bottom.result.current.doc.areas.some((item) => item.id === 'p-layout')).toBe(false);
+  });
 });
