@@ -64,6 +64,15 @@ const stageOpenCopy = () => {
 describe('useWinterCloud after the workspace remounts', () => {
   const notify = jest.fn();
   const replaceStoredForecast = jest.fn();
+  const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
+
+  /** Mounts the Winter cloud hook against one shared store, the way a layout switch does. */
+  const mountWinterCloud = (store: ReturnType<typeof buildStore>) =>
+    renderHook(() => useWinterCloud(hookArgs), { wrapper: wrapperFor(store) });
+
+  /** Runs the editor's Save now action on one mounted hook. */
+  const saveNow = (mounted: ReturnType<typeof mountWinterCloud>) =>
+    act(async () => { await mounted.result.current.saveToCloud(); });
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -82,77 +91,52 @@ describe('useWinterCloud after the workspace remounts', () => {
   it('updates the open cloud copy on save after a layout switch remounts the workspace', async () => {
     const store = buildStore();
     stageOpenCopy();
-    const wrapper = wrapperFor(store);
-    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
 
-    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    const before = mountWinterCloud(store);
     expect(replaceStoredForecast).toHaveBeenCalledTimes(1);
     before.unmount();
 
-    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await after.result.current.saveToCloud(); });
+    const after = mountWinterCloud(store);
+    await saveNow(after);
 
     expect(saveCloudCycle).toHaveBeenCalledWith(expect.objectContaining({ existingId: OPEN_COPY_ID }));
   });
 
   it('updates a copy saved from the editor after a layout switch, instead of filing another', async () => {
     const store = buildStore();
-    const wrapper = wrapperFor(store);
-    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
 
-    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await before.result.current.saveToCloud(); });
+    const before = mountWinterCloud(store);
+    await saveNow(before);
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
     before.unmount();
 
-    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await after.result.current.saveToCloud(); });
+    const after = mountWinterCloud(store);
+    await saveNow(after);
 
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: OPEN_COPY_ID }));
-  });
-
-  it('files a new copy after the forecast is replaced and the open copy is forgotten', async () => {
-    const store = buildStore();
-    const wrapper = wrapperFor(store);
-    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
-    stageOpenCopy();
-
-    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    act(() => before.result.current.forgetCloudCopy());
-    before.unmount();
-
-    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await after.result.current.saveToCloud(); });
-
-    expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
   });
 
   it('files a new copy when the recorded copy was deleted since it was opened', async () => {
     const store = buildStore();
     stageOpenCopy();
-    const wrapper = wrapperFor(store);
-    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
-    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    before.unmount();
+    mountWinterCloud(store).unmount();
     jest.mocked(subscribeToCloudCycles).mockImplementation(({ onUpdate }) => {
       onUpdate([]);
       return () => undefined;
     });
 
-    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await after.result.current.saveToCloud(); });
+    const after = mountWinterCloud(store);
+    await saveNow(after);
 
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
   });
 
   it('keeps the copy id when a save started before a layout switch finishes after it', async () => {
     const store = buildStore();
-    const wrapper = wrapperFor(store);
-    const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
     let finishSave: (value: CloudOperationResult<string>) => void = () => undefined;
     jest.mocked(saveCloudCycle).mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
 
-    const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
+    const before = mountWinterCloud(store);
     let inFlight: Promise<void> = Promise.resolve();
     act(() => { inFlight = before.result.current.saveToCloud(); });
     await waitFor(() => expect(saveCloudCycle).toHaveBeenCalledTimes(1));
@@ -163,17 +147,30 @@ describe('useWinterCloud after the workspace remounts', () => {
     });
 
     jest.mocked(saveCloudCycle).mockResolvedValue({ success: true, data: OPEN_COPY_ID });
-    const after = renderHook(() => useWinterCloud(hookArgs), { wrapper });
-    await act(async () => { await after.result.current.saveToCloud(); });
+    const after = mountWinterCloud(store);
+    await saveNow(after);
 
     expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: OPEN_COPY_ID }));
   });
 
+  it('files a new copy after the forecast is replaced and the open copy is forgotten', async () => {
+    const store = buildStore();
+    stageOpenCopy();
+
+    const before = mountWinterCloud(store);
+    act(() => before.result.current.forgetCloudCopy());
+    before.unmount();
+
+    const after = mountWinterCloud(store);
+    await saveNow(after);
+
+    expect(saveCloudCycle).toHaveBeenLastCalledWith(expect.objectContaining({ existingId: undefined }));
+  });
+
   it('files a new copy only when no cloud copy was opened', async () => {
     const store = buildStore();
-    const { result } = renderHook(() => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }), { wrapper: wrapperFor(store) });
 
-    await act(async () => { await result.current.saveToCloud(); });
+    await saveNow(mountWinterCloud(store));
 
     expect(saveCloudCycle).toHaveBeenCalledWith(expect.objectContaining({ existingId: undefined }));
   });
