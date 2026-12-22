@@ -18,7 +18,11 @@ const CloudSourcePicker: React.FC<{ onLoad: (id: string, label: string) => void 
     return <p className="text-sm text-slate-500">Loading cloud packages…</p>;
   }
   if (cycles.length === 0) {
-    return <p className="text-sm text-slate-500">No cloud packages saved yet.</p>;
+    return (
+      <p className="text-sm text-slate-500">
+        {allCycles.length === 0 ? 'No cloud packages saved yet.' : 'No Severe or Custom cloud packages saved yet.'}
+      </p>
+    );
   }
   return (
     <label className="block text-sm">
