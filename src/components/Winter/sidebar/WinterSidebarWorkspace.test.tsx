@@ -36,7 +36,7 @@ jest.mock('../core/WinterMap', () => ({
     const React = require('react') as typeof import('react');
     const onMapReady = props.onMapReady;
     React.useEffect(() => {
-      onMapReady?.({});
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) });
     }, [onMapReady]);
     return (
       <div data-testid="winter-map-stub">
@@ -47,7 +47,7 @@ jest.mock('../core/WinterMap', () => ({
           Stub draw area
         </button>
         <button type="button" onClick={() => props.onSelectArea(props.doc.areas[0]?.id ?? null)}>Stub select first area</button>
-        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) })}>Ready map</button>
       </div>
     );
   },
@@ -463,5 +463,99 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.change(screen.getByLabelText('Amount units'), { target: { value: 'centimeters' } });
     expect(screen.queryByRole('form', { name: 'Edit category' })).not.toBeInTheDocument();
     expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+  });
+
+  describe('probability category ranges', () => {
+    const addProbabilityCategory = (label: string, min: string, max: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Snow ≥ 6 in/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+      const form = screen.getByRole('form', { name: 'Add category' });
+      fireEvent.change(within(form).getByLabelText('Label'), { target: { value: label } });
+      fireEvent.change(within(form).getByLabelText(/Min/), { target: { value: min } });
+      fireEvent.change(within(form).getByLabelText(/Max/), { target: { value: max } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Add category' }));
+    };
+
+    it('blocks a probability bound outside 0-100 with a message', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Overflow', '150', '-20');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.getByRole('form', { name: 'Add category' })).toBeInTheDocument();
+      expect(screen.queryByText('Overflow')).not.toBeInTheDocument();
+    });
+
+    it('blocks a minimum above the maximum with a message', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Inverted', '80', '20');
+      expect(screen.getByRole('alert')).toHaveTextContent('Min cannot be above Max');
+      expect(screen.queryByText('Inverted')).not.toBeInTheDocument();
+    });
+
+    it('blocks a minimum below 0 while the maximum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('LowMin', '-5', '50');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('LowMin')).not.toBeInTheDocument();
+    });
+
+    it('blocks a maximum above 100 while the minimum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('HighMax', '10', '120');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('HighMax')).not.toBeInTheDocument();
+    });
+
+    it('blocks an inverted categorical range while editing and keeps the form open', () => {
+      renderWorkspace();
+      loadSample();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+      const editForm = screen.getByRole('form', { name: 'Edit category' });
+      fireEvent.change(within(editForm).getByLabelText(/Min/), { target: { value: '20' } });
+      fireEvent.change(within(editForm).getByLabelText(/Max/), { target: { value: '10' } });
+      fireEvent.click(within(editForm).getByRole('button', { name: 'Save changes' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Min cannot be above Max');
+      expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+      expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    });
+
+    it('still saves a valid probability range', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Likely', '20', '80');
+      expect(screen.getAllByText('Likely').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('shortens a long window name in the success toast without changing the window', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    const longName = `Snow band ${'x'.repeat(190)}`;
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: longName } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Created window'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(80);
+    expect(toast).toContain('…');
+  });
+
+  it('shortens a long category label in the add success toast', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    const addForm = screen.getByRole('form', { name: 'Add category' });
+    const longLabel = `Heavy ${'x'.repeat(190)}`;
+    fireEvent.change(within(addForm).getByLabelText('Label'), { target: { value: longLabel } });
+    fireEvent.change(within(addForm).getByLabelText(/Min/), { target: { value: '0' } });
+    fireEvent.change(within(addForm).getByLabelText(/Max/), { target: { value: '0.2' } });
+    fireEvent.click(within(addForm).getByRole('button', { name: 'Add category' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Added category'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(90);
+    expect(toast).toContain('…');
   });
 });

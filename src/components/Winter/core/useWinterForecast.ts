@@ -50,6 +50,7 @@ import {
   type WinterEditorFields,
 } from './winterReduxModel';
 import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
+import { useWinterHistoryShortcuts } from './winterHistoryShortcuts';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 import type { WinterForecast } from '../../../types/winter';
 
@@ -333,6 +334,9 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
   }, [canRedo, dispatch]);
+
+  // Ctrl/Cmd+Z and Ctrl+Y (or Ctrl/Cmd+Shift+Z) drive the same history as the toolbar, but never inside text entry.
+  useWinterHistoryShortcuts(enabled, undo, redo);
 
   // skipcq: JS-D1001
   const setTool = useCallback((nextTool: WinterTool) => setToolState(nextTool), []);
