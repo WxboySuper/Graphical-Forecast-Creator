@@ -36,7 +36,7 @@ jest.mock('../core/WinterMap', () => ({
     const React = require('react') as typeof import('react');
     const onMapReady = props.onMapReady;
     React.useEffect(() => {
-      onMapReady?.({});
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [] }) });
     }, [onMapReady]);
     return (
       <div data-testid="winter-map-stub">
@@ -47,7 +47,7 @@ jest.mock('../core/WinterMap', () => ({
           Stub draw area
         </button>
         <button type="button" onClick={() => props.onSelectArea(props.doc.areas[0]?.id ?? null)}>Stub select first area</button>
-        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [] }) })}>Ready map</button>
       </div>
     );
   },

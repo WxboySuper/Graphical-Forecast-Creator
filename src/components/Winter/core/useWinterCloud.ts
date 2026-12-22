@@ -30,6 +30,7 @@ import {
 } from '../../../utils/cloudSessionStorage';
 import { deserializeWinterWorkspace, serializeWinterWorkspace } from '../../../utils/forecastWorkspacePersistenceAdapter';
 import type { WinterCloudState, WinterNotify } from './winterTypes';
+import { toastName } from './winterToastText';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -89,7 +90,7 @@ const openStagedWinterCopy = (
     replaceStoredForecast(copy.forecast);
     markAsCurrent(copy.id, copy.label);
     trackEvent('winter_cloud_opened');
-    notify(`Opened "${copy.label}" from the cloud`, 'success');
+    notify(`Opened "${toastName(copy.label)}" from the cloud`, 'success');
   } catch {
     notify('Could not open that cloud copy. Your save is still stored.', 'error');
   }

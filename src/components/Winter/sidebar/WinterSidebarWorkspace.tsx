@@ -33,6 +33,7 @@ import {
   newId,
   sanitizeWinterDoc,
 } from '../core/winterModel';
+import { toastName } from '../core/winterToastText';
 import type {
   WinterArea,
   WinterNotify,
@@ -221,7 +222,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     selectArea(null);
     setTool('select');
     trackEvent('winter_window_created', window.type);
-    notify(`Created window "${window.name}"`, 'success');
+    notify(`Created window "${toastName(window.name)}"`, 'success');
   }, [notify, selectArea, setTool, updateDoc]);
 
   const handleAddTimelineEntry = useCallback((input: NewTimelineInput) => {

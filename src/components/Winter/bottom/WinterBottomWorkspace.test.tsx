@@ -49,12 +49,12 @@ jest.mock('../core/WinterMap', () => ({
   WinterMap: ({ onAreaDrawn, onMapReady }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void; onMapReady?: (map: unknown) => void }) => {
     const React = require('react') as typeof import('react');
     React.useEffect(() => {
-      onMapReady?.({});
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [] }) });
     }, [onMapReady]);
     return (
       <>
         <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
-        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [] }) })}>Ready map</button>
       </>
     );
   },

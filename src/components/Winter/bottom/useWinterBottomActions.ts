@@ -15,6 +15,7 @@ import type {
 } from '../core/winterTypes';
 import type { NewWindowInput } from '../sidebar/panels/WindowsPanel';
 import type { NewTimelineInput } from '../sidebar/panels/TimelinePanel';
+import { toastName } from '../core/winterToastText';
 
 export type Surface = 'map' | 'discussion' | 'timeline';
 export type BottomTab = 'draw' | 'windows' | 'layers' | 'categories' | 'areas';
@@ -150,7 +151,7 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<Args, 'c
     selectArea(null);
     setTool('select');
     trackEvent('winter_window_created', nextWindow.type);
-    notify(`Created window "${nextWindow.name}"`, 'success');
+    notify(`Created window "${toastName(nextWindow.name)}"`, 'success');
   }, [notify, selectArea, setCompareOpen, setTool, updateDoc]);
 
   const handleAddTimelineEntry = useCallback((input: NewTimelineInput) => {
