@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_cbdca71c56ba7e::t_3794af4b59a9e7 19
+src/monitor/components/monitorMapFeatureSync.test.ts
+  s_cbdca71c56ba7e::t_349371d7485458 54-67
+src/monitor/components/monitorMapFeatureSync.ts
+  s_cbdca71c56ba7e::t_f9f0280c0251e4 101-110
+src/monitor/nwsAlerts.test.ts
+  s_cbdca71c56ba7e::t_cad065114c2c91 153-216
+src/monitor/nwsAlerts.ts
+  s_cbdca71c56ba7e::t_37d6c83e1ba904 7,49,114-116
+src/monitor/nwsAlertFeatureGuard.ts
+  s_cbdca71c56ba7e::t_12b2fe4e3637b4 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5b1d699c8a96b2d8b070d3b6d822806a4eda5c7",
+  "prompts": {},
+  "sessions": {
+    "s_cbdca71c56ba7e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "68afae9c-4f5a-4aa9-8259-7f67159a9a38",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
