@@ -458,6 +458,35 @@ describe('WinterSidebarWorkspace', () => {
       expect(screen.queryByText('Inverted')).not.toBeInTheDocument();
     });
 
+    it('blocks a minimum below 0 while the maximum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('LowMin', '-5', '50');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('LowMin')).not.toBeInTheDocument();
+    });
+
+    it('blocks a maximum above 100 while the minimum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('HighMax', '10', '120');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('HighMax')).not.toBeInTheDocument();
+    });
+
+    it('blocks an inverted categorical range while editing and keeps the form open', () => {
+      renderWorkspace();
+      loadSample();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+      const editForm = screen.getByRole('form', { name: 'Edit category' });
+      fireEvent.change(within(editForm).getByLabelText(/Min/), { target: { value: '20' } });
+      fireEvent.change(within(editForm).getByLabelText(/Max/), { target: { value: '10' } });
+      fireEvent.click(within(editForm).getByRole('button', { name: 'Save changes' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Min cannot be above Max');
+      expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+      expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    });
+
     it('still saves a valid probability range', () => {
       renderWorkspace();
       loadSample();
