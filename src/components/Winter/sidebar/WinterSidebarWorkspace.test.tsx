@@ -234,13 +234,14 @@ describe('WinterSidebarWorkspace', () => {
     const units = screen.getByLabelText('Amount units');
     fireEvent.change(units, { target: { value: 'centimeters' } });
     expect(units).toHaveValue('centimeters');
-    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
     expect(screen.queryByText('0-1 in')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
     expect(screen.getByText(/Ranges are in centimeters/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show legend' }));
-    expect(screen.getAllByText('0-1 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
     const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
@@ -428,5 +429,18 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
     expect(rail).not.toHaveAttribute('hidden');
+  });
+
+  it('keeps physical amounts when the unit is toggled repeatedly', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    for (let i = 0; i < 25; i += 1) {
+      fireEvent.change(units, { target: { value: 'centimeters' } });
+      fireEvent.change(units, { target: { value: 'inches' } });
+    }
+    expect(units).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
   });
 });
