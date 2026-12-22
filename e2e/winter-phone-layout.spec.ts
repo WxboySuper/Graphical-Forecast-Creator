@@ -69,3 +69,20 @@ test.describe('Winter phone layout', () => {
     expect(boxesOverlap(await requireBox(card), await requireBox(toolbar)), 'intro card is covered by the map toolbar').toBe(false);
   });
 });
+
+test.describe('Winter tablet layout', () => {
+  for (const width of [641, 800, 900]) {
+    test(`the intro card does not cover the map toolbar at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 600 });
+      await prepareAppState(page);
+      await page.goto(WINTER_SIDEBAR_URL);
+
+      await expect(page.getByRole('heading', { name: 'Forecast snow and ice your way' })).toBeVisible({ timeout: 15_000 });
+      const toolbar = page.locator('.winter-toolbar');
+      await expect(toolbar).toBeVisible();
+
+      const card = page.locator('.winter-empty-card');
+      expect(boxesOverlap(await requireBox(card), await requireBox(toolbar)), 'intro card is covered by the map toolbar').toBe(false);
+    });
+  }
+});
