@@ -100,6 +100,19 @@ describe('isReversedWinterRange', () => {
     expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Dec 17 7:00 AM' })).toBe(true);
   });
 
+  it('keeps dated ranges that run months forward, including past the half-year point', () => {
+    expect(isReversedWinterRange({ starts: 'Oct 15 7:00 AM', ends: 'Apr 20 7:00 AM' })).toBe(false);
+    expect(isReversedWinterRange({ starts: 'Jan 1 7:00 AM', ends: 'Nov 1 7:00 AM' })).toBe(false);
+  });
+
+  it('keeps a dated range that ends more than sixty days before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Jun 1 7:00 AM', ends: 'Mar 1 7:00 AM' })).toBe(false);
+  });
+
+  it('flags a dated end up to sixty days before its start', () => {
+    expect(isReversedWinterRange({ starts: 'Dec 22 7:00 AM', ends: 'Nov 22 7:00 AM' })).toBe(true);
+  });
+
   it('keeps a dated range longer than three days', () => {
     expect(isReversedWinterRange({ starts: 'Dec 17 7:00 AM', ends: 'Dec 22 7:00 AM' })).toBe(false);
   });
