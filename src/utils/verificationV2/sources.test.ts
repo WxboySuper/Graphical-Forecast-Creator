@@ -7,6 +7,7 @@ import {
   availablePackageSources,
   loadForecastFromCloud,
   loadForecastFromFile,
+  loadDatEvidenceForDate,
   loadReportsForDate,
   resolveAccountTier,
   SourceLoadError,
@@ -15,6 +16,7 @@ import {
   toArchiveDate,
 } from './sources';
 import { loadCloudCycle } from '../../lib/cloudCyclesService';
+import { queryDatEvidenceForDate } from '../dat';
 import { serializeForecast } from '../fileUtils';
 import type { CloudCycle, CloudOperationResult } from '../../types/cloudCycles';
 
@@ -22,7 +24,13 @@ jest.mock('../../lib/cloudCyclesService', () => ({
   loadCloudCycle: jest.fn(),
 }));
 
+jest.mock('../dat', () => ({
+  ...jest.requireActual('../dat'),
+  queryDatEvidenceForDate: jest.fn(),
+}));
+
 const mockedLoadCloudCycle = loadCloudCycle as jest.MockedFunction<typeof loadCloudCycle>;
+const mockedQueryDatEvidenceForDate = queryDatEvidenceForDate as jest.MockedFunction<typeof queryDatEvidenceForDate>;
 
 describe('account tiers and sources', () => {
   test('resolves tier from auth + entitlement', () => {
@@ -279,5 +287,39 @@ describe('source loaders', () => {
         loadForecastFromCloud({ userId: 'user-1', cycleId: 'missing' })
       ).rejects.toBeInstanceOf(SourceLoadError);
     });
+  });
+});
+
+describe('DAT evidence window', () => {
+  const emptyEvidence = { tracks: [], damagePoints: [], damagePolygons: [], loadedAt: '2026-12-23T03:00:00.000Z' };
+  const windowStart = Date.parse('2026-12-22T12:00:00.000Z');
+  const windowEnd = Date.parse('2026-12-23T12:00:00.000Z');
+
+  beforeEach(() => {
+    mockedQueryDatEvidenceForDate.mockReset();
+    mockedQueryDatEvidenceForDate.mockResolvedValue(emptyEvidence as never);
+    jest.useFakeTimers({ now: new Date('2026-12-23T03:00:00.000Z') });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('"use today" queries the SPC report day 12Z to 12Z, not the UTC calendar day', async () => {
+    await loadDatEvidenceForDate(null);
+
+    expect(mockedQueryDatEvidenceForDate).toHaveBeenCalledWith(
+      { start: windowStart, end: windowEnd },
+      undefined
+    );
+  });
+
+  test('an explicit report date queries the same 12Z-to-12Z window as SPC', async () => {
+    await loadDatEvidenceForDate('2026-12-22');
+
+    expect(mockedQueryDatEvidenceForDate).toHaveBeenCalledWith(
+      { start: windowStart, end: windowEnd },
+      undefined
+    );
   });
 });
