@@ -201,7 +201,7 @@ describe('WinterBottomWorkspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 
-    expect(screen.getByTestId('winter-map-export-root').closest('[hidden]')).toBeNull();
+    expect(screen.getByTestId('winter-map-export-root')).toBeVisible();
   });
 
   it('renders host header controls next to Save and Export', () => {
