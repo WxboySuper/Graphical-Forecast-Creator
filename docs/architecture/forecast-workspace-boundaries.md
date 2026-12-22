@@ -176,8 +176,8 @@ and lifecycle before its discussion UI is integrated:
   malformed entries. It does not compare windows with each other, category
   ranges with each other, or entry counts, and links between entries may be
   absent or unresolved. Local autosave and JSON transfer use Winter
-  ownership. Cloud storage follows the shared cloud-cycle contract in #1919
-  and is not wired in this step. It must not write into Severe outlook maps
+  ownership. Cloud save and open follow the shared cloud-cycle contract in #1919
+  and #1920; see the winter state contract for the cloud copy rules. It must not write into Severe outlook maps
   or Mesoscale areas.
 - Custom owns custom forecast layers, category/product editing, and its product
   metadata. Any later discussion feature must define a Custom-specific scope ID
