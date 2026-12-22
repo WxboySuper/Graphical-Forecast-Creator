@@ -2,7 +2,6 @@
  * Discussion editor tests. Both Winter layouts share this editor, so a change that the
  * envelope would reject must stop here, with the last saved text kept and a message shown.
  */
-import React from 'react';
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { DiscussionPanel } from './DiscussionPanel';
 import { MAX_WINTER_DISCUSSION_LENGTH } from '../../../../utils/winterValidation';

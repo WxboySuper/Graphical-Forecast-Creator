@@ -1,6 +1,7 @@
 /** Discussion rail tab: Winter's own inline rich-text editor, saved with the forecast. */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeDiscussionHtml, wordCount as countWords } from '../../core/winterModel';
+import { MAX_WINTER_DISCUSSION_LENGTH } from '../../../../utils/winterValidation';
 
 interface ToolbarAction {
   label: string;
@@ -15,13 +16,23 @@ export interface DiscussionPanelProps {
   onChange: (html: string) => void;
 }
 
-const syncEditor = (editor: HTMLDivElement, onChange: (html: string) => void): void => {
+/**
+ * Hands the editor's HTML to the parent unless it is longer than the saved-discussion limit.
+ * Over-limit HTML is rolled back to the last accepted text, so the editor never shows text that
+ * autosave would reject. Returns false when the change was refused.
+ */
+const syncEditor = (editor: HTMLDivElement, onChange: (html: string) => void, lastAccepted: string): boolean => {
   if ((editor.textContent ?? '').trim() === '' && editor.innerHTML !== '') {
     editor.innerHTML = '';
   }
   const sanitized = sanitizeDiscussionHtml(editor.innerHTML);
+  if (sanitized.length > MAX_WINTER_DISCUSSION_LENGTH) {
+    editor.innerHTML = lastAccepted;
+    return false;
+  }
   if (sanitized !== editor.innerHTML) editor.innerHTML = sanitized;
   onChange(sanitized);
+  return true;
 };
 
 const runEditorCommand = (editor: HTMLDivElement | null, command: string, value?: string): void => {
@@ -42,6 +53,9 @@ export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, re
   const editorRef = useRef<HTMLDivElement>(null);
   const latestOnChange = useRef(onChange);
   latestOnChange.current = onChange;
+  const acceptedHtml = useRef(discussion);
+  acceptedHtml.current = discussion;
+  const [limitRefused, setLimitRefused] = useState(false);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -54,7 +68,10 @@ export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, re
 
   const sync = (): void => {
     const editor = editorRef.current;
-    if (editor) syncEditor(editor, latestOnChange.current);
+    if (!editor) return;
+    const accepted = syncEditor(editor, latestOnChange.current, acceptedHtml.current);
+    if (accepted) acceptedHtml.current = editor.innerHTML;
+    setLimitRefused(!accepted);
   };
 
   const runCommand = (command: string, value?: string): void => {
@@ -111,6 +128,11 @@ export const DiscussionPanel: React.FC<DiscussionPanelProps> = ({ discussion, re
           onInput={sync}
           onBlur={sync}
         />
+        {limitRefused ? (
+          <p className="winter-form__error" role="alert">
+            The discussion can be at most {MAX_WINTER_DISCUSSION_LENGTH.toLocaleString('en-US')} characters, so that change was not applied. Your text before it is kept.
+          </p>
+        ) : null}
         <p className="winter-editor__foot">Winter&apos;s own editor. Bold, headings, lists, and quotes stay with the forecast.</p>
       </section>
     </div>
