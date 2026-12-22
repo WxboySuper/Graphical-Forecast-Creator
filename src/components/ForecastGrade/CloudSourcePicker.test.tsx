@@ -55,6 +55,14 @@ describe('CloudSourcePicker', () => {
     ]);
   });
 
+  test('says no Severe or Custom packages exist when only Winter copies are saved', () => {
+    mockUseCloudCycles.mockReturnValue({ cycles: [cycles[3]], loading: false, error: null });
+    render(<CloudSourcePicker onLoad={jest.fn()} />);
+
+    expect(screen.getByText('No Severe or Custom cloud packages saved yet.')).toBeTruthy();
+    expect(screen.queryByText('No cloud packages saved yet.')).toBeNull();
+  });
+
   test('a Winter copy never reaches onLoad', () => {
     const onLoad = jest.fn();
     render(<CloudSourcePicker onLoad={onLoad} />);
