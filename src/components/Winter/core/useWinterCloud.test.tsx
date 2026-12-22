@@ -80,7 +80,7 @@ describe('useWinterCloud', () => {
   });
 
   it('refuses a save without premium and sends no cloud request', async () => {
-    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'stripe' } as unknown as ReturnType<typeof useEntitlement>);
+    jest.mocked(useEntitlement).mockReturnValue({ premiumActive: false, effectiveSource: 'none', stripeCustomerId: 'cus_1' } as unknown as ReturnType<typeof useEntitlement>);
     const store = buildStore();
     const { result } = renderHook(
       () => useWinterCloud({ userId: USER_ID, enabled: true, replaceStoredForecast, notify }),

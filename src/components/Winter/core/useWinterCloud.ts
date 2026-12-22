@@ -74,6 +74,8 @@ const parseStagedWinterCopy = ({ payload, meta }: { payload: string; meta: strin
 export interface WinterCloud {
   cloudState: WinterCloudState;
   saveToCloud: () => Promise<void>;
+  /** Detaches the open cloud copy, so the next save files a new cycle. Call when the document is replaced. */
+  forgetCloudCopy: () => void;
 }
 
 /** Shared Winter cloud state: plan from entitlement, a premium-only save, and the Cloud Library open handoff. */
@@ -89,8 +91,8 @@ export const useWinterCloud = ({
   notify: WinterNotify;
 }): WinterCloud => {
   const forecast = useSelector(selectWinterForecast);
-  const { premiumActive, effectiveSource } = useEntitlement();
-  const { saveCycle, markAsCurrent } = useCloudCycles();
+  const { premiumActive, stripeCustomerId } = useEntitlement();
+  const { saveCycle, markAsCurrent, clearCurrent } = useCloudCycles();
   const [saving, setSaving] = useState(false);
   const [lastCloudSave, setLastCloudSave] = useState<string | null>(null);
 
@@ -140,6 +142,12 @@ export const useWinterCloud = ({
     }
   }, [forecast, notify, premiumActive, saveCycle]);
 
-  const plan: WinterCloudState['plan'] = premiumActive ? 'active' : effectiveSource === 'stripe' ? 'lapsed' : 'free';
-  return { cloudState: { plan, lastCloudSave, saving }, saveToCloud };
+  const forgetCloudCopy = useCallback(() => {
+    clearCurrent();
+    setLastCloudSave(null);
+  }, [clearCurrent]);
+
+  // A Stripe customer means this account has had Premium. The Clerk worker reports effectiveSource 'none' once it lapses.
+  const plan: WinterCloudState['plan'] = premiumActive ? 'active' : stripeCustomerId ? 'lapsed' : 'free';
+  return { cloudState: { plan, lastCloudSave, saving }, saveToCloud, forgetCloudCopy };
 };
