@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useEntitlement } from '../../../billing/EntitlementProvider';
 import { useCloudCycles } from '../../../hooks/useCloudCycles';
+import type { CloudCycleMetadata } from '../../../types/cloudCycles';
 import { trackEvent } from '../../../lib/telemetry';
 import type { SavedCycleStats } from '../../../store/forecastSlice';
 import { selectWinterForecast } from '../../../store/winterSlice';
@@ -77,6 +78,47 @@ const parseStagedWinterCopy = ({ payload, meta }: { payload: string; meta: strin
   return { forecast, id: parsedMeta.id, label: parsedMeta.label };
 };
 
+/** Opens a staged Cloud Library copy in the Winter editor and marks it as the open copy. */
+const openStagedWinterCopy = (
+  staged: { payload: string; meta: string | null },
+  { replaceStoredForecast, markAsCurrent, notify }: Pick<WinterCloudDeps, 'replaceStoredForecast' | 'notify'> & { markAsCurrent: (id: string, label: string) => void },
+): void => {
+  try {
+    const copy = parseStagedWinterCopy(staged);
+    replaceStoredForecast(copy.forecast);
+    markAsCurrent(copy.id, copy.label);
+    trackEvent('winter_cloud_opened');
+    notify(`Opened "${copy.label}" from the cloud`, 'success');
+  } catch {
+    notify('Could not open that cloud copy. Your save is still stored.', 'error');
+  }
+};
+
+/**
+ * Re-attaches the copy this account had open in this session, once the account's cloud list has loaded.
+ * A recorded copy missing from that list was deleted, so its record is dropped and the next save files a new copy.
+ */
+const reattachOpenWinterCopy = ({
+  userId,
+  cycles,
+  markAsCurrent,
+}: {
+  userId: string | null;
+  cycles: CloudCycleMetadata[];
+  markAsCurrent: (id: string, label: string) => void;
+}): void => {
+  const scope = { userId, workspaceId: 'winter' as const };
+  const open = readOpenCloudCopy(scope);
+  if (!open) return;
+  if (cycles.some((cycle) => cycle.id === open.id)) markAsCurrent(open.id, open.label);
+  else clearOpenCloudCopy(scope);
+};
+
+interface WinterCloudDeps {
+  replaceStoredForecast: (forecast: WinterForecast) => void;
+  notify: WinterNotify;
+}
+
 export interface WinterCloud {
   cloudState: WinterCloudState;
   saveToCloud: () => Promise<void>;
@@ -98,31 +140,22 @@ export const useWinterCloud = ({
 }): WinterCloud => {
   const forecast = useSelector(selectWinterForecast);
   const { premiumActive, stripeCustomerId } = useEntitlement();
-  const { saveCycle, markAsCurrent, clearCurrent, currentCloud } = useCloudCycles();
+  const { saveCycle, markAsCurrent, clearCurrent, currentCloud, cycles = [], loading, error } = useCloudCycles();
   const [saving, setSaving] = useState(false);
   const [lastCloudSave, setLastCloudSave] = useState<string | null>(null);
 
   // Open a cloud copy the Cloud Library staged for Winter. The handoff is consumed on the first run.
-  // Otherwise, after a remount, re-attach the copy this account had open in this session.
+  // Otherwise, after a remount, re-attach the copy this account had open, once the cloud list is known.
   useEffect(() => {
     if (!enabled) return;
     const staged = takeStagedWinterCopy(userId ?? null);
-    if (!staged) {
-      if (currentCloud) return;
-      const open = readOpenCloudCopy({ userId: userId ?? null, workspaceId: 'winter' });
-      if (open) markAsCurrent(open.id, open.label);
+    if (staged) {
+      openStagedWinterCopy(staged, { replaceStoredForecast, markAsCurrent, notify });
       return;
     }
-    try {
-      const copy = parseStagedWinterCopy(staged);
-      replaceStoredForecast(copy.forecast);
-      markAsCurrent(copy.id, copy.label);
-      trackEvent('winter_cloud_opened');
-      notify(`Opened "${copy.label}" from the cloud`, 'success');
-    } catch {
-      notify('Could not open that cloud copy. Your save is still stored.', 'error');
-    }
-  }, [currentCloud, enabled, markAsCurrent, notify, replaceStoredForecast, userId]);
+    if (currentCloud || loading || error) return;
+    reattachOpenWinterCopy({ userId: userId ?? null, cycles, markAsCurrent });
+  }, [currentCloud, cycles, enabled, error, loading, markAsCurrent, notify, replaceStoredForecast, userId]);
 
   // Record whichever copy is open (opened, or saved from the editor) so the next mount can re-attach it.
   useEffect(() => {

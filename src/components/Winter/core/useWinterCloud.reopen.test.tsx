@@ -10,6 +10,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useEntitlement } from '../../../billing/EntitlementProvider';
 import { saveCloudCycle, listCloudCycles, subscribeToCloudCycles } from '../../../lib/cloudCyclesService';
 import { readLocalTestAccount } from '../../../lib/localTestAccount';
+import type { CloudCycleMetadata, CloudOperationResult } from '../../../types/cloudCycles';
 import winterReducer from '../../../store/winterSlice';
 import { createInitialWinterForecast } from '../../../types/winter';
 import { CLOUD_CYCLE_META_KEY, CLOUD_CYCLE_PAYLOAD_KEY, getCloudSessionStorageKey } from '../../../utils/cloudSessionStorage';
@@ -32,7 +33,7 @@ jest.mock('../../../lib/telemetry', () => ({ trackEvent: jest.fn() }));
 
 const USER_ID = 'user-1';
 const OPEN_COPY_ID = 'cycle-open';
-const openCopyMetadata = {
+const openCopyMetadata: CloudCycleMetadata = {
   id: OPEN_COPY_ID,
   userId: USER_ID,
   workspaceId: 'winter',
@@ -148,7 +149,7 @@ describe('useWinterCloud after the workspace remounts', () => {
     const store = buildStore();
     const wrapper = wrapperFor(store);
     const hookArgs = { userId: USER_ID, enabled: true, replaceStoredForecast, notify };
-    let finishSave: (value: { success: true; data: string }) => void = () => undefined;
+    let finishSave: (value: CloudOperationResult<string>) => void = () => undefined;
     jest.mocked(saveCloudCycle).mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
 
     const before = renderHook(() => useWinterCloud(hookArgs), { wrapper });
