@@ -2026,7 +2026,8 @@ button.winter-timeline__link:hover {
    * tall, so it ends at 102px). The intro card starts at 116px to leave a 14px gap below it.
    * Keep this in step with the toolbar rule above.
    */
-  .winter-stage .winter-empty-overlay {
+  .winter-stage .winter-empty-overlay,
+  .winter-bottom__map .winter-empty-overlay {
     align-items: flex-start;
     padding-top: 116px;
   }
