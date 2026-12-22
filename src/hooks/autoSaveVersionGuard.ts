@@ -42,6 +42,15 @@ export const resetAutoSaveVersionGuard = (): void => {
 /** Returns whether autosave for this key is paused by a cross-tab conflict. */
 export const isAutoSaveConflicted = (key: string): boolean => conflictedKeys.has(key);
 
+/** Conflict state for a key: none, the other tab changed the saved forecast, or it cleared it. */
+export type AutoSaveConflictStatus = 'none' | 'changed' | 'cleared';
+
+/** Returns the conflict status; reads storage so a removal by the other tab is distinguishable. */
+export const getAutoSaveConflictStatus = (key: string): AutoSaveConflictStatus => {
+  if (!conflictedKeys.has(key)) return 'none';
+  return localStorage.getItem(key) === null ? 'cleared' : 'changed';
+};
+
 /** Pauses a key again after a keep-save failed, so the notice stays until the user retries. */
 export const reopenAutoSaveConflict = (key: string): void => {
   if (conflictedKeys.has(key)) return;
@@ -65,9 +74,11 @@ export const resolveAutoSaveConflict = (key: string): void => {
  * storage no longer holds the version this tab last saw.
  */
 export const observeAutoSaveStorage = (key: string): void => {
-  if (!seenValues.has(key) || conflictedKeys.has(key)) return;
-  if (seenValues.get(key) === localStorage.getItem(key)) return;
-  conflictedKeys.add(key);
+  if (!seenValues.has(key)) return;
+  if (!conflictedKeys.has(key) && seenValues.get(key) !== localStorage.getItem(key)) {
+    conflictedKeys.add(key);
+  }
+  // Notify on every event for a conflicted key too, so a change between two conflicts (changed to cleared) re-renders.
   notifyConflictListeners();
 };
 

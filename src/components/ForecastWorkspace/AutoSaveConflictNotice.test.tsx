@@ -137,6 +137,19 @@ describe('AutoSaveConflictNotice', () => {
     expect(trackEvent).not.toHaveBeenCalledWith('autosave_conflict_resolved', 'severe:load_other');
   });
 
+  test('offers no load choice when the other tab cleared the saved forecast', () => {
+    mountTab();
+    causeConflict();
+    act(() => {
+      localStorage.removeItem(KEY);
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: null }));
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Another tab cleared this forecast');
+    expect(screen.queryByRole('button', { name: "Load other tab's version" })).toBeNull();
+    expect(screen.getByRole('button', { name: "Keep this tab's version" })).toBeInTheDocument();
+  });
+
   test("Keep this tab's version saves this tab's state, hides the notice and records the choice", () => {
     mountTab();
     causeConflict();

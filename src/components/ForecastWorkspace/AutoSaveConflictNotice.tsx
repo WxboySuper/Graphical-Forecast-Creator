@@ -7,7 +7,7 @@ import React, { useEffect, useSyncExternalStore } from 'react';
 import { useDispatch } from 'react-redux';
 import type { ForecastWorkspaceId } from '../../config/forecastWorkspaces';
 import { getAutoSaveStorageKey, keepThisTabAutoSave } from '../../hooks/useAutoSave';
-import { isAutoSaveConflicted, subscribeAutoSaveConflicts } from '../../hooks/autoSaveVersionGuard';
+import { getAutoSaveConflictStatus, subscribeAutoSaveConflicts } from '../../hooks/autoSaveVersionGuard';
 import { trackEvent } from '../../lib/telemetry/events';
 import { reloadAutoSaveFromOtherTab, type ShortcutDispatch } from '../../pages/forecastPageController';
 import type { AddToastFn } from '../Layout';
@@ -22,10 +22,11 @@ export interface AutoSaveConflictNoticeProps {
 /** Renders the persistent cross-tab conflict notice for the mounted workspace. */
 export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ userId, workspaceId, addToast }) => {
   const storageKey = getAutoSaveStorageKey(userId, workspaceId);
-  const conflicted = useSyncExternalStore(
+  const status = useSyncExternalStore(
     subscribeAutoSaveConflicts,
-    () => isAutoSaveConflicted(storageKey),
+    () => getAutoSaveConflictStatus(storageKey),
   );
+  const conflicted = status !== 'none';
   const dispatch: ShortcutDispatch = useDispatch();
 
   useEffect(() => {
@@ -33,6 +34,9 @@ export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ 
   }, [conflicted, workspaceId]);
 
   if (!conflicted) return null;
+
+  // Another tab removed the saved forecast (for example by starting a fresh one), so there is no version to load.
+  const otherTabCleared = status === 'cleared';
 
   const handleLoadOther = () => {
     if (reloadAutoSaveFromOtherTab({ dispatch, addToast, userId, workspaceId })) {
@@ -56,17 +60,22 @@ export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ 
       className="flex flex-col gap-3 border-b border-amber-500/50 bg-amber-500/15 px-4 py-3 text-sm text-foreground sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="font-semibold">Another tab changed this forecast</p>
+        <p className="font-semibold">
+          {otherTabCleared ? 'Another tab cleared this forecast' : 'Another tab changed this forecast'}
+        </p>
         <p className="text-muted-foreground">
           Autosave is paused in this tab so neither version is overwritten without a choice.
-          Loading the other tab&apos;s version replaces this tab&apos;s unsaved edits. Keeping this tab&apos;s
-          version replaces the other tab&apos;s saved work.
+          {otherTabCleared
+            ? " Keeping this tab's version saves it again in place of the cleared forecast."
+            : " Loading the other tab's version replaces this tab's unsaved edits. Keeping this tab's version replaces the other tab's saved work."}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={handleLoadOther}>
-          Load other tab&apos;s version
-        </Button>
+        {otherTabCleared ? null : (
+          <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-9" onClick={handleLoadOther}>
+            Load other tab&apos;s version
+          </Button>
+        )}
         <Button type="button" size="sm" className="min-h-11 sm:min-h-9" onClick={handleKeepThis}>
           Keep this tab&apos;s version
         </Button>
