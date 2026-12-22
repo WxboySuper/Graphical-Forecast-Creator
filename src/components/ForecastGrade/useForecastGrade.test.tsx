@@ -673,6 +673,45 @@ describe('useForecastGrade', () => {
       expect(result.current.datEvidence).toEqual(restoredDat);
     });
 
+    test('changing the day while a restored snapshot loads drops its late DAT evidence', async () => {
+      mockResolveNativeFileContent.mockReturnValueOnce({
+        forecastCycle: sampleCycle,
+        workspaceId: 'severe',
+        mapView: undefined,
+        cycleMetadata: undefined,
+      } as never);
+      let resolveRestoreDat: ((value: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRestoreDat = resolve;
+          }) as never
+      );
+      const { result } = renderWithPackage();
+
+      act(() => {
+        result.current.applyGradeSnapshot({
+          card: { id: 'card-snap', sourceLabel: 'Cloud snapshot' },
+          package: samplePackage,
+          forecast: { kind: 'serialized-snap' },
+          reportDate: '2026-07-28',
+        } as never);
+      });
+      act(() => {
+        result.current.setSelectedDay(2);
+      });
+      await act(async () => {
+        resolveRestoreDat?.({
+          tracks: [],
+          damagePoints: [],
+          damagePolygons: [],
+          loadedAt: '2026-07-28T00:00:00.000Z',
+        });
+      });
+
+      expect(result.current.datEvidence).toBeNull();
+    });
+
     test('a discarded run cannot replace the progress of a newer run', async () => {
       let staleProgress: ((value: { fraction: number; label: string }) => void) | undefined;
       let resolveStaleGrade: ((value: unknown) => void) | undefined;
