@@ -51,6 +51,20 @@ describe('syncAlertFeatures', () => {
     expect(source.getFeatures()).toHaveLength(0);
   });
 
+  test('an unsupported geometry type is skipped without blanking the remaining alerts', () => {
+    const source = new VectorSource();
+    const collection = {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', id: 'circle', geometry: { type: 'Circle', coordinates: [0, 0] }, properties: { event: 'Tornado Warning' } },
+        { type: 'Feature', id: 'valid', geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }, properties: { event: 'Tornado Warning' } },
+      ],
+    } as unknown as NwsAlertFeatureCollection;
+
+    expect(() => syncAlertFeatures(source, collection)).not.toThrow();
+    expect(source.getFeatures()).toHaveLength(1);
+  });
+
   test('preserves a top-level string id into feature properties for identity', () => {
     const source = new VectorSource();
     const url = 'https://api.weather.gov/alerts/top-level';
