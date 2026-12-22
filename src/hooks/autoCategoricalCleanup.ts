@@ -23,8 +23,7 @@ export const hasProbabilisticSource = (outlooks: OutlookData, currentDay: number
 };
 
 /**
- * Removes only generated categorical features (derivedFrom 'auto-generated')
- * that were not copied from another day.
+ * Removes only generated categorical features (derivedFrom 'auto-generated').
  * Returns null when nothing generated is present, so callers can skip a no-op dispatch.
  */
 export const removeGeneratedCategorical = (
@@ -34,9 +33,7 @@ export const removeGeneratedCategorical = (
   const kept = new Map<string, GeoJSON.Feature[]>();
   categorical.forEach((features, probability) => {
     const manual = features.filter((feature) => {
-      // A copied area keeps derivedFrom 'auto-generated' but is not stale: its
-      // source day is elsewhere, so only the copy tag marks it as deliberate.
-      if (feature.properties?.derivedFrom === 'auto-generated' && feature.properties?.copiedFromDay === undefined) {
+      if (feature.properties?.derivedFrom === 'auto-generated') {
         removed = true;
         return false;
       }

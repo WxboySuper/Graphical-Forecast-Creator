@@ -50,23 +50,20 @@ const getDayBucket = (day: DayType): DayBucket => {
 };
 
 /**
- * Tags copied categorical features with the day they came from. Automatic
- * cleanup removes generated areas whose source is gone, but a copied area keeps
- * `derivedFrom: 'auto-generated'` while its source day is elsewhere, so the tag
- * is what tells a deliberate copy apart from stale output.
+ * Turns copied categorical features into ordinary content on a day in another
+ * compatibility group. The probabilistic source does not travel with them, so
+ * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
+ * would leave them read-only in the editor and skipped by land trimming.
  */
-const markCopiedCategorical = (
-  map: Map<string, GeoJSON.Feature[]>,
-  sourceDay: DayType,
-): Map<string, GeoJSON.Feature[]> => {
-  const tagged = new Map<string, GeoJSON.Feature[]>();
+const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string, GeoJSON.Feature[]> => {
+  const copied = new Map<string, GeoJSON.Feature[]>();
   map.forEach((features, probability) => {
-    tagged.set(probability, features.map((feature) => ({
+    copied.set(probability, features.map((feature) => ({
       ...feature,
-      properties: { ...feature.properties, copiedFromDay: sourceDay },
+      properties: { ...feature.properties, derivedFrom: 'copied' },
     })));
   });
-  return tagged;
+  return copied;
 };
 
 /** Copies outlook maps allowed by the source and target day compatibility rules. */
@@ -81,8 +78,9 @@ export const copyCompatibleOutlooks = (
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (!clonedMap) return;
-    targetData[targetType] = targetType === 'categorical'
-      ? markCopiedCategorical(clonedMap, sourceDay)
+    const crossesGroups = getDayBucket(sourceDay) !== getDayBucket(targetDay);
+    targetData[targetType] = targetType === 'categorical' && crossesGroups
+      ? markCopiedCategorical(clonedMap)
       : clonedMap;
   });
 };
