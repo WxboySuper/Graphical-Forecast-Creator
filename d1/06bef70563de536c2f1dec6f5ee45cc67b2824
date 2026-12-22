@@ -1,0 +1,23 @@
+server/cloud-cycle-quota.js
+  s_51bcd464ac8201::t_596509412cc24d 1-35
+server/cloud-cycles.test.js
+  s_51bcd464ac8201::t_3bcdb32b02c6af 13,18,25-26,29-31,34-47,59,67-76,127,139,159-204
+server/cloud-cycles.js
+  s_51bcd464ac8201::t_8e60d96b9e8cec 11,40-55,60,68-69,97-99,117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d106bef70563de536c2f1dec6f5ee45cc67b2824",
+  "prompts": {},
+  "sessions": {
+    "s_51bcd464ac8201": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3b8b35f2-5715-4ba2-9b40-e2d76031a65e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
