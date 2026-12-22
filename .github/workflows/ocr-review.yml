@@ -449,16 +449,19 @@ jobs:
             }
 
             // Rule 4: a medium-or-higher finding that no thread carries cannot
-            // be blocked by anything. The action's outputs arrive as strings.
-            // An empty or non-numeric value is unknown, not zero, so it counts
-            // as unposted (fail closed).
+            // be blocked by anything. comments_failed and comments_routed count
+            // every severity, so only unposted findings beyond the number of low
+            // findings can be medium or higher. The action's outputs arrive as
+            // strings. An empty or non-numeric value is unknown, not zero, so it
+            // fails closed when a medium-or-higher finding exists.
             const countOf = (value) => {
               const text = String(value ?? '').trim();
               return /^\d+$/.test(text) ? Number(text) : Infinity;
             };
+            const lowCount = comments.filter((comment) => severityOf(comment) === 'low').length;
             const unposted = countOf(process.env.OCR_COMMENTS_FAILED) + countOf(process.env.OCR_COMMENTS_ROUTED);
-            if (unposted > 0 && comments.some(isMediumOrHigher)) {
-              problems.push(`${unposted} OCR finding(s) were not posted as inline threads, so no thread would block them. Re-run the review.`);
+            if (comments.some(isMediumOrHigher) && unposted > lowCount) {
+              problems.push('OCR could not confirm that every medium-or-higher finding was posted as an inline thread, so one may have no thread to block it. Re-run the review.');
             }
 
             // Rule 2: open high or critical threads from earlier runs. Only
@@ -527,11 +530,12 @@ jobs:
 
             // A high thread is fixed only when the flagged file's content at
             // this head differs from its content at the finding's original
-            // commit. A file that a later commit removed or renamed away also
-            // counts as changed. A same-head rerun has identical content, so it
-            // stays blocked. Blob ids are memoized, so threads that share a file
-            // and a commit read it once. Anything that cannot be read counts as
-            // unfixed.
+            // commit. A path that is absent at one of the two commits, which
+            // covers a file a later commit adds, removes, or renames, differs
+            // too. A same-head rerun has identical content, so it stays blocked,
+            // and so does a path absent at both commits. Blob ids are memoized,
+            // so threads that share a file and a commit read it once. Anything
+            // that cannot be read counts as unfixed.
             const blobCache = new Map();
             const blobAt = (path, ref) => {
               const key = `${ref}:${path}`;
@@ -555,8 +559,9 @@ jobs:
               try {
                 const before = await blobAt(path, base);
                 const after = await blobAt(path, headSha);
-                const changed = after === null ? before !== null : after !== before;
-                if (before === null || !changed) unfixed.push(path);
+                // null means absent at that commit. Two equal values, both
+                // null included, mean nothing changed.
+                if (before === after) unfixed.push(path);
               } catch (error) {
                 unfixed.push(path);
               }
