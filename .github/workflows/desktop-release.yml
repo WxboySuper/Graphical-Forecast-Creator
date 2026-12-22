@@ -179,7 +179,14 @@ jobs:
           APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
           # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
           AUTH_HOSTS: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
         run: |
+          if [ -n "$CLERK_PUBLISHABLE_KEY" ]; then
+            # A Clerk publishable key is pk_<mode>_ plus the base64 of its frontend host and a trailing $.
+            CLERK_HOST=$(printf '%s' "${CLERK_PUBLISHABLE_KEY#pk_*_}" | base64 -d 2>/dev/null | tr -d '$\r\n')
+            printf '%s' "$CLERK_HOST" | grep -Eq '^[A-Za-z0-9.-]+$' || { echo "::error::Could not read the Clerk frontend host from the publishable key."; exit 1; }
+            AUTH_HOSTS="${AUTH_HOSTS},${CLERK_HOST}"
+          fi
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
           node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS"
 

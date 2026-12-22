@@ -8,10 +8,10 @@ const DEFAULT_CHANNEL = 'stable';
 const RELEASES_BASE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download';
 const DEFAULT_APP_ORIGIN = 'https://app.gfcweather.com';
 
-/** Sign-in hosts that are always allowed. Build info adds the Firebase auth domain. */
+/** Sign-in hosts that are always allowed. Build info adds the Firebase auth domain and the Clerk frontend host. */
 const POPUP_EXACT_HOSTS = Object.freeze(['accounts.google.com', 'appleid.apple.com']);
-/** Our own domains and Clerk's development accounts domain, including their subdomains. */
-const POPUP_HOST_SUFFIXES = Object.freeze(['gfcweather.com', 'clerk.accounts.dev']);
+/** Our own domains, including subdomains. */
+const POPUP_HOST_SUFFIXES = Object.freeze(['gfcweather.com']);
 
 /** Returns a known channel name, falling back to stable. */
 const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_CHANNEL);

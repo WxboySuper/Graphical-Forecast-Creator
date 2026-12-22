@@ -62,7 +62,10 @@ const serveLocalFile = async (url) => {
 const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
-  return net.fetch(request, { bypassCustomProtocolHandlers: true });
+  return net.fetch(request, { bypassCustomProtocolHandlers: true }).catch((error) => {
+    log(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`);
+    throw error;
+  });
 };
 
 const isAppUrl = (value) => {
