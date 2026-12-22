@@ -15,7 +15,7 @@ import {
 } from '../autoCategoricalProcessing';
 import { CategoricalDerivationError } from '../categoricalErrors';
 import type { DerivationController, DerivationResult } from '../categoricalWorker';
-import { OutlookData } from '../../types/outlooks';
+import { DayType, ForecastCycle, OutlookData } from '../../types/outlooks';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
 import { captureException } from '@sentry/react';
@@ -30,7 +30,6 @@ import forecastReducer, {
   undoLastEdit,
   updateFeature,
 } from '../../store/forecastSlice';
-import type { ForecastCycle } from '../../types/outlooks';
 
 const mockUuid = jest.fn(() => 'mock-uuid');
 
@@ -525,7 +524,7 @@ describe('processOutlooksToCategorical', () => {
       const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
       render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
     };
-    const mrglIds = (store: ReturnType<typeof createStore>, day: number) =>
+    const mrglIds = (store: ReturnType<typeof createStore>, day: DayType) =>
       store.getState().forecast.forecastCycle.days[day]?.data.categorical?.get('MRGL')?.map((feature) => feature.id);
     const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
 
@@ -560,6 +559,7 @@ describe('processOutlooksToCategorical', () => {
 
       const current = store.getState().forecast.forecastCycle;
       const day1 = current.days[1];
+      if (!day1) throw new Error('Day 1 is missing from the forecast cycle');
       const loaded: ForecastCycle = {
         ...current,
         days: {
