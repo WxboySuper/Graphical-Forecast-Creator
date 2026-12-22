@@ -2752,7 +2752,10 @@ test('cloud cycle writes accept a Winter envelope only when metadata names the s
   });
 });
 
-test('cloud cycle writes reject a Winter envelope that breaks the Winter schema', async () => {
+// Only reachable while winterWorkspace is on for beta: with the flag off the flag gate refuses first and the schema is never exercised.
+// The schema itself is covered with winterEnabled set in server/cloud-cycle-payload.test.js.
+const winterFlagOnForBeta = resolveFlag('winterWorkspace', 'beta') === true;
+test('cloud cycle writes reject a Winter envelope that breaks the Winter schema', { skip: winterFlagOnForBeta ? false : 'winterWorkspace is off for beta; schema covered in server/cloud-cycle-payload.test.js' }, async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const env = createEnv(db);
