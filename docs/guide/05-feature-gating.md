@@ -17,6 +17,8 @@ A flag has a value per target (`local`, `beta`, `staging`, `production`). Anythi
 
 That line reads: off by default, enabled for local and beta, and due for removal or promotion by the end of v2.
 
+`winterWorkspace` follows the same pattern for the Winter workspace: off by default, on for `local` and `beta`, and off (failing closed) on `staging` and `production`. While it is off, `/forecast/winter` is not registered, the Forecast menu shows Winter as coming soon without a link, the lazy Winter page code is never loaded, and the server rejects Winter cloud saves. Direct visits to `/forecast/winter` land on the unavailable-workspace page.
+
 ## The lifecycle commands
 
 | Command | What it does |

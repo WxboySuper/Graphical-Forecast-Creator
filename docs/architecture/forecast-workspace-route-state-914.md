@@ -10,7 +10,7 @@ This record pins down what #1456 actually built. The base doc describes the plan
 
 - `/forecast/severe` is the available editor. `/forecast` redirects there and keeps query parameters and hash.
 - `/forecast/custom` is registered only when `customWorkspace` is on, which today means local and beta. It reuses the shared ForecastPage editor and owns custom layer and product editing controls. Staging and production keep the workspace on the unavailable-workspace page.
-- `/forecast/mesoscale` renders its own page (`MesoscalePage`, not `ForecastPage`) and is registered only where `mesoscaleWorkspace` is on, which today means local builds. Mesoscale products have no cloud storage, so the workspace is excluded from cloud loads and from Cloud Library tabs. `/forecast/tropical` and `/forecast/winter` editors stay unregistered while their exposure keys are off. A direct visit to one of those known workspace IDs, or to `/forecast/custom` on a release target, renders the accessible unavailable-workspace page. Unknown `/forecast/*` IDs keep the normal unregistered-route handling.
+- `/forecast/mesoscale` renders its own page (`MesoscalePage`, not `ForecastPage`) and is registered only where `mesoscaleWorkspace` is on, which today means local builds. Mesoscale products have no cloud storage, so the workspace is excluded from cloud loads and from Cloud Library tabs. `/forecast/winter` renders `WinterPage` with its sidebar or bottom layout and is registered only where `winterWorkspace` is on (local and beta; off and fails closed on staging and production). The Winter route supports the `winterLayout` query parameter for layout selection or switching. `/forecast/tropical` stays unregistered while its exposure key is off. A direct visit to a known workspace ID that is unexposed for the target, or to `/forecast/custom` on a release target, renders the accessible unavailable-workspace page. Unknown `/forecast/*` IDs keep the normal unregistered-route handling.
 - `/custom-products` stays a separate library route gated by `customProducts`. It is not a legacy Forecast editor path.
 - Canonical matching tolerates trailing slashes. Non-forecast pages leave Redux workspace ownership alone instead of resetting it to Severe.
 
@@ -41,10 +41,17 @@ This record pins down what #1456 actually built. The base doc describes the plan
 - A legacy handoff only moves into a completely free slot. An already staged payload is newer and wins, so the legacy copy goes with it. A free payload slot whose metadata slot is occupied keeps the legacy pair for a later mount instead of writing a payload next to someone else's metadata, whether or not the legacy pair has metadata of its own. Migration never overwrites a staged value.
 - Clearing one workspace clears its workspace-scoped keys, and the unscoped legacy pair only when its payload classifies to that workspace. Clearing Severe therefore leaves a staged Custom handoff in place, and a meta entry with no payload or a payload that will not classify stays put because neither can be attributed to the workspace being cleared.
 
+## Winter export
+
+- Winter JSON export is Winter-owned: `buildJsonExport` in `src/components/Winter/core/winterExport.ts` writes the `gfc-winter-forecast` format, version 1, the forecast fields, and `unofficialNotice`, and downloads `winter-forecast.json`. The save dialog and footer actions record `winter_exported` with `json`.
+- Winter map-image export reuses the shared pipeline, `useWinterMapExport` → `useExportMap` → `exportMapAsImage`. It captures `.winter-map-export-root` (the OpenLayers map plus `.winter-legend__panel` and `.winter-unofficial`) with the expanded legend of user-defined categories, hides `.winter-legend__toggle` and map controls in the clone, uses the shared export modal for an optional title, downloads `winter-forecast-map-<timestamp>.jpg`, and preserves the unofficial badge overlay. Both layouts share this adapter.
+- A successful Winter map-image export records `winter_exported` with `jpeg`; the shared hook still records `forecast_exported` with `jpeg`. JSON export still records `winter_exported` with `json`. Neither export path adds validation limits on windows, categories, or thresholds.
+- Map-image export follows the shared `exportMap` switch through `useExportMap`; when export is disabled the hook shows its existing unavailable warning and does not capture.
+
 ## Exposure
 
 - `src/config/forecastWorkspaces.ts` owns the workspace list. `src/routing/forecastWorkspaceRoutes.ts` owns route resolution and the exposed-route list. App registers routes from that list.
-- Every non-Severe workspace owns its own exposure key. The Custom editor route reads `customWorkspace`, which is off on staging and production, so the library feature gate cannot open a production workspace route by accident.
+- Every non-Severe workspace owns its own exposure key. `winterWorkspace` is a dev flag with default false, on for local and beta only; turning it off unregisters `/forecast/winter`, the navbar link, lazy chunk, and server acceptance of Winter cloud saves. The Custom editor route reads `customWorkspace`, which is off on staging and production, so the library feature gate cannot open a production workspace route by accident.
 - Future workspace modules stay behind route loaders. The shell never imports them at module scope.
 
 ## Follow-ups, not in scope
