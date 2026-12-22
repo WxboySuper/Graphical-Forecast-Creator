@@ -16,6 +16,11 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Day-switch outlook reset:** Switching to a forecast day that does not support the currently selected outlook type now selects an allowed type with its default probability and clears any carried-over significant flag, so the next drawn polygon is saved.
+- **Stale verification grades:** Changing the forecast day, report date, or use-today setting while a grade is still loading now discards that run, so its late results and progress no longer replace the user's current selection.
+- **DAT survey requests:** A discarded grade run no longer cancels the NOAA DAT survey request started by a newer grade run.
+- **Forecast Grade map on phones:** The Forecast Grade map now has a visible height at phone and narrow widths, so the basemap and overlays render after a forecast package loads.
+- **Forecast Grade survey window:** NOAA DAT survey evidence for Forecast Grade now uses the SPC report day (12Z to 12Z the following day), and "Use today" resolves to the current SPC report day, matching the storm reports.
+- **Monitor NWS alert rendering:** Skip malformed or unsupported NWS alert geometries instead of crashing, so the remaining active alerts still display on the map.
 - **Error reports:** A file that fails to load because your connection dropped is no longer reported as an app error. Failures while GFC's server is reachable are still reported.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
 
