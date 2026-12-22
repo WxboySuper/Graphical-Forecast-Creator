@@ -1,0 +1,23 @@
+src/types/cloudCycles.ts
+  s_6000ec4732faac::t_46b90898f013bb 6,37-38
+src/utils/forecastWorkspaceEnvelope.ts
+  s_6000ec4732faac::t_6d348946e774bc 4,28-46,116,118-123,126
+src/utils/forecastWorkspacePersistence.ts
+  s_6000ec4732faac::t_3bf46cb671c5f6 5,9,13-17,27,32-39,121-127,171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37112af825e6620692fcdb1d14ee43021a3187b5",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
