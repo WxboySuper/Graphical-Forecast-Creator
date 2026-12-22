@@ -1,0 +1,22 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_6000ec4732faac::t_d840d14a09eae0 2729-2765
+  s_6000ec4732faac::t_da23b82a5a740a 2766
+cloudflare/beta-clerk-d1-worker.mjs
+  s_6000ec4732faac::t_bb1a8e5fa9f2c3 3-4,369-371,374-375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b04e70558e50f45207820bf2174cde6e1e2244fb",
+  "prompts": {},
+  "sessions": {
+    "s_6000ec4732faac": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bd35d8d0-5fe7-40b8-a4b7-e5f0620131de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
