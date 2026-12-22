@@ -8,6 +8,7 @@ const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 let log = () => {};
 let timer = null;
+let firstCheckTimer = null;
 let manualCheck = false;
 let currentChannel = 'stable';
 let getWindow = () => null;
@@ -34,12 +35,16 @@ const checkForUpdates = async ({ manual = false, allowDowngrade = false } = {}) 
     return;
   }
   manualCheck = manual;
-  autoUpdater.allowDowngrade = allowDowngrade;
+  // A beta install that chose stable keeps allowing the downgrade until it lands on a stable build.
+  const onBetaBuild = app.getVersion().includes('-');
+  autoUpdater.allowDowngrade = allowDowngrade || (currentChannel === 'stable' && onBetaBuild);
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {
     log(`update check failed: ${error && error.message}`);
-    if (manual) await showMessage({ type: 'error', message: 'Could not check for updates.', detail: String(error && error.message) });
+    // The updater also emits 'error' and clears manualCheck there, so this avoids a second dialog.
+    if (manualCheck) await showMessage({ type: 'error', message: 'Could not check for updates.', detail: String(error && error.message) });
+    manualCheck = false;
   }
 };
 
@@ -57,7 +62,11 @@ const initUpdater = ({ channel, logger, windowGetter }) => {
     log(`update available: ${info.version}`);
     if (manualCheck) void showMessage({ type: 'info', message: `Downloading version ${info.version}.`, detail: 'You will be asked to restart when it is ready.' });
   });
-  autoUpdater.on('error', (error) => log(`updater error: ${error && error.message}`));
+  autoUpdater.on('error', (error) => {
+    log(`updater error: ${error && error.message}`);
+    if (manualCheck) void showMessage({ type: 'error', message: 'Update failed.', detail: String(error && error.message) });
+    manualCheck = false;
+  });
   autoUpdater.on('update-downloaded', async (info) => {
     log(`update downloaded: ${info.version}`);
     const { response } = await showMessage({
@@ -72,7 +81,7 @@ const initUpdater = ({ channel, logger, windowGetter }) => {
   });
 
   if (!app.isPackaged) return;
-  setTimeout(() => void checkForUpdates(), 10_000);
+  firstCheckTimer = setTimeout(() => void checkForUpdates(), 10_000);
   timer = setInterval(() => void checkForUpdates(), CHECK_INTERVAL_MS);
 };
 
@@ -83,6 +92,7 @@ const switchChannel = (channel) => {
 };
 
 const stopUpdater = () => {
+  if (firstCheckTimer) clearTimeout(firstCheckTimer);
   if (timer) clearInterval(timer);
 };
 

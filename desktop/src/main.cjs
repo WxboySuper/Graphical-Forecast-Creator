@@ -18,6 +18,8 @@ protocol.registerSchemesAsPrivileged([
 const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
 const buildInfoFile = app.isPackaged ? path.join(process.resourcesPath, 'build-info.json') : path.join(__dirname, '..', 'build-info.json');
 
+const iconFile = app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(__dirname, '..', 'build', 'icon.png');
+
 const readBuildInfo = () => {
   try {
     return JSON.parse(fs.readFileSync(buildInfoFile, 'utf8'));
@@ -56,12 +58,17 @@ const proxyApi = (request, url) => {
   });
 };
 
-const handleAppRequest = (request) => {
-  const url = new URL(request.url);
-  if (url.pathname.startsWith('/api/')) return proxyApi(request, url);
-  const file = resolveAppFile(webRoot, url.pathname);
-  if (!file) return new Response('Not found', { status: 404 });
-  return net.fetch(pathToFileURL(file).toString());
+const handleAppRequest = async (request) => {
+  try {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return await proxyApi(request, url);
+    const file = resolveAppFile(webRoot, url.pathname);
+    if (!file) return new Response('Not found', { status: 404 });
+    return await net.fetch(pathToFileURL(file).toString());
+  } catch (error) {
+    log(`request failed ${request.url}: ${error && error.message}`);
+    return new Response('Desktop shell error', { status: 500 });
+  }
 };
 
 const isAppUrl = (value) => value.startsWith(`${APP_ORIGIN}/`) || value === APP_ORIGIN;
@@ -82,7 +89,7 @@ const createWindow = () => {
     minWidth: 960,
     minHeight: 600,
     title: 'Graphical Forecast Creator',
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: iconFile,
     backgroundColor: '#0b1220',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -107,7 +114,12 @@ const buildMenu = (channel) => {
     type: 'radio',
     checked: channel === id,
     click: () => {
-      writeChannel(settingsFile(), id);
+      try {
+        writeChannel(settingsFile(), id);
+      } catch (error) {
+        log(`saving channel failed: ${error && error.message}`);
+      }
+      buildMenu(id);
       void switchChannel(id);
     },
   });

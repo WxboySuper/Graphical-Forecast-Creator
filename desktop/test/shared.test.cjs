@@ -7,8 +7,12 @@ const path = require('node:path');
 const test = require('node:test');
 const { feedUrlForChannel, normalizeChannel, readChannel, resolveAppFile, writeChannel } = require('../src/shared.cjs');
 
+const tempDirs = [];
+test.after(() => tempDirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
+
 const makeRoot = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gfc-desktop-'));
+  tempDirs.push(root);
   fs.mkdirSync(path.join(root, 'assets'));
   fs.writeFileSync(path.join(root, 'index.html'), '<html></html>');
   fs.writeFileSync(path.join(root, 'assets', 'app.js'), '1');
@@ -40,7 +44,9 @@ test('rejects paths that leave the app folder', () => {
 });
 
 test('remembers the chosen channel and falls back to the build default', () => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gfc-settings-')), 'settings.json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gfc-settings-'));
+  tempDirs.push(dir);
+  const file = path.join(dir, 'settings.json');
   assert.equal(readChannel(file, 'beta'), 'beta');
   writeChannel(file, 'stable');
   assert.equal(readChannel(file, 'beta'), 'stable');

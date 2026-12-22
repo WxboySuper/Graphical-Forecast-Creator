@@ -21,7 +21,6 @@ export default [
       '**/playwright-report/**',
       '.worker-tools/**',
       'desktop/web/**',
-      'desktop/dist/**',
     ],
   },
   js.configs.recommended,
@@ -78,7 +77,7 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.cjs', '*.js', '*.cjs'],
+    files: ['server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.cjs', 'desktop/**/*.cjs', '*.js', '*.cjs'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },
@@ -130,13 +129,6 @@ export default [
       'jest/expect-expect': 'off',
       'testing-library/prefer-screen-queries': 'off',
       'testing-library/no-conditional-expect': 'off',
-    },
-  },
-  {
-    // The Electron shell is plain CommonJS so it needs no build step.
-    files: ['desktop/**/*.cjs'],
-    rules: {
-      '@typescript-eslint/no-require-imports': 'off',
     },
   },
 ];

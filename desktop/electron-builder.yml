@@ -12,6 +12,8 @@ extraResources:
     to: web
   - from: build-info.json
     to: build-info.json
+  - from: build/icon.png
+    to: icon.png
 publish:
   provider: generic
   url: https://github.com/WxboySuper/Graphical-Forecast-Creator/releases/download/desktop-channel-stable
