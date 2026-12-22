@@ -1,0 +1,42 @@
+desktop/pnpm-workspace.yaml
+  s_2af8aa71418ec8::t_713275b5951880 1-7
+desktop/src/shared.cjs
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-61
+desktop/scripts/prepare-web.mjs
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-22
+desktop/electron-builder.yml
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-35
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-157
+desktop/src/updater.cjs
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-89
+eslint.config.mjs
+  s_2af8aa71418ec8::t_59df76939bfea9 23-24,135-141
+desktop/package.json
+  s_2af8aa71418ec8::t_713275b5951880 1-24
+desktop/test/shared.test.cjs
+  s_2af8aa71418ec8::t_7bfe85ff283b9f 1-47
+desktop/README.md
+  s_2af8aa71418ec8::t_67f0affce9f4fb 1-28
+.gitignore
+  s_2af8aa71418ec8::t_ed49f4ea2bf909 97,99
+  s_2af8aa71418ec8::t_d06ea6c84737eb 98,100-102
+desktop/pnpm-lock.yaml
+  s_2af8aa71418ec8::t_ee807a22fcc2e7 1-2250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d243c15ee4f1e471706047fc9acf579d6307e429",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
