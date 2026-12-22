@@ -1,0 +1,22 @@
+src/components/DrawingTools/useExportMap.ts
+  s_a8df8914a2d6f8::t_5710f14d42338a 41-42,45-46,49,61-72,74
+  s_a8df8914a2d6f8::t_804d34e0042f6b 28-29,38,47,58-60,73,131,160,167
+src/components/Winter/core/useWinterMapExport.ts
+  s_a8df8914a2d6f8::t_804d34e0042f6b 8,33-43,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e145b624185ba4e0c2247e7359ff69ff0a431cc7",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
