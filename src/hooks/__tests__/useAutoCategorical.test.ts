@@ -440,6 +440,34 @@ describe('processOutlooksToCategorical', () => {
     });
   });
 
+  test('clears a derivation error from a first failed derivation once its polygons are deleted', async () => {
+    const store = createStore();
+    const controlled = createControlledController();
+    const ProviderComponent = Provider as unknown as React.ComponentType<{ store: ReturnType<typeof createStore>; children?: React.ReactNode }>;
+    render(React.createElement(
+      ProviderComponent,
+      { store },
+      React.createElement(HookHarness, { controllerFactory: () => controlled.controller }),
+    ));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(1));
+    await act(async () => {
+      controlled.requests[0].resolve({ ok: false, error: 'controlled derivation failure' });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i));
+
+    act(() => {
+      store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+    });
+
+    await waitFor(() => {
+      expect(store.getState().forecast.autoCategoricalError).toBeNull();
+    });
+  });
+
   test('does not re-derive after publishing the same categorical output', async () => {
     const store = createStore();
     let categoricalUpdates = 0;
