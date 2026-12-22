@@ -1,0 +1,43 @@
+src/components/Winter/core/winterRestore.ts
+  s_2642dcf7a4fd6a::t_ded81d9f1ed0cd 69-77,83,86
+src/components/Winter/core/winterEditorTypes.ts
+  s_2642dcf7a4fd6a::t_38c1034a06a59a 4-6
+src/utils/winterPersistence.test.ts
+  s_2642dcf7a4fd6a::t_e918b6392c9cbf 10,197-215
+src/utils/winterValidation.ts
+  s_2642dcf7a4fd6a::t_86cc53a5d7c672 32,34,262-266,268,307-310
+src/types/winter.ts
+  s_2642dcf7a4fd6a::t_32ea7af901f3a0 109-110,121
+src/utils/winterPersistence.ts
+  s_2642dcf7a4fd6a::t_669436ce74198c 59-61
+src/components/Winter/core/useWinterForecast.test.ts
+  s_2642dcf7a4fd6a::t_d57ca0eb6430f9 774-821
+src/store/winterSlice.ts
+  s_2642dcf7a4fd6a::t_09ae5a5c458410 193,219
+src/components/Winter/core/useWinterForecast.ts
+  s_2642dcf7a4fd6a::t_a93894cfad99e4 22,25,58-59,114-115,122
+src/components/Winter/core/WinterDialogs.tsx
+  s_2642dcf7a4fd6a::t_8f58fbe4f8e84c 10,126
+src/components/Winter/core/winterEditableSync.ts
+  s_2642dcf7a4fd6a::t_a93894cfad99e4 38-39,101-102,104-108
+src/components/Winter/core/winterReduxModel.ts
+  s_2642dcf7a4fd6a::t_bb4bdb4a4bc86e 32-33,47,76,84,94-95
+docs/architecture/winter-state-contract.md
+  s_2642dcf7a4fd6a::t_9f2c3ab842f8dd 3,5,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01af2eccc6da9f778c809d33558e5546d11509c9",
+  "prompts": {},
+  "sessions": {
+    "s_2642dcf7a4fd6a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "876dca2c-4f71-4921-95f3-fb41d5dba436",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
