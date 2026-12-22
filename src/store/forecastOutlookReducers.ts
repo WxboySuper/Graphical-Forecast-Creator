@@ -16,6 +16,7 @@ import type {
 } from '../types/outlooks';
 import type { ForecastState } from './forecastSlice';
 import { getOutlookConstraints } from '../utils/outlookConstraints';
+import { isOutlookTypeExposed } from '../config/productExposureSelectors';
 
 interface PendingFeatureUpdate {
   outlookType: OutlookType;
@@ -89,11 +90,11 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     state.forecastCycle.currentDay = newDay;
     // The active outlook type can only draw on days that allow it. A type the
     // new day rejects (for example Tornado on day 4) would silently drop the next
-    // polygon, so reset it to the day's first allowed type and its default probability.
+    // polygon, so reset it to the day's first allowed type that this build exposes, with its default probability.
     const allowedTypes = getOutlookConstraints(newDay).outlookTypes as readonly OutlookType[];
     const activeType = state.drawingState.activeOutlookType;
     if (allowedTypes.length > 0 && !allowedTypes.includes(activeType)) {
-      const nextType = allowedTypes[0];
+      const nextType = allowedTypes.find(isOutlookTypeExposed) ?? allowedTypes[0];
       state.drawingState.activeOutlookType = nextType;
       const defaultProbability = DEFAULT_PROBABILITIES[nextType];
       if (defaultProbability) {
