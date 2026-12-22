@@ -6,6 +6,7 @@ import * as fileUtils from '../utils/fileUtils';
 import forecastReducer from '../store/forecastSlice';
 import type { DiscussionData } from '../types/outlooks';
 import {
+  reloadAutoSaveFromOtherTab,
   applyForecastImportResult,
   buildRestoreKey,
   buildRolloverSaveLabel,
@@ -30,7 +31,7 @@ import {
   useSessionRestore,
 } from './forecastPageController';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
-import { getAutoSaveStorageKey } from '../hooks/useAutoSave';
+import { getAutoSaveStorageKey, isAutoSaveConflicted, markAutoSaveConflict } from '../hooks/useAutoSave';
 import type { ForecastImportResult } from '../utils/forecastTransfer';
 
 const createForecastCycle = () =>
@@ -512,5 +513,46 @@ describe('forecastPageController', () => {
     } finally {
       localStorage.clear();
     }
+  });
+});
+
+describe('reloadAutoSaveFromOtherTab', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  test("loads the other tab's saved Severe version and clears the conflict", () => {
+    const key = getAutoSaveStorageKey(null, 'severe');
+    const otherTabPayload = serializeForecastWorkspace(
+      'severe',
+      createForecastCycle(),
+      { center: [39.8, -98.5], zoom: 5 },
+    );
+    localStorage.setItem(key, JSON.stringify(otherTabPayload));
+    markAutoSaveConflict(key);
+    const dispatch = jest.fn();
+    const addToast = jest.fn();
+
+    const loaded = reloadAutoSaveFromOtherTab({ dispatch, addToast, userId: null, workspaceId: 'severe' });
+
+    expect(loaded).toBe(true);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'forecast/restoreForecastCycle' }));
+    expect(addToast).toHaveBeenCalledWith("Loaded the other tab's version.", 'success');
+    expect(isAutoSaveConflicted(key)).toBe(false);
+  });
+
+  test('keeps the conflict when the other tab version is missing or unreadable', () => {
+    const key = getAutoSaveStorageKey(null, 'severe');
+    localStorage.setItem(key, 'not json');
+    markAutoSaveConflict(key);
+    const dispatch = jest.fn();
+    const addToast = jest.fn();
+
+    const loaded = reloadAutoSaveFromOtherTab({ dispatch, addToast, userId: null, workspaceId: 'severe' });
+
+    expect(loaded).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(addToast).toHaveBeenCalledWith("The other tab's version could not be loaded.", 'error');
+    expect(isAutoSaveConflicted(key)).toBe(true);
   });
 });
