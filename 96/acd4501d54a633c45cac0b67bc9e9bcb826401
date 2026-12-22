@@ -1,0 +1,27 @@
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_16b29bcd618e1d 52,57
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_a8df8914a2d6f8::t_6cc36d0b702d42 70
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_16b29bcd618e1d 39,50
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_a8df8914a2d6f8::t_6cc36d0b702d42 133
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_a8df8914a2d6f8::t_6cc36d0b702d42 122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96acd4501d54a633c45cac0b67bc9e9bcb826401",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
