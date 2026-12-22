@@ -1,0 +1,55 @@
+src/pages/forecastPageController.test.ts
+  s_c011972a8780e9::t_c6985edca91d36 34-35,521-524,536,538,552,554
+src/hooks/useAutoSave.ts
+  s_c011972a8780e9::t_e534bb5d8afd0a 165-166,638-639
+  s_c011972a8780e9::t_695a5f7a13739d 13-23,27,136,162-164,167-177,186,188,251-252,267,270,612-637,699
+src/hooks/autoSaveVersionGuard.ts
+  s_c011972a8780e9::t_ad17c12fc5bbba 1-28,42-85
+  s_c011972a8780e9::t_6aef50c52d4d29 29-41
+cloudflare/telemetry/events.mjs
+  s_c011972a8780e9::t_56bbad89202706 11
+src/pages/ForecastPage.tsx
+  s_c011972a8780e9::t_1175f1de4752d4 71,859
+src/pages/forecastPageController.ts
+  s_c011972a8780e9::t_669206f7316c1f 39-40,471-472,541-568
+src/lib/telemetry/events.ts
+  s_c011972a8780e9::t_56bbad89202706 10
+docs/workflow-analytics.md
+  s_c011972a8780e9::t_72df5be0186b62 7
+src/hooks/useAutoSave.conflict.test.tsx
+  s_c011972a8780e9::t_d32f8d16517007 20,59
+  s_c011972a8780e9::t_677bebb3642659 64-67,74,94,108,121,135,146,159,169
+src/hooks/useAutoSave.test.tsx
+  s_c011972a8780e9::t_d32f8d16517007 13,35
+src/AppPerformance.test.tsx
+  s_c011972a8780e9::t_510cc84fa1c849 44
+src/components/ForecastWorkspace/AutoSaveConflictNotice.tsx
+  s_c011972a8780e9::t_9951dd2f148398 12-13
+  s_c011972a8780e9::t_92889d2faea5f1 1-8,10-11,14-74
+  s_c011972a8780e9::t_2b8ef4f41cb6dc 9
+src/components/ForecastWorkspace/AutoSaveConflictNotice.test.tsx
+  s_c011972a8780e9::t_677bebb3642659 62-65,72,94,105,116,130,141
+  s_c011972a8780e9::t_8ecb71c8e95c65 10,53-56
+  s_c011972a8780e9::t_d32f8d16517007 14,51
+src/pages/home/useHomePageLogic.test.tsx
+  s_c011972a8780e9::t_a7e3dab91346a3 12
+  s_c011972a8780e9::t_7a3bfe0f4d4fc3 65
+src/tailwind.generated.css
+  s_c011972a8780e9::t_11caa95cca3a78 609-611,2137-2139,2149-2154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c659fd708207b77f64b529a2b547b09c97a7065b",
+  "prompts": {},
+  "sessions": {
+    "s_c011972a8780e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "287041c7-a1c0-48f8-9997-fa780e896c99",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
