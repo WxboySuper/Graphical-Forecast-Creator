@@ -442,4 +442,20 @@ describe('WinterSidebarWorkspace', () => {
     expect(toast!.length).toBeLessThanOrEqual(80);
     expect(toast).toContain('…');
   });
+
+  it('shortens a long category label in the add success toast', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    const addForm = screen.getByRole('form', { name: 'Add category' });
+    const longLabel = `Heavy ${'x'.repeat(190)}`;
+    fireEvent.change(within(addForm).getByLabelText('Label'), { target: { value: longLabel } });
+    fireEvent.change(within(addForm).getByLabelText(/Min/), { target: { value: '0' } });
+    fireEvent.change(within(addForm).getByLabelText(/Max/), { target: { value: '0.2' } });
+    fireEvent.click(within(addForm).getByRole('button', { name: 'Add category' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Added category'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(90);
+    expect(toast).toContain('…');
+  });
 });
