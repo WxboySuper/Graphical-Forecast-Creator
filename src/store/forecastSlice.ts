@@ -63,6 +63,7 @@ import { applyCreateOutlookUpdate } from './forecastVersioning';
 import { applyDiscussionDraftMigrations } from './forecastDiscussionDrafts';
 import { applyLegacyForecastImport } from './forecastLegacyImport';
 import { applyCopyFeaturesFromPrevious } from './forecastCopy';
+import { markCopiedCategorical } from './forecastRollover';
 import { restoreSavedCycle } from './forecastSavedCycle';
 import { hydrateForecastCycle } from './forecastCycleHydration';
 import { applyWorkflowPackageImport } from './forecastWorkflowImport';
@@ -318,11 +319,15 @@ const copyCompatibleOutlooks = (
   targetDay: DayType
 ) => {
   const copyRules = COPY_FEATURE_RULES[getDayBucket(sourceDay)][getDayBucket(targetDay)];
+  const crossesGroups = getDayBucket(sourceDay) !== getDayBucket(targetDay);
 
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (clonedMap) {
-      targetData[targetType] = clonedMap;
+      // Same as forecastRollover: generated areas copied to another group become manual content.
+      targetData[targetType] = targetType === 'categorical' && crossesGroups
+        ? markCopiedCategorical(clonedMap)
+        : clonedMap;
     }
   });
 };

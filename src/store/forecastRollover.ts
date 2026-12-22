@@ -55,7 +55,7 @@ const getDayBucket = (day: DayType): DayBucket => {
  * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
  * would leave them read-only in the editor and skipped by land trimming.
  */
-const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string, GeoJSON.Feature[]> => {
+export const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string, GeoJSON.Feature[]> => {
   const copied = new Map<string, GeoJSON.Feature[]>();
   map.forEach((features, probability) => {
     copied.set(probability, features.map((feature) => ({
