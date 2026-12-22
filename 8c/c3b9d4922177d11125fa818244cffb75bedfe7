@@ -1,0 +1,37 @@
+src/store/winterSlice.test.ts
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 19,265-278
+src/components/Winter/core/useWinterForecast.ts
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 20,59,67-79
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 5,175,486-487
+src/store/winterSlice.ts
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 34-35,58,61,66,68-69,200-205,209,215,229
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 145
+src/components/Winter/core/winterModel.test.ts
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 5,194-230
+CHANGELOG.md
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 24
+docs/architecture/winter-state-contract.md
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 11-12
+src/components/Winter/core/winterModel.ts
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 140-170
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_a8df8914a2d6f8::t_22ca39be99a6ec 237-238,244,460-493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8cc3b9d4922177d11125fa818244cffb75bedfe7",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
