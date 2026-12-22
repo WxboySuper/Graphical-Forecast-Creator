@@ -436,7 +436,12 @@ async function handleCloudCycleById({ request, env, path, user }) {
   const id = decodePathId(match[1]);
   if (!id || id.includes('/')) return json({ error: 'Invalid cloud cycle ID.' }, 400);
   if (request.method === 'GET') return readCloudCycle(env, id, user);
-  if (request.method === 'PATCH') return updateCloudCycleLabel(request, env, id, user);
+  if (request.method === 'PATCH') {
+    // Rename is a write: lapsed premium keeps read and delete, but not rename.
+    const accessError = await requirePremiumCloudStorage(env, user);
+    if (accessError) return accessError;
+    return updateCloudCycleLabel(request, env, id, user);
+  }
   if (request.method === 'DELETE') {
     const result = await env.DB.prepare('DELETE FROM cloud_cycles WHERE id = ? AND user_id = ?').bind(id, user.clerk_id).run();
     return result.meta.changes ? json({ success: true }) : json({ error: 'Cloud cycle not found.' }, 404);
