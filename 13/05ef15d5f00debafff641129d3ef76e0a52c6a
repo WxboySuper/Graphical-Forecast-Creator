@@ -1,0 +1,21 @@
+src/monitor/components/monitorMapFeatureSync.ts
+  s_88c49523ee68bc::t_93fd7127e25323 101-110
+src/monitor/nwsAlerts.ts
+  s_88c49523ee68bc::t_9a225be7cdd36b 38-55,66,131-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1305ef15d5f00debafff641129d3ef76e0a52c6a",
+  "prompts": {},
+  "sessions": {
+    "s_88c49523ee68bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb5a2e7a-d0b9-487c-9664-41d757a3617b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
