@@ -180,13 +180,19 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
 /** Weekday names, month names, and numeric dates: text that anchors a time to a day. */
 const HAS_DAY = /\b(sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+\/\d+/i;
 const WEEK_MS = 7 * DAY_MS;
+const YEAR_MS = 365 * DAY_MS;
+const isCalendarDated = (text: string): boolean =>
+  parseCalendarDate({ value: text }, MONTH_DAY_SPEC) !== null
+  || parseCalendarDate({ value: text }, NUMERIC_DATE_SPEC) !== null;
 
 /**
- * True when the typed end falls behind the typed start by more than three days, measured around a
- * seven-day circle. Weekday names carry no week, so a window such as Sat 7 PM to Sun 1 AM (six hours
- * forward) or Sat 7 PM to Mon 1 AM (a day and a half forward) is forward and allowed, while Sat 1 PM
- * to Fri 7 AM (almost six days forward) is reversed. Only times with both a clock and a day are
- * judged; word times such as "evening" and clock-only times are not.
+ * True when the typed end falls behind the typed start, measured around a cycle so a window that
+ * wraps past its end is still read as forward. Texts with a calendar date use a year-long cycle, so
+ * Dec 17 to Dec 22 is a five-day forward range and Dec 22 to Dec 17 is reversed. Weekday-only texts
+ * carry no week, so they use a seven-day cycle and count as reversed only when they are more than
+ * three days behind: Sat 7 PM to Mon 1 AM is allowed, while Sat 1 PM to Fri 7 AM is reversed. Only
+ * times with both a clock and a day are judged; word times such as "evening" and clock-only times
+ * are not.
  */
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
   const judged = [starts, ends].every((text) => HAS_DIGIT.test(text) && HAS_DAY.test(text));
@@ -194,8 +200,11 @@ export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: 
   const start = parseWinterFreeTextTime({ value: starts });
   const end = parseWinterFreeTextTime({ value: ends });
   if (start === null || end === null) return false;
-  const forward = ((end.ms - start.ms) % WEEK_MS + WEEK_MS) % WEEK_MS;
-  return forward > 3 * DAY_MS;
+  const dated = isCalendarDated(starts) && isCalendarDated(ends);
+  const cycle = dated ? YEAR_MS : WEEK_MS;
+  const limit = dated ? cycle / 2 : 3 * DAY_MS;
+  const forward = ((end.ms - start.ms) % cycle + cycle) % cycle;
+  return forward > limit;
 };
 
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
