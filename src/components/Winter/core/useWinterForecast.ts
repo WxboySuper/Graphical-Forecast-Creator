@@ -50,6 +50,7 @@ import {
   type WinterEditorFields,
 } from './winterReduxModel';
 import { resolveInitialWinterState, resolveWinterRestore } from './winterRestore';
+import { getWinterHistoryAction, isWinterTextEntryTarget } from './winterHistoryShortcuts';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
 import type { WinterForecast } from '../../../types/winter';
 
@@ -322,6 +323,21 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
   }, [canRedo, dispatch]);
+
+  // Ctrl/Cmd+Z and Ctrl+Y (or Ctrl/Cmd+Shift+Z) drive the same history as the toolbar, but never inside text entry.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    // skipcq: JS-D1001
+    const handleHistoryKey = (event: KeyboardEvent): void => {
+      const action = getWinterHistoryAction(event);
+      if (!action || isWinterTextEntryTarget(event.target)) return;
+      event.preventDefault();
+      if (action === 'undo') undo();
+      else redo();
+    };
+    window.addEventListener('keydown', handleHistoryKey);
+    return () => window.removeEventListener('keydown', handleHistoryKey);
+  }, [enabled, undo, redo]);
 
   // skipcq: JS-D1001
   const setTool = useCallback((nextTool: WinterTool) => setToolState(nextTool), []);
