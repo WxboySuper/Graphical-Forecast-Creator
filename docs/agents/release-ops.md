@@ -98,6 +98,16 @@ Stable promotion: click Prepare Main Stable Promotion, review and merge its PR, 
 
 GitHub Release notes: beta = native PR list + changelog link; stable = curated changelog + PR list; hotfix = curated hotfix entry + short PR list.
 
+## Desktop app
+
+The Electron desktop app lives in `desktop/` and ships separately from the web app. Desktop versions are their own series (`0.1.0`, `0.2.0-beta.1`) and are never tied to web release numbers or the v3 milestone. Tracker: [#2166](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2166). Windows (NSIS installer) and Linux (AppImage) only for now; macOS waits for a tester and an Apple account.
+
+`desktop-release.yml` is manual (`workflow_dispatch`). Inputs: `channel` (`stable` or `beta`), `version`, `web_ref` (default `stable/2.x`; the stable channel only accepts a `stable/*` branch or a `v` tag), and `publish` (off builds artifacts only). It builds the web app from `web_ref` with `VITE_BUILD_TARGET=production` but no Firebase or Sentry values, so the packaged app has production feature flags and runs without sign-in or Sentry for now, then packages it with the shell from the workflow's own ref. Beta builds are not yet part of `release-beta.yml`; add that once the manual flow is proven.
+
+Publishing creates the immutable release `desktop-v<version>`, always marked as a prerelease so it never fires the `released` event that starts `deploy-main-to-vps.yml`, and replaces the files in the rolling feed release `desktop-channel-<channel>`. The installed app reads `latest.yml` (Windows) or `latest-linux.yml` from the feed for its channel, downloads in the background and asks to restart. Users switch channel from Help > Update channel. A beta version must be higher than the stable version it follows (`0.2.0-beta.1` after `0.1.0`). Never put desktop tags under `v*`: `release-beta.yml` finds the previous beta with `v*-beta.*`.
+
+Builds are unsigned. Windows shows a SmartScreen warning and updates still install. Signing is a separate funding decision.
+
 ## Production Worker and rollback
 
 `release-stable.yml` publishes a stable release before `deploy-main-to-vps.yml` starts. The deploy workflow runs checks, builds artifacts, and publishes its plan before the approval gate. After approval it deploys the planned feedback/telemetry Workers, publishes Sentry maps, deploys the VPS API, deploys `gfc-production` to `app.gfcweather.com`, builds and deploys `gfc-marketing` to the apex and `www`, then smoke-tests both Workers. It skips marketing when the approved plan has no marketing artifact. `action=stage` prepares the VPS staging preview and timed VPS rollout. The VPS cron cannot activate a Worker, so Workers change only when the production workflow runs with `action=live`.

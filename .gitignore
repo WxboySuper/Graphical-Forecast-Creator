@@ -94,3 +94,9 @@ beta-firestore-full-snapshot.jsonl
 beta-firestore-email-hashes.txt
 by-email/
 migration-rehearsal-report.json
+
+# Desktop shell build output
+/desktop/node_modules/
+/desktop/dist/
+/desktop/web/
+/desktop/build-info.json
