@@ -117,17 +117,18 @@ const isPolygonCoordinates = (coordinates) => coordinates.every(isClosedRing)
 const isMultiPolygonCoordinates = (coordinates) => coordinates.every(isRingSet)
   && isWithinVertexBudget(coordinates.reduce((total, polygon) => total + countVertices(polygon), 0));
 
-const GEOMETRY_CHECKS = {
-  Polygon: isPolygonCoordinates,
-  MultiPolygon: isMultiPolygonCoordinates,
+/** Picks the coordinate check by an explicit geometry type, never by a dynamic lookup on input. */
+const isGeometryCoordinates = (type, coordinates) => {
+  if (type === 'Polygon') return isPolygonCoordinates(coordinates);
+  if (type === 'MultiPolygon') return isMultiPolygonCoordinates(coordinates);
+  return false;
 };
 
 const isWinterGeometry = (value) => isRecord(value)
   && hasOnlyKeys(value, GEOMETRY_KEYS)
   && Array.isArray(value.coordinates)
   && value.coordinates.length > 0
-  && Object.prototype.hasOwnProperty.call(GEOMETRY_CHECKS, value.type)
-  && GEOMETRY_CHECKS[value.type](value.coordinates);
+  && isGeometryCoordinates(value.type, value.coordinates);
 
 /** Areas: identity links, then audit times and geometry. Stale links load, as the client allows. */
 const hasAreaIdentity = (value) => allTrue([

@@ -11,6 +11,7 @@ import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
+import { resolveFlag } from '../server/lib/flags.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -2744,8 +2745,10 @@ test('cloud cycle writes accept a Winter envelope only when metadata names the s
     assert.equal(mismatched.status, 400);
     assert.equal(db.cloudCycles.has('user_beta_test:winter-1'), false);
     const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'winter' } } });
-    assert.equal(matched.status, 200, await matched.clone().text());
-    assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:winter-1').metadata_json).workspaceId, 'winter');
+    // Follow the live beta flag: when winterWorkspace is off for beta, a Winter save must be refused.
+    const winterEnabled = resolveFlag('winterWorkspace', 'beta') === true;
+    assert.equal(matched.status, winterEnabled ? 200 : 400, await matched.clone().text());
+    if (winterEnabled) assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:winter-1').metadata_json).workspaceId, 'winter');
   });
 });
 
