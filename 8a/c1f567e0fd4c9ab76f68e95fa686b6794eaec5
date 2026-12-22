@@ -1,0 +1,19 @@
+src/store/forecastOutlookReducers.ts
+  s_c011972a8780e9::t_1f03abbde95a2c 97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ac1f567e0fd4c9ab76f68e95fa686b6794eaec5",
+  "prompts": {},
+  "sessions": {
+    "s_c011972a8780e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "287041c7-a1c0-48f8-9997-fa780e896c99",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
