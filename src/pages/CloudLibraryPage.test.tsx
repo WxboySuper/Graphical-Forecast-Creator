@@ -217,7 +217,7 @@ describe("CloudLibraryPage", () => {
     expect(loadButton).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByText(/is not available yet/i)).not.toBeInTheDocument();
     fireEvent.click(loadButton);
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1", { allowWinter: true }));
     expect(mockNavigate).toHaveBeenCalledWith(getForecastWorkspacePath("custom"));
     expect(sessionStorage.length).toBeGreaterThan(0);
   });
@@ -247,7 +247,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1", { allowWinter: true }));
     expect(mockNavigate).toHaveBeenCalledWith(getDefaultForecastWorkspacePath());
   });
 
@@ -261,7 +261,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1", { allowWinter: true }));
     expect(await screen.findAllByText('Unable to hand this cloud cycle off to the editor. Your save is still stored.')).toHaveLength(2);
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("cloudCyclePayload:severe:user-user-1")).toBeNull();
@@ -702,7 +702,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1", { allowWinter: true }));
     expect(await screen.findAllByText('Unable to hand this cloud cycle off to the editor. Your save is still stored.')).toHaveLength(2);
     expect(sessionStorage.length).toBe(0);
     expect(window.location.pathname).toBe("/");

@@ -962,7 +962,7 @@ const useCloudLibraryActions = ({
     const { workspaceId } = loadWorkspace;
     let payload: Awaited<ReturnType<typeof loadCycle>>;
     try {
-      payload = await loadCycle(cycleId);
+      payload = await loadCycle(cycleId, { allowWinter: true });
     } catch {
       setMessage('Unable to load this cloud cycle right now. Your save is still stored.');
       return;

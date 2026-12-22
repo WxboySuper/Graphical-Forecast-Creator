@@ -46,7 +46,12 @@ export interface UseCloudCyclesResult {
     workflowMetadata?: CycleMetadata,
     options?: { saveAsNew?: boolean; workspaceId?: ForecastWorkspaceId },
   ) => Promise<boolean>;
-  loadCycle: (cycleId: string) => Promise<CloudCyclePayload | null>;
+  /**
+   * Loads one cycle's payload. Winter copies are refused unless the caller passes
+   * `allowWinter`, which only the Cloud Library does: Severe consumers such as
+   * Monitor and the Grade picker read a Severe forecast from the payload.
+   */
+  loadCycle: (cycleId: string, options?: { allowWinter?: boolean }) => Promise<CloudCyclePayload | null>;
   deleteCycle: (cycleId: string) => Promise<boolean>;
   renameCycle: (cycleId: string, newLabel: string) => Promise<boolean>;
   markAsCurrent: (cycleId: string, label: string) => void;
@@ -795,10 +800,14 @@ function useCloudLoadCycle({
     user: ReturnType<typeof useAuth>['user'];
   }) {
   return useCallback(
-    async (cycleId: string): Promise<CloudCyclePayload | null> => {
+    async (cycleId: string, options?: { allowWinter?: boolean }): Promise<CloudCyclePayload | null> => {
       const blockedError = getCloudLoadBlockedError({ userId, localFixtureActive });
       if (blockedError) {
         setError(blockedError);
+        return null;
+      }
+      if (!options?.allowWinter && cycles.find((cycle) => cycle.id === cycleId)?.workspaceId === 'winter') {
+        setError('That cloud copy belongs to the Winter workspace.');
         return null;
       }
 
