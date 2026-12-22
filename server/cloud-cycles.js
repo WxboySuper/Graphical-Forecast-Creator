@@ -93,17 +93,17 @@ const handleCloudCycleSave = async (req, res) => {
   return res.status(200).json({ success: true, data: cycle.id });
 };
 
+// Expected save failures, by error code, and the 409 message each one returns.
+const CLOUD_CYCLE_CONFLICTS = Object.freeze({
+  CLOUD_QUOTA_EXCEEDED: 'Cloud storage quota reached.',
+  CLOUD_CYCLE_OWNERSHIP_CONFLICT: 'Cloud cycle belongs to another account.',
+  CLOUD_CYCLE_WORKSPACE_CONFLICT: 'Cloud cycle belongs to another workspace.',
+});
+
 /** Sends the stable public response for a cloud-cycle save failure. */
 const sendCloudCycleSaveError = (res, error) => {
-  if (error?.code === 'CLOUD_QUOTA_EXCEEDED' || error?.message === 'CLOUD_QUOTA_EXCEEDED') {
-    return res.status(409).json({ error: 'Cloud storage quota reached.' });
-  }
-  if (error?.code === 'CLOUD_CYCLE_OWNERSHIP_CONFLICT' || error?.message === 'CLOUD_CYCLE_OWNERSHIP_CONFLICT') {
-    return res.status(409).json({ error: 'Cloud cycle belongs to another account.' });
-  }
-  if (error?.code === 'CLOUD_CYCLE_WORKSPACE_CONFLICT' || error?.message === 'CLOUD_CYCLE_WORKSPACE_CONFLICT') {
-    return res.status(409).json({ error: 'Cloud cycle belongs to another workspace.' });
-  }
+  const code = [error?.code, error?.message].find((value) => Object.hasOwn(CLOUD_CYCLE_CONFLICTS, value));
+  if (code) return res.status(409).json({ error: CLOUD_CYCLE_CONFLICTS[code] });
   console.error('[cloud-cycles] save:error', error);
   return res.status(500).json({ error: 'Unable to save cloud cycle.' });
 };
