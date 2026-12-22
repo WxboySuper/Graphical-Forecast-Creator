@@ -17,7 +17,7 @@ import {
   useAutoSave,
 } from './useAutoSave';
 import { serializeForecast } from '../utils/fileUtils';
-import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
+import { resetAutoSaveVersionGuard, writeAutoSaveValue } from './autoSaveVersionGuard';
 
 jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(),
@@ -131,7 +131,7 @@ describe('useAutoSave cross-tab conflicts', () => {
     expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(9));
   });
 
-  test('clearing a conflicted autosave does not delete another tab version', () => {
+  test('starting a fresh cycle while conflicted discards the other tab draft', () => {
     mountTab();
     editZoom(6);
     advanceDebounce();
@@ -139,7 +139,22 @@ describe('useAutoSave cross-tab conflicts', () => {
 
     act(() => clearAutoSave(undefined, 'severe'));
 
-    expect(localStorage.getItem(KEY)).toBe(payloadAtZoom(9));
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(isAutoSaveConflicted(KEY)).toBe(false);
+  });
+
+  test('starting a fresh cycle while signed in also clears a conflicted base key', () => {
+    const userKey = getAutoSaveStorageKey('alice', 'severe');
+    const baseKey = 'forecastData:severe';
+    // This tab saw the base key at zoom 4; another tab then replaced it with zoom 9.
+    writeAutoSaveValue(baseKey, payloadAtZoom(4));
+    act(() => writeFromOtherTab(baseKey, payloadAtZoom(9)));
+    expect(writeAutoSaveValue(baseKey, payloadAtZoom(5))).toBe(false);
+
+    act(() => clearAutoSave('alice', 'severe'));
+
+    expect(localStorage.getItem(userKey)).toBeNull();
+    expect(localStorage.getItem(baseKey)).toBeNull();
   });
 
   test('a single tab keeps autosaving on every debounce and never shows a conflict', () => {
