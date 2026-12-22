@@ -60,5 +60,8 @@ test.describe('Winter bottom layout toasts', () => {
     const dock = page.locator('.winter-bottom__dock');
     await expect(dock).toBeVisible();
     expect(boxesOverlap(await requireBox(stack), await requireBox(dock)), 'toast stack covers the bottom dock').toBe(false);
+    const newest = await requireBox(page.locator('.toast', { hasText: 'Created window' }).last());
+    const stackBox = await requireBox(stack);
+    expect(newest.y >= stackBox.y && newest.y + newest.height <= stackBox.y + stackBox.height, 'newest toast is clipped out of the stack').toBe(true);
   });
 });
