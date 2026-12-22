@@ -608,6 +608,32 @@ describe('useForecastGrade', () => {
       expect(result.current.result).not.toBeNull();
     });
 
+    test.each([
+      ['the selected day', (grade: ReturnType<typeof useForecastGrade>) => grade.setSelectedDay(2)],
+      ['the report date', (grade: ReturnType<typeof useForecastGrade>) => grade.setReportDate('2026-07-28')],
+      ['use today', (grade: ReturnType<typeof useForecastGrade>) => grade.setUseToday(false)],
+    ])('changing %s during an in-flight run discards the late completion', async (_label, change) => {
+      const resolveLoad = beginInFlightReportLoad();
+      const { result } = renderWithPackage();
+
+      let runPromise: Promise<void> | undefined;
+      act(() => {
+        runPromise = result.current.run();
+      });
+
+      act(() => {
+        change(result.current);
+      });
+
+      await act(async () => {
+        resolveLoad();
+        await runPromise;
+      });
+
+      expect(result.current.phase).toBe('idle');
+      expect(result.current.result).toBeNull();
+    });
+
     test('applyGradeSnapshot shows the restored evidence even when visibility was toggled off', async () => {
       const { result, store } = renderWithPackage();
       store.dispatch(setVisibility(false));
