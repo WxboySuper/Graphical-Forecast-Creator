@@ -1,0 +1,53 @@
+/**
+ * Discussion editor tests. Both Winter layouts share this editor, so a change that the
+ * envelope would reject must stop here, with the last saved text kept and a message shown.
+ */
+import React from 'react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { DiscussionPanel } from './DiscussionPanel';
+import { MAX_WINTER_DISCUSSION_LENGTH } from '../../../../utils/winterValidation';
+
+const renderPanel = (discussion: string, onChange: jest.Mock) =>
+  render(<DiscussionPanel discussion={discussion} resetKey={0} onChange={onChange} />);
+
+/** Types text the way the contenteditable reports it: replace the editor body, then fire input. */
+const typeIntoEditor = (text: string) => {
+  const editor = screen.getByRole('textbox', { name: 'Forecast discussion' });
+  editor.innerHTML = text;
+  fireEvent(editor, createEvent.input(editor));
+  return editor;
+};
+
+describe('DiscussionPanel length limit', () => {
+  it('accepts a discussion exactly at the saved-length limit', () => {
+    const onChange = jest.fn();
+    renderPanel('', onChange);
+
+    typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH));
+
+    expect(onChange).toHaveBeenLastCalledWith('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not hand over a change the envelope would reject, and says so', () => {
+    const onChange = jest.fn();
+    renderPanel('Saved text', onChange);
+
+    const editor = typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+
+    expect(onChange).not.toHaveBeenCalledWith('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+    expect(editor.innerHTML).toBe('Saved text');
+    expect(screen.getByRole('alert').textContent).toMatch(/50,000 characters/);
+  });
+
+  it('clears the message once a change fits again', () => {
+    const onChange = jest.fn();
+    renderPanel('', onChange);
+    typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+
+    typeIntoEditor('Shorter text');
+
+    expect(onChange).toHaveBeenLastCalledWith('Shorter text');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
