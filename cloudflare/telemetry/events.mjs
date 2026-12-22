@@ -7,6 +7,12 @@ export const ALLOWED_EVENTS = Object.freeze([
   'mesoscale_layer_opened', 'mesoscale_workspace_opened', 'winter_workspace_opened',
   'winter_window_created', 'winter_area_drawn', 'winter_exported', 'winter_sample_loaded', 'winter_layout_used',
   'verification_used', 'map_layer_changed', 'premium_feature_used', 'error_shown',
+<<<<<<< HEAD
+=======
+  'autosave_conflict_shown', 'autosave_conflict_resolved',
+  'year_in_forecasting_opened', 'year_in_forecasting_last_scene_reached', 'year_in_forecasting_guess',
+  'year_in_forecasting_voice_switched', 'year_in_forecasting_card_downloaded',
+>>>>>>> b3b82591 (Merge pull request #2289 from WxboySuper/fix/2269-severe-autosave-conflict)
 ]);
 
 export const validDetail = (value) => typeof value === 'string' && value.length <= 80 && /^[A-Za-z0-9 _:./-]*$/.test(value);
