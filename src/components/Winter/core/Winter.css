@@ -2020,21 +2020,21 @@ button.winter-timeline__link:hover {
     flex: 0 0 min(270px, 80vw);
     min-width: 0;
   }
+
+  /*
+   * At 900px and below the map toolbar floats over the top-left of the map (top 56px, about 46px
+   * tall, so it ends at 102px). The intro card starts at 116px to leave a 14px gap below it.
+   * Keep this in step with the toolbar rule above.
+   */
+  .winter-stage .winter-empty-overlay {
+    align-items: flex-start;
+    padding-top: 116px;
+  }
 }
 
 @media (max-width: 640px) {
   .winter-empty-card {
     padding: 18px;
-  }
-
-  /*
-   * On phones the sidebar/bottom switch and the map toolbar float over the top of the map. The
-   * toolbar sits at top 56px and is about 46px tall (ends at 102px); the intro card starts at 116px,
-   * which keeps a 14px gap below it. Keep this in step with the toolbar rule in the 900px block.
-   */
-  .winter-stage .winter-empty-overlay {
-    align-items: flex-start;
-    padding-top: 116px;
   }
 
   .winter-empty-card h1 {
