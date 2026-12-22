@@ -202,24 +202,27 @@ const clockMsOf = (ms: number): number => ((ms % DAY_MS) + DAY_MS) % DAY_MS;
  * Different weekdays, a dated text paired with a weekday text, clock-only times, and word times such
  * as "evening" are never judged. Leading and trailing spaces are ignored.
  */
+const isYearReversed = (start: WinterTimeInstant, end: WinterTimeInstant): boolean => {
+  const forward = ((end.ms - start.ms) % YEAR_MS + YEAR_MS) % YEAR_MS;
+  return forward > YEAR_MS / 2;
+};
+
+const isSameWeekdayReversed = (startText: string, endText: string, start: WinterTimeInstant, end: WinterTimeInstant): boolean => {
+  const startDay = weekdayOf(startText);
+  if (startDay === null || startDay !== weekdayOf(endText)) return false;
+  return clockMsOf(end.ms) < clockMsOf(start.ms);
+};
+
 export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: string }): boolean => {
   const startText = starts.trim();
   const endText = ends.trim();
   if (!HAS_DIGIT.test(startText) || !HAS_DIGIT.test(endText)) return false;
   const startDated = isCalendarDated(startText);
-  const endDated = isCalendarDated(endText);
-  if (startDated !== endDated) return false;
+  if (startDated !== isCalendarDated(endText)) return false;
   const start = parseWinterFreeTextTime({ value: startText });
   const end = parseWinterFreeTextTime({ value: endText });
   if (start === null || end === null) return false;
-  if (startDated) {
-    const cycle = YEAR_MS;
-    const forward = ((end.ms - start.ms) % cycle + cycle) % cycle;
-    return forward > cycle / 2;
-  }
-  const startDay = weekdayOf(startText);
-  if (startDay === null || startDay !== weekdayOf(endText)) return false;
-  return clockMsOf(end.ms) < clockMsOf(start.ms);
+  return startDated ? isYearReversed(start, end) : isSameWeekdayReversed(startText, endText, start, end);
 };
 
 /** Parses a stored ISO time string into a UTC instant, or null when it is missing or invalid. */
