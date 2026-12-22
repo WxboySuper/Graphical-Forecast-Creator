@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_df1fc77acdf9da::t_a875fa2e6e112e 25,30
+docs/architecture/winter-state-contract.md
+  s_c011972a8780e9::t_2d61ddad966162 17-18
+src/components/Winter/core/winterFreeTextTime.test.ts
+  s_c011972a8780e9::t_c192cff485505b 1,72-158
+src/components/Winter/core/winterFreeTextTime.ts
+  s_c011972a8780e9::t_3f43086b43098c 180-233
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_c011972a8780e9::t_83cda349a82653 434-459
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_c011972a8780e9::t_31c4b9b455a93c 5,38,52-56,154,157
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_c011972a8780e9::t_327f30b2432045 22-30,365-470
+src/hooks/autoCategoricalCleanup.ts
+  s_c011972a8780e9::t_8be225755547e1 1-66
+src/hooks/useAutoCategorical.ts
+  s_c011972a8780e9::t_80240deb80905d 8,12,128,151-160,209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "435ef4a8a5a48b44d9d074f9359c30420446a2fd",
+  "prompts": {},
+  "sessions": {
+    "s_c011972a8780e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "287041c7-a1c0-48f8-9997-fa780e896c99",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
