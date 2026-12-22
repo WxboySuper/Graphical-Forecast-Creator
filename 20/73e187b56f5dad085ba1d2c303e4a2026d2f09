@@ -1,0 +1,30 @@
+docs/agents/release-ops.md
+  s_c92e6c5e93f2b9::t_15b4bd09100720 69
+  s_c92e6c5e93f2b9::t_cae594ddc1ba7e 97-98
+  s_c92e6c5e93f2b9::t_66743d17b18480 115-119
+  s_2af8aa71418ec8::t_1bb57f82156d90 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2073e187b56f5dad085ba1d2c303e4a2026d2f09",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c92e6c5e93f2b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c36eb7ca-480a-4f50-aaf9-6426a46b804b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
