@@ -5,6 +5,9 @@
  * Winter makes no storage calls of its own. Save is premium-only; the server and
  * Firestore rules enforce the same rule. Opening a cloud copy consumes the handoff
  * the Cloud Library stages under the Winter workspace's session slot.
+ *
+ * The open copy is also recorded in the session, so a layout switch or reload
+ * (which remounts this hook) keeps saving into it instead of filing a new cycle.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -17,8 +20,11 @@ import type { WinterForecast } from '../../../types/winter';
 import {
   CLOUD_CYCLE_META_KEY,
   CLOUD_CYCLE_PAYLOAD_KEY,
+  clearOpenCloudCopy,
   getCloudSessionStorageKey,
+  readOpenCloudCopy,
   removeCloudSessionStorageValue,
+  writeOpenCloudCopy,
 } from '../../../utils/cloudSessionStorage';
 import { deserializeWinterWorkspace, serializeWinterWorkspace } from '../../../utils/forecastWorkspacePersistenceAdapter';
 import type { WinterCloudState, WinterNotify } from './winterTypes';
@@ -92,15 +98,21 @@ export const useWinterCloud = ({
 }): WinterCloud => {
   const forecast = useSelector(selectWinterForecast);
   const { premiumActive, stripeCustomerId } = useEntitlement();
-  const { saveCycle, markAsCurrent, clearCurrent } = useCloudCycles();
+  const { saveCycle, markAsCurrent, clearCurrent, currentCloud } = useCloudCycles();
   const [saving, setSaving] = useState(false);
   const [lastCloudSave, setLastCloudSave] = useState<string | null>(null);
 
   // Open a cloud copy the Cloud Library staged for Winter. The handoff is consumed on the first run.
+  // Otherwise, after a remount, re-attach the copy this account had open in this session.
   useEffect(() => {
     if (!enabled) return;
     const staged = takeStagedWinterCopy(userId ?? null);
-    if (!staged) return;
+    if (!staged) {
+      if (currentCloud) return;
+      const open = readOpenCloudCopy({ userId: userId ?? null, workspaceId: 'winter' });
+      if (open) markAsCurrent(open.id, open.label);
+      return;
+    }
     try {
       const copy = parseStagedWinterCopy(staged);
       replaceStoredForecast(copy.forecast);
@@ -110,7 +122,13 @@ export const useWinterCloud = ({
     } catch {
       notify('Could not open that cloud copy. Your save is still stored.', 'error');
     }
-  }, [enabled, markAsCurrent, notify, replaceStoredForecast, userId]);
+  }, [currentCloud, enabled, markAsCurrent, notify, replaceStoredForecast, userId]);
+
+  // Record whichever copy is open (opened, or saved from the editor) so the next mount can re-attach it.
+  useEffect(() => {
+    if (!userId || !currentCloud) return;
+    writeOpenCloudCopy({ userId, workspaceId: 'winter' }, { id: currentCloud.id, label: currentCloud.label });
+  }, [currentCloud, userId]);
 
   const saveToCloud = useCallback(async () => {
     if (!premiumActive) {
@@ -143,9 +161,10 @@ export const useWinterCloud = ({
   }, [forecast, notify, premiumActive, saveCycle]);
 
   const forgetCloudCopy = useCallback(() => {
+    clearOpenCloudCopy({ userId: userId ?? null, workspaceId: 'winter' });
     clearCurrent();
     setLastCloudSave(null);
-  }, [clearCurrent]);
+  }, [clearCurrent, userId]);
 
   // A Stripe customer means this account has had Premium. The Clerk worker reports effectiveSource 'none' once it lapses.
   const plan: WinterCloudState['plan'] = premiumActive ? 'active' : stripeCustomerId ? 'lapsed' : 'free';
