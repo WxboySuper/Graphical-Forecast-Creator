@@ -1,0 +1,21 @@
+src/components/Winter/sidebar/panels/DiscussionPanel.test.tsx
+  s_090e8574f39efd::t_126fa0725db97d 84-85,99
+  s_090e8574f39efd::t_d56952ba028cb1 83,96-98
+  s_090e8574f39efd::t_d3f834026dd7e9 86-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "66e795347fff6d8efbf47f06903fea81d14a4d64",
+  "prompts": {},
+  "sessions": {
+    "s_090e8574f39efd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "980d9990-fda4-4485-a541-5b45969fcbec",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
