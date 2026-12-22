@@ -8,12 +8,15 @@ const MIN_SIZE = Object.freeze({ width: 960, height: 600 });
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
-/** Checks that the rectangle shares enough area with at least one display that the title bar stays reachable. */
+const TITLE_BAR_HEIGHT = 40;
+
+/** True when the top strip of the window (the title bar) is visible on some display, so the user can always drag it. */
 const isOnSomeDisplay = (bounds, displays) =>
   displays.some(({ workArea }) => {
     const overlapX = Math.min(bounds.x + bounds.width, workArea.x + workArea.width) - Math.max(bounds.x, workArea.x);
-    const overlapY = Math.min(bounds.y + bounds.height, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
-    return overlapX >= 200 && overlapY >= 100;
+    const titleBarOverlap =
+      Math.min(bounds.y + TITLE_BAR_HEIGHT, workArea.y + workArea.height) - Math.max(bounds.y, workArea.y);
+    return overlapX >= 200 && titleBarOverlap >= 30;
   });
 
 /** Turns saved state into window options. Falls back to the default size when the saved position is gone. */
