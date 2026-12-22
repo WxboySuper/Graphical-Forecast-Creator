@@ -171,26 +171,21 @@ const computePayloadHash = (payload: CloudCyclePayload): string => {
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
-/** Reads a stored cloud payload from either a JSON string or already-parsed object value. */
-export const parseCloudCyclePayload = (value: unknown): CloudCyclePayload | null => {
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      if (isWinterWorkspaceSave(parsed)) return parsed;
-      if (isWorkspaceSaveEnvelope(parsed) && validateForecastData(parsed.forecast)) return parsed;
-      return validateForecastData(parsed) ? (parsed as GFCForecastSaveData) : null;
-    } catch {
-      return null;
-    }
-  }
-
+/** Accepts a parsed value as a Winter, enveloped Severe/Custom, or bare Severe/Custom payload. */
+const readCloudCyclePayloadValue = (value: unknown): CloudCyclePayload | null => {
   if (isWinterWorkspaceSave(value)) return value;
   if (isWorkspaceSaveEnvelope(value) && validateForecastData(value.forecast)) return value;
-  if (validateForecastData(value)) {
-    return value as GFCForecastSaveData;
-  }
+  return validateForecastData(value) ? (value as GFCForecastSaveData) : null;
+};
 
-  return null;
+/** Reads a stored cloud payload from either a JSON string or already-parsed object value. */
+export const parseCloudCyclePayload = (value: unknown): CloudCyclePayload | null => {
+  if (typeof value !== 'string') return readCloudCyclePayloadValue(value);
+  try {
+    return readCloudCyclePayloadValue(JSON.parse(value) as unknown);
+  } catch {
+    return null;
+  }
 };
 
 /** Returns the shared Firestore collection reference for hosted cloud-cycle documents. */
