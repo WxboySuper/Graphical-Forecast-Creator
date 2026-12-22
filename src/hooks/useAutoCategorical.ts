@@ -167,6 +167,16 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
     // empty mount does not spawn work that races with a follow-up edit.
     if (!hasChanges) {
       lastProcessedRef.current = currentHash;
+      // Generated categorical areas come only from probabilistic polygons. When
+      // the last one is deleted, they are stale and must be cleared; manual
+      // TSTM geometry is kept. Dispatch only when generated areas exist so an
+      // already-clear map does not mark the forecast unsaved.
+      const categorical = outlooks.categorical;
+      if (categorical instanceof Map
+        && Array.from(categorical.keys()).some((probability) => probability !== 'TSTM')) {
+        const manualTstm = categorical.get('TSTM') || [];
+        dispatch(applyAutoCategoricalSync({ map: buildCategoricalMap(manualTstm, []) }));
+      }
       return;
     }
 
