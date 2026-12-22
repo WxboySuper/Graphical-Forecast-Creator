@@ -130,10 +130,18 @@ const createWindow = () => {
   mainWindow.webContents.on('will-navigate', guardMainNavigation);
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
   if (saved.maximized) mainWindow.maximize();
+  // Windows reports isMaximized() as false while minimized, so follow the events instead.
+  let maximized = saved.maximized;
+  mainWindow.on('maximize', () => {
+    maximized = true;
+  });
+  mainWindow.on('unmaximize', () => {
+    maximized = false;
+  });
   const saveWindowState = () => {
     if (!mainWindow || mainWindow.isFullScreen()) return;
     try {
-      writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
+      writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized });
     } catch (error) {
       log(`saving window state failed: ${error && error.message}`);
     }

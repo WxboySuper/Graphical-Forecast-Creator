@@ -23,7 +23,13 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low,
 
 /** Turns saved state into window options. Falls back to the default size when the saved position is gone. */
 const restoreState = (saved, displays) => {
-  const fallback = { ...DEFAULT_SIZE, maximized: false };
+  // The default size is capped too, for screens smaller than it. The first display is used; the OS centres the window.
+  const area = displays[0]?.workArea;
+  const fallback = {
+    width: Math.min(DEFAULT_SIZE.width, area?.width ?? DEFAULT_SIZE.width),
+    height: Math.min(DEFAULT_SIZE.height, area?.height ?? DEFAULT_SIZE.height),
+    maximized: false,
+  };
   if (!saved || ![saved.x, saved.y, saved.width, saved.height].every(isNumber)) return fallback;
   const bounds = {
     x: Math.round(saved.x),

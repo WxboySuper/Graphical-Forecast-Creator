@@ -71,3 +71,8 @@ test('writes state to a new folder and reads it back; bad files read as null', (
   fs.writeFileSync(file, '{"x":');
   assert.equal(readState(file), null);
 });
+
+test('caps the default size to a small screen', () => {
+  const small = { workArea: { x: 0, y: 0, width: 1366, height: 728 } };
+  assert.deepEqual(restoreState(null, [small]), { width: 1366, height: 728, maximized: false });
+});
