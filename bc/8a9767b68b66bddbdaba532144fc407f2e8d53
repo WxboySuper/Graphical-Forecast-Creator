@@ -1,0 +1,19 @@
+src/components/Winter/sidebar/panels/DiscussionPanel.test.tsx
+  s_090e8574f39efd::t_837fa2e55c0f8b 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc8a9767b68b66bddbdaba532144fc407f2e8d53",
+  "prompts": {},
+  "sessions": {
+    "s_090e8574f39efd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "980d9990-fda4-4485-a541-5b45969fcbec",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
