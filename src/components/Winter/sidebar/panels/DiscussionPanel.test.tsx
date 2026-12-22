@@ -49,4 +49,35 @@ describe('DiscussionPanel length limit', () => {
     expect(onChange).toHaveBeenLastCalledWith('Shorter text');
     expect(screen.queryByRole('alert')).toBeNull();
   });
+  it('lets the forecaster shorten a discussion that is already over the limit', () => {
+    const onChange = jest.fn();
+    const over = 'x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 5);
+    renderPanel(over, onChange);
+
+    typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 4));
+
+    expect(onChange).toHaveBeenLastCalledWith('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 4));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('clears the message when the document is replaced', () => {
+    const onChange = jest.fn();
+    const { rerender } = renderPanel('', onChange);
+    typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+    expect(screen.getByRole('alert')).toBeTruthy();
+
+    rerender(<DiscussionPanel discussion="Sample text" resetKey={1} onChange={onChange} />);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the message after leaving the editor with the restored text', () => {
+    const onChange = jest.fn();
+    renderPanel('Saved text', onChange);
+    const editor = typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+
+    fireEvent.blur(editor);
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
 });
