@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { amountUnitLabel, formatRange, newId, normalizeHex, unitForMode } from '../../core/winterModel';
 import { validateCategoryRange } from '../../core/winterCategoryRange';
 import type { WinterCategory, WinterForecastDoc, WinterNotify } from '../../core/winterTypes';
+import { toastName } from '../../core/winterToastText';
 
 const CATEGORY_PALETTE = ['#38bdf8', '#2563eb', '#6d28d9', '#ec4899', '#f59e0b', '#10b981'];
 
@@ -124,7 +125,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     }));
     setCatFormOpen(false);
     setCatError('');
-    notify(editId ? `Updated category "${label}"` : `Added category "${label}"`, 'success');
+    notify(editId ? `Updated category "${toastName(label)}"` : `Added category "${toastName(label)}"`, 'success');
   };
 
   // skipcq: JS-D1001
@@ -132,7 +133,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     if (!activeLayer) return;
     const usedBy = doc.areas.filter((area) => area.layerId === activeLayer.id && area.categoryId === category.id).length;
     if (usedBy > 0) {
-      notify(`"${category.label}" is used by ${usedBy} area${usedBy === 1 ? '' : 's'}. Move or delete those areas first.`, 'warning');
+      notify(`"${toastName(category.label)}" is used by ${usedBy} area${usedBy === 1 ? '' : 's'}. Move or delete those areas first.`, 'warning');
       return;
     }
     updateDoc((previous) => ({
@@ -151,7 +152,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
       setCatFormOpen(false);
       setCatDraft(emptyCategoryDraft);
     }
-    notify(`Removed category "${category.label}"`, 'info');
+    notify(`Removed category "${toastName(category.label)}"`, 'info');
   };
 
   const activeCategory = activeLayer?.categories.find((category) => category.id === activeLayer.activeCategoryId) ?? null;

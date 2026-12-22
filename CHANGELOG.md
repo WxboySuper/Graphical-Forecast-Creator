@@ -12,6 +12,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.
 - **Winter bottom-tab layout:** Added the full-width map workspace with Map, Discussion, and Timeline surfaces plus a bottom control dock for drawing, windows, layers, categories, and areas. On local and beta, open `/forecast/winter?winterLayout=bottom` to preview it; the sidebar stays the default.
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
+- **Winter undo shortcuts:** Ctrl/Cmd+Z undoes and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes Winter drawing edits, as in Severe. The shortcuts leave text fields and the discussion editor alone.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
 
 #### Changed

@@ -36,7 +36,7 @@ jest.mock('../core/WinterMap', () => ({
     const React = require('react') as typeof import('react');
     const onMapReady = props.onMapReady;
     React.useEffect(() => {
-      onMapReady?.({});
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) });
     }, [onMapReady]);
     return (
       <div data-testid="winter-map-stub">
@@ -47,7 +47,7 @@ jest.mock('../core/WinterMap', () => ({
           Stub draw area
         </button>
         <button type="button" onClick={() => props.onSelectArea(props.doc.areas[0]?.id ?? null)}>Stub select first area</button>
-        <button type="button" onClick={() => onMapReady?.({})}>Ready map</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) })}>Ready map</button>
       </div>
     );
   },
@@ -493,5 +493,34 @@ describe('WinterSidebarWorkspace', () => {
       addProbabilityCategory('Likely', '20', '80');
       expect(screen.getAllByText('Likely').length).toBeGreaterThan(0);
     });
+  });
+
+  it('shortens a long window name in the success toast without changing the window', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    const longName = `Snow band ${'x'.repeat(190)}`;
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: longName } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Created window'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(80);
+    expect(toast).toContain('…');
+  });
+
+  it('shortens a long category label in the add success toast', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    const addForm = screen.getByRole('form', { name: 'Add category' });
+    const longLabel = `Heavy ${'x'.repeat(190)}`;
+    fireEvent.change(within(addForm).getByLabelText('Label'), { target: { value: longLabel } });
+    fireEvent.change(within(addForm).getByLabelText(/Min/), { target: { value: '0' } });
+    fireEvent.change(within(addForm).getByLabelText(/Max/), { target: { value: '0.2' } });
+    fireEvent.click(within(addForm).getByRole('button', { name: 'Add category' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Added category'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(90);
+    expect(toast).toContain('…');
   });
 });

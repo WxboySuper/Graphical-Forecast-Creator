@@ -908,4 +908,63 @@ describe('useWinterForecast', () => {
     expect(reloaded.result.current.doc.areas.filter((area) => area.layerId === 'l2').map((area) => area.id)).toEqual(savedAreaIds);
     expect(selectWinterAreas(reloaded.store.getState()).some((area) => area.layerId === 'l2')).toBe(true);
   });
+
+  describe('keyboard undo and redo', () => {
+    const pressKey = (init: KeyboardEventInit, target: EventTarget = window) => {
+      act(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      });
+    };
+    const drawArea = (result: ReturnType<typeof renderSampleHook>['result']) => {
+      act(() => {
+        result.current.commitAreas((areas) => [...areas, area('p-key')]);
+      });
+    };
+    const hasDrawnArea = (result: ReturnType<typeof renderSampleHook>['result']) =>
+      result.current.doc.areas.some((item) => item.id === 'p-key');
+
+    it('undoes the last drawing edit with Ctrl+Z and Cmd+Z', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      pressKey({ key: 'z', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+      expect(result.current.canRedo).toBe(true);
+      drawArea(result);
+      pressKey({ key: 'Z', metaKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+    });
+
+    it('redoes with Ctrl+Y and Ctrl+Shift+Z', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      pressKey({ key: 'z', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(false);
+      pressKey({ key: 'y', ctrlKey: true });
+      expect(hasDrawnArea(result)).toBe(true);
+      pressKey({ key: 'z', ctrlKey: true });
+      pressKey({ key: 'Z', ctrlKey: true, shiftKey: true });
+      expect(hasDrawnArea(result)).toBe(true);
+    });
+
+    it('leaves the shortcut to text fields and the discussion editor', () => {
+      const { result } = renderSampleHook();
+      drawArea(result);
+      const input = document.createElement('input');
+      const textarea = document.createElement('textarea');
+      const editor = document.createElement('div');
+      editor.setAttribute('contenteditable', 'true');
+      document.body.append(input, textarea, editor);
+      try {
+        pressKey({ key: 'z', ctrlKey: true }, input);
+        pressKey({ key: 'z', ctrlKey: true }, textarea);
+        pressKey({ key: 'z', ctrlKey: true }, editor);
+      } finally {
+        input.remove();
+        textarea.remove();
+        editor.remove();
+      }
+      expect(hasDrawnArea(result)).toBe(true);
+      expect(result.current.canUndo).toBe(true);
+    });
+  });
 });
