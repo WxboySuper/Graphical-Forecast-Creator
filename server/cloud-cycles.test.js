@@ -10,32 +10,41 @@ const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 
 const {
-  MAX_CLOUD_CYCLES,
+  MAX_CLOUD_CYCLES_TOTAL,
   getPayloadBytes,
   readCloudCycleRequest,
   saveCloudCycle,
 } = require('./cloud-cycles');
+const { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } = require('./cloud-cycle-quota');
 
 const createRef = (path) => ({
   path,
   collection: (name) => ({ doc: (id) => createRef(`${path}/${name}/${id}`) }),
 });
 
-const createDb = ({ existingCount = 0, existingCycle = null } = {}) => {
+/** Builds a fake Firestore whose user query returns one metadata doc per entry in existingWorkspaces (null = legacy, no workspaceId). */
+const createDb = ({ existingWorkspaces = [], existingCycle = null } = {}) => {
   const queries = [];
   const writes = new Map();
+  const existingDocs = existingWorkspaces.map((workspaceId) => ({
+    data: () => (workspaceId ? { workspaceId } : {}),
+  }));
   const cloudCycles = {
     doc: (id) => createRef(`cloudCycles/${id}`),
-    where: (field, operator, value) => ({
-      field,
-      operator,
-      value,
-      limit: (limit) => {
-        const query = { field, operator, value, limit };
-        queries.push(query);
-        return query;
-      },
-    }),
+    where: (field, operator, value) => {
+      const query = {
+        field,
+        operator,
+        value,
+        select: () => query,
+        limit: (limit) => {
+          query.limit = limit;
+          queries.push(query);
+          return query;
+        },
+      };
+      return query;
+    },
   };
 
   return {
@@ -47,13 +56,23 @@ const createDb = ({ existingCount = 0, existingCycle = null } = {}) => {
     },
     runTransaction: async (callback) => callback({
       get: async (target) => {
-        if (target.field === 'userId') return { size: existingCount };
+        if (target.field === 'userId') return { docs: existingDocs, size: existingDocs.length };
         return { exists: Boolean(existingCycle), data: () => existingCycle };
       },
       set: (ref, value) => writes.set(ref.path, value),
     }),
   };
 };
+
+/** Builds a save input for cycle-1 owned by user-1, with optional workspace metadata. */
+const newCycle = (metadata = {}) => ({
+  id: 'cycle-1',
+  label: 'Cycle 1',
+  cycleDate: '2026-08-09',
+  payloadJson: '{}',
+  payloadBytes: 2,
+  metadata: { id: 'cycle-1', userId: 'user-1', ...metadata },
+});
 
 describe('cloud-cycle server contract', () => {
   const validWorkflowMetadata = {
@@ -105,7 +124,7 @@ describe('cloud-cycle server contract', () => {
   });
 
   it('bounds the new-cycle quota query and writes metadata and payload separately', async () => {
-    const db = createDb({ existingCount: MAX_CLOUD_CYCLES - 1 });
+    const db = createDb({ existingWorkspaces: Array(99).fill(null) });
     const payloadJson = '{"forecast":true}';
 
     await saveCloudCycle(db, 'user-1', {
@@ -117,7 +136,7 @@ describe('cloud-cycle server contract', () => {
       metadata: { id: 'cycle-1', userId: 'user-1' },
     });
 
-    assert.equal(db.queries[0].limit, MAX_CLOUD_CYCLES + 1);
+    assert.equal(db.queries[0].limit, MAX_CLOUD_CYCLES_TOTAL + 1);
     assert.equal(db.writes.get('cloudCycles/cycle-1').payloadBytes, getPayloadBytes(payloadJson));
     assert.equal(db.writes.get('cloudCycles/cycle-1/payload/payload').payloadJson, payloadJson);
   });
@@ -135,6 +154,52 @@ describe('cloud-cycle server contract', () => {
       metadata: { id: 'cycle-1', userId: 'user-1', isReadOnly: false, workflowMetadata: validWorkflowMetadata },
     }, 'user-1');
     assert.deepEqual(cycle.metadata.workflowMetadata, validWorkflowMetadata);
+  });
+
+  it('counts legacy cycles without a workspaceId against the Severe cap', async () => {
+    const db = createDb({ existingWorkspaces: Array(CLOUD_CYCLE_QUOTA_BY_WORKSPACE.severe).fill(null) });
+
+    await assert.rejects(
+      () => saveCloudCycle(db, 'user-1', newCycle({ workspaceId: 'severe' })),
+      (error) => error.code === 'CLOUD_QUOTA_EXCEEDED',
+    );
+    assert.equal(db.writes.size, 0);
+  });
+
+  it('counts Winter cycles against their own cap, not Severe', async () => {
+    const db = createDb({ existingWorkspaces: Array(CLOUD_CYCLE_QUOTA_BY_WORKSPACE.severe).fill(null) });
+
+    await saveCloudCycle(db, 'user-1', newCycle({ workspaceId: 'winter' }));
+
+    assert.equal(db.writes.get('cloudCycles/cycle-1').workspaceId, 'winter');
+  });
+
+  it('rejects a new Winter cycle once Winter fills its own cap', async () => {
+    const db = createDb({ existingWorkspaces: Array(CLOUD_CYCLE_QUOTA_BY_WORKSPACE.winter).fill('winter') });
+
+    await assert.rejects(
+      () => saveCloudCycle(db, 'user-1', newCycle({ workspaceId: 'winter' })),
+      (error) => error.code === 'CLOUD_QUOTA_EXCEEDED',
+    );
+    assert.equal(db.writes.size, 0);
+  });
+
+  it('rejects moving an existing cycle to another workspace', async () => {
+    const db = createDb({ existingCycle: { userId: 'user-1', workspaceId: 'severe' } });
+
+    await assert.rejects(
+      () => saveCloudCycle(db, 'user-1', newCycle({ workspaceId: 'winter' })),
+      (error) => error.code === 'CLOUD_CYCLE_WORKSPACE_CONFLICT',
+    );
+    assert.equal(db.writes.size, 0);
+  });
+
+  it('overwrites a legacy cycle with no workspaceId when the save says severe', async () => {
+    const db = createDb({ existingCycle: { userId: 'user-1' } });
+
+    await saveCloudCycle(db, 'user-1', newCycle({ workspaceId: 'severe' }));
+
+    assert.equal(db.writes.get('cloudCycles/cycle-1').workspaceId, 'severe');
   });
 
   it('rejects an existing cycle owned by another account before writing', async () => {

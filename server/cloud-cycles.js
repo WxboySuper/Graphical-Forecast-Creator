@@ -8,9 +8,9 @@ const { getAdminDb, hasFirebaseAdminConfig } = require('./firebase-admin');
 const { verifyFirebaseToken } = require('./firebase-auth');
 const { normalizeMetadata } = require('./cloud-cycle-metadata');
 const { isValidCloudCyclePayload } = require('./cloud-cycle-payload');
+const { getCloudCycleQuota, getCloudCycleWorkspace, MAX_CLOUD_CYCLES_TOTAL } = require('./cloud-cycle-quota');
 const { resolveFlag } = require('./lib/flags');
 const { getServerTarget } = require('./lib/serverTarget');
-const MAX_CLOUD_CYCLES = 100;
 const MAX_PAYLOAD_BYTES = 750000;
 
 /** Returns the Firebase user for an authenticated cloud-cycle request. */
@@ -37,10 +37,27 @@ const readCloudCycleRequest = (body, uid) => {
   return { id, label, cycleDate, payloadJson, payloadBytes: getPayloadBytes(payloadJson), metadata: normalizedMetadata };
 };
 
+/** Throws when the owner's cycles already fill the cap for this workspace. */
+const assertWorkspaceHasRoom = async (db, transaction, uid, workspaceId) => {
+  // Bounded by the sum of all caps plus one. Only metadata is read, never payload documents.
+  const cycles = await transaction.get(
+    db.collection('cloudCycles').where('userId', '==', uid).select('workspaceId').limit(MAX_CLOUD_CYCLES_TOTAL + 1)
+  );
+  const used = cycles.docs.filter((doc) => getCloudCycleWorkspace(doc.data()) === workspaceId).length;
+  if (used >= getCloudCycleQuota(workspaceId)) throw Object.assign(new Error('CLOUD_QUOTA_EXCEEDED'), { code: 'CLOUD_QUOTA_EXCEEDED' });
+};
+
+/** Throws when an existing cycle would move to a different workspace, which would bypass that workspace's cap. */
+const assertSameWorkspace = (existingData, workspaceId) => {
+  if (getCloudCycleWorkspace(existingData) === workspaceId) return;
+  throw Object.assign(new Error('CLOUD_CYCLE_WORKSPACE_CONFLICT'), { code: 'CLOUD_CYCLE_WORKSPACE_CONFLICT' });
+};
+
 /** Persists a cloud cycle and its payload atomically. */
 const saveCloudCycle = async (db, uid, cycle) => {
   const cycleRef = db.collection('cloudCycles').doc(cycle.id);
   const payloadRef = cycleRef.collection('payload').doc('payload');
+  const workspaceId = getCloudCycleWorkspace(cycle.metadata);
   await db.runTransaction(async (transaction) => {
     const existing = await transaction.get(cycleRef);
     if (existing.exists && existing.data()?.userId !== uid) {
@@ -48,14 +65,8 @@ const saveCloudCycle = async (db, uid, cycle) => {
         code: 'CLOUD_CYCLE_OWNERSHIP_CONFLICT',
       });
     }
-    if (!existing.exists) {
-      // The quota is hard-capped at MAX_CLOUD_CYCLES, so never read an
-      // unbounded set of unrelated metadata documents during one save.
-      const count = await transaction.get(
-        db.collection('cloudCycles').where('userId', '==', uid).limit(MAX_CLOUD_CYCLES + 1)
-      );
-      if (count.size >= MAX_CLOUD_CYCLES) throw Object.assign(new Error('CLOUD_QUOTA_EXCEEDED'), { code: 'CLOUD_QUOTA_EXCEEDED' });
-    }
+    if (existing.exists) assertSameWorkspace(existing.data(), workspaceId);
+    else await assertWorkspaceHasRoom(db, transaction, uid, workspaceId);
     transaction.set(cycleRef, { ...cycle.metadata, id: cycle.id, userId: uid, label: cycle.label, cycleDate: cycle.cycleDate, payloadBytes: cycle.payloadBytes });
     transaction.set(payloadRef, { payloadJson: cycle.payloadJson, payloadBytes: cycle.payloadBytes });
   });
@@ -83,6 +94,9 @@ const sendCloudCycleSaveError = (res, error) => {
   if (error?.code === 'CLOUD_CYCLE_OWNERSHIP_CONFLICT' || error?.message === 'CLOUD_CYCLE_OWNERSHIP_CONFLICT') {
     return res.status(409).json({ error: 'Cloud cycle belongs to another account.' });
   }
+  if (error?.code === 'CLOUD_CYCLE_WORKSPACE_CONFLICT' || error?.message === 'CLOUD_CYCLE_WORKSPACE_CONFLICT') {
+    return res.status(409).json({ error: 'Cloud cycle belongs to another workspace.' });
+  }
   console.error('[cloud-cycles] save:error', error);
   return res.status(500).json({ error: 'Unable to save cloud cycle.' });
 };
@@ -100,7 +114,7 @@ const registerCloudCycleRoutes = (app, express, rateLimit) => {
 };
 
 module.exports = {
-  MAX_CLOUD_CYCLES,
+  MAX_CLOUD_CYCLES_TOTAL,
   getPayloadBytes,
   readCloudCycleRequest,
   registerCloudCycleRoutes,
