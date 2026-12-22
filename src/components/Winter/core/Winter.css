@@ -2027,6 +2027,12 @@ button.winter-timeline__link:hover {
     padding: 18px;
   }
 
+  /* The sidebar/bottom switch floats over the top of the map on phones; the intro card starts below it. */
+  .winter-stage .winter-empty-overlay {
+    align-items: flex-start;
+    padding-top: 60px;
+  }
+
   .winter-empty-card h1 {
     font-size: 21px;
   }
