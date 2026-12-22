@@ -1,0 +1,21 @@
+src/hooks/useWinterAutoSave.ts
+  s_a8df8914a2d6f8::t_a5c3544f2928ea 2,4,11-25,74,96-98,103
+src/components/Winter/core/useWinterForecast.ts
+  s_a8df8914a2d6f8::t_58789f5f22f80d 11,13-14,98,161-165,168,171-172,182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f031d55f7c541753e982b4d45bc143b648d31b94",
+  "prompts": {},
+  "sessions": {
+    "s_a8df8914a2d6f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9ccaf03-84ee-4508-a2c1-90ac0fec69ff",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
