@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { amountUnitLabel, formatRange, newId, normalizeHex, unitForMode } from '../../core/winterModel';
+import { validateCategoryRange } from '../../core/winterCategoryRange';
 import type { WinterCategory, WinterForecastDoc, WinterNotify } from '../../core/winterTypes';
 import { toastName } from '../../core/winterToastText';
 
@@ -95,6 +96,11 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     }
     const min = minRaw === '' ? null : Number(minRaw);
     const max = maxRaw === '' ? null : Number(maxRaw);
+    const rangeError = validateCategoryRange(activeLayer.mode, min, max);
+    if (rangeError) {
+      setCatError(rangeError);
+      return;
+    }
     const color = normalizeHex(catDraft.color, '#38bdf8');
     const editId = catDraft.editId;
     updateDoc((previous) => ({
