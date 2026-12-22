@@ -8,6 +8,23 @@ name: Review | OCR
 # - Own manual trigger (/ocr), distinct from /review-opencode.
 # Low, style, and nit findings are suppressed and never fail the merge gate.
 #
+# Merge gate for the required `ocr-review` check:
+# - A review that did not complete fails the check.
+# - A high or critical finding in this run fails the check.
+# - An open high or critical OCR thread from an earlier run fails the check
+#   until a later commit changed the flagged file. Resolving the thread alone
+#   never clears it. A rerun of the same head, or a follow-up commit that
+#   leaves the file alone, keeps it blocking, even when the model does not
+#   report it again. The action's `incremental` mode only skips re-posting
+#   overlapping comments; it never clears or resolves a thread on its own.
+# - Medium and lower findings pass this check. Their open threads still block
+#   the merge through the branch ruleset's required_review_thread_resolution.
+# - A medium-or-higher finding that could not be posted as an inline thread
+#   fails the check, because no thread would block it.
+# Comment bodies are untrusted. Severity is read only from threads whose root
+# comment is authored by github-actions and carries an OCR marker. A thread
+# whose severity cannot be read counts as high, so it fails closed.
+#
 # The required `ocr-review` check has to land on every PR head SHA, otherwise
 # branch protection blocks the PR the moment someone pushes or rebases:
 # - pull_request_target fires on opened, ready_for_review, synchronize,
@@ -344,7 +361,7 @@ jobs:
                 '',
                 comments.length === 0
                   ? `✅ Clean: ${summary.files_reviewed ?? files.length} file(s) reviewed, no findings.`
-                  : `⚠️ ${comments.length} finding(s)${hot ? `, ${hot} critical/high` : ''} — resolve every inline thread to merge.`,
+                  : `⚠️ ${comments.length} finding(s)${hot ? `, ${hot} critical/high` : ''}. Open threads block the merge until each is addressed: fix it, open an issue to come back to it, or reply with why, then resolve. For high or critical findings, a fix commit must change the flagged file. Resolving alone does not clear them.`,
                 '',
                 `Scope: ${files.length ? files.slice(0, 20).map((f) => `\`${esc(f)}\``).join(', ') : 'n/a'}${files.length > 20 ? ` (+${files.length - 20} more)` : ''}`,
               ];
@@ -380,13 +397,17 @@ jobs:
               core.warning(`OCR digest skipped: ${error.message}`);
             }
 
-      - name: Enforce medium-or-higher OCR findings (merge gate)
+      - name: Enforce the OCR merge gate
         id: ocr-gate
         if: always()
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           OCR_OUTCOME: ${{ steps.ocr.outcome }}
           OCR_SKIPPED: ${{ steps.skip.outputs.skip }}
+          OCR_COMMENTS_FAILED: ${{ steps.ocr.outputs.comments_failed }}
+          OCR_COMMENTS_ROUTED: ${{ steps.ocr.outputs.comments_routed }}
+          GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.pr-refs.outputs.head_sha }}
+          GATE_PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         with:
           script: |
             // A skipped review (draft PR, HOLD/WIP title, fork head) passes
@@ -414,14 +435,130 @@ jobs:
             const severityOf = (comment) => String(
               comment.severity || comment.priority || comment.level || '',
             ).toLowerCase();
-            const isBlocking = (comment) =>
-              /\bcritical\b|\bhigh\b|\bmedium\b|^p0$|^p1$|^p2$|\bblocker\b/.test(severityOf(comment));
-            const blocking = comments.filter(isBlocking);
-            if (blocking.length) {
-              core.setFailed(`OCR reported ${blocking.length} medium-or-higher finding(s).`);
+            const isHighOrCritical = (comment) =>
+              /\bcritical\b|\bhigh\b|^p0$|^p1$|\bblocker\b/.test(severityOf(comment));
+            const isMediumOrHigher = (comment) =>
+              isHighOrCritical(comment) || /\bmedium\b|^p2$/.test(severityOf(comment));
+            const problems = [];
+
+            // Rule 1: this run's own high or critical findings. The model's
+            // current answer blocks the head whether or not it was posted.
+            const highInRun = comments.filter(isHighOrCritical).length;
+            if (highInRun > 0) {
+              problems.push(`OCR reported ${highInRun} high-or-critical finding(s) in this run. Fix them with a new commit.`);
+            }
+
+            // Rule 4: a medium-or-higher finding that no thread carries cannot
+            // be blocked by anything. The action's outputs arrive as strings;
+            // a value that is not a count counts as unposted (fail closed).
+            const countOf = (value) => {
+              const number = Number(value || 0);
+              return Number.isInteger(number) && number >= 0 ? number : Infinity;
+            };
+            const unposted = countOf(process.env.OCR_COMMENTS_FAILED) + countOf(process.env.OCR_COMMENTS_ROUTED);
+            if (unposted > 0 && comments.some(isMediumOrHigher)) {
+              problems.push(`${unposted} OCR finding(s) were not posted as inline threads, so no thread would block them. Re-run the review.`);
+            }
+
+            // Rule 2: open high or critical threads from earlier runs. Only
+            // bot-authored roots that carry an OCR marker count. Resolution is
+            // deliberately not read here, so a resolved thread still blocks
+            // until a later commit changes the flagged file.
+            const OCR_THREADS_QUERY = `
+              query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    reviewThreads(first: 100, after: $cursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        path
+                        comments(first: 1) {
+                          nodes { body author { __typename login } originalCommit { oid } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }`;
+            const OCR_MARKER = /<!--\s*ocr-\d+-\d+-[a-f0-9]+\s*-->/;
+            const SEVERITY_BADGE = /!\[[^\]\n]*\b(critical|high|medium|low)\b[^\]\n]*\]\(https:\/\/img\.shields\.io\/badge\//i;
+            const isOcrBotRoot = (root) => Boolean(root && root.author
+              && root.author.__typename === 'Bot' && root.author.login === 'github-actions'
+              && OCR_MARKER.test(String(root.body || '')));
+            // An unreadable severity counts as high, so it fails closed.
+            const isHighTier = (root) => {
+              const match = SEVERITY_BADGE.exec(String(root.body || ''));
+              if (!match) return true;
+              const level = match[1].toLowerCase();
+              return level === 'critical' || level === 'high';
+            };
+            const { owner, repo } = context.repo;
+            const prNumber = Number(process.env.GATE_PR_NUMBER);
+            const headSha = String(process.env.GATE_HEAD_SHA || '').trim();
+            const shaPattern = /^[a-f0-9]{40}$/i;
+            const highThreads = [];
+            let readAllThreads = false;
+            try {
+              let cursor = null;
+              for (let page = 0; page < 20 && !readAllThreads; page++) {
+                const { repository } = await github.graphql(OCR_THREADS_QUERY, {
+                  owner,
+                  repo,
+                  number: prNumber,
+                  cursor,
+                });
+                const threads = repository.pullRequest.reviewThreads;
+                for (const thread of threads.nodes) {
+                  const root = thread.comments.nodes[0];
+                  if (isOcrBotRoot(root) && isHighTier(root)) {
+                    highThreads.push({ path: thread.path, root });
+                  }
+                }
+                readAllThreads = !threads.pageInfo.hasNextPage;
+                cursor = threads.pageInfo.endCursor;
+              }
+            } catch (error) {
+              problems.push(`OCR gate could not read the review threads (${error.message}).`);
+            }
+            if (!readAllThreads && problems.length === 0) {
+              problems.push('OCR gate stopped reading review threads after 20 pages.');
+            }
+
+            // A high thread is fixed only when a commit after its finding
+            // changed the flagged file. The compare covers original commit to
+            // this head, so a same-head rerun (no commits between) stays
+            // blocked. Anything that cannot be proven counts as unfixed.
+            const unfixed = [];
+            for (const { path, root } of highThreads) {
+              const base = root.originalCommit && root.originalCommit.oid;
+              if (!path || !shaPattern.test(String(base || '')) || !shaPattern.test(headSha)) {
+                unfixed.push(path);
+                continue;
+              }
+              try {
+                const { data } = await github.rest.repos.compareCommitsWithBasehead({
+                  owner,
+                  repo,
+                  basehead: `${base}...${headSha}`,
+                });
+                const files = Array.isArray(data.files) ? data.files : [];
+                const touched = files.some((file) => file.filename === path || file.previous_filename === path);
+                if (!touched) unfixed.push(path);
+              } catch (error) {
+                unfixed.push(path);
+              }
+            }
+            if (unfixed.length > 0) {
+              problems.push(`OCR has ${unfixed.length} open high-or-critical thread(s) that no later commit has changed. Fix the flagged file in a new commit; resolving a thread does not clear it.`);
+            }
+
+            if (problems.length > 0) {
+              core.setFailed(problems.join(' '));
               return;
             }
-            core.info(`OCR gate passed: ${comments.length} finding(s), none medium or higher.`);
+            // Rule 3: medium and lower findings never fail this check. Their
+            // open threads block the merge through the branch ruleset.
+            core.info(`OCR gate passed: ${comments.length} finding(s) this run; no unfixed high-or-critical thread. Medium and lower findings do not fail this check.`);
 
       - name: Report the ocr-review status on the PR head
         if: always() && github.event_name == 'issue_comment'
