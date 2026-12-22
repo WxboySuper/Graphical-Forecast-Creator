@@ -19,7 +19,10 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
  */
 export async function isRateLimited(env, bindingName, key) {
   const limiter = env?.[bindingName];
-  if (typeof limiter?.limit !== 'function') return false;
+  if (typeof limiter?.limit !== 'function') {
+    console.warn(`[beta-worker] ${bindingName} is not configured; allowing request`);
+    return false;
+  }
   try {
     const { success } = await limiter.limit({ key });
     return success === false;
