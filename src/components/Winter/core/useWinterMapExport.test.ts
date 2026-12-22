@@ -6,6 +6,7 @@ import Modify from 'ol/interaction/Modify';
 import Polygon from 'ol/geom/Polygon';
 import { exportMapAsImage } from '../../../utils/exportUtils';
 import { useWinterMapExport } from './useWinterMapExport';
+import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
 jest.mock('../../../config/productExposureSelectors', () => ({
   ...jest.requireActual('../../../config/productExposureSelectors'),
@@ -40,6 +41,7 @@ describe('useWinterMapExport', () => {
     const area = new Feature(new Polygon([[[-96, 42], [-95, 42], [-95, 43], [-96, 42]]]));
     area.setId('selected-area');
     const modify = new Modify({ features: new Collection([area]) });
+    modify.set(WINTER_VERTEX_HANDLE_KEY, true);
     map.addInteraction(modify);
     const notify = jest.fn();
 

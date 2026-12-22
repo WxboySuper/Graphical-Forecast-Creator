@@ -5,12 +5,12 @@
  */
 import { useMemo, type RefObject } from 'react';
 import type OLMap from 'ol/Map';
-import Modify from 'ol/interaction/Modify';
 import { isExportMapExposed } from '../../../config/productExposureSelectors';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { useExportMap } from '../../DrawingTools/useExportMap';
 import type { ForecastMapHandle } from '../../Map/ForecastMap';
 import type { WinterNotify } from './winterTypes';
+import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
 export const WINTER_EXPORT_FILENAME_PREFIX = 'winter-forecast-map';
 export const WINTER_EXPORT_ROOT_SELECTOR = '.winter-map-export-root';
@@ -36,7 +36,7 @@ const createWinterMapHandle = (map: OLMap): ForecastMapHandle => ({
  */
 const hideVertexHandles = (map: OLMap): (() => void) => {
   const editing = map.getInteractions().getArray()
-    .filter((interaction): interaction is Modify => interaction instanceof Modify && interaction.getActive());
+    .filter((interaction) => interaction.get(WINTER_VERTEX_HANDLE_KEY) === true && interaction.getActive());
   editing.forEach((modify) => modify.setActive(false));
   return () => editing.forEach((modify) => modify.setActive(true));
 };
