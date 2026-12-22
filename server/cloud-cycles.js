@@ -60,7 +60,7 @@ const assertOwnedBy = (existingData, uid) => {
 };
 
 /** An existing cycle must be the owner's and stay in its workspace; a new one needs room under the cap. */
-const assertCycleWritable = async (db, transaction, existing, uid, workspaceId) => {
+const assertCycleWritable = async ({ db, transaction, existing, uid, workspaceId }) => {
   if (!existing.exists) return assertWorkspaceHasRoom(db, transaction, uid, workspaceId);
   assertOwnedBy(existing.data(), uid);
   return assertSameWorkspace(existing.data(), workspaceId);
@@ -73,7 +73,7 @@ const saveCloudCycle = async (db, uid, cycle) => {
   const workspaceId = getCloudCycleWorkspace(cycle.metadata);
   await db.runTransaction(async (transaction) => {
     const existing = await transaction.get(cycleRef);
-    await assertCycleWritable(db, transaction, existing, uid, workspaceId);
+    await assertCycleWritable({ db, transaction, existing, uid, workspaceId });
     transaction.set(cycleRef, { ...cycle.metadata, id: cycle.id, userId: uid, label: cycle.label, cycleDate: cycle.cycleDate, payloadBytes: cycle.payloadBytes });
     transaction.set(payloadRef, { payloadJson: cycle.payloadJson, payloadBytes: cycle.payloadBytes });
   });

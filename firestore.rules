@@ -448,6 +448,8 @@ service cloud.firestore {
       allow update: if hasPremiumAccess() &&
         resource.data.userId == request.auth.uid &&
         request.resource.data.userId == resource.data.userId &&
+        // Quotas are per workspace, so a cycle cannot move. A missing id is legacy Severe.
+        request.resource.data.get('workspaceId', 'severe') == resource.data.get('workspaceId', 'severe') &&
         isValidCloudCycle(request.resource.data, cycleId);
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
