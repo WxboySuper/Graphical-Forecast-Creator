@@ -785,6 +785,10 @@ function finishCloudLoadRequest({
 
 const WINTER_COPY_ERROR = 'That cloud copy belongs to the Winter workspace.';
 
+/** True when the loaded library list already shows this cycle as a Winter copy. */
+const isListedWinterCopy = (cycles: CloudCycleMetadata[], cycleId: string): boolean =>
+  cycles.some((cycle) => cycle.id === cycleId && cycle.workspaceId === 'winter');
+
 /** Turns a loaded Winter copy into a failed load, so Severe consumers never receive it. */
 const refuseWinterResult = (
   result: Awaited<ReturnType<typeof loadCloudCycle>>,
@@ -816,7 +820,7 @@ function useCloudLoadCycle({
       }
       // A listed Winter copy is refused without a request. This instance may not have the list yet,
       // so the loaded payload is checked again below.
-      if (!options?.allowWinter && cycles.some((cycle) => cycle.id === cycleId && cycle.workspaceId === 'winter')) {
+      if (!options?.allowWinter && isListedWinterCopy(cycles, cycleId)) {
         setError(WINTER_COPY_ERROR);
         return null;
       }
