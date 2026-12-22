@@ -80,4 +80,21 @@ describe('DiscussionPanel length limit', () => {
 
     expect(screen.getByRole('alert')).toBeTruthy();
   });
+  it('puts the caret at the end of the kept text after a refused change', () => {
+    const onChange = jest.fn();
+    renderPanel('Saved text', onChange);
+    const editor = screen.getByRole('textbox', { name: 'Forecast discussion' });
+    const caret = document.createRange();
+    caret.selectNodeContents(editor);
+    caret.collapse(false);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(caret);
+
+    typeIntoEditor('x'.repeat(MAX_WINTER_DISCUSSION_LENGTH + 1));
+
+    const selection = window.getSelection();
+    const range = selection?.getRangeAt(0);
+    expect(range?.startContainer).toBe(editor);
+    expect(range?.startOffset).toBe(editor.childNodes.length);
+  });
 });
