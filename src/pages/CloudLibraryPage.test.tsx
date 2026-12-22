@@ -112,7 +112,7 @@ describe("CloudLibraryPage", () => {
     mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "none", hasSubscriptionHistory: true });
     renderPage();
     expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
-    expect(screen.getByText("Premium expired")).toBeTruthy();
+    expect(screen.getAllByText("Premium expired").length).toBeGreaterThan(0);
   });
 
   it("does not show the expired-premium notice for a free account that never subscribed", () => {

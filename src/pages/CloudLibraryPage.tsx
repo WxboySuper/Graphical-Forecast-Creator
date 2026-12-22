@@ -16,6 +16,7 @@ import { Input } from '../components/ui/input';
 import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { PRICING_COPY } from '../billing/pricingCopy';
+import { isPremiumLapsed } from '../billing/premiumLapse';
 import { useCloudCycles } from '../hooks/useCloudCycles';
 import { CloudCycleMetadata } from '../types/cloudCycles';
 import { getBuildTarget } from '../config/buildTarget';
@@ -1054,7 +1055,7 @@ const useCloudLibraryWorkspaceNavigation = (cycles: CloudCycleMetadata[]) => {
 const CloudLibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { premiumActive, effectiveSource } = useEntitlement();
+  const { premiumActive, effectiveSource, hasSubscriptionHistory } = useEntitlement();
   const { cycles, loading, error, loadCycle, deleteCycle, renameCycle, refreshCycles } = useCloudCycles();
   const { tabs, activeTab, visibleCycles, handleTabChange } = useCloudLibraryWorkspaceNavigation(cycles);
   const {
@@ -1073,7 +1074,7 @@ const CloudLibraryPage: React.FC = () => {
   });
 
   const canWrite = premiumActive;
-  const isExpiredPremium = !premiumActive && effectiveSource === 'stripe';
+  const isExpiredPremium = isPremiumLapsed({ premiumActive, effectiveSource, hasSubscriptionHistory });
   const cycleCountLabel = useMemo(
     () => `${visibleCycles.length} cloud cycle${visibleCycles.length === 1 ? '' : 's'}`,
     [visibleCycles.length],
