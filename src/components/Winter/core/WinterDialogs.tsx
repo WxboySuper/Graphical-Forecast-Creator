@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CloudUpload, Download, ExternalLink, FileDown, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../ui/dialog';
+import { MAX_WINTER_TITLE_LENGTH } from '../../../utils/winterValidation';
 import { Button } from '../../ui/button';
 import {
   WINTER_UNOFFICIAL_NOTICE,
@@ -122,6 +123,7 @@ export const WinterSaveDialog: React.FC<WinterSaveDialogProps> = ({
               <input
                 type="text"
                 value={doc.title}
+                maxLength={MAX_WINTER_TITLE_LENGTH}
                 placeholder="Untitled winter forecast"
                 onChange={(event) => {
                   const nextTitle = event.target.value;

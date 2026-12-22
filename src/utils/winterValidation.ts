@@ -29,8 +29,9 @@ export const MAX_WINTER_AREA_VERTICES = 5000;
 export const MAX_WINTER_NAME_LENGTH = 200;
 export const MAX_WINTER_LABEL_LENGTH = 120;
 export const MAX_WINTER_TIMELINE_DETAIL_LENGTH = 1000;
+export const MAX_WINTER_TITLE_LENGTH = 120;
 
-const FORECAST_KEYS = ['windows', 'layers', 'areas', 'timeline', 'discussion', 'amountUnit'];
+const FORECAST_KEYS = ['title', 'windows', 'layers', 'areas', 'timeline', 'discussion', 'amountUnit'];
 const WINDOW_KEYS = ['id', 'name', 'kind', 'startsAt', 'endsAt'];
 const CATEGORY_KEYS = ['id', 'label', 'color', 'minAmount', 'maxAmount'];
 const LAYER_KEYS = ['id', 'windowId', 'name', 'precipitationType', 'displayMode', 'categories', 'thresholds', 'visible'];
@@ -258,9 +259,13 @@ export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEn
 const isCollectionOf = <T>(value: unknown, check: (entry: unknown) => entry is T): value is T[] =>
   Array.isArray(value) && value.every(check) && hasUniqueIds(value as Array<{ id: string }>);
 
-/** True when amount unit and discussion are valid. */
+/** True when title is absent (saves from before titles existed) or text within the length limit. */
+const isTitle = (value: unknown): boolean =>
+  value === undefined || (typeof value === 'string' && value.length <= MAX_WINTER_TITLE_LENGTH);
+
+/** True when amount unit, title, and discussion are valid. */
 const isForecastHeader = (value: WinterRecord): boolean =>
-  isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion);
+  isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion) && isTitle(value.title);
 
 /** True when value is a valid Winter forecast. */
 export const validateWinterForecast = (value: unknown): value is WinterForecast => {
@@ -299,6 +304,10 @@ export const getWinterValidationError = (value: unknown): string | null => {
   if (!isRecord(value)) return 'Winter forecast must be an object.';
   if (!hasOnlyKeys(value, FORECAST_KEYS)) return 'Winter forecast contains unsupported fields.';
   if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return 'Winter amount unit is unsupported.';
+  if (value.title !== undefined && typeof value.title !== 'string') return 'Winter title must be text.';
+  if (typeof value.title === 'string' && value.title.length > MAX_WINTER_TITLE_LENGTH) {
+    return `Winter title exceeds ${MAX_WINTER_TITLE_LENGTH} characters.`;
+  }
   if (typeof value.discussion !== 'string') return 'Winter discussion must be text.';
   if (value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH) {
     return `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`;
