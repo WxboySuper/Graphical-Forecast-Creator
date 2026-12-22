@@ -4,16 +4,12 @@
  */
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
+import { prepareAppState } from './testSetup';
 
 const PACKAGE_PATH = path.join(__dirname, 'fixtures', 'forecast-grade-minimal-package.json');
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('gfc-local-beta-bypass', 'true');
-    localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
-    localStorage.setItem('gfc-telemetry-consent', 'denied');
-  });
+  await prepareAppState(page);
 });
 
 for (const width of [390, 600, 700]) {
