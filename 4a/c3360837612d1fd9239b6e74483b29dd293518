@@ -1,0 +1,21 @@
+src/hooks/useCloudCycles.test.ts
+  s_c90b13f07f983e::t_26468b7f4983ad 478-489
+src/components/Winter/core/useWinterCloud.test.tsx
+  s_c90b13f07f983e::t_26468b7f4983ad 42,53-54,113-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ac3360837612d1fd9239b6e74483b29dd293518",
+  "prompts": {},
+  "sessions": {
+    "s_c90b13f07f983e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e4199588-9268-491c-ac6d-611d1cee5c34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
