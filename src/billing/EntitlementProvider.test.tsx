@@ -417,4 +417,78 @@ describe('EntitlementProvider', () => {
     });
     expect(global.fetch).toHaveBeenCalledWith('/api/billing/config');
   });
+  describe('subscription history', () => {
+    const subscriptionEntitlement = (overrides: Record<string, unknown>) => ({
+      uid: 'user-123',
+      premiumActive: false,
+      effectiveSource: 'none',
+      planInterval: null,
+      billingStatus: 'inactive',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: null,
+      betaOverrideActive: false,
+      ...overrides,
+    });
+
+    const renderSignedInEntitlement = async (document: Record<string, unknown>) => {
+      (onSnapshot as jest.Mock).mockImplementation((_reference, onNext) => {
+        onNext({ exists: () => true, data: () => document });
+        return jest.fn();
+      });
+      (useAuth as jest.Mock).mockReturnValue({
+        hostedAuthEnabled: true,
+        status: 'signed_in',
+        user: { uid: 'user-123', getIdToken: jest.fn().mockResolvedValue('token') },
+      });
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ billingEnabled: true, checkoutEnabled: true }),
+      });
+      const { result } = renderHook(() => useEntitlement(), {
+        wrapper: ({ children }) => <EntitlementProvider>{children}</EntitlementProvider>,
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      return result;
+    };
+
+    test('reports a subscription that existed once its subscription id is on record', async () => {
+      const result = await renderSignedInEntitlement(subscriptionEntitlement({ stripeSubscriptionId: 'sub_1', stripeCustomerId: 'cus_1' }));
+
+      expect(result.current.hasSubscriptionHistory).toBe(true);
+    });
+
+    test('reads subscription history from the Clerk worker record after Premium ends', async () => {
+      (isBetaClerkD1Mode as jest.Mock).mockReturnValue(true);
+      (fetchBetaApi as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({
+          entitlement: subscriptionEntitlement({ effectiveSource: 'none', stripeCustomerId: 'cus_1', stripeSubscriptionId: 'sub_1', billingStatus: 'canceled' }),
+        }),
+      });
+      (useAuth as jest.Mock).mockReturnValue({
+        hostedAuthEnabled: true,
+        status: 'signed_in',
+        user: { uid: 'user-123', getIdToken: jest.fn().mockResolvedValue('token') },
+      });
+      const { result } = renderHook(() => useEntitlement(), {
+        wrapper: ({ children }) => <EntitlementProvider>{children}</EntitlementProvider>,
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(result.current.premiumActive).toBe(false);
+      expect(result.current.hasSubscriptionHistory).toBe(true);
+    });
+
+    test('does not treat a Stripe customer alone as subscription history', async () => {
+      const result = await renderSignedInEntitlement(subscriptionEntitlement({ stripeCustomerId: 'cus_1' }));
+
+      expect(result.current.hasSubscriptionHistory).toBe(false);
+    });
+  });
 });

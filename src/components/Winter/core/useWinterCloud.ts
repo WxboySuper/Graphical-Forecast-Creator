@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useEntitlement } from '../../../billing/EntitlementProvider';
+import { isPremiumLapsed } from '../../../billing/premiumLapse';
 import { useCloudCycles } from '../../../hooks/useCloudCycles';
 import type { CloudCycleMetadata, CloudCycleContext } from '../../../types/cloudCycles';
 import { trackEvent } from '../../../lib/telemetry';
@@ -172,7 +173,7 @@ export const useWinterCloud = ({
   notify: WinterNotify;
 }): WinterCloud => {
   const forecast = useSelector(selectWinterForecast);
-  const { premiumActive, stripeCustomerId } = useEntitlement();
+  const { premiumActive, effectiveSource, hasSubscriptionHistory } = useEntitlement();
   const { saveCycle, markAsCurrent, clearCurrent, currentCloud, cycles = [] } = useCloudCycles();
   const [saving, setSaving] = useState(false);
   const [lastCloudSave, setLastCloudSave] = useState<string | null>(null);
@@ -223,7 +224,6 @@ export const useWinterCloud = ({
     setLastCloudSave(null);
   }, [clearCurrent, userId]);
 
-  // A Stripe customer means this account has had Premium. The Clerk worker reports effectiveSource 'none' once it lapses.
-  const plan: WinterCloudState['plan'] = premiumActive ? 'active' : stripeCustomerId ? 'lapsed' : 'free';
+  const plan: WinterCloudState['plan'] = premiumActive ? 'active' : isPremiumLapsed({ premiumActive, effectiveSource, hasSubscriptionHistory }) ? 'lapsed' : 'free';
   return { cloudState: { plan, lastCloudSave, saving }, saveToCloud, forgetCloudCopy };
 };

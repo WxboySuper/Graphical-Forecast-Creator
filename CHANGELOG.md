@@ -20,6 +20,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Premium-expired notice on beta:** After a Premium subscription ends on beta, Cloud Library now shows the expired-premium notice, and Winter treats an account as lapsed only after a subscription has existed, so an abandoned checkout no longer shows a lapsed Premium state.
 - **Cloud Library after Premium ends:** Saved forecasts can now be deleted without an active Premium subscription. Saving and renaming still need Premium.
 - **Toolbar and map toggle status cues:** Forecast toolbar outlook, probability, ghost layer, and base map buttons, map drawing and edit mode buttons, and Winter comparison window buttons now announce their pressed state to screen readers, low-probability outlook buttons show a visible Low badge alongside screen-reader text instead of a color-only dot, and Year in Forecasting scene jump buttons announce the current scene.
 - **Accessible button, toast, and link contrast:** Updated shared light- and dark-mode color tokens for buttons and their solid hover states, toast notifications, footer links, header mode toggles, and muted labels so text maintains WCAG AA readability across both themes.
