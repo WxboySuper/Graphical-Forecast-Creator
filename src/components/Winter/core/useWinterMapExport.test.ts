@@ -87,7 +87,6 @@ describe('useWinterMapExport', () => {
 
   it('keeps vertex handles hidden until the last of two overlapping captures ends', async () => {
     const map = new OLMap({});
-    const notify = jest.fn();
     const modify = new Modify({ features: new Collection() });
     modify.set(WINTER_VERTEX_HANDLE_KEY, true);
     map.addInteraction(modify);
