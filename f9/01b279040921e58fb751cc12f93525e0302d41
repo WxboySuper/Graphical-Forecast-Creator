@@ -1,0 +1,93 @@
+.github/workflows/release-stable.yml
+  s_df1fc77acdf9da::t_79eae8543b19d0 28-35,47,49-62
+CHANGELOG.md
+  s_df1fc77acdf9da::t_29f3f4f9d356b5 15,25-28
+cloudflare/production-api-parity.test.mjs
+  s_df1fc77acdf9da::t_96b87d681b2295 1-129
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_df1fc77acdf9da::t_3f21be6c60b0de 1-80
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_df1fc77acdf9da::t_89e741e8553f82 1-78
+desktop/pnpm-lock.yaml
+  s_df1fc77acdf9da::t_2a55d343493203 7-12,74-75,685-687,925-927,1122,1138,1273,1278-1279,1538,1859,1861,1896,2098
+desktop/pnpm-workspace.yaml
+  s_df1fc77acdf9da::t_b0738b44bf7fb2 8-15
+docs/agents/release-ops.md
+  s_df1fc77acdf9da::t_f10fe2c7945861 69,97-98,115-120
+docs/architecture/winter-state-contract.md
+  s_df1fc77acdf9da::t_ad664a7930c382 11-15
+e2e/winter-bottom-toasts.spec.ts
+  s_df1fc77acdf9da::t_37e77737b86dc6 1-67
+scripts/resolve-production-auth-backend.mjs
+  s_df1fc77acdf9da::t_c4d1e8d73456f7 1-58
+scripts/resolve-production-auth-backend.test.mjs
+  s_df1fc77acdf9da::t_f606b868e9202d 1-110
+src/components/DrawingTools/useExportMap.ts
+  s_df1fc77acdf9da::t_c39cf36cae59d1 28-29,38,41-42,45-47,49,58-74,131,160,167
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_df1fc77acdf9da::t_4dbc5231077b5f 145
+src/components/Winter/bottom/WinterBottomWorkspace.css
+  s_df1fc77acdf9da::t_e7f4e5ec5d8d51 123-149
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_df1fc77acdf9da::t_ca5720a01b03bd 52,57
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_df1fc77acdf9da::t_5a54b10ca434db 18,70,154
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_df1fc77acdf9da::t_fa53fb6a6e46ee 21,202
+src/components/Winter/core/useWinterCloud.ts
+  s_df1fc77acdf9da::t_b7e9145c4f6750 33,93
+src/components/Winter/core/useWinterForecast.test.ts
+  s_df1fc77acdf9da::t_99c8413d669fc9 5-6,84-96,925-1127
+src/components/Winter/core/useWinterForecast.ts
+  s_df1fc77acdf9da::t_18c6c595cd56c4 11,13-14,22,54-55,61-90,98-110,139,202-206,209-216,223-242,392-394
+src/components/Winter/core/useWinterMapExport.test.ts
+  s_df1fc77acdf9da::t_58f607ecd686c3 1-120
+src/components/Winter/core/useWinterMapExport.ts
+  s_df1fc77acdf9da::t_bd7914be9d9615 8,14,34-86,102
+src/components/Winter/core/winterCategoryRange.ts
+  s_df1fc77acdf9da::t_52878350860bbb 1-13
+src/components/Winter/core/winterHistoryShortcuts.ts
+  s_df1fc77acdf9da::t_04455973354709 1-47
+src/components/Winter/core/winterModel.test.ts
+  s_df1fc77acdf9da::t_35821c8b0f2ce8 5,194-230
+src/components/Winter/core/winterModel.ts
+  s_df1fc77acdf9da::t_8e230d7436405f 140-170
+src/components/Winter/core/winterToastText.test.ts
+  s_df1fc77acdf9da::t_7638dd58248c06 1-16
+src/components/Winter/core/winterToastText.ts
+  s_df1fc77acdf9da::t_47343cff208d2f 1-8
+src/components/Winter/core/winterVertexHandles.ts
+  s_df1fc77acdf9da::t_66575cd3e7935e 1-6
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_df1fc77acdf9da::t_a87f6234820c12 39,50,237-238,244,433-560
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_df1fc77acdf9da::t_21ad9546719e98 36,133,225
+src/components/Winter/sidebar/panels/CategoriesSection.tsx
+  s_df1fc77acdf9da::t_668dea1357355b 5,7,99-103,128,136,155
+src/components/Winter/sidebar/panels/LayersPanel.tsx
+  s_df1fc77acdf9da::t_9173358cdbd894 5,16,175,435,486-487
+src/hooks/useWinterAutoSave.ts
+  s_df1fc77acdf9da::t_d88ed4aba50f69 2,4,11-47,96,117-119,123
+src/store/winterSlice.test.ts
+  s_df1fc77acdf9da::t_0837f5d94638e1 19,265-278
+src/store/winterSlice.ts
+  s_df1fc77acdf9da::t_0d3b02ccdeac59 34-35,58,61,66,68-69,200-205,209,215,229
+src/utils/winterValidation.test.ts
+  s_df1fc77acdf9da::t_e763f4b9655f6c 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f901b279040921e58fb751cc12f93525e0302d41",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
