@@ -8,8 +8,10 @@
  * Redux envelope autosaves through `useWinterAutoSave`.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
+import type { WinterState } from '../../../store/winterSlice';
+import { isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
   redoWinterEdit,
@@ -93,6 +95,7 @@ export interface WinterForecastController {
 // skipcq: JS-D1001
 export const useWinterForecast = (userId?: string | null, enabled = true): WinterForecastController => {
   const dispatch = useDispatch<AppDispatch>();
+  const store = useStore<{ winter: WinterState }>();
   const { syncRestoredBaseline } = useWinterAutoSave(userId, enabled);
   const forecast = useSelector(selectWinterForecast);
   const canUndo = useSelector(selectWinterCanUndo);
@@ -155,14 +158,18 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       previousSaveFailed = !saveWinterDoc(docRef.current, previousUserRef.current);
     }
     const restore = resolveWinterRestore(userId);
+    // A layout switch remounts this hook for the same account: keep the live forecast and its undo history.
+    const keepsLiveForecast = isWinterAccountLoaded(store, userId);
+    const restoredForecast = keepsLiveForecast ? store.getState().winter.forecast : restore.forecast;
+    if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
+    markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
     areaCoalesceRef.current = null;
-    forecastRef.current = restore.forecast;
+    forecastRef.current = restoredForecast;
     activeCategoriesRef.current = restore.activeCategories;
     thresholdsRef.current = restore.thresholds;
-    docRef.current = projectWinterDoc(restore.editor, restore.forecast, restore.activeCategories, restore.thresholds);
-    dispatch(replaceWinterForecast(restore.forecast));
-    syncRestoredBaseline(restore.forecast);
+    docRef.current = projectWinterDoc(restore.editor, restoredForecast, restore.activeCategories, restore.thresholds);
+    syncRestoredBaseline(restoredForecast);
     setEditor(restore.editor);
     setActiveCategories(restore.activeCategories);
     setThresholds(restore.thresholds);
@@ -172,7 +179,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     setSaveStatus(previousSaveFailed ? 'error' : 'saved');
     restoredScopeRef.current = scopeKey;
     previousUserRef.current = userId;
-  }, [dispatch, enabled, syncRestoredBaseline, userId]);
+  }, [dispatch, enabled, store, syncRestoredBaseline, userId]);
 
   // Save after a short pause on edits; a failed write stays visible as an error instead of claiming success.
   useEffect(() => {
