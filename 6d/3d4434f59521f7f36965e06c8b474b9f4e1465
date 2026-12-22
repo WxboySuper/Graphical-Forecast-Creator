@@ -1,0 +1,30 @@
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_c90b13f07f983e::t_b93699e5cb0727 19
+src/components/Winter/bottom/useWinterBottomActions.ts
+  s_c90b13f07f983e::t_f458aeb85e9e37 186
+  s_c90b13f07f983e::t_5ab21df72b700b 212
+  s_c90b13f07f983e::t_88fac941f1aef6 193
+  s_c90b13f07f983e::t_02e81249ef6269 30-31,170,182,190,206
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_c90b13f07f983e::t_5c764fe5cbbf32 65,263,269,273,280,302,308
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_c90b13f07f983e::t_02e81249ef6269 44
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_c90b13f07f983e::t_4c650927cc5937 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d3d4434f59521f7f36965e06c8b474b9f4e1465",
+  "prompts": {},
+  "sessions": {
+    "s_c90b13f07f983e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e4199588-9268-491c-ac6d-611d1cee5c34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
