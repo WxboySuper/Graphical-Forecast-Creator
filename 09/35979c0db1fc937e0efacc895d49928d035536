@@ -1,0 +1,21 @@
+src/store/forecastRollover.ts
+  s_789d55b3ee325c::t_01d7ad56273c97 53-56,58-59,61,63,66,81-83
+src/hooks/autoCategoricalCleanup.ts
+  s_789d55b3ee325c::t_01d7ad56273c97 26,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0935979c0db1fc937e0efacc895d49928d035536",
+  "prompts": {},
+  "sessions": {
+    "s_789d55b3ee325c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc80fb19-cc23-49b9-9861-7257059bbf36",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
