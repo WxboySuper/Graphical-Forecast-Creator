@@ -1,0 +1,21 @@
+firestore.rules
+  s_c336634486abff::t_f75093ee604ab2 451-452
+server/cloud-cycles.js
+  s_c336634486abff::t_0275a42248cf32 63,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b4ec75a44f93c978780a81bd5105495baf08777",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
