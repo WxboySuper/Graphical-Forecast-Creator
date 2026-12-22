@@ -3,7 +3,7 @@
  *
  * This file defines the shared TypeScript shapes for saved cloud cycles, sync state, and related metadata. Runtime persistence and validation live in cloud-cycle services.
  */
-import type { ForecastWorkspacePayload } from '../utils/forecastWorkspaceEnvelope';
+import type { CloudCyclePayload } from '../utils/forecastWorkspaceEnvelope';
 import type { CycleMetadata } from './workflow';
 import type { ForecastWorkspaceId } from '../config/forecastWorkspaces';
 
@@ -34,7 +34,8 @@ export interface CloudCycleMetadata {
  * Full cloud cycle including both metadata and serialized payload
  */
 export interface CloudCycle extends CloudCycleMetadata {
-  payload: ForecastWorkspacePayload;
+  /** Severe/Custom forecast payloads or a Winter envelope, discriminated on `workspaceId`. */
+  payload: CloudCyclePayload;
   /** v2 workflow metadata for the cycle (optional, present for workflow-imported cycles). */
   workflowMetadata?: CycleMetadata;
 }

@@ -1,6 +1,7 @@
 import type { ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastWorkspace, requireForecastWorkspaceId } from '../config/forecastWorkspaces';
 import type { DiscussionData, GFCForecastSaveData } from '../types/outlooks';
+import type { WinterForecast } from '../types/winter';
 
 /**
  * Owns the workspace save envelope and nothing else.
@@ -23,6 +24,25 @@ export interface ForecastWorkspaceSaveEnvelope {
 }
 
 export type ForecastWorkspacePayload = ForecastWorkspaceSaveEnvelope | GFCForecastSaveData;
+
+/**
+ * Winter's own cloud payload. The envelope matches the local Winter save
+ * (`src/utils/winterPersistence.ts`) and is never a Severe forecast variant, so
+ * `workspaceId` is a literal that discriminates it from the forecast payloads.
+ */
+export interface WinterWorkspaceSaveEnvelope {
+  schemaVersion: typeof FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION;
+  workspaceId: 'winter';
+  forecast: WinterForecast;
+}
+
+/**
+ * Every payload a cloud cycle can hold. Untagged legacy forecast data and
+ * Severe/Custom envelopes stay in `ForecastWorkspacePayload`. A payload whose
+ * `workspaceId` is `'winter'` is a Winter envelope, and readers narrow on that
+ * tag before they touch `forecast`.
+ */
+export type CloudCyclePayload = ForecastWorkspacePayload | WinterWorkspaceSaveEnvelope;
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -93,11 +113,15 @@ export const isWorkspaceSaveEnvelope = (value: unknown): value is ForecastWorksp
 
 /** Extracts the forecast data from either a new envelope or a legacy payload. */
 export const getForecastDataFromWorkspacePayload = (
-  payload: ForecastWorkspacePayload,
+  payload: CloudCyclePayload,
 ): GFCForecastSaveData => {
-  if (!declaresWorkspaceEnvelope(payload)) return payload as GFCForecastSaveData;
-  if (!isWorkspaceSaveEnvelope(payload)) {
+  if (isRecord(payload) && payload.workspaceId === 'winter') {
+    throw new Error('This forecast belongs to the Winter workspace and has no Severe forecast data.');
+  }
+  const forecastPayload = payload as ForecastWorkspacePayload;
+  if (!declaresWorkspaceEnvelope(forecastPayload)) return forecastPayload as GFCForecastSaveData;
+  if (!isWorkspaceSaveEnvelope(forecastPayload)) {
     throw new Error('This workspace forecast is incomplete or invalid.');
   }
-  return payload.forecast;
+  return forecastPayload.forecast;
 };
