@@ -40,6 +40,12 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({ doc, updat
     setCatError('');
   }, [activeLayer?.id]);
 
+  // A unit change converts the saved bounds, so an open form would hold stale numbers. Close it instead.
+  useEffect(() => {
+    setCatFormOpen(false);
+    setCatError('');
+  }, [doc.amountUnit]);
+
   // skipcq: JS-D1001
   const selectCategory = (layerId: string, categoryId: string): void => {
     updateDoc((previous) => ({

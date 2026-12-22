@@ -17,7 +17,7 @@ import {
   selectWinterCanRedo,
   selectWinterCanUndo,
   selectWinterForecast,
-  setWinterAmountUnit,
+  changeWinterAmountUnit,
   setWinterAreas,
   setWinterDiscussion,
   setWinterLayers,
@@ -56,11 +56,16 @@ import type { WinterForecast } from '../../../types/winter';
 const AUTOSAVE_DELAY_MS = 450;
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
-  if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
+  if (update.amountUnitChanged) {
+    dispatch(changeWinterAmountUnit({
+      amountUnit: update.forecast.amountUnit,
+      layers: update.layersChanged ? update.layers : undefined,
+    }));
+  }
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
   if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.layersChanged) dispatch(setWinterLayers(update.layers));
+  if (update.layersChanged && !update.amountUnitChanged) dispatch(setWinterLayers(update.layers));
   if (update.areasChanged) dispatch(setWinterAreas(update.areas));
   if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
 };
