@@ -177,6 +177,8 @@ export const parseWinterFreeTextTime = (request: WinterFreeTextTimeRequest): Win
   return Number.isFinite(ms) ? { ms } : null;
 };
 
+/** A clock written with digits: 7 PM, 7:00 AM, or 19:00. Word times such as noon carry none. */
+const NUMERIC_CLOCK = /\b\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}:\d{2}\b/i;
 const WEEKDAY = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i;
 const isCalendarDated = (text: string): boolean =>
   parseCalendarDate({ value: text }, MONTH_DAY_SPEC) !== null
@@ -219,6 +221,7 @@ export const isReversedWinterRange = ({ starts, ends }: { starts: string; ends: 
   const startText = starts.trim();
   const endText = ends.trim();
   if (!HAS_DIGIT.test(startText) || !HAS_DIGIT.test(endText)) return false;
+  if (!NUMERIC_CLOCK.test(startText) || !NUMERIC_CLOCK.test(endText)) return false;
   const startDated = isCalendarDated(startText);
   if (startDated !== isCalendarDated(endText)) return false;
   const start = parseWinterFreeTextTime({ value: startText });
