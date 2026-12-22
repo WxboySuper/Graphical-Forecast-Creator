@@ -66,7 +66,7 @@ const AUTOSAVE_DELAY_MS = 450;
 const mountedLayoutsByStore = new WeakMap<object, number>();
 const liveOverridesByStore = new WeakMap<
   object,
-  { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides }
+  { activeCategories: ActiveCategoryOverrides; thresholds: ThresholdOverrides; editor: WinterEditorFields }
 >();
 
 /** Picks the forecast and overrides to show after a restore: the live copy on a same-account remount, else the saved draft. */
@@ -74,13 +74,18 @@ const resolveRestoredState = (
   store: { getState: () => { winter: WinterState } },
   keepsLiveForecast: boolean,
   restore: WinterRestoreState,
-) => ({
-  forecast: keepsLiveForecast ? store.getState().winter.forecast : restore.forecast,
-  overrides: (keepsLiveForecast && liveOverridesByStore.get(store)) || {
-    activeCategories: restore.activeCategories,
-    thresholds: restore.thresholds,
-  },
-});
+) => {
+  // A layout switch keeps the live editor fields too: the saved draft may lag behind unsaved edits.
+  const live = keepsLiveForecast ? liveOverridesByStore.get(store) : undefined;
+  return {
+    forecast: keepsLiveForecast ? store.getState().winter.forecast : restore.forecast,
+    editor: live?.editor ?? restore.editor,
+    overrides: live ?? {
+      activeCategories: restore.activeCategories,
+      thresholds: restore.thresholds,
+    },
+  };
+};
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.amountUnitChanged) dispatch(setWinterAmountUnit(update.forecast.amountUnit));
@@ -185,7 +190,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     const restore = resolveWinterRestore(userId);
     // A layout switch remounts this hook for the same account: keep the live forecast, its overrides and its undo history.
     const keepsLiveForecast = isWinterAccountLoaded(store, userId);
-    const { forecast: restoredForecast, overrides } = resolveRestoredState(store, keepsLiveForecast, restore);
+    const { forecast: restoredForecast, editor: restoredEditor, overrides } = resolveRestoredState(store, keepsLiveForecast, restore);
     if (!keepsLiveForecast) dispatch(replaceWinterForecast(restore.forecast));
     markWinterAccountLoaded(store, userId);
     dirtyRef.current = false;
@@ -193,9 +198,9 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
     forecastRef.current = restoredForecast;
     activeCategoriesRef.current = overrides.activeCategories;
     thresholdsRef.current = overrides.thresholds;
-    docRef.current = projectWinterDoc(restore.editor, restoredForecast, overrides.activeCategories, overrides.thresholds);
+    docRef.current = projectWinterDoc(restoredEditor, restoredForecast, overrides.activeCategories, overrides.thresholds);
     syncRestoredBaseline(restoredForecast);
-    setEditor(restore.editor);
+    setEditor(restoredEditor);
     setActiveCategories(overrides.activeCategories);
     setThresholds(overrides.thresholds);
     setToolState('select');
@@ -215,6 +220,7 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
       liveOverridesByStore.set(store, {
         activeCategories: activeCategoriesRef.current,
         thresholds: thresholdsRef.current,
+        editor: editorFieldsFromDoc(docRef.current),
       });
       mountedLayoutsByStore.set(store, (mountedLayoutsByStore.get(store) ?? 1) - 1);
       // Forget the mark only if no layout is still mounted on this store when the timer runs.
