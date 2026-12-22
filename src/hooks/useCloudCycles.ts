@@ -806,9 +806,17 @@ function useCloudLoadCycle({
         setError(blockedError);
         return null;
       }
-      if (!options?.allowWinter && cycles.find((cycle) => cycle.id === cycleId)?.workspaceId === 'winter') {
-        setError('That cloud copy belongs to the Winter workspace.');
-        return null;
+      if (!options?.allowWinter) {
+        // Fail closed: a cycle that is not in the library list, or is a Winter copy, never reaches Severe consumers.
+        const listed = cycles.find((cycle) => cycle.id === cycleId);
+        if (!listed) {
+          setError('That cloud cycle is no longer in your library.');
+          return null;
+        }
+        if (listed.workspaceId === 'winter') {
+          setError('That cloud copy belongs to the Winter workspace.');
+          return null;
+        }
       }
 
       const authenticatedUserId = userId as string;
