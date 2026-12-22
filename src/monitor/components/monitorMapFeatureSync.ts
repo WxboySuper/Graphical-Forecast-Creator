@@ -98,10 +98,16 @@ export const syncAlertFeatures = (
       return;
     }
 
-    const olFeatures = format.readFeatures(feature, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    });
+    let olFeatures: ReturnType<GeoJSON['readFeatures']>;
+    try {
+      olFeatures = format.readFeatures(feature, {
+        dataProjection: 'EPSG:4326',
+        featureProjection: 'EPSG:3857',
+      });
+    } catch {
+      // One unreadable alert must not unmount Monitor. Skip it and keep the rest.
+      return;
+    }
 
     olFeatures.forEach((olFeature) => {
       if ('setProperties' in olFeature && typeof olFeature.setProperties === 'function') {
