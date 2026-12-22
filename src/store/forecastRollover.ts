@@ -50,7 +50,7 @@ const getDayBucket = (day: DayType): DayBucket => {
 };
 
 /**
- * Turns copied categorical features into ordinary content on a day in another
+ * Turns generated categorical features into ordinary content on a day in another
  * compatibility group. The probabilistic source does not travel with them, so
  * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
  * would leave them read-only in the editor and skipped by land trimming.
@@ -60,7 +60,10 @@ const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string,
   map.forEach((features, probability) => {
     copied.set(probability, features.map((feature) => ({
       ...feature,
-      properties: { ...feature.properties, derivedFrom: 'copied' },
+      // Only generated provenance is downgraded; manual areas keep theirs.
+      properties: feature.properties?.derivedFrom === 'auto-generated'
+        ? { ...feature.properties, derivedFrom: 'copied' }
+        : { ...feature.properties },
     })));
   });
   return copied;
