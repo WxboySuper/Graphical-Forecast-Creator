@@ -994,7 +994,9 @@ const OpenLayersForecastMap = forwardRef<MapAdapterHandle<OLMap> | null, OpenLay
                 isSignificant: drawingState.isSignificant,
               },
             };
-            dispatch(addFeature({ feature, day: drawDay }));
+            // Pass the significance captured at draw start: a trim can finish
+            // after a day switch has reset the drawing state.
+            dispatch(addFeature({ feature, day: drawDay, isSignificant: drawingState.isSignificant }));
           } catch (error) {
             captureException(error, { tags: { featureOperation: "draw-outlook" } });
           }
