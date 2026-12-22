@@ -482,7 +482,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
         />
       </section>
 
-      <CategoriesSection doc={doc} updateDoc={updateDoc} notify={notify} />
+      {/* A unit change converts the saved bounds; remounting drops any open category form that holds the old numbers. */}
+      <CategoriesSection key={doc.amountUnit} doc={doc} updateDoc={updateDoc} notify={notify} />
     </div>
   );
 };
