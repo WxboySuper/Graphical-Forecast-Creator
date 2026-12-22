@@ -448,6 +448,28 @@ describe('processOutlooksToCategorical', () => {
     expect(copied?.properties?.derivedFrom).not.toBe('auto-generated');
   });
 
+  test('a manual Day 3 area copied onto Day 1 keeps its own provenance', () => {
+    const sourceStore = createStore();
+    sourceStore.dispatch(setForecastDay(3));
+    sourceStore.dispatch(applyAutoCategoricalSync({
+      map: new Map([['MRGL', [{
+        ...makeFeature('manual-day3'),
+        properties: { outlookType: 'categorical', probability: 'MRGL' },
+      }]]]),
+    }));
+    const store = createStore();
+    store.dispatch(setForecastDay(1));
+    store.dispatch(copyFeaturesFromPrevious({
+      sourceCycle: sourceStore.getState().forecast.forecastCycle,
+      sourceDay: 3,
+      targetDay: 1,
+    }));
+
+    // Only auto-generated provenance is downgraded; a manual area has none to lose.
+    const copied = store.getState().forecast.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+    expect(copied?.properties?.derivedFrom).toBeUndefined();
+  });
+
   test('a generated area copied within the same day group is still removed when its source is gone', async () => {
     const sourceStore = createStore();
     sourceStore.dispatch(setForecastDay(2));
