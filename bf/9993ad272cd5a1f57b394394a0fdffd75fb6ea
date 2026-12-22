@@ -1,0 +1,29 @@
+src/hooks/useCloudCycles.test.ts
+  s_01bf13e1fdc56b::t_942fa257adad5a 492
+src/hooks/useCloudCycles.ts
+  s_c336634486abff::t_dee2e77254a058 786-793,817-821,834
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf9993ad272cd5a1f57b394394a0fdffd75fb6ea",
+  "prompts": {},
+  "sessions": {
+    "s_01bf13e1fdc56b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23515844-f20f-4212-995b-69c2e9264c8b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
