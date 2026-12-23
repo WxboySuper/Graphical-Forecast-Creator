@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { AlertBannerLink } from './AlertBannerLink';
 import { useAlertBanner } from './useAlertBanner';
 import { isAlertBannerScheduleActive } from './alertBannerConfig';
@@ -12,6 +13,23 @@ interface AlertBannerProps {
 export function AlertBanner({ configPath = '/alert-banner.json' }: AlertBannerProps) {
   const { config, dismissed, dismiss } = useAlertBanner(configPath);
   const nowMs = useAlertBannerSchedule(config);
+  // State, not a ref: the banner mounts only after its config loads.
+  const [banner, setBanner] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!banner) return;
+
+    const publishHeight = () => {
+      document.documentElement.style.setProperty('--alert-banner-height', `${banner.getBoundingClientRect().height}px`);
+    };
+    publishHeight();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishHeight);
+    observer?.observe(banner);
+    return () => {
+      observer?.disconnect();
+      document.documentElement.style.setProperty('--alert-banner-height', '0px');
+    };
+  }, [banner]);
 
   if (!isAlertBannerScheduleActive(config, nowMs) || dismissed) {
     return null;
@@ -21,7 +39,7 @@ export function AlertBanner({ configPath = '/alert-banner.json' }: AlertBannerPr
   const linkLabel = config.linkLabel?.trim() || 'Learn more';
 
   return (
-    <div className={`alert-banner alert-banner--${config.type}`} role="status" aria-live="polite">
+    <div ref={setBanner} className={`alert-banner alert-banner--${config.type}`} role="status" aria-live="polite">
       <div className="alert-banner__content">
         <span className="alert-banner__message">{config.message}</span>
         {linkUrl ? <AlertBannerLink linkUrl={linkUrl} linkLabel={linkLabel} /> : null}

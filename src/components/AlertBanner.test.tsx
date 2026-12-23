@@ -209,4 +209,17 @@ describe('AlertBanner', () => {
     expect(await screen.findByText('Permanent')).toBeInTheDocument();
     expect(screen.queryByLabelText('Dismiss alert')).not.toBeInTheDocument();
   });
+
+  test('publishes its height once loaded and clears it on dismissal', async () => {
+    mockBannerFetch({ enabled: true, message: 'Tall', type: 'info', dismissible: true });
+    const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 44 } as DOMRect);
+    const height = () => document.documentElement.style.getPropertyValue('--alert-banner-height');
+
+    renderBanner();
+    await waitFor(() => expect(height()).toBe('44px'));
+
+    fireEvent.click(screen.getByLabelText('Dismiss alert'));
+    expect(height()).toBe('0px');
+    rect.mockRestore();
+  });
 });

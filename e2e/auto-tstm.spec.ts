@@ -102,4 +102,24 @@ test.describe('Auto-TSTM enabled', () => {
     await page.getByRole('tab', { name: 'Tools' }).click();
     await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeEnabled();
   });
+
+  test('keeps the toolbar visible with an alert banner on a short phone viewport', async ({ page }) => {
+    await page.route('**/alert-banner.json', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ enabled: true, message: 'A site-wide alert for the layout regression check.', type: 'info', dismissible: true }),
+      });
+    });
+    await page.setViewportSize({ width: 375, height: 600 });
+    await page.goto('/forecast?localBetaBypass=true');
+    await acceptAgreementsIfPresent(page);
+    await expect(page.locator('.alert-banner')).toContainText('A site-wide alert');
+
+    const toolbar = page.locator('.tabbed-integrated-toolbar');
+    await expect(toolbar).toBeVisible();
+    const bounds = await toolbar.boundingBox();
+    if (!bounds) throw new Error('The forecast toolbar should have visible bounds with an alert banner on a short phone viewport.');
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(601);
+  });
 });
