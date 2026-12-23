@@ -1152,6 +1152,44 @@ test('workflow awareness accepts the client envelope and refuses envelope and me
   });
 });
 
+test('workflow awareness accepts every rule status and refuses out-of-enum statuses and malformed outlook versions', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = clientWorkflowRecord({
+      metadata: {
+        cycleId: 'cycle-all-statuses',
+        status: 'completed-with-omissions',
+        outlookVersions: [{ version: 32, status: 'omitted', derivedFrom: 31, createdAt: '2026-12-22T12:00:00.000Z' }],
+      },
+    });
+    assert.equal((await putWorkflowRecord(db, accepted)).status, 200);
+    const withMetadata = (metadata) => clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused', ...metadata } });
+    const createdAt = '2026-12-22T12:00:00.000Z';
+    const version = (overrides) => ({ version: 1, status: 'in-progress', createdAt, ...overrides });
+    const refused = [
+      withMetadata({ status: 'done' }),
+      withMetadata({ status: 'Completed' }),
+      withMetadata({ outlookVersions: 'not-a-list' }),
+      withMetadata({ outlookVersions: Array.from({ length: 33 }, () => version()) }),
+      withMetadata({ outlookVersions: [version({ version: 0 })] }),
+      withMetadata({ outlookVersions: [version({ version: 1.5 })] }),
+      withMetadata({ outlookVersions: [version({ version: 33 })] }),
+      withMetadata({ outlookVersions: [version({ status: 'done' })] }),
+      withMetadata({ outlookVersions: [version({ forecastText: 'private draft' })] }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress' }] }),
+      withMetadata({ outlookVersions: [version({ derivedFrom: 0 })] }),
+      withMetadata({ outlookVersions: [version({ derivedFrom: 33 })] }),
+      withMetadata({ outlookVersions: [null] }),
+    ];
+    for (const record of refused) {
+      const response = await putWorkflowRecord(db, record);
+      assert.equal(response.status, 400, JSON.stringify(record.metadata.status ?? record.metadata.outlookVersions));
+    }
+    assert.equal(db.workflowAwareness.size, 1);
+    assert.equal(db.workflowAwareness.has('user_beta_test:cycle-refused'), false);
+  });
+});
+
 test('custom products validate IDs and support account-scoped CRUD with version checks', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
