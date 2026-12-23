@@ -157,6 +157,9 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   }
 }, `${component}:${writeSql}`);
 
+const MAX_HTML_BYTES = 1024 * 1024;
+const MAX_BUNDLE_PROBES = 16;
+
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
  *
@@ -185,9 +188,6 @@ const fetchHtml = async (assets, rootUrl) => {
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
-
-const MAX_HTML_BYTES = 1024 * 1024;
-const MAX_BUNDLE_PROBES = 16;
 
 /**
  * Checks fetched HTML for the expected product marker text.
@@ -308,6 +308,7 @@ const findRawClose = (html, start, name) => {
  * @param {string} html The fetched root HTML.
  * @returns {string} HTML with comments and hidden raw text removed from inspection.
  */
+// Keep raw-text masking the same length so hidden content cannot join nearby markup into a tag. Title text stays visible for product markers, while its < characters cannot open tags.
 const visibleHtml = (html) => {
   let output = '';
   let cursor = 0;
@@ -347,7 +348,7 @@ const bundleSourceOf = (tag) => {
 };
 
 /**
- * Selects bundles from HTML after comments have been stripped.
+ * Selects bundles from visible HTML after comments and raw-text bodies have been hidden.
  *
  * @param {string} html The visible app HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
@@ -396,7 +397,7 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks up to the first 16 referenced bundles, fetching sequentially.
+ * Checks up to `MAX_BUNDLE_PROBES` referenced bundles, fetching sequentially.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
