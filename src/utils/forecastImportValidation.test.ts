@@ -437,3 +437,7 @@ describe('validateForecastData compatibility', () => {
     expect(validateForecastData(save)).toBe(false);
   });
 });
+
+it('accepts legacy "#" significant probability keys (#2268)', () => {
+  expect(validateForecastData(withTornado([['10#', []]]))).toBe(true);
+});
