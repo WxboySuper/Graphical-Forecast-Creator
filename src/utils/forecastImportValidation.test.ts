@@ -373,6 +373,16 @@ describe('workspace envelope validation', () => {
   });
 });
 
+describe('issue #2268 severe import validation', () => {
+  it('rejects an outlook probability key that is not valid for that outlook', () => {
+    const save = withTornado([['99%', [validFeature()]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/tornado/i);
+    expect(result.reason).toMatch(/99%/);
+  });
+});
+
 describe('validateForecastData compatibility', () => {
   it('returns true for valid saves and workflow wrappers', () => {
     expect(validateForecastData(validSave())).toBe(true);
