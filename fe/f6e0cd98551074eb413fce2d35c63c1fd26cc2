@@ -1,0 +1,21 @@
+src/utils/accountHistoryCarryOver.test.ts
+  s_8f27c26e6edba7::t_fb9dca23d0bec1 91-106
+src/utils/accountHistoryCarryOver.ts
+  s_8f27c26e6edba7::t_cdde5d28f56738 147-158,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fef6e0cd98551074eb413fce2d35c63c1fd26cc2",
+  "prompts": {},
+  "sessions": {
+    "s_8f27c26e6edba7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a4a1-40ac-7d11-ae4a-5f8bc99cdbfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
