@@ -82,3 +82,13 @@ test('a blocked legacy delete leaves the hosted copy untouched', async () => {
   expect(result.success).toBe(false);
   expect(deleteDoc).not.toHaveBeenCalled();
 });
+
+test('deleting a hosted cycle with no legacy copy removes the payload and the metadata', async () => {
+  (getDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) =>
+    ref.parts[1] === 'userSettings'
+      ? { exists: () => false, data: () => undefined }
+      : { exists: () => true, data: () => record });
+  await expect(deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' })).resolves.toEqual({ success: true });
+  expect(deleteDoc).toHaveBeenCalledTimes(2);
+  expect(updateDoc).not.toHaveBeenCalled();
+});
