@@ -254,7 +254,9 @@ function treeEntries(contents, ref, dir) {
 // A fake GitHub client. `contents` maps `path@ref` to a blob id; a missing key
 // is a path absent at that ref. `tooLarge` makes the contents API refuse every
 // file, the way it refuses a file over 1 MB. The gate must not depend on it.
-function fakeGithub({ pages, contents, apiError, tooLarge, calls }) {
+// `commitErrors` maps a commit id to the HTTP status its lookup fails with, so
+// a 404 can stand for a commit a force-push removed.
+function fakeGithub({ pages, contents, apiError, tooLarge, commitErrors = {}, calls }) {
   const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
   const failIfBroken = () => {
     if (apiError) throw Object.assign(new Error('Server Error'), { status: 500 });
@@ -279,6 +281,9 @@ function fakeGithub({ pages, contents, apiError, tooLarge, calls }) {
         getCommit: async ({ commit_sha: commitSha }) => {
           calls.commits += 1;
           failIfBroken();
+          if (commitErrors[commitSha]) {
+            throw Object.assign(new Error('No commit found for the requested SHA'), { status: commitErrors[commitSha] });
+          }
           return { data: { tree: { sha: `${commitSha}|` } } };
         },
         getTree: async ({ tree_sha: treeSha }) => {
@@ -323,6 +328,7 @@ async function runGate(options = {}) {
     contents = SAME,
     apiError = false,
     tooLarge = false,
+    commitErrors = {},
   } = options;
   const calls = { graphql: 0, contents: 0, commits: 0, trees: 0 };
   const failures = [];
@@ -332,6 +338,7 @@ async function runGate(options = {}) {
     contents,
     apiError,
     tooLarge,
+    commitErrors,
     calls,
   });
   const core = { info() {}, warning() {}, setFailed: (message) => failures.push(message) };
@@ -516,6 +523,38 @@ test('a flagged file absent at the finding\'s commit counts as changed once a la
 
 test('a path absent at both commits stays unfixed', async () => {
   const { failures } = await runGate({ threads: [botThread()], contents: {} });
+  assert.equal(failures.length, 1);
+});
+
+test('a force-push that removed the finding\'s commit does not hold a high thread forever', async () => {
+  // The git data API answers 404 for a commit that is no longer reachable.
+  // The file is then treated as absent at that commit, so a head that now
+  // has the file counts as changed and the thread clears.
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: { [`${FILE}@${HEAD}`]: 'new-blob' },
+    commitErrors: { [ORIGIN]: 404 },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a removed finding commit with the file also absent at head stays unfixed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: {},
+    commitErrors: { [ORIGIN]: 404 },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a server error reading the finding\'s commit still leaves the thread unfixed', async () => {
+  // Only a 404 means absent. Any other failure cannot prove the file changed,
+  // so the gate fails closed even when head has a different blob.
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: CHANGED,
+    commitErrors: { [ORIGIN]: 500 },
+  });
   assert.equal(failures.length, 1);
 });
 
