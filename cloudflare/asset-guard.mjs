@@ -66,6 +66,9 @@ export const serveGuardedAsset = async (request, env, pathname) => {
   if (typeof env?.ASSETS?.fetch !== 'function') return serviceUnavailable('The static assets binding is missing.');
   let assetResponse;
   try { assetResponse = await env.ASSETS.fetch(request); }
-  catch { return serviceUnavailable('The static assets are unavailable.'); }
+  catch (error) {
+    console.error('[assets] the static assets binding failed', error);
+    return serviceUnavailable('The static assets are unavailable.');
+  }
   return guardAssetResponse(assetResponse, pathname);
 };
