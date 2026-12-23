@@ -264,7 +264,7 @@ test('the beta wrangler config routes asset paths through the Worker', async () 
   assert.ok(config.assets.run_worker_first.includes('/assets/*'));
 });
 
-test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
+test('a missing beta app asset returns 404 instead of the SPA shell, keeping non-2xx errors but never caching them as immutable', async () => {
   const missing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
     ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
   });
@@ -273,13 +273,14 @@ test('a missing beta app asset returns 404 instead of the SPA shell, passing non
 
   const failed = new Response('<!doctype html><html><body>forbidden</body></html>', {
     status: 403,
-    headers: { 'content-type': 'text/html' },
+    headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=31536000, immutable' },
   });
   const passthrough = await worker.fetch(new Request('https://beta.gfcweather.com/assets/app.js'), {
     ASSETS: { fetch: () => Promise.resolve(failed) },
   });
-  assert.equal(passthrough, failed);
   assert.equal(passthrough.status, 403);
+  assert.equal(passthrough.headers.get('cache-control'), 'no-store');
+  assert.equal(await passthrough.text(), '<!doctype html><html><body>forbidden</body></html>');
 });
 
 test('authentication rejects signed sessions when no authorized party is configured', async () => {

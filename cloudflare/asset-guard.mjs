@@ -13,17 +13,34 @@ const SECURITY_HEADERS = [
 ];
 
 /**
+ * Returns the same status, headers and body with `Cache-Control: no-store`, so an error never inherits the
+ * immutable `_headers` cache policy for `/assets/*`.
+ *
+ * @param {Response} response The failed response from the assets binding.
+ * @returns {Response} A copy of the response that must not be cached.
+ */
+const withNoStore = (response) => {
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'no-store');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
+
+/**
  * Hides SPA HTML fallbacks under the assets mount behind an uncached 404.
  *
- * Only successful HTML responses are rewritten, so real asset errors pass through.
+ * Successful HTML becomes that 404. Failed responses keep their status and body but are marked no-store.
+ * Other responses pass through unchanged.
  *
  * @param {Response} assetResponse The response returned by the assets binding.
  * @param {string} pathname The request pathname.
  * @returns {Promise<Response>} The asset response, or a no-store 404 with the asset security headers.
  */
-// Known limits, tracked in #2182 (error responses and the immutable cache header) and #2181 (beta binding failures).
+// Known limit, tracked in #2181 (beta binding failures).
 export const guardAssetResponse = async (assetResponse, pathname) => {
-  if (!assetResponse.ok || !isAssetPath(pathname)) return assetResponse;
+  // A 304 is a revalidation, not a failure.
+  if (!isAssetPath(pathname) || assetResponse.status === 304) return assetResponse;
+  // Every failed response, whatever its type: `_headers` marks /assets/* immutable by path.
+  if (!assetResponse.ok) return withNoStore(assetResponse);
   const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'text/html') return assetResponse;
   const headers = new Headers({ 'Cache-Control': 'no-store' });
