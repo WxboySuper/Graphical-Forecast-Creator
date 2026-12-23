@@ -1,0 +1,21 @@
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_85d83d51c21d8e::t_2586316f2b3335 745-746
+CHANGELOG.md
+  s_85d83d51c21d8e::t_5158bcabc56be8 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf09b8bcb3cab54edd58bad6c14351ad2b9edab1",
+  "prompts": {},
+  "sessions": {
+    "s_85d83d51c21d8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f1d8db0e-0c3d-4c31-a1b2-e0505d9f6e76",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
