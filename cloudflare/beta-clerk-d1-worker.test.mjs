@@ -396,7 +396,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     assert.match(initialBody.user.migrationWarning, /starts empty/);
     assert.match(initialBody.user.migrationWarning, /different email/);
     const localSettings = await call('/api/user/settings', createEnv(db), {
-      method: 'PUT', body: { settings: { darkMode: true, localOnly: 'keep this' } },
+      method: 'PUT', body: { settings: { darkMode: true, defaultForecasterName: 'keep this' } },
     });
     assert.equal(localSettings.status, 200);
     const afterUpload = await call('/api/me/bootstrap', createEnv(db, {
@@ -407,7 +407,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     assert.equal(migrated.user.migrationStatus, 'complete');
     assert.equal(migrated.user.migrationWarning, null);
     assert.equal(migrated.user.betaAccess, true);
-    assert.deepStrictEqual(migrated.settings, { darkMode: true, localOnly: 'keep this', migratedField: 'from snapshot' });
+    assert.deepStrictEqual(migrated.settings, { darkMode: true, defaultForecasterName: 'keep this', migratedField: 'from snapshot' });
   });
 });
 
@@ -1224,6 +1224,26 @@ test('workflow awareness accepts maximum string lengths and refuses empty or ove
     }
     assert.equal(db.workflowAwareness.size, 1);
     assert.equal(db.workflowAwareness.has('user_beta_test:cycle-refused'), false);
+  });
+});
+
+const putSettings = (db, settings) => call('/api/user/settings', createEnv(db), { method: 'PUT', body: { settings } });
+
+test('user settings refuse keys outside the Firestore settings allowlist and keep the stored document', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true })).status, 200);
+    const refused = [
+      { darkMode: false, localOnly: 'private' },
+      { darkMode: false, forecastText: 'private draft' },
+      { darkMode: false, monitorSettings: { radarSite: 'KTLX' }, extraNested: { deep: true } },
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, { darkMode: true });
   });
 });
 
