@@ -21,6 +21,11 @@ export async function createDesktopSignInTicket(env, user) {
   return json({ ticket });
 }
 
+function readToken(response, body) {
+  if (!response.ok) return null;
+  return typeof body?.token === 'string' ? body.token : null;
+}
+
 /** Asks Clerk for a sign-in token. Returns the token, or null for any refusal, timeout or malformed reply. */
 async function requestSignInToken(env, clerkUserId) {
   try {
@@ -31,7 +36,8 @@ async function requestSignInToken(env, clerkUserId) {
       signal: AbortSignal.timeout(CLERK_TIMEOUT_MS),
     });
     const body = await response.json().catch(() => null);
-    if (response.ok && typeof body?.token === 'string' && body.token) return body.token;
+    const token = readToken(response, body);
+    if (token) return token;
     console.warn('[beta-worker] desktop sign-in token was refused', response.status);
     return null;
   } catch (error) {

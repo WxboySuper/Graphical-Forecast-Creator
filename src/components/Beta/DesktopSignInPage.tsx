@@ -8,7 +8,7 @@ import ClerkAuthLayout from './ClerkAuthLayout';
 import { Button } from '../ui/button';
 import { useAuth } from '../../auth/AuthProvider';
 import { fetchBetaApi, isBetaClerkD1Mode } from '../../lib/betaApi';
-import { desktopCallbackUrl, isDesktopTicket, openDesktopCallback, parseDesktopSignInRequest } from './desktopSignIn';
+import { desktopCallbackUrl, isDesktopTicket, openDesktopCallback, parseDesktopSignInRequest, type DesktopSignInRequest } from './desktopSignIn';
 import './BetaAuthCard.css';
 
 const CONTINUE_ERROR = 'We could not start the sign-in. Please try again in a moment.';
@@ -23,39 +23,10 @@ const Notice: React.FC<{ title: string; text?: string }> = ({ title, text }) => 
   </section>
 );
 
-const DesktopSignInPage: React.FC = () => {
-  const location = useLocation();
-  const { status, user } = useAuth();
-  const request = useMemo(() => parseDesktopSignInRequest(location.search), [location.search]);
+const ContinueToDesktop: React.FC<{ request: DesktopSignInRequest }> = ({ request }) => {
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isBetaClerkD1Mode()) {
-    return <Notice title="Desktop sign-in is not available here" text="Use the GFC website to sign in." />;
-  }
-  if (!request) {
-    return <Notice title="This sign-in link is incomplete" text="Start sign-in again from GFC desktop." />;
-  }
-  if (status === 'loading') {
-    return <Notice title="Checking your account" />;
-  }
-  if (status !== 'signed_in') {
-    return (
-      <ClerkAuthLayout
-        title="Sign in to GFC desktop"
-        description="Sign in here, then return to the desktop app."
-        allowSignUp={false}
-        mode="sign_in"
-        isBusy={false}
-        routingInProgress={false}
-        verificationInProgress={false}
-        redirectUrl={`${location.pathname}${location.search}`}
-        error={null}
-        onSelectMode={() => undefined}
-        onRestart={() => undefined}
-      />
-    );
-  }
 
   const handleContinue = async () => {
     setBusy(true);
@@ -87,6 +58,41 @@ const DesktopSignInPage: React.FC = () => {
       {error ? <div className="gfc-auth__error" role="alert">{error}</div> : null}
     </section>
   );
+};
+
+const DesktopSignInPage: React.FC = () => {
+  const location = useLocation();
+  const { status } = useAuth();
+  const request = useMemo(() => parseDesktopSignInRequest(location.search), [location.search]);
+
+  if (!isBetaClerkD1Mode()) {
+    return <Notice title="Desktop sign-in is not available here" text="Use the GFC website to sign in." />;
+  }
+  if (!request) {
+    return <Notice title="This sign-in link is incomplete" text="Start sign-in again from GFC desktop." />;
+  }
+  if (status === 'loading') {
+    return <Notice title="Checking your account" />;
+  }
+  if (status !== 'signed_in') {
+    return (
+      <ClerkAuthLayout
+        title="Sign in to GFC desktop"
+        description="Sign in here, then return to the desktop app."
+        allowSignUp={false}
+        mode="sign_in"
+        isBusy={false}
+        routingInProgress={false}
+        verificationInProgress={false}
+        redirectUrl={`${location.pathname}${location.search}`}
+        error={null}
+        onSelectMode={() => undefined}
+        onRestart={() => undefined}
+      />
+    );
+  }
+
+  return <ContinueToDesktop request={request} />;
 };
 
 export default DesktopSignInPage;

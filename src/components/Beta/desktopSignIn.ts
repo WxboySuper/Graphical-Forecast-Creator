@@ -12,15 +12,20 @@ const STATE_PATTERN = /^[0-9a-fA-F]{32,128}$/;
 const PORT_PATTERN = /^\d+$/;
 const TICKET_PATTERN = /^[A-Za-z0-9._~-]{16,2048}$/;
 
+const parsePort = (raw: string): number | null => {
+  if (!PORT_PATTERN.test(raw)) return null;
+  const port = Number(raw);
+  const isUserPort = port >= 1024 && port <= 65535;
+  return isUserPort ? port : null;
+};
+
 /** Reads the loopback port and state from the query string. Anything else returns null. */
 export const parseDesktopSignInRequest = (search: string): DesktopSignInRequest | null => {
   const params = new URLSearchParams(search);
   const rawPort = params.get('port') ?? '';
   const state = params.get('state') ?? '';
-  if (!PORT_PATTERN.test(rawPort)) return null;
-  const port = Number(rawPort);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
-  if (!STATE_PATTERN.test(state)) return null;
+  const port = parsePort(rawPort);
+  if (port === null || !STATE_PATTERN.test(state)) return null;
   return { port, state };
 };
 

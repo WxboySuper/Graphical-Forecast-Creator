@@ -12,11 +12,11 @@ import { parseTicketFragment } from './desktopSignIn';
 const INCOMPLETE_ERROR = 'This sign-in link is incomplete. Start sign-in again from GFC desktop.';
 const FAILED_ERROR = 'We could not finish signing in. The sign-in link may have expired. Start sign-in again from GFC desktop.';
 
-const DesktopSignInCompletePage: React.FC = () => {
+/** Mounted only in Clerk mode, because the Clerk hooks need ClerkProvider. */
+const RedeemDesktopTicket: React.FC = () => {
   const navigate = useNavigate();
   const { status } = useAuth();
   const { signIn } = useSignIn();
-  const clerkMode = isBetaClerkD1Mode();
   const captured = useRef(false);
   const ticketRef = useRef<string | null>(null);
   const redeemed = useRef(false);
@@ -31,7 +31,7 @@ const DesktopSignInCompletePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!clerkMode || status === 'loading') return;
+    if (status === 'loading') return;
     if (status === 'signed_in') {
       navigate('/account', { replace: true });
       return;
@@ -53,15 +53,18 @@ const DesktopSignInCompletePage: React.FC = () => {
         setError(FAILED_ERROR);
       }
     })();
-  }, [clerkMode, navigate, signIn, status]);
+  }, [navigate, signIn, status]);
 
-  if (!clerkMode) {
-    return <p className="p-6">Desktop sign-in is not available here. Use the GFC website to sign in.</p>;
-  }
   if (error) {
     return <div className="gfc-auth__error p-6" role="alert">{error}</div>;
   }
   return <p className="p-6" role="status">Finishing sign-in…</p>;
 };
+
+const DesktopSignInCompletePage: React.FC = () => (
+  isBetaClerkD1Mode()
+    ? <RedeemDesktopTicket />
+    : <p className="p-6">Desktop sign-in is not available here. Use the GFC website to sign in.</p>
+);
 
 export default DesktopSignInCompletePage;

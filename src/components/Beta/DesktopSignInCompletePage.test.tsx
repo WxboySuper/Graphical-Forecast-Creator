@@ -66,6 +66,13 @@ describe('DesktopSignInCompletePage', () => {
     expect(signIn.create).not.toHaveBeenCalled();
   });
 
+  it('never touches Clerk on builds without it', () => {
+    (isBetaClerkD1Mode as jest.Mock).mockReturnValue(false);
+    renderAt('/desktop-sign-in/complete');
+    expect(screen.getByText(/not available here/)).toBeTruthy();
+    expect(mockedUseSignIn).not.toHaveBeenCalled();
+  });
+
   it('asks for a fresh sign-in when there is no usable ticket', async () => {
     const signIn = makeSignIn();
     renderAt('/desktop-sign-in/complete');
