@@ -836,8 +836,13 @@ function useCloudDeleteCycle({
   localFixtureActive,
   currentCloudRef,
   setCurrentCloud,
+  setCycles,
   setError,
+<<<<<<< HEAD
 }: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & CloudAccessContext) {
+=======
+}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setCycles' | 'setError'> & Pick<CloudAccessContext, 'userId' | 'localFixtureActive'>) {
+>>>>>>> 7e9ee7d7 (Merge pull request #2354 from WxboySuper/fix/2344-deleted-legacy-listed)
   return useCloudCycleMutation<[string]>({
     userId,
     canWrite,
@@ -852,6 +857,9 @@ function useCloudDeleteCycle({
       return deleteCloudCycle({ userId, cycleId });
     },
     onSuccess: (cycleId) => {
+      // Legacy deletes update the user-settings document, which the list subscription does not watch,
+      // so drop the row here instead of waiting for a snapshot that never comes.
+      setCycles((previous) => previous.filter((cycle) => cycle.id !== cycleId));
       clearDeletedCloudSelection({ currentCloudRef, setCurrentCloud, cycleId });
     },
   });

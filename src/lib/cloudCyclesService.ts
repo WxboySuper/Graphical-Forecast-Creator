@@ -24,6 +24,7 @@ const CLOUD_CYCLES_COLLECTION = 'cloudCycles';
 const PAYLOAD_SUBCOLLECTION = 'payload';
 const PAYLOAD_DOC_ID = 'payload';
 const LEGACY_DELETE_BLOCKED = 'This is an older cloud copy that cannot be deleted on its own while other older copies exist.';
+const LEGACY_DELETE_HIDDEN_BLOCKED = 'This older cloud copy is stored with older entries the library cannot show. Deleting it would remove those too, so nothing was deleted.';
 const LEGACY_RENAME_BLOCKED = 'This is an older cloud copy that cannot be renamed. Load it and save it as a new cycle instead.';
 
 /** Metadata-only Firestore document shape; the forecast payload lives in the `payload` subcollection. */
@@ -563,6 +564,50 @@ export const deleteCloudCycle = async (
   }
 };
 
+<<<<<<< HEAD
+=======
+/**
+ * Deletes the hosted copy and any legacy copy. Security rules only let a client
+ * remove the whole legacy field, so one of several legacy copies cannot go.
+ */
+const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
+  const hosted = await getOwnedCloudCycleMetadata(params);
+  const legacyStore = await readLegacyStore(params);
+  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
+  if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
+
+  // Check this first so a refused delete leaves every copy in place. Only entries
+  // the library lists count as other copies; unlisted entries are still refused
+  // because the whole field must go, and that would remove them unseen.
+  if (isLegacy) {
+    const otherKeys = Object.keys(legacyStore ?? {}).filter((key) => key !== params.cycleId);
+    const listedOthers = otherKeys.filter((key) => normalizeCloudCycleRecord({
+      cycleId: key,
+      rawRecord: legacyStore?.[key],
+      fallbackUserId: params.userId,
+    }));
+    if (listedOthers.length > 0) return { success: false, error: LEGACY_DELETE_BLOCKED };
+    if (otherKeys.length > 0) return { success: false, error: LEGACY_DELETE_HIDDEN_BLOCKED };
+  }
+
+  if (hosted) {
+    await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
+    await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
+  }
+  if (!isLegacy) return { success: true };
+
+  await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
+  return { success: true };
+};
+
+const deleteBetaCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
+  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, { method: 'DELETE' });
+  if (response.ok || response.status === 404) return { success: true };
+  const body = await response.json().catch(() => ({}));
+  return { success: false, error: body?.error || 'Unable to delete cloud cycle.' };
+};
+
+>>>>>>> 7e9ee7d7 (Merge pull request #2354 from WxboySuper/fix/2344-deleted-legacy-listed)
 /** Renames a cloud cycle only when it belongs to the requested user. */
 export const renameCloudCycle = async (
   params: RenameCloudCycleParams
