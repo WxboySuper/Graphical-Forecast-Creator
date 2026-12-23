@@ -74,7 +74,9 @@ export function usePremiumUpgradeSurvey({
   // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
   const sendingUserRef = useRef<string | null>(null);
   const submitGenerationRef = useRef(0);
-  const submitAttemptRef = useRef(0);
+  // Kept per account so another account's submit or typing cannot hide this account's failure.
+  const submitAttemptsRef = useRef(new Map<string, number>());
+  const editedSinceSubmitRef = useRef(new Set<string>());
   const currentUserIdRef = useRef(userId);
   const [statusEpoch, setStatusEpoch] = useState(0);
 
@@ -133,7 +135,10 @@ export function usePremiumUpgradeSurvey({
   return {
     open: eligible && open,
     message,
-    setMessage,
+    setMessage: (value: string) => {
+      if (userId) editedSinceSubmitRef.current.add(userId);
+      setMessage(value);
+    },
     canSubmit,
     sending,
     error,
@@ -154,7 +159,9 @@ export function usePremiumUpgradeSurvey({
       if (sendingUserRef.current) return;
       sendingUserRef.current = userId;
       const generation = submitGenerationRef.current;
-      const attempt = ++submitAttemptRef.current;
+      const attempt = (submitAttemptsRef.current.get(userId) ?? 0) + 1;
+      submitAttemptsRef.current.set(userId, attempt);
+      editedSinceSubmitRef.current.delete(userId);
       const submittedMessage = message;
       setSending(true);
       setError(null);
@@ -172,9 +179,9 @@ export function usePremiumUpgradeSurvey({
           setOpen(false);
         })
         .catch((err: unknown) => {
-          if (currentUserIdRef.current !== userId || submitAttemptRef.current !== attempt) return;
-          // Restore the answer unless a new one has been typed since.
-          setMessage((current) => current || submittedMessage);
+          if (currentUserIdRef.current !== userId || submitAttemptsRef.current.get(userId) !== attempt) return;
+          // Restore the answer unless the user has edited it since.
+          if (!editedSinceSubmitRef.current.has(userId)) setMessage(submittedMessage);
           setError(
             err instanceof FeedbackSubmitError
               ? err.message
