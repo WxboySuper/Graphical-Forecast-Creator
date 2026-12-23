@@ -103,12 +103,13 @@ export interface WinterMapProps {
   onSelectArea: (id: string | null) => void;
   onAreaDrawn: (polygon: Polygon) => void;
   onAreaModified: (id: string, polygon: Polygon) => void;
+  onDrawRejected?: (reason: string) => void;
   onMapReady?: (map: OLMap | null) => void;
 }
 
 // skipcq: JS-D1001
 export const WinterMap: React.FC<WinterMapProps> = (props) => {
-  const { doc, activeWindowId, selectedAreaId, tool, onSelectArea, onAreaDrawn, onAreaModified, onMapReady } = props;
+  const { doc, activeWindowId, selectedAreaId, tool, onSelectArea, onAreaDrawn, onAreaModified, onDrawRejected, onMapReady } = props;
   const targetRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OLMap | null>(null);
   const onMapReadyRef = useRef(onMapReady);
@@ -140,6 +141,7 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
           onSelectArea={onSelectArea}
           onAreaDrawn={onAreaDrawn}
           onAreaModified={onAreaModified}
+          onDrawRejected={onDrawRejected}
         />
       ) : null}
     </>

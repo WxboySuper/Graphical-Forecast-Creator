@@ -28,6 +28,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Legacy cloud copy deletion:** Deleting an older cloud copy now removes it from the Cloud Library list immediately instead of leaving it displayed after the delete succeeds.
 - **Hidden legacy copy refusal:** When an older cloud copy cannot be deleted because hidden stored entries would also be removed, the error now explains that reason instead of blaming other listed copies.
 - **Invalid Severe imports:** Importing a Severe JSON file with invalid probabilities, shapes, coordinates or day dates now fails with a reason instead of reporting success.
+- **Winter drawn shapes:** Winter now refuses a self-intersecting polygon (such as a bowtie) or an area too small to show on the map, and says why, instead of adding it silently.
 - **Deleting older cloud copies:** Cloud Library no longer says an older cloud copy was deleted when it was not. A lone older copy is now removed; otherwise you see why it cannot be deleted or renamed.
 - **Legacy categorical outlook areas:** Opening a saved cycle or switching to a day with no probabilistic source now keeps its categorical areas instead of deleting them. They become ordinary areas you can edit or delete. Generated areas are still cleared when you delete the last polygon they came from.
 - **Severe tabs no longer overwrite each other's autosave:** When another tab changes the saved Severe forecast, this tab pauses autosave and asks you to choose: load the other tab's version, or keep this tab's version.

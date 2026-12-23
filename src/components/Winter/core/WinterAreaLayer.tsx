@@ -12,11 +12,13 @@ import Draw, { type DrawEvent } from 'ol/interaction/Draw';
 import Modify from 'ol/interaction/Modify';
 import Snap from 'ol/interaction/Snap';
 import { type Geometry } from 'ol/geom';
+import type OLPolygon from 'ol/geom/Polygon';
 import GeoJSON from 'ol/format/GeoJSON';
 import { Fill, Stroke, Style, Text } from 'ol/style';
 import type { Polygon } from 'geojson';
 import { removeDrawInteraction } from '../../Map/openLayersForecastUtilityHelpers';
 import { findCategory, hexToRgba, isValidPolygon, normalizeHex } from './winterModel';
+import { checkDrawnRing } from './winterPolygonGeometry';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
 import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
@@ -68,6 +70,8 @@ export interface AreaLayerProps {
   onSelectArea: (id: string | null) => void;
   onAreaDrawn: (polygon: Polygon) => void;
   onAreaModified: (id: string, polygon: Polygon) => void;
+  /** Called with the reason when a drawn shape is refused; the shape is not committed. */
+  onDrawRejected?: (reason: string) => void;
 }
 
 // skipcq: JS-D1001
@@ -81,11 +85,17 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
   onSelectArea,
   onAreaDrawn,
   onAreaModified,
+  onDrawRejected,
 }) => {
   const source = useMemo(() => new VectorSource<Feature<Geometry>>(), []);
   const selectedRef = useRef(selectedAreaId);
   const onAreaDrawnRef = useRef(onAreaDrawn);
   const onAreaModifiedRef = useRef(onAreaModified);
+  const onDrawRejectedRef = useRef(onDrawRejected);
+
+  useEffect(() => {
+    onDrawRejectedRef.current = onDrawRejected;
+  }, [onDrawRejected]);
 
   useEffect(() => {
     selectedRef.current = selectedAreaId;
@@ -172,6 +182,13 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
     // skipcq: JS-D1001
     const handleDrawEnd = (event: DrawEvent): void => {
       const feature = event.feature as Feature<Geometry>;
+      // Ring coordinates are in map units; the size check depends on the current zoom.
+      const ring = (feature.getGeometry() as OLPolygon | undefined)?.getCoordinates()[0];
+      const reason = ring ? checkDrawnRing(ring, map.getView().getResolution() ?? 0) : null;
+      if (reason) {
+        onDrawRejectedRef.current?.(reason);
+        return;
+      }
       const polygon = featureToPolygon(feature);
       if (polygon) onAreaDrawnRef.current(polygon);
     };

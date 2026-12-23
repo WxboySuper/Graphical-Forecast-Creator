@@ -93,7 +93,8 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
                   <div className="winter-map-export-root" data-testid="winter-map-export-root">
                     <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
                       <WinterMap doc={doc} activeWindowId={doc.activeWindowId} selectedAreaId={selectedAreaId} tool={tool}
-                        onSelectArea={selectArea} onAreaDrawn={actions.handleAreaDrawn} onAreaModified={actions.handleAreaModified} onMapReady={setMap} />
+                        onSelectArea={selectArea} onAreaDrawn={actions.handleAreaDrawn} onAreaModified={actions.handleAreaModified}
+                        onDrawRejected={(reason) => notify(reason, 'warning')} onMapReady={setMap} />
                     </Suspense>
                     <WinterLegend doc={doc} forceOpen={forceLegendOpen} />
                     <div className="winter-unofficial"><UnofficialBadge /></div>
