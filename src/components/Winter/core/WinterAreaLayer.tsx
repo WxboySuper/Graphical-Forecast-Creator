@@ -184,7 +184,7 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
       const feature = event.feature as Feature<Geometry>;
       // Ring coordinates are in map units; the size check depends on the current zoom.
       const ring = (feature.getGeometry() as OLPolygon | undefined)?.getCoordinates()[0];
-      const reason = ring ? checkDrawnRing(ring, map.getView().getResolution() ?? 0) : null;
+      const reason = ring ? checkDrawnRing(ring, map.getView().getResolution() || 1) : null;
       if (reason) {
         onDrawRejectedRef.current?.(reason);
         return;
