@@ -93,11 +93,55 @@ describe("CloudLibraryPage", () => {
     expect(screen.getByText(/No cloud cycles saved yet/i)).toBeTruthy();
   });
 
+  it("does not tell a signed-in free user to sign in", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    renderPage();
+    expect(screen.queryByText(/signing in restores access/i)).toBeNull();
+    expect(screen.getByText(/saving to the cloud needs Premium/i)).toBeTruthy();
+  });
+
   it("shows an expired-premium notice when entitlement lapsed from Stripe", () => {
     mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
     mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "stripe" });
     renderPage();
     expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
+  });
+
+  it("shows the expired-premium notice when the Clerk worker reports no source after a subscription ended", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "none", hasSubscriptionHistory: true });
+    renderPage();
+    expect(screen.getAllByText(/read-only/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Premium expired").length).toBeGreaterThan(0);
+  });
+
+  it("does not show the expired-premium notice for a free account that never subscribed", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "none", hasSubscriptionHistory: false });
+    renderPage();
+    expect(screen.getByText("Free plan")).toBeTruthy();
+  });
+
+  it("keeps Delete but hides Rename for a lapsed premium user", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: false, effectiveSource: "stripe" });
+    mockUseCloudCycles.mockReturnValue(
+      cloudCyclesResult({ cycles: [{ id: "severe-1", workspaceId: "severe", label: "Severe save" }] })
+    );
+    renderPage();
+    expect(screen.getByRole("button", { name: /^Delete$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Rename$/ })).toBeNull();
+  });
+
+  it("shows Rename and Delete to an active premium user", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    mockUseEntitlement.mockReturnValue({ premiumActive: true, effectiveSource: "stripe" });
+    mockUseCloudCycles.mockReturnValue(
+      cloudCyclesResult({ cycles: [{ id: "severe-1", workspaceId: "severe", label: "Severe save" }] })
+    );
+    renderPage();
+    expect(screen.getByRole("button", { name: /^Rename$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Delete$/ })).toBeInTheDocument();
   });
 
   it("shows a feedback card when an error is present", () => {
@@ -188,7 +232,7 @@ describe("CloudLibraryPage", () => {
     expect(loadButton).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByText(/is not available yet/i)).not.toBeInTheDocument();
     fireEvent.click(loadButton);
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1", { allowWinter: true }));
     expect(mockNavigate).toHaveBeenCalledWith(getForecastWorkspacePath("custom"));
     expect(sessionStorage.length).toBeGreaterThan(0);
   });
@@ -218,7 +262,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1", { allowWinter: true }));
     expect(mockNavigate).toHaveBeenCalledWith(getDefaultForecastWorkspacePath());
   });
 
@@ -232,7 +276,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("severe-1", { allowWinter: true }));
     expect(await screen.findAllByText('Unable to hand this cloud cycle off to the editor. Your save is still stored.')).toHaveLength(2);
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(sessionStorage.getItem("cloudCyclePayload:severe:user-user-1")).toBeNull();
@@ -673,7 +717,7 @@ describe("CloudLibraryPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /load/i }));
 
-    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1"));
+    await waitFor(() => expect(loadCycle).toHaveBeenCalledWith("custom-1", { allowWinter: true }));
     expect(await screen.findAllByText('Unable to hand this cloud cycle off to the editor. Your save is still stored.')).toHaveLength(2);
     expect(sessionStorage.length).toBe(0);
     expect(window.location.pathname).toBe("/");

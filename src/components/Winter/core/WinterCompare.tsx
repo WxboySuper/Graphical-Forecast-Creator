@@ -113,6 +113,7 @@ export const WinterCompare: React.FC<WinterCompareProps> = ({ doc, onOpenWindow,
                   ) : null}
                   <button
                     type="button"
+                    aria-pressed={active}
                     className={`winter-state-action winter-state-action--compact winter-compare__open${active ? ' is-active' : ''}`}
                     onClick={() => onOpenWindow(window.id)}
                   >

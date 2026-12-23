@@ -38,8 +38,10 @@
  * DropdownMenuItem asChild merges its class and data-highlighted attribute onto
  * the NavLink itself, so item, card, and row styles all target the same element.
  */
-.forecast-menu__item {
-  outline: none;
+.forecast-menu__item:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .forecast-menu__card,
@@ -64,9 +66,12 @@
   border-color: rgba(var(--forecast-menu-accent), 0.32);
 }
 
-.forecast-menu__card[data-highlighted],
-.forecast-menu__card:focus-visible {
+.forecast-menu__card[data-highlighted] {
   box-shadow: 0 0 0 2px rgba(var(--forecast-menu-accent), 0.45);
+}
+
+.forecast-menu__card:focus-visible {
+  box-shadow: 0 0 0 2px rgba(var(--forecast-menu-accent), 0.45), 0 0 0 4px var(--focus-ring-halo);
 }
 
 .forecast-menu__card.is-current {
@@ -250,9 +255,12 @@
   background: rgba(100, 116, 139, 0.12);
 }
 
-.forecast-menu__other[data-highlighted],
-.forecast-menu__other:focus-visible {
+.forecast-menu__other[data-highlighted] {
   box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.45);
+}
+
+.forecast-menu__other:focus-visible {
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.45), 0 0 0 4px var(--focus-ring-halo);
 }
 
 .forecast-menu__otherIcon {

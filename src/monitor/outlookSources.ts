@@ -4,6 +4,7 @@
  */
 import type { Feature } from 'geojson';
 import type { CloudCycleMetadata } from '../types/cloudCycles';
+import { isSevereOrCustomCloudCycle } from '../utils/severeCloudCycles';
 import type { DayType, ForecastCycle, OutlookData } from '../types/outlooks';
 import type { SavedCycle } from '../store/forecastSlice';
 import type { MonitorOutlookSourceSelection } from './types';
@@ -95,6 +96,7 @@ export const buildMonitorOutlookOptions = ({
     });
 
   cloudCycles
+    .filter(isSevereOrCustomCloudCycle)
     .filter((cycle) => isSameLocalDay(cycle.cycleDate, today))
     .forEach((cycle) => {
       options.push({

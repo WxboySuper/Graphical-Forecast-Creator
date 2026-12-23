@@ -22,10 +22,12 @@ import { GFCForecastSaveData } from '../types/outlooks';
 import type { CycleMetadata } from '../types/workflow';
 import { SavedCycleStats } from '../store/forecastSlice';
 import { queueProductMetric } from '../utils/productMetrics';
-import { getForecastDataFromWorkspacePayload, isRecord, isWorkspaceSaveEnvelope, type ForecastWorkspacePayload } from '../utils/forecastWorkspaceEnvelope';
+import { getForecastDataFromWorkspacePayload, isRecord, isWorkspaceSaveEnvelope, type CloudCyclePayload } from '../utils/forecastWorkspaceEnvelope';
+import { isWinterWorkspaceSave } from '../utils/forecastWorkspacePersistence';
 import { readLocalTestAccount } from '../lib/localTestAccount';
 import { trackEvent } from '../lib/telemetry';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
+import { writeOpenCloudCopy } from '../utils/cloudSessionStorage';
 
 export interface UseCloudCyclesResult {
   cycles: CloudCycleMetadata[];
@@ -41,11 +43,16 @@ export interface UseCloudCyclesResult {
     label: string,
     cycleDate: string,
     stats: SavedCycleStats,
-    payload: ForecastWorkspacePayload,
+    payload: CloudCyclePayload,
     workflowMetadata?: CycleMetadata,
     options?: { saveAsNew?: boolean; workspaceId?: ForecastWorkspaceId },
   ) => Promise<boolean>;
-  loadCycle: (cycleId: string) => Promise<ForecastWorkspacePayload | null>;
+  /**
+   * Loads one cycle's payload. Winter copies are refused unless the caller passes
+   * `allowWinter`, which only the Cloud Library does: Severe consumers such as
+   * Monitor and the Grade picker read a Severe forecast from the payload.
+   */
+  loadCycle: (cycleId: string, options?: { allowWinter?: boolean }) => Promise<CloudCyclePayload | null>;
   deleteCycle: (cycleId: string) => Promise<boolean>;
   renameCycle: (cycleId: string, newLabel: string) => Promise<boolean>;
   markAsCurrent: (cycleId: string, label: string) => void;
@@ -429,7 +436,7 @@ interface CloudSaveRequest {
   label: string;
   cycleDate: string;
   stats: SavedCycleStats;
-  payload: ForecastWorkspacePayload;
+  payload: CloudCyclePayload;
   workflowMetadata?: CycleMetadata;
   workspaceId: ForecastWorkspaceId;
   savedCycleId?: string;
@@ -568,6 +575,11 @@ async function executeCloudSave({
   if (isStaleCloudSaveCompletion(freshness)) {
     return resolveStaleCloudSaveResult(result);
   }
+  // Record a newly created copy here, not only in component state, so a save that finishes
+  // after its workspace unmounts still leaves the next save pointing at this copy.
+  if (result.success && result.data) {
+    writeOpenCloudCopy({ userId, workspaceId }, { id: result.data, label });
+  }
   return resolveCurrentCloudSaveResult({ result, savedCycleId, label, user, setError, updateSyncState, setCurrentCloud });
 }
 
@@ -592,7 +604,7 @@ function useCloudSaveCycle({
       label: string,
       cycleDate: string,
       stats: SavedCycleStats,
-      payload: ForecastWorkspacePayload,
+      payload: CloudCyclePayload,
       workflowMetadata?: CycleMetadata,
       options?: { saveAsNew?: boolean; workspaceId?: ForecastWorkspaceId },
     ): Promise<boolean> => {
@@ -641,11 +653,13 @@ function useCloudSaveCycle({
  */
 export const buildLoadedCloudForecastPayload = (
   record: Pick<import('../types/cloudCycles').CloudCycle, 'payload' | 'workflowMetadata'>,
-): ForecastWorkspacePayload => {
+): CloudCyclePayload => {
   const stored = record.payload;
   if (isRecord(stored) && stored.workspaceId === 'mesoscale') {
     throw new Error('Cloud storage is not supported for Mesoscale forecasts.');
   }
+  // Winter envelopes carry their own forecast and have no Severe data to merge.
+  if (isWinterWorkspaceSave(stored)) return stored;
   const inner = getForecastDataFromWorkspacePayload(stored);
   let merged: GFCForecastSaveData;
   if (record.workflowMetadata) {
@@ -713,7 +727,7 @@ function applyCloudLoadSuccess({
   cycleId: string;
   user: ReturnType<typeof useAuth>['user'];
   data: Pick<import('../types/cloudCycles').CloudCycle, 'payload' | 'workflowMetadata'>;
-}): ForecastWorkspacePayload {
+}): CloudCyclePayload {
   syncLoadedCloudSelection({ cycles, cycleId, setCurrentCloud });
   queueProductMetric({ event: 'cloud_cycle_loaded', user });
   updateSyncState('saved', undefined, cycleId);
@@ -747,7 +761,7 @@ function finishCloudLoadRequest({
   requestId: number;
   expectedUserId: string;
   user: ReturnType<typeof useAuth>['user'];
-}): ForecastWorkspacePayload | null {
+}): CloudCyclePayload | null {
   const canApply = canApplyCloudLoadResult({
     requestedCycleId,
     startSelectionId,
@@ -775,6 +789,18 @@ function finishCloudLoadRequest({
   return applyCloudLoadSuccess({ cycles, cycleId, setCurrentCloud, updateSyncState, user, data: result.data });
 }
 
+const WINTER_COPY_ERROR = 'That cloud copy belongs to the Winter workspace.';
+
+/** True when the loaded library list already shows this cycle as a Winter copy. */
+const isListedWinterCopy = (cycles: CloudCycleMetadata[], cycleId: string): boolean =>
+  cycles.some((cycle) => cycle.id === cycleId && cycle.workspaceId === 'winter');
+
+/** Turns a loaded Winter copy into a failed load, so Severe consumers never receive it. */
+const refuseWinterResult = (
+  result: Awaited<ReturnType<typeof loadCloudCycle>>,
+): Awaited<ReturnType<typeof loadCloudCycle>> =>
+  isWinterWorkspaceSave(result.data?.payload) ? { success: false, error: WINTER_COPY_ERROR } : result;
+
 /** Returns the load callback for hosted cloud cycles. */
 function useCloudLoadCycle({
   userId,
@@ -792,10 +818,16 @@ function useCloudLoadCycle({
     user: ReturnType<typeof useAuth>['user'];
   }) {
   return useCallback(
-    async (cycleId: string): Promise<ForecastWorkspacePayload | null> => {
+    async (cycleId: string, options?: { allowWinter?: boolean }): Promise<CloudCyclePayload | null> => {
       const blockedError = getCloudLoadBlockedError({ userId, localFixtureActive });
       if (blockedError) {
         setError(blockedError);
+        return null;
+      }
+      // A listed Winter copy is refused without a request. This instance may not have the list yet,
+      // so the loaded payload is checked again below.
+      if (!options?.allowWinter && isListedWinterCopy(cycles, cycleId)) {
+        setError(WINTER_COPY_ERROR);
         return null;
       }
 
@@ -809,7 +841,7 @@ function useCloudLoadCycle({
 
       const result = await loadCloudCycle({ userId: authenticatedUserId, cycleId });
       return finishCloudLoadRequest({
-        result,
+        result: options?.allowWinter ? result : refuseWinterResult(result),
         cycleId,
         requestedCycleId: cycleId,
         startSelectionId,
@@ -832,15 +864,16 @@ function useCloudLoadCycle({
 /** Returns the delete callback for hosted cloud cycles. */
 function useCloudDeleteCycle({
   userId,
-  canWrite,
   localFixtureActive,
   currentCloudRef,
   setCurrentCloud,
   setError,
-}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & CloudAccessContext) {
+}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & Pick<CloudAccessContext, 'userId' | 'localFixtureActive'>) {
   return useCloudCycleMutation<[string]>({
     userId,
-    canWrite,
+    // Delete is not a premium write: lapsed accounts keep it, as the server and
+    // Firestore rules do. Save and rename still require premium.
+    canWrite: true,
     localFixtureActive,
     setError,
     fallbackError: 'Failed to delete cloud cycle',

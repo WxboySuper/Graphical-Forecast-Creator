@@ -2,13 +2,19 @@ import type { ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastWorkspace, requireForecastWorkspaceId } from '../config/forecastWorkspaces';
 import type { GFCForecastSaveData } from '../types/outlooks';
 import { validateForecastData } from './fileUtils';
+import { validateWinterForecast } from './winterValidation';
 import {
   createForecastWorkspaceSave,
   declaresWorkspaceEnvelope,
+  FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION,
   isRecord,
   isWorkspaceSaveEnvelope,
 } from './forecastWorkspaceEnvelope';
-import type { ForecastWorkspaceSaveEnvelope } from './forecastWorkspaceEnvelope';
+import type {
+  CloudCyclePayload,
+  ForecastWorkspaceSaveEnvelope,
+  WinterWorkspaceSaveEnvelope,
+} from './forecastWorkspaceEnvelope';
 
 export {
   FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION,
@@ -18,9 +24,22 @@ export {
 export type { ForecastWorkspacePayload, ForecastWorkspaceSaveEnvelope } from './forecastWorkspaceEnvelope';
 
 export type ForecastWorkspaceClassification =
+  | { ok: true; workspaceId: 'winter'; payload: WinterWorkspaceSaveEnvelope; legacy: false }
   | { ok: true; workspaceId: ForecastWorkspaceId; payload: ForecastWorkspaceSaveEnvelope; legacy: false }
   | { ok: true; workspaceId: ForecastWorkspaceId; payload: GFCForecastSaveData; legacy: true }
   | { ok: false; reason: 'invalid' | 'unknown-workspace' | 'unsupported-legacy-payload' };
+
+/** True when a value is a complete Winter envelope: the Winter schema version, owner, and a valid Winter forecast. */
+const WINTER_ENVELOPE_KEYS = ['schemaVersion', 'workspaceId', 'forecast'];
+
+const hasWinterEnvelopeIdentity = (value: Record<string, unknown>): boolean =>
+  [value.schemaVersion === FORECAST_WORKSPACE_SAVE_SCHEMA_VERSION, value.workspaceId === 'winter'].every(Boolean);
+
+export const isWinterWorkspaceSave = (value: unknown): value is WinterWorkspaceSaveEnvelope =>
+  isRecord(value) &&
+  Object.keys(value).every((key) => WINTER_ENVELOPE_KEYS.includes(key)) &&
+  hasWinterEnvelopeIdentity(value) &&
+  validateWinterForecast(value.forecast);
 
 export interface ForecastWorkspaceLegacyValidators {
   /** Recognizes the existing Severe save shape, including embedded custom layers. */
@@ -103,6 +122,13 @@ export const classifyForecastWorkspacePayload = (
   value: unknown,
   validators: ForecastWorkspaceLegacyValidators = {},
 ): ForecastWorkspaceClassification => {
+  // Winter is its own payload branch. It never reaches the Severe/Custom validators,
+  // and a Winter envelope that breaks the Winter schema is rejected, not guessed at.
+  if (isRecord(value) && value.workspaceId === 'winter') {
+    return isWinterWorkspaceSave(value)
+      ? { ok: true, workspaceId: 'winter', payload: value, legacy: false }
+      : { ok: false, reason: 'invalid' };
+  }
   if (declaresWorkspaceEnvelope(value)) {
     if (!isWorkspaceSaveEnvelope(value)) {
       return classifyExplicitWorkspacePayload(value) ?? { ok: false, reason: 'invalid' };
@@ -146,7 +172,7 @@ export const buildCloudSessionPayload = (
   workspaceId: ForecastWorkspaceId,
   payload: unknown,
   validators: ForecastWorkspaceLegacyValidators = {},
-): ForecastWorkspaceSaveEnvelope => {
+): CloudCyclePayload => {
   const owner = requireForecastWorkspaceId(workspaceId);
   assertCloudWorkspaceSupported(owner);
   const classification = classifyForecastWorkspacePayload(payload, validators);

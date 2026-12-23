@@ -115,10 +115,49 @@
   overflow: hidden;
 }
 
+.winter-map-export-root {
+  position: absolute;
+  inset: 0;
+}
+
 .winter-map {
   position: absolute;
   inset: 0;
   background: #dfe9f2;
+}
+
+.winter-map .ol-zoom {
+  top: auto;
+  left: auto;
+  right: 12px;
+  bottom: 44px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+
+.winter-map .ol-zoom button {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.winter-map .ol-zoom button:hover {
+  background: var(--bg-tertiary);
 }
 
 .winter-map--loading {
@@ -893,6 +932,17 @@ button.winter-timeline__link:hover {
   gap: 0;
 }
 
+.winter-layer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.winter-units-field {
+  width: min(190px, 100%);
+  align-self: flex-start;
+}
+
 /* Categories */
 .winter-cat {
   display: flex;
@@ -1358,9 +1408,15 @@ button.winter-timeline__link:hover {
   padding: 10px 12px;
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-primary) 96%, transparent);
+  background: var(--bg-primary);
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(8px);
+}
+
+/* A map-image export captures what is on screen, so the whole legend must show without scrolling. */
+.winter-legend--export .winter-legend__panel {
+  max-height: none;
+  overflow: visible;
 }
 
 .winter-legend__list,
@@ -1723,10 +1779,6 @@ button.winter-timeline__link:hover {
   max-width: min(480px, calc(100vw - 1.5rem)) !important;
 }
 
-.winter-dialog--wide {
-  max-width: min(760px, calc(100vw - 1.5rem)) !important;
-}
-
 .winter-dialog__title {
   display: flex;
   align-items: center;
@@ -1755,19 +1807,6 @@ button.winter-timeline__link:hover {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
-}
-
-.winter-export-notice {
-  margin: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.04em;
-  text-align: center;
 }
 
 .winter-dialog__actions {
@@ -1876,20 +1915,6 @@ button.winter-timeline__link:hover {
   color: var(--error-text);
 }
 
-.winter-export-preview {
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  background: #ffffff;
-}
-
-.winter-export-preview svg,
-.winter-export-preview__image {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .winter-save-state.is-error {
   border-color: var(--error-border);
   background: var(--error-bg);
@@ -1994,6 +2019,17 @@ button.winter-timeline__link:hover {
   .winter-compare__card {
     flex: 0 0 min(270px, 80vw);
     min-width: 0;
+  }
+
+  /*
+   * At 900px and below the map toolbar floats over the top-left of the map (top 56px, about 46px
+   * tall, so it ends at 102px). The intro card starts at 116px to leave a 14px gap below it.
+   * Keep this in step with the toolbar rule above.
+   */
+  .winter-stage .winter-empty-overlay,
+  .winter-bottom__map .winter-empty-overlay {
+    align-items: flex-start;
+    padding-top: 116px;
   }
 }
 

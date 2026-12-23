@@ -20,7 +20,7 @@ The planned Forecast routes are:
 | Severe | `/forecast/severe` | available now | core Forecast |
 | Mesoscale | `/forecast/mesoscale` | gated by `mesoscaleWorkspace` (local only); tracked in #919 | Workspace status |
 | Tropical | `/forecast/tropical` | future; tracked in #432 | Workspace status |
-| Winter | `/forecast/winter` | future; tracked in #913 | Workspace status |
+| Winter | `/forecast/winter` | gated by `winterWorkspace` (on for local and beta; fails closed elsewhere); tracked in #913 | Workspace status |
 | Custom | `/forecast/custom` | gated; `customProducts` on for every target, availability follows implementation; `/custom-products` remains a separate library route | `customProducts` |
 
 `/forecast` is a compatibility entry point for the Severe workspace. The route
@@ -176,8 +176,13 @@ and lifecycle before its discussion UI is integrated:
   malformed entries. It does not compare windows with each other, category
   ranges with each other, or entry counts, and links between entries may be
   absent or unresolved. Local autosave and JSON transfer use Winter
-  ownership. Cloud storage follows the shared cloud-cycle contract in #1919
-  and is not wired in this step. It must not write into Severe outlook maps
+  ownership. Winter map-image export reuses the shared `useExportMap` hook and
+  `exportMapAsImage` pipeline; it captures the Winter map stage with its
+  expanded legend of user-defined categories and the on-map unofficial badge,
+  hides the legend toggle and map controls in the clone, and leaves the
+  forecast, category, threshold, and window choices to the forecaster. Cloud
+  save and open follow the shared cloud-cycle contract in #1919
+  and #1920; see the winter state contract for the cloud copy rules. It must not write into Severe outlook maps
   or Mesoscale areas.
 - Custom owns custom forecast layers, category/product editing, and its product
   metadata. Any later discussion feature must define a Custom-specific scope ID
@@ -239,7 +244,12 @@ fields, and malformed forecasts, and a rejected save changes no state. The
 migration step is a pure function of the stored record. Version 1 passes
 through unchanged; a later version adds its step there. Local autosave for
 Winter uses `forecastData:winter`. The shared cloud-cycle payload rules for
-Winter land with #1919.
+Winter land with #1919. Winter JSON export downloads `winter-forecast.json`
+with the `gfc-winter-forecast` format, version, forecast data, and the
+`unofficialNotice` string. Winter map-image export uses the shared export
+modal and downloads `winter-forecast-map-<timestamp>.jpg`; the map capture
+reuses the shared legend and unofficial-badge selectors through additive
+selector options, so the shared Severe export defaults are unchanged.
 
 Cloud product records follow the same rule. `workspaceId` is required for new
 records and is used for filtering, restore, and product-specific rendering. Under the proposal (not current code),
@@ -259,7 +269,7 @@ state by default.
 
 ## Exposure and side effects
 
-Workspace status keeps future Mesoscale, Tropical, and Winter pages unregistered. When implementation is ready, a future workspace must be deliberately promoted and a gated workspace must receive an explicit exposure key before route registration. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
+Workspace status keeps unexposed workspace pages unregistered. Mesoscale and Winter are gated by their workspace flags (`mesoscaleWorkspace` and `winterWorkspace`), and Winter is on only for local and beta and fails closed elsewhere. A future workspace must receive an explicit exposure key before route registration. The exposure registry continues to govern Custom, which keeps its current product exposure and entitlement behavior.
 
 No future workspace page, provider client, map layer, or repository may be
 imported at module scope from the always-on application shell. Route loaders and

@@ -363,6 +363,7 @@ jobs:
       SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       MESOSCALE_DISPATCH_TOKEN: ${{ secrets.MESOSCALE_DISPATCH_TOKEN }}
+      OPS_HEARTBEAT_SECRET: ${{ secrets.OPS_HEARTBEAT_SECRET }}
 
   smoke_test:
     name: Smoke test beta site

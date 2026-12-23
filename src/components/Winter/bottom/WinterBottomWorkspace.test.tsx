@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
 import type { WinterArea } from '../core/winterTypes';
+import { trackEvent } from '../../../lib/telemetry/events';
+import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
 
 const drawnPolygon = { type: 'Polygon', coordinates: [[[-100, 42], [-99, 42], [-99, 43], [-100, 42]]] } as const;
@@ -28,18 +30,43 @@ const mockController = {
 };
 
 jest.mock('../core/useWinterForecast', () => ({ useWinterForecast: jest.fn() }));
+jest.mock('../core/useWinterCloud', () => ({
+  useWinterCloud: jest.fn(() => ({ cloudState: { plan: 'active', lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() })),
+}));
 jest.mock('../../Layout', () => ({ useAppLayout: () => ({ addToast: jest.fn() }) }));
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
-jest.mock('../../Map/UnofficialBadge', () => () => <div>Unofficial forecast</div>);
+jest.mock('../../../utils/exportUtils', () => ({
+  exportMapAsImage: jest.fn(),
+  downloadDataUrl: jest.fn(),
+  getFormattedDate: jest.fn(() => '2026-04-22 15:49'),
+}));
+jest.mock('../../Map/UnofficialBadge', () => () => (
+  <div className="unofficial-badge" aria-label="This is an unofficial forecast for educational purposes only">
+    <div className="unofficial-badge-inner">Unofficial forecast</div>
+  </div>
+));
 jest.mock('../core/WinterMap', () => ({
-  WinterMap: ({ onAreaDrawn }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void }) => (
-    <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
-  ),
+  WinterMap: ({ onAreaDrawn, onMapReady }: { onAreaDrawn: (polygon: typeof drawnPolygon) => void; onMapReady?: (map: unknown) => void }) => {
+    const React = require('react') as typeof import('react');
+    React.useEffect(() => {
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) });
+    }, [onMapReady]);
+    return (
+      <>
+        <button type="button" onClick={() => onAreaDrawn(drawnPolygon)}>Finish map drawing</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) })}>Ready map</button>
+      </>
+    );
+  },
 }));
 
 describe('WinterBottomWorkspace', () => {
   beforeEach(() => {
     jest.mocked(useWinterForecast).mockReturnValue(mockController as unknown as ReturnType<typeof useWinterForecast>);
+    jest.mocked(trackEvent).mockClear();
+    jest.mocked(exportMapAsImage).mockReset();
+    jest.mocked(downloadDataUrl).mockClear();
+    jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
   });
 
   it('renders the workspace and switches map controls and surfaces', async () => {
@@ -101,6 +128,34 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setActiveLayerId).toHaveBeenCalledWith(null);
   });
 
+  it('loads the sample with its native inches unit instead of the current unit', () => {
+    jest.mocked(useWinterForecast).mockReturnValue({
+      ...mockController,
+      doc: { ...createExampleDoc(), amountUnit: 'centimeters' },
+    } as unknown as ReturnType<typeof useWinterForecast>);
+    jest.mocked(mockController.replaceDoc).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save / JSON' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Load the sample storm' }));
+    expect(mockController.replaceDoc).toHaveBeenCalledWith(expect.objectContaining({ amountUnit: 'inches' }));
+  });
+
+  it('exposes unit and layer controls and edits area probability in the bottom layout', async () => {
+    jest.mocked(mockController.commitAreas).mockClear();
+    jest.mocked(useWinterForecast).mockReturnValue({ ...mockController, selectedAreaId: 'p8' } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Layers' }));
+    expect(screen.getByLabelText('Amount units')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit layer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete layer' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Areas' }));
+    fireEvent.change(screen.getByLabelText(/Probability/), { target: { value: '65' } });
+    await waitFor(() => expect(mockController.commitAreas).toHaveBeenCalled());
+    const updateAreas = mockController.commitAreas.mock.calls.at(-1)?.[0];
+    expect(updateAreas?.(mockController.doc.areas).find((area) => area.id === 'p8')?.threshold).toBe(65);
+  });
+
   it('returns to the select tool when side-by-side compare opens and exits', () => {
     jest.mocked(mockController.setTool).mockClear();
     render(<WinterBottomWorkspace />);
@@ -112,9 +167,89 @@ describe('WinterBottomWorkspace', () => {
     expect(mockController.setTool).toHaveBeenCalledWith('select');
   });
 
+  it('keeps the unofficial forecast notice visible in side-by-side compare', () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side' }));
+
+    const notices = screen.getAllByLabelText('This is an unofficial forecast for educational purposes only');
+    expect(notices.at(-1)).toBeVisible();
+  });
+
+  it('adds windows and linked timeline entries through the shared controller update', () => {
+    jest.mocked(mockController.updateDoc).mockClear();
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Windows' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Bottom window' } });
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: 'Fri 7:00 PM' } });
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: 'Sat 1:00 AM' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create window' }));
+    const windowUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    const nextDoc = windowUpdater?.(mockController.doc);
+    expect(nextDoc?.windows).toContainEqual(expect.objectContaining({
+      name: 'Bottom window', type: 'period', starts: 'Fri 7:00 PM', ends: 'Sat 1:00 AM',
+    }));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add entry/ }));
+    const timelineForm = screen.getByRole('form', { name: 'New timeline entry' });
+    fireEvent.change(within(timelineForm).getByLabelText('When'), { target: { value: 'Sat 2:00 AM' } });
+    fireEvent.change(within(timelineForm).getByLabelText('Entry'), { target: { value: 'Bottom note' } });
+    fireEvent.change(within(timelineForm).getByLabelText(/Linked window/), { target: { value: 'w3' } });
+    fireEvent.click(within(timelineForm).getByRole('button', { name: 'Add entry' }));
+    const timelineUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
+    expect(timelineUpdater?.(mockController.doc).timeline).toContainEqual(expect.objectContaining({
+      title: 'Bottom note', time: 'Sat 2:00 AM', windowId: 'w3',
+    }));
+  });
+
+  it('returns to the map before exporting, so the capture is never of a hidden map', async () => {
+    render(<WinterBottomWorkspace />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Discussion' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+    expect(screen.getByTestId('winter-map-export-root')).toBeVisible();
+  });
+
   it('renders host header controls next to Save and Export', () => {
     render(<WinterBottomWorkspace headerExtra={<span>Layout switch slot</span>} />);
     expect(screen.getByText('Layout switch slot')).toBeInTheDocument();
+  });
+
+  it('exports the bottom layout map through the shared modal with the expanded legend', async () => {
+    jest.mocked(exportMapAsImage).mockResolvedValue('data:image/jpeg;base64,bottom');
+    render(<WinterBottomWorkspace />);
+    await screen.findByRole('button', { name: 'Finish map drawing' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ready map' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    const exportRoot = screen.getByTestId('winter-map-export-root');
+    const legend = within(exportRoot).getByRole('complementary', { name: 'Map legend', hidden: true });
+    expect(legend).toHaveTextContent('Snowfall total');
+    expect(within(exportRoot).getByRole('button', { name: 'Hide legend', hidden: true })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(exportRoot).getByLabelText('This is an unofficial forecast for educational purposes only')).toBeInTheDocument();
+
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(exportMapAsImage).toHaveBeenCalledTimes(1));
+    expect(exportMapAsImage).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        title: undefined,
+        format: 'jpeg',
+        includeLegendAndStatus: true,
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+      }),
+    );
+    expect(downloadDataUrl).toHaveBeenCalledWith(
+      'data:image/jpeg;base64,bottom',
+      'winter-forecast-map-2026-04-22 15:49.jpg',
+    );
+    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'jpeg');
   });
 
   it('marks failed local saves with the error status class', () => {

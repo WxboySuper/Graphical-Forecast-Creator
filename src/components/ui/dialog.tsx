@@ -15,13 +15,15 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> & {
-    /** Lets the caller's stacked overlay class own the overlay z-index. */
-    stacked?: boolean;
-  }
->(({ className, stacked = false, ...props }, ref) => (
+const DialogOverlay = ({
+  className,
+  stacked = false,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
+  /** Lets the caller's stacked overlay class own the overlay z-index. */
+  stacked?: boolean;
+}) => (
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
@@ -31,7 +33,7 @@ const DialogOverlay = React.forwardRef<
     )}
     {...props}
   />
-));
+);
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DIALOG_FOOTER_DISPLAY_NAME = 'DialogFooter';
@@ -58,14 +60,17 @@ const partitionDialogChildren = (children: React.ReactNode) => {
   return { body, footers };
 };
 
-type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & {
   overlayClassName?: string;
 };
 
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  DialogContentProps
->(({ className, children, overlayClassName, ...props }, ref) => {
+const DialogContent = ({
+  className,
+  children,
+  overlayClassName,
+  ref,
+  ...props
+}: DialogContentProps) => {
   const { body, footers } = partitionDialogChildren(children);
 
   return (
@@ -93,43 +98,35 @@ const DialogContent = React.forwardRef<
     </DialogPrimitive.Content>
   </DialogPortal>
   );
-});
+};
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+/** Builds a dialog section wrapper that merges its base layout classes with caller classes. */
+const createDialogSection = (displayName: string, baseClassName: string) => {
+  const DialogSection = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+    <div className={cn(baseClassName, className)} {...props} />
+  );
+  DialogSection.displayName = displayName;
+  return DialogSection;
+};
+
 /** Renders the title and supporting content area for a dialog. */
-const DialogHeader = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col space-y-1.5 text-center sm:text-left',
-      className
-    )}
-    {...props}
-  />
+const DialogHeader = createDialogSection(
+  'DialogHeader',
+  'flex flex-col space-y-1.5 text-center sm:text-left'
 );
-DialogHeader.displayName = 'DialogHeader';
 
 /** Renders the action area for a dialog. */
-const DialogFooter = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
-      className
-    )}
-    {...props}
-  />
+const DialogFooter = createDialogSection(
+  'DialogFooter',
+  'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2'
 );
-DialogFooter.displayName = 'DialogFooter';
 
-const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
+const DialogTitle = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) => (
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
@@ -138,19 +135,20 @@ const DialogTitle = React.forwardRef<
     )}
     {...props}
   />
-));
+);
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
-const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
+const DialogDescription = ({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) => (
   <DialogPrimitive.Description
     ref={ref}
     className={cn('text-sm text-muted-foreground', className)}
     {...props}
   />
-));
+);
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
 export {

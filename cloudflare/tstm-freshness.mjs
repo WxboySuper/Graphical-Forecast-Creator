@@ -1,7 +1,8 @@
 /**
  * Auto-TSTM ingestion lateness rules shared by the health endpoint and status sync job.
  *
- * Day 1 uses REFS cycle deadlines (00Z/18Z write ~2h40 after cycle; 06Z/12Z ~2h10) plus grace.
+ * Day 1 uses REFS cycle deadlines: 06Z writes ~2h10 and 18Z ~2h40 after the cycle, plus grace.
+ * Temporarily (#2240), 00Z and 12Z are late from 3h45 after the run.
  * Day 2 keeps a flat 25-hour limit on ingestedAt.
  */
 
@@ -14,11 +15,13 @@ export const REFS_DAY1_CYCLE_HOURS = [0, 6, 12, 18];
 
 const LONG_WRITE_OFFSET_MS = (2 * 60 + 40) * 60 * 1000;
 const SHORT_WRITE_OFFSET_MS = (2 * 60 + 10) * 60 * 1000;
-const WRITE_OFFSET_MS_BY_HOUR = {
-  0: LONG_WRITE_OFFSET_MS,
-  6: SHORT_WRITE_OFFSET_MS,
-  12: SHORT_WRITE_OFFSET_MS,
-  18: LONG_WRITE_OFFSET_MS,
+// Temporary (#2240): 3h45 after the run, while saved REFS SPC finish times are compared.
+const TEMPORARY_LATE_OFFSET_MS = (3 * 60 + 45) * 60 * 1000;
+const LATE_OFFSET_MS_BY_HOUR = {
+  0: TEMPORARY_LATE_OFFSET_MS,
+  6: SHORT_WRITE_OFFSET_MS + DAY1_GRACE_MS,
+  12: TEMPORARY_LATE_OFFSET_MS,
+  18: LONG_WRITE_OFFSET_MS + DAY1_GRACE_MS,
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -28,9 +31,9 @@ const DAY_MS = 24 * HOUR_MS;
  * @param {number} hourUtc
  * @returns {number}
  */
-const writeOffsetMs = (hourUtc) => {
-  const offset = WRITE_OFFSET_MS_BY_HOUR[hourUtc];
-  if (offset === undefined) throw new RangeError(`No REFS write offset configured for ${hourUtc}Z`);
+const lateOffsetMs = (hourUtc) => {
+  const offset = LATE_OFFSET_MS_BY_HOUR[hourUtc];
+  if (offset === undefined) throw new RangeError(`No REFS late offset configured for ${hourUtc}Z`);
   return offset;
 };
 
@@ -55,7 +58,7 @@ const utcMidnightMs = (ms) => {
 const cycleStartOnDay = (dayMidnightMs, hourUtc) => dayMidnightMs + hourUtc * HOUR_MS;
 
 /**
- * The newest REFS cycle whose usual write time plus grace has passed by `nowMs`,
+ * The newest REFS cycle whose late deadline has passed by `nowMs`,
  * or null when no cycle deadline has passed yet.
  *
  * @param {number} nowMs
@@ -69,7 +72,7 @@ export const newestDueDay1CycleStartMs = (nowMs) => {
     const dayMidnight = todayMidnight + dayOffset * DAY_MS;
     for (const hour of REFS_DAY1_CYCLE_HOURS) {
       const cycleStart = cycleStartOnDay(dayMidnight, hour);
-      const deadline = cycleStart + writeOffsetMs(hour) + DAY1_GRACE_MS;
+      const deadline = cycleStart + lateOffsetMs(hour);
       if (deadline <= nowMs && (newest === null || cycleStart > newest)) newest = cycleStart;
     }
   }

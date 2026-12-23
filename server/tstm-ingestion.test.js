@@ -214,37 +214,135 @@ describe('tstm-ingestion', () => {
     beforeEach(() => { dir = tmpDir(); });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    it('writes and reads a cache file', () => {
+    it('writes and reads a cache file', async () => {
       const env = { TSTM_CACHE_DIR: dir };
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
-      const data = readCache('beta', 1, 'full', env);
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      const data = await readCache('beta', 1, 'full', env);
       assert.deepEqual(data, SAMPLE_CACHE_DATA);
     });
 
-    it('returns null when reading non-existent cache', () => {
+    it('writes compact JSON without pretty-print indentation', async () => {
       const env = { TSTM_CACHE_DIR: dir };
-      assert.equal(readCache('beta', 1, 'full', env), null);
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      const raw = fs.readFileSync(cacheFilePath('beta', 1, 'full', env), 'utf8');
+      assert.equal(raw, JSON.stringify(SAMPLE_CACHE_DATA));
     });
 
-    it('deletes a cache file', () => {
+    it('returns null when reading non-existent cache', async () => {
       const env = { TSTM_CACHE_DIR: dir };
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
-      deleteCache('beta', 1, 'full', env);
-      assert.equal(readCache('beta', 1, 'full', env), null);
+      assert.equal(await readCache('beta', 1, 'full', env), null);
     });
 
-    it('delete is idempotent for missing files', () => {
+    it('deletes a cache file and evicts the memory cache', async (t) => {
       const env = { TSTM_CACHE_DIR: dir };
-      deleteCache('beta', 1, 'full', env);
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      await deleteCache('beta', 1, 'full', env);
+      assert.equal(await readCache('beta', 1, 'full', env), null);
+
+      // Re-creating the file externally after deleteCache must read from disk.
+      const filePath = cacheFilePath('beta', 1, 'full', env);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      const updated = { ...SAMPLE_CACHE_DATA, run: '2026-06-14T06:00:00Z' };
+      fs.writeFileSync(filePath, JSON.stringify(updated), 'utf8');
+
+      const readFileSpy = t.mock.method(fs.promises, 'readFile');
+      const entry = await readCacheState('beta', 1, 'full', env);
+      assert.equal(entry.state, 'hit');
+      assert.equal(entry.data.run, '2026-06-14T06:00:00Z');
+      assert.equal(readFileSpy.mock.callCount(), 1);
     });
 
-    it('keeps beta and production cache independent', () => {
+    it('delete is idempotent for missing files', async () => {
       const env = { TSTM_CACHE_DIR: dir };
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      await deleteCache('beta', 1, 'full', env);
+    });
+
+    it('keeps beta and production cache independent', async () => {
+      const env = { TSTM_CACHE_DIR: dir };
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
       const prodData = { ...SAMPLE_CACHE_DATA, run: '2026-06-14T00:00:00Z' };
-      writeCache({ target: 'production', day: 1, period: 'full', data: prodData, env });
-      assert.equal(readCache('beta', 1, 'full', env).run, '2026-06-13T12:00:00Z');
-      assert.equal(readCache('production', 1, 'full', env).run, '2026-06-14T00:00:00Z');
+      await writeCache({ target: 'production', day: 1, period: 'full', data: prodData, env });
+      assert.equal((await readCache('beta', 1, 'full', env)).run, '2026-06-13T12:00:00Z');
+      assert.equal((await readCache('production', 1, 'full', env)).run, '2026-06-14T00:00:00Z');
+    });
+
+    it('reuses the in-memory cache when mtimeMs matches and invalidates when mtimeMs changes', async (t) => {
+      const env = { TSTM_CACHE_DIR: dir };
+      const filePath = cacheFilePath('beta', 1, 'full', env);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, JSON.stringify(SAMPLE_CACHE_DATA), 'utf8');
+
+      const readFileSpy = t.mock.method(fs.promises, 'readFile');
+
+      const first = await readCacheState('beta', 1, 'full', env);
+      const second = await readCacheState('beta', 1, 'full', env);
+      const health = await getTstmCacheHealth('beta', env, new Date('2026-06-13T15:00:00Z').getTime());
+
+      assert.equal(first.state, 'hit');
+      assert.equal(second.state, 'hit');
+      assert.strictEqual(first.data, second.data);
+      assert.equal(health.cache.day1.full.available, true);
+      assert.equal(readFileSpy.mock.callCount(), 1);
+
+      // Update file on disk and bump mtime so mtimeMs changes deterministically.
+      const updated = { ...SAMPLE_CACHE_DATA, run: '2026-06-14T12:00:00Z' };
+      fs.writeFileSync(filePath, JSON.stringify(updated), 'utf8');
+      const futureTime = new Date(Date.now() + 5000);
+      fs.utimesSync(filePath, futureTime, futureTime);
+
+      const third = await readCacheState('beta', 1, 'full', env);
+      assert.equal(third.state, 'hit');
+      assert.equal(third.data.run, '2026-06-14T12:00:00Z');
+      assert.equal(readFileSpy.mock.callCount(), 2);
+    });
+
+    it('evicts stale memory cache entries on external deletion or corruption without caching corrupt payloads', async (t) => {
+      const env = { TSTM_CACHE_DIR: dir };
+      const filePath = cacheFilePath('beta', 1, 'full', env);
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+
+      // External deletion -> miss
+      fs.unlinkSync(filePath);
+      assert.deepEqual(await readCacheState('beta', 1, 'full', env), { state: 'miss' });
+
+      // Corrupt replacement -> corrupt and not cached in memory
+      fs.writeFileSync(filePath, '{corrupt', 'utf8');
+      const readFileSpy = t.mock.method(fs.promises, 'readFile');
+      assert.deepEqual(await readCacheState('beta', 1, 'full', env), { state: 'corrupt' });
+      assert.deepEqual(await readCacheState('beta', 1, 'full', env), { state: 'corrupt' });
+      assert.equal(readFileSpy.mock.callCount(), 2);
+    });
+
+    it('handles repeated reads of a 4 MiB payload from memory without blocking disk I/O', async (t) => {
+      const env = { TSTM_CACHE_DIR: dir };
+      const coords = Array.from({ length: 50 }, (_, i) => [-100 + i * 0.01, 30 + (i % 5) * 0.01]);
+      coords.push(coords[0]);
+      const largeFeatures = Array.from({ length: 4700 }, (_, i) => ({
+        type: 'Feature',
+        id: `refs-tstm-${i}`,
+        geometry: { type: 'Polygon', coordinates: [coords] },
+        properties: { outlookType: 'categorical', probability: 'TSTM', idx: i },
+      }));
+      const largePayload = {
+        ...SAMPLE_CACHE_DATA,
+        effectiveEnd: '2099-01-01T00:00:00Z',
+        features: largeFeatures,
+      };
+      assert.ok(Buffer.byteLength(JSON.stringify(largePayload)) >= 3.5 * 1024 * 1024);
+
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: largePayload, env });
+
+      const readFileSpy = t.mock.method(fs.promises, 'readFile');
+      const results = await Promise.all(
+        Array.from({ length: 10 }, () => getTstmCacheHealth('beta', env))
+      );
+
+      for (const health of results) {
+        assert.equal(health.cache.day1.full.available, true);
+        assert.equal(health.cache.day1.full.run, largePayload.run);
+      }
+      // writeCache populated the memory cache, so none of the concurrent status reads hit disk.
+      assert.equal(readFileSpy.mock.callCount(), 0);
     });
   });
 
@@ -273,7 +371,7 @@ describe('tstm-ingestion', () => {
 
         await runCycle(runGenerator);
 
-        const cached = readCache('beta', 1, 'full', env);
+        const cached = await readCache('beta', 1, 'full', env);
         assert.ok(cached);
         assert.equal(cached.complete, true);
         assert.equal(cached.features.length, expectedCount);
@@ -327,7 +425,7 @@ describe('tstm-ingestion', () => {
     });
 
     it('retains existing cache when data is not ready', async () => {
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
 
       const runGenerator = async () => ({
         features: [],
@@ -337,13 +435,13 @@ describe('tstm-ingestion', () => {
       await runCycle(runGenerator);
 
       // Cache should still be the original data
-      const cached = readCache('beta', 1, 'full', env);
+      const cached = await readCache('beta', 1, 'full', env);
       assert.ok(cached);
       assert.equal(cached.run, '2026-06-13T12:00:00Z');
     });
 
     it('retains existing cache when generator throws', async () => {
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
 
       const runGenerator = async () => {
         throw new Error('SPC data unavailable');
@@ -351,7 +449,7 @@ describe('tstm-ingestion', () => {
 
       await runCycle(runGenerator);
 
-      const cached = readCache('beta', 1, 'full', env);
+      const cached = await readCache('beta', 1, 'full', env);
       assert.ok(cached);
       assert.equal(cached.run, '2026-06-13T12:00:00Z');
     });
@@ -459,9 +557,9 @@ describe('tstm-ingestion', () => {
     beforeEach(() => { dir = tmpDir(); });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    it('distinguishes available, stale, and missing cache entries', () => {
+    it('distinguishes available, stale, and missing cache entries', async () => {
       const env = { TSTM_CACHE_DIR: dir, TSTM_INGESTION_ENABLED: 'true' };
-      writeCache({
+      await writeCache({
         target: 'beta',
         day: 1,
         period: 'full',
@@ -471,7 +569,7 @@ describe('tstm-ingestion', () => {
         },
         env,
       });
-      writeCache({
+      await writeCache({
         target: 'beta',
         day: 2,
         period: 'full',
@@ -483,7 +581,7 @@ describe('tstm-ingestion', () => {
         env,
       });
 
-      const health = getTstmCacheHealth('beta', env);
+      const health = await getTstmCacheHealth('beta', env);
       assert.equal(health.ingestionEnabled, true);
       assert.equal(health.cache.day1.full.available, true);
       assert.equal(health.cache.day2.full.reason, 'cache_stale');
@@ -491,13 +589,13 @@ describe('tstm-ingestion', () => {
       assert.equal(health.cache.day1['4hr'].reason, 'cache_miss');
     });
 
-    it('reports corrupt cache separately from a true miss', () => {
+    it('reports corrupt cache separately from a true miss', async () => {
       const env = { TSTM_CACHE_DIR: dir };
       const corruptPath = cacheFilePath('beta', 1, 'full', env);
       fs.mkdirSync(path.dirname(corruptPath), { recursive: true });
       fs.writeFileSync(corruptPath, '{not-json', 'utf8');
 
-      const health = getTstmCacheHealth('beta', env);
+      const health = await getTstmCacheHealth('beta', env);
       assert.equal(health.cache.day1.full.reason, 'cache_corrupt');
       assert.equal(health.cache.day2.full.reason, 'cache_miss');
     });
@@ -508,17 +606,17 @@ describe('tstm-ingestion', () => {
     beforeEach(() => { dir = tmpDir(); });
     afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    it('distinguishes miss, corrupt, and hit states', () => {
+    it('distinguishes miss, corrupt, and hit states', async () => {
       const env = { TSTM_CACHE_DIR: dir };
-      assert.deepEqual(readCacheState('beta', 1, 'full', env), { state: 'miss' });
+      assert.deepEqual(await readCacheState('beta', 1, 'full', env), { state: 'miss' });
 
       const corruptPath = cacheFilePath('beta', 1, 'full', env);
       fs.mkdirSync(path.dirname(corruptPath), { recursive: true });
       fs.writeFileSync(corruptPath, 'not-json', 'utf8');
-      assert.deepEqual(readCacheState('beta', 1, 'full', env), { state: 'corrupt' });
+      assert.deepEqual(await readCacheState('beta', 1, 'full', env), { state: 'corrupt' });
 
-      writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
-      const hit = readCacheState('beta', 1, 'full', env);
+      await writeCache({ target: 'beta', day: 1, period: 'full', data: SAMPLE_CACHE_DATA, env });
+      const hit = await readCacheState('beta', 1, 'full', env);
       assert.equal(hit.state, 'hit');
       assert.equal(hit.data.run, SAMPLE_CACHE_DATA.run);
     });

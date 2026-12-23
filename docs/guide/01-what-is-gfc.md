@@ -28,6 +28,7 @@ There is also an account page (`AccountPage`) for sign-in, billing and cloud cyc
 - **Save / load / share**: autosave to the browser every 5 s; export forecast JSON, a map PNG, a ZIP package (JSON + discussion + image), or KMZ.
 - **Map styles**: OpenStreetMap (OpenFreeMap vector tiles), Esri satellite, and a flat "weather" style with state outlines.
 - **Custom layers and products**: your own categories, colours and hatching on top of the severe layers.
+- **Winter workspace (beta)**: build snow and ice forecasts with named time windows, snow or ice layers with your own categories, colors, thresholds, and ranges, drawn areas, a timeline, and an inline discussion. Export your work as JSON or as a map image that includes your category legend and the unofficial forecast badge. Available where the `winterWorkspace` flag is on (local and beta).
 - **Population estimate (beta)**: rough people/cities inside an outlook, using WorldPop. Informational only.
 - **Keyboard shortcuts**: `1`-`8` days, `T`/`W`/`H`/`C` outlooks, `G` add TSTM, `Ctrl/Cmd+S` save, `Ctrl/Cmd+O` or `L` import, and `Ctrl/Cmd+E` export a map image.
 

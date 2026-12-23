@@ -6,25 +6,13 @@
  */
 import React from 'react';
 import {
-  ArrowDownUp,
-  CheckCircle,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  History,
-  Image as ImageIcon,
-  Redo2,
-  Trash2,
-  Undo2,
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { ToggleButton } from '../ui/toggle-button';
 import { Tabs, TabsContent } from '../ui/tabs';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../ui/tooltip';
+import { TooltipProvider } from '../ui/tooltip';
 import { Input } from '../ui/input';
 import { cn } from '../../lib/utils';
 import { flag } from '../../config/flags';
@@ -46,6 +34,11 @@ import CustomDrawPanel from './CustomDrawPanel';
 import CustomProductsDialog from './CustomProductsDialog';
 import type { ForecastWorkspaceId } from '../../config/forecastWorkspaces';
 import { TabbedIntegratedToolbarTabsList, type TabbedToolbarTabKey } from './IntegratedToolbarTabsList';
+import {
+  getTabbedToolbarActionItems,
+  groupTabbedToolbarActions,
+  TabbedToolbarActionGroup,
+} from './TabbedToolbarActions';
 import './IntegratedToolbar.css';
 
 /** Returns the display color used for a non-active outlook layer. */
@@ -94,14 +87,18 @@ const TabbedToolbarTypeButton: React.FC<{
 }> = ({ controller, type }) => {
   const isActive = controller.activeOutlookType === type;
   const hasLowProb = controller.lowProbabilityOutlooks.includes(type);
+  const visibleLabel = tabbedToolbarTypeLabels[type] ?? outlookLabels[type];
 
   return (
-    <button
-      type="button"
-      title={outlookLabels[type]}
+    <ToggleButton
+      variant="unstyled"
+      size="none"
+      pressed={isActive}
+      title={hasLowProb ? `${outlookLabels[type]} (Low probability)` : outlookLabels[type]}
+      aria-label={hasLowProb ? `${visibleLabel}, low probability` : undefined}
       onClick={controller.outlookTypeHandlers[type]}
       className={cn(
-        'tabbed-integrated-toolbar__type-button relative flex h-10 min-w-[72px] items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all',
+        'tabbed-integrated-toolbar__type-button relative flex h-10 min-w-[72px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all',
         isActive
           ? 'is-active border-primary bg-primary text-primary-foreground shadow-md shadow-primary/20'
           : 'border-border/80 bg-background text-foreground hover:border-primary/30 hover:bg-accent/60',
@@ -109,17 +106,27 @@ const TabbedToolbarTypeButton: React.FC<{
       )}
     >
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className={cn('shrink-0', isActive ? 'text-primary-foreground' : 'text-primary')}>
+        <span className={cn('shrink-0', isActive ? 'text-primary-foreground' : 'text-primary')} aria-hidden="true">
           {outlookIcons[type]}
         </span>
         <span className="truncate text-xs font-semibold">
-          {tabbedToolbarTypeLabels[type] ?? outlookLabels[type]}
+          {visibleLabel}
         </span>
       </span>
       {hasLowProb ? (
-        <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-background" />
+        <span
+          aria-hidden="true"
+          className={cn(
+            'shrink-0 rounded px-1 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide',
+            isActive
+              ? 'bg-primary-foreground text-primary'
+              : 'bg-success text-success-foreground'
+          )}
+        >
+          Low
+        </span>
       ) : null}
-    </button>
+    </ToggleButton>
   );
 };
 
@@ -138,8 +145,10 @@ const TabbedToolbarProbabilityButton: React.FC<{
       : `${probability} probability`;
 
   return (
-    <button
-      type="button"
+    <ToggleButton
+      variant="unstyled"
+      size="none"
+      pressed={isActive}
       onClick={controller.probabilityHandlers[probability]}
       title={tooltipLabel}
       className={cn(
@@ -153,7 +162,7 @@ const TabbedToolbarProbabilityButton: React.FC<{
       }}
     >
       <span>{probability}</span>
-    </button>
+    </ToggleButton>
   );
 };
 
@@ -388,9 +397,11 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
             const ghostColor = getGhostLayerColor(type);
 
             return (
-              <button
+              <ToggleButton
                 key={type}
-                type="button"
+                variant="unstyled"
+                size="none"
+                pressed={isVisible}
                 onClick={controller.ghostOutlookHandlers[type]}
                 className={cn(
                   'tabbed-integrated-toolbar__ghost-layer-button relative flex h-10 min-w-[128px] items-center justify-start gap-2.5 rounded-xl border px-3 text-left transition-all',
@@ -419,7 +430,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
                     </span>
                   )}
                 </div>
-              </button>
+              </ToggleButton>
             );
           })}
         </div>
@@ -435,9 +446,11 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
         {FORECAST_BASE_MAP_OPTIONS.map((option) => {
           const isActive = controller.baseMapStyle === option.value;
           return (
-            <button
+            <ToggleButton
               key={option.value}
-              type="button"
+              variant="unstyled"
+              size="none"
+              pressed={isActive}
               title={option.label}
               aria-label={option.label}
               onClick={() => controller.onBaseMapStyleSelect(option.value)}
@@ -449,7 +462,7 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
               )}
             >
               {option.shortLabel}
-            </button>
+            </ToggleButton>
           );
         })}
       </div>
@@ -466,166 +479,18 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
   </TabbedToolbarTabRow>
 );
 
-interface TabbedToolbarActionItem {
-  key: string;
-  label: string;
-  description: string;
-  icon: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  variant?: 'outline' | 'destructive';
-  tone: 'utility' | 'primary' | 'danger';
-  accentClass: string;
-}
-
-/** Helper returning the action items displayed in the Tools tab. */
-const getTabbedToolbarActionItems = (
-  controller: ForecastWorkspaceController
-): TabbedToolbarActionItem[] => [
-  {
-    key: 'undo',
-    label: 'Undo',
-    description: 'Ctrl/Cmd+Z',
-    icon: <Undo2 className="h-4 w-4" />,
-    onClick: controller.onUndo,
-    disabled: !controller.canUndo,
-    tone: 'utility',
-    accentClass: 'bg-amber-500/15 text-amber-700',
-  },
-  {
-    key: 'redo',
-    label: 'Redo',
-    description: 'Ctrl/Cmd+Y',
-    icon: <Redo2 className="h-4 w-4" />,
-    onClick: controller.onRedo,
-    disabled: !controller.canRedo,
-    tone: 'utility',
-    accentClass: 'bg-amber-500/15 text-amber-700',
-  },
-  {
-    key: 'transfer',
-    label: 'Import / Export',
-    description: 'JSON, package, KML, and KMZ',
-    icon: <ArrowDownUp className="h-4 w-4" />,
-    onClick: () => controller.onOpenTransferModal('export'),
-    disabled: controller.isTransferBusy,
-    tone: 'primary',
-    accentClass: 'bg-emerald-500/15 text-emerald-700',
-  },
-  {
-    key: 'export-image',
-    label: 'Map image',
-    description: 'Ctrl/Cmd+E',
-    icon: <ImageIcon className="h-4 w-4" />,
-    onClick: controller.onInitiateExport,
-    disabled: controller.isExporting,
-    tone: 'primary',
-    accentClass: 'bg-orange-500/15 text-orange-700',
-  },
-  {
-    key: 'history',
-    label: 'History',
-    description: 'Reopen saved sessions',
-    icon: <History className="h-4 w-4" />,
-    onClick: controller.onOpenHistoryModal,
-    tone: 'utility',
-    accentClass: 'bg-cyan-500/15 text-cyan-700',
-  },
-  {
-    key: 'copy',
-    label: 'Copy',
-    description: 'Pull from another day',
-    icon: <Copy className="h-4 w-4" />,
-    onClick: controller.onOpenCopyModal,
-    tone: 'utility',
-    accentClass: 'bg-teal-500/15 text-teal-700',
-  },
-  ...(flag('forecastWorkflowV2')
-    ? [{
-        key: 'complete',
-        label: 'Complete',
-        description: 'Validate and complete cycle',
-        icon: <CheckCircle className="h-4 w-4" />,
-        onClick: controller.onOpenCompletionModal,
-        tone: 'primary' as const,
-        accentClass: 'bg-emerald-500/15 text-emerald-700',
-      }]
-    : []),
-  {
-    key: 'reset',
-    label: 'Reset All',
-    description: 'Clear every polygon',
-    icon: <Trash2 className="h-4 w-4" />,
-    onClick: controller.onOpenResetConfirm,
-    variant: 'destructive',
-    tone: 'danger',
-    accentClass: 'bg-red-500/15 text-red-700',
-  },
-];
-
-/** Action tile used to render a single workspace/tool action in the Tools tab. */
-const TabbedToolbarActionTile: React.FC<{ item: TabbedToolbarActionItem }> = ({ item }) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <Button
-        variant={item.variant ?? 'outline'}
-        className={cn(
-          'tabbed-integrated-toolbar__action-tile h-10 shrink-0 justify-start rounded-xl px-2.5 text-left text-xs',
-          item.variant !== 'destructive' && 'bg-background',
-          item.tone === 'utility' && 'tabbed-integrated-toolbar__action-tile--utility',
-          item.tone === 'primary' && 'tabbed-integrated-toolbar__action-tile--primary',
-          item.tone === 'danger' && 'tabbed-integrated-toolbar__action-tile--danger'
-        )}
-        onClick={item.onClick}
-        disabled={item.disabled}
-      >
-        <span className={cn('tabbed-integrated-toolbar__action-icon rounded-lg p-1.5', item.accentClass)}>{item.icon}</span>
-        <span className="font-semibold">{item.label}</span>
-      </Button>
-    </TooltipTrigger>
-    <TooltipContent>
-      <p>{item.description}</p>
-    </TooltipContent>
-  </Tooltip>
-);
-
-/** Group of action tiles sharing a label, used to cluster related Tools actions. */
-const TabbedToolbarActionGroup: React.FC<{
-  label: string;
-  items: TabbedToolbarActionItem[];
-  tone?: 'default' | 'danger';
-}> = ({ label, items, tone = 'default' }) => {
-  if (items.length === 0) return null;
-
-  return (
-    <div
-      className={cn(
-        'tabbed-integrated-toolbar__action-group flex shrink-0 flex-nowrap items-center gap-2.5',
-        tone === 'danger' && 'tabbed-integrated-toolbar__action-group--danger'
-      )}
-    >
-      <span className="tabbed-integrated-toolbar__action-group-label shrink-0">
-        {label}
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
-        {items.map((item) => (
-          <TabbedToolbarActionTile key={item.key} item={item} />
-        ))}
-      </div>
-    </div>
-  );
-};
-
 /** Tools tab exposing workspace actions, file actions, and cloud context. */
 const TabbedToolbarToolsTab: React.FC<{
   controller: ForecastWorkspaceController;
   autoTstmTools?: React.ReactNode;
 }> = ({ controller, autoTstmTools = null }) => {
   const actionItems = getTabbedToolbarActionItems(controller);
-  const historyItems = actionItems.filter((item) => ['undo', 'redo', 'history', 'copy'].includes(item.key));
-  const fileItems = actionItems.filter((item) => ['transfer', 'export-image'].includes(item.key));
-  const completionItems = actionItems.filter((item) => item.key === 'complete');
-  const destructiveItems = actionItems.filter((item) => item.key === 'reset');
+  const {
+    history: historyItems,
+    file: fileItems,
+    completion: completionItems,
+    destructive: destructiveItems,
+  } = groupTabbedToolbarActions(actionItems);
 
   return (
     <TabbedToolbarTabRow>

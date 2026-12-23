@@ -178,8 +178,9 @@
 }
 
 .tabbed-integrated-toolbar__probability-button:focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .tabbed-integrated-toolbar__selection-swatch {
@@ -208,14 +209,16 @@
 .custom-draw-panel__group:last-of-type { border-right: 0; }
 .custom-draw-panel__row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .custom-draw-panel__name-control { display: inline-flex; align-items: stretch; min-width: 0; }
-.custom-draw-panel__layer-row input, .custom-draw-panel__category-name { height: 32px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-tertiary); padding: 0 9px; color: var(--text-primary); font-size: 12px; font-weight: 700; outline: none; transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+.custom-draw-panel__layer-row input, .custom-draw-panel__category-name { height: 32px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-tertiary); padding: 0 9px; color: var(--text-primary); font-size: 12px; font-weight: 700; transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 .custom-draw-panel__name-control > input { border-radius: 8px 0 0 8px; border-right: 0; }
 .custom-draw-panel__layer-row input { width: 104px; min-width: 82px; }
 .custom-draw-panel__category-name { width: 84px; min-width: 68px; }
-.custom-draw-panel__layer-row input:focus, .custom-draw-panel__category-name:focus { border-color: var(--button-bg); background: var(--input-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-bg) 15%, transparent); }
+.custom-draw-panel__layer-row input:focus, .custom-draw-panel__category-name:focus { border-color: var(--focus-ring-color); background: var(--input-bg); }
+.custom-draw-panel__layer-row input:focus-visible, .custom-draw-panel__category-name:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; box-shadow: 0 0 0 4px var(--focus-ring-halo); }
 .custom-draw-panel__picker { display: inline-flex; max-width: 144px; min-width: 90px; height: 32px; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-tertiary); padding: 0 9px; font-size: 12px; font-weight: 700; transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 .custom-draw-panel__picker--compact { width: 28px; min-width: 28px; padding: 0; justify-content: center; border-radius: 0 8px 8px 0; border-left-color: var(--border-color); }
-.custom-draw-panel__picker:hover, .custom-draw-panel__picker:focus-visible { border-color: var(--button-bg); background: var(--input-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-bg) 15%, transparent); outline: 0; }
+.custom-draw-panel__picker:hover { border-color: var(--button-bg); background: var(--input-bg); }
+.custom-draw-panel__picker:focus-visible { border-color: var(--focus-ring-color); background: var(--input-bg); outline: 2px solid var(--focus-ring-color); outline-offset: 2px; box-shadow: 0 0 0 4px var(--focus-ring-halo); }
 .custom-draw-panel__picker svg { width: 14px; height: 14px; color: var(--text-secondary); }
 .custom-draw-panel__picker-menu { width: 208px; padding: 5px; border-radius: 12px; }
 .custom-draw-panel__picker-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; border-radius: 8px; padding: 8px 9px; color: var(--text-primary); font-size: 12px; font-weight: 650; text-align: left; transition: background-color 140ms ease, color 140ms ease; }
@@ -720,7 +723,7 @@
   }
 
   .tabbed-integrated-toolbar__section--type {
-    flex: 0 0 146px;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--probability {
@@ -1053,7 +1056,7 @@
   }
 
   .tabbed-integrated-toolbar__section--type {
-    flex-basis: 284px;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--type .tabbed-integrated-toolbar__section-content > div {
@@ -1062,9 +1065,10 @@
     gap: 6px;
   }
 
-  .tabbed-integrated-toolbar__type-button {
+  .tabbed-integrated-toolbar__section--type .tabbed-integrated-toolbar__type-button {
     min-width: 64px;
-    width: 64px;
+    width: auto;
+    flex: 0 0 auto;
   }
 
   .tabbed-integrated-toolbar__section--probability {

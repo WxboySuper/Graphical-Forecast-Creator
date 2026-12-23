@@ -7,6 +7,7 @@ import {
   importWinterJson,
   loadWinterAutosave,
   loadWinterAutosaveOutcome,
+  restoreWinterSave,
   saveWinterAutosave,
 } from './winterPersistence';
 
@@ -129,17 +130,11 @@ describe('Winter persistence', () => {
     const invertedWindow = { ...base, windows: [{ ...base.windows[0], startsAt: '2026-12-13T06:00:00Z', endsAt: '2026-12-12T18:00:00Z' }] };
     expect(() => createWinterSave(invertedWindow)).toThrow(/window/i);
 
-    const invertedCategory = {
-      ...base,
-      layers: [{ ...base.layers[0], categories: [{ id: 'cat-x', label: 'Backwards', color: '#ffffff', minAmount: 8, maxAmount: 2 }] }],
-    };
-    expect(() => createWinterSave(invertedCategory)).toThrow(/layer/i);
-
     const negativeAmount = {
       ...base,
       layers: [{ ...base.layers[0], categories: [{ id: 'cat-x', label: 'Below zero', color: '#ffffff', minAmount: -1, maxAmount: 2 }] }],
     };
-    expect(() => createWinterSave(negativeAmount)).toThrow(/layer/i);
+    expect(() => createWinterSave(negativeAmount)).not.toThrow();
 
     const badColor = {
       ...base,
@@ -153,8 +148,8 @@ describe('Winter persistence', () => {
     const badRing = { ...base, areas: [{ ...base.areas[0], geometry: { type: 'Polygon', coordinates: [[[-97, 35], [-96, 35], [-96, 36], [-97, 36]]] } }] };
     expect(() => createWinterSave(badRing as never)).toThrow(/area/i);
 
-    const badThreshold = { ...base, areas: [{ ...base.areas[1], threshold: 140 }] };
-    expect(() => createWinterSave(badThreshold)).toThrow(/area/i);
+    const chosenThresholds = { ...base, layers: [{ ...base.layers[1], thresholds: [-20, 140] }, base.layers[0]], areas: [{ ...base.areas[1], threshold: 140 }, base.areas[0]] };
+    expect(() => createWinterSave(chosenThresholds)).not.toThrow();
 
     expect(() => createWinterSave({ ...base, extra: true } as never)).toThrow(/unsupported fields/i);
     expect(() => createWinterSave({ ...base, amountUnit: 'yards' } as never)).toThrow(/amount unit/i);
@@ -197,5 +192,24 @@ describe('Winter persistence', () => {
     expect(loadWinterAutosave(null)).toEqual(createInitialWinterForecast());
     localStorage.setItem(getWinterStorageKey(null), 'not json');
     expect(loadWinterAutosave(null)).toEqual(createInitialWinterForecast());
+  });
+});
+
+describe('Winter title in the save envelope', () => {
+  it('loads a save written before titles existed with an empty title', () => {
+    const { title: _title, ...untitled } = createInitialWinterForecast();
+    const envelope = { schemaVersion: 1, workspaceId: 'winter', forecast: untitled };
+    expect(classifyWinterSave(envelope).ok).toBe(true);
+    expect(restoreWinterSave(envelope).title).toBe('');
+  });
+
+  it('keeps a title written by the editor through save and restore', () => {
+    const forecast = { ...createInitialWinterForecast(), title: 'Lake effect' };
+    expect(restoreWinterSave(JSON.parse(JSON.stringify(createWinterSave(forecast)))).title).toBe('Lake effect');
+  });
+
+  it('rejects a title longer than the saved limit', () => {
+    const forecast = { ...createInitialWinterForecast(), title: 'x'.repeat(121) };
+    expect(classifyWinterSave({ schemaVersion: 1, workspaceId: 'winter', forecast }).ok).toBe(false);
   });
 });

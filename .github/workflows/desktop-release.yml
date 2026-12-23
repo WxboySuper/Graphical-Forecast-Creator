@@ -1,0 +1,266 @@
+name: Desktop | Build and release
+
+# Builds the Electron desktop app for Windows and Linux from a chosen web ref.
+# Desktop versions are separate from web versions. Tags are `desktop-v<version>`.
+# Updates are served from two rolling GitHub releases, one per channel:
+#   desktop-channel-stable and desktop-channel-beta.
+# Manual only for now. Beta builds join the beta release flow once this is proven.
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Update channel the build is published to
+        type: choice
+        options: [stable, beta]
+        default: stable
+      version:
+        description: Desktop version, for example 0.1.0 (stable) or 0.2.0-beta.1 (beta)
+        type: string
+        required: true
+      web_ref:
+        description: Web app ref to package. The stable channel only accepts a stable line.
+        type: choice
+        options: [stable/2.x, main]
+        default: stable/2.x
+      publish:
+        description: Publish the release and update the channel feed. Off builds artifacts only.
+        type: boolean
+        default: false
+
+concurrency:
+  group: desktop-release-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web_ref: ${{ steps.check.outputs.web_ref }}
+    steps:
+      - name: Check inputs
+        id: check
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          WEB_REF: ${{ inputs.web_ref }}
+        run: |
+          if [ "$CHANNEL" = "beta" ]; then
+            printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$' || { echo "A beta version looks like 0.2.0-beta.1"; exit 1; }
+          else
+            printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "A stable version looks like 0.1.0"; exit 1; }
+          fi
+          # Map the choice to a literal so no caller-controlled text reaches a checkout.
+          case "$WEB_REF" in
+            stable/2.x) echo "web_ref=stable/2.x" >> "$GITHUB_OUTPUT" ;;
+            main)
+              [ "$CHANNEL" = "beta" ] || { echo "The stable channel packages a stable line, not main"; exit 1; }
+              echo "web_ref=main" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported web_ref $WEB_REF"; exit 1 ;;
+          esac
+
+  build:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            dist: dist:win
+          - os: ubuntu-latest
+            name: linux
+            dist: dist:linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout desktop shell
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          path: shell
+          persist-credentials: false
+
+      # One checkout step per allowed ref, each with a literal ref. No input text reaches a checkout.
+      - name: Checkout web app (stable/2.x)
+        if: needs.validate.outputs.web_ref == 'stable/2.x'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: stable/2.x
+          path: web
+          persist-credentials: false
+
+      - name: Checkout web app (main)
+        if: needs.validate.outputs.web_ref == 'main'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: main
+          path: web
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          package_json_file: web/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+
+      - name: Choose the build target
+        id: target
+        shell: bash
+        env:
+          WEB_REF: ${{ needs.validate.outputs.web_ref }}
+        run: |
+          # The stable line is the Firebase production app. main is the Clerk beta app.
+          if [ "$WEB_REF" = "main" ]; then
+            echo "build_target=beta" >> "$GITHUB_OUTPUT"
+            echo "app_origin=https://beta.gfcweather.com" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_target=production" >> "$GITHUB_OUTPUT"
+            echo "app_origin=https://app.gfcweather.com" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require the sign-in settings
+        shell: bash
+        env:
+          BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          # A missing value would build an app with sign-in silently turned off.
+          if [ "$BUILD_TARGET" = "beta" ]; then
+            [ -n "$CLERK_PUBLISHABLE_KEY" ] || { echo "::error::BETA_CLERK_PUBLISHABLE_KEY is required for a beta build."; exit 1; }
+          else
+            for name in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID; do
+              [ -n "${!name}" ] || { echo "::error::The VITE_${name} secret is required for a production build."; exit 1; }
+            done
+          fi
+
+      - name: Build the web app
+        working-directory: web
+        env:
+          # These are the same public client settings the hosted app ships with. The installed app
+          # serves this build under the hosted origin, so sign-in works the way it does on the site.
+          VITE_BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Install desktop dependencies
+        working-directory: shell/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the desktop shell
+        working-directory: shell/desktop
+        run: pnpm test
+
+      - name: Package the web build
+        working-directory: shell/desktop
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          WEB_REF: ${{ needs.validate.outputs.web_ref }}
+          APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
+          # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
+          AUTH_HOSTS: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
+        run: |
+          if [ -n "$CLERK_PUBLISHABLE_KEY" ]; then
+            # A Clerk publishable key is pk_<mode>_ plus the base64 of its frontend host and a trailing $.
+            CLERK_HOST=$(KEY="$CLERK_PUBLISHABLE_KEY" node -e "const p=process.env.KEY.split('_').slice(2).join('_');process.stdout.write(Buffer.from(p,'base64').toString('utf8').replace(/[\\\$\\r\\n]/g,''))" || true)
+            printf '%s' "$CLERK_HOST" | grep -Eq '^[A-Za-z0-9.-]+$' || { echo "::error::Could not read the Clerk frontend host from the publishable key."; exit 1; }
+            AUTH_HOSTS="${AUTH_HOSTS},${CLERK_HOST}"
+          fi
+          WEB_VERSION=$(node -p "require('../../web/package.json').version")
+          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS"
+
+      - name: Build the installer
+        working-directory: shell/desktop
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          DIST_SCRIPT: ${{ matrix.dist }}
+        run: |
+          pnpm run "$DIST_SCRIPT" \
+            -c.extraMetadata.version="$VERSION" \
+            -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-${CHANNEL}"
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            shell/desktop/dist/*.exe
+            shell/desktop/dist/*.AppImage
+            shell/desktop/dist/*.blockmap
+            shell/desktop/dist/latest*.yml
+
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List files to publish
+        run: ls -la artifacts
+
+      - name: Publish release and channel feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          WEB_REF: ${{ inputs.web_ref }}
+          SHELL_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="desktop-v${VERSION}"
+          FEED_TAG="desktop-channel-${CHANNEL}"
+          # Always a prerelease. A non-prerelease fires the `released` event, which starts the production deploy workflow.
+          PRERELEASE_FLAG="--prerelease"
+          NOTES="Desktop ${VERSION} (${CHANNEL} channel). Web app source: ${WEB_REF}. Shell commit: ${SHELL_SHA}."
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Desktop versions are never overwritten; refreshing the channel feed only."
+          else
+            gh release create "$TAG" --target "$SHELL_SHA" --title "Desktop ${VERSION}" --notes "$NOTES" --latest=false $PRERELEASE_FLAG artifacts/*
+          fi
+
+          if ! gh release view "$FEED_TAG" >/dev/null 2>&1; then
+            gh release create "$FEED_TAG" --target "$SHELL_SHA" --title "Desktop ${CHANNEL} channel" \
+              --notes "Rolling feed the desktop app reads for updates. Download installers from the versioned desktop-v releases." \
+              --prerelease --latest=false
+          fi
+          # Upload first so the feed always has valid metadata, then prune files from older versions.
+          gh release upload "$FEED_TAG" artifacts/* --clobber
+          for asset in $(gh release view "$FEED_TAG" --json assets --jq '.assets[].name'); do
+            if [ ! -e "artifacts/$asset" ]; then
+              gh release delete-asset "$FEED_TAG" "$asset" --yes
+            fi
+          done

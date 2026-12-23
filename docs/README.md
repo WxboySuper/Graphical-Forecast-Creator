@@ -78,6 +78,7 @@ When a change crosses a boundary, update the relevant doc in the same PR.
 - [Mesoscale provider contract](./architecture/mesoscale-provider-contract.md)
 - [Mesoscale catalog contract](./architecture/mesoscale-catalog-contract.md) · [ingest operations](./architecture/mesoscale-ingest-operations.md)
 - [Precision polygon editing](./architecture/precision-polygon-editing-624.md)
+- [Winter forecast state contract](./architecture/winter-state-contract.md)
 
 ### Product rules
 

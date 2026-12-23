@@ -71,6 +71,8 @@ interface EntitlementContextValue {
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: Date | null;
   stripeCustomerId: string | null;
+  /** True once a subscription has existed on this account (Stripe subscription id on record). */
+  hasSubscriptionHistory: boolean;
   betaOverrideActive: boolean;
   checkoutEnabled: boolean;
   billingEnabled: boolean;
@@ -502,6 +504,7 @@ const createEntitlementContextValue = (args: {
   cancelAtPeriodEnd: args.entitlement.cancelAtPeriodEnd,
   currentPeriodEnd: args.entitlement.currentPeriodEnd?.toDate?.() ?? null,
   stripeCustomerId: args.entitlement.stripeCustomerId,
+  hasSubscriptionHistory: Boolean(args.entitlement.stripeSubscriptionId),
   betaOverrideActive: args.entitlement.betaOverrideActive,
   checkoutEnabled: args.billingConfig.checkoutEnabled && args.hostedAuthEnabled && !readLocalTestAccount(),
   billingEnabled: args.billingConfig.billingEnabled,

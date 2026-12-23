@@ -26,8 +26,12 @@ import { isRecord } from './forecastWorkspaceEnvelope';
 
 export const MAX_WINTER_DISCUSSION_LENGTH = 50000;
 export const MAX_WINTER_AREA_VERTICES = 5000;
+export const MAX_WINTER_NAME_LENGTH = 200;
+export const MAX_WINTER_LABEL_LENGTH = 120;
+export const MAX_WINTER_TIMELINE_DETAIL_LENGTH = 1000;
+export const MAX_WINTER_TITLE_LENGTH = 120;
 
-const FORECAST_KEYS = ['windows', 'layers', 'areas', 'timeline', 'discussion', 'amountUnit'];
+const FORECAST_KEYS = ['title', 'windows', 'layers', 'areas', 'timeline', 'discussion', 'amountUnit'];
 const WINDOW_KEYS = ['id', 'name', 'kind', 'startsAt', 'endsAt'];
 const CATEGORY_KEYS = ['id', 'label', 'color', 'minAmount', 'maxAmount'];
 const LAYER_KEYS = ['id', 'windowId', 'name', 'precipitationType', 'displayMode', 'categories', 'thresholds', 'visible'];
@@ -61,12 +65,18 @@ const isId = (value: unknown): value is string =>
 const isNullableId = (value: unknown): boolean => value === null || isId(value);
 
 /** True when value is a non-empty name within the length limit. */
-const isName = (value: unknown): boolean =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+const isName = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  if (value.trim().length === 0) return false;
+  return value.length <= MAX_WINTER_NAME_LENGTH;
+};
 
 /** True when value is a non-empty label within the length limit. */
-const isLabel = (value: unknown): boolean =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= 120;
+const isLabel = (value: unknown): boolean => {
+  if (typeof value !== 'string') return false;
+  if (value.trim().length === 0) return false;
+  return value.length <= MAX_WINTER_LABEL_LENGTH;
+};
 
 /** True when value is a #rrggbb color string. */
 const isHexColor = (value: unknown): boolean => typeof value === 'string' && HEX_COLOR.test(value);
@@ -75,14 +85,8 @@ const isHexColor = (value: unknown): boolean => typeof value === 'string' && HEX
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-/** True when value is null or a finite amount counting from zero. */
-const isAmount = (value: unknown): boolean => value === null || (isFiniteNumber(value) && value >= 0);
-
-/** True when value is a finite percent from 0 to 100. */
-const isPercent = (value: unknown): boolean => isFiniteNumber(value) && value >= 0 && value <= 100;
-
-/** True when value is null or a percent from 0 to 100. */
-const isNullablePercent = (value: unknown): boolean => value === null || isPercent(value);
+/** True when value is null or a finite amount chosen by the forecaster. */
+const isAmount = (value: unknown): boolean => value === null || isFiniteNumber(value);
 
 /** True when value is one of the allowed strings. */
 const isEnum = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
@@ -175,13 +179,9 @@ export const isWinterTimeWindow = (value: unknown): value is WinterTimeWindow =>
 const isCategoryIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isLabel(value.label), isHexColor(value.color)].every(Boolean);
 
-/** True when a numeric range does not run backwards. */
-const isOrderedAmountRange = (minAmount: unknown, maxAmount: unknown): boolean =>
-  typeof minAmount !== 'number' || typeof maxAmount !== 'number' || minAmount <= maxAmount;
-
-/** True when both bounds are valid amounts in order. */
+/** True when both bounds are finite amounts, with no range or sign restrictions. */
 const isAmountRange = (value: WinterRecord): boolean =>
-  [isAmount(value.minAmount), isAmount(value.maxAmount), isOrderedAmountRange(value.minAmount, value.maxAmount)].every(Boolean);
+  [isAmount(value.minAmount), isAmount(value.maxAmount)].every(Boolean);
 
 /** True when value is a valid Winter category. */
 export const isWinterCategory = (value: unknown): value is WinterCategory => {
@@ -198,9 +198,9 @@ const isCategories = (value: unknown): value is WinterCategory[] => {
   return hasUniqueIds(value);
 };
 
-/** True when value is a list of percents. */
+/** True when value is a list of finite thresholds chosen by the forecaster. */
 const isThresholds = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every(isPercent);
+  Array.isArray(value) && value.every(isFiniteNumber);
 
 /** True when id, window link, and name are all valid. */
 const isLayerIdentity = (value: WinterRecord): boolean =>
@@ -221,7 +221,7 @@ export const isWinterLayer = (value: unknown): value is WinterLayer => {
 
 /** True when id, layer link, window link, category link, and threshold are valid. */
 const isAreaIdentity = (value: WinterRecord): boolean =>
-  [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), isNullablePercent(value.threshold)].every(Boolean);
+  [isId(value.id), isId(value.layerId), isNullableId(value.windowId), isNullableId(value.categoryId), value.threshold === null || isFiniteNumber(value.threshold)].every(Boolean);
 
 /** True when both audit times are ISO date-times. */
 const isAreaTimes = (value: WinterRecord): boolean =>
@@ -241,8 +241,11 @@ const isTimelineIdentity = (value: WinterRecord): boolean =>
   [isId(value.id), isNullableId(value.windowId), isIsoTime(value.at), isName(value.title)].every(Boolean);
 
 /** True when detail is absent or short text. */
-const isTimelineDetail = (value: WinterRecord): boolean =>
-  value.detail === undefined || (typeof value.detail === 'string' && value.detail.length <= 1000);
+const isTimelineDetail = (value: WinterRecord): boolean => {
+  if (value.detail === undefined) return true;
+  if (typeof value.detail !== 'string') return false;
+  return value.detail.length <= MAX_WINTER_TIMELINE_DETAIL_LENGTH;
+};
 
 /** True when value is a valid Winter timeline entry. */
 export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEntry => {
@@ -256,9 +259,13 @@ export const isWinterTimelineEntry = (value: unknown): value is WinterTimelineEn
 const isCollectionOf = <T>(value: unknown, check: (entry: unknown) => entry is T): value is T[] =>
   Array.isArray(value) && value.every(check) && hasUniqueIds(value as Array<{ id: string }>);
 
-/** True when amount unit and discussion are valid. */
+/** True when title is absent (saves from before titles existed) or text within the length limit. */
+const isTitle = (value: unknown): boolean =>
+  value === undefined || (typeof value === 'string' && value.length <= MAX_WINTER_TITLE_LENGTH);
+
+/** True when amount unit, title, and discussion are valid. */
 const isForecastHeader = (value: WinterRecord): boolean =>
-  isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion);
+  isEnum(value.amountUnit, AMOUNT_UNITS) && isDiscussion(value.discussion) && isTitle(value.title);
 
 /** True when value is a valid Winter forecast. */
 export const validateWinterForecast = (value: unknown): value is WinterForecast => {
@@ -293,14 +300,31 @@ const getCollectionError = <T>(value: WinterRecord, spec: CollectionErrorSpec<T>
  * layer or category that is not there. Editors clean those links up. Loading
  * a forecast must not reject one over a stale link.
  */
+const getTitleError = (value: WinterRecord): string | null => {
+  if (value.title === undefined) return null;
+  if (typeof value.title !== 'string') return 'Winter title must be text.';
+  return value.title.length > MAX_WINTER_TITLE_LENGTH ? `Winter title exceeds ${MAX_WINTER_TITLE_LENGTH} characters.` : null;
+};
+
+/** Returns why the discussion text fails validation, or null when it passes. */
+const getDiscussionError = (value: WinterRecord): string | null => {
+  if (typeof value.discussion !== 'string') return 'Winter discussion must be text.';
+  return value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH
+    ? `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`
+    : null;
+};
+
+/** Returns the header problem: amount unit, title, or discussion. */
+const getHeaderError = (value: WinterRecord): string | null => {
+  if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return 'Winter amount unit is unsupported.';
+  return getTitleError(value) ?? getDiscussionError(value);
+};
+
 export const getWinterValidationError = (value: unknown): string | null => {
   if (!isRecord(value)) return 'Winter forecast must be an object.';
   if (!hasOnlyKeys(value, FORECAST_KEYS)) return 'Winter forecast contains unsupported fields.';
-  if (!isEnum(value.amountUnit, AMOUNT_UNITS)) return 'Winter amount unit is unsupported.';
-  if (typeof value.discussion !== 'string') return 'Winter discussion must be text.';
-  if (value.discussion.length > MAX_WINTER_DISCUSSION_LENGTH) {
-    return `Winter discussion exceeds ${MAX_WINTER_DISCUSSION_LENGTH} characters.`;
-  }
+  const headerError = getHeaderError(value);
+  if (headerError) return headerError;
   const errors = [
     getCollectionError(value, { key: 'windows', check: isWinterTimeWindow, label: 'windows', singularLabel: 'window' }),
     getCollectionError(value, { key: 'layers', check: isWinterLayer, label: 'layers', singularLabel: 'layer' }),

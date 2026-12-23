@@ -5,10 +5,12 @@
 import React from 'react';
 import { useAppLayout } from '../Layout/AppLayout';
 import { useCloudCycles } from '../../hooks/useCloudCycles';
+import { isSevereOrCustomCloudCycle } from '../../utils/severeCloudCycles';
 
 const CloudSourcePicker: React.FC<{ onLoad: (id: string, label: string) => void }> = ({ onLoad }) => {
   const { addToast } = useAppLayout();
-  const { cycles, loading, error } = useCloudCycles();
+  const { cycles: allCycles, loading, error } = useCloudCycles();
+  const cycles = allCycles.filter(isSevereOrCustomCloudCycle);
   if (error) {
     return <p className="text-sm text-amber-600">{error}</p>;
   }
@@ -16,7 +18,11 @@ const CloudSourcePicker: React.FC<{ onLoad: (id: string, label: string) => void 
     return <p className="text-sm text-slate-500">Loading cloud packages…</p>;
   }
   if (cycles.length === 0) {
-    return <p className="text-sm text-slate-500">No cloud packages saved yet.</p>;
+    return (
+      <p className="text-sm text-slate-500">
+        {allCycles.length === 0 ? 'No cloud packages saved yet.' : 'No Severe or Custom cloud packages saved yet.'}
+      </p>
+    );
   }
   return (
     <label className="block text-sm">

@@ -493,30 +493,31 @@ export const runTrackedOpsStateTeardown = async ({ env, fetchImpl = fetch }) => 
  * @param {number} options.now
  * @param {Array<[number, object]>} options.entries
  * @param {typeof globalThis.fetch} [options.fetchImpl]
+ * @returns {Promise<boolean>} true when the sync ran, false when it skipped before changing Better Stack
  */
 export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }) => {
   const config = readBetterStackConfig(env);
   if (!config) {
     if (!env?.BETTERSTACK_API_TOKEN) console.error('[tstm-status] BETTERSTACK_API_TOKEN missing; skipping sync');
     else console.error('[tstm-status] Better Stack IDs or requester email missing; skipping sync');
-    return;
+    return false;
   }
 
   const bucket = env.TSTM_BUCKET;
   if (!bucket?.get || !bucket?.put) {
     console.error('[tstm-status] TSTM_BUCKET must support get and put; skipping sync');
-    return;
+    return false;
   }
 
   if (!entries.length) {
     console.error('[tstm-status] no health entries observed; skipping sync');
-    return;
+    return false;
   }
 
   const loaded = await tryLoadOpsState(bucket);
   if (!loaded.ok) {
     console.error('[tstm-status] ops state unreadable; skipping sync without mutating Better Stack');
-    return;
+    return false;
   }
 
   /** @type {ReturnType<typeof emptyState>} */
@@ -568,4 +569,5 @@ export const runTstmStatusSync = async ({ env, now, entries, fetchImpl = fetch }
   if (syncErrors.length > 1) {
     throw new AggregateError(syncErrors, '[tstm-status] partial sync failure');
   }
+  return true;
 };

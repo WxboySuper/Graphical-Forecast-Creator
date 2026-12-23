@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker from './site-worker.mjs';
+import { getTrustedClientIp, WORKER_CLIENT_IP_HEADER, WORKER_SECRET_HEADER } from './site-worker-client-ip.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 
 const apiRequest = (path = '/api/capabilities/status', options = {}) =>
@@ -219,10 +220,10 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
   assert.ok(cspLine, 'public/_headers must declare a Content-Security-Policy');
   const directive = (name) => cspLine[1].split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name} `)) ?? '';
   const expected = {
-    'script-src': ['https://clerk.gfcweather.com', 'https://challenges.cloudflare.com', 'https://accounts.google.com', 'https://cdn.protect.clerk.com'],
+    'script-src': ['https://clerk.gfcweather.com', 'https://challenges.cloudflare.com', 'https://accounts.google.com', 'https://*.protect.clerk.com'],
     // Clerk Protect probes its client host on several ports and may use a WebSocket.
     'connect-src': ['https://clerk.gfcweather.com', 'https://*.protect.clerk.com:*', 'wss://*.protect.clerk.com:*'],
-    'frame-src': ['https://challenges.cloudflare.com'],
+    'frame-src': ['https://challenges.cloudflare.com', 'https://*.protect.clerk.com'],
     'img-src': ['https://img.clerk.com'],
     'style-src': ['https://accounts.google.com'],
     'worker-src': ["'self'", 'blob:'],
@@ -550,4 +551,76 @@ test('a beta API origin alone fails closed; only the production origin is read',
     ASSETS: noAssetsForApi,
   });
   assert.equal(response.status, 503);
+});
+
+test('getTrustedClientIp accepts matching secrets and rejects mismatched, empty, non-string, or missing values', async () => {
+  const secret = 'production-shared-secret';
+
+  assert.equal(
+    await getTrustedClientIp(new Headers({
+      [WORKER_SECRET_HEADER]: secret,
+      [WORKER_CLIENT_IP_HEADER]: '203.0.113.18',
+    }), secret),
+    '203.0.113.18',
+  );
+  assert.equal(
+    await getTrustedClientIp(new Headers({
+      [WORKER_SECRET_HEADER]: secret,
+      [WORKER_CLIENT_IP_HEADER]: ' 2001:db8::42 ',
+    }), secret),
+    '2001:db8::42',
+  );
+  assert.equal(
+    await getTrustedClientIp(new Headers({
+      [WORKER_SECRET_HEADER]: secret,
+    }), secret),
+    null,
+  );
+  assert.equal(
+    await getTrustedClientIp(new Headers({
+      [WORKER_SECRET_HEADER]: secret,
+      [WORKER_CLIENT_IP_HEADER]: 'not-an-ip',
+    }), secret),
+    null,
+  );
+
+  // Differing-length and same-length mismatched secrets.
+  for (const wrongSecret of ['short', `${secret}-extra-bytes`, 'production-shared-secreX']) {
+    assert.equal(
+      await getTrustedClientIp(new Headers({
+        [WORKER_SECRET_HEADER]: wrongSecret,
+        [WORKER_CLIENT_IP_HEADER]: '203.0.113.18',
+      }), secret),
+      null,
+      `wrong secret: ${wrongSecret}`,
+    );
+  }
+
+  // Missing or blank secret header.
+  assert.equal(
+    await getTrustedClientIp(new Headers({
+      [WORKER_CLIENT_IP_HEADER]: '203.0.113.18',
+    }), secret),
+    null,
+  );
+  for (const blankHeader of ['', '   ']) {
+    assert.equal(
+      await getTrustedClientIp(new Headers({
+        [WORKER_SECRET_HEADER]: blankHeader,
+        [WORKER_CLIENT_IP_HEADER]: '203.0.113.18',
+      }), secret),
+      null,
+    );
+  }
+
+  // Empty, whitespace-only, or non-string configured secrets fail closed.
+  for (const invalidSecret of [undefined, null, '', '   ', 12345, {}]) {
+    assert.equal(
+      await getTrustedClientIp(new Headers({
+        [WORKER_SECRET_HEADER]: typeof invalidSecret === 'string' ? invalidSecret : secret,
+        [WORKER_CLIENT_IP_HEADER]: '203.0.113.18',
+      }), invalidSecret),
+      null,
+    );
+  }
 });

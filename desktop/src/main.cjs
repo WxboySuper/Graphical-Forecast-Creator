@@ -1,0 +1,215 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, Menu, net, screen, session, shell } = require('electron');
+const {
+  cleanUserAgent,
+  isPopupAllowed,
+  normalizeAppOrigin,
+  readChannel,
+  resolveAppFile,
+  shouldServeLocally,
+  writeChannel,
+} = require('./shared.cjs');
+const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
+const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
+
+const webRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
+const buildInfoFile = app.isPackaged ? path.join(process.resourcesPath, 'build-info.json') : path.join(__dirname, '..', 'build-info.json');
+
+const iconFile = app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(__dirname, '..', 'build', 'icon.png');
+
+const readBuildInfo = () => {
+  try {
+    return JSON.parse(fs.readFileSync(buildInfoFile, 'utf8'));
+  } catch {
+    return { channel: 'stable', webRef: 'unknown', webVersion: 'unknown' };
+  }
+};
+
+const buildInfo = readBuildInfo();
+// The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
+const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
+const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
+const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
+const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
+const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+const logFile = () => path.join(app.getPath('userData'), 'desktop.log');
+
+const log = (message) => {
+  try {
+    fs.appendFileSync(logFile(), `${new Date().toISOString()} ${message}\n`);
+  } catch {
+    // Logging must never break the app.
+  }
+};
+
+let mainWindow = null;
+
+/** Answers a page or asset request for the app origin from disk, or with a 404 when the file is missing. */
+const serveLocalFile = async (url) => {
+  try {
+    const file = resolveAppFile(webRoot, url.pathname);
+    if (!file) return new Response('Not found', { status: 404 });
+    return await net.fetch(pathToFileURL(file).toString());
+  } catch (error) {
+    log(`local file failed ${url.pathname}: ${error && error.message}`);
+    return new Response('Desktop shell error', { status: 500 });
+  }
+};
+
+/** Serves the packaged web app for its own origin. Everything else goes to the network untouched. */
+const handleHttpsRequest = (request) => {
+  const url = new URL(request.url);
+  if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
+  return net.fetch(request, { bypassCustomProtocolHandlers: true }).catch((error) => {
+    log(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`);
+    throw error;
+  });
+};
+
+const isAppUrl = (value) => {
+  try {
+    return new URL(value).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+};
+
+const openExternalIfSafe = (value) => {
+  try {
+    const { protocol: scheme } = new URL(value);
+    if (scheme === 'https:' || scheme === 'http:' || scheme === 'mailto:') void shell.openExternal(value);
+  } catch {
+    // Ignore malformed URLs.
+  }
+};
+
+const createWindow = () => {
+  const saved = restoreState(readState(windowStateFile()), screen.getAllDisplays());
+  mainWindow = new BrowserWindow({
+    x: saved.x,
+    y: saved.y,
+    width: saved.width,
+    height: saved.height,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
+    title: 'Graphical Forecast Creator',
+    icon: iconFile,
+    backgroundColor: '#0b1220',
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // Sign-in popups need their opener, so they stay in the app. Other links open in the browser.
+    if (isSignInUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { width: 520, height: 700, parent: mainWindow, autoHideMenuBar: true, icon: iconFile },
+      };
+    }
+    openExternalIfSafe(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('did-create-window', (child) => {
+    // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const guard = (event, url) => {
+      if (!isAppUrl(url) && !isSignInUrl(url)) event.preventDefault();
+    };
+    child.webContents.on('will-navigate', guard);
+    child.webContents.on('will-redirect', guard);
+  });
+  const guardMainNavigation = (event, url) => {
+    // Redirect-style sign-in (Clerk's Google button) navigates the main window to the sign-in host and back.
+    if (isAppUrl(url) || isSignInUrl(url)) return;
+    event.preventDefault();
+    openExternalIfSafe(url);
+  };
+  mainWindow.webContents.on('will-navigate', guardMainNavigation);
+  mainWindow.webContents.on('will-redirect', guardMainNavigation);
+  if (saved.maximized) mainWindow.maximize();
+  // Windows reports isMaximized() as false while minimized, so follow the events instead.
+  let maximized = saved.maximized;
+  mainWindow.on('maximize', () => {
+    maximized = true;
+  });
+  mainWindow.on('unmaximize', () => {
+    maximized = false;
+  });
+  const saveWindowState = () => {
+    if (!mainWindow || mainWindow.isFullScreen()) return;
+    try {
+      writeState(windowStateFile(), { ...mainWindow.getNormalBounds(), maximized });
+    } catch (error) {
+      log(`saving window state failed: ${error && error.message}`);
+    }
+  };
+  mainWindow.on('close', saveWindowState);
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  void mainWindow.loadURL(`${APP_ORIGIN}/`);
+};
+
+const buildMenu = (channel) => {
+  const channelItem = (id, label) => ({
+    label,
+    type: 'radio',
+    checked: channel === id,
+    click: () => {
+      try {
+        writeChannel(settingsFile(), id);
+      } catch (error) {
+        log(`saving channel failed: ${error && error.message}`);
+      }
+      buildMenu(id);
+      void switchChannel(id);
+    },
+  });
+  const template = [
+    { label: 'File', submenu: [{ role: 'quit' }] },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+    {
+      label: 'Help',
+      submenu: [
+        { label: `Version ${app.getVersion()} (${channel})`, enabled: false },
+        { label: 'Check for updates', click: () => void checkForUpdates({ manual: true }) },
+        { label: 'Update channel', submenu: [channelItem('stable', 'Stable'), channelItem('beta', 'Beta')] },
+        { type: 'separator' },
+        { label: 'Open gfcweather.com', click: () => openExternalIfSafe('https://gfcweather.com') },
+        { label: 'Report a problem', click: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose') },
+        { label: 'Open log folder', click: () => void shell.showItemInFolder(logFile()) },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+};
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(() => {
+    session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
+    session.defaultSession.protocol.handle('https', handleHttpsRequest);
+    const channel = readChannel(settingsFile(), buildInfo.channel);
+    log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
+    buildMenu(channel);
+    createWindow();
+    initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
+  });
+
+  app.on('window-all-closed', () => {
+    stopUpdater();
+    app.quit();
+  });
+}

@@ -2,6 +2,7 @@
  * Separator primitive tests. Verify orientation, decoration semantics, and native
  * attributes at the shared divider boundary.
  */
+import { createRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import { Separator } from './separator';
 
@@ -23,5 +24,12 @@ describe('Separator', () => {
     const separator = screen.getByRole('separator');
     expect(separator).toHaveAttribute('aria-orientation', 'vertical');
     expect(separator).toHaveClass('h-full', 'w-[1px]', 'custom');
+  });
+
+  it('forwards its ref to the rendered divider', () => {
+    const ref = createRef<HTMLDivElement>();
+    render(<Separator ref={ref} data-testid="divider" />);
+
+    expect(ref.current).toBe(screen.getByTestId('divider'));
   });
 });

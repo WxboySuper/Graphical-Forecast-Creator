@@ -537,9 +537,6 @@
   .h-2 {
     height: calc(var(--spacing) * 2);
   }
-  .h-2\.5 {
-    height: calc(var(--spacing) * 2.5);
-  }
   .h-3 {
     height: calc(var(--spacing) * 3);
   }
@@ -609,6 +606,9 @@
   .min-h-0 {
     min-height: 0px;
   }
+  .min-h-11 {
+    min-height: calc(var(--spacing) * 11);
+  }
   .min-h-\[80px\] {
     min-height: 80px;
   }
@@ -620,9 +620,6 @@
   }
   .w-2 {
     width: calc(var(--spacing) * 2);
-  }
-  .w-2\.5 {
-    width: calc(var(--spacing) * 2.5);
   }
   .w-3 {
     width: calc(var(--spacing) * 3);
@@ -1051,10 +1048,16 @@
     }
   }
   .border-destructive\/30 {
-    border-color: color-mix(in oklab, #dc3545 30%, transparent);
+    border-color: var(--semantic-error-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--semantic-error-bg) 30%, transparent);
+    }
   }
   .border-destructive\/40 {
-    border-color: color-mix(in oklab, #dc3545 40%, transparent);
+    border-color: var(--semantic-error-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--semantic-error-bg) 40%, transparent);
+    }
   }
   .border-gray-300 {
     border-color: var(--color-gray-300);
@@ -1084,7 +1087,10 @@
     }
   }
   .border-success\/60 {
-    border-color: color-mix(in oklab, #27ae60 60%, transparent);
+    border-color: var(--semantic-success-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--semantic-success-bg) 60%, transparent);
+    }
   }
   .border-transparent {
     border-color: transparent;
@@ -1162,25 +1168,25 @@
     background-color: var(--border-color);
   }
   .bg-btn-copy {
-    background-color: #009688;
+    background-color: var(--btn-copy-bg);
   }
   .bg-btn-cycle {
-    background-color: #00bcd4;
+    background-color: var(--btn-cycle-bg);
   }
   .bg-btn-discussion {
-    background-color: #9c27b0;
+    background-color: var(--btn-discussion-bg);
   }
   .bg-btn-export {
-    background-color: #ff9800;
+    background-color: var(--semantic-warning-bg);
   }
   .bg-btn-load {
-    background-color: #2196f3;
+    background-color: var(--btn-load-bg);
   }
   .bg-btn-reset {
-    background-color: #dc3545;
+    background-color: var(--semantic-error-bg);
   }
   .bg-btn-save {
-    background-color: #27ae60;
+    background-color: var(--semantic-success-bg);
   }
   .bg-card {
     background-color: var(--bg-secondary);
@@ -1192,13 +1198,19 @@
     }
   }
   .bg-destructive {
-    background-color: #dc3545;
+    background-color: var(--semantic-error-bg);
   }
   .bg-destructive\/5 {
-    background-color: color-mix(in oklab, #dc3545 5%, transparent);
+    background-color: var(--semantic-error-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--semantic-error-bg) 5%, transparent);
+    }
   }
   .bg-destructive\/10 {
-    background-color: color-mix(in oklab, #dc3545 10%, transparent);
+    background-color: var(--semantic-error-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--semantic-error-bg) 10%, transparent);
+    }
   }
   .bg-emerald-500\/15 {
     background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 15%, transparent);
@@ -1254,6 +1266,9 @@
   .bg-primary {
     background-color: var(--button-bg);
   }
+  .bg-primary-foreground {
+    background-color: #ffffff;
+  }
   .bg-primary\/8 {
     background-color: var(--button-bg);
     @supports (color: color-mix(in lab, red, red)) {
@@ -1288,7 +1303,7 @@
     }
   }
   .bg-success {
-    background-color: #27ae60;
+    background-color: var(--semantic-success-bg);
   }
   .bg-teal-500\/15 {
     background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 15%, transparent);
@@ -1312,10 +1327,13 @@
     }
   }
   .bg-warning {
-    background-color: #ff9800;
+    background-color: var(--semantic-warning-bg);
   }
   .bg-warning\/20 {
-    background-color: color-mix(in oklab, #ff9800 20%, transparent);
+    background-color: var(--semantic-warning-bg);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--semantic-warning-bg) 20%, transparent);
+    }
   }
   .bg-white {
     background-color: var(--color-white);
@@ -1635,7 +1653,7 @@
     color: var(--color-cyan-700);
   }
   .text-destructive {
-    color: #dc3545;
+    color: var(--error-text);
   }
   .text-destructive-foreground {
     color: #ffffff;
@@ -1657,6 +1675,9 @@
   }
   .text-green-700 {
     color: var(--color-green-700);
+  }
+  .text-inherit {
+    color: inherit;
   }
   .text-lime-500 {
     color: var(--color-lime-500);
@@ -1716,7 +1737,7 @@
     color: var(--color-slate-800);
   }
   .text-success {
-    color: #27ae60;
+    color: var(--success-text);
   }
   .text-success-foreground {
     color: #ffffff;
@@ -1728,7 +1749,7 @@
     color: var(--color-violet-700);
   }
   .text-warning {
-    color: #ff9800;
+    color: var(--warning-text);
   }
   .text-warning-foreground {
     color: #ffffff;
@@ -1794,18 +1815,11 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
-  .ring-2 {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
   .shadow-primary\/20 {
     --tw-shadow-color: var(--button-bg);
     @supports (color: color-mix(in lab, red, red)) {
       --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--button-bg) 20%, transparent) var(--tw-shadow-alpha), transparent);
     }
-  }
-  .ring-background {
-    --tw-ring-color: var(--bg-primary);
   }
   .ring-offset-background {
     --tw-ring-offset-color: var(--bg-primary);
@@ -1921,32 +1935,29 @@
     .hover\:bg-background:hover {
       background-color: var(--bg-primary);
     }
-    .hover\:bg-btn-copy\/90:hover {
-      background-color: color-mix(in oklab, #009688 90%, transparent);
+    .hover\:bg-btn-copy-hover:hover {
+      background-color: var(--btn-copy-hover);
     }
-    .hover\:bg-btn-cycle\/90:hover {
-      background-color: color-mix(in oklab, #00bcd4 90%, transparent);
+    .hover\:bg-btn-cycle-hover:hover {
+      background-color: var(--btn-cycle-hover);
     }
-    .hover\:bg-btn-discussion\/90:hover {
-      background-color: color-mix(in oklab, #9c27b0 90%, transparent);
+    .hover\:bg-btn-discussion-hover:hover {
+      background-color: var(--btn-discussion-hover);
     }
-    .hover\:bg-btn-export\/90:hover {
-      background-color: color-mix(in oklab, #ff9800 90%, transparent);
+    .hover\:bg-btn-export-hover:hover {
+      background-color: var(--semantic-warning-hover);
     }
-    .hover\:bg-btn-load\/90:hover {
-      background-color: color-mix(in oklab, #2196f3 90%, transparent);
+    .hover\:bg-btn-load-hover:hover {
+      background-color: var(--btn-load-hover);
     }
-    .hover\:bg-btn-reset\/90:hover {
-      background-color: color-mix(in oklab, #dc3545 90%, transparent);
+    .hover\:bg-btn-reset-hover:hover {
+      background-color: var(--semantic-error-hover);
     }
-    .hover\:bg-btn-save\/90:hover {
-      background-color: color-mix(in oklab, #27ae60 90%, transparent);
+    .hover\:bg-btn-save-hover:hover {
+      background-color: var(--semantic-success-hover);
     }
-    .hover\:bg-destructive\/80:hover {
-      background-color: color-mix(in oklab, #dc3545 80%, transparent);
-    }
-    .hover\:bg-destructive\/90:hover {
-      background-color: color-mix(in oklab, #dc3545 90%, transparent);
+    .hover\:bg-destructive-hover:hover {
+      background-color: var(--semantic-error-hover);
     }
     .hover\:bg-gray-100:hover {
       background-color: var(--color-gray-100);
@@ -1973,33 +1984,14 @@
     .hover\:bg-primary-hover:hover {
       background-color: var(--button-hover);
     }
-    .hover\:bg-primary\/80:hover {
-      background-color: var(--button-bg);
+    .hover\:bg-secondary-hover:hover {
+      background-color: var(--bg-tertiary-hover);
     }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-primary\/80:hover {
-        background-color: color-mix(in oklab, var(--button-bg) 80%, transparent);
-      }
+    .hover\:bg-success-hover:hover {
+      background-color: var(--semantic-success-hover);
     }
-    .hover\:bg-secondary\/80:hover {
-      background-color: var(--bg-tertiary);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-secondary\/80:hover {
-        background-color: color-mix(in oklab, var(--bg-tertiary) 80%, transparent);
-      }
-    }
-    .hover\:bg-success\/80:hover {
-      background-color: color-mix(in oklab, #27ae60 80%, transparent);
-    }
-    .hover\:bg-success\/90:hover {
-      background-color: color-mix(in oklab, #27ae60 90%, transparent);
-    }
-    .hover\:bg-warning\/80:hover {
-      background-color: color-mix(in oklab, #ff9800 80%, transparent);
-    }
-    .hover\:bg-warning\/90:hover {
-      background-color: color-mix(in oklab, #ff9800 90%, transparent);
+    .hover\:bg-warning-hover:hover {
+      background-color: var(--semantic-warning-hover);
     }
     .hover\:text-accent-foreground:hover {
       color: var(--text-primary);
@@ -2028,7 +2020,7 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .focus\:ring-ring:focus {
-    --tw-ring-color: var(--button-bg);
+    --tw-ring-color: var(--focus-ring-color);
   }
   .focus\:ring-offset-2:focus {
     --tw-ring-offset-width: 2px;
@@ -2043,7 +2035,7 @@
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .focus-visible\:ring-ring:focus-visible {
-    --tw-ring-color: var(--button-bg);
+    --tw-ring-color: var(--focus-ring-color);
   }
   .focus-visible\:ring-offset-2:focus-visible {
     --tw-ring-offset-width: 2px;
@@ -2067,6 +2059,9 @@
     --tw-outline-style: none;
     outline-style: none;
   }
+  .focus-visible\:ring-inset:focus-visible {
+    --tw-ring-inset: inset;
+  }
   .disabled\:pointer-events-none:disabled {
     pointer-events: none;
   }
@@ -2085,12 +2080,37 @@
   .data-\[state\=active\]\:bg-background[data-state="active"] {
     background-color: var(--bg-primary);
   }
+  .data-\[state\=active\]\:bg-blue-500\/10[data-state="active"] {
+    background-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-blue-500) 10%, transparent);
+    }
+  }
   .data-\[state\=active\]\:text-foreground[data-state="active"] {
     color: var(--text-primary);
+  }
+  .data-\[state\=active\]\:shadow-none[data-state="active"] {
+    --tw-shadow: 0 0 #0000;
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .data-\[state\=active\]\:shadow-sm[data-state="active"] {
     --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .data-\[state\=on\]\:border-primary[data-state="on"] {
+    border-color: var(--button-bg);
+  }
+  .data-\[state\=on\]\:bg-accent[data-state="on"] {
+    background-color: var(--bg-tertiary);
+  }
+  .data-\[state\=on\]\:bg-primary[data-state="on"] {
+    background-color: var(--button-bg);
+  }
+  .data-\[state\=on\]\:text-accent-foreground[data-state="on"] {
+    color: var(--text-primary);
+  }
+  .data-\[state\=on\]\:text-primary-foreground[data-state="on"] {
+    color: #ffffff;
   }
   .data-\[state\=open\]\:animate-fade-in[data-state="open"] {
     animation: fadeIn 150ms ease-out;
@@ -2114,6 +2134,9 @@
     .sm\:inline {
       display: inline;
     }
+    .sm\:min-h-9 {
+      min-height: calc(var(--spacing) * 9);
+    }
     .sm\:max-w-lg {
       max-width: var(--container-lg);
     }
@@ -2122,6 +2145,12 @@
     }
     .sm\:flex-row {
       flex-direction: row;
+    }
+    .sm\:items-center {
+      align-items: center;
+    }
+    .sm\:justify-between {
+      justify-content: space-between;
     }
     .sm\:justify-end {
       justify-content: flex-end;
@@ -2215,6 +2244,11 @@
   }
   .\[\&\>svg\]\:shrink-0 > svg {
     flex-shrink: 0;
+  }
+}
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: var(--focus-ring-offset-color, #ffffff);
   }
 }
 @property --tw-translate-x {

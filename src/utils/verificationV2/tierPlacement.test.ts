@@ -1,6 +1,7 @@
 /**
  * Verification tier placement tests. Verify grades map to the expected performance tier.
  */
+import * as neighborhood from './neighborhood';
 import { circleContour, makeReport } from './testFixtures';
 import { scoreTierPlacement } from './tierPlacement';
 
@@ -53,5 +54,23 @@ describe('scoreTierPlacement', () => {
     );
 
     expect(result).toEqual(expect.objectContaining({ applicable: true, score: 0 }));
+  });
+
+  test('reuses a precomputed observed footprint for 15%+ cores without recomputing it', () => {
+    const contours = [{ probability: 0.15, isSignificant: false, polygon: circleContour(-97, 37, 40) }];
+    const reports = [makeReport('tornado', -97, 37)];
+    const precomputed = neighborhood.observedFootprint(reports);
+    const spy = jest.spyOn(neighborhood, 'observedFootprint');
+
+    try {
+      const withPrecomputed = scoreTierPlacement('tornado', contours, reports, precomputed);
+      expect(spy).not.toHaveBeenCalled();
+
+      const withoutPrecomputed = scoreTierPlacement('tornado', contours, reports);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(withPrecomputed).toEqual(withoutPrecomputed);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

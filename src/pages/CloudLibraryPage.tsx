@@ -16,6 +16,7 @@ import { Input } from '../components/ui/input';
 import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { PRICING_COPY } from '../billing/pricingCopy';
+import { isPremiumLapsed } from '../billing/premiumLapse';
 import { useCloudCycles } from '../hooks/useCloudCycles';
 import { CloudCycleMetadata } from '../types/cloudCycles';
 import { getBuildTarget } from '../config/buildTarget';
@@ -105,7 +106,7 @@ const ExpiredPremiumNotice: React.FC = () => (
       <div>
         <strong>Premium expired</strong>
         <p>
-          Your library is still readable, but new saves, renames, and deletes are locked until premium is active again.
+          Your library is still readable and you can still delete cycles. New saves and renames are locked until premium is active again.
         </p>
       </div>
     </CardContent>
@@ -130,10 +131,10 @@ const getUtilityCardCopy = (premiumActive: boolean, isExpiredPremium: boolean): 
   }
 
   if (isExpiredPremium) {
-    return 'Your previously saved cycles remain available to open and export.';
+    return 'Your previously saved cycles remain available to open, export, and delete.';
   }
 
-  return 'Your library stays readable locally; signing in restores access to hosted cycles.';
+  return 'Your saved cycles remain available to open. Saving to the cloud needs Premium.';
 };
 
 /** Support actions rendered in the right-side cloud utility card. */
@@ -342,21 +343,24 @@ const CloudCycleWriteActions: React.FC<{
   onCancelDelete,
   onConfirmDelete,
 }) => {
-  if (!canWrite || cycle.isReadOnly) {
+  if (cycle.isReadOnly) {
     return null;
   }
 
+  // Rename is premium-only; delete stays available to lapsed premium accounts.
   return (
     <>
-      <Button
-        className="cloud-cycle-button cloud-cycle-button--ghost"
-        variant="outline"
-        onClick={onStartRename}
-        disabled={isBusy || isRenaming || confirmingDelete}
-      >
-        <Edit2 className="mr-2 h-4 w-4" />
-        Rename
-      </Button>
+      {canWrite ? (
+        <Button
+          className="cloud-cycle-button cloud-cycle-button--ghost"
+          variant="outline"
+          onClick={onStartRename}
+          disabled={isBusy || isRenaming || confirmingDelete}
+        >
+          <Edit2 className="mr-2 h-4 w-4" />
+          Rename
+        </Button>
+      ) : null}
       <CloudCycleDeleteAction
         confirmingDelete={confirmingDelete}
         cycleLabel={cycle.label}
@@ -959,7 +963,7 @@ const useCloudLibraryActions = ({
     const { workspaceId } = loadWorkspace;
     let payload: Awaited<ReturnType<typeof loadCycle>>;
     try {
-      payload = await loadCycle(cycleId);
+      payload = await loadCycle(cycleId, { allowWinter: true });
     } catch {
       setMessage('Unable to load this cloud cycle right now. Your save is still stored.');
       return;
@@ -1051,7 +1055,7 @@ const useCloudLibraryWorkspaceNavigation = (cycles: CloudCycleMetadata[]) => {
 const CloudLibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { premiumActive, effectiveSource } = useEntitlement();
+  const { premiumActive, effectiveSource, hasSubscriptionHistory } = useEntitlement();
   const { cycles, loading, error, loadCycle, deleteCycle, renameCycle, refreshCycles } = useCloudCycles();
   const { tabs, activeTab, visibleCycles, handleTabChange } = useCloudLibraryWorkspaceNavigation(cycles);
   const {
@@ -1070,7 +1074,7 @@ const CloudLibraryPage: React.FC = () => {
   });
 
   const canWrite = premiumActive;
-  const isExpiredPremium = !premiumActive && effectiveSource === 'stripe';
+  const isExpiredPremium = isPremiumLapsed({ premiumActive, effectiveSource, hasSubscriptionHistory });
   const cycleCountLabel = useMemo(
     () => `${visibleCycles.length} cloud cycle${visibleCycles.length === 1 ? '' : 's'}`,
     [visibleCycles.length],

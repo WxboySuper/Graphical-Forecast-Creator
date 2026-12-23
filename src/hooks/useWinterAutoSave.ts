@@ -1,12 +1,49 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../store';
-import { replaceWinterForecast, selectWinterForecast } from '../store/winterSlice';
+import { replaceWinterForecast, selectWinterForecast, type WinterState } from '../store/winterSlice';
 import type { WinterForecast } from '../types/winter';
 import { getWinterStorageKey, loadWinterAutosaveOutcome, saveWinterAutosave } from '../utils/winterPersistence';
 
 const DEBOUNCE_MS = 5000;
 interface Scope { userId?: string | null; enabled: boolean }
+
+/**
+ * Account whose forecast each Redux store holds ('' is the anonymous account).
+ * Both Winter layouts mount the hooks again on a layout switch; a remount for
+ * the same account keeps the live forecast and its drawing undo history instead
+ * of replacing the slice.
+ */
+const loadedAccountByStore = new WeakMap<object, string>();
+/** True when the store already holds the forecast for this account. */
+export const isWinterAccountLoaded = (store: object, userId?: string | null): boolean =>
+  loadedAccountByStore.get(store) === (userId ?? '');
+/** Records that the store now holds the forecast for this account. */
+export const markWinterAccountLoaded = (store: object, userId?: string | null): void => {
+  loadedAccountByStore.set(store, userId ?? '');
+};
+/** Forgets the loaded account so the next mount reads the saved draft again. */
+export const forgetWinterAccountLoaded = (store: object): void => {
+  loadedAccountByStore.delete(store);
+};
+
+/**
+ * Loads the stored envelope into the slice on mount. A layout switch keeps the live
+ * forecast (and its undo history) for the same account; the returned baseline is the
+ * forecast the rejected-save check compares against.
+ */
+const restoreWinterAutosave = (
+  store: { getState: () => { winter: WinterState } },
+  dispatch: AppDispatch,
+  userId?: string | null,
+): { baseline: WinterForecast; rejectedStoredSave: boolean } => {
+  const outcome = loadWinterAutosaveOutcome(userId);
+  if (isWinterAccountLoaded(store, userId)) {
+    return { baseline: store.getState().winter.forecast, rejectedStoredSave: outcome.rejectedStoredSave };
+  }
+  dispatch(replaceWinterForecast(outcome.forecast));
+  return { baseline: outcome.forecast, rejectedStoredSave: outcome.rejectedStoredSave };
+};
 
 /** True when pending edits belong to a scope that is ending. */
 const shouldFlushScope = (previous: Scope, userId: string | null | undefined, enabled: boolean): boolean =>
@@ -48,9 +85,15 @@ const useWinterPageHideFlush = ({ enabled, latestForecast, restoredScope, preser
   }, [enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId]);
 };
 
+export interface WinterAutoSaveController {
+  /** Aligns the rejected-save baseline with the forecast the controller restored. */
+  syncRestoredBaseline: (forecast: WinterForecast) => void;
+}
+
 /** Restores the Winter session and flushes pending edits before account-scope changes. */
-export const useWinterAutoSave = (userId?: string | null, enabled = true): void => {
+export const useWinterAutoSave = (userId?: string | null, enabled = true): WinterAutoSaveController => {
   const dispatch = useDispatch<AppDispatch>();
+  const store = useStore<{ winter: WinterState }>();
   const forecast = useSelector(selectWinterForecast);
   const previousScope = useRef<Scope>({ userId, enabled });
   const latestForecast = useRef(forecast);
@@ -67,18 +110,21 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
     latestForecast.current = forecast;
   }, [userId, enabled, forecast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (enabled) {
       const scopeKey = getWinterStorageKey(userId);
       if (restoredScope.current !== scopeKey) {
-        const outcome = loadWinterAutosaveOutcome(userId);
-        dispatch(replaceWinterForecast(outcome.forecast));
-        writeBaseline.current = outcome.forecast;
-        preserveStoredSave.current = outcome.rejectedStoredSave;
+        const restored = restoreWinterAutosave(store, dispatch, userId);
+        writeBaseline.current = restored.baseline;
+        preserveStoredSave.current = restored.rejectedStoredSave;
         restoredScope.current = scopeKey;
       }
     }
-  }, [dispatch, enabled, userId]);
+  }, [dispatch, enabled, store, userId]);
+
+  const syncRestoredBaseline = useCallback((restoredForecast: WinterForecast) => {
+    writeBaseline.current = restoredForecast;
+  }, []);
 
   useWinterPageHideFlush({ enabled, latestForecast, restoredScope, preserveStoredSave, writeBaseline, userId });
 
@@ -97,6 +143,8 @@ export const useWinterAutoSave = (userId?: string | null, enabled = true): void 
       }
     };
   }, [enabled, forecast, userId]);
+
+  return { syncRestoredBaseline };
 };
 
 /** Returns the storage key this hook autosaves under. */

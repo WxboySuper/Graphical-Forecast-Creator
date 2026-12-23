@@ -4,7 +4,9 @@ import { getScopedStorageKey, getStorageScope } from './storageScope';
 
 export const CLOUD_CYCLE_PAYLOAD_KEY = 'cloudCyclePayload';
 export const CLOUD_CYCLE_META_KEY = 'cloudCycleMeta';
-type CloudSessionStorageSlot = typeof CLOUD_CYCLE_PAYLOAD_KEY | typeof CLOUD_CYCLE_META_KEY;
+/** The cloud copy a workspace has open, so it survives a remount. Written by the owning hook. */
+export const CLOUD_CYCLE_OPEN_KEY = 'cloudCycleOpen';
+type CloudSessionStorageSlot = typeof CLOUD_CYCLE_PAYLOAD_KEY | typeof CLOUD_CYCLE_META_KEY | typeof CLOUD_CYCLE_OPEN_KEY;
 
 /** One account or anonymous scope plus the workspace that owns the handoff. */
 export interface CloudSessionScope {
@@ -24,6 +26,34 @@ export const getCloudSessionStorageKey = ({
   baseKey: CloudSessionStorageSlot;
   scope: CloudSessionScope;
 }): string => getScopedStorageKey(`${baseKey}:${workspaceId}`, getStorageScope(userId));
+
+/** The open cloud copy a workspace last saved to or opened from. */
+export interface OpenCloudCopy {
+  id: string;
+  label: string;
+}
+
+/** Reads the open cloud copy for one scope, or null when none is recorded or the record is malformed. */
+export const readOpenCloudCopy = (scope: CloudSessionScope): OpenCloudCopy | null => {
+  const raw = readCloudSessionValue({ key: getCloudSessionStorageKey({ baseKey: CLOUD_CYCLE_OPEN_KEY, scope }) });
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<OpenCloudCopy> | null;
+    return typeof parsed?.id === 'string' && typeof parsed.label === 'string' ? { id: parsed.id, label: parsed.label } : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Records the open cloud copy for one scope, so a remounted workspace can save into it. */
+export const writeOpenCloudCopy = (scope: CloudSessionScope, copy: OpenCloudCopy): void => {
+  writeCloudSessionValue({ key: getCloudSessionStorageKey({ baseKey: CLOUD_CYCLE_OPEN_KEY, scope }), value: JSON.stringify(copy) });
+};
+
+/** Forgets the open cloud copy for one scope, so the next save files a new cycle. */
+export const clearOpenCloudCopy = (scope: CloudSessionScope): void => {
+  removeCloudSessionStorageValue({ key: getCloudSessionStorageKey({ baseKey: CLOUD_CYCLE_OPEN_KEY, scope }) });
+};
 
 /** Drops one stored value, ignoring unavailable browser storage. */
 export const removeCloudSessionStorageValue = ({ key }: { key: string }): void => {
@@ -117,7 +147,7 @@ const ownsLegacyCloudSessionPair = ({ payloadKey, workspaceId }: {
  * place.
  */
 export const clearCloudSessionStorage = ({ userId, workspaceId }: CloudSessionScope): void => {
-  const baseKeys: CloudSessionStorageSlot[] = [CLOUD_CYCLE_PAYLOAD_KEY, CLOUD_CYCLE_META_KEY];
+  const baseKeys: CloudSessionStorageSlot[] = [CLOUD_CYCLE_PAYLOAD_KEY, CLOUD_CYCLE_META_KEY, CLOUD_CYCLE_OPEN_KEY];
   for (const baseKey of baseKeys) {
     removeCloudSessionStorageValue({ key: getCloudSessionStorageKey({ baseKey, scope: { userId, workspaceId } }) });
     if (userId) {

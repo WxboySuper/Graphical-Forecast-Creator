@@ -9,10 +9,55 @@ import { ForecastMapHandle } from '../Map/ForecastMap';
 import type { MapAdapterHandle } from '../../maps/contracts';
 import { trackEvent } from '../../lib/telemetry/events';
 
-interface UseExportMapParams {
+type ExportToast = (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+
+export interface UseExportMapParams {
   mapRef: RefObject<ForecastMapHandle | null>;
   isExportDisabled: boolean;
-  addToast: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+  addToast: ExportToast;
+  /** File name prefix placed before the timestamp. Defaults to `forecast-outlook`. */
+  filenamePrefix?: string;
+  /** Live legend selector inside the export root. Defaults to the shared `.map-legend`. */
+  legendSelector?: string;
+  /** Ancestor selector that defines the export root. Defaults to the shared map containers. */
+  exportRootSelector?: string;
+  /** Workspace-specific controls to hide in the cloned export root. */
+  hiddenSelectors?: string[];
+  /** Runs after a successful download so a workspace can record its own export event. */
+  onExported?: () => void;
+  /** Prepares the map before capture and returns a restore callback that runs after it. */
+  prepareCapture?: (map: OLMap) => () => void;
+}
+
+interface PerformExportOptions {
+  filenamePrefix?: string;
+  legendSelector?: string;
+  exportRootSelector?: string;
+  hiddenSelectors?: string[];
+  onExported?: () => void;
+  prepareCapture?: (map: OLMap) => () => void;
+}
+
+/** Captures the map image, running the optional prepareCapture hook around the capture only. */
+async function captureForExport(
+  map: OLMap,
+  title: string | undefined,
+  options: PerformExportOptions
+): Promise<string> {
+  const restoreCapture = options.prepareCapture?.(map);
+  try {
+    return await exportMapAsImage(map, {
+      title: title || undefined,
+      format: 'jpeg',
+      quality: 0.92,
+      includeLegendAndStatus: true,
+      legendSelector: options.legendSelector,
+      exportRootSelector: options.exportRootSelector,
+      hiddenSelectors: options.hiddenSelectors,
+    });
+  } finally {
+    restoreCapture?.();
+  }
 }
 
 /**
@@ -22,19 +67,16 @@ interface UseExportMapParams {
 async function performExport(
   map: OLMap,
   title: string | undefined,
-  addToast: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void
+  addToast: ExportToast,
+  options: PerformExportOptions = {}
 ): Promise<void> {
   try {
-    const dataUrl = await exportMapAsImage(map, {
-      title: title || undefined,
-      format: 'jpeg',
-      quality: 0.92,
-      includeLegendAndStatus: true,
-    });
+    const dataUrl = await captureForExport(map, title, options);
 
-    const filename = `forecast-outlook-${getFormattedDate()}.jpg`;
+    const filename = `${options.filenamePrefix ?? 'forecast-outlook'}-${getFormattedDate()}.jpg`;
     downloadDataUrl(dataUrl, filename);
     trackEvent('forecast_exported', 'jpeg');
+    options.onExported?.();
     addToast('Forecast exported successfully!', 'success');
   } catch (err) {
     addToast('Failed to export the map. Please try again.', 'error');
@@ -50,7 +92,7 @@ async function performExport(
 const validateExportPreconditions = (
   current: MapAdapterHandle<unknown> | null,
   isExportDisabled: boolean,
-  addToast: (message: string, type?: 'info' | 'success' | 'warning' | 'error') => void
+  addToast: ExportToast
 ): boolean => {
   if (isExportDisabled) {
     addToast('The export feature is currently unavailable due to an issue. Please check back later or visit the GitHub repository for more information.', 'warning');
@@ -74,10 +116,20 @@ const validateExportPreconditions = (
 /**
  * Hook to manage map export actions (open modal, generate image, download).
  *
- * @param param0 - mapRef, isExportDisabled, addToast
+ * @param param0 - mapRef, isExportDisabled, addToast, and optional file/legend/event overrides
  * @returns { isExporting, isModalOpen, initiateExport, confirmExport, cancelExport }
  */
-export const useExportMap = ({ mapRef, isExportDisabled, addToast }: UseExportMapParams) => {
+export const useExportMap = ({
+  mapRef,
+  isExportDisabled,
+  addToast,
+  filenamePrefix,
+  legendSelector,
+  exportRootSelector,
+  hiddenSelectors,
+  onExported,
+  prepareCapture,
+}: UseExportMapParams) => {
   const [isExporting, setIsExporting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -99,13 +151,20 @@ export const useExportMap = ({ mapRef, isExportDisabled, addToast }: UseExportMa
 
     try {
       setIsExporting(true);
-      await performExport(map, title || undefined, addToast);
+      await performExport(map, title || undefined, addToast, {
+        filenamePrefix,
+        legendSelector,
+        exportRootSelector,
+        hiddenSelectors,
+        onExported,
+        prepareCapture,
+      });
     } catch {
       // performExport already handles user-facing error toasts
     } finally {
       setIsExporting(false);
     }
-  }, [mapRef, isExportDisabled, addToast]);
+  }, [mapRef, isExportDisabled, addToast, filenamePrefix, legendSelector, exportRootSelector, hiddenSelectors, onExported, prepareCapture]);
 
   const cancelExport = useCallback(() => {
     setIsModalOpen(false);

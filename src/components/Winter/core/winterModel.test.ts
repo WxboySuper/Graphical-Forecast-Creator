@@ -2,6 +2,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   canvasToLonLat,
+  convertAmount,
   createBlankDoc,
   createExampleDoc,
   formatRange,
@@ -47,6 +48,9 @@ describe('winterModel', () => {
   it('allows overlapping and gapped category ranges without forcing validation', () => {
     expect(formatRange({ min: 2, max: 5 }, 'categorical')).toBe('2-5 in');
     expect(formatRange({ min: 12, max: null }, 'categorical')).toBe('12+ in');
+    expect(formatRange({ min: null, max: 2 }, 'categorical')).toBe('<2 in');
+    expect(formatRange({ min: null, max: null }, 'categorical')).toBe('Any');
+    expect(formatRange({ min: 2, max: 5 }, 'categorical', 'centimeters')).toBe('2-5 cm');
     expect(formatRange({ min: 10, max: 40 }, 'probabilistic')).toBe('10-40%');
     expect(formatRange({ min: 70, max: null }, 'probabilistic')).toBe('70%+');
 
@@ -136,6 +140,36 @@ describe('winterModel', () => {
     expect(farShape?.points.every(([x]) => x >= 0 && x <= CANVAS_WIDTH)).toBe(true);
   });
 
+  it('keeps unlinked legacy areas through sanitization', () => {
+    const doc = createExampleDoc();
+    doc.areas = [{ ...doc.areas[0], id: 'unlinked', windowId: null }];
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.areas).toHaveLength(1);
+    expect(sanitized?.areas[0]?.windowId).toBeNull();
+  });
+
+  it('keeps areas whose layer or category no longer resolves', () => {
+    const doc = createExampleDoc();
+    doc.areas = [{ ...doc.areas[0], id: 'orphan', layerId: 'missing-layer', categoryId: 'missing-category' }];
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.areas).toHaveLength(1);
+    expect(sanitized?.areas[0]?.layerId).toBe('missing-layer');
+    expect(sanitized?.areas[0]?.categoryId).toBe('missing-category');
+  });
+
+  it('keeps unit, open lower bounds, probability values, and area probability values through sanitization', () => {
+    const doc = createExampleDoc();
+    doc.amountUnit = 'centimeters';
+    doc.layers[0].categories[0] = { ...doc.layers[0].categories[0], min: null };
+    doc.layers[2] = { ...doc.layers[2], thresholds: [10, 50, 90] };
+    doc.areas[0] = { ...doc.areas[0], threshold: 45 };
+    const sanitized = sanitizeWinterDoc(doc, { preserveIds: true });
+    expect(sanitized?.amountUnit).toBe('centimeters');
+    expect(sanitized?.layers[0].categories[0].min).toBeNull();
+    expect(sanitized?.layers[2].thresholds).toEqual([10, 50, 90]);
+    expect(sanitized?.areas[0].threshold).toBe(45);
+  });
+
   it('preserves polygon holes in canvas shapes', () => {
     const doc = createExampleDoc();
     const layer = doc.layers[0];
@@ -155,5 +189,42 @@ describe('winterModel', () => {
     const shape = getCanvasShapes(doc, doc.windows[0].id)[0];
     expect(shape.rings).toHaveLength(2);
     expect(shape.rings[1].length).toBeGreaterThan(2);
+  });
+});
+
+describe('convertAmount', () => {
+  it('keeps open bounds open and leaves same-unit values unchanged', () => {
+    expect(convertAmount(null, 'inches', 'centimeters')).toBeNull();
+    expect(convertAmount(6, 'inches', 'inches')).toBe(6);
+  });
+
+  it('converts between inches and centimeters without drift over repeated toggles', () => {
+    for (const value of [0, 0.05, 0.1, 0.25, 1, 1.75, 2.5, 6, 12, 12.7]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'inches', 'centimeters');
+        current = convertAmount(current, 'centimeters', 'inches');
+      }
+      expect(current).toBe(value);
+    }
+  });
+
+  it('uses 2.54 centimeters per inch in both directions', () => {
+    expect(convertAmount(10, 'inches', 'centimeters')).toBe(25.4);
+    expect(convertAmount(25.4, 'centimeters', 'inches')).toBe(10);
+    expect(convertAmount(1, 'inches', 'centimeters')).toBe(2.54);
+    expect(convertAmount(2.54, 'centimeters', 'inches')).toBe(1);
+    expect(convertAmount(0.5, 'centimeters', 'inches')).toBe(0.1968503937);
+  });
+
+  it('keeps centimeter amounts exact when they are toggled to inches and back', () => {
+    for (const value of [1, 2.54, 5, 7.62, 15.24, 30.48, 0.5, 12.7, 1.23]) {
+      let current: number | null = value;
+      for (let i = 0; i < 50; i += 1) {
+        current = convertAmount(current, 'centimeters', 'inches');
+        current = convertAmount(current, 'inches', 'centimeters');
+      }
+      expect(current).toBe(value);
+    }
   });
 });

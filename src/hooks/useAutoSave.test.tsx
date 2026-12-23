@@ -10,6 +10,7 @@ import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, update
 import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
+import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
 
 jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
@@ -31,6 +32,7 @@ describe('useAutoSave', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     localStorage.clear();
+    resetAutoSaveVersionGuard();
     (serializeForecast as jest.Mock).mockClear().mockReturnValue({ serialized: true });
   });
 

@@ -8,6 +8,7 @@ A decision-maker's cheat sheet: what exists, who gets it, where data goes, and w
 |------|------|----------------|
 | Home | `/` | No |
 | Forecast | `/forecast` (+ workspaces) | No |
+| Winter workspace | `/forecast/winter` (behind `winterWorkspace`; local and beta) | No |
 | Discussion | Severe: `/forecast/severe?surface=discussion` (`/discussion` redirects here). Custom, where enabled: `/forecast/custom?surface=discussion`. Mesoscale, where enabled: select the Discussion tab in `/forecast/mesoscale`. | No |
 | Monitor | `/monitor` | No |
 | Verification | `/verification` | No |
@@ -31,11 +32,12 @@ flowchart LR
 |------------|:-:|:-:|:-:|
 | Draw/edit forecasts, Days 1-8, undo/redo | Yes | Yes | Yes |
 | Local save/load, exports (JSON, PNG, ZIP, KMZ) | Yes | Yes | Yes |
+| Winter workspace (where `winterWorkspace` is on; JSON and map image with category legend) | Yes | Yes | Yes |
 | Discussion editor | Yes | Yes | Yes |
 | Monitor, Verification | Yes | Yes | Yes |
 | One-off custom layers (in the file) | Yes | Yes | Yes |
 | Settings sync | - | Yes | Yes |
-| Cloud cycle library (max 100 cycles) | - | - | Yes |
+| Cloud cycle library (max 100 cycles per workspace) | - | - | Yes |
 | Reusable custom products (20 slots) | - | - | Yes |
 
 Price shown in the public billing schema example is $3/month or $30/year; the live values come from Stripe settings, so check the Pricing page for what users actually see. Built-in Rainfall and Tropical AOI styles are available to every tier.

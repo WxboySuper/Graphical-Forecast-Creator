@@ -9,7 +9,7 @@
 | `typecheck` | app, tooling, test-type regression baseline, e2e | `pnpm run typecheck`, `typecheck:tooling`, `typecheck:test`, `typecheck:e2e` |
 | `lint` | ESLint | `pnpm run lint` |
 | `feature-exposure-policy` | flag registry validation, dev flags past `removeBy` | `pnpm flags check` |
-| `firestore-rules` | hostile-client rules tests (needs Java emulator) | `pnpm run test:firestore-rules` |
+| `firestore-rules` | hostile-client rules tests (needs Java 25+ for the Firebase emulator) | `pnpm run test:firestore-rules` |
 | `license-policy` | third-party license check | `node scripts/check-third-party-licenses.mjs` |
 | `dependency-maintenance` | `pnpm audit` root + server | `pnpm audit` |
 | `build-and-test` | geo asset integrity, Tailwind snapshot freshness, build, bundle budget, Jest coverage, US-timezone toolbar test, server tests | see below |
@@ -27,6 +27,12 @@ Other automation (OpenCode, Todoist, release): [release-ops](release-ops.md), [o
 - **Geo assets**: vendored boundary datasets are integrity-checked (`scripts/validate-geo-assets.mjs`); see [geo-boundary-datasets](../geo-boundary-datasets.md).
 - **Mesoscale ingest**: Python dependencies are pinned in `scripts/mesoscale/requirements.txt`; install them before running `python -m unittest discover -s scripts/mesoscale -p 'test_*.py'`. GitHub Actions uses Ubuntu system ecCodes with JPEG support for RAP GRIB decoding; a local ecCodes wheel may lack JPEG. The scheduled workflow stays disabled until `MESOSCALE_INGEST_ENABLED=true` is set as a repository variable and the documented R2 secrets exist. See [catalog contract](../architecture/mesoscale-catalog-contract.md) and [ingest operations](../architecture/mesoscale-ingest-operations.md).
 - **Timezones**: discussion/toolbar dates are wall-clock sensitive; run `pnpm run test:toolbar:timezone` when touching them ([discussion times](../architecture/discussion-wall-clock-times.md)).
+- **OCR merge gate (`ocr-review`)**: `.github/workflows/ocr-review.yml` runs on every PR head and fails the required check when:
+  - the review did not complete, or a finding was reported but could not be posted as an inline thread (nothing would block it);
+  - this run reports a high or critical finding;
+  - an open high or critical bot thread from an earlier run has no later commit that changed its flagged file. Resolution state is not read, so a resolved thread, a same-head rerun, or a trivial follow-up commit does not clear it.
+
+  Medium and lower findings pass this check. Their open threads block through the branch ruleset (`required_review_thread_resolution`). The pinned action's `incremental` mode only skips re-posting overlapping comments. It never clears or resolves a thread. The gate script is covered by `scripts/lib/ocr-review-workflow.test.mjs`, which runs it against a fake GitHub client.
 - **No branch protection** on `main` (see [reference](reference.md#github)). Check CI yourself before declaring done.
 - **Bot commits**: changelog drafter and Dependabot automation push to PR branches. `git pull --rebase` before pushing again.
 - **Dependabot entries** in `CHANGELOG.md` sit under a `<!-- dependabot-automation -->` marker; do not hand-edit inside it.

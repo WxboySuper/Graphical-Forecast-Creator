@@ -18,6 +18,7 @@ import type { Polygon } from 'geojson';
 import { removeDrawInteraction } from '../../Map/openLayersForecastUtilityHelpers';
 import { findCategory, hexToRgba, isValidPolygon, normalizeHex } from './winterModel';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
+import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
 const AREA_LAYER_Z_INDEX = 1000;
 
@@ -113,17 +114,14 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
   }, [map, source]);
 
   useEffect(() => {
-    if (!activeWindowId) {
-      source.clear(true);
-      return;
-    }
     const desiredIds = new Set<string>();
     // Bottom layers draw first so top layers sit above them, matching the layer list.
     const orderedLayers = [...doc.layers].reverse();
     for (const layer of orderedLayers) {
       if (!layer.visible) continue;
       for (const area of doc.areas) {
-        if (area.windowId !== activeWindowId || area.layerId !== layer.id) continue;
+        if (area.layerId !== layer.id) continue;
+        if (area.windowId !== null && area.windowId !== activeWindowId) continue;
         let geometry: Geometry | null = null;
         try {
           geometry = geoJson.readGeometry(area.geometry) as Geometry;
@@ -201,6 +199,7 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
     const feature = source.getFeatureById(selectedAreaId);
     if (!feature) return undefined;
     const modify = new Modify({ features: new Collection([feature as Feature<Geometry>]) });
+    modify.set(WINTER_VERTEX_HANDLE_KEY, true);
     const snap = new Snap({ source });
     modify.on('modifyend', () => {
       const polygon = featureToPolygon(feature as Feature<Geometry>);

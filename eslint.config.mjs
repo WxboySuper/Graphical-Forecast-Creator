@@ -20,6 +20,7 @@ export default [
       '**/test-results/**',
       '**/playwright-report/**',
       '.worker-tools/**',
+      'desktop/web/**',
     ],
   },
   js.configs.recommended,
@@ -76,7 +77,7 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.cjs', '*.js', '*.cjs'],
+    files: ['server/**/*.js', 'scripts/**/*.js', 'scripts/**/*.cjs', 'desktop/**/*.cjs', '*.js', '*.cjs'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
     },

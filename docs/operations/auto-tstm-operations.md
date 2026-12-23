@@ -26,6 +26,9 @@ cron (gfc-mesoscale-scheduler, :07 and :37)
   -> workflow_dispatch tstm-ingest.yml   (backup schedule :17 and :47)
   -> scripts/tstm/publish.py             (runs generate_tstm.py --ingestion-mode per day)
   -> R2 gfc-tstm: tstm/v1/day1/full.json, tstm/v1/day2/full.json   (stable keys, overwritten)
+  -> tstm-ingest.yml status-sync job (after successful publish)
+     -> POST /api/internal/tstm-status-sync on gfc-beta (Bearer OPS_HEARTBEAT_SECRET)
+     -> Better Stack status page + internal late-data incident (cron 3,33 * * * * is the backup)
   -> gfc-beta Worker delegates to cloudflare/tstm-worker.mjs
      (serves /api/tstm/latest and /api/tstm/status on beta.gfcweather.com)
 ```
@@ -47,7 +50,7 @@ cron (gfc-mesoscale-scheduler, :07 and :37)
 5. **Enable ingestion**: set repository variable `TSTM_INGEST_ENABLED=true`, then run `tstm-ingest.yml` manually once and read its log. Expect `day N run ...: written` (or `not_ready` before SPC posts).
 6. **Verify after the beta deploy** (see the check list below), with `curl https://beta.gfcweather.com/api/capabilities/status` reporting `available: true` and `curl https://beta.gfcweather.com/api/tstm/status` showing the stored days.
 
-Known gaps: the Worker has no per-client rate limit (the table above describes the VPS). Add a Cloudflare rate-limiting rule if traffic needs one. There is no TSTM-specific health alert yet; a failed `tstm-ingest.yml` run emails the owner through GitHub, and the Worker's `/status` shows staleness.
+Known gaps: the Worker has no per-client rate limit on the Auto-TSTM read routes yet (the table above describes the VPS, 120 reads per minute). Tracked in #2285. There is no TSTM-specific health alert yet; a failed `tstm-ingest.yml` run emails the owner through GitHub, and the Worker's `/status` shows staleness.
 
 **Beta gate and emergency disable.** The beta Worker reports `TSTM_GENERATION_ENABLED` as available only when `TSTM_GENERATION_ENABLED=true`, the `TSTM_BUCKET` binding is present, and `EMERGENCY_DISABLED_CAPABILITIES` does not list it. When the gate is off, `/api/tstm/latest` and `/api/tstm/status` answer `404` with the standard disabled message before any R2 read, and capabilities report `deployment_disabled` (or `emergency_disabled` when the override lists it). To disable beta fast, set `EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED` on the `gfc-beta` Worker (see [emergency-feature-disable.md](./emergency-feature-disable.md)). A later beta deploy from git rewrites Worker settings from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so land the matching git change if the disable must stick. Rolling `gfc-beta` back to the previous version also restores the hard-disabled behavior.
 
@@ -124,9 +127,9 @@ Responses never include filesystem paths, Python stderr, stack traces, or other 
 
 `GET /api/tstm/health` (beta) checks both stored days. Availability problems (missing, corrupt, expired window, R2 errors) return **503**. When the only issue is late REFS guidance, the endpoint returns **200** with `{ ok: true, stale: true, late: [...] }` so Better Stack HTTP monitors stay green while operators still see lateness in the JSON body.
 
-Day 1 lateness compares the stored `run` time to the newest REFS cycle whose usual write deadline has passed: writes land about **2h40** after **00Z/18Z** and **2h10** after **06Z/12Z**, with **45 minutes** of grace after that usual write time. Day 2 lateness still uses a flat **25-hour** limit on `ingestedAt`.
+Day 1 lateness compares the stored `run` time to the newest REFS cycle whose late deadline has passed. For **06Z** and **18Z** that is the usual write time (about **2h10** and **2h40** after the cycle) plus **45 minutes** of grace. Temporarily ([#2240](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2240)), **00Z** and **12Z** are late from **3h45** after the run (9:45 PM and 9:45 AM Central Standard Time, one hour later on the clock during daylight time) while saved REFS finish times are compared. Day 2 lateness still uses a flat **25-hour** limit on `ingestedAt`.
 
-The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` scheduled sync (`3,33 * * * *` UTC) to post a **degraded** public Better Stack status report and an **internal** e-mail incident when guidance is late-only, and to mirror Auto-TSTM monitor outages as a single **downtime** public report per outage. State lives in R2 at `tstm/v1/ops/betterstack-state.json`. Beta deploys rewrite Worker **vars** from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so set **all** Better Stack bindings as **Worker secrets** on `gfc-beta` (they survive deploy):
+The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` status sync on the `3,33 * * * *` UTC cron backup and on `POST /api/internal/tstm-status-sync`, which the `tstm-ingest.yml` `status-sync` job calls after a successful publish. The trigger requires `Authorization: Bearer <OPS_HEARTBEAT_SECRET>` and fails closed (`403`) when the Worker secret is unset or the token does not match; other methods return `405`. Cron and trigger runs share a five-minute D1 lease in `tstm_status_sync_locks` (migration `0005`), so an overlapping invocation skips instead of opening duplicate Better Stack reports, and an expired lease can be taken over. A successful trigger answers `200 {"ok":true}`, or `{"ok":true,"skipped":true}` when the capability, bucket, or Better Stack config is absent, the bucket cannot persist or read its ops state, or another run holds the lease; failures answer `500 {"ok":false}` and report to Sentry with a `triggered-` source tag. With Auto-TSTM disabled, both the trigger and cron run tracked-state teardown only. The sync posts a **degraded** public Better Stack status report and an **internal** e-mail incident when guidance is late-only, and mirrors Auto-TSTM monitor outages as a single **downtime** public report per outage. Sync errors include a bounded, scrubbed Better Stack response body to aid diagnosis. State lives in R2 at `tstm/v1/ops/betterstack-state.json`. Beta deploys rewrite Worker **vars** from `cloudflare/wrangler.beta.clerk-d1.jsonc`, so set **all** Better Stack bindings as **Worker secrets** on `gfc-beta` (they survive deploy):
 
 | Secret | Purpose |
 | --- | --- |
@@ -135,20 +138,24 @@ The `gfc-beta` Worker runs `cloudflare/tstm-worker.mjs` scheduled sync (`3,33 * 
 | `BETTERSTACK_TSTM_RESOURCE_ID` | Affected resource id for Auto-TSTM on that page |
 | `BETTERSTACK_TSTM_MONITOR_ID` | HTTP monitor id used to list open monitor incidents |
 | `BETTERSTACK_REQUESTER_EMAIL` | Requester and resolver email for internal v8 incidents |
+| `OPS_HEARTBEAT_SECRET` | Same random secret as the other ops heartbeats; authenticates the publish trigger. The beta deploy uploads it from the GitHub Actions secret |
+
+GitHub Actions repository secrets for the publish workflow: `TSTM_STATUS_SYNC_TRIGGER_URL` set to `https://beta.gfcweather.com/api/internal/tstm-status-sync`, plus the existing `OPS_HEARTBEAT_SECRET`. The `status-sync` job skips when either is empty.
 
 Example after generating `cloudflare/wrangler.beta.clerk-d1.generated.jsonc`:
 
 ```bash
 printf '%s' "$BETTERSTACK_API_TOKEN" | pnpm dlx wrangler@4 secret put BETTERSTACK_API_TOKEN --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
 printf '%s' "$BETTERSTACK_STATUS_PAGE_ID" | pnpm dlx wrangler@4 secret put BETTERSTACK_STATUS_PAGE_ID --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
+printf '%s' "$OPS_HEARTBEAT_SECRET" | pnpm dlx wrangler@4 secret put OPS_HEARTBEAT_SECRET --config cloudflare/wrangler.beta.clerk-d1.generated.jsonc
 # …repeat for BETTERSTACK_TSTM_RESOURCE_ID, BETTERSTACK_TSTM_MONITOR_ID, BETTERSTACK_REQUESTER_EMAIL
 ```
 
-The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only `3,33 * * * *` runs the TSTM status sync. A scheduled invocation with no `cron` field still runs the daily Stripe cleanup and retention path (legacy test/dev behavior).
+The daily `0 4 * * *` cron still runs Stripe cleanup and D1 retention only; only `3,33 * * * *` runs the TSTM status sync cron backup. A scheduled invocation with no `cron` field still runs the daily Stripe cleanup and retention path (legacy test/dev behavior).
 
 API-created Better Stack status reports and updates intentionally set `notify_subscribers: false` so subscriber e-mail is not duplicated while operators still receive the internal v8 incident e-mail for late data.
 
-Do not treat the late-only **200** health contract as fully live in operations until all five Better Stack secrets above are set on `gfc-beta` and deployed. Until then the scheduled sync skips Better Stack mutations, so operators only see lateness in `/api/tstm/health` JSON without the degraded public report or internal e-mail incident.
+Do not treat the late-only **200** health contract as fully live in operations until all five Better Stack bindings above and `OPS_HEARTBEAT_SECRET` are set on `gfc-beta` and deployed. Until then the scheduled sync skips Better Stack mutations, so operators only see lateness in `/api/tstm/health` JSON without the degraded public report or internal e-mail incident.
 
 `GET /api/tstm/status` returns a public-safe summary:
 

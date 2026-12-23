@@ -13,6 +13,7 @@ import {
   reportsForProduct,
   reportsNearRegion,
   unionAll,
+  type AreaPolygon,
   type ProductContour,
 } from './neighborhood';
 import { scoreSpatialContingency } from './spatialContingency';
@@ -29,7 +30,8 @@ export const CORE_PLACEMENT_THRESHOLD = 0.15;
 export const scoreTierPlacement = (
   product: ProductKind,
   contours: ProductContour[],
-  reports: StormReport[]
+  reports: StormReport[],
+  precomputedObserved?: AreaPolygon | null
 ): ComponentScore => {
   const relevantReports = reportsForProduct(reports, product);
   const paintable = contours.filter((contour) => contour.probability > 0);
@@ -38,7 +40,7 @@ export const scoreTierPlacement = (
   );
 
   if (coreContours.length > 0) {
-    const raw = scoreSpatialContingency(coreContours, relevantReports);
+    const raw = scoreSpatialContingency(coreContours, relevantReports, precomputedObserved);
     if (!raw.applicable || raw.score === null) {
       return notEvaluatedComponent('tierPlacement', 'Core placement could not be evaluated.');
     }

@@ -1,4 +1,4 @@
-import { produce } from 'immer';
+import { Immer, produce } from 'immer';
 import type { Feature, Polygon } from 'geojson';
 import { CUSTOM_PRODUCTS_SCHEMA_VERSION } from '../types/customProducts';
 import type { CustomLayerCollection } from '../types/customProducts';
@@ -7,6 +7,7 @@ import { asCustomLayerId } from '../lib/customProducts';
 import {
   cloneCustomLayers,
   cloneEntries,
+  cloneHistoryOutlookData,
   cloneIntegratedCustomLayers,
   cloneOutlookData,
 } from './forecastSnapshotHelpers';
@@ -150,6 +151,136 @@ describe('cloneOutlookData', () => {
 
     feature.properties = { ...feature.properties, probability: '10%' };
     expect(cloned.tornado?.get('2%')?.[0].properties).toMatchObject({ probability: '2%' });
+  });
+
+  test('keeps separate cloneOutlookData calls isolated from each other', () => {
+    const feature = createFeature('tornado-version-isolation', 1);
+    const data: OutlookData = { tornado: new Map([['2%', [feature]]]) };
+
+    const first = cloneOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+    const second = cloneOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    first.properties = { ...first.properties, probability: '15%' };
+    expect(second.properties).toMatchObject({ probability: '2%' });
+  });
+});
+
+/** Edits the draft's first tornado feature before a snapshot is taken. */
+const setDraftProbability = (data: OutlookData, probability: string): void => {
+  data.tornado!.get('2%')![0].properties!.probability = probability;
+};
+
+/** Takes a history snapshot and returns its first tornado feature. */
+const snapshotTornado = (data: OutlookData): Feature =>
+  cloneHistoryOutlookData(data).tornado!.get('2%')![0];
+
+describe('cloneHistoryOutlookData', () => {
+  test('reuses a deep-frozen clone across sequential calls for an unmodified frozen Immer draft', () => {
+    const baseFeature = createFeature('history-draft-cache', 4);
+    const holder = produce(
+      { data: { tornado: new Map([['2%', [baseFeature]]]) } as OutlookData },
+      () => {},
+    );
+    const clones: Feature[] = [];
+
+    produce(holder, (draft) => {
+      clones.push(snapshotTornado(draft.data));
+    });
+    produce(holder, (draft) => {
+      clones.push(snapshotTornado(draft.data));
+    });
+
+    expect(clones).toHaveLength(2);
+    expect(clones[0]).toEqual(baseFeature);
+    expect(clones[0]).not.toBe(baseFeature);
+    expect(clones[1]).toBe(clones[0]);
+    expect(Object.isFrozen(clones[0])).toBe(true);
+    expect(Object.isFrozen(clones[0].properties)).toBe(true);
+  });
+
+  test('does not cache an Immer draft over a mutable unfrozen base feature', () => {
+    const unfrozenImmer = new Immer({ autoFreeze: false });
+    const baseFeature = createFeature('history-unfrozen-draft', 5);
+    const holder = { data: { tornado: new Map([['2%', [baseFeature]]]) } as OutlookData };
+    const clones: Feature[] = [];
+
+    unfrozenImmer.produce(holder, (draft) => {
+      clones.push(snapshotTornado(draft.data));
+    });
+    expect(Object.isFrozen(baseFeature)).toBe(false);
+    baseFeature.properties = { ...baseFeature.properties, probability: '10%' };
+    unfrozenImmer.produce(holder, (draft) => {
+      clones.push(snapshotTornado(draft.data));
+    });
+
+    expect(clones).toHaveLength(2);
+    expect(clones[1]).not.toBe(clones[0]);
+    expect(clones[0].properties).toMatchObject({ probability: '2%' });
+    expect(clones[1].properties).toMatchObject({ probability: '10%' });
+  });
+
+  test('does not return a stale cached clone or poison the cache when an Immer draft is mutated before snapshotting', () => {
+    const baseFeature = createFeature('history-mutated-draft', 6);
+    const holder = produce(
+      { data: { tornado: new Map([['2%', [baseFeature]]]) } as OutlookData },
+      () => {},
+    );
+    let unmodifiedSnapshot: Feature | undefined;
+    let mutatedSnapshot: Feature | undefined;
+    let postMutationUnmodifiedSnapshot: Feature | undefined;
+
+    produce(holder, (draft) => {
+      unmodifiedSnapshot = snapshotTornado(draft.data);
+    });
+    produce(holder, (draft) => {
+      setDraftProbability(draft.data, '10%');
+      mutatedSnapshot = snapshotTornado(draft.data);
+    });
+    produce(holder, (draft) => {
+      postMutationUnmodifiedSnapshot = snapshotTornado(draft.data);
+    });
+
+    expect(unmodifiedSnapshot?.properties).toMatchObject({ probability: '2%' });
+    expect(mutatedSnapshot?.properties).toMatchObject({ probability: '10%' });
+    expect(mutatedSnapshot).not.toBe(unmodifiedSnapshot);
+    expect(postMutationUnmodifiedSnapshot).toBe(unmodifiedSnapshot);
+  });
+
+  test('does not cache a mutated draft before the base has ever been cached', () => {
+    const baseFeature = createFeature('history-mutated-first', 7);
+    const holder = produce(
+      { data: { tornado: new Map([['2%', [baseFeature]]]) } as OutlookData },
+      () => {},
+    );
+    let mutatedFirstSnapshot: Feature | undefined;
+    let unmodifiedSecondSnapshot: Feature | undefined;
+
+    produce(holder, (draft) => {
+      setDraftProbability(draft.data, '15%');
+      mutatedFirstSnapshot = snapshotTornado(draft.data);
+    });
+    produce(holder, (draft) => {
+      unmodifiedSecondSnapshot = snapshotTornado(draft.data);
+    });
+
+    expect(mutatedFirstSnapshot?.properties).toMatchObject({ probability: '15%' });
+    expect(unmodifiedSecondSnapshot?.properties).toMatchObject({ probability: '2%' });
+    expect(unmodifiedSecondSnapshot).not.toBe(mutatedFirstSnapshot);
+  });
+
+  test('does not cache mutable plain features across calls', () => {
+    const feature = createFeature('history-mutable', 5);
+    const data: OutlookData = { tornado: new Map([['2%', [feature]]]) };
+
+    const first = cloneHistoryOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+    feature.properties = { ...feature.properties, probability: '10%' };
+    const second = cloneHistoryOutlookData(data).tornado?.get('2%')?.[0] as Feature;
+
+    expect(second).not.toBe(first);
+    expect(first.properties).toMatchObject({ probability: '2%' });
+    expect(second.properties).toMatchObject({ probability: '10%' });
   });
 });
 

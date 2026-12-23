@@ -40,6 +40,12 @@
       "bucket_name": "gfc-tstm"
     }
   ],
+  // VPS limits, enforced per Cloudflare location (see beta-worker-rate-limit.mjs). Each namespace is its own counter set.
+  "ratelimits": [
+    { "name": "SENTRY_TUNNEL_RATE_LIMIT", "namespace_id": "2101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CLOUD_CYCLE_SAVE_RATE_LIMIT", "namespace_id": "2102", "simple": { "limit": 30, "period": 60 } },
+    { "name": "BILLING_CHECKOUT_RATE_LIMIT", "namespace_id": "2103", "simple": { "limit": 5, "period": 60 } }
+  ],
   "vars": {
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com",
     "TSTM_GENERATION_ENABLED": "true",

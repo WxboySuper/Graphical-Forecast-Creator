@@ -11,6 +11,8 @@ import { D1Mock } from './beta-worker-test-mock.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
+import { resolveFlag } from '../server/lib/flags.js';
+import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -88,9 +90,9 @@ const tstmBucketWith = (objects = {}) => {
   };
 };
 
-/** Beta env with Auto-TSTM enabled against the given fake bucket. */
-const tstmEnv = (bucket) => ({
-  ...createEnv(),
+/** Beta env with Auto-TSTM enabled against the given fake bucket and D1 mock. */
+const tstmEnv = (bucket, db = new D1Mock()) => ({
+  ...createEnv(db),
   TSTM_GENERATION_ENABLED: 'true',
   TSTM_BUCKET: bucket,
   CORS_ALLOWED_ORIGINS: 'https://beta.gfcweather.com',
@@ -744,16 +746,39 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   });
 });
 
-test('cloud cycle quota check rejects writes at the limit', async () => {
+test('lapsed premium keeps cloud cycle reads and deletes but refuses rename and save', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
-  for (let index = 0; index < 100; index += 1) {
+  const env = createEnv(db);
+  const cycle = { id: 'cycle-lapsed', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    const renamed = await call('/api/cloud-cycles/cycle-lapsed', env, { method: 'PATCH', body: { label: 'Renamed' } });
+    assert.equal(renamed.status, 403);
+    assert.equal(db.cloudCycles.get('user_beta_test:cycle-lapsed').label, 'Morning');
+    const blockedSave = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, label: 'Afternoon' } });
+    assert.equal(blockedSave.status, 403);
+    assert.equal((await call('/api/cloud-cycles/cycle-lapsed', env)).status, 200);
+    assert.equal((await call('/api/cloud-cycles/cycle-lapsed', env, { method: 'DELETE' })).status, 200);
+  });
+});
+
+const cloudCycleQuotaDatabase = (count = 100) => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  for (let index = 0; index < count; index += 1) {
     const id = `existing-${index}`;
     db.cloudCycles.set(`user_beta_test:${id}`, {
       id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
       payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
     });
   }
+  return db;
+};
+
+test('cloud cycle quota check rejects writes at the limit', async () => {
+  const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
       id: 'new-cycle', label: 'New', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
@@ -762,28 +787,115 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   });
 });
 
+test('cloud cycle update-only writes return not found before checking quota', async () => {
+  const db = cloudCycleQuotaDatabase();
+  await withClerkFetch(async () => {
+    const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(updated.status, 200);
+    assert.equal(db.cloudCycles.size, 100);
+    assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'Updated');
+
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 100);
+  });
+});
+
+test('cloud cycle update-only writes do not recreate deleted cycles when below quota', async () => {
+  const db = cloudCycleQuotaDatabase(1);
+  await withClerkFetch(async () => {
+    const removed = await call('/api/cloud-cycles/existing-0', createEnv(db), { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    assert.equal(db.cloudCycles.size, 0);
+
+    const staleUpdate = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Stale', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(staleUpdate.status, 404);
+    assert.deepEqual(await staleUpdate.json(), { error: 'Cloud cycle not found.' });
+    assert.equal(db.cloudCycles.size, 0);
+  });
+});
+
+test('cloud cycle quota is per workspace: Severe filling up does not block another workspace', async () => {
+  const db = cloudCycleQuotaDatabase();
+  await withClerkFetch(async () => {
+    const otherWorkspace = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'mesoscale-cycle', label: 'Mesoscale', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}',
+    } });
+    assert.equal(otherWorkspace.status, 200);
+
+    const severe = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'severe-over', label: 'Severe', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
+    } });
+    assert.equal(severe.status, 409);
+  });
+});
+
+test('an existing cycle cannot move to another workspace, even as an update-only save', async () => {
+  const db = cloudCycleQuotaDatabase(1);
+  await withClerkFetch(async () => {
+    for (const updateOnly of [false, true]) {
+      const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+        id: 'existing-0', label: 'Moved', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}', updateOnly,
+      } });
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { error: 'Cloud cycle belongs to another workspace.' });
+    }
+    assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'existing-0');
+    assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:existing-0').metadata_json).workspaceId, undefined);
+  });
+});
+
+for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a workspaceId that is not text', ['severe']]]) {
+  test(`cloud cycle saves reject ${name}`, async () => {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+    await withClerkFetch(async () => {
+      const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+        id: 'bad-workspace', label: 'Bad', cycleDate: '2026-10-15', metadata: { workspaceId }, payloadJson: '{}',
+      } });
+      assert.equal(response.status, 400);
+      assert.equal(db.cloudCycles.size, 0);
+    });
+  });
+}
+
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
   sqlite.exec(workflowLimitMigration);
   sqlite.exec(cyclePayloadLimitMigration);
   sqlite.exec(deletedBillingMigration);
-  return { sqlite, schema, workerSource };
+  sqlite.exec(tstmLockMigration);
+  sqlite.exec(cycleWorkspaceQuotaMigration);
+  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration };
 }
 
 test('the D1 schema and Worker quota constants agree in SQLite', async () => {
-  const { sqlite, schema, workerSource } = await createD1SQLite();
+  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration } = await createD1SQLite();
   try {
     assert.equal(MAX_PRODUCT_METRIC_DAILY_EVENTS, 500);
-    for (const [constant, limit] of [['MAX_CLOUD_CYCLES', 100], ['MAX_CUSTOM_PRODUCTS', 16], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
+    assert.match(workerSource, /from '\.\.\/server\/cloud-cycle-quota\.js'/);
+    for (const cap of new Set(Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE))) {
+      assert.ok(cycleWorkspaceQuotaMigration.includes(`>= ${cap}`), `cloud cycle SQL quota should remain ${cap}`);
+    }
+    for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 16], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
       assert.ok(schema.includes(`>= ${limit}`), `${constant} SQL quota should remain ${limit}`);
     }
@@ -792,9 +904,70 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
       (SELECT 1 FROM user_metrics LIMIT 1) AS metrics, (SELECT 1 FROM cloud_cycles LIMIT 1) AS cloud_cycles,
       (SELECT 1 FROM workflow_awareness LIMIT 1) AS awareness, (SELECT 1 FROM custom_products LIMIT 1) AS products,
       (SELECT 1 FROM user_records LIMIT 1) AS records, (SELECT 1 FROM stripe_events LIMIT 1) AS stripe_events,
-      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing`).get());
+      (SELECT 1 FROM deleted_account_billing LIMIT 1) AS deleted_account_billing,
+      (SELECT 1 FROM tstm_status_sync_locks LIMIT 1) AS tstm_status_sync_locks`).get());
   } finally { sqlite.close(); }
 });
+
+test('the D1 cloud-cycle trigger caps each workspace separately', async () => {
+  const { sqlite } = await createD1SQLite();
+  try {
+    sqlite.prepare('INSERT INTO users (clerk_id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)')
+      .run('user_caps', 'caps@example.com', '2026-10-15', '2026-10-15');
+    const insertCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES (?, 'user_caps', 'cycle', '2026-10-15', ?, '{}', 2, 'created', 'updated')`);
+    for (let index = 0; index < 100; index += 1) insertCycle.run(`winter-${index}`, '{"workspaceId":"winter"}');
+    assert.throws(() => insertCycle.run('winter-over', '{"workspaceId":"winter"}'), /cloud_cycle_quota_reached/);
+    assert.doesNotThrow(() => insertCycle.run('severe-legacy', '{}'));
+    assert.doesNotThrow(() => insertCycle.run('severe-explicit', '{"workspaceId":"severe"}'));
+  } finally { sqlite.close(); }
+});
+
+/** Verifies cloud_cycles upsert, updateOnly guard, createdAt preservation, and quota triggers in SQLite. */
+function assertCloudCycleSqliteWrites(sqlite) {
+  const workspaceSql = "COALESCE(json_extract(metadata_json, '$.workspaceId'), 'severe')";
+  const cycleWrite = sqlite.prepare(`INSERT INTO cloud_cycles
+    (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${workspaceSql} = ?)
+      OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
+        AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${workspaceSql} = ?) < ?)
+    ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
+      metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
+      payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
+  const runCycleWrite = (id, limit, { metadataJson = '{}', createdAt = 'created', updatedAt = 'updated', updateOnly = 0 } = {}) =>
+    cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', metadataJson, '{}', 2, createdAt, updatedAt,
+      'user_sqlite', id, 'severe', updateOnly, 'user_sqlite', id, 'user_sqlite', 'severe', limit);
+  const countUserCycles = () => sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count;
+
+  runCycleWrite('cycle-1', 1, {
+    metadataJson: JSON.stringify({ createdAt: '2026-10-15T00:00:00.000Z', updatedAt: '2026-10-15T00:00:00.000Z' }),
+    createdAt: '2026-10-15T00:00:00.000Z',
+    updatedAt: '2026-10-15T00:00:00.000Z',
+  });
+  assert.equal(countUserCycles(), 1);
+  assert.equal(runCycleWrite('cycle-missing', 10, { updateOnly: 1 }).changes, 0);
+  assert.equal(countUserCycles(), 1);
+  const existingUpdateOnly = runCycleWrite('cycle-1', 1, {
+    metadataJson: JSON.stringify({ createdAt: '2026-10-15T05:00:00.000Z', updatedAt: '2026-10-15T05:00:00.000Z' }),
+    createdAt: '2026-10-15T05:00:00.000Z',
+    updatedAt: '2026-10-15T05:00:00.000Z',
+    updateOnly: 1,
+  });
+  assert.equal(existingUpdateOnly.changes, 1);
+  const updatedRow = sqlite.prepare('SELECT created_at, updated_at, metadata_json FROM cloud_cycles WHERE user_id = ? AND id = ?').get('user_sqlite', 'cycle-1');
+  assert.equal(updatedRow.created_at, '2026-10-15T00:00:00.000Z');
+  assert.equal(updatedRow.updated_at, '2026-10-15T05:00:00.000Z');
+  assert.equal(JSON.parse(updatedRow.metadata_json).createdAt, '2026-10-15T00:00:00.000Z');
+  assert.equal(runCycleWrite('cycle-2', 1).changes, 0);
+  assert.equal(countUserCycles(), 1);
+  const directCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+    (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, '{}', '{}', 2, 'created', 'updated')`);
+  for (let index = 1; index < 100; index += 1) directCycle.run(`cycle-${index + 1}`, 'user_sqlite', 'cycle', '2026-10-15');
+  assert.throws(() => directCycle.run('cycle-over-limit', 'user_sqlite', 'cycle', '2026-10-15'), /cloud_cycle_quota_reached/);
+  assert.throws(() => sqlite.prepare('UPDATE cloud_cycles SET payload_bytes = ? WHERE user_id = ? AND id = ?').run(750001, 'user_sqlite', 'cycle-1'), /cloud_cycle_too_large/);
+}
 
 test('D1 capacity and merge SQL execute against SQLite', async () => {
   const { sqlite } = await createD1SQLite();
@@ -834,27 +1007,7 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
       .run('user_sqlite', JSON.stringify({ legacy: true, theme: 'legacy' }), '2026-10-15');
     assert.deepStrictEqual(JSON.parse(sqlite.prepare('SELECT data_json FROM user_settings WHERE user_id = ?').get('user_sqlite').data_json), { legacy: true, theme: 'local' });
 
-    const cycleWrite = sqlite.prepare(`INSERT INTO cloud_cycles
-      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
-      WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        OR (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?
-      ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
-        metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
-        payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`);
-    const runCycleWrite = (id, limit) => cycleWrite.run(id, 'user_sqlite', id, '2026-10-15', '{}', '{}', 2, 'created', 'updated', 'user_sqlite', id, 'user_sqlite', limit);
-    runCycleWrite('cycle-1', 1);
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
-    const noOpRetry = runCycleWrite('cycle-1', 1);
-    assert.equal(noOpRetry.changes, 1);
-    runCycleWrite('cycle-2', 1);
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM cloud_cycles WHERE user_id = ?').get('user_sqlite').count, 1);
-    const directCycle = sqlite.prepare(`INSERT INTO cloud_cycles
-      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, '{}', '{}', 2, 'created', 'updated')`);
-    for (let index = 1; index < 100; index += 1) directCycle.run(`cycle-${index + 1}`, 'user_sqlite', 'cycle', '2026-10-15');
-    assert.throws(() => directCycle.run('cycle-over-limit', 'user_sqlite', 'cycle', '2026-10-15'), /cloud_cycle_quota_reached/);
-    assert.throws(() => sqlite.prepare('UPDATE cloud_cycles SET payload_bytes = ? WHERE user_id = ? AND id = ?').run(750001, 'user_sqlite', 'cycle-1'), /cloud_cycle_too_large/);
+    assertCloudCycleSqliteWrites(sqlite);
 
     const slots = Array.from({ length: 2 }, (_, index) => `('product-${String(index + 1).padStart(2, '0')}')`).join(', ');
     const insertSlot = sqlite.prepare(`WITH slots(slot_id) AS (VALUES ${slots})
@@ -2093,11 +2246,16 @@ test('TSTM status cron tears down tracked Better Stack state when deployment-dis
 });
 
 test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention cleanup', async () => {
-  let dbTouched = false;
+  const dbQueries = [];
   const db = {
-    prepare: () => {
-      dbTouched = true;
-      return { run: async () => { throw new Error('retention should not run'); } };
+    prepare: (sql) => {
+      dbQueries.push(sql);
+      if (!sql.includes('tstm_status_sync_locks')) throw new Error('retention should not run');
+      const statement = {
+        bind: () => statement,
+        run: async () => ({ meta: { changes: 1 } }),
+      };
+      return statement;
     },
   };
   let bucketReads = 0;
@@ -2133,7 +2291,11 @@ test('TSTM status cron dispatches the TSTM sync instead of Stripe or retention c
   try {
     await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
   } finally { globalThis.fetch = originalFetch; }
-  assert.equal(dbTouched, false);
+  assert.ok(dbQueries.length >= 1);
+  assert.ok(
+    dbQueries.every((sql) => sql.includes('tstm_status_sync_locks')),
+    'TSTM cron must only touch the sync lease in D1',
+  );
   assert.ok(bucketReads > 0, 'TSTM scheduled sync must read Auto-TSTM objects from the bucket');
   assert.ok(
     calls.some((call) => call.host === 'incidents.betterstack.com' && call.path === '/api/v8/incidents'),
@@ -2189,6 +2351,399 @@ test('TSTM status sync failures reach Sentry with the scheduled source tag', asy
   const betaError = logs.find((line) => line.includes('[beta-worker] TSTM status sync failed'));
   assert.ok(betaError, 'beta worker logs the TSTM sync failure');
   assert.match(betaError, /Bearer \[redacted\]/);
+  for (const line of logs) {
+    assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
+  }
+});
+
+const postTstmStatusSync = (env, {
+  authorization = 'Bearer trigger-secret',
+  method = 'POST',
+  ctx = { waitUntil: async () => {} },
+} = {}) => worker.fetch(new Request('https://beta.gfcweather.com/api/internal/tstm-status-sync', {
+  method,
+  ...(authorization === null ? {} : { headers: { Authorization: authorization } }),
+}), env, ctx);
+
+const betterStackEnv = {
+  BETTERSTACK_API_TOKEN: 'token-test',
+  BETTERSTACK_STATUS_PAGE_ID: 'sp-1',
+  BETTERSTACK_TSTM_RESOURCE_ID: 'res-1',
+  BETTERSTACK_TSTM_MONITOR_ID: 'mon-1',
+  BETTERSTACK_REQUESTER_EMAIL: 'ops@example.com',
+};
+
+test('TSTM status sync trigger rejects missing, wrong, or unset credentials without side effects', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  let fetchCalls = 0;
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const missingSecretEnv = { ...env };
+  delete missingSecretEnv.OPS_HEARTBEAT_SECRET;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [] });
+  };
+  try {
+    const cases = [
+      [env, null],
+      [env, 'Bearer wrong'],
+      [env, 'Basic trigger-secret'],
+      [env, 'Bearer '],
+      [{ ...env, OPS_HEARTBEAT_SECRET: '' }, 'Bearer trigger-secret'],
+      [missingSecretEnv, 'Bearer trigger-secret'],
+    ];
+    for (const [caseEnv, authorization] of cases) {
+      const response = await postTstmStatusSync(caseEnv, { authorization });
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.deepEqual(await response.json(), { ok: false });
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(fetchCalls, 0);
+  assert.equal(bucket.reads.length, 0);
+});
+
+test('TSTM status sync trigger only accepts POST', async () => {
+  const bucket = tstmBucketWith({});
+  let fetchCalls = 0;
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [] });
+  };
+  let response;
+  try {
+    response = await postTstmStatusSync(env, { method: 'GET' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('Allow'), 'POST');
+  assert.deepEqual(await response.json(), { ok: false });
+  assert.equal(bucket.reads.length, 0);
+  assert.equal(fetchCalls, 0);
+});
+
+const freshSyncFetch = (calls) => async (input, init) => {
+  const url = new URL(String(input));
+  const method = init?.method ?? 'GET';
+  const body = init?.body ? JSON.parse(init.body) : null;
+  calls.push({ method, path: url.pathname, body });
+  const route = {
+    'GET /api/v8/incidents': () => Response.json({ data: [], pagination: { page: 1, total_pages: 1 } }),
+    'POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates': () => new Response('{}', { status: 201 }),
+    'POST /api/v8/incidents/late-inc/resolve': () => new Response('{}', { status: 200 }),
+  }[`${method} ${url.pathname}`];
+  if (!route) throw new Error(`unexpected ${method} ${url.pathname}`);
+  return route();
+};
+
+test('TSTM status sync trigger runs sync and closes late reports after fresh publish', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({
+      lateDegradedReportId: 'late-open',
+      lateInternalIncidentId: 'late-inc',
+    }),
+  });
+  const writes = new Map();
+  bucket.put = async (key, body) => { writes.set(key, body); };
+  const db = new D1Mock();
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(db.tstmStatusSyncLocks.size, 0);
+  const updates = calls.filter((call) => call.path.endsWith('/late-open/status-updates'));
+  assert.equal(updates.length, 1);
+  assert.match(updates[0].body.message, /fresh again/);
+  assert.equal(updates[0].body.affected_resources[0].status, 'resolved');
+  assert.equal(calls.filter((call) => call.path === '/api/v8/incidents/late-inc/resolve').length, 1);
+  const saved = JSON.parse(writes.get('tstm/v1/ops/betterstack-state.json'));
+  assert.deepEqual(saved, {
+    lateDegradedReportId: null,
+    lateInternalIncidentId: null,
+    monitorOutageReportId: null,
+    trackedMonitorIncidentId: null,
+  });
+});
+
+test('TSTM status sync trigger and cron skip while another run holds the D1 lease', async () => {
+  const db = new D1Mock();
+  const lockName = 'betterstack-status-sync';
+  db.tstmStatusSyncLocks.set(lockName, {
+    lock_name: lockName,
+    owner: 'other-run',
+    expires_at: Date.now() + 60_000,
+  });
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let triggerResponse;
+  try {
+    triggerResponse = await postTstmStatusSync(env);
+    await worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, env, { waitUntil: async () => {} });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(triggerResponse.status, 200);
+  assert.deepEqual(await triggerResponse.json(), { ok: true, skipped: true });
+  assert.equal(bucket.reads.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(db.tstmStatusSyncLocks.get(lockName).owner, 'other-run');
+});
+
+test('TSTM status sync trigger takes over an expired D1 lease and releases it', async () => {
+  const db = new D1Mock();
+  const lockName = 'betterstack-status-sync';
+  db.tstmStatusSyncLocks.set(lockName, {
+    lock_name: lockName,
+    owner: 'stale-run',
+    expires_at: Date.now() - 1,
+  });
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(calls.map((call) => `${call.method} ${call.path}`), ['GET /api/v8/incidents']);
+  assert.equal(db.tstmStatusSyncLocks.size, 0);
+});
+
+test('TSTM status sync still runs when the D1 lease cannot be acquired', async () => {
+  const brokenDb = { prepare: () => { throw new Error('no such table: tstm_status_sync_locks'); } };
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  bucket.put = async () => {};
+  const env = { ...tstmEnv(bucket, brokenDb), ...betterStackEnv, OPS_HEARTBEAT_SECRET: 'trigger-secret' };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = freshSyncFetch(calls);
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(calls.length, 1);
+});
+
+test('TSTM status sync trigger reports skipped when the bucket cannot persist or ops state is unreadable', async () => {
+  const corrupt = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': 'not-json',
+  });
+  corrupt.put = async () => {};
+  const readOnly = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+  });
+  let fetchCalls = 0;
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  console.error = () => {};
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    return Response.json({ data: [], pagination: { page: 1, total_pages: 1 } });
+  };
+  try {
+    for (const bucket of [corrupt, readOnly]) {
+      const env = {
+        ...tstmEnv(bucket),
+        ...betterStackEnv,
+        OPS_HEARTBEAT_SECRET: 'trigger-secret',
+      };
+      delete env.STRIPE_SECRET_KEY;
+      const response = await postTstmStatusSync(env);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true, skipped: true });
+    }
+  } finally {
+    console.error = originalError;
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(fetchCalls, 0);
+});
+
+test('TSTM status sync trigger respects disabled capability with tracked-state teardown only', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+    if (url.pathname.endsWith('/status-updates')) return new Response('{}', { status: 201 });
+    throw new Error(`unexpected ${url.pathname}`);
+  };
+  let response;
+  try {
+    response = await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, skipped: true });
+  assert.deepEqual(calls, ['POST /api/v4/status-pages/sp-1/status-reports/late-open/status-updates']);
+});
+
+/** Runs the trigger with Auto-TSTM disabled and one tracked late report, returning the Better Stack calls. */
+const triggerDisabledTeardown = async (db) => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ lateDegradedReportId: 'late-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket, db),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    TSTM_GENERATION_ENABLED: 'false',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    calls.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname}`);
+    return new Response('{}', { status: 201 });
+  };
+  try {
+    await postTstmStatusSync(env);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  return calls;
+};
+
+test('TSTM disabled teardown skips while another run holds the D1 lease', async () => {
+  const db = new D1Mock();
+  db.tstmStatusSyncLocks.set('betterstack-status-sync', {
+    lock_name: 'betterstack-status-sync',
+    owner: 'other-run',
+    expires_at: Date.now() + 60_000,
+  });
+  assert.deepEqual(await triggerDisabledTeardown(db), []);
+});
+
+test('TSTM disabled teardown still runs when the D1 lease cannot be acquired', async () => {
+  const brokenDb = { prepare: () => { throw new Error('no such table: tstm_status_sync_locks'); } };
+  assert.equal((await triggerDisabledTeardown(brokenDb)).length, 1);
+});
+
+test('TSTM status sync trigger failures reach Sentry with a triggered source tag', async () => {
+  const bucket = tstmBucketWith({
+    'tstm/v1/day1/full.json': storedTstm(),
+    'tstm/v1/day2/full.json': storedTstm({ day: 2 }),
+    'tstm/v1/ops/betterstack-state.json': JSON.stringify({ monitorOutageReportId: 'down-open' }),
+  });
+  bucket.put = async () => {};
+  const env = {
+    ...tstmEnv(bucket),
+    ...betterStackEnv,
+    OPS_HEARTBEAT_SECRET: 'trigger-secret',
+    SENTRY_DSN: BETA_SENTRY_DSN,
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts((input) => {
+    if (String(input).startsWith('https://incidents.betterstack.com/api/v8/incidents')) {
+      return Promise.resolve(Response.json({ data: [], pagination: { page: 1, total_pages: 1 } }));
+    }
+    if (String(input).includes('/status-updates')) {
+      return Promise.reject(new Error('update failed with Bearer token-test'));
+    }
+    return Promise.resolve(new Response(null, { status: 404 }));
+  });
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...args) => { logs.push(args.join(' ')); };
+  const waits = [];
+  let response;
+  try {
+    response = await postTstmStatusSync(env, { ctx: { waitUntil: (promise) => waits.push(promise) } });
+    await Promise.all(waits);
+  } finally {
+    console.error = originalError;
+    recorder.restore();
+  }
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { ok: false });
+  assertSentryReport(recorder.calls, 'triggered-tstm-status-sync-failed', ['token-test']);
+  assert.ok(logs.some((line) => line.includes('triggered TSTM status sync failed')));
   for (const line of logs) {
     assert.ok(!line.includes('token-test'), `console logs must not include the API token: ${line}`);
   }
@@ -2257,4 +2812,103 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
   assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
+});
+
+test('cloud cycle writes accept a Winter envelope only when metadata names the same workspace', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'inches', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  const cycle = { id: 'winter-1', label: 'Winter', cycleDate: '2026-12-21', payloadJson };
+  await withClerkFetch(async () => {
+    const untagged = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: {} } });
+    assert.equal(untagged.status, 400);
+    const mismatched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'severe' } } });
+    assert.equal(mismatched.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-1'), false);
+    const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'winter' } } });
+    // Follow the live beta flag: when winterWorkspace is off for beta, a Winter save must be refused.
+    const winterEnabled = resolveFlag('winterWorkspace', 'beta') === true;
+    assert.equal(matched.status, winterEnabled ? 200 : 400, await matched.clone().text());
+    if (winterEnabled) assert.equal(JSON.parse(db.cloudCycles.get('user_beta_test:winter-1').metadata_json).workspaceId, 'winter');
+  });
+});
+
+// Only reachable while winterWorkspace is on for beta: with the flag off the flag gate refuses first and the schema is never exercised.
+// The schema itself is covered with winterEnabled set in server/cloud-cycle-payload.test.js.
+const winterFlagOnForBeta = resolveFlag('winterWorkspace', 'beta') === true;
+test('cloud cycle writes reject a Winter envelope that breaks the Winter schema', { skip: winterFlagOnForBeta ? false : 'winterWorkspace is off for beta; schema covered in server/cloud-cycle-payload.test.js' }, async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  const payloadJson = JSON.stringify({
+    schemaVersion: 1,
+    workspaceId: 'winter',
+    forecast: { discussion: 'Snow', amountUnit: 'miles', windows: [], layers: [], areas: [], timeline: [] },
+  });
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: { id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', payloadJson, metadata: { workspaceId: 'winter' } } });
+    assert.equal(response.status, 400);
+    assert.equal(db.cloudCycles.has('user_beta_test:winter-bad'), false);
+  });
+});
+
+// Workers Rate Limiting bindings: a refusing binding must stop the request before any D1 or Stripe work,
+// and the key must be the signed-in Clerk user, so one user's budget never spends another's.
+const refusingLimiter = (keys) => ({
+  limit: async ({ key }) => {
+    keys.push(key);
+    return { success: false };
+  },
+});
+
+test('cloud cycle saves past the save limit answer 429 before any D1 write, keyed by the signed-in user', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const keys = [];
+  const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: refusingLimiter(keys) };
+  const cycle = { id: 'cycle-limited', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: cycle });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('Retry-After'), '60');
+    assert.deepEqual(await response.json(), { error: 'Too many cloud cycle saves right now. Please wait a moment and try again.' });
+    assert.deepEqual(keys, ['user_beta_test']);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-limited'), false);
+  });
+});
+
+test('cloud cycle saves go through when the rate limit binding fails, so an outage never blocks a legitimate save', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: { limit: async () => { throw new Error('binding offline'); } } };
+  const cycle = { id: 'cycle-outage', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-outage'), true);
+  });
+});
+
+test('billing checkout past the checkout limit answers 429 before any Stripe call, keyed by the signed-in user', async () => {
+  const keys = [];
+  const env = {
+    ...createEnv(),
+    STRIPE_SECRET_KEY: 'sk_test',
+    STRIPE_PRICE_MONTHLY: 'price_monthly',
+    BILLING_CHECKOUT_RATE_LIMIT: refusingLimiter(keys),
+  };
+  await withClerkFetch(async () => {
+    await withStripeFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 429);
+      assert.equal(response.headers.get('Retry-After'), '60');
+      assert.deepEqual(keys, ['user_beta_test']);
+    }, () => {
+      throw new Error('Stripe must not be called while checkout is rate limited');
+    });
+  });
 });

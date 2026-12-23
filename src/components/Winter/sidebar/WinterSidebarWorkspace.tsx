@@ -16,12 +16,15 @@ import { WinterToolbar } from '../core/WinterToolbar';
 import { WinterLegend } from '../core/WinterLegend';
 import { WinterCompare } from '../core/WinterCompare';
 import { WinterRail, type WinterRailTab } from './WinterRail';
-import { WinterExportDialog, WinterSaveDialog } from '../core/WinterDialogs';
+import { WinterSaveDialog } from '../core/WinterDialogs';
 import { useWinterForecast } from '../core/useWinterForecast';
+import { useWinterCloud } from '../core/useWinterCloud';
+import { useWinterMapExport } from '../core/useWinterMapExport';
 import type { NewTimelineInput } from './panels/TimelinePanel';
 import type { NewWindowInput } from './panels/WindowsPanel';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { downloadJsonExport } from '../core/winterExport';
+import ExportModal from '../../DrawingTools/ExportModal';
 import {
   createBlankDoc,
   createExampleDoc,
@@ -30,10 +33,9 @@ import {
   newId,
   sanitizeWinterDoc,
 } from '../core/winterModel';
+import { toastName } from '../core/winterToastText';
 import type {
   WinterArea,
-  WinterCloudState,
-  WinterForecastDoc,
   WinterNotify,
   WinterTimelineEntry,
   WinterWindow,
@@ -44,7 +46,6 @@ import '../core/Winter.css';
 const WinterMap = lazy(() => import('../core/WinterMap').then((module) => ({ default: module.WinterMap })));
 
 // skipcq: JS-D1001
-const cloneDoc = (doc: WinterForecastDoc): WinterForecastDoc => JSON.parse(JSON.stringify(doc)) as WinterForecastDoc;
 
 export interface WinterSidebarWorkspaceProps {
   /** Signed-in account id, or null for the anonymous local workspace. */
@@ -63,6 +64,8 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   }, [addToast]);
 
   const controller = useWinterForecast(userId, authReady);
+  const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
+  const { forgetCloudCopy } = cloud;
   const {
     doc,
     updateDoc,
@@ -85,15 +88,10 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
   const [compareOpen, setCompareOpen] = useState(false);
   const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
+  const { isModalOpen: isExportModalOpen, isExporting, initiateExport, confirmExport, cancelExport } = useWinterMapExport(map, notify);
+  const forceLegendOpen = isExportModalOpen || isExporting;
 
-  const [cloudState, setCloudState] = useState<WinterCloudState>({
-    plan: 'active',
-    lastCloudSave: 'Today, 2:10 PM',
-    copyExists: true,
-  });
-  const [cloudSnapshot, setCloudSnapshot] = useState<WinterForecastDoc>(() => createExampleDoc());
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
-  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
@@ -132,7 +130,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     setTool('select');
     trackEvent('winter_area_drawn', 'draw');
     const category = layer.categories.find((item) => item.id === categoryId);
-    notify(category ? `Area added to ${layer.name} as ${category.label}` : `Area added to ${layer.name}`, 'success');
+    notify(category ? `Area added to ${toastName(layer.name)} as ${toastName(category.label)}` : `Area added to ${toastName(layer.name)}`, 'success');
   }, [commitAreas, doc, notify, selectArea, setTool]);
 
   const handleAreaModified = useCallback((id: string, polygon: Polygon) => {
@@ -224,7 +222,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     selectArea(null);
     setTool('select');
     trackEvent('winter_window_created', window.type);
-    notify(`Created window "${window.name}"`, 'success');
+    notify(`Created window "${toastName(window.name)}"`, 'success');
   }, [notify, selectArea, setTool, updateDoc]);
 
   const handleAddTimelineEntry = useCallback((input: NewTimelineInput) => {
@@ -253,57 +251,43 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
     );
   }, [commitAreas]);
 
+  const handleUpdateAreaThreshold = useCallback((areaId: string, threshold: number | null) => {
+    commitAreas(
+      (areas) => areas.map((area) => (area.id === areaId ? { ...area, threshold } : area)),
+      `${areaId}:threshold`,
+    );
+  }, [commitAreas]);
+
   const handleDiscussionChange = useCallback((html: string) => {
     updateDoc((previous) => (previous.discussion === html ? previous : { ...previous, discussion: html }));
   }, [updateDoc]);
 
   const handleNewBlank = useCallback(() => {
-    replaceDoc(createBlankDoc());
+    replaceDoc({ ...createBlankDoc(), amountUnit: doc.amountUnit });
+    forgetCloudCopy();
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     notify('Blank forecast started. Create a window, then add a layer.', 'info');
-  }, [notify, replaceDoc]);
+  }, [forgetCloudCopy, doc.amountUnit, notify, replaceDoc]);
 
   const handleLoadSample = useCallback(() => {
     replaceDoc(createExampleDoc());
+    forgetCloudCopy();
     setCompareOpen(false);
     setRailTab('forecast');
     setRailOpen(true);
     setSaveDialogOpen(false);
     trackEvent('winter_sample_loaded', 'winter');
     notify('Loaded the sample storm', 'success');
-  }, [notify, replaceDoc]);
+  }, [forgetCloudCopy, notify, replaceDoc]);
 
   const handleStartForecast = useCallback(() => {
     setRailOpen(true);
     setRailTab('forecast');
     setWindowFormRequestKey((key) => key + 1);
   }, []);
-
-  const handleOpenCloudCopy = useCallback(() => {
-    replaceDoc(cloneDoc(cloudSnapshot));
-    setCompareOpen(false);
-    notify('Opened the cloud copy', 'success');
-  }, [cloudSnapshot, notify, replaceDoc]);
-
-  const handleSaveToCloud = useCallback(() => {
-    const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setCloudSnapshot(cloneDoc(doc));
-    setCloudState((previous) => ({
-      ...previous,
-      plan: 'active',
-      copyExists: true,
-      lastCloudSave: `Just now (${time})`,
-    }));
-    notify('Saved to the cloud', 'success');
-  }, [doc, notify]);
-
-  const handleDeleteCloudCopy = useCallback(() => {
-    setCloudState((previous) => ({ ...previous, copyExists: false }));
-    notify('Cloud copy deleted. Your local forecast is untouched.', 'info');
-  }, [notify]);
 
   const handleExportJson = useCallback(() => {
     downloadJsonExport(doc);
@@ -319,20 +303,18 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
         return;
       }
       replaceDoc(sanitized);
+      forgetCloudCopy();
       setCompareOpen(false);
       notify('Imported forecast JSON', 'success');
     } catch {
       notify('Could not import that file. Choose a Winter forecast JSON export.', 'error');
     }
-  }, [notify, replaceDoc]);
+  }, [forgetCloudCopy, notify, replaceDoc]);
 
-  const handleExportDialogExported = useCallback((format: 'svg' | 'png') => {
-    trackEvent('winter_exported', format);
-  }, []);
-
-  const handlePlanChange = useCallback((plan: WinterCloudState['plan']) => {
-    setCloudState((previous) => ({ ...previous, plan }));
-  }, []);
+  const handleOpenExport = useCallback(() => {
+    setCompareOpen(false);
+    initiateExport();
+  }, [initiateExport]);
 
   const handleOpenWindowFromCompare = useCallback((windowId: string) => {
     setCompareOpen(false);
@@ -377,43 +359,50 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           onSelectLayer={handleSelectLayer}
           onDeleteSelectedArea={handleDeleteSelectedArea}
           onUpdateAreaCategory={handleUpdateAreaCategory}
+          onUpdateAreaThreshold={handleUpdateAreaThreshold}
           onDiscussionChange={handleDiscussionChange}
           onOpenSave={() => setSaveDialogOpen(true)}
-          onOpenExport={() => setExportDialogOpen(true)}
+          onOpenExport={handleOpenExport}
         />
       </aside>
 
       <div className="winter-stage">
-        <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
-          <WinterMap
-            doc={doc}
-            activeWindowId={doc.activeWindowId}
-            selectedAreaId={selectedAreaId}
-            tool={tool}
-            onSelectArea={handleSelectArea}
-            onAreaDrawn={handleAreaDrawn}
-            onAreaModified={handleAreaModified}
-            onMapReady={setMap}
-          />
-        </Suspense>
+        <div className="winter-map-export-root" data-testid="winter-map-export-root">
+          <Suspense fallback={<div className="winter-map winter-map--loading" role="status">Loading map…</div>}>
+            <WinterMap
+              doc={doc}
+              activeWindowId={doc.activeWindowId}
+              selectedAreaId={selectedAreaId}
+              tool={tool}
+              onSelectArea={handleSelectArea}
+              onAreaDrawn={handleAreaDrawn}
+              onAreaModified={handleAreaModified}
+              onMapReady={setMap}
+            />
+          </Suspense>
+
+          {!compareOpen ? (
+            <>
+              <WinterLegend doc={doc} forceOpen={forceLegendOpen} />
+              <div className="winter-unofficial"><UnofficialBadge /></div>
+            </>
+          ) : null}
+        </div>
 
         {!compareOpen ? (
-          <>
-            <WinterToolbar
-              tool={tool}
-              canDraw={canDraw}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              canDelete={Boolean(selectedAreaId)}
-              onSelectTool={handleSelectTool}
-              onDrawTool={handleDrawTool}
-              onAddBox={handleAddBox}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              onDelete={handleDeleteSelectedArea}
-            />
-            <WinterLegend doc={doc} />
-          </>
+          <WinterToolbar
+            tool={tool}
+            canDraw={canDraw}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            canDelete={Boolean(selectedAreaId)}
+            onSelectTool={handleSelectTool}
+            onDrawTool={handleDrawTool}
+            onAddBox={handleAddBox}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onDelete={handleDeleteSelectedArea}
+          />
         ) : null}
 
         <button
@@ -427,15 +416,13 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
           <span>{railOpen ? 'Hide tools' : 'Tools'}</span>
         </button>
 
-        {!compareOpen ? (
-          <div className="winter-unofficial"><UnofficialBadge /></div>
-        ) : (
+        {compareOpen ? (
           <WinterCompare
             doc={doc}
             onOpenWindow={handleOpenWindowFromCompare}
             onExit={handleExitCompare}
           />
-        )}
+        ) : null}
 
         {/* skipcq: JS-0415 */}
         {empty && !compareOpen ? (
@@ -469,23 +456,18 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
         updateDoc={updateDoc}
         saveStatus={controller.saveStatus}
         lastSaved={controller.lastSaved}
-        cloudState={cloudState}
-        onPlanChange={handlePlanChange}
-        onSaveToCloud={handleSaveToCloud}
-        onOpenCloudCopy={handleOpenCloudCopy}
-        onDeleteCloudCopy={handleDeleteCloudCopy}
+        cloudState={cloud.cloudState}
+        onSaveToCloud={cloud.saveToCloud}
         onExportJson={handleExportJson}
         onImportJsonText={handleImportJsonText}
         onNewBlank={handleNewBlank}
         onLoadSample={handleLoadSample}
         notify={notify}
       />
-      <WinterExportDialog
-        open={exportDialogOpen}
-        onOpenChange={setExportDialogOpen}
-        doc={doc}
-        notify={notify}
-        onExported={handleExportDialogExported}
+      <ExportModal
+        isOpen={isExportModalOpen}
+        onConfirm={confirmExport}
+        onCancel={cancelExport}
       />
     </div>
   );

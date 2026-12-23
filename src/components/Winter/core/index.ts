@@ -8,7 +8,7 @@ export * from './winterModel';
 export * from './winterPersistence';
 export * from './winterExport';
 export * from './useWinterForecast';
-export { useWinterHistory, type WinterAreaHistoryController } from './useWinterHistory';
+export * from './useWinterMapExport';
 // Load WinterMap dynamically from a layout so its OpenLayers chunk stays outside the route's eager closure.
 export { centerBoxPolygon } from './mapBox';
 export type { WinterMapProps } from './WinterMap';
@@ -17,7 +17,5 @@ export { WinterLegend } from './WinterLegend';
 export { WinterCompare, type WinterCompareProps } from './WinterCompare';
 export {
   WinterSaveDialog,
-  WinterExportDialog,
   type WinterSaveDialogProps,
-  type WinterExportDialogProps,
 } from './WinterDialogs';

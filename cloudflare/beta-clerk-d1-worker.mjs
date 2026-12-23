@@ -1,21 +1,24 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
-import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
+import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
+import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
+import { resolveFlag } from '../server/lib/flags.js';
+import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
-import { runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
-import tstmWorker, { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
+import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
 
 const API_PREFIX = '/api';
 export const STRIPE_PROCESSING_CLAIM_WINDOW_MS = 10 * 60 * 1000;
-const MAX_CLOUD_CYCLES = 100;
 const MAX_CUSTOM_PRODUCTS = 16;
 const MAX_USER_RECORDS = 200;
 const MAX_WORKFLOW_RECORDS = 200;
@@ -183,6 +186,10 @@ function checkoutSessionResponse(session) {
 }
 
 async function startBillingCheckout(request, env, user) {
+  // Same 5-per-minute checkout limit as the VPS billing route, checked before any Stripe work.
+  if (await isRateLimited(env, RATE_LIMIT_BINDINGS.billingCheckout, user.clerk_id)) {
+    return rateLimitedResponse('Too many billing requests right now. Please wait a moment and try again.');
+  }
   const stripeUnavailable = getStripeUnavailableError(env);
   if (stripeUnavailable) return stripeUnavailable;
   const body = await readBody(request);
@@ -318,18 +325,29 @@ async function listCloudCycles(env, user, url) {
   }), nextPage: rows.length === MAX_LIST_PAGE_SIZE ? page + 1 : null });
 }
 
+// Same SQL expression as the 0001/0006 quota trigger: a missing workspaceId is legacy Severe.
+const CLOUD_CYCLE_WORKSPACE_SQL = `COALESCE(json_extract(metadata_json, '$.workspaceId'), '${LEGACY_CLOUD_CYCLE_WORKSPACE}')`;
+
+// An update-only save (data.updateOnly) must match an existing row in the same workspace.
+// A new save counts only against its own workspace's cap; an existing cycle cannot move workspaces.
 async function writeCloudCycle(env, user, data) {
   const now = new Date().toISOString();
+  const workspaceId = getCloudCycleWorkspace(data.metadata);
   try {
     return await env.DB.prepare(`INSERT INTO cloud_cycles
       (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
-        OR (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0) < ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ? AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?)
+        OR (? = 0 AND NOT EXISTS (SELECT 1 FROM cloud_cycles WHERE user_id = ? AND id = ?)
+          AND (SELECT COUNT(*) FROM cloud_cycles WHERE user_id = ? AND migration_import = 0 AND ${CLOUD_CYCLE_WORKSPACE_SQL} = ?) < ?)
       ON CONFLICT(user_id, id) DO UPDATE SET label = excluded.label, cycle_date = excluded.cycle_date,
         metadata_json = json_set(excluded.metadata_json, '$.createdAt', COALESCE(json_extract(cloud_cycles.metadata_json, '$.createdAt'), json_extract(excluded.metadata_json, '$.createdAt'))),
         payload_json = excluded.payload_json, payload_bytes = excluded.payload_bytes, updated_at = excluded.updated_at`)
       .bind(data.id, user.clerk_id, data.label, data.cycleDate, JSON.stringify({ ...data.metadata, userId: user.clerk_id }),
-        data.payloadJson, data.bytes, now, now, user.clerk_id, data.id, user.clerk_id, MAX_CLOUD_CYCLES).run();
+        data.payloadJson, data.bytes, now, now,
+        user.clerk_id, data.id, workspaceId,
+        data.updateOnly ? 1 : 0,
+        user.clerk_id, data.id,
+        user.clerk_id, workspaceId, getCloudCycleQuota(workspaceId)).run();
   } catch (error) {
     const response = cloudCycleWriteError(error);
     if (response) return { response };
@@ -357,15 +375,20 @@ function normalizeCloudCycleInput(body) {
   return {
     id: normalizedString(body?.id), label: normalizedString(body?.label),
     cycleDate: typeof body?.cycleDate === 'string' ? body.cycleDate : '', payloadJson,
-    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata,
+    bytes: new TextEncoder().encode(payloadJson).length, metadata: body?.metadata, updateOnly: body?.updateOnly === true,
   };
 }
 
 function normalizedString(value) { return typeof value === 'string' ? value.trim() : ''; }
 
+// This Worker is the beta deployment, so the Winter payload follows the beta flag value.
+const WINTER_WORKSPACE_ENABLED = resolveFlag('winterWorkspace', 'beta') === true;
+
 function hasValidCloudCycleFields(data) {
   return hasValidCloudCycleId(data.id) && hasValidCloudCycleLabel(data.label)
-    && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata);
+    && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata)
+    && getCloudCycleQuota(getCloudCycleWorkspace(data.metadata)) > 0
+    && isValidCloudCyclePayload({ payloadJson: data.payloadJson, metadata: data.metadata, winterEnabled: WINTER_WORKSPACE_ENABLED });
 }
 
 function hasValidCloudCycleId(id) { return Boolean(id && id.length <= 128 && !id.includes('/')); }
@@ -384,22 +407,28 @@ async function requirePremiumCustomProducts(env, user) {
   return entitlement?.premiumActive === true ? null : json({ error: 'Premium is required to create or edit custom products.' }, 403);
 }
 
-async function cloudCycleSaveResult(env, user, id, saved) {
+// Zero changes means no row matched: an existing cycle is in another workspace, otherwise it is missing or over its cap.
+async function cloudCycleSaveResult(env, user, id, saved, updateOnly) {
   if (saved.response) return saved.response;
-  if (!saved.meta.changes) {
-    const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
-    if (!existing) return json({ error: 'Cloud storage quota reached.' }, 409);
-  }
-  return json({ success: true, data: id });
+  if (saved.meta.changes) return json({ success: true, data: id });
+  const existing = await env.DB.prepare('SELECT 1 AS found FROM cloud_cycles WHERE user_id = ? AND id = ?').bind(user.clerk_id, id).first();
+  if (existing) return json({ error: 'Cloud cycle belongs to another workspace.' }, 409);
+  return updateOnly
+    ? json({ error: 'Cloud cycle not found.' }, 404)
+    : json({ error: 'Cloud storage quota reached.' }, 409);
 }
 
 async function saveCloudCycle(request, env, user) {
+  // Same 30-per-minute save limit as the VPS cloud-cycle route. It runs before the body is read, as the VPS does.
+  if (await isRateLimited(env, RATE_LIMIT_BINDINGS.cloudCycleSave, user.clerk_id)) {
+    return rateLimitedResponse('Too many cloud cycle saves right now. Please wait a moment and try again.');
+  }
   const input = parseCloudCycleInput(await readBody(request));
   if (input.response) return input.response;
   const accessError = await requirePremiumCloudStorage(env, user);
   if (accessError) return accessError;
   const saved = await writeCloudCycle(env, user, input.data);
-  return cloudCycleSaveResult(env, user, input.data.id, saved);
+  return cloudCycleSaveResult(env, user, input.data.id, saved, input.data.updateOnly);
 }
 
 async function readCloudCycle(env, id, user) {
@@ -427,7 +456,12 @@ async function handleCloudCycleById({ request, env, path, user }) {
   const id = decodePathId(match[1]);
   if (!id || id.includes('/')) return json({ error: 'Invalid cloud cycle ID.' }, 400);
   if (request.method === 'GET') return readCloudCycle(env, id, user);
-  if (request.method === 'PATCH') return updateCloudCycleLabel(request, env, id, user);
+  if (request.method === 'PATCH') {
+    // Rename is a write: lapsed premium keeps read and delete, but not rename.
+    const accessError = await requirePremiumCloudStorage(env, user);
+    if (accessError) return accessError;
+    return updateCloudCycleLabel(request, env, id, user);
+  }
   if (request.method === 'DELETE') {
     const result = await env.DB.prepare('DELETE FROM cloud_cycles WHERE id = ? AND user_id = ?').bind(id, user.clerk_id).run();
     return result.meta.changes ? json({ success: true }) : json({ error: 'Cloud cycle not found.' }, 404);
@@ -1552,8 +1586,128 @@ function requestTimeoutError(error) {
   return timedOut ? json({ error: 'The beta API request timed out while contacting a billing provider.' }, 504) : null;
 }
 
-/** Routes a beta API request to the Clerk webhook handler or the D1-backed API. */
+const TSTM_STATUS_SYNC_LOCK_NAME = 'betterstack-status-sync';
+const TSTM_STATUS_SYNC_LOCK_LEASE_MS = 5 * 60 * 1000;
+
+/** Acquires the cross-instance D1 lease that serializes cron and publish-triggered status syncs. */
+async function acquireTstmStatusSyncLock(env) {
+  const db = env?.DB;
+  if (!db || typeof db.prepare !== 'function') throw new Error('TSTM status sync lease requires the D1 binding');
+  const owner = crypto.randomUUID();
+  const now = Date.now();
+  const result = await db.prepare(
+    `INSERT INTO tstm_status_sync_locks (lock_name, owner, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(lock_name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+     WHERE expires_at <= ?`,
+  ).bind(TSTM_STATUS_SYNC_LOCK_NAME, owner, now + TSTM_STATUS_SYNC_LOCK_LEASE_MS, now).run();
+  return result?.meta?.changes === 1 ? owner : null;
+}
+
+async function releaseTstmStatusSyncLock(env, owner) {
+  await env.DB.prepare('DELETE FROM tstm_status_sync_locks WHERE lock_name = ? AND owner = ?')
+    .bind(TSTM_STATUS_SYNC_LOCK_NAME, owner)
+    .run();
+}
+
+/** Releases the lease, logging rather than failing the run when D1 refuses. */
+async function releaseTstmStatusSyncLockSafely(env, owner, label) {
+  try {
+    await releaseTstmStatusSyncLock(env, owner);
+  } catch (error) {
+    console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
+  }
+}
+
+/** Takes the status sync lease if it can. `busy` means another run holds it. */
+async function claimTstmStatusSyncLease(env, label) {
+  // Unconfigured deployments have nothing to sync and must not touch D1.
+  if (!readBetterStackConfig(env)) return { owner: null, busy: false };
+  try {
+    const owner = await acquireTstmStatusSyncLock(env);
+    return { owner, busy: !owner };
+  } catch (error) {
+    // The lease only prevents duplicates; a D1 problem must not stop status reporting.
+    console.warn(`[beta-worker] ${label} status sync running without a lease`, formatErrorForLog(error));
+    return { owner: null, busy: false };
+  }
+}
+
+/** Closes tracked Better Stack state on deployments where Auto-TSTM is disabled. */
+async function runDisabledTstmTeardown(env, ctx, sourcePrefix, disabledReason) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const reason = scrubBetaWorkerText(disabledReason ?? 'unspecified');
+  const lease = await claimTstmStatusSyncLease(env, label);
+  if (lease.busy) {
+    console.info(`[beta-worker] ${label} status teardown skipped: another sync is running`);
+    return { ran: false, failed: false };
+  }
+  try {
+    await runTrackedOpsStateTeardown({ env });
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-teardown-failed`,
+      `[beta-worker] ${label} status teardown failed`,
+      error,
+    );
+    console.error(`[beta-worker] ${label} status sync skipped; tracked-state teardown failed`, reason);
+    return { ran: false, failed: true };
+  } finally {
+    if (lease.owner) await releaseTstmStatusSyncLockSafely(env, lease.owner, label);
+  }
+  console.info(`[beta-worker] ${label} status sync skipped after tracked-state teardown`, reason);
+  return { ran: false, failed: false };
+}
+
+/**
+ * Runs the beta Auto-TSTM status task for either the cron backup or the authenticated publish trigger.
+ * @returns {Promise<{ ran: boolean, failed: boolean }>}
+ */
+async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
+  const label = sourcePrefix === 'triggered' ? 'triggered TSTM' : 'TSTM';
+  const capability = getBetaTstmCapability(env);
+  if (!capability.available) return runDisabledTstmTeardown(env, ctx, sourcePrefix, capability.reason);
+  let lockOwner = null;
+  try {
+    const lease = await claimTstmStatusSyncLease(env, label);
+    lockOwner = lease.owner;
+    if (lease.busy) {
+      console.info(`[beta-worker] ${label} status sync skipped: another sync is running`);
+      return { ran: false, failed: false };
+    }
+    const ran = await runTstmStatusSyncFromEnv(env);
+    return { ran, failed: false };
+  } catch (error) {
+    await reportScheduledFailure(
+      ctx,
+      env,
+      `${sourcePrefix}-tstm-status-sync-failed`,
+      `[beta-worker] ${label} status sync failed`,
+      error,
+    );
+    return { ran: false, failed: true };
+  } finally {
+    if (lockOwner) {
+      await releaseTstmStatusSyncLockSafely(env, lockOwner, label);
+    }
+  }
+}
+
+/** Handles the bearer-authenticated publish trigger for the Auto-TSTM status sync. Fails closed when unset. */
+async function handleTstmStatusSyncTrigger(request, env, ctx) {
+  if (request.method !== 'POST') return json({ ok: false }, 405, { Allow: 'POST' });
+  const secret = String(env?.OPS_HEARTBEAT_SECRET || '').trim();
+  const presented = readBearer(request).trim();
+  if (!secret || !(await timingSafeStringEqual(presented, secret))) return json({ ok: false }, 403);
+  const result = await runTstmStatusSyncTask(env, ctx, 'triggered');
+  if (result.failed) return json({ ok: false }, 500);
+  return result.ran ? json({ ok: true }) : json({ ok: true, skipped: true });
+}
+
+/** Routes a beta API request to the internal trigger, Clerk webhook handler, or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url, ctx) {
+  if (url.pathname === '/api/internal/tstm-status-sync') return handleTstmStatusSyncTrigger(request, env, ctx);
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
   try { return await handleApi(request, env, ctx); }
   catch (error) { return workerErrorResponse(error, env, ctx); }
@@ -1570,34 +1724,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
-      try {
-        const capability = getBetaTstmCapability(env);
-        if (!capability.available) {
-          let teardownFailed = false;
-          try {
-            await runTrackedOpsStateTeardown({ env });
-          } catch (error) {
-            teardownFailed = true;
-            await reportScheduledFailure(
-              ctx,
-              env,
-              'scheduled-tstm-status-teardown-failed',
-              '[beta-worker] TSTM status teardown failed',
-              error,
-            );
-          }
-          const reason = scrubBetaWorkerText(capability.reason ?? 'unspecified');
-          if (teardownFailed) {
-            console.error('[beta-worker] TSTM status sync skipped; tracked-state teardown failed', reason);
-          } else {
-            console.info('[beta-worker] TSTM status sync skipped after tracked-state teardown', reason);
-          }
-          return;
-        }
-        await tstmWorker.scheduled(controller, env, ctx);
-      } catch (error) {
-        await reportScheduledFailure(ctx, env, 'scheduled-tstm-status-sync-failed', '[beta-worker] TSTM status sync failed', error);
-      }
+      await runTstmStatusSyncTask(env, ctx, 'scheduled');
       return;
     }
     if (cron && cron !== STRIPE_CLEANUP_CRON) {

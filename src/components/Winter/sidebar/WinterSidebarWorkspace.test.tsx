@@ -5,14 +5,26 @@
  * undo/redo, discussion, the Save/JSON and Export dialogs, legend collapsing,
  * the sidebar toggle, and the Winter usage events.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { AppLayoutContext } from '../../Layout/AppLayout';
 import { WinterSidebarWorkspace } from './WinterSidebarWorkspace';
 import { WINTER_STORAGE_KEY } from '../core/winterPersistence';
-import { WINTER_UNOFFICIAL_NOTICE } from '../core/winterExport';
 import { trackEvent } from '../../../lib/telemetry/events';
+import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
+import winterReducer, { selectWinterTimelineEntries, selectWinterWindows } from '../../../store/winterSlice';
+import { useWinterCloud } from '../core/useWinterCloud';
+
+const activeCloud = { cloudState: { plan: 'active' as const, lastCloudSave: null, saving: false }, saveToCloud: jest.fn(), forgetCloudCopy: jest.fn() };
 
 jest.mock('../../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
+jest.mock('../../../utils/exportUtils', () => ({
+  exportMapAsImage: jest.fn(),
+  downloadDataUrl: jest.fn(),
+  getFormattedDate: jest.fn(() => '2026-04-22 15:49'),
+}));
+jest.mock('../core/useWinterCloud', () => ({ useWinterCloud: jest.fn() }));
 
 jest.mock('../core/WinterMap', () => ({
   WinterMap: (props: {
@@ -24,7 +36,7 @@ jest.mock('../core/WinterMap', () => ({
     const React = require('react') as typeof import('react');
     const onMapReady = props.onMapReady;
     React.useEffect(() => {
-      onMapReady?.({});
+      onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) });
     }, [onMapReady]);
     return (
       <div data-testid="winter-map-stub">
@@ -35,6 +47,7 @@ jest.mock('../core/WinterMap', () => ({
           Stub draw area
         </button>
         <button type="button" onClick={() => props.onSelectArea(props.doc.areas[0]?.id ?? null)}>Stub select first area</button>
+        <button type="button" onClick={() => onMapReady?.({ getInteractions: () => ({ getArray: () => [], on: () => undefined, un: () => undefined }) })}>Ready map</button>
       </div>
     );
   },
@@ -46,11 +59,17 @@ jest.mock('../core/mapBox', () => ({
 
 const addToast = jest.fn();
 
-const renderWorkspace = () => render(
-  <AppLayoutContext.Provider value={{ addToast }}>
-    <WinterSidebarWorkspace />
-  </AppLayoutContext.Provider>,
-);
+const renderWorkspace = () => {
+  const store = configureStore({ reducer: { winter: winterReducer } });
+  const view = render(
+    <Provider store={store}>
+      <AppLayoutContext.Provider value={{ addToast }}>
+        <WinterSidebarWorkspace />
+      </AppLayoutContext.Provider>
+    </Provider>,
+  );
+  return { ...view, store };
+};
 
 const openTab = (name: RegExp | string) => {
   fireEvent.click(screen.getByRole('button', { name }));
@@ -67,6 +86,10 @@ describe('WinterSidebarWorkspace', () => {
     window.sessionStorage.clear();
     addToast.mockClear();
     jest.mocked(trackEvent).mockClear();
+    jest.mocked(exportMapAsImage).mockReset();
+    jest.mocked(downloadDataUrl).mockClear();
+    jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
+    jest.mocked(useWinterCloud).mockReturnValue(activeCloud);
   });
 
   afterEach(() => {
@@ -98,7 +121,7 @@ describe('WinterSidebarWorkspace', () => {
   });
 
   it('starts a forecast from the empty state, creates a window, and adds a linked timeline entry', () => {
-    renderWorkspace();
+    const { store } = renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'Start a forecast' }));
     const windowForm = screen.getByRole('form', { name: 'New time window' });
     fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Sunday cleanup' } });
@@ -107,6 +130,9 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(within(windowForm).getByRole('button', { name: 'Create window' }));
     expect(windowCard('Sunday cleanup')).toHaveAttribute('aria-pressed', 'true');
     expect(trackEvent).toHaveBeenCalledWith('winter_window_created', 'period');
+    const sliceWindow = selectWinterWindows(store.getState()).find((window) => window.name === 'Sunday cleanup');
+    expect(sliceWindow).toMatchObject({ kind: 'period' });
+    expect(Date.parse(sliceWindow?.startsAt ?? '')).toBeLessThan(Date.parse(sliceWindow?.endsAt ?? ''));
 
     openTab(/^Timeline/);
     fireEvent.click(screen.getByRole('button', { name: /Add entry/ }));
@@ -117,6 +143,10 @@ describe('WinterSidebarWorkspace', () => {
     fireEvent.click(within(timelineForm).getByRole('button', { name: 'Add entry' }));
     expect(screen.getByText('Roads refreeze')).toBeInTheDocument();
     expect(screen.getByText('Sun 7:30 AM')).toBeInTheDocument();
+    expect(selectWinterTimelineEntries(store.getState())).toContainEqual(expect.objectContaining({
+      title: 'Roads refreeze',
+      windowId: sliceWindow?.id,
+    }));
     fireEvent.click(screen.getByRole('button', { name: 'Sunday cleanup' }));
     expect(screen.getByRole('button', { name: /^Forecast/ })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -188,6 +218,71 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByText('Coating', { selector: '.winter-cat__label' })).toBeInTheDocument();
   });
 
+  it('allows leaving a category lower bound open', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+    const form = screen.getByRole('form', { name: 'Edit category' });
+    fireEvent.change(within(form).getByLabelText(/Min/), { target: { value: '' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getAllByText('<12 in').length).toBeGreaterThan(0);
+  });
+
+  it('switches amount units across category ranges and the legend', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    fireEvent.change(units, { target: { value: 'centimeters' } });
+    expect(units).toHaveValue('centimeters');
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+    expect(screen.queryByText('0-1 in')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    expect(screen.getByText(/Ranges are in centimeters/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show legend' }));
+    expect(screen.getAllByText('0-2.54 cm').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Load the sample storm' }));
+    expect(screen.getByLabelText('Amount units')).toHaveValue('inches');
+    expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
+  });
+
+  it('edits and deletes a layer while keeping its areas for undo', () => {
+    renderWorkspace();
+    loadSample();
+    expect(screen.getByRole('heading', { name: /Areas in Thursday night \(9\)/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    const form = screen.getByRole('form', { name: 'Edit layer' });
+    expect(within(form).getByLabelText('Layer name')).toHaveValue('Snowfall total');
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snow totals' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getAllByText('Snow totals').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Snowfall total/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete layer' }));
+    expect(screen.queryByRole('button', { name: /^Snow totals/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Areas in Thursday night \(9\)/ })).toBeInTheDocument();
+    expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/Removed layer "Snow totals"/), 'info');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getAllByText('Snow totals').length).toBeGreaterThan(0);
+  });
+
+  it('edits probability values on a probabilistic layer', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /^Snow ≥ 6 in/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    const form = screen.getByRole('form', { name: 'Edit layer' });
+    const probabilities = within(form).getByLabelText(/Probability values/);
+    fireEvent.change(probabilities, { target: { value: '10, 50, 90' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    expect(within(screen.getByRole('form', { name: 'Edit layer' })).getByLabelText(/Probability values/)).toHaveValue('10, 50, 90');
+  });
+
   it('draws via the map callback, adds a center box, selects areas, and undoes/redoes', async () => {
     renderWorkspace();
     loadSample();
@@ -245,7 +340,52 @@ describe('WinterSidebarWorkspace', () => {
     expect(windowCard('Thursday night')).toBeInTheDocument();
   });
 
-  it('previews the export image with a legend and the unofficial notice, and handles the lapsed cloud state', () => {
+  it('exports a map image through the shared modal with the expanded legend and unofficial badge', async () => {
+    jest.mocked(exportMapAsImage).mockResolvedValue('data:image/jpeg;base64,winter');
+    renderWorkspace();
+    loadSample();
+    await screen.findByTestId('winter-map-stub');
+    fireEvent.click(screen.getByRole('button', { name: 'Ready map' }));
+    expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    const exportRoot = screen.getByTestId('winter-map-export-root');
+    const legend = within(exportRoot).getByRole('complementary', { name: 'Map legend', hidden: true });
+    expect(legend).toHaveTextContent('Snowfall total');
+    expect(legend).toHaveTextContent('Heavy');
+    expect(within(exportRoot).getByRole('button', { name: 'Hide legend', hidden: true })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(exportRoot).getByLabelText('This is an unofficial forecast for educational purposes only')).toBeInTheDocument();
+
+    fireEvent.change(within(exportDialog).getByLabelText('Image Title (optional)'), { target: { value: 'Great Lakes snow' } });
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(exportMapAsImage).toHaveBeenCalledTimes(1));
+    expect(exportMapAsImage).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        title: 'Great Lakes snow',
+        format: 'jpeg',
+        quality: 0.92,
+        includeLegendAndStatus: true,
+        legendSelector: '.winter-legend__panel',
+        exportRootSelector: '.winter-map-export-root',
+        hiddenSelectors: ['.winter-legend__toggle'],
+      }),
+    );
+    expect(downloadDataUrl).toHaveBeenCalledWith(
+      'data:image/jpeg;base64,winter',
+      'winter-forecast-map-2026-04-22 15:49.jpg',
+    );
+    expect(trackEvent).toHaveBeenCalledWith('forecast_exported', 'jpeg');
+    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'jpeg');
+    expect(addToast).toHaveBeenCalledWith('Forecast exported successfully!', 'success');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Export Forecast Image' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument());
+    expect(within(screen.getByTestId('winter-map-export-root')).getByRole('button', { name: 'Show legend' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('cancels the shared export modal without exporting and keeps JSON export working', () => {
     const createObjectURL = jest.fn(() => 'blob:mock');
     const revokeObjectURL = jest.fn();
     Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
@@ -255,28 +395,28 @@ describe('WinterSidebarWorkspace', () => {
     renderWorkspace();
     loadSample();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    const exportDialog = screen.getByRole('dialog', { name: 'Export map image' });
-    expect(within(exportDialog).getAllByText(WINTER_UNOFFICIAL_NOTICE).length).toBeGreaterThan(0);
-    const previewImg = within(exportDialog).getByRole('img', { name: 'Exported winter forecast map' });
-    const previewSvg = decodeURIComponent(previewImg.getAttribute('src') ?? '');
-    expect(previewImg.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(previewSvg).toContain(WINTER_UNOFFICIAL_NOTICE);
-    expect(previewSvg).toContain('Snowfall total');
-    expect(previewSvg).toContain('Heavy');
-    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Download SVG' }));
-    expect(clickSpy).toHaveBeenCalled();
-    expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'svg');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const exportDialog = screen.getByRole('dialog', { name: 'Export Forecast Image' });
+    fireEvent.click(within(exportDialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Export Forecast Image' })).not.toBeInTheDocument();
+    expect(exportMapAsImage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
     const saveDialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
     fireEvent.click(within(saveDialog).getByRole('button', { name: 'Export JSON' }));
+    expect(clickSpy).toHaveBeenCalled();
     expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'json');
-    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Lapsed account' }));
+  });
+
+  it('shows the lapsed cloud state with no save action', () => {
+    jest.mocked(useWinterCloud).mockReturnValue({ ...activeCloud, cloudState: { plan: 'lapsed', lastCloudSave: null, saving: false } });
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
+    const saveDialog = screen.getByRole('dialog', { name: 'Save, JSON & Export' });
     expect(within(saveDialog).getByText(/Your Premium cloud save has lapsed/)).toBeInTheDocument();
-    fireEvent.click(within(saveDialog).getByRole('button', { name: /Delete cloud copy/ }));
-    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Delete permanently' }));
-    expect(addToast).toHaveBeenCalledWith('Cloud copy deleted. Your local forecast is untouched.', 'info');
+    expect(within(saveDialog).queryByRole('button', { name: /Save now to cloud/ })).toBeNull();
+    expect(within(saveDialog).queryByRole('button', { name: /Delete cloud copy/ })).toBeNull();
   });
 
   it('collapses and reopens the sidebar so the map can take the full stage', () => {
@@ -289,5 +429,159 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
     expect(rail).not.toHaveAttribute('hidden');
+  });
+
+  it('blocks a time window whose end is before its start, with a message', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Reversed' } });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Fri 1:00 PM' } });
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Fri 7:00 AM' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('ends before it starts');
+    expect(screen.getByRole('form', { name: 'New time window' })).toBeInTheDocument();
+    expect(addToast).not.toHaveBeenCalledWith(expect.stringMatching(/Created window "Reversed"/), expect.anything());
+    expect(screen.queryByText(/Fri 1:00 PM - Fri 7:00 AM/)).not.toBeInTheDocument();
+  });
+
+  it('clears the reversed-window message once the times are corrected', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: 'Fri 1:00 PM' } });
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Fri 7:00 AM' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('ends before it starts');
+    fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: 'Sun 7:00 AM' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps physical amounts when the unit is toggled repeatedly', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    for (let i = 0; i < 25; i += 1) {
+      fireEvent.change(units, { target: { value: 'centimeters' } });
+      fireEvent.change(units, { target: { value: 'inches' } });
+    }
+    expect(units).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0-1 in').length).toBeGreaterThan(0);
+  });
+
+  it('undoes a unit change and restores the old unit with the old values', () => {
+    renderWorkspace();
+    loadSample();
+    const units = screen.getByLabelText('Amount units');
+    fireEvent.change(units, { target: { value: 'centimeters' } });
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByLabelText('Amount units')).toHaveValue('inches');
+    expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+  });
+
+  it('closes an open category edit when the unit changes so stale values cannot be saved', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+    expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Amount units'), { target: { value: 'centimeters' } });
+    expect(screen.queryByRole('form', { name: 'Edit category' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('15.24-30.48 cm').length).toBeGreaterThan(0);
+  });
+
+  describe('probability category ranges', () => {
+    const addProbabilityCategory = (label: string, min: string, max: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Snow ≥ 6 in/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+      const form = screen.getByRole('form', { name: 'Add category' });
+      fireEvent.change(within(form).getByLabelText('Label'), { target: { value: label } });
+      fireEvent.change(within(form).getByLabelText(/Min/), { target: { value: min } });
+      fireEvent.change(within(form).getByLabelText(/Max/), { target: { value: max } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Add category' }));
+    };
+
+    it('blocks a probability bound outside 0-100 with a message', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Overflow', '150', '-20');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.getByRole('form', { name: 'Add category' })).toBeInTheDocument();
+      expect(screen.queryByText('Overflow')).not.toBeInTheDocument();
+    });
+
+    it('blocks a minimum above the maximum with a message', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Inverted', '80', '20');
+      expect(screen.getByRole('alert')).toHaveTextContent('Min cannot be above Max');
+      expect(screen.queryByText('Inverted')).not.toBeInTheDocument();
+    });
+
+    it('blocks a minimum below 0 while the maximum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('LowMin', '-5', '50');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('LowMin')).not.toBeInTheDocument();
+    });
+
+    it('blocks a maximum above 100 while the minimum is valid', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('HighMax', '10', '120');
+      expect(screen.getByRole('alert')).toHaveTextContent('between 0 and 100');
+      expect(screen.queryByText('HighMax')).not.toBeInTheDocument();
+    });
+
+    it('blocks an inverted categorical range while editing and keeps the form open', () => {
+      renderWorkspace();
+      loadSample();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Heavy' }));
+      const editForm = screen.getByRole('form', { name: 'Edit category' });
+      fireEvent.change(within(editForm).getByLabelText(/Min/), { target: { value: '20' } });
+      fireEvent.change(within(editForm).getByLabelText(/Max/), { target: { value: '10' } });
+      fireEvent.click(within(editForm).getByRole('button', { name: 'Save changes' }));
+      expect(screen.getByRole('alert')).toHaveTextContent('Min cannot be above Max');
+      expect(screen.getByRole('form', { name: 'Edit category' })).toBeInTheDocument();
+      expect(screen.getAllByText('6-12 in').length).toBeGreaterThan(0);
+    });
+
+    it('still saves a valid probability range', () => {
+      renderWorkspace();
+      loadSample();
+      addProbabilityCategory('Likely', '20', '80');
+      expect(screen.getAllByText('Likely').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('shortens a long window name in the success toast without changing the window', () => {
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const form = screen.getByRole('form', { name: 'New time window' });
+    const longName = `Snow band ${'x'.repeat(190)}`;
+    fireEvent.change(within(form).getByLabelText('Name'), { target: { value: longName } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create window' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Created window'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(80);
+    expect(toast).toContain('…');
+  });
+
+  it('shortens a long category label in the add success toast', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: /Add category/ }));
+    const addForm = screen.getByRole('form', { name: 'Add category' });
+    const longLabel = `Heavy ${'x'.repeat(190)}`;
+    fireEvent.change(within(addForm).getByLabelText('Label'), { target: { value: longLabel } });
+    fireEvent.change(within(addForm).getByLabelText(/Min/), { target: { value: '0' } });
+    fireEvent.change(within(addForm).getByLabelText(/Max/), { target: { value: '0.2' } });
+    fireEvent.click(within(addForm).getByRole('button', { name: 'Add category' }));
+    const toast = addToast.mock.calls.map(([message]) => String(message)).find((message) => message.startsWith('Added category'));
+    expect(toast).toBeDefined();
+    expect(toast!.length).toBeLessThanOrEqual(90);
+    expect(toast).toContain('…');
   });
 });

@@ -1,9 +1,8 @@
-import { CANVAS_HEIGHT, createBlankDoc, createExampleDoc } from './winterModel';
+import { createBlankDoc, createExampleDoc } from './winterModel';
 import {
   WINTER_UNOFFICIAL_NOTICE,
   buildJsonExport,
-  buildLegendLines,
-  buildWinterExportSvg,
+  downloadJsonExport,
 } from './winterExport';
 
 describe('winter exports', () => {
@@ -12,41 +11,39 @@ describe('winter exports', () => {
     expect(payload.unofficialNotice).toBe(WINTER_UNOFFICIAL_NOTICE);
     expect(JSON.stringify(payload)).toContain('UNOFFICIAL FORECAST — NOT FOR SAFETY DECISIONS');
     expect(payload.format).toBe('gfc-winter-forecast');
-  });
-
-  it('carries the unofficial forecast notice and a legend in the SVG map export', () => {
-    const svg = buildWinterExportSvg(createExampleDoc());
-    expect(svg).toContain(WINTER_UNOFFICIAL_NOTICE);
-    expect(svg).toContain('UNOFFICIAL FORECAST — NOT FOR SAFETY DECISIONS');
-    expect(svg).toContain('LEGEND');
-    expect(svg).toContain('Snowfall total');
-    expect(svg).toContain('Heavy');
-    expect(svg).toContain('GFC Winter');
+    expect(payload.version).toBe(1);
+    expect(typeof payload.exportedAt).toBe('string');
   });
 
   it('still puts the notice on an empty forecast export', () => {
-    const svg = buildWinterExportSvg(createBlankDoc());
-    expect(svg).toContain(WINTER_UNOFFICIAL_NOTICE);
-    expect(svg).toContain('No visible categories yet');
-    expect(buildLegendLines(createBlankDoc())).toEqual([{ type: 'note', text: 'No visible categories yet' }]);
+    const payload = buildJsonExport(createBlankDoc());
+    expect(payload.unofficialNotice).toBe(WINTER_UNOFFICIAL_NOTICE);
+    expect(payload.layers).toEqual([]);
+    expect(payload.areas).toEqual([]);
   });
 
-  it('includes probabilistic thresholds and coordinate references in the exported image', () => {
+  it('uses the forecast unit and keeps user-defined categories in JSON metadata', () => {
     const doc = createExampleDoc();
-    doc.layers[2].visible = true;
-    const lines = buildLegendLines(doc);
-    expect(lines.some((line) => line.text?.includes('Snow ≥ 6 in') && line.text?.includes('≥ 6 in'))).toBe(true);
-    const svg = buildWinterExportSvg(doc);
-    expect(svg).toContain('°W');
-    expect(svg).toContain('Map extent');
+    doc.amountUnit = 'centimeters';
+    doc.layers[0].categories[0] = { ...doc.layers[0].categories[0], label: 'My coating', min: 2, max: 5 };
+    const payload = buildJsonExport(doc);
+    expect(payload.amountUnit).toBe('centimeters');
+    expect(JSON.stringify(payload.layers)).toContain('My coating');
   });
 
-  it('keeps the export legend above the notice bar', () => {
-    const svg = buildWinterExportSvg(createExampleDoc());
-    const noticeY = Number((svg.match(/<rect x="0" y="(\d+)" width="1000" height="50" fill="#0f172a"/) || [])[1]);
-    const legendY = Number((svg.match(/<rect x="22" y="([\d.]+)" width="\d+" height="([\d.]+)" rx="12" fill="#ffffff"/) || [])[1]);
-    const legendHeight = Number((svg.match(/<rect x="22" y="([\d.]+)" width="\d+" height="([\d.]+)" rx="12" fill="#ffffff"/) || [])[2]);
-    expect(noticeY).toBe(670);
-    expect(legendY + legendHeight).toBeLessThanOrEqual(CANVAS_HEIGHT - 22);
+  it('downloads the JSON payload as winter-forecast.json', () => {
+    const createObjectURL = jest.fn(() => 'blob:mock');
+    const revokeObjectURL = jest.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    try {
+      downloadJsonExport(createExampleDoc());
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(click).toHaveBeenCalledTimes(1);
+    } finally {
+      click.mockRestore();
+    }
   });
 });

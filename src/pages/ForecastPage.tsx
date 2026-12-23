@@ -68,6 +68,7 @@ import { useLegacyForecastNotice } from '../hooks/useLegacyForecastNotice';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import ForecastWorkflowPanel from '../components/ForecastWorkflow/ForecastWorkflowPanel';
 import { ForecastWorkspaceSurfaces } from '../components/ForecastWorkspace/ForecastWorkspaceSurfaces';
+import { AutoSaveConflictNotice } from '../components/ForecastWorkspace/AutoSaveConflictNotice';
 import { ALL_WORKSPACE_SURFACES, useWorkspaceSurface, type WorkspaceSurface } from '../components/ForecastWorkspace/useWorkspaceSurface';
 
 /** Custom has no Review surface; a stale review link falls back to the map. */
@@ -416,8 +417,12 @@ const handleArrowProbabilityShortcut = ({ key, context }: ShortcutInput): boolea
   return true;
 };
 
+/** Returns true when a keydown event originated inside a focusable interactive map viewport. */
+const isMapViewportTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && Boolean(target.closest('[data-accessible-map-viewport="true"]'));
+
 /** Dispatches the first matching standard shortcut handler (day, outlook type, TSTM, significant, arrow keys). */
-const handleStandardShortcuts = ({ key, context }: ShortcutInput) => {
+const handleStandardShortcuts = ({ event, key, context }: ShortcutEventInput) => {
   const shortCircuitHandlers: Array<(input: ShortcutInput) => boolean> = [
     handleDayShortcut,
     handleOutlookShortcut,
@@ -426,10 +431,11 @@ const handleStandardShortcuts = ({ key, context }: ShortcutInput) => {
   ];
 
   const input = { key, context };
-  const wasHandled = shortCircuitHandlers.some((handler) => handler(input));
-  if (!wasHandled) {
-    handleArrowProbabilityShortcut(input);
-  }
+  if (shortCircuitHandlers.some((handler) => handler(input))) return;
+  if (event.defaultPrevented) return;
+  if (isMapViewportTarget(event.target)) return;
+
+  handleArrowProbabilityShortcut(input);
 };
 
 /** Central keydown router: runs command shortcuts first, then standard shortcuts, skipping typing targets. */
@@ -446,7 +452,7 @@ export const processShortcutKeyDown = (
   if (handleCommandShortcuts(input)) return;
   if (hasAnyModifierKey(e)) return;
 
-  handleStandardShortcuts({ key, context });
+  handleStandardShortcuts(input);
 };
 
 /** Syncs the Redux active outlook type and emergency mode from build-target exposure. */
@@ -850,6 +856,7 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
           </span>
         </div>
       ) : null}
+      <AutoSaveConflictNotice userId={user?.uid} workspaceId={workspaceId} addToast={addToast} />
       <div ref={workspaceRef} role="region" tabIndex={-1} aria-label="Forecast workspace" className="forecast-page-workspace" data-testid="forecast-page-workspace">
         <ForecastWorkspaceSurfaces
           workspaceId={workspaceId}

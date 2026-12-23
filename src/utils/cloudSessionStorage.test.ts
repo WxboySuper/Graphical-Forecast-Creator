@@ -4,6 +4,9 @@ import {
   clearCloudSessionStorage,
   getCloudSessionStorageKey,
   migrateLegacyCloudSessionStorage,
+  clearOpenCloudCopy,
+  readOpenCloudCopy,
+  writeOpenCloudCopy,
 } from './cloudSessionStorage';
 
 const validForecast = () => ({
@@ -280,5 +283,35 @@ describe('cloud session storage', () => {
 
     expect(sessionStorage.getItem(CLOUD_CYCLE_PAYLOAD_KEY)).toBe(payload);
     expect(sessionStorage.getItem(CLOUD_CYCLE_META_KEY)).toBe(JSON.stringify({ id: 'severe-1', label: 'Severe save' }));
+  });
+});
+
+describe('open cloud copy record', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('round-trips the open copy per account and workspace', () => {
+    writeOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' }, { id: 'cycle-1', label: 'Storm' });
+
+    expect(readOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' })).toEqual({ id: 'cycle-1', label: 'Storm' });
+    expect(readOpenCloudCopy({ userId: 'user-2', workspaceId: 'winter' })).toBeNull();
+    expect(readOpenCloudCopy({ userId: 'user-1', workspaceId: 'severe' })).toBeNull();
+  });
+
+  it('treats a malformed record as no open copy', () => {
+    sessionStorage.setItem(getCloudSessionStorageKey({ baseKey: 'cloudCycleOpen', scope: { userId: 'user-1', workspaceId: 'winter' } }), '{"id":42}');
+
+    expect(readOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' })).toBeNull();
+  });
+
+  it('forgets the open copy for one scope only', () => {
+    writeOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' }, { id: 'cycle-1', label: 'Storm' });
+    writeOpenCloudCopy({ userId: 'user-2', workspaceId: 'winter' }, { id: 'cycle-2', label: 'Other' });
+
+    clearOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' });
+
+    expect(readOpenCloudCopy({ userId: 'user-1', workspaceId: 'winter' })).toBeNull();
+    expect(readOpenCloudCopy({ userId: 'user-2', workspaceId: 'winter' })).toEqual({ id: 'cycle-2', label: 'Other' });
   });
 });

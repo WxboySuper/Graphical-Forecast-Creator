@@ -12,6 +12,7 @@
 | `scripts/mesoscale/` | NOAA HRRR/RAP/RRFS ingest package and local fixtures; scheduled upload workflow is `.github/workflows/mesoscale-ingest.yml` |
 | `deploy/` | `*-deployment-config.json` (server capability switches), `production-release.json` |
 | `cloudflare/` | Production app Worker (`site-worker.mjs`, `wrangler.production.jsonc`), marketing Worker (`marketing-worker.mjs`, `wrangler.marketing.jsonc`), beta Worker, feedback Worker + D1, mesoscale services, and the local Firestore to D1 migration rehearsal (`migration-rehearsal/`, synthetic data only) |
+| `desktop/` | Electron desktop shell (own pnpm root, own versions). Serves a built web app from disk under the hosted origin so sign-in works unchanged. See `desktop/README.md` |
 | `.github/workflows/` | CI, release, deploy, OpenCode automation |
 | `design/marketing/` | Marketing page designs (not app code) |
 | `public/` | Static assets, `alert-banner.json` |
@@ -22,6 +23,7 @@
 | Surface | Entry | Support |
 |---------|-------|---------|
 | Forecast | `src/pages/ForecastPage.tsx` | `components/ForecastWorkspace`, `Map`, `DrawingTools`, `store`, `utils` |
+| Winter | `src/pages/WinterPage.tsx` | `components/Winter` (`core`, `sidebar`, `bottom`), `store/winterSlice`, `types/winter`, `utils/winterValidation`, `utils/winterPersistence` |
 | Discussion | `src/pages/DiscussionPage.tsx` | `components/DiscussionEditor`, `pages/useDiscussion*` |
 | Monitor | `src/pages/MonitorPage.tsx` | `src/monitor`, `src/monitor/components` |
 | Verification | `src/pages/VerificationPage.tsx` | `components/Verification`, `utils`, `store` |
@@ -44,6 +46,8 @@ Flow: `index.tsx` -> `App.tsx` (providers, routes) -> `pages` -> `components` ->
 | `types`, `maps` | shared contracts, map adapter interfaces | feature code |
 
 Do not create a catch-all `shared/` folder. Reverse imports exist; do not add new ones casually.
+
+Winter map-image export reuses `components/DrawingTools/useExportMap` and `utils/exportUtils` through `components/Winter/core/useWinterMapExport.ts`, which supplies the map handle, legend/export-root selectors, filename prefix, and Winter telemetry. Winter JSON export stays in `components/Winter/core/winterExport.ts`.
 
 ## Server boundaries
 
