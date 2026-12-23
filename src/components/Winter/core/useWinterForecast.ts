@@ -53,8 +53,9 @@ import {
 } from './winterReduxModel';
 import { resolveInitialWinterState, resolveWinterRestore, type WinterRestoreState } from './winterRestore';
 import { useWinterHistoryShortcuts } from './winterHistoryShortcuts';
+import { convertThresholdLabel } from './winterModel';
 import type { WinterArea, WinterForecastDoc, WinterTool } from './winterTypes';
-import type { WinterForecast } from '../../../types/winter';
+import type { WinterAmountUnit, WinterForecast } from '../../../types/winter';
 
 const AUTOSAVE_DELAY_MS = 450;
 
@@ -85,6 +86,23 @@ const resolveRestoredState = (
       thresholds: restore.thresholds,
     },
   };
+};
+
+/**
+ * Undo and redo restore the unit with its layers, but the editor's threshold labels live outside the slice.
+ * After a step that changed the unit, re-express those labels in the restored unit so they match the restored layers.
+ */
+const relabelThresholdsAfterUnitStep = (
+  store: { getState: () => { winter: WinterState } },
+  unitBefore: WinterAmountUnit,
+  thresholds: ThresholdOverrides,
+  setThresholds: (next: ThresholdOverrides) => void,
+): void => {
+  const unitAfter = store.getState().winter.forecast.amountUnit;
+  if (unitAfter === unitBefore) return;
+  setThresholds(Object.fromEntries(
+    Object.entries(thresholds).map(([layerId, label]) => [layerId, convertThresholdLabel(label, unitAfter)]),
+  ));
 };
 
 const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
@@ -377,18 +395,22 @@ export const useWinterForecast = (userId?: string | null, enabled = true): Winte
   // skipcq: JS-D1001
   const undo = useCallback(() => {
     if (!canUndo) return;
+    const unitBefore = store.getState().winter.forecast.amountUnit;
     dispatch(undoWinterEdit());
+    relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
-  }, [canUndo, dispatch]);
+  }, [canUndo, dispatch, store]);
 
   // skipcq: JS-D1001
   const redo = useCallback(() => {
     if (!canRedo) return;
+    const unitBefore = store.getState().winter.forecast.amountUnit;
     dispatch(redoWinterEdit());
+    relabelThresholdsAfterUnitStep(store, unitBefore, thresholdsRef.current, setThresholds);
     areaCoalesceRef.current = null;
     dirtyRef.current = true;
-  }, [canRedo, dispatch]);
+  }, [canRedo, dispatch, store]);
 
   // Ctrl/Cmd+Z and Ctrl+Y (or Ctrl/Cmd+Shift+Z) drive the same history as the toolbar, but never inside text entry.
   useWinterHistoryShortcuts(enabled, undo, redo);
