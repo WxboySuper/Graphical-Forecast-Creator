@@ -12,7 +12,7 @@ import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimit
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
-import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
+import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsResponse } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
 import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
 import { isValidCloudCycleDocument } from './cloud-cycle-rules.mjs';
@@ -1557,12 +1557,16 @@ const getCapabilityStatus = (env) => json({
 
 /**
  * Serves cached Auto-TSTM guidance from R2 through tstm-worker.mjs.
- * The gate runs before any storage read, so a disabled deployment does no R2 work.
+ * The capability gate runs first, then the per-IP read limit, both before any storage read, as server/tstm.js orders
+ * them. A disabled deployment answers 404 without spending the read budget. A limiter refusal carries the CORS
+ * headers a data answer would, so an allowed browser origin can read it.
  */
-function handleTstmRequest(request, env, ctx) {
+async function handleTstmRequest(request, env, ctx, path) {
   if (!getBetaTstmCapability(env).available) {
     return json({ error: 'Auto-TSTM is not enabled on this deployment.' }, 404);
   }
+  const limited = await routeRateLimitResponse(request, env, path);
+  if (limited) return tstmCorsResponse(limited, request, env);
   return tstmWorker.fetch(request, env, ctx);
 }
 
@@ -1591,10 +1595,11 @@ async function handlePublicApi(request, env, path, ctx) {
 async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
-  // Per-IP limits run first, before the capability gate, auth and any D1 work, as the VPS limiters do.
+  // Auto-TSTM orders its capability gate before its read limit, as server/tstm.js does (see handleTstmRequest).
+  if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx, path);
+  // Other per-IP limits run first, before auth and any D1 or Stripe work, as the VPS limiters do.
   const limited = await routeRateLimitResponse(request, env, path);
   if (limited) return limited;
-  if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
