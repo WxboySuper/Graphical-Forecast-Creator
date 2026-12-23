@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- On narrow phones, Severe now shows all eight day buttons and the next-day arrow without clipping Days 4 and 8.
 - **Canceled Premium plan end date:** Canceling Premium through the Stripe billing portal now marks the plan as canceled on the Account page and shows when Premium access ends.
 - **Cross-tab autosave conflict:** Loading the other tab's saved forecast version no longer writes it back and triggers another conflict in the source tab, while edits made afterward still autosave normally.
 - **Legacy cloud copy deletion:** Deleting an older cloud copy now removes it from the Cloud Library list immediately instead of leaving it displayed after the delete succeeds.

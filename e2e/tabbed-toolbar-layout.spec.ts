@@ -148,3 +148,37 @@ test('Severe workspace fits 1440x900 without page vertical scroll or Draw/Layers
     expect(rowMetrics.scrollWidth).toBeLessThanOrEqual(rowMetrics.clientWidth + LAYOUT_TOLERANCE_PX);
   }
 });
+
+test('Days panel keeps all eight day buttons and the next-day arrow inside a 390px phone viewport', async ({ page }) => {
+  const phoneViewport = { width: 390, height: 844 };
+  await openTabbedForecast(page, phoneViewport);
+  await page.getByRole('tab', { name: 'Days', exact: true }).click();
+  // Toasts sit over the toolbar for a few seconds and would fail the hit test below.
+  await page.addStyleTag({ content: '.toast { display: none !important; }' });
+
+  const isInsideViewport = (box: { x: number; width: number } | null) => (
+    box !== null && box.x >= -LAYOUT_TOLERANCE_PX && box.x + box.width <= phoneViewport.width + LAYOUT_TOLERANCE_PX
+  );
+
+  const outOfViewport: string[] = [];
+  for (let day = 1; day <= 8; day += 1) {
+    const button = page.locator(`.tabbed-integrated-toolbar__panel[data-state="active"] button[data-day="${day}"]`);
+    const box = await button.boundingBox();
+    // A clipping parent can hide part of a button whose box is still in the viewport.
+    const uncovered = await button.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      return [rect.left + 2, rect.right - 2].every((x) => element.contains(document.elementFromPoint(x, y)));
+    });
+    if (!isInsideViewport(box) || !uncovered) {
+      outOfViewport.push(`day ${day}: ${JSON.stringify(box)}`);
+    }
+  }
+
+  const nextBox = await page.getByRole('button', { name: 'Next day' }).boundingBox();
+  if (!isInsideViewport(nextBox)) {
+    outOfViewport.push(`Next day arrow: ${JSON.stringify(nextBox)}`);
+  }
+
+  expect(outOfViewport, outOfViewport.join('; ')).toEqual([]);
+});
