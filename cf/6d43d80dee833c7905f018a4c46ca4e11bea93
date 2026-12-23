@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_fbeac863eddc6d::t_d12fd54f6b3a3f 19-20
+src/components/ForecastWorkspace/AutoSaveConflictNotice.test.tsx
+  s_213d8672f18700::t_e3d38bd3c35dbb 15,43-44,47,60,132-142
+src/components/ForecastWorkspace/AutoSaveConflictNotice.tsx
+  s_213d8672f18700::t_151ac3c47ea310 20-21,25-30,50
+src/pages/ForecastPage.tsx
+  s_36876157443c87::t_7a413059fc891d 758,832,856-864
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf6d43d80dee833c7905f018a4c46ca4e11bea93",
+  "prompts": {},
+  "sessions": {
+    "s_213d8672f18700": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d492d45-478d-45f3-b6c1-73dab347d6bd",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_36876157443c87": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "12e935e8-e37e-48dc-bad9-4b0d57ed8d14",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_fbeac863eddc6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72ffc41-f0e0-4231-8901-8a9a3b8d0afe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
