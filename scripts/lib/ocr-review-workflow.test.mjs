@@ -423,7 +423,11 @@ test('a thread a human wrote, even with the marker, is not trusted', async () =>
 test('a bot thread that is medium stays out of this check', async () => {
   const { failures, calls } = await runGate({ threads: [botThread({ severity: 'medium' })], contents: SAME });
   assert.deepEqual(failures, []);
+  // A medium thread never reaches the file check, so the gate reads no
+  // commit and no tree for it. The contents API count alone was vacuous.
   assert.equal(calls.contents, 0);
+  assert.equal(calls.commits, 0);
+  assert.equal(calls.trees, 0);
 });
 
 test('high threads on every page of review threads are checked', async () => {
