@@ -373,6 +373,16 @@ describe('issue #2268 severe import validation', () => {
     expect(result.reason).toMatch(/geometry/i);
     expect(result.reason).toMatch(/LineString/);
   });
+
+  it('rejects a polygon ring with fewer than four positions', () => {
+    const feature = validFeature();
+    feature.geometry = { type: 'Polygon', coordinates: [[[0, 0], [1, 0]]] } as never;
+    const save = withTornado([['30%', [feature]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+    expect(result.reason).toMatch(/ring/i);
+  });
 });
 
 describe('validateForecastData compatibility', () => {
