@@ -742,8 +742,6 @@
   }
 
   .tabbed-integrated-toolbar__section--days {
-    /* Lead the row so all eight days are on screen without scrolling past the date card. */
-    order: -1;
     flex: 0 0 260px;
     padding-right: 0;
   }

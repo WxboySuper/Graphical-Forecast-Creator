@@ -39,7 +39,11 @@ import {
   groupTabbedToolbarActions,
   TabbedToolbarActionGroup,
 } from './TabbedToolbarActions';
+import { useMediaQuery } from '../ForecastWorkspace/useSevereDiscussionLayout';
 import './IntegratedToolbar.css';
+
+/** Matches the phone layout breakpoint in IntegratedToolbar.css. */
+const PHONE_TOOLBAR_QUERY = '(max-width: 640px), (max-height: 500px) and (orientation: landscape)';
 
 /** Returns the display color used for a non-active outlook layer. */
 const getGhostLayerColor = (type: OutlookType) => getOutlookColor({ outlookType: type, probability: type === 'categorical' ? 'SLGT' : '15%' });
@@ -378,13 +382,18 @@ const DayStatusStrip: React.FC<{ controller: ForecastWorkspaceController }> = ({
 /**
  * Days tab for selecting cycle date and forecast day navigation.
  */
-const TabbedToolbarDaysTab: React.FC<{ controller: ForecastWorkspaceController }> = ({ controller }) => (
-  <TabbedToolbarTabRow>
-    <CycleDateStrip controller={controller} />
-    <ForecastDaysStrip controller={controller} />
-    <DayStatusStrip controller={controller} />
-  </TabbedToolbarTabRow>
-);
+const TabbedToolbarDaysTab: React.FC<{ controller: ForecastWorkspaceController }> = ({ controller }) => {
+  // Phones lead with the days so all eight are on screen; DOM order keeps focus order matching.
+  const isPhone = useMediaQuery(PHONE_TOOLBAR_QUERY);
+  const date = <CycleDateStrip key="date" controller={controller} />;
+  const days = <ForecastDaysStrip key="days" controller={controller} />;
+  return (
+    <TabbedToolbarTabRow>
+      {isPhone ? [days, date] : [date, days]}
+      <DayStatusStrip controller={controller} />
+    </TabbedToolbarTabRow>
+  );
+};
 
 /** Layers tab exposing ghost layers and base map options. */
 const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController }> = ({ controller }) => (
