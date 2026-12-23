@@ -556,8 +556,17 @@ test('listOpenStatusReportIds returns nothing instead of throwing when history i
       pagination: { next_page: page + 1 },
     }), { status: 200 });
   };
-  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), []);
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), []);
+  } finally {
+    console.warn = originalWarn;
+  }
   assert.equal(calls, STATUS_REPORT_SCAN_MAX_PAGES);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /scan truncated at 2 pages/);
 });
 
 test('open-item lookups keep each row once when a row repeats across pages', async () => {

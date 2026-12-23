@@ -332,6 +332,20 @@ export const listOpenMonitorIncidents = async ({
 };
 
 /**
+ * Whether to request the next page. An explicit next-page flag decides when the API sends one.
+ * Without one, only a full page that adds new rows continues, so a repeating API cannot loop forever.
+ *
+ * @param {object} body
+ * @param {boolean} pageHasNewRows
+ */
+const hasMorePages = (body, pageHasNewRows) => {
+  if (body.data.length === 0) return false;
+  const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
+  if (explicit) return hasNext;
+  return body.data.length >= LIST_PER_PAGE && pageHasNewRows;
+};
+
+/**
  * Collects unresolved rows from a paged Better Stack list, keeping each row id once even when a
  * page repeats a row from the one before it. Throws on any unreadable page so a caller never
  * mistakes a failed lookup for "nothing open" and creates a duplicate.
@@ -369,11 +383,12 @@ const listUnresolvedRows = async ({
       pageHasNewRows = true;
       rows.push(row);
     }
-    const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
-    const more = explicit ? hasNext : body.data.length >= LIST_PER_PAGE;
-    if (!more || body.data.length === 0 || (!explicit && !pageHasNewRows)) return rows;
+    if (!hasMorePages(body, pageHasNewRows)) return rows;
   }
-  if (truncateAtMaxPages) return rows;
+  if (truncateAtMaxPages) {
+    console.warn(`[tstm-betterstack] ${label} scan truncated at ${maxPages} pages; older rows were not read`);
+    return rows;
+  }
   throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: maxPages }, { secrets: [token] });
 };
 
