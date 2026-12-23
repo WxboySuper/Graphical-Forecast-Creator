@@ -66,7 +66,7 @@ describe('AccountBillingCard checkout', () => {
 });
 
 describe('AccountBillingCard cancellation', () => {
-  it('shows the plan as canceled and the date access ends', () => {
+  it('shows the plan as canceling and the date access ends', () => {
     mockUseEntitlement.mockReturnValue({
       ...baseEntitlement,
       billingStatus: 'active',
@@ -80,7 +80,7 @@ describe('AccountBillingCard cancellation', () => {
 
     render(<AccountBillingCard />);
 
-    expect(screen.getByText('canceled')).toBeInTheDocument();
+    expect(screen.getByText('canceling')).toBeInTheDocument();
     // The card shows the viewer's local date.
     const endDate = new Date('2027-01-22T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     expect(screen.getByText(new RegExp(`Cancels on ${endDate}`))).toBeInTheDocument();

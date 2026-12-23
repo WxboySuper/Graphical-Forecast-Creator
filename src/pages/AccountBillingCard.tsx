@@ -139,7 +139,7 @@ export const AccountBillingCard: React.FC = () => {
   const cancellationCopy = effectiveSource === 'beta_override'
     ? null
     : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
-  const displayBillingStatus = cancellationCopy ? 'canceled' : billingStatus;
+  const displayBillingStatus = cancellationCopy ? 'canceling' : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
   const handleOpenPortal = async () => {

@@ -5,7 +5,7 @@
 'use strict';
 
 const { getFirstStripeObjectId } = require('./billing-stripe-identifiers');
-const { getSubscriptionPeriodEndUnix } = require('./billing-stripe-period');
+const { getSubscriptionPeriodEndUnix, getFutureCancelAtUnix } = require('./billing-stripe-period');
 
 /** Maps a Stripe recurring interval into the entitlement interval shape. */
 const getPlanInterval = (interval) => (interval === 'year' ? 'annual' : 'monthly');
@@ -18,12 +18,6 @@ const getStripeSubscriptionId = (value) => (typeof value === 'string' ? value : 
 
 /** Converts a Stripe Unix timestamp into a nullable JavaScript date. */
 const getStripeDate = (value) => (value ? new Date(value * 1000) : null);
-
-/** Returns a Stripe cancel_at Unix timestamp only while it is still in the future, else null. */
-const getFutureCancelAtUnix = (subscription) => {
-  const cancelAt = Number(subscription.cancel_at);
-  return cancelAt > Date.now() / 1000 ? cancelAt : null;
-};
 
 /** Builds the entitlement write for a completed Checkout session. */
 const createCheckoutEntitlementWrite = (session) => {
