@@ -1,0 +1,19 @@
+src/store/forecastSlice.test.ts
+  s_cb0e7e742bc681::t_0469aacf24d78c 1510-1535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4840f9977d0fa97e8afa52c28dd76768bfe0fb7",
+  "prompts": {},
+  "sessions": {
+    "s_cb0e7e742bc681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51606b38-39a3-4958-be23-d0f4c834961a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
