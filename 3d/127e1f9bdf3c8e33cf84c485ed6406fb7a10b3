@@ -1,0 +1,19 @@
+.github/workflows/ocr-review.yml
+  s_8f27c26e6edba7::t_fa090772e68659 260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d127e1f9bdf3c8e33cf84c485ed6406fb7a10b3",
+  "prompts": {},
+  "sessions": {
+    "s_8f27c26e6edba7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a4a1-40ac-7d11-ae4a-5f8bc99cdbfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
