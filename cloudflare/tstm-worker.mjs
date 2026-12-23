@@ -202,6 +202,12 @@ const withCors = (response, origin, allowed) => {
   return new Response(response.body, { status: response.status, headers });
 };
 
+/**
+ * Applies the same CORS headers as a data answer to a response the Worker makes before this module runs,
+ * such as a read-limit refusal, so an allowed browser origin can read its status and error.
+ */
+export const tstmCorsResponse = (response, request, env) => withCors(response, request.headers.get('Origin'), allowedOrigins(env));
+
 /** Cache successful and missing data answers plus short-lived health failures. */
 const isCacheable = (response, request) => ([200, 404].includes(response.status)
   || (response.status === 503 && new URL(request.url).pathname === '/api/tstm/health'))
