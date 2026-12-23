@@ -8,6 +8,7 @@ import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS, STRIPE_CLEANUP_CRON } 
 import { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
+import { RATE_LIMIT_BINDINGS } from './beta-worker-rate-limit.mjs';
 import { verifyToken } from '@clerk/backend';
 import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
@@ -41,7 +42,14 @@ const snapshotManifest = (overrides = {}) => ({
   ...overrides,
 });
 
+// Every rate limit binding in wrangler.beta.clerk-d1.jsonc, answering "allowed", so tests that do not exercise
+// limiting never reach the missing-binding warning. Tests that need a refusal override one binding.
+const allowingRateLimiters = () => Object.fromEntries(Object.values(RATE_LIMIT_BINDINGS).map((name) => [
+  name, { limit: async () => ({ success: true }) },
+]));
+
 const createEnv = (db = new D1Mock(), snapshot = null, manifest = snapshot ? snapshotManifest() : null) => ({
+  ...allowingRateLimiters(),
   ...createWebhookEnv(db),
   PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',

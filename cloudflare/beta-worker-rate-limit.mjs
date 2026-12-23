@@ -60,9 +60,15 @@ export async function isRateLimited(env, bindingName, key) {
   }
 }
 
-/** The 429 that every limited route returns. The 60-second period is the longest a refused client waits. */
+/**
+ * The period, in seconds, of every Workers Rate Limiting binding in wrangler.*.clerk-d1.jsonc. Wrangler cannot be
+ * imported at runtime, so beta-worker-rate-limit.test.mjs fails if a config period drifts from this value.
+ */
+export const RATE_LIMIT_PERIOD_SECONDS = 60;
+
+/** The 429 that every limited route returns. The period is the longest a refused client waits. */
 export function rateLimitedResponse(message) {
-  return json({ error: message }, 429, { 'Retry-After': '60' });
+  return json({ error: message }, 429, { 'Retry-After': String(RATE_LIMIT_PERIOD_SECONDS) });
 }
 
 /** Returns the 429 when the request's route is per-IP limited and the limiter refuses it, otherwise null. */
