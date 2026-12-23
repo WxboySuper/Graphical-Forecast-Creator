@@ -53,11 +53,26 @@ const parseRules = (source) => {
 const readRules = async (file) => parseRules(await readFile(file, 'utf8'));
 
 describe('firestore freeze rules', async () => {
-  const current = await readRules(CURRENT_RULES);
+  const currentSource = await readFile(CURRENT_RULES, 'utf8');
+  const current = parseRules(currentSource);
   const freeze = await readRules(FREEZE_RULES);
 
+  test('the helper comparison covers every helper, including those inside the database match', () => {
+    assert.match(current.helpers, /function isOwner\(userId\)/);
+    assert.match(current.helpers, /function isValidCloudCycle\(data, cycleId\)/);
+  });
+
   test('the shared helper functions match the current rules exactly', () => {
-    assert.equal(freeze.header, current.header);
+    assert.equal(freeze.helpers, current.helpers);
+  });
+
+  test('a changed helper body fails the helper comparison', () => {
+    const drifted = currentSource.replace(
+      'return isSignedIn() && request.auth.uid == userId;',
+      'return isSignedIn();',
+    );
+    assert.notEqual(drifted, currentSource, 'the mutation must change the source');
+    assert.notEqual(parseRules(drifted).helpers, current.helpers);
   });
 
   test('the same collection paths are declared in the same order', () => {
