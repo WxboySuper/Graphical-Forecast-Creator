@@ -17,6 +17,7 @@ import {
 import { useEntitlement } from '../billing/EntitlementProvider';
 import {
   getBillingSupportCopy,
+  getCancellationCopy,
   getCurrentPlanPrice,
   getPlanLabel,
   getPricingButtonVariant,
@@ -98,11 +99,13 @@ const BillingActionRow: React.FC<{
 /** Supporting copy and error state inside the billing card body. */
 const BillingCardMessages: React.FC<{
   supportCopy: string | null;
+  cancellationCopy: string | null;
   portalMessage: string | null;
   error: string | null;
-}> = ({ supportCopy, portalMessage, error }) => (
+}> = ({ supportCopy, cancellationCopy, portalMessage, error }) => (
   <>
     {supportCopy ? <p className="text-sm text-muted-foreground">{supportCopy}</p> : null}
+    {cancellationCopy ? <p className="text-sm text-muted-foreground">{cancellationCopy}</p> : null}
     {portalMessage || error ? <p className="text-sm text-destructive">{portalMessage ?? error}</p> : null}
   </>
 );
@@ -114,7 +117,9 @@ export const AccountBillingCard: React.FC = () => {
     annualDisplayPrice,
     billingEnabled,
     billingStatus,
+    cancelAtPeriodEnd,
     checkoutEnabled,
+    currentPeriodEnd,
     effectiveSource,
     error,
     monthlyDisplayPrice,
@@ -130,6 +135,11 @@ export const AccountBillingCard: React.FC = () => {
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
   const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
+  // Beta access does not end with a Stripe subscription, so no end date applies to it.
+  const cancellationCopy = effectiveSource === 'beta_override'
+    ? null
+    : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
+  const displayBillingStatus = cancellationCopy ? 'canceling' : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
   const handleOpenPortal = async () => {
@@ -181,8 +191,13 @@ export const AccountBillingCard: React.FC = () => {
     <Card className="account-surface-card">
       <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} />
       <CardContent className="account-section-content">
-        <BillingSummaryGrid billingStatus={billingStatus} currentPlanPrice={currentPlanPrice} />
-        <BillingCardMessages supportCopy={supportCopy} portalMessage={portalMessage} error={error} />
+        <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={currentPlanPrice} />
+        <BillingCardMessages
+          supportCopy={supportCopy}
+          cancellationCopy={cancellationCopy}
+          portalMessage={portalMessage}
+          error={error}
+        />
         {!premiumActive && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
         ) : null}

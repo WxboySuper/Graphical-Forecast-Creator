@@ -1867,6 +1867,58 @@ test('Stripe webhook retries when Clerk rejects a temporary or misconfigured loo
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('Stripe cancel_at schedules a portal cancellation and uses it as the access end date', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const cancelAt = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+  const response = await sendSignedStripeEvent(env, {
+    id: 'evt_portal_cancel_at', type: 'customer.subscription.updated', created: 1500,
+    data: { object: {
+      id: 'sub_portal', customer: 'cus_invoice', status: 'active', cancel_at_period_end: false,
+      cancel_at: cancelAt, current_period_end: cancelAt + 24 * 60 * 60, metadata: {},
+    } },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
+  assert.equal(entitlement.cancelAtPeriodEnd, true);
+  assert.equal(entitlement.currentPeriodEnd, new Date(cancelAt * 1000).toISOString());
+});
+
+test('Stripe cancel_at in the past does not mark an active subscription as cancelling', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const now = Math.floor(Date.now() / 1000);
+  const response = await sendSignedStripeEvent(env, {
+    id: 'evt_past_cancel_at', type: 'customer.subscription.updated', created: 1501,
+    data: { object: {
+      id: 'sub_past', customer: 'cus_invoice', status: 'active', cancel_at_period_end: false,
+      cancel_at: now - 24 * 60 * 60, current_period_end: now + 10 * 24 * 60 * 60, metadata: {},
+    } },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
+  assert.equal(entitlement.cancelAtPeriodEnd, false);
+  assert.equal(entitlement.currentPeriodEnd, new Date((now + 10 * 24 * 60 * 60) * 1000).toISOString());
+});
+
+test('Stripe period end is read from the subscription item when the root field is absent', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const end = Math.floor(Date.now() / 1000) + 10 * 24 * 60 * 60;
+  const response = await sendSignedStripeEvent(env, {
+    id: 'evt_item_period', type: 'customer.subscription.updated', created: 1502,
+    data: { object: {
+      id: 'sub_item', customer: 'cus_invoice', status: 'active', cancel_at_period_end: true,
+      items: { data: [{ current_period_end: end }] }, metadata: {},
+    } },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).currentPeriodEnd, new Date(end * 1000).toISOString());
+});
+
 test('Stripe webhook rejects malformed JSON even when its signature is valid', async () => {
   const raw = '{';
   const timestamp = String(Math.floor(Date.now() / 1000));

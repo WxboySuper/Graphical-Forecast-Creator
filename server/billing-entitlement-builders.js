@@ -5,7 +5,7 @@
 'use strict';
 
 const { getFirstStripeObjectId } = require('./billing-stripe-identifiers');
-const { getSubscriptionPeriodEndUnix } = require('./billing-stripe-period');
+const { getSubscriptionPeriodEndUnix, getFutureCancelAtUnix } = require('./billing-stripe-period');
 
 /** Maps a Stripe recurring interval into the entitlement interval shape. */
 const getPlanInterval = (interval) => (interval === 'year' ? 'annual' : 'monthly');
@@ -45,15 +45,18 @@ const createCheckoutEntitlementWrite = (session) => {
 const getSubscriptionUid = (subscription) => subscription.metadata?.uid || '';
 
 /** Builds the entitlement payload for a subscription lifecycle update. */
-const createSubscriptionEntitlementPayload = (subscription, uid, stripeCustomerId) => ({
-  uid,
-  planInterval: getPlanInterval(subscription.items?.data?.[0]?.price?.recurring?.interval),
-  billingStatus: subscription.status || 'inactive',
-  stripeCustomerId,
-  stripeSubscriptionId: subscription.id,
-  cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
-  currentPeriodEnd: getStripeDate(getSubscriptionPeriodEndUnix(subscription)),
-});
+const createSubscriptionEntitlementPayload = (subscription, uid, stripeCustomerId) => {
+  const cancelAtUnix = getFutureCancelAtUnix(subscription);
+  return {
+    uid,
+    planInterval: getPlanInterval(subscription.items?.data?.[0]?.price?.recurring?.interval),
+    billingStatus: subscription.status || 'inactive',
+    stripeCustomerId,
+    stripeSubscriptionId: subscription.id,
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end) || cancelAtUnix !== null,
+    currentPeriodEnd: getStripeDate(cancelAtUnix ?? getSubscriptionPeriodEndUnix(subscription)),
+  };
+};
 
 /** Builds the entitlement write for a subscription lifecycle update. */
 const createSubscriptionEntitlementWrite = (subscription) => {

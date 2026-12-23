@@ -64,3 +64,58 @@ describe('AccountBillingCard checkout', () => {
     expect(screen.getByRole('link', { name: /view pricing/i })).toHaveAttribute('href', 'https://gfcweather.com/pricing/');
   });
 });
+
+describe('AccountBillingCard cancellation', () => {
+  it('shows the plan as canceling and the date access ends', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'active',
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date('2027-01-22T12:00:00Z'),
+      planInterval: 'annual',
+      premiumActive: true,
+      stripeCustomerId: 'cus_123',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('canceling')).toBeInTheDocument();
+    // The card shows the viewer's local date.
+    const endDate = new Date('2027-01-22T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    expect(screen.getByText(new RegExp(`Cancels on ${endDate}`))).toBeInTheDocument();
+  });
+
+  it('does not mention cancellation for a plan that renews normally', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'active',
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: new Date('2027-01-22T12:00:00Z'),
+      planInterval: 'annual',
+      premiumActive: true,
+      stripeCustomerId: 'cus_123',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
+  });
+
+  it('shows no end date while beta access keeps Premium on', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date('2027-01-22T00:00:00Z'),
+      effectiveSource: 'beta_override',
+      premiumActive: true,
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
+  });
+});
