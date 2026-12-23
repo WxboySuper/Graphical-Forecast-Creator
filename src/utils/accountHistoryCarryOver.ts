@@ -12,8 +12,12 @@ const DONE_PREFIX = 'gfc-history-carried-over';
 const CYCLE_CLAIM_KEY = 'gfc-cycle-history-claim';
 
 type Item = Record<string, unknown>;
+type AccountId = string;
+type StorageKey = string;
+/** The raw text kept under a storage key. */
+type StoredValue = string;
 
-const parse = (value: string): unknown => {
+const parse = (value: StoredValue): unknown => {
   try {
     return JSON.parse(value);
   } catch {
@@ -95,13 +99,13 @@ const MERGERS: Array<[string, Merger]> = [
 ];
 
 /** Combines an old and a new value for one key, or returns null to keep the new one. */
-const merge = (key: string, previous: string, current: string): string | null => {
+const merge = (key: StorageKey, previous: StoredValue, current: StoredValue): string | null => {
   const merger = MERGERS.find(([prefix]) => key.startsWith(prefix))?.[1];
   return merger ? merger(parse(previous), parse(current)) : null;
 };
 
 /** Returns where an old account's key belongs under the new id, or null for any other key. */
-const targetKey = (key: string, oldId: string, newId: string): string | null => {
+const targetKey = (key: StorageKey, oldId: AccountId, newId: AccountId): string | null => {
   const oldScope = `:${getStorageScope(oldId)}`;
   if (key.endsWith(oldScope)) return `${key.slice(0, -oldScope.length)}:${getStorageScope(newId)}`;
   // Grade history uses `:user:<id>`, with a card id after it for snapshots.
@@ -110,7 +114,7 @@ const targetKey = (key: string, oldId: string, newId: string): string | null => 
   return null;
 };
 
-const copyKey = (key: string, target: string): void => {
+const copyKey = (key: StorageKey, target: StorageKey): void => {
   const previous = localStorage.getItem(key);
   if (previous === null) return;
   const current = localStorage.getItem(target);
@@ -122,7 +126,7 @@ const storedKeys = (): string[] =>
   Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) as string);
 
 /** Old keys already copied to this account, so nothing is added twice or brought back after a delete. */
-const readDone = (newId: string): string[] => {
+const readDone = (newId: AccountId): string[] => {
   const value = parse(localStorage.getItem(`${DONE_PREFIX}:${newId}`) ?? '[]');
   return Array.isArray(value) ? (value as string[]) : [];
 };
@@ -131,7 +135,7 @@ const readDone = (newId: string): string[] => {
 const OLD_ACCOUNT_KEY = /:user[-:](?!user_)/;
 
 /** True when this device holds older account history that `newId` has not taken over. */
-export const hasUncarriedHistory = (newId: string): boolean => {
+export const hasUncarriedHistory = (newId: AccountId): boolean => {
   try {
     const done = new Set(readDone(newId));
     return storedKeys().some((key) => !key.startsWith(DONE_PREFIX) && OLD_ACCOUNT_KEY.test(key) && !done.has(key));
@@ -141,7 +145,7 @@ export const hasUncarriedHistory = (newId: string): boolean => {
 };
 
 /** Copies one key and records it. Returns false when storage refused the write. */
-const carryKey = (key: string, target: string, newId: string): boolean => {
+const carryKey = (key: StorageKey, target: StorageKey, newId: AccountId): boolean => {
   try {
     copyKey(key, target);
     localStorage.setItem(`${DONE_PREFIX}:${newId}`, JSON.stringify([...readDone(newId), key]));
@@ -155,7 +159,7 @@ const carryKey = (key: string, target: string, newId: string): boolean => {
  * Copies history from `oldId` to `newId`, once per key. A failed write (full
  * storage) leaves that key for the next sign-in.
  */
-export const carryOverAccountHistory = (oldId: string, newId: string): void => {
+export const carryOverAccountHistory = (oldId: AccountId, newId: AccountId): void => {
   if (oldId === newId) return;
   try {
     const done = new Set(readDone(newId));
