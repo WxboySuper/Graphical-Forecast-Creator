@@ -30,7 +30,7 @@ const validSave = () => ({
     days: {
       1: {
         day: 1,
-        metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600' },
+        metadata: { issueDate: '2026-07-20', validDate: '2026-07-20', issuanceTime: '0600' },
         data: { tornado: [['30%', [validFeature()]]] },
       },
     },
@@ -228,7 +228,7 @@ describe('validateForecastImport', () => {
         days: {
           1: {
             day: 1,
-            metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600' },
+            metadata: { issueDate: '2026-07-20', validDate: '2026-07-20', issuanceTime: '0600' },
             data: { tornado: { '30%': [validFeature()] } },
           },
         },

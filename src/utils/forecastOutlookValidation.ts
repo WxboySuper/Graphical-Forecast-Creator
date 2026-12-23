@@ -9,6 +9,8 @@ import { validateFeature } from './forecastGeometryValidation';
 export const MAX_FEATURES_PER_MAP = 5_000;
 
 const OUTLOOK_MAP_FIELDS = new Set(['tornado', 'wind', 'hail', 'totalSevere', 'day4-8', 'categorical']);
+const OUTLOOK_TYPES = new Set(['tornado', 'wind', 'hail', 'totalSevere', 'day4-8', 'categorical']);
+const METADATA_DATE_FIELDS = ['issueDate', 'validDate', 'createdAt', 'lastModified'] as const;
 
 /** Probability and hatching keys each outlook map may contain. */
 const ALLOWED_PROBABILITY_KEYS: Record<string, ReadonlySet<string>> = {
@@ -154,6 +156,43 @@ const validateDayOutlookMaps = (dayKey: string, dayData: unknown): ImportValidat
   return null;
 };
 
+/** Returns true when a metadata value is a non-empty parseable date string. */
+const isValidDateString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && !Number.isNaN(Date.parse(value));
+
+/** Validates the metadata block on one saved forecast day. */
+const validateDayMetadata = (dayKey: string, metadata: unknown): ImportValidationResult | null => {
+  if (metadata === undefined) return null;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return fail(`forecastCycle day "${dayKey}" metadata is not a valid object.`);
+  }
+
+  const record = metadata as Record<string, unknown>;
+  for (const field of METADATA_DATE_FIELDS) {
+    const value = record[field];
+    if (value === undefined) continue;
+    if (!isValidDateString(value)) {
+      return fail(`forecastCycle day "${dayKey}" metadata.${field} must be a valid date.`);
+    }
+  }
+
+  const lowProbabilityOutlooks = record.lowProbabilityOutlooks;
+  if (lowProbabilityOutlooks !== undefined) {
+    if (!Array.isArray(lowProbabilityOutlooks)) {
+      return fail(`forecastCycle day "${dayKey}" metadata.lowProbabilityOutlooks must be an array.`);
+    }
+    for (const outlookType of lowProbabilityOutlooks) {
+      if (typeof outlookType !== 'string' || !OUTLOOK_TYPES.has(outlookType)) {
+        return fail(
+          `forecastCycle day "${dayKey}" metadata.lowProbabilityOutlooks contains an invalid outlook type "${String(outlookType)}".`,
+        );
+      }
+    }
+  }
+
+  return null;
+};
+
 /** Validates one saved forecast day and its outlook maps. */
 // @codescene(disable:"Complex Conditional")
 const validateForecastDay = (dayKey: string, day: unknown): ImportValidationResult | null => {
@@ -164,7 +203,11 @@ const validateForecastDay = (dayKey: string, day: unknown): ImportValidationResu
     return fail(`forecastCycle day "${dayKey}" is not a valid object.`);
   }
 
-  const dayData = (day as { data?: unknown }).data;
+  const dayRecord = day as { data?: unknown; metadata?: unknown };
+  const metadataResult = validateDayMetadata(dayKey, dayRecord.metadata);
+  if (metadataResult) return metadataResult;
+
+  const dayData = dayRecord.data;
   if (!dayData || typeof dayData !== 'object' || Array.isArray(dayData)) {
     return fail(`forecastCycle day "${dayKey}" is missing valid outlook data.`);
   }
