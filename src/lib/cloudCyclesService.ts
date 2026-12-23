@@ -652,13 +652,14 @@ const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise
     if (otherKeys.length > 0) return { success: false, error: LEGACY_DELETE_HIDDEN_BLOCKED };
   }
 
+  // Clear the legacy copy first: deleting the hosted parent fires a snapshot, and
+  // the legacy read that snapshot triggers must not still list this cycle.
+  if (isLegacy) await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
+
   if (hosted) {
     await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
     await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
   }
-  if (!isLegacy) return { success: true };
-
-  await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
   return { success: true };
 };
 
