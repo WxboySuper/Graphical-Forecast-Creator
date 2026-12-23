@@ -15,6 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Deleting older cloud copies:** Cloud Library no longer says an older cloud copy was deleted when it was not. A lone older copy is now removed; otherwise you see why it cannot be deleted or renamed.
 - **Severe tabs no longer overwrite each other's autosave:** When another tab changes the saved Severe forecast, this tab pauses autosave and asks you to choose: load the other tab's version, or keep this tab's version.
 - **Significant polygons across day switches:** A significant outlook polygon drawn on one day now keeps its significant flag if the forecast day is switched before the drawn geometry finishes processing.
 - **Stale categorical outlooks:** Deleting the last probabilistic tornado, wind, hail, or Day 3 total severe polygon now clears the auto-generated categorical risk areas instead of leaving them behind, while preserving manual TSTM and imported categorical areas.

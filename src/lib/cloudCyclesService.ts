@@ -6,11 +6,7 @@
  * rename/delete/list/subscribe primitives. UI hooks own permission and status
  * policy; this service owns transport and record-shape boundaries.
  */
-<<<<<<< HEAD
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
-=======
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, db } from '../auth/firebaseDataAdapter';
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { auth, db } from './firebase';
 import { CloudCycleMetadata, CloudCycle, CloudOperationResult } from '../types/cloudCycles';
@@ -193,19 +189,15 @@ const getCloudCyclePayloadDocRef = (cycleId: string) =>
   doc(collection(getCloudCyclesCollectionRef(), cycleId, PAYLOAD_SUBCOLLECTION), PAYLOAD_DOC_ID);
 
 /** Reads the latest Firestore snapshot for one cloud cycle document. */
-<<<<<<< HEAD
-const getCloudCycleDocSnapshot = (cycleId: string) => getDoc(getCloudCycleDocRef(cycleId));
-=======
 // The read rule checks the stored owner, so Firestore denies (not "absent") a missing document.
-const getCloudCycleDocSnapshot = async ({ cycleId }: CycleIdParams) => {
+const getCloudCycleDocSnapshot = async (cycleId: string) => {
   try {
-    return await getDoc(getCloudCycleDocRef({ cycleId }));
+    return await getDoc(getCloudCycleDocRef(cycleId));
   } catch (error) {
     if ((error as { code?: string }).code === 'permission-denied') return null;
     throw error;
   }
 };
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
 
 /** Returns the legacy user-settings document where pre-Phase 4 cloud cycles were stored. */
 const getLegacyUserSettingsRef = (userId: string) => {
@@ -371,8 +363,8 @@ const readCloudCycleMetadataFromQuery = ({ snapshot, fallbackUserId }: ReadCloud
     .filter((cycle): cycle is CloudCycleMetadata => Boolean(cycle));
 
 /** Reads the raw legacy cycle map, which older clients stored as an object or a JSON string. */
-const readLegacyStore = async ({ userId }: UserIdParams): Promise<Record<string, unknown> | null> => {
-  const snapshot = await getDoc(getLegacyUserSettingsRef({ userId }));
+const readLegacyStore = async (userId: string): Promise<Record<string, unknown> | null> => {
+  const snapshot = await getDoc(getLegacyUserSettingsRef(userId));
   const rawValue = (snapshot.data() as LegacyUserSettingsDocument | undefined)?.cloudCycles;
   if (typeof rawValue !== 'string') return isPlainObject(rawValue) ? rawValue : null;
   try {
@@ -389,37 +381,8 @@ const hasLegacyEntry = (store: Record<string, unknown> | null, cycleId: string):
 /** Reads older cloud-cycle data from the legacy user-settings document if present. */
 const readLegacyCloudCycles = async (userId: string): Promise<CloudCycle[]> => {
   try {
-<<<<<<< HEAD
-    const snapshot = await getDoc(getLegacyUserSettingsRef(userId));
-    const legacyData = snapshot.data() as LegacyUserSettingsDocument | undefined;
-    const rawValue = legacyData?.cloudCycles;
-
-    if (!rawValue) {
-      return [];
-    }
-
-    const rawStore = typeof rawValue === 'string'
-      ? (() => {
-          try {
-            const parsed = JSON.parse(rawValue) as unknown;
-            return isPlainObject(parsed) ? parsed : null;
-          } catch {
-            return null;
-          }
-        })()
-      : isPlainObject(rawValue)
-        ? rawValue
-        : null;
-
-    if (!rawStore) {
-      return [];
-    }
-
-    return Object.entries(rawStore)
-=======
-    const rawStore = await readLegacyStore({ userId });
+    const rawStore = await readLegacyStore(userId);
     return Object.entries(rawStore ?? {})
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
       .map(([cycleId, rawRecord]) => normalizeCloudCycleRecord({ cycleId, rawRecord, fallbackUserId: userId }))
       .filter((cycle): cycle is CloudCycle => Boolean(cycle));
   } catch (error) {
@@ -453,15 +416,9 @@ const readCloudCyclePayload = async (cycleId: string): Promise<ForecastWorkspace
 
 /** Fetches one cloud cycle by id, including legacy fallback and migration support. */
 const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
-<<<<<<< HEAD
   const docSnapshot = await getCloudCycleDocSnapshot(cycleId);
-  if (docSnapshot.exists()) {
-    const payload = await readCloudCyclePayload(cycleId);
-=======
-  const docSnapshot = await getCloudCycleDocSnapshot({ cycleId });
   if (docSnapshot?.exists()) {
-    const payload = await readCloudCyclePayload({ cycleId });
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
+    const payload = await readCloudCyclePayload(cycleId);
     const cycle = normalizeCloudCycleRecord({
       cycleId: docSnapshot.id,
       rawRecord: docSnapshot.data(),
@@ -478,17 +435,10 @@ const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): 
   return legacyMatch;
 };
 
-<<<<<<< HEAD
 /** Returns an existing cloud cycle only when it belongs to the current signed-in user. */
 const getOwnedCloudCycle = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
   const existingSnapshot = await getCloudCycleDocSnapshot(cycleId);
-  if (!existingSnapshot.exists()) {
-=======
-/** Returns existing cloud-cycle metadata only when the parent document belongs to the current signed-in user. */
-const getOwnedCloudCycleMetadata = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycleDocument | null> => {
-  const existingSnapshot = await getCloudCycleDocSnapshot({ cycleId });
   if (!existingSnapshot?.exists()) {
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
     return null;
   }
 
@@ -575,25 +525,35 @@ export const loadCloudCycle = async (
   }
 };
 
+/**
+ * Deletes the hosted copy and any legacy copy. Security rules only let a client
+ * remove the whole legacy field, so one of several legacy copies cannot go.
+ */
+const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
+  const hosted = await getOwnedCloudCycle(params);
+  const legacyStore = await readLegacyStore(params.userId);
+  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
+  if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
+
+  // Check this first so a refused delete leaves every copy in place.
+  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
+
+  if (hosted) {
+    await deleteDoc(getCloudCyclePayloadDocRef(params.cycleId));
+    await deleteDoc(getCloudCycleDocRef(params.cycleId));
+  }
+  if (!isLegacy) return { success: true };
+
+  await updateDoc(getLegacyUserSettingsRef(params.userId), { cloudCycles: deleteField() });
+  return { success: true };
+};
+
 /** Deletes a cloud cycle only when it belongs to the requested user. */
 export const deleteCloudCycle = async (
   params: UserCycleLookupParams
 ): Promise<CloudOperationResult> => {
   try {
-<<<<<<< HEAD
-    const existingCycle = await getOwnedCloudCycle(params);
-    if (!existingCycle) {
-      return { success: true };
-    }
-
-    await deleteDoc(getCloudCyclePayloadDocRef(params.cycleId));
-    await deleteDoc(getCloudCycleDocRef(params.cycleId));
-
-    return { success: true };
-=======
-    if (getSelectedAuthBackend() === 'clerk') return await deleteBetaCloudCycle(params);
     return await deleteFirestoreCloudCycle(params);
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
   } catch (error) {
     console.error('Error deleting cloud cycle:', error);
     return {
@@ -603,39 +563,6 @@ export const deleteCloudCycle = async (
   }
 };
 
-<<<<<<< HEAD
-=======
-/**
- * Deletes the hosted copy and any legacy copy. Security rules only let a client
- * remove the whole legacy field, so one of several legacy copies cannot go.
- */
-const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
-  const hosted = await getOwnedCloudCycleMetadata(params);
-  const legacyStore = await readLegacyStore(params);
-  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
-  if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
-
-  // Check this first so a refused delete leaves every copy in place.
-  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
-
-  if (hosted) {
-    await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
-    await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
-  }
-  if (!isLegacy) return { success: true };
-
-  await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
-  return { success: true };
-};
-
-const deleteBetaCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
-  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, { method: 'DELETE' });
-  if (response.ok || response.status === 404) return { success: true };
-  const body = await response.json().catch(() => ({}));
-  return { success: false, error: body?.error || 'Unable to delete cloud cycle.' };
-};
-
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
 /** Renames a cloud cycle only when it belongs to the requested user. */
 export const renameCloudCycle = async (
   params: RenameCloudCycleParams
@@ -643,9 +570,11 @@ export const renameCloudCycle = async (
   try {
     const existing = await getOwnedCloudCycle(params);
     if (!existing) {
+      const legacyStore = await readLegacyStore(params.userId);
+      const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
       return {
         success: false,
-        error: 'Cloud cycle not found',
+        error: isLegacy ? LEGACY_RENAME_BLOCKED : 'Cloud cycle not found',
       };
     }
 
@@ -668,46 +597,6 @@ export const renameCloudCycle = async (
   }
 };
 
-<<<<<<< HEAD
-=======
-const renameBetaCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
-  const response = await fetchBetaApi(`/api/cloud-cycles/${encodeURIComponent(params.cycleId)}`, {
-    method: 'PATCH', body: JSON.stringify({ label: params.newLabel }),
-  });
-  if (response.ok) return { success: true };
-  const body = await response.json().catch(() => ({}));
-  return { success: false, error: body?.error || 'Cloud cycle not found' };
-};
-
-const renameFirestoreCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
-  const existing = await getOwnedCloudCycleMetadata(params);
-  if (!existing) {
-    const legacyStore = await readLegacyStore(params);
-    const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
-    return { success: false, error: isLegacy ? LEGACY_RENAME_BLOCKED : 'Cloud cycle not found' };
-  }
-  const nextDocument = await createRenamedCloudCycleDocument(params, existing);
-  await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), nextDocument);
-  return { success: true };
-};
-
-const createRenamedCloudCycleDocument = async (
-  params: RenameCloudCycleParams,
-  existing: CloudCycleDocument
-): Promise<CloudCycleDocument> => {
-  const { workflowMetadata, payloadHash, ...baseMetadata } = existing;
-  const payloadMetadata = await resolveRenamePayloadMetadata(params.cycleId, { ...baseMetadata, payloadHash });
-  const validWorkflowMetadata = getCompatibleWorkflowMetadata(workflowMetadata, baseMetadata.cycleDate);
-  return {
-    ...baseMetadata,
-    label: params.newLabel,
-    updatedAt: new Date().toISOString(),
-    ...payloadMetadata,
-    ...(validWorkflowMetadata ? { workflowMetadata: validWorkflowMetadata } : {}),
-  };
-};
-
->>>>>>> b1000aa7 (Merge pull request #2327 from WxboySuper/fix/2298-legacy-cloud-delete)
 /**
  * Lists all cloud cycles for a user as metadata-only objects.
  * Payload JSON lives in a dedicated subcollection, so this query transfers
