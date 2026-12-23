@@ -1,4 +1,5 @@
 import type { OutlookData } from '../types/outlooks';
+import { migrateLegacyGeneratedOutlook } from '../utils/categoricalLegacyMigration';
 import type { ForecastState } from './forecastSlice';
 
 /** Replaces the active day with legacy imported outlook data while preserving TSTM overlays. */
@@ -15,7 +16,7 @@ export const applyLegacyForecastImport = (
   }
 
   const existingTstm = dayData.data.categorical?.get('TSTM') ?? [];
-  dayData.data = importedData;
+  dayData.data = migrateLegacyGeneratedOutlook(importedData, currentDay);
 
   if (dayData.data.categorical) {
     const importedTstm = dayData.data.categorical.get('TSTM') ?? [];

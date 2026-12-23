@@ -1,4 +1,5 @@
 import type { ForecastCycle } from '../types/outlooks';
+import { migrateLegacyGeneratedCategorical } from '../utils/categoricalLegacyMigration';
 import { clearHistory } from './forecastHistory';
 import type { ForecastState } from './forecastSlice';
 
@@ -12,7 +13,7 @@ export const hydrateForecastCycle = (
   cycle: ForecastCycle,
   { preserveDiscussionDrafts = false }: ForecastCycleHydrationOptions = {},
 ): void => {
-  state.forecastCycle = cycle;
+  state.forecastCycle = migrateLegacyGeneratedCategorical(cycle);
   if (!preserveDiscussionDrafts) {
     state.discussionDraftsByScope = {};
   }
