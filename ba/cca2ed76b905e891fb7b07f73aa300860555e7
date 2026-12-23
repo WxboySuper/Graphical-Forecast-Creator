@@ -1,0 +1,29 @@
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_096e2eef0817f3::t_077a4a6b04df80 19-28
+src/features/yearInForecasting/GenericYearView.tsx
+  s_8f27c26e6edba7::t_00b842ebb33438 25,169,451-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bacca2ed76b905e891fb7b07f73aa300860555e7",
+  "prompts": {},
+  "sessions": {
+    "s_096e2eef0817f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ebbbd43-8286-4b7e-8d7c-6dc9c7c1e8e4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8f27c26e6edba7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a4a1-40ac-7d11-ae4a-5f8bc99cdbfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
