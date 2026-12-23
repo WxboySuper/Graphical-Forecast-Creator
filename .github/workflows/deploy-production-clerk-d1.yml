@@ -28,6 +28,14 @@ on:
         required: true
       CLOUDFLARE_ACCOUNT_ID:
         required: true
+      VITE_SENTRY_DSN:
+        required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
+      SENTRY_ORG:
+        required: false
+      SENTRY_PROJECT:
+        required: false
 
 permissions:
   contents: read
@@ -78,11 +86,44 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Require the production Clerk publishable key
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$CLERK_PUBLISHABLE_KEY" ]; then
+            echo "::error::PRODUCTION_CLERK_PUBLISHABLE_KEY is required." >&2
+            exit 1
+          fi
+
       - name: Build the production frontend
         env:
+          # Mirrors the beta build in deploy-workers.yml with production values. Without VITE_BUILD_TARGET the build
+          # resolves to the local target.
+          VITE_BUILD_TARGET: production
+          PUBLIC_URL: https://app.gfcweather.com
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_SENTRY_ENVIRONMENT: production
+          VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          CI: 'false'
         run: pnpm run build
+
+      - name: Publish Sentry source maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        run: node scripts/publish-sentry-sourcemaps.mjs
+
+      - name: Verify Sentry sourcemap publication
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        run: node scripts/verify-sentry-sourcemaps.mjs
 
       - name: Prepare the production Clerk+D1 config
         env:
