@@ -21,6 +21,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Import error messages:** Invalid JSON, GFC package, and KMZ imports now show plain-language errors while the raw parser error is logged to the console.
+- **Winter workspace imports:** Importing a Winter forecast file into another workspace now explains that the file belongs to Winter and should be opened there.
+- **Dark-mode Live Preview:** The Discussion Live Preview text block now uses the dark panel background instead of a lighter surface in dark mode.
 - **Forecast Grade button in dark mode:** The "Grade forecast" button keeps its amber primary style in dark mode instead of turning dark slate.
 - **Forecast Grade wording:** The package strip shows the current formula version, SPC report-feed errors read once, missing tornado magnitudes show a dash, "Reports evaluated" counts only evaluated products, and a package with no forecast days is rejected on import.
 - **Beta static asset failures:** If the beta site's static assets fail to load, the site now answers with a short, uncached 503 error instead of a raw Cloudflare Worker error page.
