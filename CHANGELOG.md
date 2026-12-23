@@ -40,6 +40,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Reset sign-in (in the ··· menu), which keeps your forecasts, and records sign-in errors in its log.
+- **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.
 - **Cross-tab autosave conflicts:** Debounced autosave now serializes its check and write across tabs so two tabs saving simultaneously can no longer silently overwrite each other.
 - **Winter probability threshold labels:** Switching Winter amount units now converts probability threshold labels written as a number plus an amount unit so legend labels match the selected unit, while other text and layer names stay unchanged.
 - **PWA install icons:** Installing GFC now shows the GFC cloud mark, matching the site favicon, instead of the default React logo.

@@ -270,7 +270,7 @@ function treeEntries(contents, ref, dir) {
 // file, the way it refuses a file over 1 MB. The gate must not depend on it.
 // `commitErrors` maps a commit id to the HTTP status its lookup fails with, so
 // a 404 can stand for a commit a force-push removed.
-function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, blobs = {}, blobErrors = {}, calls }) {
+function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, blobs = {}, blobErrors = {}, changedFiles = [{ filename: FILE }], filesError, calls }) {
   const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
   const failIfBroken = () => {
     if (apiError) throw Object.assign(new Error('Server Error'), { status: 500 });
@@ -281,6 +281,12 @@ function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commi
       return { repository: { pullRequest: { reviewThreads: readPage(variables.cursor) } } };
     },
     rest: {
+      pulls: {
+        listFiles: async ({ page, per_page: perPage }) => {
+          if (filesError) throw Object.assign(new Error('Server Error'), { status: 500 });
+          return { data: changedFiles.slice((page - 1) * perPage, page * perPage) };
+        },
+      },
       repos: {
         getContent: async ({ path, ref }) => {
           calls.contents += 1;
@@ -359,6 +365,8 @@ async function runGate(options = {}) {
     commitErrors = {},
     blobs = {},
     blobErrors = {},
+    changedFiles,
+    filesError,
   } = options;
   const calls = { graphql: 0, contents: 0, commits: 0, trees: 0, blobs: 0 };
   const failures = [];
@@ -372,6 +380,8 @@ async function runGate(options = {}) {
     commitErrors,
     blobs,
     blobErrors,
+    changedFiles,
+    filesError,
     calls,
   });
   const core = { info() {}, warning() {}, setFailed: (message) => failures.push(message) };
@@ -464,6 +474,7 @@ test('high threads on every page of review threads are checked', async () => {
       { nodes: [botThread({ severity: 'high', path: 'src/lib/other.js' })], pageInfo: { hasNextPage: false, endCursor: null } },
     ],
     contents: { ...CHANGED, [`src/lib/other.js@${ORIGIN}`]: 'a', [`src/lib/other.js@${HEAD}`]: 'a' },
+    changedFiles: [{ filename: FILE }, { filename: 'src/lib/other.js' }],
   });
   assert.equal(failures.length, 1);
 });
@@ -502,6 +513,30 @@ test('a truncated tree listing fails closed instead of reading a file as absent'
   // the file reads as present there and missing at head.
   const { failures } = await runGate({ threads: [botThread()], contents: CHANGED, truncated: HEAD });
   assert.equal(failures.length, 1);
+});
+
+test('a high thread on a file outside the pull request diff no longer blocks', async () => {
+  const { failures } = await runGate({ threads: [botThread()], contents: SAME, changedFiles: [{ filename: 'CHANGELOG.md' }] });
+  assert.deepEqual(failures, []);
+});
+
+test('a renamed or later-page file stays part of the diff', async () => {
+  const renamed = [{ filename: 'src/lib/renamed.js', previous_filename: FILE }];
+  const paged = [...Array.from({ length: 100 }, (_, i) => ({ filename: `docs/${i}.md` })), { filename: FILE }];
+  for (const changedFiles of [renamed, paged]) {
+    const { failures } = await runGate({ threads: [botThread()], contents: SAME, changedFiles });
+    assert.equal(failures.length, 1);
+  }
+});
+
+test('an unreadable or capped file list keeps the thread blocking', async () => {
+  const capped = Array.from({ length: 3000 }, (_, i) => ({ filename: `docs/${i}.md` }));
+  for (const options of [{ filesError: true }, { changedFiles: capped }]) {
+    const { failures } = await runGate({ threads: [botThread()], contents: SAME, ...options });
+    assert.equal(failures.length, 1);
+    assert.match(String(failures[0]), /complete pull request file list/);
+    assert.match(String(failures[0]), /high/i);
+  }
 });
 
 test('a flagged file over 1 MB that no later commit changed stays unfixed', async () => {

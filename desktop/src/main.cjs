@@ -10,6 +10,7 @@ const {
   normalizeAppOrigin,
   readChannel,
   resolveAppFile,
+  restoreAppOrigin,
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
@@ -74,6 +75,7 @@ const serveLocalFile = async (url) => {
 const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
+  restoreAppOrigin(request, APP_ORIGIN, AUTH_HOSTS);
   return net.fetch(request, { bypassCustomProtocolHandlers: true }).then((response) => {
     if (response.status >= 400 && isSignInTraffic(url, APP_ORIGIN, AUTH_HOSTS)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
     return response;

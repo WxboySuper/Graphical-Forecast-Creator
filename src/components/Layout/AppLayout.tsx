@@ -147,6 +147,7 @@ export const AppLayout: React.FC = () => {
     showDocumentation,
     showTermsViewer,
     showPrivacyViewer,
+    showUsageData,
   });
 
   const skipToMainContent = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {

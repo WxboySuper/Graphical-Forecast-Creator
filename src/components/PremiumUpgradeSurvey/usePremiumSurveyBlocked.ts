@@ -7,6 +7,7 @@ interface PremiumSurveyBlockers {
   showDocumentation: boolean;
   showTermsViewer: boolean;
   showPrivacyViewer: boolean;
+  showUsageData: boolean;
 }
 
 /** True while another modal or the telemetry consent prompt should run before the upgrade survey. */
@@ -15,6 +16,7 @@ export const usePremiumSurveyBlocked = ({
   showDocumentation,
   showTermsViewer,
   showPrivacyViewer,
+  showUsageData,
 }: PremiumSurveyBlockers): boolean => {
   const [telemetryConsent, setTelemetryConsent] = useState(() => getTelemetryConsent());
 
@@ -36,7 +38,8 @@ export const usePremiumSurveyBlocked = ({
       || showDocumentation
       || showTermsViewer
       || showPrivacyViewer
+      || showUsageData
       || telemetryConsent === 'unset',
-    [showDocumentation, showFeedback, showPrivacyViewer, showTermsViewer, telemetryConsent],
+    [showDocumentation, showFeedback, showPrivacyViewer, showTermsViewer, showUsageData, telemetryConsent],
   );
 };

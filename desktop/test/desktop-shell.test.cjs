@@ -131,6 +131,11 @@ test('IPC channel names are fixed strings', () => {
 
 test('preload contains every IPC channel and renderer command', () => {
   const preload = fs.readFileSync(path.join(__dirname, '../src/preload.cjs'), 'utf8');
-  for (const value of Object.values(DESKTOP_IPC)) assert.ok(preload.includes(value), `${value} is in preload`);
+  for (const value of Object.values(DESKTOP_IPC)) assert.ok(preload.includes(`'${value}'`), `${value} is in preload`);
   for (const command of DESKTOP_COMMANDS) assert.ok(preload.includes(`'${command}'`), `${command} is in preload`);
+});
+
+test('title bar height matches the web navbar', () => {
+  const constants = fs.readFileSync(path.join(__dirname, '../../src/lib/uiConstants.ts'), 'utf8');
+  assert.equal(TITLE_BAR_HEIGHT, Number(constants.match(/DESKTOP_NAVBAR_HEIGHT_PX = (\d+)/)[1]));
 });
