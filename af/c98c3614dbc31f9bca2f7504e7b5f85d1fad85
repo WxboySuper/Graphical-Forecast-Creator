@@ -1,0 +1,23 @@
+src/utils/fileUtils.test.ts
+  s_96dcdcf1b4069f::t_1707c3c9b1e1a3 33,223
+src/utils/forecastImportValidation.test.ts
+  s_96dcdcf1b4069f::t_aae9570ff0cf2f 33,231
+src/utils/forecastOutlookValidation.ts
+  s_96dcdcf1b4069f::t_be0f18178d2917 12-13,159-195,206-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afc98c3614dbc31f9bca2f7504e7b5f85d1fad85",
+  "prompts": {},
+  "sessions": {
+    "s_96dcdcf1b4069f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f2b13adffe0EJAZm6VxGnKax",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
