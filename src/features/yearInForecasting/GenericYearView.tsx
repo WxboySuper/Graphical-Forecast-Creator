@@ -22,6 +22,7 @@ import {
 } from './genericData';
 import { useCountUp, useMediaQuery, useSceneReveal } from './sceneHooks';
 import ShiftWordmark from './ShiftWordmark';
+import { useSceneKeyboard } from './useSceneKeyboard';
 import './genericYearView.css';
 
 const TOTAL_SCENES = GENERIC_SCENES.length;
@@ -165,7 +166,7 @@ const CoverScene: React.FC<GenericSceneProps> = () => (
       </h1>
       <div className="yif-cover__column">
         <p className="yif-lede">The year is still unfolding.</p>
-        <p className="yif-hint">Step through the year with the arrows or dots.</p>
+        <p className="yif-hint">Step through the year with the arrows, dots or keyboard.</p>
       </div>
     </div>
   </div>
@@ -447,6 +448,11 @@ export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = fal
   const goPrev = () => setIndex((value) => Math.max(0, value - 1));
   const goNext = () => setIndex((value) => Math.min(TOTAL_SCENES - 1, value + 1));
   const goTo = (target: number) => setIndex(target);
+  useSceneKeyboard({
+    reviewOpen: false,
+    onCloseReview: () => undefined,
+    actions: { goNext, goPrev, goToScene: goTo, total: TOTAL_SCENES },
+  });
   return (
     <div
       className="yif yif-generic"

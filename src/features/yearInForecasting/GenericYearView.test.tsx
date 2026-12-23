@@ -16,6 +16,16 @@ describe('generic year preview', () => {
     expect(loadExperienceFonts).toHaveBeenCalled();
   });
 
+  test('moves between scenes with the keyboard', () => {
+    render(<GenericYearView />);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(screen.getByRole('heading', { name: 'Tornado reports so far' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(screen.getByRole('heading', { name: '2026 in weather' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'End' });
+    expect(screen.getByText('06 / 06')).toBeInTheDocument();
+  });
+
   test('honours forced reduced motion', () => {
     render(<GenericYearView motionForced />);
     expect(screen.getByTestId('yif-generic')).toHaveAttribute('data-motion', 'reduce');
