@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Cross-tab autosave conflict:** Loading the other tab's saved forecast version no longer writes it back and triggers another conflict in the source tab, while edits made afterward still autosave normally.
 - **Invalid Severe imports:** Importing a Severe JSON file with invalid probabilities, shapes, coordinates or day dates now fails with a reason instead of reporting success.
 - **Deleting older cloud copies:** Cloud Library no longer says an older cloud copy was deleted when it was not. A lone older copy is now removed; otherwise you see why it cannot be deleted or renamed.
 - **Legacy categorical outlook areas:** Opening a saved cycle or switching to a day with no probabilistic source now keeps its categorical areas instead of deleting them. They become ordinary areas you can edit or delete. Generated areas are still cleared when you delete the last polygon they came from.
