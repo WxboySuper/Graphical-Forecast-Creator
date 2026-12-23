@@ -83,4 +83,14 @@ describe('day switch keeps the active outlook type valid', () => {
 
     expect(state.drawingState.activeOutlookType).toBe('wind');
   });
+
+  test('switching from Day 3 to Day 1 in emergency mode falls back to categorical, not a hidden type', () => {
+    const spy = jest.spyOn(exposure, 'isOutlookTypeExposed').mockReturnValue(false);
+    let state = reducer(undefined, setForecastDay(3));
+    state = reducer(state, setActiveOutlookType('totalSevere'));
+    state = reducer(state, setForecastDay(1));
+    spy.mockRestore();
+
+    expect(state.drawingState.activeOutlookType).toBe('categorical');
+  });
 });
