@@ -383,6 +383,21 @@ describe('issue #2268 severe import validation', () => {
     expect(result.reason).toMatch(/geometry/i);
     expect(result.reason).toMatch(/ring/i);
   });
+
+  it('rejects coordinates outside longitude and latitude bounds', () => {
+    for (const outOfRange of [[1e308, 0], [0, -1e308]]) {
+      const feature = validFeature();
+      feature.geometry = {
+        type: 'Polygon',
+        coordinates: [[outOfRange, [1, 0], [1, 1], outOfRange]],
+      } as never;
+      const result = validateForecastImport(withTornado([['30%', [feature]]]));
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/geometry/i);
+      expect(result.reason).toMatch(/coordinate/i);
+      expect(result.reason).toMatch(/range/i);
+    }
+  });
 });
 
 describe('validateForecastData compatibility', () => {
