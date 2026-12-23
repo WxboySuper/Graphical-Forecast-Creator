@@ -3379,3 +3379,17 @@ test('the Stripe webhook past its per-IP limit answers 429 before reading the bo
   assert.equal(response.status, 429);
   assert.equal(response.headers.get('Retry-After'), '60');
 });
+
+test('HEAD on Auto-TSTM reads is refused once the read budget is spent, before any R2 read', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const keys = [];
+  const env = { ...tstmEnv(bucket), TSTM_READ_RATE_LIMIT: refusingLimiter(keys) };
+  for (const path of ['/api/tstm/latest?day=1&period=full', '/api/tstm/status']) {
+    const response = await worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
+      method: 'HEAD', headers: { 'cf-connecting-ip': '203.0.113.7' },
+    }), env);
+    assert.equal(response.status, 429, `HEAD ${path}`);
+  }
+  assert.deepEqual(keys, ['203.0.113.7', '203.0.113.7']);
+  assert.deepEqual(bucket.reads, []);
+});

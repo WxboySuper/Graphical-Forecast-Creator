@@ -68,3 +68,13 @@ test('a missing rate limit binding allows the request and says so in the logs', 
   assert.equal(warn.mock.callCount(), 1);
   assert.match(warn.mock.calls[0].arguments[0], /SENTRY_TUNNEL_RATE_LIMIT/);
 });
+
+test('HEAD on a TSTM read route draws on the same read budget as GET', async () => {
+  const keys = [];
+  const env = { [RATE_LIMIT_BINDINGS.tstmRead]: recordingLimiter(keys, false) };
+  for (const path of ['/api/tstm/latest', '/api/tstm/status']) {
+    const response = await routeRateLimitResponse(ipRequest('HEAD', path), env, path);
+    assert.equal(response?.status, 429, `HEAD ${path} must be refused once the read budget is spent`);
+  }
+  assert.deepEqual(keys, ['203.0.113.7', '203.0.113.7']);
+});
