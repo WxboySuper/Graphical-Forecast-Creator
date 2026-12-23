@@ -130,5 +130,105 @@ describe("createDerivationController", () => {
       expect(factory.mock.calls.length).toBe(7);
       controller.dispose();
     });
+
+    describe("recovery after the restart budget is used", () => {
+      const COOLDOWN_MS = 30_000;
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      const exhaustBudget = (workers: FakeWorker[]) => {
+        for (let i = 0; i < 40; i += 1) failLatest(workers);
+      };
+      const answerLatest = (workers: FakeWorker[], requestId: number) =>
+        workers[workers.length - 1].onmessage?.({
+          data: { requestId, ok: true, features: [] },
+        } as MessageEvent);
+
+      it("does not create a worker during the cooldown, so a burst of edits cannot loop", async () => {
+        const { workers, factory } = makeFactory();
+        const controller = createDerivationController(factory);
+        exhaustBudget(workers);
+        const calls = factory.mock.calls.length;
+
+        jest.advanceTimersByTime(COOLDOWN_MS - 1);
+        for (let i = 0; i < 10; i += 1) {
+          const result = await controller.derive(20 + i, 1, emptyOutlooks());
+          expect(result.error).toBe("Auto-categorical worker unavailable.");
+        }
+        expect(factory.mock.calls.length).toBe(calls);
+        controller.dispose();
+      });
+
+      it("gives one user-triggered derive a fresh worker after the cooldown, without a reload", async () => {
+        const { workers, factory } = makeFactory();
+        const controller = createDerivationController(factory);
+        exhaustBudget(workers);
+        const calls = factory.mock.calls.length;
+
+        jest.advanceTimersByTime(COOLDOWN_MS);
+        const pendingResult = controller.derive(30, 1, emptyOutlooks());
+
+        expect(factory.mock.calls.length).toBe(calls + 1);
+        const recovered = workers[workers.length - 1];
+        expect(recovered.postMessage).toHaveBeenCalledWith(expect.objectContaining({ requestId: 30 }));
+        answerLatest(workers, 30);
+        await expect(pendingResult).resolves.toEqual({ ok: true, features: [] });
+        controller.dispose();
+      });
+
+      it("grants the recovered worker a fresh restart budget", () => {
+        const { workers, factory } = makeFactory();
+        const controller = createDerivationController(factory);
+        exhaustBudget(workers);
+        jest.advanceTimersByTime(COOLDOWN_MS);
+        void controller.derive(30, 1, emptyOutlooks());
+        const calls = factory.mock.calls.length;
+
+        // Three restarts are allowed again, then the worker stops once more.
+        for (let i = 0; i < 3; i += 1) failLatest(workers);
+        expect(factory.mock.calls.length).toBe(calls + 3);
+        failLatest(workers);
+        expect(factory.mock.calls.length).toBe(calls + 3);
+        controller.dispose();
+      });
+
+      it("spaces each recovery by a full cooldown from the moment the budget runs out again", async () => {
+        const { workers, factory } = makeFactory();
+        const controller = createDerivationController(factory);
+        exhaustBudget(workers);
+        jest.advanceTimersByTime(COOLDOWN_MS);
+        void controller.derive(30, 1, emptyOutlooks());
+        for (let i = 0; i < 4; i += 1) failLatest(workers);
+        const calls = factory.mock.calls.length;
+
+        jest.advanceTimersByTime(COOLDOWN_MS - 1);
+        expect((await controller.derive(31, 1, emptyOutlooks())).error).toBe(
+          "Auto-categorical worker unavailable.",
+        );
+        expect(factory.mock.calls.length).toBe(calls);
+
+        jest.advanceTimersByTime(1);
+        void controller.derive(32, 1, emptyOutlooks());
+        expect(factory.mock.calls.length).toBe(calls + 1);
+        controller.dispose();
+      });
+
+      it("does not recover after dispose", async () => {
+        const { workers, factory } = makeFactory();
+        const controller = createDerivationController(factory);
+        exhaustBudget(workers);
+        const calls = factory.mock.calls.length;
+
+        controller.dispose();
+        jest.advanceTimersByTime(COOLDOWN_MS * 10);
+        const result = await controller.derive(40, 1, emptyOutlooks());
+        expect(result.ok).toBe(false);
+        expect(factory.mock.calls.length).toBe(calls);
+      });
+    });
   });
 });
