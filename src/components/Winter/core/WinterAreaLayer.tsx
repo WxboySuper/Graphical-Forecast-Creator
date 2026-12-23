@@ -218,8 +218,22 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
     const modify = new Modify({ features: new Collection([feature as Feature<Geometry>]) });
     modify.set(WINTER_VERTEX_HANDLE_KEY, true);
     const snap = new Snap({ source });
+    // Geometry before the drag, restored when the edited ring is refused.
+    let geometryBeforeDrag: Geometry | null = null;
+    modify.on('modifystart', () => {
+      geometryBeforeDrag = (feature as Feature<Geometry>).getGeometry()?.clone() ?? null;
+    });
     modify.on('modifyend', () => {
-      const polygon = featureToPolygon(feature as Feature<Geometry>);
+      const edited = feature as Feature<Geometry>;
+      // Same validation as a new shape: no self-crossing, no sub-pixel area.
+      const ring = (edited.getGeometry() as OLPolygon | undefined)?.getCoordinates()[0];
+      const reason = ring ? checkDrawnRing(ring, map.getView().getResolution() || 1) : null;
+      if (reason) {
+        if (geometryBeforeDrag) edited.setGeometry(geometryBeforeDrag);
+        onDrawRejectedRef.current?.(reason);
+        return;
+      }
+      const polygon = featureToPolygon(edited);
       if (polygon) onAreaModifiedRef.current(selectedAreaId, polygon);
     });
     map.addInteraction(modify);
