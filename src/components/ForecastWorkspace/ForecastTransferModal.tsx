@@ -181,7 +181,14 @@ export const ForecastTransferModal: React.FC<ForecastTransferModalProps> = ({
     onClose,
   ]);
 
+  // One import at a time: a slower, older file must not overwrite a newer one.
+  const importRunningRef = useRef(false);
   const handleImportFile = useCallback(async (file: File) => {
+    if (importRunningRef.current) {
+      onError?.('An import is already running. Try again when it finishes.');
+      return;
+    }
+    importRunningRef.current = true;
     onBusyChange(true);
     setImportWarnings([]);
     try {
@@ -201,6 +208,7 @@ export const ForecastTransferModal: React.FC<ForecastTransferModalProps> = ({
     } catch (error) {
       onError?.(error instanceof Error ? error.message : 'Import failed.');
     } finally {
+      importRunningRef.current = false;
       onBusyChange(false);
     }
   }, [onBusyChange, forecastCycle, onImported, onError, onClose, workspaceId]);
@@ -208,7 +216,11 @@ export const ForecastTransferModal: React.FC<ForecastTransferModalProps> = ({
   // Import the initial file once per file, so re-renders or a changed forecastCycle do not import it again.
   const importedInitialFileRef = useRef<File | null>(null);
   useEffect(() => {
-    if (!open || !initialFile || importedInitialFileRef.current === initialFile) return;
+    if (!open || !initialFile) {
+      importedInitialFileRef.current = null;
+      return;
+    }
+    if (importedInitialFileRef.current === initialFile) return;
     importedInitialFileRef.current = initialFile;
     void handleImportFile(initialFile);
   }, [open, initialFile, handleImportFile]);

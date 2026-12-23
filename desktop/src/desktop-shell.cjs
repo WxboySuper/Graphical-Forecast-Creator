@@ -12,7 +12,7 @@ const DESKTOP_IPC = Object.freeze({
 });
 
 /** Commands the native menus send to the page. The page decides what each one does. */
-const DESKTOP_COMMANDS = Object.freeze(['import', 'documentation', 'feedback', 'terms', 'privacy']);
+const DESKTOP_COMMANDS = Object.freeze(['import', 'documentation', 'feedback', 'terms', 'privacy', 'usage-data']);
 
 /** Labels for the update channels, in menu order. */
 const CHANNEL_LABELS = Object.freeze({ stable: 'Stable', beta: 'Beta' });
@@ -81,6 +81,7 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
   { label: 'Send feedback', click: () => onCommand('feedback') },
   { label: 'Terms of Service', click: () => onCommand('terms') },
   { label: 'Privacy Policy', click: () => onCommand('privacy') },
+  { label: 'Usage data', click: () => onCommand('usage-data') },
   { type: 'separator' },
   ...(onResetSignIn ? [{ label: 'Reset sign-in…', click: () => onResetSignIn() }] : []),
   { label: 'Report a problem', click: () => onReportProblem() },

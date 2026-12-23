@@ -265,10 +265,13 @@ const AgreementGate: React.FC = () => {
     setPrivacyAccepted(true);
   }, [setPrivacyAccepted]);
 
-  if (!tosAccepted) return <ToSModal onAccept={handleAcceptToS} />;
+  // The desktop window has no title bar here, so the agreement screens need their own strip to drag by.
+  const dragStrip = isDesktopApp() ? <div className="desktop-drag-strip" aria-hidden="true" /> : null;
+
+  if (!tosAccepted) return <>{dragStrip}<ToSModal onAccept={handleAcceptToS} /></>;
 
   if (!privacyAccepted) {
-    return <PrivacyPolicyModal onAccept={handleAcceptPrivacyPolicy} />;
+    return <>{dragStrip}<PrivacyPolicyModal onAccept={handleAcceptPrivacyPolicy} /></>;
   }
 
   // Keep the routed product tree behind the agreement boundary. Previously the

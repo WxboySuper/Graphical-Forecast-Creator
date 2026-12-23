@@ -3,7 +3,7 @@
  * In the browser the bridge is absent, so every helper here reports "not desktop" and the web app is unchanged.
  */
 
-export type DesktopCommand = 'import' | 'documentation' | 'feedback' | 'terms' | 'privacy';
+export type DesktopCommand = 'import' | 'documentation' | 'feedback' | 'terms' | 'privacy' | 'usage-data';
 
 export interface GfcDesktopBridge {
   platform: string;
@@ -35,11 +35,12 @@ export const isDesktopApp = (): boolean => getDesktopBridge() !== null;
 
 /**
  * Asks the forecast workspace to open the import dialog. The request waits until a forecast page is
- * listening, so Ctrl+O from another page can navigate there first.
+ * listening, so Ctrl+O from another page can navigate there first. Returns false when no editor that
+ * can import is on screen, which means the caller has to open one.
  */
-export const requestDesktopImport = (file: File | null = null): void => {
+export const requestDesktopImport = (file: File | null = null): boolean => {
   pendingImport = { file };
-  window.dispatchEvent(new Event(IMPORT_EVENT));
+  return !window.dispatchEvent(new Event(IMPORT_EVENT, { cancelable: true }));
 };
 
 /** Returns the waiting import request once, then clears it. */
@@ -51,6 +52,10 @@ export const takeDesktopImportRequest = (): DesktopImportRequest | null => {
 
 /** Calls `listener` whenever a new import request is made. Returns an unsubscribe function. */
 export const subscribeDesktopImport = (listener: () => void): (() => void) => {
-  window.addEventListener(IMPORT_EVENT, listener);
-  return () => window.removeEventListener(IMPORT_EVENT, listener);
+  const handle = (event: Event) => {
+    event.preventDefault();
+    listener();
+  };
+  window.addEventListener(IMPORT_EVENT, handle);
+  return () => window.removeEventListener(IMPORT_EVENT, handle);
 };

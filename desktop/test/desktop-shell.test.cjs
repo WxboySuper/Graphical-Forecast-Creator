@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const {
   DESKTOP_COMMANDS,
@@ -125,4 +127,10 @@ test('IPC channel names are fixed strings', () => {
     setTitleBarTheme: 'gfc:set-titlebar-theme',
     command: 'gfc:command',
   });
+});
+
+test('preload contains every IPC channel and renderer command', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '../src/preload.cjs'), 'utf8');
+  for (const value of Object.values(DESKTOP_IPC)) assert.ok(preload.includes(value), `${value} is in preload`);
+  for (const command of DESKTOP_COMMANDS) assert.ok(preload.includes(`'${command}'`), `${command} is in preload`);
 });

@@ -198,6 +198,8 @@ interface UseForecastWorkspaceControllerOptions {
   onImportResult: (result: ForecastImportResult) => void;
   onExportComplete?: (format: ForecastTransferFormat, scope: ForecastTransferScope) => void;
   workspaceId: ForecastWorkspaceId;
+  /** False while the page is still restoring the saved session. */
+  restoreReady?: boolean;
 }
 
 /* Action handlers moved to forecastWorkspaceActions.tsx */
@@ -434,7 +436,7 @@ function buildForecastWorkspaceController(args: BuildForecastWorkspaceController
 
 
 /** Local modal/date state for the forecast workspace controller. */
-function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<typeof useDispatch>) {
+function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<typeof useDispatch>, restoreReady: boolean) {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -446,6 +448,8 @@ function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<
   // Desktop Ctrl+O and dropped .json files open the import dialog. Requests made before this page mounted are taken on mount.
   useEffect(() => {
     const openDesktopImport = () => {
+      // Wait for the saved session, or restoring it would overwrite the imported forecast.
+      if (!restoreReady) return;
       const request = takeDesktopImportRequest();
       if (!request) return;
       setTransferDirection('import');
@@ -454,7 +458,12 @@ function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<
     };
     openDesktopImport();
     return subscribeDesktopImport(openDesktopImport);
-  }, []);
+  }, [restoreReady]);
+
+  // A closed dialog forgets the dropped file, so opening it again does not import that file again.
+  useEffect(() => {
+    if (!showTransferModal) setTransferInitialFile(null);
+  }, [showTransferModal]);
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [tempDate, setTempDate] = useState('');
 
@@ -599,9 +608,10 @@ function useForecastWorkspaceControllerArgs({
   onImportResult,
   onExportComplete,
   workspaceId,
+  restoreReady = true,
 }: UseForecastWorkspaceControllerOptions): BuildForecastWorkspaceControllerArgs {
   const core = useForecastWorkspaceCoreState(mapRef, addToast);
-  const modalState = useForecastWorkspaceModalState(core.cycleDate, core.dispatch);
+  const modalState = useForecastWorkspaceModalState(core.cycleDate, core.dispatch, restoreReady);
   const completionState = useCompletionValidationController(core.dispatch, addToast);
   const handlers = useForecastWorkspaceActionHandlers({
     dispatch: core.dispatch,

@@ -3,7 +3,7 @@
  * context, responsive layout state, and global UI actions around page content.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 import { useSelector } from 'react-redux';
 import { Navbar } from './Navbar';
 import Documentation from '../Documentation/Documentation';
@@ -12,12 +12,13 @@ import ToSModal from '../ToS/ToSModal';
 import PrivacyPolicyModal from '../PrivacyPolicy/PrivacyPolicyModal';
 import { AlertBanner } from '../AlertBanner';
 import { RootState } from '../../store';
+import { TelemetrySettingsDialog } from '../Telemetry/TelemetryDialogs';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '../../lib/utils';
 import { DESKTOP_NAVBAR_HEIGHT, NAVBAR_HEIGHT } from '../../lib/uiConstants';
 import { keyboardShortcutKey } from '../../utils/keyboardShortcutKey';
 import { getNavigationKeyboardShortcuts } from '../../config/featureNavigation';
-import { getDefaultForecastWorkspacePath, resolveRouteForecastWorkspaceContext } from '../../routing/forecastWorkspaceRoutes';
+import { getDefaultForecastWorkspacePath } from '../../routing/forecastWorkspaceRoutes';
 import { isDesktopApp, requestDesktopImport, type DesktopCommand } from '../../desktop/desktopBridge';
 import { useDesktopCommands, useDesktopFileDrop, useDesktopTitleBarTheme } from '../../desktop/useDesktopShell';
 import { isFeedbackEnabled } from '../../config/feedback';
@@ -134,10 +135,10 @@ export const AppLayout: React.FC = () => {
   const [showTermsViewer, setShowTermsViewer] = useState(false);
   const [showPrivacyViewer, setShowPrivacyViewer] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showUsageData, setShowUsageData] = useState(false);
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const darkMode = useSelector((state: RootState) => state.theme.darkMode);
   const navigate = useNavigate();
-  const location = useLocation();
   const desktop = isDesktopApp();
   const mainRef = useRef<HTMLElement>(null);
   useRouteOrientation(mainRef);
@@ -208,11 +209,8 @@ export const AppLayout: React.FC = () => {
 
   // Desktop: Ctrl+O and dropped files open the forecast import dialog. Other pages move to a forecast workspace first.
   const openForecastImport = useCallback((file: File | null) => {
-    if (!resolveRouteForecastWorkspaceContext(location.pathname, location.search)) {
-      navigate(getDefaultForecastWorkspacePath());
-    }
-    requestDesktopImport(file);
-  }, [location.pathname, location.search, navigate]);
+    if (!requestDesktopImport(file)) navigate(getDefaultForecastWorkspacePath());
+  }, [navigate]);
 
   // Desktop: native menu commands run the same actions as the browser controls they mirror.
   const runDesktopCommand = useCallback((command: DesktopCommand) => {
@@ -231,6 +229,9 @@ export const AppLayout: React.FC = () => {
         return;
       case 'privacy':
         handleViewPrivacyPolicy();
+        return;
+      case 'usage-data':
+        setShowUsageData(true);
         return;
     }
   }, [handleViewPrivacyPolicy, handleViewTerms, openFeedback, openForecastImport, toggleDocumentation]);
@@ -309,6 +310,7 @@ export const AppLayout: React.FC = () => {
         <BetaFeedbackButton />
         {isFeedbackEnabled() ? <FeedbackDialog open={showFeedback} onOpenChange={setShowFeedback} /> : null}
         <PremiumUpgradeSurveyPrompt blocked={surveyBlocked} />
+        {desktop ? <TelemetrySettingsDialog open={showUsageData} onOpenChange={setShowUsageData} /> : null}
 
         <TermsViewer show={showTermsViewer} onClose={handleCloseTermsViewer} onAccept={handleViewOnlyToSAccept} />
         <PrivacyViewer show={showPrivacyViewer} onClose={handleClosePrivacyViewer} onAccept={handleViewOnlyPrivacyAccept} />

@@ -14,7 +14,7 @@ const IPC = Object.freeze({
   setTitleBarTheme: 'gfc:set-titlebar-theme',
   command: 'gfc:command',
 });
-const COMMANDS = Object.freeze(['import', 'documentation', 'feedback', 'terms', 'privacy']);
+const COMMANDS = Object.freeze(['import', 'documentation', 'feedback', 'terms', 'privacy', 'usage-data']);
 const ORIGIN_ARG = '--gfc-app-origin=';
 
 const appOriginArg = process.argv.find((arg) => arg.startsWith(ORIGIN_ARG));

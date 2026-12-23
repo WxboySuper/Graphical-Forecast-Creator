@@ -40,6 +40,8 @@ describe('useDesktopShell hooks', () => {
     bridge.emit('terms');
     expect(onCommand).toHaveBeenCalledWith('terms');
     unmountDesktop();
+    bridge.emit('terms');
+    expect(onCommand).toHaveBeenCalledTimes(1);
     unmount();
   });
 

@@ -470,3 +470,14 @@
 body:has([role='dialog'], [role='menu'], [aria-modal='true']) .app-navbar--desktop {
   -webkit-app-region: no-drag;
 }
+
+/* Agreement screens have no navbar. This strip keeps the frameless window movable. */
+.desktop-drag-strip {
+  -webkit-app-region: drag;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 160px;
+  height: 32px;
+  z-index: 2147483647;
+}

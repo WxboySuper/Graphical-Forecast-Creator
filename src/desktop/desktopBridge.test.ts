@@ -43,6 +43,13 @@ describe('desktopBridge', () => {
     expect(takeDesktopImportRequest()).toEqual({ file: null });
   });
 
+  it('reports whether an import-capable editor is on screen, so other pages know to move first', () => {
+    expect(requestDesktopImport(null)).toBe(false);
+    const unsubscribe = subscribeDesktopImport(() => undefined);
+    expect(requestDesktopImport(null)).toBe(true);
+    unsubscribe();
+  });
+
   it('stops notifying a subscriber after it unsubscribes', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeDesktopImport(listener);

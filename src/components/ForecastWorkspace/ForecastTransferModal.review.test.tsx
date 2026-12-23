@@ -70,6 +70,31 @@ describe('ForecastTransferModal review regressions', () => {
     expect(screen.queryByText(warning)).not.toBeInTheDocument();
   });
 
+  test('refuses a second dropped file while the first is still importing', async () => {
+    mockedImportForecastTransfer.mockReturnValue(new Promise(() => undefined));
+    const onError = jest.fn();
+    const props = {
+      open: true,
+      direction: 'import' as const,
+      onDirectionChange: jest.fn(),
+      onClose: jest.fn(),
+      forecastCycle: { cycleDate: '2026-04-21', currentDay: 1 as DayType, days: {} },
+      mapView: { center: [0, 0] as [number, number], zoom: 4 },
+      isWorkflowActive: false,
+      isBusy: false,
+      onBusyChange: jest.fn(),
+      onImported: jest.fn(),
+      onExported: jest.fn(),
+      onError,
+      workspaceId: 'severe' as const,
+    };
+    const { rerender } = render(<ForecastTransferModal {...props} initialFile={new File(['{}'], 'a.json')} />);
+    rerender(<ForecastTransferModal {...props} initialFile={new File(['{}'], 'b.json')} />);
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith('An import is already running. Try again when it finishes.'));
+    expect(mockedImportForecastTransfer).toHaveBeenCalledTimes(1);
+  });
+
   test('falls back to an available format before exporting after the workspace changes', async () => {
     mockedExportForecastTransfer.mockResolvedValue(undefined as never);
     const onExported = jest.fn();

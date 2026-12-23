@@ -17,6 +17,7 @@ const {
   DESKTOP_IPC,
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
+  isDesktopCommand,
   isTrustedAppFrame,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
@@ -204,7 +205,6 @@ const createWindow = () => {
           parent: mainWindow,
           titleBarStyle: 'default',
           autoHideMenuBar: true,
-          menuBarVisible: false,
           icon: iconFile,
         },
       };
@@ -213,6 +213,7 @@ const createWindow = () => {
     return { action: 'deny' };
   });
   mainWindow.webContents.on('did-create-window', (child) => {
+    child.setMenuBarVisibility(false);
     // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const guard = (event, url) => {
@@ -294,7 +295,7 @@ let currentChannel = 'stable';
 
 /** Sends a menu command to the page. The menu only ever targets the app window. */
 const sendCommand = (command) => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!isDesktopCommand(command) || !mainWindow || mainWindow.isDestroyed()) return;
   focusMainWindow();
   mainWindow.webContents.send(DESKTOP_IPC.command, command);
 };
