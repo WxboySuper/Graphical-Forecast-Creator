@@ -6,6 +6,7 @@ import {
   createStatusReport,
   createStatusUpdate,
   LATE_DEGRADED_TITLE,
+  LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
@@ -1191,6 +1192,7 @@ const fakeBetterStack = () => {
   const reports = [];
   const incidents = [];
   const monitorIncidents = [];
+  const updateMessages = [];
   const posts = { reports: 0, incidents: 0 };
   const faults = {
     reportNoId: false, incidentNoId: false, listStatus: 0, updateStatus: 0, incidentList: 0, incidentResolve: 0,
@@ -1233,7 +1235,9 @@ const fakeBetterStack = () => {
       const id = path.split('/')[6];
       const report = reports.find((r) => r.id === id);
       if (!report) return json({ errors: ['report not found'] }, 404);
-      if (JSON.parse(init.body).affected_resources[0].status === 'resolved') report.resolved = true;
+      const update = JSON.parse(init.body);
+      updateMessages.push({ reportId: id, message: update.message });
+      if (update.affected_resources[0].status === 'resolved') report.resolved = true;
       return json({}, 201);
     }
     if (method === 'GET' && path === '/api/v8/incidents') {
@@ -1266,7 +1270,7 @@ const fakeBetterStack = () => {
     }
     throw new Error(`unmocked fetch: ${method} ${url}`);
   };
-  return { fetchImpl, faults, posts, calls, reports, incidents, monitorIncidents };
+  return { fetchImpl, faults, posts, calls, reports, incidents, monitorIncidents, updateMessages };
 };
 
 const reuseLateEntries = [
@@ -1396,6 +1400,22 @@ test('a late report orphaned by a failed state write and rollback is closed by t
   await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
   assert.equal(fake.reports.filter((r) => !r.resolved).length, 0);
   assert.equal(fake.posts.reports, 1);
+});
+
+test('an orphaned late report closes with the monitor-downtime notice when an outage is live during recovery', async () => {
+  const fake = fakeBetterStack();
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.updateStatus = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  const orphanId = fake.reports.find((r) => !r.resolved).id;
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  fake.monitorIncidents.push({ id: 'mi-live', monitorId: 'mon-7' });
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  const closing = fake.updateMessages.filter((u) => u.reportId === orphanId);
+  assert.deepEqual(closing.map((u) => u.message), [LATE_SUPERSEDED_BY_MONITOR_MESSAGE]);
 });
 
 test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
