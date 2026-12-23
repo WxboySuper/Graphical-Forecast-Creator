@@ -16,7 +16,7 @@ The VPS uses the Admin SDK, which bypasses Firestore rules. The VPS switch is wh
 ## ✅ Before the window
 
 1. The release owner picks the window and approves it.
-2. **No deploy during the freeze.** The production deploy (`deploy-main-to-vps.yml`) rewrites `/opt/gfc-analytics/config/.env` from generated values. Any deploy during the freeze drops `GFC_WRITE_FREEZE` and silently unfreezes the API. See [known gaps](#-known-gaps).
+2. **No deploy during the freeze.** The production deploy (`deploy-main-to-vps.yml`) rewrites `/opt/gfc-analytics/config/.env` from generated values. Any deploy during the freeze drops `GFC_WRITE_FREEZE` and silently unfreezes the API. See [known gaps](#known-gaps).
 3. Run the checks on the release commit:
 
    ```bash
@@ -48,9 +48,9 @@ Freeze the APIs first, then the client rules, then export. The export runs last 
 
 3. **Wait for in-flight work.** Give running requests a minute to finish. Requests that started before the freeze may still write.
 
-4. **Run the final export** ([below](#-final-export)).
+4. **Run the final export** ([below](#final-export)).
 
-5. **Run the verification checklist** ([below](#-verification)).
+5. **Run the verification checklist** ([below](#verification)).
 
 Only after step 5 passes does the cutover itself start. That work is outside this runbook.
 
@@ -58,7 +58,7 @@ Only after step 5 passes does the cutover itself start. That work is outside thi
 
 Events sent during the freeze are refused, so Stripe keeps them and retries for up to three days. They are not in the final snapshot, and the VPS does not process them while frozen. **The owner must decide before cutover how these events are applied to D1.** Options include replaying them from the Stripe dashboard after the migration, or processing the retries once D1 is live. Keep the window well inside Stripe's retry period.
 
-## 📦 Final export
+## Final export
 
 Run the export script against the Firestore project, with the admin credentials loaded from the private env file (never from the repo):
 
@@ -71,7 +71,7 @@ node server/export-firestore-beta-snapshot.mjs --output <private-directory-outsi
 - The output contains personal data. Keep it outside the repo, restrict access, and never commit it.
 - Record the export's `full-snapshot.jsonl` line count and SHA-256 in the private release log.
 
-## 🔍 Verification
+## Verification
 
 ### API checks
 
@@ -118,7 +118,7 @@ Only use this path before D1 accepts real writes. After that, the cutover cannot
 4. **Check the app.** Sign in, save a forecast, and confirm the write succeeds.
 5. **Record the abort** and the reason in the private release log. Keep the export for reference.
 
-## 🚧 Known gaps
+## Known gaps
 
 - **Deploys drop the switch.** The production deploy writes `config/.env` from generated values and does not preserve `GFC_WRITE_FREEZE`. Until the workflow preserves it, do not deploy during a freeze, and check the switch after any deploy.
 - **The Cloudflare Worker is not frozen.** `GFC_WRITE_FREEZE` covers only `server/`. Before D1 takes real writes, the Worker needs its own gate.
