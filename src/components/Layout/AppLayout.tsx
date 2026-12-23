@@ -12,11 +12,15 @@ import ToSModal from '../ToS/ToSModal';
 import PrivacyPolicyModal from '../PrivacyPolicy/PrivacyPolicyModal';
 import { AlertBanner } from '../AlertBanner';
 import { RootState } from '../../store';
+import { TelemetrySettingsDialog } from '../Telemetry/TelemetryDialogs';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '../../lib/utils';
-import { NAVBAR_HEIGHT } from '../../lib/uiConstants';
+import { DESKTOP_NAVBAR_HEIGHT, NAVBAR_HEIGHT } from '../../lib/uiConstants';
 import { keyboardShortcutKey } from '../../utils/keyboardShortcutKey';
 import { getNavigationKeyboardShortcuts } from '../../config/featureNavigation';
+import { getDefaultForecastWorkspacePath } from '../../routing/forecastWorkspaceRoutes';
+import { isDesktopApp, requestDesktopImport, type DesktopCommand } from '../../desktop/desktopBridge';
+import { useDesktopCommands, useDesktopFileDrop, useDesktopTitleBarTheme } from '../../desktop/useDesktopShell';
 import { isFeedbackEnabled } from '../../config/feedback';
 import FeedbackDialog from '../Feedback/FeedbackDialog';
 import { FeedbackProvider } from '../Feedback/FeedbackContext';
@@ -53,6 +57,8 @@ export const useAppLayout = () => {
 interface DocumentationPanelProps {
   show: boolean;
   onClose: () => void;
+  /** Top offset under the navbar. Only the desktop shell overrides the default. */
+  top?: string;
 }
 
 interface ViewOnlyViewerProps {
@@ -62,21 +68,23 @@ interface ViewOnlyViewerProps {
 }
 
 // Small presentational subcomponent that encapsulates the documentation side-panel. It lives at module scope so React keeps the same component type across AppLayout renders; declaring it inside the layout would remount the drawer (and reset its open tab) on every toast or theme change.
-const DocumentationPanel: React.FC<DocumentationPanelProps> = ({ show, onClose }) => {
+const DocumentationPanel: React.FC<DocumentationPanelProps> = ({ show, onClose, top }) => {
   // Escape is handled by the layout key handler, so the trap only owns Tab, focus, and background isolation.
   const { setModalRef } = useModalFocusTrap({ active: show });
   if (!show) return null;
 
+  const offset = top ?? NAVBAR_HEIGHT;
   return (
     <>
       <div
         className="fixed inset-0 z-[900] bg-black/25"
-        style={{ top: NAVBAR_HEIGHT }}
+        style={{ top: offset }}
         onClick={onClose}
         aria-hidden="true"
       />
       <div
-        className="fixed right-0 bottom-0 top-16 z-[901] w-[440px] max-w-[92vw] bg-background border-l border-border shadow-2xl overflow-y-auto"
+        className={cn('fixed right-0 bottom-0 z-[901] w-[440px] max-w-[92vw] bg-background border-l border-border shadow-2xl overflow-y-auto', !top && 'top-16')}
+        style={top ? { top } : undefined}
         ref={setModalRef}
         role="dialog"
         aria-label="Documentation"
@@ -127,9 +135,11 @@ export const AppLayout: React.FC = () => {
   const [showTermsViewer, setShowTermsViewer] = useState(false);
   const [showPrivacyViewer, setShowPrivacyViewer] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showUsageData, setShowUsageData] = useState(false);
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const darkMode = useSelector((state: RootState) => state.theme.darkMode);
   const navigate = useNavigate();
+  const desktop = isDesktopApp();
   const mainRef = useRef<HTMLElement>(null);
   useRouteOrientation(mainRef);
   const surveyBlocked = usePremiumSurveyBlocked({
@@ -137,6 +147,7 @@ export const AppLayout: React.FC = () => {
     showDocumentation,
     showTermsViewer,
     showPrivacyViewer,
+    showUsageData,
   });
 
   const skipToMainContent = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -197,6 +208,47 @@ export const AppLayout: React.FC = () => {
     // View-only modal does not need accept behavior.
   }, []);
 
+  // Desktop: Ctrl+O and dropped files open the forecast import dialog. Other pages move to a forecast workspace first.
+  const openForecastImport = useCallback((file: File | null) => {
+    if (!requestDesktopImport(file)) navigate(getDefaultForecastWorkspacePath());
+  }, [navigate]);
+
+  // Desktop: native menu commands run the same actions as the browser controls they mirror.
+  const runDesktopCommand = useCallback((command: DesktopCommand) => {
+    switch (command) {
+      case 'import':
+        openForecastImport(null);
+        return;
+      case 'documentation':
+        toggleDocumentation();
+        return;
+      case 'feedback':
+        openFeedback();
+        return;
+      case 'terms':
+        handleViewTerms();
+        return;
+      case 'privacy':
+        handleViewPrivacyPolicy();
+        return;
+      case 'usage-data':
+        setShowUsageData(true);
+        return;
+    }
+  }, [handleViewPrivacyPolicy, handleViewTerms, openFeedback, openForecastImport, toggleDocumentation]);
+
+  const handleDroppedFile = useCallback((file: File) => {
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      addToast('Only forecast .json files can be dropped here.', 'error');
+      return;
+    }
+    openForecastImport(file);
+  }, [addToast, openForecastImport]);
+
+  useDesktopCommands(runDesktopCommand);
+  useDesktopTitleBarTheme(darkMode);
+  useDesktopFileDrop(handleDroppedFile);
+
   // Apply dark mode class to document
   useEffect(() => {
     if (darkMode) {
@@ -209,8 +261,9 @@ export const AppLayout: React.FC = () => {
   // Expose the navbar height to CSS so layouts using var(--app-header-height) stay in sync
   useEffect(() => {
     // The beta banner publishes its height in --beta-banner-height (0px when hidden) so workspaces keep fitting the viewport.
-    document.documentElement.style.setProperty('--app-header-height', `calc(${NAVBAR_HEIGHT} + var(--beta-banner-height, 0px) + var(--alert-banner-height, 0px))`);
-  }, []);
+    const navbarHeight = desktop ? DESKTOP_NAVBAR_HEIGHT : NAVBAR_HEIGHT;
+    document.documentElement.style.setProperty('--app-header-height', `calc(${navbarHeight} + var(--beta-banner-height, 0px) + var(--alert-banner-height, 0px))`);
+  }, [desktop]);
 
   // Keyboard shortcuts for navigation
   useEffect(() => {
@@ -246,7 +299,7 @@ export const AppLayout: React.FC = () => {
         <AlertBanner />
         
         {/* Documentation side-panel (right-side drawer) */}
-        <DocumentationPanel show={showDocumentation} onClose={handleCloseDocumentation} />
+        <DocumentationPanel show={showDocumentation} onClose={handleCloseDocumentation} top={desktop ? DESKTOP_NAVBAR_HEIGHT : undefined} />
 
         {/* Main content area - below navbar */}
         <main id="main-content" ref={mainRef} tabIndex={-1} className="main-content flex-1 min-h-0">
@@ -258,6 +311,7 @@ export const AppLayout: React.FC = () => {
         <BetaFeedbackButton />
         {isFeedbackEnabled() ? <FeedbackDialog open={showFeedback} onOpenChange={setShowFeedback} /> : null}
         <PremiumUpgradeSurveyPrompt blocked={surveyBlocked} />
+        {desktop ? <TelemetrySettingsDialog open={showUsageData} onOpenChange={setShowUsageData} /> : null}
 
         <TermsViewer show={showTermsViewer} onClose={handleCloseTermsViewer} onAccept={handleViewOnlyToSAccept} />
         <PrivacyViewer show={showPrivacyViewer} onClose={handleClosePrivacyViewer} onAccept={handleViewOnlyPrivacyAccept} />

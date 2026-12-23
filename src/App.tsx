@@ -49,6 +49,7 @@ import {
   type ForecastWorkspaceId,
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
+import { isDesktopApp } from './desktop/desktopBridge';
 
 // Heavy feature routes are lazy-loaded so the application shell stays small and
 // independent of the map/editor and secondary workflow chunks. Each route reloads
@@ -174,6 +175,9 @@ const AppProviders: React.FC<React.PropsWithChildren> = ({ children }) => (
   </Provider>
 );
 
+/** The desktop app opens straight into the forecast workspace. The browser keeps the home page. */
+const HomeRoute: React.FC = () => (isDesktopApp() ? <Navigate to={getDefaultForecastWorkspacePath()} replace /> : <HomePage />);
+
 /** Renders the full application route tree. */
 const AppRoutes: React.FC = () => {
   return (
@@ -187,7 +191,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<AppLayout />}>
         {/* Pricing and release notes now live on the marketing site. */}
         <Route path="updates" element={<ExternalRedirect to={MARKETING_UPDATES_URL} label="what's new" />} />
-        <Route index element={<HomePage />} />
+        <Route index element={<HomeRoute />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="pricing" element={<ExternalRedirect to={MARKETING_PRICING_URL} label="pricing" />} />
         <Route path="admin" element={<Suspense fallback={<RouteFallback />}><AdminPage /></Suspense>} />
@@ -261,10 +265,13 @@ const AgreementGate: React.FC = () => {
     setPrivacyAccepted(true);
   }, [setPrivacyAccepted]);
 
-  if (!tosAccepted) return <ToSModal onAccept={handleAcceptToS} />;
+  // The desktop window has no title bar here, so the agreement screens need their own strip to drag by.
+  const dragStrip = isDesktopApp() ? <div className="desktop-drag-strip" aria-hidden="true" /> : null;
+
+  if (!tosAccepted) return <>{dragStrip}<ToSModal onAccept={handleAcceptToS} /></>;
 
   if (!privacyAccepted) {
-    return <PrivacyPolicyModal onAccept={handleAcceptPrivacyPolicy} />;
+    return <>{dragStrip}<PrivacyPolicyModal onAccept={handleAcceptPrivacyPolicy} /></>;
   }
 
   // Keep the routed product tree behind the agreement boundary. Previously the

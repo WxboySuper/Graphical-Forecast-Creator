@@ -7,6 +7,7 @@ import { FlaskConical, MessageSquarePlus, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { DISCORD_INVITE_URL, isBetaBuild, isFeedbackEnabled } from '../../config/feedback';
 import { useFeedback } from './FeedbackContext';
+import { isDesktopApp } from '../../desktop/desktopBridge';
 
 const BANNER_DISMISSED_KEY = 'gfc-beta-banner-dismissed';
 const BANNER_HEIGHT_VAR = '--beta-banner-height';
@@ -120,7 +121,11 @@ const FloatingFeedbackButton: React.FC = () => {
   );
 };
 
-/** Beta-only layout chrome; renders nothing on other deployments. */
-export const BetaFeedbackBanner: React.FC = () => (isBetaBuild() ? <BetaBanner /> : null);
+/**
+ * Beta-only layout chrome; renders nothing on other deployments. The desktop app hides both pieces:
+ * the banner would push its window content down, and the floating button covers forecast controls.
+ * Its Send feedback action stays in the native "more" menu.
+ */
+export const BetaFeedbackBanner: React.FC = () => (isBetaBuild() && !isDesktopApp() ? <BetaBanner /> : null);
 export const BetaFeedbackButton: React.FC = () =>
-  isBetaBuild() && isFeedbackEnabled() ? <FloatingFeedbackButton /> : null;
+  isBetaBuild() && isFeedbackEnabled() && !isDesktopApp() ? <FloatingFeedbackButton /> : null;

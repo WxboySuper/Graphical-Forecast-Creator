@@ -714,6 +714,7 @@ const useForecastPageWorkspace = ({
     onImportResult: handleImportResult,
     onExportComplete: handleExportComplete,
     workspaceId,
+    restoreReady: restoreComplete,
     cloudTools: renderCloudToolbar({
       premiumActive,
       isExpiredPremium,

@@ -63,6 +63,7 @@ export const ForecastWorkspaceModals: React.FC<{
       <ForecastTransferModal
         open={controller.showTransferModal}
         direction={controller.transferDirection}
+        initialFile={controller.transferInitialFile}
         onDirectionChange={controller.onTransferDirectionChange}
         onClose={controller.onCloseTransferModal}
         forecastCycle={controller.forecastCycle}

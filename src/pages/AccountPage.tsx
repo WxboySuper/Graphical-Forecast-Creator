@@ -32,6 +32,7 @@ import { Input } from "../components/ui/input";
 import { useAuth } from "../auth/AuthProvider";
 import BetaAccountLoading from "../components/Beta/BetaAccountLoading";
 import BetaAuthCard from "../components/Beta/BetaAuthCard";
+import { isDesktopApp } from "../desktop/desktopBridge";
 import { useEntitlement } from "../billing/EntitlementProvider";
 import { useUserMetrics } from "../metrics/useUserMetrics";
 import type { RootState } from "../store";
@@ -832,33 +833,45 @@ const SignedOutAccountView: React.FC = () => {
     handleGoogleSignInClick,
   } = useSignedOutAccountAuth();
 
+  const signInCard = (
+    <SignInPrimaryCard
+      isBusy={isBusy}
+      mode={mode}
+      email={email}
+      password={password}
+      confirmPassword={confirmPassword}
+      formError={formError}
+      authError={authError}
+      onGoogleSignIn={handleGoogleSignInClick}
+      onModeChange={setMode}
+      onEmailChange={setEmail}
+      onPasswordChange={setPassword}
+      onConfirmPasswordChange={setConfirmPassword}
+      onEmailSubmit={handleEmailSubmit}
+    />
+  );
+
+  // The desktop app shows only the sign-in panel, centred, with no marketing hero or support card.
+  if (isDesktopApp()) return <DesktopSignInPanel>{signInCard}</DesktopSignInPanel>;
+
   return (
     <div className="account-page-stack">
       <AccountHero description="Sign in to keep your profile and defaults ready across devices. Core forecasting stays free with or without an account." />
 
       <div className="account-signed-out-grid">
-        <div>
-          <SignInPrimaryCard
-            isBusy={isBusy}
-            mode={mode}
-            email={email}
-            password={password}
-            confirmPassword={confirmPassword}
-            formError={formError}
-            authError={authError}
-            onGoogleSignIn={handleGoogleSignInClick}
-            onModeChange={setMode}
-            onEmailChange={setEmail}
-            onPasswordChange={setPassword}
-            onConfirmPasswordChange={setConfirmPassword}
-            onEmailSubmit={handleEmailSubmit}
-          />
-        </div>
+        <div>{signInCard}</div>
         <SignedOutSupportCard />
       </div>
     </div>
   );
 };
+
+/** Compact, centred frame for a sign-in panel in the desktop app. */
+const DesktopSignInPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="gfc-auth-compact mx-auto w-full max-w-sm pt-2" data-testid="desktop-sign-in-panel">
+    {children}
+  </div>
+);
 
 /** Local-only fallback for deployments where hosted accounts are intentionally disabled. */
 const DisabledStateView: React.FC = () => (
@@ -905,9 +918,10 @@ const resolveAccountView = (
   return 'legacy-signed-out';
 };
 
-const BetaSignInCard = () => (
-  <BetaAuthCard title="Sign in to GFC" description="One account for your settings, your plan, and Premium cloud saves." allowSignUp />
-);
+const BetaSignInCard = () => {
+  const card = <BetaAuthCard title="Sign in to GFC" description="One account for your settings, your plan, and Premium cloud saves." allowSignUp />;
+  return isDesktopApp() ? <DesktopSignInPanel>{card}</DesktopSignInPanel> : card;
+};
 
 const BetaAccountError = ({ error, onSignInAgain }: { error: string | null; onSignInAgain: () => void }) => (
   <>

@@ -283,3 +283,33 @@
     transition: none;
   }
 }
+
+/* Desktop app: one narrow column, no marketing list or page frame. The breakpoints above follow the window, not this panel. */
+.gfc-auth-compact .gfc-auth {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'heading'
+    'panel'
+    'details';
+  grid-template-rows: auto;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.gfc-auth-compact .gfc-auth__heading {
+  padding-top: 0;
+  text-align: center;
+}
+
+.gfc-auth-compact .gfc-auth__title {
+  font-size: 1.6rem;
+}
+
+.gfc-auth-compact .gfc-auth__eyebrow,
+.gfc-auth-compact .gfc-auth__perks {
+  display: none;
+}
