@@ -254,6 +254,15 @@ const reuseOrCreateInternalIncident = async (api, { summary, description }) => {
 };
 
 /**
+ * Internal incidents are shared by every deployment on the team, so the summary names this
+ * deployment's monitor. Another deployment's incident then never matches, so it is never adopted
+ * or resolved here.
+ *
+ * @param {{monitorId: string}} api
+ */
+const scopedInternalLateSummary = (api) => `${INTERNAL_LATE_SUMMARY} (monitor ${api.monitorId})`;
+
+/**
  * @param {boolean} isFresh
  * @param {boolean} hasOutage
  * @param {boolean} isLate
@@ -317,7 +326,7 @@ export const runLateDataSync = async ({
   if (isLate && !state.lateInternalIncidentId) {
     await runSyncStep(errors, 'late internal incident create', async () => {
       const { id: incidentId, created } = await reuseOrCreateInternalIncident(api, {
-        summary: INTERNAL_LATE_SUMMARY,
+        summary: scopedInternalLateSummary(api),
         description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
       });
       await trackRemoteStateAfterCreate(
@@ -354,6 +363,49 @@ export const runLateDataSync = async ({
       }, api.fetchImpl);
       state.lateInternalIncidentId = null;
       await persist();
+    });
+  }
+
+  // A healthy tick with no tracked id may still find an item orphaned by a failed state write and
+  // rollback. Closing only what a successful lookup returns keeps a failed lookup from closing anything.
+  if (isFresh && !state.lateDegradedReportId) {
+    await runSyncStep(errors, 'orphaned late degraded report close', async () => {
+      const orphanIds = await listOpenStatusReportIds({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        title: LATE_DEGRADED_TITLE,
+      }, api.fetchImpl);
+      for (const reportId of orphanIds) {
+        try {
+          await createStatusUpdate({
+            token: api.token,
+            statusPageId: api.statusPageId,
+            resourceId: api.resourceId,
+            reportId,
+            message: LATE_RECOVERY_MESSAGE,
+            resourceStatus: 'resolved',
+          }, api.fetchImpl);
+        } catch (error) {
+          if (!isTerminalBetterStackStateError(error)) throw error;
+        }
+      }
+    });
+  }
+
+  if (isFresh && !state.lateInternalIncidentId) {
+    await runSyncStep(errors, 'orphaned internal incident resolve', async () => {
+      const orphanIds = await listOpenInternalIncidentIds({
+        token: api.token,
+        summary: scopedInternalLateSummary(api),
+      }, api.fetchImpl);
+      for (const incidentId of orphanIds) {
+        await resolveInternalIncident({
+          token: api.token,
+          incidentId,
+          resolvedBy: api.requesterEmail,
+        }, api.fetchImpl);
+      }
     });
   }
 

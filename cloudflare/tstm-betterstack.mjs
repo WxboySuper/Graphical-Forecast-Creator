@@ -7,9 +7,14 @@ import { scrubLogText } from './log-scrub.mjs';
 
 export const BETTERSTACK_REQUEST_TIMEOUT_MS = 8_000;
 const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
-const INCIDENTS_PER_PAGE = 50;
+/** The one per_page used by every Better Stack list this client reads. */
+const LIST_PER_PAGE = 50;
 const INCIDENTS_MAX_PAGES = 20;
-const STATUS_REPORTS_PER_PAGE = 250;
+/**
+ * Status reports are listed newest first and there is no resolved filter, so an open-item lookup
+ * reads only this many newest pages. An open report is recent; history beyond the window is not read.
+ */
+export const STATUS_REPORT_SCAN_MAX_PAGES = 2;
 const ERROR_BODY_MAX_LENGTH = 300;
 const MIN_REDACT_SECRET_LENGTH = 6;
 
@@ -275,7 +280,7 @@ export const listOpenMonitorIncidents = async ({
     const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
     url.searchParams.set('resolved', 'false');
     if (monitorFilter) url.searchParams.set('monitor_id', monitorFilter);
-    url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+    url.searchParams.set('per_page', String(LIST_PER_PAGE));
     url.searchParams.set('page', String(page));
     const response = await betterStackFetch(fetchImpl, url.toString(), { headers: authHeaders(token) });
     const { body, text } = await readResponseBody(response);
@@ -327,21 +332,28 @@ export const listOpenMonitorIncidents = async ({
 };
 
 /**
- * Collects unresolved rows from a paged Better Stack list. Throws on any unreadable page so a caller
- * never mistakes a failed lookup for "nothing open" and creates a duplicate.
+ * Collects unresolved rows from a paged Better Stack list, keeping each row id once even when a
+ * page repeats a row from the one before it. Throws on any unreadable page so a caller never
+ * mistakes a failed lookup for "nothing open" and creates a duplicate.
+ *
+ * With `truncateAtMaxPages`, stopping at `maxPages` returns the rows read so far instead of
+ * throwing. Only the status-report window uses that, because its history has no bound.
  *
  * @param {object} options
  * @param {string} options.token
  * @param {string} options.label
  * @param {(page: number) => string} options.buildUrl
  * @param {typeof globalThis.fetch} options.fetchImpl
+ * @param {number} options.maxPages
+ * @param {boolean} [options.truncateAtMaxPages]
  * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, aggregate_state?: unknown, name?: unknown, cause?: unknown}}>>}
  */
 const listUnresolvedRows = async ({
-  token, label, buildUrl, fetchImpl, perPage = INCIDENTS_PER_PAGE,
+  token, label, buildUrl, fetchImpl, maxPages, truncateAtMaxPages = false,
 }) => {
   const rows = [];
-  for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
+  const seenIds = new Set();
+  for (let page = 1; page <= maxPages; page += 1) {
     const response = await betterStackFetch(fetchImpl, buildUrl(page), { headers: authHeaders(token) });
     const { body, text } = await readResponseBody(response);
     if (!response.ok) throw apiError(`${label} failed`, response.status, body, { text, secrets: [token] });
@@ -349,15 +361,20 @@ const listUnresolvedRows = async ({
     if (body.data.some((row) => String(row?.id ?? '').trim() === '')) {
       throw apiError(`${label} had a row without an id`, response.status, body, { text, secrets: [token] });
     }
-    rows.push(...body.data);
-    const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
-    const more = explicit ? hasNext : body.data.length >= perPage;
-    if (!more || body.data.length === 0) return rows;
-    if (page === INCIDENTS_MAX_PAGES) {
-      throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: INCIDENTS_MAX_PAGES }, { secrets: [token] });
+    let pageHasNewRows = false;
+    for (const row of body.data) {
+      const id = String(row.id).trim();
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      pageHasNewRows = true;
+      rows.push(row);
     }
+    const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
+    const more = explicit ? hasNext : body.data.length >= LIST_PER_PAGE;
+    if (!more || body.data.length === 0 || (!explicit && !pageHasNewRows)) return rows;
   }
-  return rows;
+  if (truncateAtMaxPages) return rows;
+  throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: maxPages }, { secrets: [token] });
 };
 
 /** A report that lists no resources is kept; one that lists only other resources is not ours. */
@@ -372,7 +389,8 @@ const coversResource = (row, resourceId) => {
  * Used before creating a report so a lost create id or unpersisted create is reused, not duplicated.
  *
  * The v4 status-reports list has no resolved filter, so closed reports are dropped here by
- * `aggregate_state`.
+ * `aggregate_state`. The list is newest first and only STATUS_REPORT_SCAN_MAX_PAGES pages are
+ * read: a match inside that window is returned, and older history never fails the lookup.
  *
  * @param {object} options
  * @param {string} options.token
@@ -389,11 +407,12 @@ export const listOpenStatusReportIds = async ({
     token,
     label: 'Better Stack status report list',
     fetchImpl,
-    perPage: STATUS_REPORTS_PER_PAGE,
+    maxPages: STATUS_REPORT_SCAN_MAX_PAGES,
+    truncateAtMaxPages: true,
     buildUrl: (page) => {
       const url = new URL(`${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`);
       url.searchParams.set('sort', '-starts_at');
-      url.searchParams.set('per_page', String(STATUS_REPORTS_PER_PAGE));
+      url.searchParams.set('per_page', String(LIST_PER_PAGE));
       url.searchParams.set('page', String(page));
       return url.toString();
     },
@@ -421,10 +440,11 @@ export const listOpenInternalIncidentIds = async ({ token, summary }, fetchImpl 
     token,
     label: 'Better Stack internal incident list',
     fetchImpl,
+    maxPages: INCIDENTS_MAX_PAGES,
     buildUrl: (page) => {
       const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
       url.searchParams.set('resolved', 'false');
-      url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+      url.searchParams.set('per_page', String(LIST_PER_PAGE));
       url.searchParams.set('page', String(page));
       return url.toString();
     },

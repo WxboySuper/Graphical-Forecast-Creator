@@ -397,7 +397,11 @@ test('scheduled handler logs and propagates Better Stack sync failures', async (
   try {
     await assert.rejects(
       () => withFrozenClock(() => worker.scheduled({ cron: TSTM_STATUS_SYNC_CRON }, tstmSyncEnv(bucket))),
-      /update failed/i,
+      (error) => {
+        // Two steps fail here (the outage close and the healthy-tick orphan lookup), so they arrive aggregated.
+        const messages = error instanceof AggregateError ? error.errors.map((item) => item.message) : [error.message];
+        return messages.some((message) => /update failed/i.test(message));
+      },
     );
   } finally {
     console.error = originalError;
