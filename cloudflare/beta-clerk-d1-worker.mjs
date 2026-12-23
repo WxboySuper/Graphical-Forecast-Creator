@@ -288,6 +288,70 @@ function isValidGhostOutlooks(value) {
     && CLIENT_GHOST_OUTLOOK_KEYS.every((key) => typeof value[key] === 'boolean');
 }
 
+// Mirrors isValidMonitorSettings in firestore.rules (#2283). The Clerk client also sends the
+// local-only `mesoscale` key after bootstrap (see readRemoteSettings), so it is accepted when well formed.
+const MONITOR_SETTINGS_KEYS = [
+  'radarMode', 'radarProduct', 'radarSite', 'radarOpacity',
+  'satelliteProduct', 'satelliteOpacity', 'outlookSource', 'outlookType',
+  'mapView', 'animationEnabled', 'animationSpeedMs', 'stormReportsEnabled',
+  'stormReportsFilterTornado', 'stormReportsFilterWind', 'stormReportsFilterHail',
+  'stormReportsMatchOutlookType', 'alertsEnabled', 'alertsOpacity',
+  'alertsShowWatches', 'alertsShowWarnings', 'alertsShowAdvisories',
+  'referenceLayers',
+];
+
+const isNumberInRange = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+const isUnitInterval = (value) => isNumberInRange(value, 0, 1);
+
+function isValidMapView(view) {
+  return isObject(view) && hasExactKeys(view, ['center', 'zoom'])
+    && Array.isArray(view.center) && view.center.length === 2
+    && isNumberInRange(view.center[0], -90, 90) && isNumberInRange(view.center[1], -180, 180)
+    && isNumberInRange(view.zoom, 2, 14);
+}
+
+function isValidOutlookSource(source) {
+  return isObject(source) && hasExactKeys(source, ['kind', 'id'])
+    && ['current', 'local-cycle', 'cloud-cycle'].includes(source.kind)
+    && typeof source.id === 'string' && [...source.id].length <= 128;
+}
+
+function isValidMesoscaleSettings(mesoscale) {
+  return isObject(mesoscale) && hasExactKeys(mesoscale, ['model', 'layers'])
+    && ['hrrr', 'rap', 'rrfs'].includes(mesoscale.model)
+    && Array.isArray(mesoscale.layers)
+    && mesoscale.layers.every((layer) => isObject(layer) && hasExactKeys(layer, ['id', 'opacity'])
+      && typeof layer.id === 'string' && layer.id.trim().length > 0 && isUnitInterval(layer.opacity));
+}
+
+function isValidMonitorSettings(monitor) {
+  return isObject(monitor) && hasExactKeys(monitor, MONITOR_SETTINGS_KEYS, ['mesoscale'])
+    && ['none', 'mrms-conus', 'site'].includes(monitor.radarMode)
+    && ['bref-qcd', 'cref-qcd', 'sr-bref', 'sr-bvel'].includes(monitor.radarProduct)
+    && typeof monitor.radarSite === 'string' && [...monitor.radarSite].length <= 4
+    && isUnitInterval(monitor.radarOpacity)
+    && ['none', 'goes-visible', 'goes-longwave', 'goes-water-vapor', 'goes-shortwave'].includes(monitor.satelliteProduct)
+    && isUnitInterval(monitor.satelliteOpacity)
+    && isValidOutlookSource(monitor.outlookSource)
+    && ['tornado', 'wind', 'hail', 'categorical'].includes(monitor.outlookType)
+    && isValidMapView(monitor.mapView)
+    && typeof monitor.animationEnabled === 'boolean'
+    && Number.isInteger(monitor.animationSpeedMs) && monitor.animationSpeedMs >= 150 && monitor.animationSpeedMs <= 2000
+    && typeof monitor.stormReportsEnabled === 'boolean'
+    && typeof monitor.stormReportsFilterTornado === 'boolean'
+    && typeof monitor.stormReportsFilterWind === 'boolean'
+    && typeof monitor.stormReportsFilterHail === 'boolean'
+    && typeof monitor.stormReportsMatchOutlookType === 'boolean'
+    && typeof monitor.alertsEnabled === 'boolean'
+    && isUnitInterval(monitor.alertsOpacity)
+    && typeof monitor.alertsShowWatches === 'boolean'
+    && typeof monitor.alertsShowWarnings === 'boolean'
+    && typeof monitor.alertsShowAdvisories === 'boolean'
+    && isObject(monitor.referenceLayers) && hasExactKeys(monitor.referenceLayers, ['spcMesoscaleDiscussionEnabled'])
+    && typeof monitor.referenceLayers.spcMesoscaleDiscussionEnabled === 'boolean'
+    && (!Object.hasOwn(monitor, 'mesoscale') || isValidMesoscaleSettings(monitor.mesoscale));
+}
+
 function hasValidClientSettingsFields(settings) {
   const has = (key) => Object.hasOwn(settings, key);
   return (!has('darkMode') || typeof settings.darkMode === 'boolean')
@@ -296,7 +360,8 @@ function hasValidClientSettingsFields(settings) {
     && (!has('baseMapStyle') || CLIENT_BASE_MAP_STYLES.includes(settings.baseMapStyle))
     && (!has('ghostOutlooks') || isValidGhostOutlooks(settings.ghostOutlooks))
     && (!has('defaultForecasterName') || (typeof settings.defaultForecasterName === 'string' && [...settings.defaultForecasterName].length <= 200))
-    && (!has('forecastUiVariant') || CLIENT_FORECAST_UI_VARIANTS.includes(settings.forecastUiVariant));
+    && (!has('forecastUiVariant') || CLIENT_FORECAST_UI_VARIANTS.includes(settings.forecastUiVariant))
+    && (!has('monitorSettings') || isValidMonitorSettings(settings.monitorSettings));
 }
 
 async function saveUserSettings(request, env, user) {
