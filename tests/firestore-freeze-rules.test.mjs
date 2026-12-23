@@ -1,0 +1,122 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Static checks for the prepared cutover freeze rules. These run without the
+// Firestore emulator: they compare the freeze file against firestore.rules
+// structurally. The freeze file is never deployed by any workflow.
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CURRENT_RULES = path.join(ROOT, 'firestore.rules');
+const FREEZE_RULES = path.join(ROOT, 'server', 'cutover', 'firestore.freeze.rules');
+const WRITE_OPS = ['write', 'create', 'update', 'delete'];
+
+/** Removes // comments and collapses whitespace so formatting differences are ignored. */
+const normalize = (text) => text.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Splits rules into the shared header (functions) and a flat list of allow
+ * statements, each tagged with the match path it sits under.
+ */
+const parseRules = (source) => {
+  const text = source.replace(/\/\/[^\n]*/g, '');
+  const firstMatch = text.search(/\bmatch\s+\S+\s*\{/);
+  const header = normalize(text.slice(0, firstMatch));
+  const pattern = /\bmatch\s+(\S+)\s*\{|\ballow\s+([a-z, ]+?)\s*:\s*([^;]+?)\s*;|([{}])/g;
+  const stack = [];
+  const matchPaths = [];
+  const allows = [];
+  let depth = 0;
+  for (const token of text.matchAll(pattern)) {
+    if (token[1] !== undefined) {
+      depth += 1;
+      stack.push({ path: token[1], depth });
+      matchPaths.push(token[1]);
+    } else if (token[2] !== undefined) {
+      allows.push({
+        path: stack.at(-1)?.path ?? '',
+        ops: token[2].split(',').map((op) => op.trim()).filter(Boolean),
+        condition: normalize(token[3]),
+      });
+    } else if (token[4] === '{') {
+      depth += 1;
+    } else if (token[4] === '}') {
+      if (stack.at(-1)?.depth === depth) stack.pop();
+      depth -= 1;
+    }
+  }
+  return { header, matchPaths, allows };
+};
+
+const readRules = async (file) => parseRules(await readFile(file, 'utf8'));
+
+describe('firestore freeze rules', async () => {
+  const current = await readRules(CURRENT_RULES);
+  const freeze = await readRules(FREEZE_RULES);
+
+  test('the shared helper functions match the current rules exactly', () => {
+    assert.equal(freeze.header, current.header);
+  });
+
+  test('the same collection paths are declared in the same order', () => {
+    assert.deepEqual(freeze.matchPaths, current.matchPaths);
+  });
+
+  test('no read rule changes: every path grants the same read conditions as today', () => {
+    const readConditions = (rules) => {
+      const byPath = new Map();
+      for (const allow of rules.allows) {
+        if (!allow.ops.includes('read')) continue;
+        byPath.set(allow.path, [...(byPath.get(allow.path) ?? []), allow.condition]);
+      }
+      return byPath;
+    };
+    assert.deepEqual(
+      Object.fromEntries(readConditions(freeze)),
+      Object.fromEntries(readConditions(current)),
+    );
+    assert.ok(readConditions(current).size > 0, 'expected the current rules to declare read rules');
+  });
+
+  test('no write, create, update or delete rule grants access in the freeze file', () => {
+    const writeGrants = freeze.allows.filter(
+      (allow) => allow.ops.some((op) => WRITE_OPS.includes(op)) && allow.condition !== 'false',
+    );
+    assert.deepEqual(writeGrants, []);
+  });
+
+  test('every collection that accepts writes today is explicitly closed in the freeze file', () => {
+    const writablePaths = new Set(
+      current.allows
+        .filter((allow) => allow.ops.some((op) => WRITE_OPS.includes(op)))
+        .map((allow) => allow.path),
+    );
+    const closedPaths = new Set(
+      freeze.allows
+        .filter((allow) => allow.ops.includes('write') && allow.condition === 'false')
+        .map((allow) => allow.path),
+    );
+    for (const writablePath of writablePaths) {
+      assert.ok(closedPaths.has(writablePath), `${writablePath} must deny writes in the freeze file`);
+    }
+  });
+});
+
+describe('firestore freeze rules are not wired into deployment', () => {
+  test('firebase.json still deploys only firestore.rules', async () => {
+    const firebase = JSON.parse(await readFile(path.join(ROOT, 'firebase.json'), 'utf8'));
+    assert.equal(firebase.firestore.rules, 'firestore.rules');
+  });
+
+  test('no GitHub workflow or deploy script references the freeze rules', async () => {
+    const workflowDir = path.join(ROOT, '.github', 'workflows');
+    const files = (await readdir(workflowDir)).map((name) => path.join(workflowDir, name));
+    files.push(path.join(ROOT, 'package.json'));
+    for (const file of files) {
+      const body = await readFile(file, 'utf8');
+      assert.doesNotMatch(body, /firestore\.freeze|cutover\/firestore/, path.basename(file));
+    }
+  });
+});
