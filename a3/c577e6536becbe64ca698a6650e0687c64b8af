@@ -1,0 +1,26 @@
+scripts/resolve-production-auth-backend.test.mjs
+  s_9e72ae39f83a97::t_de908532caee2a 131
+.github/workflows/release-stable.yml
+  s_9e72ae39f83a97::t_29cba2c2bc2d9f 63
+scripts/resolve-production-auth-backend.mjs
+  s_9e72ae39f83a97::t_6ac5f4a21e2b03 73-74
+  s_9e72ae39f83a97::t_dcd008ae9a8270 51-62
+docs/agents/release-ops.md
+  s_9e72ae39f83a97::t_ce071133d7ce4a 99-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3c577e6536becbe64ca698a6650e0687c64b8af",
+  "prompts": {},
+  "sessions": {
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
