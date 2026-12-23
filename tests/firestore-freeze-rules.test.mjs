@@ -19,8 +19,9 @@ const normalize = (text) => text.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ')
 /**
  * Returns every `function name(...) { ... }` in the rules, normalized, in
  * source order. Helpers sit inside the database match block, so they are found
- * by name rather than by position. Bodies are matched by brace depth because
- * string literals can contain braces (for example `[0-9]{4}`).
+ * by name rather than by position. Bodies are matched by brace depth; string
+ * literals are not skipped, so this relies on their braces being balanced
+ * (as in `[0-9]{4}`).
  */
 const extractHelpers = (text) => {
   const helpers = [];
