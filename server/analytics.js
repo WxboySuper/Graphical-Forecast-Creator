@@ -3,6 +3,7 @@
 const { initSentry } = require('./sentry');
 const { configureApp } = require('./analytics-app');
 const { ensureCustomProductsCapabilityAtStartup } = require('./feature-capabilities');
+const { runStartupWrites } = require('./startup-writes');
 const { logWriteFreezeState } = require('./write-freeze');
 
 /** Loads env vars, creates the Express app, and binds the analytics server. */
@@ -16,7 +17,10 @@ async function start() {
 
   const app = express();
   configureApp(app, express);
-  await ensureCustomProductsCapabilityAtStartup();
+  await runStartupWrites({
+    env: process.env,
+    ensureCapability: ensureCustomProductsCapabilityAtStartup,
+  });
   const { logCapabilityStartupState } = require('./capabilities');
   logCapabilityStartupState(process.env);
   logWriteFreezeState(process.env);
