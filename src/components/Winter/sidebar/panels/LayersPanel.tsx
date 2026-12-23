@@ -161,7 +161,8 @@ const applyLayerEdit = (previous: WinterForecastDoc, layer: WinterLayer, existin
 });
 
 // Layer names must identify one layer in the list, area labels and legend, so compare ignoring case and outer spaces.
-const sameLayerName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+const layerNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+const sameLayerName = (a: string, b: string): boolean => layerNameKey(a) === layerNameKey(b);
 
 const duplicateLayerNameMessage = (name: string): string =>
   `A layer named "${name.trim()}" already exists. Choose a different name.`;

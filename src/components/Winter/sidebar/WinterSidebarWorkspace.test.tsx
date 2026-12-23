@@ -294,7 +294,7 @@ describe('WinterSidebarWorkspace', () => {
     // Renaming onto an existing name is rejected and the saved name is unchanged.
     fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
     form = screen.getByRole('form', { name: 'Edit layer' });
-    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snowfall total' } });
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snowfall   total' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
     expect(screen.getByRole('alert')).toHaveTextContent('A layer named "Snowfall total" already exists.');
     expect(screen.getByRole('form', { name: 'Edit layer' })).toBeInTheDocument();
