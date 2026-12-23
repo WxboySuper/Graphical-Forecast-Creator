@@ -9,6 +9,7 @@ import {
   listOpenMonitorIncidents,
   listOpenStatusReportIds,
   resolveInternalIncident,
+  STATUS_REPORT_SCAN_MAX_PAGES,
 } from './tstm-betterstack.mjs';
 
 test('resolveInternalIncident accepts 404 and varied already-resolved 409 bodies', async () => {
@@ -530,12 +531,64 @@ test('listOpenStatusReportIds asks for open reports and keeps only unresolved ma
   assert.equal(url.searchParams.get('sort'), '-starts_at');
 });
 
-test('listOpenStatusReportIds fails closed when history runs past the page cap', async () => {
-  const fetchImpl = async () => new Response(JSON.stringify({
-    data: [{ id: 'r-1', attributes: { title: 'T', aggregate_state: 'resolved' } }],
-    pagination: { next: 'more' },
-  }), { status: 200 });
-  await assert.rejects(() => listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), /exceeded page cap/);
+test('listOpenStatusReportIds stops at the bounded newest window and still returns a match inside it', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    calls += 1;
+    const page = Number(new URL(String(url)).searchParams.get('page'));
+    const data = page === 1
+      ? [{ id: 'r-open', attributes: { title: 'T', aggregate_state: 'degraded' } }]
+      : [{ id: `old-${page}`, attributes: { title: 'T', aggregate_state: 'resolved' } }];
+    return new Response(JSON.stringify({ data, pagination: { next_page: page + 1 } }), { status: 200 });
+  };
+  const ids = await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl);
+  assert.deepEqual(ids, ['r-open']);
+  assert.equal(calls, STATUS_REPORT_SCAN_MAX_PAGES);
+});
+
+test('listOpenStatusReportIds returns nothing instead of throwing when history is longer than the window', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    calls += 1;
+    const page = Number(new URL(String(url)).searchParams.get('page'));
+    return new Response(JSON.stringify({
+      data: [{ id: `old-${page}`, attributes: { title: 'T', aggregate_state: 'resolved' } }],
+      pagination: { next_page: page + 1 },
+    }), { status: 200 });
+  };
+  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), []);
+  assert.equal(calls, STATUS_REPORT_SCAN_MAX_PAGES);
+});
+
+test('open-item lookups keep each row once when a row repeats across pages', async () => {
+  const report = (id) => ({ id, attributes: { title: 'T', name: 'T', aggregate_state: 'degraded' } });
+  const reportPages = [
+    { data: [report('r-1'), report('r-2')], pagination: { next_page: 2 } },
+    { data: [report('r-2'), report('r-3')], pagination: { next_page: null } },
+  ];
+  let reportCalls = 0;
+  const reportFetch = async () => new Response(JSON.stringify(reportPages[reportCalls++]), { status: 200 });
+  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, reportFetch), ['r-1', 'r-2', 'r-3']);
+
+  const incidentPages = [
+    { data: [{ id: 'i-1', attributes: { name: 'T' } }, { id: 'i-2', attributes: { name: 'T' } }], pagination: { next_page: 2 } },
+    { data: [{ id: 'i-2', attributes: { name: 'T' } }, { id: 'i-3', attributes: { name: 'T' } }], pagination: { next_page: null } },
+  ];
+  let incidentCalls = 0;
+  const incidentFetch = async () => new Response(JSON.stringify(incidentPages[incidentCalls++]), { status: 200 });
+  assert.deepEqual(await listOpenInternalIncidentIds({ token: 't', summary: 'T' }, incidentFetch), ['i-1', 'i-2', 'i-3']);
+});
+
+test('open-item lookups and the monitor list share one per_page value', async () => {
+  const perPageSeen = [];
+  const fetchImpl = async (url) => {
+    perPageSeen.push(new URL(String(url)).searchParams.get('per_page'));
+    return new Response(JSON.stringify({ data: [], pagination: { next_page: null } }), { status: 200 });
+  };
+  await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl);
+  await listOpenInternalIncidentIds({ token: 't', summary: 'T' }, fetchImpl);
+  await listOpenMonitorIncidents({ token: 't', monitorId: 'mon-7' }, fetchImpl);
+  assert.equal(new Set(perPageSeen).size, 1);
 });
 
 test('open-item lookups reject a row without an id', async () => {
@@ -596,4 +649,14 @@ test('listOpenInternalIncidentIds matches unresolved incidents by summary', asyn
   assert.equal(url.pathname, '/api/v8/incidents');
   assert.equal(url.searchParams.get('resolved'), 'false');
   assert.equal(url.searchParams.has('monitor_id'), false);
+});
+
+test('listOpenInternalIncidentIds matches an incident whose only match is attributes.cause', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'i-cause', attributes: { name: 'Something else', cause: 'Scoped late summary [mon-7]' } }],
+  }), { status: 200 });
+  assert.deepEqual(
+    await listOpenInternalIncidentIds({ token: 't', summary: 'Scoped late summary [mon-7]' }, fetchImpl),
+    ['i-cause'],
+  );
 });

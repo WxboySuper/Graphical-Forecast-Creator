@@ -5,6 +5,7 @@ import {
   createInternalIncident,
   createStatusReport,
   createStatusUpdate,
+  LATE_DEGRADED_TITLE,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
@@ -1191,7 +1192,10 @@ const fakeBetterStack = () => {
   const incidents = [];
   const monitorIncidents = [];
   const posts = { reports: 0, incidents: 0 };
-  const faults = { reportNoId: false, incidentNoId: false, listStatus: 0, updateStatus: 0 };
+  const faults = {
+    reportNoId: false, incidentNoId: false, listStatus: 0, updateStatus: 0, incidentList: 0, incidentResolve: 0,
+  };
+  const calls = { statusList: 0, incidentList: 0 };
   let seq = 0;
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
   const fetchImpl = async (url, init = {}) => {
@@ -1199,14 +1203,29 @@ const fakeBetterStack = () => {
     const method = init.method ?? 'GET';
     const path = parsed.pathname;
     if (method === 'GET' && path === '/api/v4/status-pages/sp-1/status-reports') {
+      calls.statusList += 1;
       if (faults.listStatus) return json({ errors: ['list unavailable'] }, faults.listStatus);
-      return json({ data: reports.map((r) => ({ id: r.id, attributes: { title: r.title, aggregate_state: r.resolved ? 'resolved' : 'degraded' } })) });
+      // Newest first, paged like Better Stack: a bounded window never sees the whole history.
+      const perPage = Number(parsed.searchParams.get('per_page') ?? 50);
+      const page = Number(parsed.searchParams.get('page') ?? 1);
+      const ordered = [...reports].reverse();
+      const start = (page - 1) * perPage;
+      const rows = ordered.slice(start, start + perPage).map((r) => ({
+        id: r.id,
+        attributes: {
+          title: r.title,
+          aggregate_state: r.resolved ? 'resolved' : 'degraded',
+          affected_resources: r.resource ? [{ status_page_resource_id: r.resource }] : [],
+        },
+      }));
+      const more = start + perPage < ordered.length;
+      return json({ data: rows, pagination: { next_page: more ? page + 1 : null } });
     }
     if (method === 'POST' && path === '/api/v4/status-pages/sp-1/status-reports') {
       posts.reports += 1;
       const body = JSON.parse(init.body);
       const id = `report-${(seq += 1)}`;
-      reports.push({ id, title: body.title, resolved: false });
+      reports.push({ id, title: body.title, resolved: false, resource: body.affected_resources?.[0]?.status_page_resource_id });
       return faults.reportNoId ? json({}, 201) : json({ data: { id } }, 201);
     }
     if (method === 'POST' && path.startsWith('/api/v4/status-pages/sp-1/status-reports/') && path.endsWith('/status-updates')) {
@@ -1226,6 +1245,8 @@ const fakeBetterStack = () => {
             .map((i) => ({ id: i.id, attributes: { cause: 'Status 503' }, relationships: { monitor: { data: { id: i.monitorId } } } })),
         });
       }
+      calls.incidentList += 1;
+      if (faults.incidentList) return json({ errors: ['incident list unavailable'] }, faults.incidentList);
       return json({
         data: incidents.filter((i) => !i.resolved).map((i) => ({ id: i.id, attributes: { name: i.summary } })),
       });
@@ -1238,13 +1259,14 @@ const fakeBetterStack = () => {
       return faults.incidentNoId ? json({}, 200) : json({ data: { id } }, 201);
     }
     if (method === 'POST' && path.startsWith('/api/v8/incidents/') && path.endsWith('/resolve')) {
+      if (faults.incidentResolve) return json({ errors: ['resolve unavailable'] }, faults.incidentResolve);
       const incident = incidents.find((i) => i.id === path.split('/')[4]);
       if (incident) incident.resolved = true;
       return json({}, 200);
     }
     throw new Error(`unmocked fetch: ${method} ${url}`);
   };
-  return { fetchImpl, faults, posts, reports, incidents, monitorIncidents };
+  return { fetchImpl, faults, posts, calls, reports, incidents, monitorIncidents };
 };
 
 const reuseLateEntries = [
@@ -1359,4 +1381,107 @@ test('a failed state write while adopting an open report leaves that report open
   await assert.rejects(() => runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
   assert.equal(fake.posts.reports, 0);
   assert.equal(fake.reports[0].resolved, false);
+});
+
+test('a late report orphaned by a failed state write and rollback is closed by the next healthy tick', async () => {
+  const fake = fakeBetterStack();
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.updateStatus = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 0);
+  assert.equal(fake.posts.reports, 1);
+});
+
+test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
+  const fake = fakeBetterStack();
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.incidentResolve = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 1);
+
+  control.crashed = false;
+  fake.faults.incidentResolve = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 0);
+  assert.equal(fake.posts.incidents, 1);
+});
+
+test('a healthy tick resolves no orphan while the open-item lookup is failing', async () => {
+  const fake = fakeBetterStack();
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.updateStatus = 500;
+  fake.faults.incidentResolve = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  fake.faults.incidentResolve = 0;
+  fake.faults.listStatus = 500;
+  fake.faults.incidentList = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 1);
+
+  fake.faults.listStatus = 0;
+  fake.faults.incidentList = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 0);
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 0);
+});
+
+test('a second deployment on the same team neither adopts nor resolves this deployment internal incident', async () => {
+  const fake = fakeBetterStack();
+  const bucketA = bucketWith({});
+  const bucketB = bucketWith({});
+  const envA = baseEnv(bucketA);
+  const envB = { ...baseEnv(bucketB), BETTERSTACK_TSTM_MONITOR_ID: 'mon-8', BETTERSTACK_TSTM_RESOURCE_ID: 'res-other' };
+
+  await runTstmStatusSync({ env: envB, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  const incidentB = (await loadOpsState(bucketB)).lateInternalIncidentId;
+  await runTstmStatusSync({ env: envA, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  const incidentA = (await loadOpsState(bucketA)).lateInternalIncidentId;
+  assert.equal(fake.posts.incidents, 2);
+  assert.notEqual(incidentA, incidentB);
+
+  await runTstmStatusSync({ env: envA, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.deepEqual(fake.incidents.filter((i) => !i.resolved).map((i) => i.id), [incidentB]);
+});
+
+test('a long status-report history keeps an open report inside the window without duplicating it', async () => {
+  const fake = fakeBetterStack();
+  for (let i = 0; i < 300; i += 1) {
+    fake.reports.push({ id: `old-${i}`, title: 'Other report', resolved: true, resource: 'res-tstm' });
+  }
+  fake.reports.push({ id: 'report-open', title: LATE_DEGRADED_TITLE, resolved: false, resource: 'res-tstm' });
+  const bucket = bucketWith({});
+  await runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.reports, 0);
+  assert.equal((await loadOpsState(bucket)).lateDegradedReportId, 'report-open');
+});
+
+test('a long status-report history does not block creating a new late report', async () => {
+  const fake = fakeBetterStack();
+  for (let i = 0; i < 300; i += 1) {
+    fake.reports.push({ id: `old-${i}`, title: 'Other report', resolved: true, resource: 'res-tstm' });
+  }
+  const bucket = bucketWith({});
+  await runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.reports, 1);
+  assert.equal((await loadOpsState(bucket)).lateDegradedReportId, fake.reports.at(-1).id);
+});
+
+test('a healthy tick adds one open-item lookup per list and creates nothing', async () => {
+  const fake = fakeBetterStack();
+  await runTstmStatusSync({ env: baseEnv(bucketWith({})), now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.calls.statusList, 1);
+  assert.equal(fake.calls.incidentList, 1);
+  assert.equal(fake.posts.reports + fake.posts.incidents, 0);
 });
