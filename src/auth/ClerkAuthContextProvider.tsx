@@ -682,6 +682,9 @@ const useVisibleClerkAccount = (
 ): { user: User | null; status: AuthStatus } =>
   awaitingCarryOver ? { user: null, status: 'loading' } : { user: currentUser, status };
 
+const isClerkConfigured = (): boolean =>
+  typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__);
+
 const useClerkSession = () => {
   const { isLoaded, isSignedIn, getToken } = useClerkAuth();
   const clerk = useClerk();
@@ -981,7 +984,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     syncedSettings: state.bootstrapKey === currentUser?.uid ? state.syncedSettings : null,
     error: state.error,
     migrationWarning: selectClerkMigrationWarning(state.bootstrapKey, currentUser?.uid, state.migrationWarning),
-    hostedAuthEnabled: typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__),
+    hostedAuthEnabled: isClerkConfigured(),
     betaAccess: state.betaAccess,
     betaAccessLoading: state.betaAccessLoading,
     signInWithGoogle: disabledAuthAction,
