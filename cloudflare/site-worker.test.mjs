@@ -257,18 +257,24 @@ test('the exact assets mount never receives the SPA HTML fallback', async () => 
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
-test('non-2xx HTML responses under the assets mount pass through unchanged', async () => {
+test('non-2xx HTML responses under the assets mount keep status and body but never inherit the immutable cache header', async () => {
   for (const status of [301, 403, 404, 500, 503]) {
-    const expected = new Response(`<html><body>error ${status}</body></html>`, {
+    const upstream = new Response(`<html><body>error ${status}</body></html>`, {
       status,
-      headers: { 'content-type': 'text/html; charset=utf-8', 'x-asset-error': String(status) },
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'x-asset-error': String(status),
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
     });
     const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
-      ASSETS: { fetch: () => Promise.resolve(expected) },
+      ASSETS: { fetch: () => Promise.resolve(upstream) },
     });
-    assert.equal(response, expected, String(status));
-    assert.equal(response.status, status);
+    assert.equal(response.status, status, String(status));
     assert.equal(response.headers.get('x-asset-error'), String(status));
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.equal(response.headers.get('cache-control'), 'no-store', String(status));
+    assert.equal(await response.text(), `<html><body>error ${status}</body></html>`, String(status));
   }
 });
 
