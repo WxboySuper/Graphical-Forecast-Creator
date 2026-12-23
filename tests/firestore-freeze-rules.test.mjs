@@ -38,7 +38,7 @@ const parseRules = (source) => {
       allows.push({
         path: stack.at(-1)?.path ?? '',
         ops: token[2].split(',').map((op) => op.trim()).filter(Boolean),
-        condition: normalize(token[3]),
+        condition: normalize(token[3]).replace(/^if\s+/, ''),
       });
     } else if (token[4] === '{') {
       depth += 1;
