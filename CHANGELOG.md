@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Auto-categorical worker recovery:** After consecutive worker failures exhaust the restart limit, automatic categorical derivation now recovers on a later edit once a 30-second cooldown passes, without requiring a page reload.
 - **Import error messages:** Invalid JSON, GFC package, and KMZ imports now show plain-language errors while the raw parser error is logged to the console.
 - **Winter workspace imports:** Importing a Winter forecast file into another workspace now explains that the file belongs to Winter and should be opened there.
 - **Dark-mode Live Preview:** The Discussion Live Preview text block now uses the dark panel background instead of a lighter surface in dark mode.
