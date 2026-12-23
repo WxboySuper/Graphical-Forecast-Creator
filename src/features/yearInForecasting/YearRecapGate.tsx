@@ -1,4 +1,4 @@
-/** Friendly gate states shown before the recap opens: sign-in, loading, empty, and error. */
+/** Friendly gate states shown around the recap: loading, data error, and auth states. */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Cloud } from 'lucide-react';
@@ -33,22 +33,6 @@ const YearRecapGate: React.FC<YearRecapGateProps> = ({ eyebrow, title, body, chi
   </div>
 );
 
-/** Signed-out prompt. Recap data and controls never mount until an account is signed in. */
-export const SignedOutPrompt: React.FC = () => (
-  <YearRecapGate
-    eyebrow="Your recap is waiting"
-    title="Sign in to see your forecast year"
-    body="Year in Forecasting builds your recap from the forecasts saved to your account. Sign in and we will bring it all together."
-  >
-    <Link className="yif-btn yif-btn--primary" to="/account">
-      Sign in
-    </Link>
-    <Link className="yif-btn yif-btn--ghost" to="/">
-      Back to home
-    </Link>
-  </YearRecapGate>
-);
-
 /** Shown while the account recap data resolves. */
 export const RecapLoadingPrompt: React.FC = () => (
   <YearRecapGate
@@ -57,22 +41,6 @@ export const RecapLoadingPrompt: React.FC = () => (
     body="This only takes a moment. We are checking the forecasts saved to your account."
     busy
   />
-);
-
-/** Shown when the account has no forecasts recorded for the recap. */
-export const RecapEmptyPrompt: React.FC = () => (
-  <YearRecapGate
-    eyebrow="Nothing to recap yet"
-    title="Your first forecast starts the story"
-    body="Once you have saved some forecasts this year, come back here to see your recap."
-  >
-    <Link className="yif-btn yif-btn--primary" to="/forecast">
-      Start forecasting
-    </Link>
-    <Link className="yif-btn yif-btn--ghost" to="/">
-      Back to home
-    </Link>
-  </YearRecapGate>
 );
 
 /** Shown when the account recap data cannot be read. */

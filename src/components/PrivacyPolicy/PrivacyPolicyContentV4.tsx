@@ -1,7 +1,7 @@
 import React from 'react';
 import ContactEmailLink from '../ContactEmailLink';
 
-/** Firebase-era in-app privacy policy body (Version 4). */
+/** Firebase-era in-app privacy policy body (Version 5). */
 export const PrivacyPolicyContentV4: React.FC = () => (
   <>
     <p>
@@ -48,7 +48,7 @@ export const PrivacyPolicyContentV4: React.FC = () => (
 
     <h3>5. Usage Counts, Optional Feature Statistics &amp; Progress Metrics</h3>
     <p>
-      We collect usage information in three separate layers so you can see exactly what each one does.
+      We collect usage information in three separate layers so you can see exactly what each one does. GFC may publish combined totals from account progress metrics when the totals do not identify anyone.
     </p>
     <p>
       <em>Always on (no cookies and no identifier stored on your device).</em> GFC counts how many people use it each day. When
@@ -96,7 +96,7 @@ export const PrivacyPolicyContentV4: React.FC = () => (
     <p>
       If you are signed in, we also store limited progress metrics tied to your account so we can show you your own
       activity inside GFC. This may include values such as active-day streak, total active days, forecast saves, cloud
-      saves, discussions written, and verification sessions run. These account metrics are visible only to you inside
+      saves, discussions written, and verification sessions run. Your individual account metrics are visible only to you inside
       your account view. To avoid counting the same device twice for the same account, the hosted app keeps a random
       device identifier in your browser&apos;s local storage. When you are signed in, our server stores short daily
       de-duplication records for your account to count active devices (up to five per day). They contain your account
