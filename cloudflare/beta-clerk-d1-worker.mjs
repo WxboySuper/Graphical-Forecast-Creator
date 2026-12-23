@@ -498,13 +498,31 @@ async function saveWorkflowAwareness(request, env, user) {
   return persistWorkflowAwareness(env, user.clerk_id, cycleId, dataJson);
 }
 
+// Mirrors isValidWorkflowAwarenessDocument in firestore.rules (#2282).
+const WORKFLOW_RECORD_KEYS = ['consentVersion', 'schemaVersion', 'metadata'];
+const WORKFLOW_METADATA_KEYS = ['cycleId', 'workflowId', 'cycleDate', 'status', 'outlookVersions', 'createdAt', 'updatedAt'];
+
+function hasExactKeys(value, required, optional = []) {
+  return required.every((key) => Object.hasOwn(value, key))
+    && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
+}
+
+function isValidWorkflowRecordEnvelope(record) {
+  return isObject(record) && hasExactKeys(record, WORKFLOW_RECORD_KEYS)
+    && record.consentVersion === 1 && record.schemaVersion === 1
+    && isObject(record.metadata) && hasExactKeys(record.metadata, WORKFLOW_METADATA_KEYS);
+}
+
+function invalidWorkflowRecord() { return { response: json({ error: 'Invalid workflow record.' }, 400) }; }
+
 function parseWorkflowAwarenessInput(body) {
   if (body === BODY_TOO_LARGE) return { response: json({ error: 'Request body is too large.' }, 413) };
   const metadata = body?.record?.metadata;
-  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return { response: json({ error: 'Invalid workflow record.' }, 400) };
+  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return invalidWorkflowRecord();
   const cycleId = metadata.cycleId.trim();
-  if (!cycleId || cycleId.includes('/')) return { response: json({ error: 'Invalid workflow record.' }, 400) };
+  if (!cycleId || cycleId.includes('/')) return invalidWorkflowRecord();
   body.record.metadata.cycleId = cycleId;
+  if (!isValidWorkflowRecordEnvelope(body.record)) return invalidWorkflowRecord();
   const dataJson = JSON.stringify(body.record);
   if (new TextEncoder().encode(dataJson).length > MAX_CYCLE_BYTES) return { response: json({ error: 'Workflow record is too large.' }, 413) };
   return { cycleId, dataJson };
