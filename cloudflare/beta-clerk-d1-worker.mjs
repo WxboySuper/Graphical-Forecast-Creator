@@ -2,6 +2,7 @@
 import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
 import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
+import { isFrozenWrite, isWriteFreezeEnabled, writeFreezeResponse } from './write-freeze.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { getFutureCancelAtUnix, getSubscriptionPeriodEndUnix } from '../server/billing-stripe-period.js';
 import { BODY_LIMITS, MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
@@ -1610,6 +1611,7 @@ async function handleApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
+  if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
   const identity = await authenticate(request, env);
   if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
 
@@ -1918,6 +1920,8 @@ async function handleTstmStatusSyncTrigger(request, env, ctx) {
 
 /** Routes a beta API request to the internal trigger, Clerk webhook handler, or the D1-backed API. */
 async function handleBetaApiRequest(request, env, url, ctx) {
+  // Webhooks and the internal trigger write without going through handleApi.
+  if (isFrozenWrite(env, request, url.pathname)) return writeFreezeResponse();
   if (url.pathname === '/api/internal/tstm-status-sync') return handleTstmStatusSyncTrigger(request, env, ctx);
   if (url.pathname === '/api/webhooks/clerk' && request.method === 'POST') return handleClerkWebhook(request, env, ctx);
   try { return await handleApi(request, env, ctx); }
@@ -1933,6 +1937,10 @@ export default {
     return handleBetaApiRequest(request, env, url, ctx);
   },
   async scheduled(controller, env, ctx) {
+    if (isWriteFreezeEnabled(env)) {
+      console.warn('[beta-worker] scheduled job skipped: GFC_WRITE_FREEZE is on');
+      return;
+    }
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
       await runTstmStatusSyncTask(env, ctx, 'scheduled');
