@@ -6,19 +6,24 @@ For the one-way move from Firebase sign-in to Clerk (#1913). Firebase passwords 
 
 The Worker links saved data to a Clerk account by the account's **verified primary email**, on first sign-in. It does not matter whether Firebase had verified that address: the person proves they own it to Clerk.
 
-## Draft user notice (not sent; needs the maintainer's approval)
+## User notice (wording approved 2026-12-23, not sent; sending needs the maintainer's approval)
 
-> **GFC is moving to a new sign-in**
+Proposed channel, not yet confirmed: email plus in-app banner. Use the title as the email subject.
+
+> **Sign in again for GFC 3.0**
 >
-> With GFC 3.0, your old password stops working and you will need to get back into your account. Your saved cloud forecasts and settings come with you if you use **the same email address**.
+> GFC has a new account system. **Your account data is safe**, including your saved cloud forecasts and settings. You just need to sign in once more, using **the same email as before**.
 >
-> 1. Open GFC and choose **Sign in**.
-> 2. Use the same email address as before. If you used Google, choose Google again. If you used a password, create your account with that email and set a new password.
-> 3. Confirm the email Clerk sends you.
+> - **Used Google?** Choose **Continue with Google** and pick the same Google account.
+> - **Used email and password?** Create your account with the same email and choose a password. Then confirm the email we send you.
 >
-> Cannot get into that email address, or your forecasts are missing? Write to contact@gfcweather.com.
->
-> Forecasts saved on your own device are not affected.
+> Can't get into your old email, or something's missing? Contact contact@gfcweather.com and we'll help.
+
+### In-app banner (short form, not yet approved)
+
+`Sign in again for GFC 3.0: use the same email as before. Your account data is safe.`
+
+Do not put it in `public/alert-banner.json` until the maintainer approves showing it.
 
 ## Support cases
 
@@ -34,6 +39,6 @@ The Worker links saved data to a Clerk account by the account's **verified prima
 
 ## Check before sending
 
-- Walk steps 1 to 3 with a test account on the production target, for both Google and password sign-in.
+- Walk both sign-in paths in the notice with a test account on the production target, for both Google and password sign-in.
 - Confirm a premium test account keeps premium after linking.
 - The import reports profiles without an email and duplicate emails as failures. Resolve them before cutover.
