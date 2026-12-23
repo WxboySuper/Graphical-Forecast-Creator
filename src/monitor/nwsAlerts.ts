@@ -92,6 +92,12 @@ export const buildNwsAlertStyle = (event: string): Style => {
   });
 };
 
+/** True when a response body has the GeoJSON FeatureCollection shape. */
+const isAlertCollectionPayload = (
+  payload: Partial<NwsAlertFeatureCollection> | null,
+): payload is NwsAlertFeatureCollection =>
+  payload?.type === 'FeatureCollection' && Array.isArray(payload.features);
+
 /** Fetches and bounds the active NWS alert collection. */
 export const fetchActiveNwsAlerts = async (): Promise<NwsAlertFeatureCollection> => {
   // Note: no User-Agent header here. This fetch runs in the browser, where
@@ -108,12 +114,17 @@ export const fetchActiveNwsAlerts = async (): Promise<NwsAlertFeatureCollection>
     throw new Error(`Failed to fetch NWS alerts: ${response.statusText}`);
   }
 
-  const payload = await response.json() as NwsAlertFeatureCollection;
+  const payload = await response.json() as Partial<NwsAlertFeatureCollection> | null;
+  // A 200 that is not a FeatureCollection with an array of features is a
+  // failed read, not an empty alert set. Throwing keeps the last alerts shown.
+  if (!isAlertCollectionPayload(payload)) {
+    throw new Error('NWS alerts response was not a FeatureCollection.');
+  }
+
+  const readable = payload.features.filter(isReadableNwsAlertFeature).slice(0, MAX_ACTIVE_ALERTS);
   return {
     type: 'FeatureCollection',
-    features: Array.isArray(payload.features)
-      ? payload.features.filter(isReadableNwsAlertFeature).slice(0, MAX_ACTIVE_ALERTS)
-      : [],
+    features: readable,
   };
 };
 

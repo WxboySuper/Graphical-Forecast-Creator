@@ -128,4 +128,39 @@ describe('useMonitorNwsAlertsRefresh', () => {
     expect(onError).toHaveBeenLastCalledWith(null);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  test.each([
+    ['a FeatureCollection without features', { type: 'FeatureCollection' }],
+    ['a features value that is not an array', { type: 'FeatureCollection', features: 'nope' }],
+  ])('keeps retained alerts and surfaces a failure for %s', async (_label, payload) => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => payload,
+    }) as jest.Mock;
+    const setRawFrames = jest.fn();
+    const setFetchedAt = jest.fn();
+    const onError = jest.fn();
+
+    try {
+      renderHook(() => useMonitorNwsAlertsRefresh({
+        enabled: true,
+        animationEnabled: true,
+        animationSpeedMs: 1_000,
+        setRawFrames,
+        setFetchedAt,
+        onError,
+      }));
+
+      await act(async () => {
+        jest.advanceTimersByTime(15_000);
+      });
+
+      expect(setRawFrames).not.toHaveBeenCalled();
+      expect(setFetchedAt).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith('NWS alert refresh failed; showing last available data.');
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });
