@@ -271,10 +271,18 @@ async function readAccountRecord(env, table, key, user) {
   return json({ [key]: await readJsonRecord(env.DB, table, user.clerk_id) });
 }
 
+// Mirrors hasValidClientSettingsKeys in firestore.rules (#2283).
+const CLIENT_SETTINGS_KEYS = [
+  'darkMode', 'baseMapStyle', 'stateBorders', 'counties',
+  'ghostOutlooks', 'defaultForecasterName', 'forecastUiVariant',
+  'monitorSettings', 'createdAt', 'updatedAt', 'cloudCycles',
+];
+
 async function saveUserSettings(request, env, user) {
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   if (!isObject(body?.settings)) return json({ error: 'Invalid settings.' }, 400);
+  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key))) return json({ error: 'Invalid settings.' }, 400);
   const dataJson = JSON.stringify(body.settings);
   if (new TextEncoder().encode(dataJson).length > MAX_CYCLE_BYTES) return json({ error: 'Settings are too large.' }, 413);
   await env.DB.prepare(`INSERT INTO user_settings (user_id, data_json, updated_at) VALUES (?, ?, ?)
