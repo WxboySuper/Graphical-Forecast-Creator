@@ -16,7 +16,7 @@ import type {
 } from '../types/outlooks';
 import type { ForecastState } from './forecastSlice';
 import { getOutlookConstraints } from '../utils/outlookConstraints';
-import { isOutlookTypeExposed } from '../config/productExposureSelectors';
+import { getFirstExposedOutlookType, isOutlookTypeExposed } from '../config/productExposureSelectors';
 
 interface PendingFeatureUpdate {
   outlookType: OutlookType;
@@ -94,7 +94,10 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     const allowedTypes = getOutlookConstraints(newDay).outlookTypes as readonly OutlookType[];
     const activeType = state.drawingState.activeOutlookType;
     if (allowedTypes.length > 0 && !allowedTypes.includes(activeType)) {
-      const nextType = allowedTypes.find((type) => isOutlookTypeExposed(type)) ?? allowedTypes[0];
+      // In emergency mode no Day 1/2 hazard is exposed, so fall back to the same type the initial state uses.
+      const emergencyType = getFirstExposedOutlookType();
+      const nextType = allowedTypes.find((type) => isOutlookTypeExposed(type))
+        ?? (allowedTypes.includes(emergencyType) ? emergencyType : allowedTypes[0]);
       state.drawingState.activeOutlookType = nextType;
       const defaultProbability = DEFAULT_PROBABILITIES[nextType];
       if (defaultProbability) {
