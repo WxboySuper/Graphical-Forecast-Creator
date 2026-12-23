@@ -74,6 +74,8 @@ export function usePremiumUpgradeSurvey({
   // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
   const sendingUserRef = useRef<string | null>(null);
   const submitGenerationRef = useRef(0);
+  const currentUserIdRef = useRef(userId);
+  currentUserIdRef.current = userId;
   const [statusEpoch, setStatusEpoch] = useState(0);
 
   useEffect(() => {
@@ -158,7 +160,8 @@ export function usePremiumUpgradeSurvey({
       })
         .then(() => {
           setPremiumUpgradeSurveyStatus(userId, 'submitted');
-          if (submitGenerationRef.current !== generation) return;
+          setStatusEpoch((epoch) => epoch + 1);
+          if (currentUserIdRef.current !== userId) return;
           setResolved(true);
           setOpen(false);
         })
@@ -171,7 +174,7 @@ export function usePremiumUpgradeSurvey({
           );
         })
         .finally(() => {
-          if (sendingUserRef.current === userId) sendingUserRef.current = null;
+          if (sendingUserRef.current === userId && submitGenerationRef.current === generation) sendingUserRef.current = null;
           if (submitGenerationRef.current === generation) setSending(false);
         });
     },

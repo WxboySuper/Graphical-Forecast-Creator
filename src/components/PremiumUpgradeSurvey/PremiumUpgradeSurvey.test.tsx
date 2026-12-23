@@ -434,4 +434,23 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('submitted');
     expect(getPremiumUpgradeSurveyStatus('user-premium-b')).toBe('pending');
   });
+
+  test('a late completion closes the survey when its account is current again', async () => {
+    let resolveSubmit: (id: string) => void = () => undefined;
+    mockSubmit.mockImplementationOnce(() => new Promise<string>((resolve) => { resolveSubmit = resolve; }));
+    const firstUser = { uid: 'user-premium', getIdToken: async () => 'token-a' };
+    const secondUser = { uid: 'user-premium-b', getIdToken: async () => 'token-b' };
+    const { rerender } = renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: 'I wanted cloud saves for my forecasts.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });
+    rerender(<MemoryRouter initialEntries={['/']}><PremiumUpgradeSurveyPrompt blocked={false} /></MemoryRouter>);
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: firstUser });
+    rerender(<MemoryRouter initialEntries={['/']}><PremiumUpgradeSurveyPrompt blocked={false} /></MemoryRouter>);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await act(async () => { resolveSubmit('entry-id'); });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('submitted');
+  });
 });
