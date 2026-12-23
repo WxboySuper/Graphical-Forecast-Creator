@@ -77,8 +77,9 @@ async function deliver(env, record) {
     await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = COALESCE(discord_thread_id, ?) WHERE id = ?').bind(result.status, result.threadId, record.id).run();
     // A separate updates webhook already received the change when it was made, so only the main webhook replays.
     if (result.threadId && updateTarget(env, record).url === env.FEEDBACK_DISCORD_WEBHOOK_URL) {
-      const current = await env.FEEDBACK_DB.prepare('SELECT status FROM feedback WHERE id = ?').bind(record.id).first();
-      if (current?.status && current.status !== 'new' /* inserted rows start as 'new' */) await deliverStatusUpdate(env, record.id, current.status);
+      const current = await env.FEEDBACK_DB.prepare('SELECT status, discord_thread_id FROM feedback WHERE id = ?').bind(record.id).first();
+      // Inserted rows start as 'new'. A different stored thread means a status update already announced itself there.
+      if (current?.status && current.status !== 'new' && current.discord_thread_id === result.threadId) await deliverStatusUpdate(env, record.id, current.status);
     }
   } catch {
     // A failed status update must not surface as an unhandled rejection.

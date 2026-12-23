@@ -969,6 +969,21 @@ test('a status change already sent to the updates webhook is not replayed after 
   assert.equal(calls.length, 1);
 });
 
+test('a status already announced in a replacement thread is not replayed after delivery', async () => {
+  const calls = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum' } });
+  env.FETCH = async (url, init) => {
+    calls.push({ url: new URL(url), body: JSON.parse(init.body) });
+    // A slow original delivery: the status change has already started its own thread.
+    db.rows[0].discord_thread_id = '111111111111111111';
+    return Response.json({ id: '9', channel_id: '999999999999999999' });
+  };
+  db.rows = [{ id: 'fb-slow', created_at: env.NOW(), category: 'bug', message: 'x', build_target: 'production', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-slow', category: 'bug', message: 'x', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 1);
+});
+
 test('a status changed during pending delivery is posted once into the created thread', async () => {
   const calls = [];
   const fetcher = async (url, init) => {
@@ -980,7 +995,7 @@ test('a status changed during pending delivery is posted once into the created t
       : Response.json({ id: '10' });
   };
   const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
-  db.rows = [{ id: 'fb-race', created_at: Date.now(), uid_hash: 'h', email: null, category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'handled', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  db.rows = [{ id: 'fb-race', created_at: env.NOW(), uid_hash: 'h', email: null, category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'handled', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
   const { notifyDiscord } = await import('./feedback/discord.mjs');
   await notifyDiscord(env, null, { id: 'fb-race', category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production' });
   assert.equal(calls.length, 2);
