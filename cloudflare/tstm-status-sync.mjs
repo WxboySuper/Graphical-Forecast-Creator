@@ -284,14 +284,8 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
 };
 
 /**
- * Closes late degraded reports that a failed state write and rollback left open with no tracked id.
- * Only what a successful lookup returns is closed, so a failed lookup closes nothing. Terminal close
- * errors mean Better Stack already closed the report, so they are logged and skipped.
- *
- * @param {object} options
- * @param {object} options.api
- * @param {string} options.closeMessage the same notice the tracked close would post
- * @param {Array<unknown>} options.errors collects per-step failures for the caller
+ * Closes open reports with a title that no saved id points to. Only what a successful lookup returns is
+ * closed, and reports Better Stack already closed are logged and skipped.
  */
 const closeOrphanedReportsByTitle = async (api, { title, closeMessage, logLabel }) => {
   const orphanIds = await listOpenStatusReportIds({
@@ -305,6 +299,7 @@ const closeOrphanedReportsByTitle = async (api, { title, closeMessage, logLabel 
   }
 };
 
+/** Closes orphaned late degraded reports, collecting failures in `errors`. */
 const closeOrphanedLateReports = async ({ api, closeMessage, errors }) => {
   await runSyncStep(errors, 'orphaned late degraded report close', () => closeOrphanedReportsByTitle(api, {
     title: LATE_DEGRADED_TITLE,
@@ -312,6 +307,7 @@ const closeOrphanedLateReports = async ({ api, closeMessage, errors }) => {
     logLabel: 'orphaned late degraded report already closed in Better Stack; skipping',
   }));
 };
+
 /**
  * A healthy tick with no tracked id may still find an internal incident orphaned by a failed state
  * write and rollback. Only what a successful lookup returns is resolved.
