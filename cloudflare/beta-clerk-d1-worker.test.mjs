@@ -1280,6 +1280,64 @@ test('user settings accept valid scalar fields and refuse wrong types, enums and
   });
 });
 
+// Mirrors DEFAULT_MONITOR_SETTINGS in src/monitor/types.ts, plus the mesoscale key the Clerk client sends.
+const clientMonitorSettings = (overrides = {}) => ({
+  radarMode: 'none', radarProduct: 'bref-qcd', radarSite: 'KTLX', radarOpacity: 0.72,
+  satelliteProduct: 'none', satelliteOpacity: 0.68,
+  outlookSource: { kind: 'current', id: 'current' }, outlookType: 'categorical',
+  mapView: { center: [39.8283, -98.5795], zoom: 4 },
+  animationEnabled: false, animationSpeedMs: 400,
+  stormReportsEnabled: true, stormReportsFilterTornado: true, stormReportsFilterWind: true,
+  stormReportsFilterHail: true, stormReportsMatchOutlookType: false,
+  alertsEnabled: true, alertsOpacity: 0.55, alertsShowWatches: true, alertsShowWarnings: true, alertsShowAdvisories: false,
+  referenceLayers: { spcMesoscaleDiscussionEnabled: false },
+  mesoscale: { model: 'hrrr', layers: [{ id: 'mesoscale-layer', opacity: 0.75 }] },
+  ...overrides,
+});
+
+test('user settings accept the monitor settings the Clerk client sends and refuse malformed monitor shapes', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = { darkMode: false, monitorSettings: clientMonitorSettings({ radarSite: '' }) };
+    assert.equal((await putSettings(db, accepted)).status, 200);
+    const withMonitor = (overrides) => ({ monitorSettings: clientMonitorSettings(overrides) });
+    const without = (key) => { const monitor = clientMonitorSettings(); delete monitor[key]; return { monitorSettings: monitor }; };
+    const refused = [
+      withMonitor({ extraMonitor: 1 }),
+      without('radarSite'),
+      withMonitor({ radarMode: 'cloud' }),
+      withMonitor({ radarProduct: 'bad' }),
+      withMonitor({ radarSite: 'KTLX1' }),
+      withMonitor({ radarOpacity: 1.5 }),
+      withMonitor({ radarOpacity: '0.5' }),
+      withMonitor({ satelliteProduct: 'goes-x' }),
+      withMonitor({ outlookSource: { kind: 'remote', id: 'x' } }),
+      withMonitor({ outlookSource: { kind: 'current', id: 'x', extra: true } }),
+      withMonitor({ outlookSource: { kind: 'current', id: 'x'.repeat(129) } }),
+      withMonitor({ outlookType: 'totalSevere' }),
+      withMonitor({ mapView: { center: [39.8, -98.5, 0], zoom: 4 } }),
+      withMonitor({ mapView: { center: [39.8, -98.5], zoom: 1 } }),
+      withMonitor({ mapView: { center: [91, -98.5], zoom: 4 } }),
+      withMonitor({ mapView: { center: [39.8, -181], zoom: 4 } }),
+      withMonitor({ animationSpeedMs: 100 }),
+      withMonitor({ animationSpeedMs: 2001 }),
+      withMonitor({ animationSpeedMs: 400.5 }),
+      withMonitor({ stormReportsEnabled: 'yes' }),
+      withMonitor({ alertsOpacity: 2 }),
+      withMonitor({ referenceLayers: { spcMesoscaleDiscussionEnabled: false, extra: true } }),
+      withMonitor({ mesoscale: { model: 'nam', layers: [] } }),
+      withMonitor({ mesoscale: { model: 'hrrr', layers: [{ id: 'a', opacity: 0.5, extra: true }] } }),
+      withMonitor({ mesoscale: { model: 'hrrr', layers: [{ id: 'a', opacity: 2 }] } }),
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings.monitorSettings).slice(0, 160));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, accepted);
+  });
+});
+
 test('custom products validate IDs and support account-scoped CRUD with version checks', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
