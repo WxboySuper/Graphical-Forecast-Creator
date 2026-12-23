@@ -133,7 +133,11 @@ test('the VPS rate limits that the Worker must match are pinned in source', () =
 // Workers Rate Limiting bindings take their limit from wrangler config, so the numbers are pinned there.
 // Both Clerk+D1 configs must carry the VPS numbers, and beta and production must not share counters.
 test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate namespaces', () => {
-  const expected = { SENTRY_TUNNEL_RATE_LIMIT: 120, CLOUD_CYCLE_SAVE_RATE_LIMIT: 30, BILLING_CHECKOUT_RATE_LIMIT: 5 };
+  const expected = {
+    SENTRY_TUNNEL_RATE_LIMIT: 120, CLOUD_CYCLE_SAVE_RATE_LIMIT: 30, BILLING_CHECKOUT_RATE_LIMIT: 5,
+    BILLING_PORTAL_RATE_LIMIT: 10, ADMIN_METRICS_RATE_LIMIT: 30, METRICS_EVENT_RATE_LIMIT: 120,
+    CAPABILITIES_STATUS_RATE_LIMIT: 120, TSTM_READ_RATE_LIMIT: 120, BILLING_WEBHOOK_RATE_LIMIT: 100,
+  };
   const namespaces = [];
   for (const file of ['./wrangler.beta.clerk-d1.jsonc', './wrangler.production.clerk-d1.jsonc']) {
     const limiters = parseJsonc(source(file)).ratelimits ?? [];
