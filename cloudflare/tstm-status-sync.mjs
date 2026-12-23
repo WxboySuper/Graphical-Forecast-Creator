@@ -457,10 +457,7 @@ export const runLateDataSync = async ({
   throwSyncErrors(errors, '[tstm-status] late-data sync partial failure');
 };
 
-/**
- * @param {object} options
- * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
- */
+/** Closes open monitor-outage reports that no saved id points to, after the monitor has recovered. */
 const closeOrphanedMonitorOutageReports = async (api) => {
   const orphanIds = await listOpenStatusReportIds({
     token: api.token,
@@ -484,6 +481,10 @@ const closeOrphanedMonitorOutageReports = async (api) => {
     }
   }
 };
+/**
+ * @param {object} options
+ * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
+ */
 export const runMonitorOutageSync = async ({
   api, state, persist, openMonitorIncidents,
 }) => {
