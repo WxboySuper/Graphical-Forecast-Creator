@@ -26,6 +26,19 @@ export interface DiscussionFormStateOptions {
   dispatch: ReturnType<typeof import('react-redux').useDispatch>;
 }
 
+export const VALID_RANGE_ERROR = 'Valid To must be after Valid From.';
+
+/**
+ * Returns a message when Valid To is not after Valid From. Incomplete or
+ * unparseable values return null, since the browser is still collecting input.
+ */
+export const getValidRangeError = (validStart: string, validEnd: string): string | null => {
+  const start = Date.parse(validStart);
+  const end = Date.parse(validEnd);
+  if (Number.isNaN(start) || Number.isNaN(end)) return null;
+  return end > start ? null : VALID_RANGE_ERROR;
+};
+
 /** Creates an empty guided-editor state for a new discussion. */
 const createDefaultGuidedContent = (): GuidedContentState => ({
   synopsis: '', meteorologicalSetup: '', severeWeatherExpectations: '', timing: '',
