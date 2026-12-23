@@ -6,7 +6,7 @@ import type { RootState } from '../store';
 import { setDarkMode } from '../store/themeSlice';
 import { applyOverlaySettings, initialState as defaultOverlaySettings } from '../store/overlaysSlice';
 import { applyMonitorSettings } from '../store/monitorSlice';
-import { getBetaApiToken, setBetaApiTokenProvider } from '../lib/betaApi';
+import { getBetaApiToken, setBetaApiTokenProvider, clearBetaSessionRejection, sendBetaRequest } from '../lib/betaApi';
 import { DEFAULT_MONITOR_SETTINGS } from '../monitor/types';
 import {
   DEFAULT_FORECAST_UI_VARIANT,
@@ -211,7 +211,7 @@ const requestClerkBetaApi = async (
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(path, { ...init, headers });
+  return sendBetaRequest(path, { ...init, headers });
 };
 
 type ClerkSettingsWriteContext = {
@@ -669,11 +669,15 @@ const useClerkSession = () => {
     clerkIdentityRef.current = { isSignedIn: Boolean(isSignedIn), userId: clerkUser?.id };
   }, [clerkUser?.id, isSignedIn]);
   useEffect(() => { clerkUserRef.current = clerkUser; }, [clerkUser]);
-  const deleteClerkUser = useReverification(async () => {
+  const reverifiedDelete = useReverification(async () => {
     const currentUser = clerkUserRef.current;
     if (!currentUser) throw new Error('Sign in before deleting your account.');
     await currentUser.delete();
   });
+  // Clerk returns a new function on each render; a stable one keeps the user object from changing with it.
+  const reverifiedDeleteRef = useRef(reverifiedDelete);
+  useEffect(() => { reverifiedDeleteRef.current = reverifiedDelete; }, [reverifiedDelete]);
+  const deleteClerkUser = useCallback(async () => { await reverifiedDeleteRef.current(); }, []);
   const getTokenRef = useRef(getToken);
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
   const betaTokenProviderRef = useRef(async () => (await getTokenRef.current()) ?? null);
@@ -787,6 +791,9 @@ const useClerkBetaAccess = (context: ClerkProviderBootstrapContext) => {
     state.setBetaAccess, state.setBetaAccessLoading, state.setSyncedSettings,
     state.setSettingsSyncStatus, state.setBootstrapKey, state.setError, state.setMigrationWarning]);
   const refreshBetaAccess = useCallback(() => refreshClerkBetaAccess(bootstrapContext), [bootstrapContext]);
+  // A new Clerk user object or settings value must not reload the account, or a failing load repeats forever.
+  const refreshRef = useRef(refreshBetaAccess);
+  useEffect(() => { refreshRef.current = refreshBetaAccess; }, [refreshBetaAccess]);
   const lifecycleContext = useMemo<ClerkBootstrapLifecycleContext>(() => ({
     clerkUserId: session.clerkUser?.id,
     betaAccessRequestIdRef: state.betaAccessRequestIdRef, betaAccessAbortRef: state.betaAccessAbortRef,
@@ -794,8 +801,8 @@ const useClerkBetaAccess = (context: ClerkProviderBootstrapContext) => {
     setSyncedSettings: state.setSyncedSettings, setSettingsSyncStatus: state.setSettingsSyncStatus,
     setBetaAccess: state.setBetaAccess, setBetaAccessLoading: state.setBetaAccessLoading,
     setBootstrapKey: state.setBootstrapKey, setError: state.setError, setMigrationWarning: state.setMigrationWarning,
-    isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, isSignedIn: session.isSignedIn, refreshBetaAccess,
-  }), [session.clerkUser?.id, session.isLoaded, session.isSignedIn, session.isUserLoaded, refreshBetaAccess,
+    isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, isSignedIn: session.isSignedIn, refreshBetaAccess: () => refreshRef.current(),
+  }), [session.clerkUser?.id, session.isLoaded, session.isSignedIn, session.isUserLoaded,
     state.betaAccessRequestIdRef, state.betaAccessAbortRef, state.lastSyncedSettingsRef,
     state.hasInitializedSettingsRef, state.setSyncedSettings, state.setSettingsSyncStatus,
     state.setBetaAccess, state.setBetaAccessLoading, state.setBootstrapKey, state.setError, state.setMigrationWarning]);
@@ -934,6 +941,11 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
   });
 
+  const retryBetaAccess = useCallback(() => {
+    clearBetaSessionRejection();
+    return refreshBetaAccess();
+  }, [refreshBetaAccess]);
+
   const value = useMemo<AuthContextValue>(() => ({
     status: authStatus,
     settingsSyncStatus: state.settingsSyncStatus,
@@ -951,9 +963,9 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     signOutUser,
     deleteAccount,
     updateSyncedSettings,
-    refreshBetaAccess,
+    refreshBetaAccess: retryBetaAccess,
   }), [authStatus, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
-    state.error, state.migrationWarning, state.betaAccess, state.betaAccessLoading, deleteAccount, refreshBetaAccess, signOutUser, updateSyncedSettings]);
+    state.error, state.migrationWarning, state.betaAccess, state.betaAccessLoading, deleteAccount, retryBetaAccess, signOutUser, updateSyncedSettings]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

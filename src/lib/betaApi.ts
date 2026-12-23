@@ -24,6 +24,7 @@ export const isBetaClerkD1Mode = (): boolean => Boolean(
 
 /** Registers the active Clerk session token source for non-component data services. */
 export const setBetaApiTokenProvider = (provider: BetaApiTokenProvider | null): void => {
+  clearBetaSessionRejection();
   tokenProviderGeneration += 1;
   tokenProvider = provider;
   if (!provider) {
@@ -123,6 +124,22 @@ const assertRequestTokenProviderIsCurrent = (provider: BetaApiTokenProvider, gen
   if (tokenProviderGeneration !== generation) throw new Error(SESSION_SIGNED_OUT_ERROR);
 };
 
+export const SESSION_REJECTED_ERROR = 'Your sign-in was not accepted. Sign in again.';
+const REJECTED_COOLDOWN_MS = 60_000;
+let rejectedUntil = 0;
+
+/** Lets the next request reach the Worker again, for a manual retry or a changed sign-in. */
+export const clearBetaSessionRejection = (): void => { rejectedUntil = 0; };
+
+/** Sends a request that carries the session token. After a 401 nothing else is sent for a minute. */
+export const sendBetaRequest = async (path: string, init: RequestInit): Promise<Response> => {
+  if (Date.now() < rejectedUntil) throw new Error(SESSION_REJECTED_ERROR);
+  const response = await fetch(path, init);
+  if (response.status !== 401) return response;
+  rejectedUntil = Date.now() + REJECTED_COOLDOWN_MS;
+  throw new Error(SESSION_REJECTED_ERROR);
+};
+
 /** Sends an authenticated request to the same-origin beta Worker API. */
 export const fetchBetaApi = async (path: string, init: RequestInit = {}): Promise<Response> => {
   const { provider, generation } = await getRequestTokenProvider(init.signal ?? undefined);
@@ -131,5 +148,5 @@ export const fetchBetaApi = async (path: string, init: RequestInit = {}): Promis
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(path, { ...init, headers });
+  return sendBetaRequest(path, { ...init, headers });
 };

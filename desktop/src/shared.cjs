@@ -58,6 +58,22 @@ const writeChannel = (settingsFile, channel) => {
 /** Chromium's user agent without the Electron and app tokens. Google refuses sign-in from embedded apps that show them. */
 const cleanUserAgent = (userAgent) => userAgent.replace(/\s(?:Electron|gfc-desktop|graphical-forecast-creator|GraphicalForecastCreator)\/\S+/gi, '');
 
+/**
+ * Requests re-sent through the protocol handler lose their Origin header. Clerk then issues session tokens without
+ * an authorized party (azp), which the Worker rejects. Put it back for Clerk calls made by the app's own page.
+ */
+const restoreAppOrigin = (request, appOrigin, authHosts) => {
+  let host;
+  let from;
+  try {
+    host = new URL(request.url).hostname;
+    from = new URL(request.referrer).origin;
+  } catch {
+    return;
+  }
+  if (from === appOrigin && authHosts.includes(host) && !request.headers.has('origin')) request.headers.set('origin', appOrigin);
+};
+
 /** True for sign-in pages the app may open or navigate to. `extraHosts` are exact hosts recorded at build time. */
 const isPopupAllowed = (value, extraHosts = []) => {
   let url;
@@ -89,6 +105,7 @@ module.exports = {
   cleanUserAgent,
   isPopupAllowed,
   normalizeAppOrigin,
+  restoreAppOrigin,
   shouldServeLocally,
   feedUrlForChannel,
   normalizeChannel,
