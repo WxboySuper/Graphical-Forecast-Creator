@@ -381,6 +381,16 @@ describe('issue #2268 severe import validation', () => {
     expect(result.reason).toMatch(/tornado/i);
     expect(result.reason).toMatch(/99%/);
   });
+
+  it('rejects an outlook feature whose geometry is not a polygon', () => {
+    const feature = validFeature();
+    feature.geometry = { type: 'LineString', coordinates: [[0, 0], [1, 0]] } as never;
+    const save = withTornado([['30%', [feature]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+    expect(result.reason).toMatch(/LineString/);
+  });
 });
 
 describe('validateForecastData compatibility', () => {
