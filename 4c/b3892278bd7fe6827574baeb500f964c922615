@@ -1,0 +1,21 @@
+src/pages/DiscussionPage.css
+  s_8c8204abf34a4a::t_83a8e9e0c942ad 188-189
+src/pages/DiscussionPage.css.test.ts
+  s_8c8204abf34a4a::t_07f8c31db97f3b 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4cb3892278bd7fe6827574baeb500f964c922615",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
