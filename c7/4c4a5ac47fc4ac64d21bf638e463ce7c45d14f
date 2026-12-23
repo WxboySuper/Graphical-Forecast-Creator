@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_36876157443c87::t_2ec744c58019e4 24
+src/auth/firebaseDataAdapter.ts
+  s_36876157443c87::t_7dd97af70c6059 6,16
+src/lib/cloudCyclesService.firestore.test.ts
+  s_36876157443c87::t_5e94425763d5eb 207,219,229-230,233,240,314
+src/lib/cloudCyclesService.ts
+  s_36876157443c87::t_e257a59764550d 9,29-30,397-409,413-414,609,619-639,674-678
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c74c4a5ac47fc4ac64d21bf638e463ce7c45d14f",
+  "prompts": {},
+  "sessions": {
+    "s_36876157443c87": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "12e935e8-e37e-48dc-bad9-4b0d57ed8d14",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
