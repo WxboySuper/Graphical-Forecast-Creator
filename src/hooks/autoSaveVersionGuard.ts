@@ -89,11 +89,27 @@ export const observeAutoSaveStorage = (key: string): void => {
  */
 export const runAutoSaveKeyLocked = (key: string, operation: () => void): void => {
   const locks = globalThis.navigator?.locks;
-  if (!locks) {
+  // The operation runs at most once, whether it runs under the lock or after a refused request.
+  let ran = false;
+  const runOnce = (): void => {
+    if (ran) return;
+    ran = true;
     operation();
+  };
+  if (!locks) {
+    runOnce();
     return;
   }
-  void locks.request(`gfc-autosave:${key}`, operation);
+  let request: Promise<unknown>;
+  try {
+    request = locks.request(`gfc-autosave:${key}`, runOnce);
+  } catch {
+    runOnce();
+    return;
+  }
+  // A refused request (SecurityError, InvalidStateError) never ran the operation, so run it unlocked.
+  // A rejection after the operation ran is only the operation's own failure, so it is ignored here.
+  request.catch(runOnce);
 };
 
 /**

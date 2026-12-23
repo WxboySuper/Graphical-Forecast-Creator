@@ -475,11 +475,16 @@ const cleanupScheduledAutoSave = ({ pending, effectScope, refs }: ScheduledAutoS
     latestSnapshotRef,
     lastScheduledSnapshotRef,
   } = refs;
+  // A cleared timer means the debounce already fired and this pending waits on the key lock.
+  const queuedOnLock = saveTimeoutRef.current === null;
   if (saveTimeoutRef.current !== null) {
     clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = null;
   }
   if (pendingAutoSaveRef.current !== pending) return;
+  // A same-scope effect re-run leaves a queued write to its lock callback, which still persists it.
+  // A newer edit replaces it through the generation check, and clearAutoSave cancels it.
+  if (queuedOnLock && isSameScope(currentScopeRef.current, effectScope)) return;
   // Do not lose the previous workspace's last debounced edit when a
   // route switch changes the storage destination.
   if (!isSameScope(currentScopeRef.current, effectScope)) {
