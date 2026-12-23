@@ -1387,50 +1387,49 @@ test('a failed state write while adopting an open report leaves that report open
   assert.equal(fake.reports[0].resolved, false);
 });
 
-test('a late report orphaned by a failed state write and rollback is closed by the next healthy tick', async () => {
-  const fake = fakeBetterStack();
+/**
+ * Leaves one late item open the way a failed state write and rollback do: the item is created,
+ * its close fails, and the crash is cleared for the next tick. Returns the env for that tick.
+ */
+const orphanLateItemAfterFailedWrite = async (fake, fault) => {
   const { bucket, control } = crashingBucket({});
   const env = baseEnv(bucket);
-  fake.faults.updateStatus = 500;
+  fake.faults[fault] = 500;
   await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  control.crashed = false;
+  fake.faults[fault] = 0;
+  return env;
+};
+
+test('a late report orphaned by a failed state write and rollback is closed by the next healthy tick', async () => {
+  const fake = fakeBetterStack();
+  const env = await orphanLateItemAfterFailedWrite(fake, 'updateStatus');
   assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
 
-  control.crashed = false;
-  fake.faults.updateStatus = 0;
   await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
   assert.equal(fake.reports.filter((r) => !r.resolved).length, 0);
   assert.equal(fake.posts.reports, 1);
 });
 
+test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
+  const fake = fakeBetterStack();
+  const env = await orphanLateItemAfterFailedWrite(fake, 'incidentResolve');
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 1);
+
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 0);
+  assert.equal(fake.posts.incidents, 1);
+});
+
 test('an orphaned late report closes with the monitor-downtime notice when an outage is live during recovery', async () => {
   const fake = fakeBetterStack();
-  const { bucket, control } = crashingBucket({});
-  const env = baseEnv(bucket);
-  fake.faults.updateStatus = 500;
-  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  const env = await orphanLateItemAfterFailedWrite(fake, 'updateStatus');
   const orphanId = fake.reports.find((r) => !r.resolved).id;
 
-  control.crashed = false;
-  fake.faults.updateStatus = 0;
   fake.monitorIncidents.push({ id: 'mi-live', monitorId: 'mon-7' });
   await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
   const closing = fake.updateMessages.filter((u) => u.reportId === orphanId);
   assert.deepEqual(closing.map((u) => u.message), [LATE_SUPERSEDED_BY_MONITOR_MESSAGE]);
-});
-
-test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
-  const fake = fakeBetterStack();
-  const { bucket, control } = crashingBucket({});
-  const env = baseEnv(bucket);
-  fake.faults.incidentResolve = 500;
-  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
-  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 1);
-
-  control.crashed = false;
-  fake.faults.incidentResolve = 0;
-  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
-  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 0);
-  assert.equal(fake.posts.incidents, 1);
 });
 
 test('a healthy tick resolves no orphan while the open-item lookup is failing', async () => {
