@@ -153,7 +153,7 @@ describe('firestore freeze rules are not wired into deployment', () => {
     assert.equal(firebase.firestore.rules, 'firestore.rules');
   });
 
-  test('no GitHub workflow or deploy script references the freeze rules', async () => {
+  test('no GitHub workflow or package.json script references the freeze rules', async () => {
     const workflowDir = path.join(ROOT, '.github', 'workflows');
     const files = (await readdir(workflowDir)).map((name) => path.join(workflowDir, name));
     files.push(path.join(ROOT, 'package.json'));
