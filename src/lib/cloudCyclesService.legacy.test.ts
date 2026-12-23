@@ -1,6 +1,6 @@
 /** Delete and rename of pre-Phase 4 cycles stored in the user-settings document (#2298). */
-import { deleteDoc, getDoc, updateDoc } from 'firebase/firestore';
-import { deleteCloudCycle, renameCloudCycle } from './cloudCyclesService';
+import { deleteDoc, getDoc, getDocs, onSnapshot, updateDoc } from 'firebase/firestore';
+import { deleteCloudCycle, renameCloudCycle, subscribeToCloudCycles } from './cloudCyclesService';
 
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn((...parts: unknown[]) => ({ parts })),
@@ -9,6 +9,10 @@ jest.mock('firebase/firestore', () => ({
   deleteDoc: jest.fn(),
   updateDoc: jest.fn(),
   deleteField: jest.fn(() => 'DELETE_FIELD'),
+  getDocs: jest.fn(),
+  onSnapshot: jest.fn(),
+  query: jest.fn((value: unknown) => value),
+  where: jest.fn(),
 }));
 jest.mock('./firebase', () => ({ db: { name: 'db' } }));
 
@@ -91,4 +95,47 @@ test('a hidden legacy entry does not blame other listed copies when it blocks th
   expect(result.error).not.toMatch(/other older copies/i);
   expect(result.error).toMatch(/cannot (see|show)/i);
   expect(updateDoc).not.toHaveBeenCalled();
+});
+
+test('a legacy read issued while the hosted delete is in flight does not list the deleted cycle again', async () => {
+  // Fake Firestore: the hosted parent delete fires a snapshot before the legacy field is cleared.
+  const hostedDoc = {
+    id: 'cycle-a', userId: 'user-1', label: 'Old', cycleDate: '2026-05-01',
+    createdAt: '2026-05-01T00:00:00.000Z', updatedAt: '2026-05-01T00:00:00.000Z',
+    forecastDays: 1, totalOutlooks: 0, totalFeatures: 0, isReadOnly: false,
+    payloadHash: 'persisted-hash-123', payloadBytes: 10,
+  };
+  let hosted: typeof hostedDoc | null = hostedDoc;
+  let legacyStore: Record<string, unknown> | undefined = { 'cycle-a': record };
+  const listCycleDocs = () => (hosted ? [{ id: 'cycle-a', data: () => hosted }] : []);
+  let onSnapshotNext: ((snapshot: { docs: unknown[] }) => void) | undefined;
+  (onSnapshot as jest.Mock).mockImplementation((_query: unknown, next: typeof onSnapshotNext) => {
+    onSnapshotNext = next;
+    return jest.fn();
+  });
+  (getDocs as jest.Mock).mockImplementation(async () => ({ docs: listCycleDocs() }));
+  (getDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) => {
+    if (ref.parts[1] === 'userSettings') return { exists: () => true, data: () => ({ cloudCycles: legacyStore }) };
+    return hosted ? { exists: () => true, data: () => hosted } : { exists: () => false, data: () => undefined };
+  });
+  (deleteDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) => {
+    if (ref.parts.at(-1) !== 'cycle-a') return;
+    hosted = null;
+    onSnapshotNext?.({ docs: listCycleDocs() });
+  });
+  (updateDoc as jest.Mock).mockImplementation(async () => { legacyStore = undefined; });
+
+  const updates: Array<Array<{ id: string }>> = [];
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate: (cycles) => updates.push(cycles), onError: jest.fn() });
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  onSnapshotNext?.({ docs: listCycleDocs() });
+  await flush();
+  expect(updates.at(-1)?.map((cycle) => cycle.id)).toEqual(['cycle-a']);
+
+  await expect(deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' })).resolves.toEqual({ success: true });
+  await flush();
+  await flush();
+
+  expect(updates.at(-1)?.map((cycle) => cycle.id)).toEqual([]);
+  stop();
 });
