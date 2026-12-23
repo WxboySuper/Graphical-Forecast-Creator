@@ -1,0 +1,31 @@
+server/flags.json
+  s_4b021a8bcb45c5::t_804b6ee509354b 27
+src/features/yearInForecasting/README.md
+  s_4b021a8bcb45c5::t_f391c2cc1cc7f9 4
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_36876157443c87::t_157bd500bfecd4 34,36,66,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2151427099f5fa0eb4fa3863a28bc463944c31f7",
+  "prompts": {},
+  "sessions": {
+    "s_36876157443c87": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "12e935e8-e37e-48dc-bad9-4b0d57ed8d14",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_4b021a8bcb45c5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9446cf45-546d-4f4d-8f7b-235a743e9edf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
