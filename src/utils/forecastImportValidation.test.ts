@@ -10,6 +10,7 @@ import {
   MAX_OBJECT_KEYS,
 } from './forecastImportValidation';
 import { validateForecastData } from './fileUtils';
+import { validateGeometry } from './forecastGeometryValidation';
 
 const validFeature = () => ({
   type: 'Feature',
@@ -29,7 +30,7 @@ const validSave = () => ({
     days: {
       1: {
         day: 1,
-        metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600' },
+        metadata: { issueDate: '2026-07-20', validDate: '2026-07-20', issuanceTime: '0600' },
         data: { tornado: [['30%', [validFeature()]]] },
       },
     },
@@ -168,7 +169,7 @@ describe('validateForecastImport', () => {
   it('rejects coordinate counts over the geometry budget', () => {
     const ring: number[][] = [];
     for (let i = 0; i < 90000; i++) {
-      ring.push([i, i]);
+      ring.push([0, 0]);
     }
     const save = withTornado([['30%', [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring, ring, ring, ring, ring, ring, ring] }, properties: {} }]]]);
     const result = validateForecastImport(save);
@@ -179,62 +180,43 @@ describe('validateForecastImport', () => {
   it('rejects a geometry collection whose children share the coordinate budget', () => {
     const ring: number[][] = [];
     for (let i = 0; i < 90000; i++) {
-      ring.push([i, i]);
+      ring.push([0, 0]);
     }
     const child = { type: 'Polygon', coordinates: [ring, ring] };
-    const save = withTornado([['30%', [{
-      type: 'Feature',
-      geometry: { type: 'GeometryCollection', geometries: [child, child] },
-      properties: {},
-    }]]]);
-    const result = validateForecastImport(save);
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/too many coordinates/i);
+    const result = validateGeometry({ type: 'GeometryCollection', geometries: [child, child] });
+    expect(result?.ok).toBe(false);
+    expect(result?.reason).toMatch(/too many coordinates/i);
   });
 
   it('rejects nested collections that together exceed the coordinate budget', () => {
     const ring: number[][] = [];
     for (let i = 0; i < 90000; i++) {
-      ring.push([i, i]);
+      ring.push([0, 0]);
     }
     const child = { type: 'Polygon', coordinates: [ring, ring] };
-    const save = withTornado([['30%', [{
-      type: 'Feature',
-      geometry: {
-        type: 'GeometryCollection',
-        geometries: [{ type: 'GeometryCollection', geometries: [child, child] }],
-      },
-      properties: {},
-    }]]]);
-    const result = validateForecastImport(save);
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/too many coordinates/i);
+    const result = validateGeometry({
+      type: 'GeometryCollection',
+      geometries: [{ type: 'GeometryCollection', geometries: [child, child] }],
+    });
+    expect(result?.ok).toBe(false);
+    expect(result?.reason).toMatch(/too many coordinates/i);
   });
 
   it('rejects a geometry collection without a geometries array', () => {
-    const save = withTornado([['30%', [{
-      type: 'Feature',
-      geometry: { type: 'GeometryCollection' },
-      properties: {},
-    }]]]);
-    const result = validateForecastImport(save);
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/collection is invalid or too large/i);
+    const result = validateGeometry({ type: 'GeometryCollection' });
+    expect(result?.ok).toBe(false);
+    expect(result?.reason).toMatch(/collection is invalid or too large/i);
   });
 
   it('accepts a geometry collection that stays inside the coordinate budget', () => {
-    const save = withTornado([['30%', [{
-      type: 'Feature',
-      geometry: {
-        type: 'GeometryCollection',
-        geometries: [
-          { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
-          { type: 'Point', coordinates: [0, 0] },
-        ],
-      },
-      properties: {},
-    }]]]);
-    expect(validateForecastImport(save).ok).toBe(true);
+    const result = validateGeometry({
+      type: 'GeometryCollection',
+      geometries: [
+        { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+        { type: 'Point', coordinates: [0, 0] },
+      ],
+    });
+    expect(result).toBeNull();
   });
 
   it('accepts legacy plain-object outlook maps', () => {
@@ -246,7 +228,7 @@ describe('validateForecastImport', () => {
         days: {
           1: {
             day: 1,
-            metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600' },
+            metadata: { issueDate: '2026-07-20', validDate: '2026-07-20', issuanceTime: '0600' },
             data: { tornado: { '30%': [validFeature()] } },
           },
         },
@@ -373,6 +355,105 @@ describe('workspace envelope validation', () => {
   });
 });
 
+describe('issue #2268 severe import validation', () => {
+  it('rejects an outlook probability key that is not valid for that outlook', () => {
+    const save = withTornado([['99%', [validFeature()]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/tornado/i);
+    expect(result.reason).toMatch(/99%/);
+  });
+
+  it('rejects an outlook feature whose geometry is not a polygon', () => {
+    const feature = validFeature();
+    feature.geometry = { type: 'LineString', coordinates: [[0, 0], [1, 0]] } as never;
+    const save = withTornado([['30%', [feature]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+    expect(result.reason).toMatch(/LineString/);
+  });
+
+  it('rejects a polygon ring with fewer than four positions', () => {
+    const feature = validFeature();
+    feature.geometry = { type: 'Polygon', coordinates: [[[0, 0], [1, 0]]] } as never;
+    const save = withTornado([['30%', [feature]]]);
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+    expect(result.reason).toMatch(/ring/i);
+  });
+
+  it('rejects coordinates outside longitude and latitude bounds', () => {
+    for (const outOfRange of [[1e308, 0], [0, -1e308]]) {
+      const feature = validFeature();
+      feature.geometry = {
+        type: 'Polygon',
+        coordinates: [[outOfRange, [1, 0], [1, 1], outOfRange]],
+      } as never;
+      const result = validateForecastImport(withTornado([['30%', [feature]]]));
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/geometry/i);
+      expect(result.reason).toMatch(/coordinate/i);
+      expect(result.reason).toMatch(/range/i);
+    }
+  });
+
+  it('rejects non-date day metadata timestamps', () => {
+    const save = validSave();
+    const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+    day.metadata.lastModified = 'not a date';
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/metadata\.lastModified/i);
+    expect(result.reason).toMatch(/date/i);
+  });
+
+  it('rejects malformed lowProbabilityOutlooks metadata', () => {
+    for (const lowProbabilityOutlooks of ['x', ['not-an-outlook']]) {
+      const save = validSave();
+      const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+      day.metadata.lowProbabilityOutlooks = lowProbabilityOutlooks;
+      const result = validateForecastImport(save);
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/lowProbabilityOutlooks/i);
+    }
+  });
+
+  it('rejects non-array polygon ring positions', () => {
+    const feature = validFeature();
+    feature.geometry = {
+      type: 'Polygon',
+      coordinates: [[[0, 0], null, [1, 1], [0, 0]]],
+    } as never;
+    const result = validateForecastImport(withTornado([['30%', [feature]]]));
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+  });
+
+  it('rejects impossible calendar dates in day metadata', () => {
+    for (const impossibleDate of ['2026-02-30', '2026-02-30T12:00:00Z', '2026-13-01']) {
+      const save = validSave();
+      const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+      day.metadata.validDate = impossibleDate;
+      const result = validateForecastImport(save);
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/metadata\.validDate/i);
+      expect(result.reason).toMatch(/date/i);
+    }
+  });
+
+  it('accepts blank legacy day metadata dates', () => {
+    const save = validSave();
+    const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+    day.metadata.issueDate = '';
+    day.metadata.validDate = '   ';
+    day.metadata.createdAt = '';
+    day.metadata.lastModified = '';
+    expect(validateForecastImport(save).ok).toBe(true);
+  });
+});
+
 describe('validateForecastData compatibility', () => {
   it('returns true for valid saves and workflow wrappers', () => {
     expect(validateForecastData(validSave())).toBe(true);
@@ -388,4 +469,14 @@ describe('validateForecastData compatibility', () => {
     const save = withTornado([['30%', [{ type: 'Feature', geometry: { type: 'Point', coordinates: [NaN, NaN] }, properties: {} }]]]);
     expect(validateForecastData(save)).toBe(false);
   });
+});
+
+it('accepts legacy "#" significant probability keys (#2268)', () => {
+  expect(validateForecastData(withTornado([['10#', []]]))).toBe(true);
+});
+
+it('accepts legacy "%#" significant probability keys (#2268)', () => {
+  for (const key of ['10%#', '30%#']) {
+    expect(validateForecastData(withTornado([[key, []]]))).toBe(true);
+  }
 });

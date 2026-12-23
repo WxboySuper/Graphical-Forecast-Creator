@@ -30,7 +30,7 @@ describe('fileUtils', () => {
       days: {
         1: {
           day: 1,
-          metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600', createdAt:'', lastModified:'', lowProbabilityOutlooks:[] },
+          metadata: { issueDate: '2026-04-21', validDate: '2026-04-21', issuanceTime: '0600', createdAt:'2026-04-21T00:00:00.000Z', lastModified:'2026-04-21T00:00:00.000Z', lowProbabilityOutlooks:[] },
           data: { categorical: new Map([['TSTM', []]]) }
         }
       },
@@ -220,7 +220,7 @@ describe('fileUtils', () => {
       days: {
         1: {
           day: 1,
-          metadata: { issueDate: 'x', validDate: 'y', issuanceTime: '0600', createdAt:'', lastModified:'', lowProbabilityOutlooks:[] },
+          metadata: { issueDate: '2026-04-21', validDate: '2026-04-21', issuanceTime: '0600', createdAt:'2026-04-21T00:00:00.000Z', lastModified:'2026-04-21T00:00:00.000Z', lowProbabilityOutlooks:[] },
           data: { categorical: {} }
         }
       },
