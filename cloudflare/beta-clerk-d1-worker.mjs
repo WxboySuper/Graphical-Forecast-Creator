@@ -1064,13 +1064,22 @@ function buildStripeEntitlement({ ownerId, prior, subscription, object, event })
   };
 }
 
+// Billing portal cancellations can set cancel_at with cancel_at_period_end false.
+// A cancel_at that has already passed no longer schedules anything.
+function futureCancelAt(subscription) {
+  const seconds = Number(subscription?.cancel_at);
+  return seconds > Date.now() / 1000 ? seconds : null;
+}
+
 function stripePeriodEnd(subscription) {
-  const seconds = Number(subscription?.current_period_end);
+  const seconds = futureCancelAt(subscription) ?? Number(subscription?.current_period_end);
   if (!seconds) return null;
   return new Date(seconds * 1000).toISOString();
 }
 
-function hasCancelAtPeriodEnd(subscription) { return Boolean(subscription?.cancel_at_period_end); }
+function hasCancelAtPeriodEnd(subscription) {
+  return Boolean(subscription?.cancel_at_period_end) || futureCancelAt(subscription) !== null;
+}
 function getSubscriptionId(subscription, fallback) { return firstNonEmptyString(subscription?.id, fallback); }
 function stripePlanInterval(subscription, fallback) { return mapStripeInterval(subscription) || fallback || null; }
 

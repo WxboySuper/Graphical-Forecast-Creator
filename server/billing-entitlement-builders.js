@@ -19,6 +19,12 @@ const getStripeSubscriptionId = (value) => (typeof value === 'string' ? value : 
 /** Converts a Stripe Unix timestamp into a nullable JavaScript date. */
 const getStripeDate = (value) => (value ? new Date(value * 1000) : null);
 
+/** Returns a Stripe cancel_at Unix timestamp only while it is still in the future, else null. */
+const getFutureCancelAtUnix = (subscription) => {
+  const cancelAt = Number(subscription.cancel_at);
+  return cancelAt > Date.now() / 1000 ? cancelAt : null;
+};
+
 /** Builds the entitlement write for a completed Checkout session. */
 const createCheckoutEntitlementWrite = (session) => {
   const uid = session.metadata?.uid || '';
@@ -45,15 +51,18 @@ const createCheckoutEntitlementWrite = (session) => {
 const getSubscriptionUid = (subscription) => subscription.metadata?.uid || '';
 
 /** Builds the entitlement payload for a subscription lifecycle update. */
-const createSubscriptionEntitlementPayload = (subscription, uid, stripeCustomerId) => ({
-  uid,
-  planInterval: getPlanInterval(subscription.items?.data?.[0]?.price?.recurring?.interval),
-  billingStatus: subscription.status || 'inactive',
-  stripeCustomerId,
-  stripeSubscriptionId: subscription.id,
-  cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
-  currentPeriodEnd: getStripeDate(getSubscriptionPeriodEndUnix(subscription)),
-});
+const createSubscriptionEntitlementPayload = (subscription, uid, stripeCustomerId) => {
+  const cancelAtUnix = getFutureCancelAtUnix(subscription);
+  return {
+    uid,
+    planInterval: getPlanInterval(subscription.items?.data?.[0]?.price?.recurring?.interval),
+    billingStatus: subscription.status || 'inactive',
+    stripeCustomerId,
+    stripeSubscriptionId: subscription.id,
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end) || cancelAtUnix !== null,
+    currentPeriodEnd: getStripeDate(cancelAtUnix ?? getSubscriptionPeriodEndUnix(subscription)),
+  };
+};
 
 /** Builds the entitlement write for a subscription lifecycle update. */
 const createSubscriptionEntitlementWrite = (subscription) => {
