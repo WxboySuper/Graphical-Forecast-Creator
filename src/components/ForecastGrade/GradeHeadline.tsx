@@ -65,7 +65,7 @@ const GradeMeta: React.FC<GradeMetaProps> = ({ pkg }) => (
     </div>
     <div className="text-right text-xs text-slate-500">
       <div>Formula {pkg.formulaVersion}</div>
-      {pkg.grade === null && <div className="mt-1 text-amber-600">Package grade withheld</div>}
+      {pkg.grade === null && <div className="mt-1 text-amber-600">{pkg.dataQuality === 'Good' ? 'No package grade' : 'Package grade withheld'}</div>}
     </div>
   </div>
 );

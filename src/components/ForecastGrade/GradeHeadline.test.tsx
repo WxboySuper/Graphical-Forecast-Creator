@@ -38,3 +38,16 @@ describe('GradeHeadline summary', () => {
     expect(screen.getByText(/Reports evaluated/)).toHaveTextContent(/^Reports evaluated\s*2$/);
   });
 });
+
+describe('GradeHeadline without a package grade', () => {
+  it.each([
+    ['Good', 'No package grade'],
+    ['Limited', 'Package grade withheld'],
+    ['Blocked', 'Package grade withheld'],
+  ] as const)('with %s data says "%s"', (dataQuality, text) => {
+    const pkg = { ...windOnlyPackage(), grade: null, letter: null, dataQuality };
+    render(<GradeHeadline pkg={pkg} activeProduct="wind" onSelectProduct={jest.fn()} />);
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+});

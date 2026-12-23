@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Package grade label:** In forecast verification, a Good-quality package with no grade now reads "No package grade" instead of "Package grade withheld," which remains for Limited or Blocked data.
 - **Auto-categorical worker recovery:** After consecutive worker failures exhaust the restart limit, automatic categorical derivation now recovers on a later edit once a 30-second cooldown passes, without requiring a page reload.
 - **Import error messages:** Invalid JSON, GFC package, and KMZ imports now show plain-language errors while the raw parser error is logged to the console.
 - **Winter workspace imports:** Importing a Winter forecast file into another workspace now explains that the file belongs to Winter and should be opened there.
