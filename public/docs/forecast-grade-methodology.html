@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forecast Grade Methodology — gfc-ver-4</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+        line-height: 1.55;
+      }
+      h1 { margin-bottom: 0.25rem; }
+      .version { color: #64748b; font-size: 0.9rem; margin-bottom: 1.5rem; }
+      h2 { margin-top: 2rem; border-bottom: 1px solid rgba(148,163,184,0.35); padding-bottom: 0.25rem; }
+      table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+      th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid rgba(148,163,184,0.25); vertical-align: top; }
+      code { background: rgba(148,163,184,0.18); padding: 0.1rem 0.3rem; border-radius: 4px; }
+      .note { background: rgba(59,130,246,0.1); border-left: 3px solid #3b82f6; padding: 0.6rem 0.9rem; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Forecast Grade Methodology</h1>
+    <div class="version">Formula version <strong>gfc-ver-4</strong> · This page describes gfc-ver-4 only.</div>
+
+    <p>
+      The Forecast Grade compares a severe-weather outlook with the storm reports that followed it.
+      Each hazard (tornado, wind, hail) gets a product grade from four components. The product grades
+      are then averaged into a package grade. The dashboard shows the metrics behind every grade.
+    </p>
+
+    <h2>Spatial rule</h2>
+    <p>
+      A report counts as captured when it falls within <strong>25 miles</strong> of a forecast area. This
+      follows SPC's definition of a probabilistic outlook (a severe event within 25 miles of any point in a
+      contour). The test is all or nothing: there is no distance decay inside the 25-mile neighborhood.
+      Where contours are nested, the highest probability that reaches a location is the one that counts.
+    </p>
+    <p class="note">
+      One report supports only the area within about 25 miles of that report. A single report does not
+      verify an entire large probability area.
+    </p>
+
+    <h2>Headline components</h2>
+    <p>
+      A product grade is the weighted mean of its applicable components, multiplied by 100 and shown to one
+      decimal. A component marked <strong>Not evaluated</strong> drops out, and the remaining weights are
+      renormalized.
+    </p>
+    <table>
+      <thead><tr><th>Component</th><th>Weight</th><th>What it measures</th></tr></thead>
+      <tbody>
+        <tr><td>Event capture</td><td>35%</td><td>The share of the product's storm reports that fall within 25 miles of any forecast area with probability above 0%. Not evaluated when the product has no reports.</td></tr>
+        <tr><td>Tier-aware placement</td><td>30%</td><td>If a contour at 15% or higher is drawn: the square root of the area CSI for those contours. CSI is averaged across probability tiers, using the 25-mile report footprint as the observed area. If no 15%+ contour is drawn: 0.35 + 0.30 × the share of reports within 25 miles of the low-probability area. Not evaluated when there is no 15%+ contour and no reports. A 15%+ contour with no reports scores 0.</td></tr>
+        <tr><td>Tier-aware event yield</td><td>20%</td><td>Averaged over each drawn core (15%, 30%, 45%). See the yield section below. Not evaluated when no 15%+ core is drawn.</td></tr>
+        <tr><td>Significant-threat placement</td><td>15%</td><td>Compares significant contours with significant reports. See the severity section below. Not evaluated when neither a significant contour nor a significant report exists.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Event yield (concentration)</h2>
+    <p>
+      For each drawn core, the expected number of reports is a baseline plus a density term that scales with
+      the core's area. Higher probability cores expect more reports per area. The yield is the observed count
+      within 25 miles of the core, divided by the expected count (with a floor of 0.25), capped at 1.
+      The product's yield is the average across the drawn cores.
+    </p>
+    <table>
+      <thead><tr><th>Core</th><th>Baseline expected reports</th><th>Density per 10,000 km²</th></tr></thead>
+      <tbody>
+        <tr><td>15%</td><td>0.5</td><td>1.5</td></tr>
+        <tr><td>30%</td><td>1</td><td>3</td></tr>
+        <tr><td>45%</td><td>2</td><td>5</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Expected = baseline + (core area in km² ÷ 10,000) × density. Yield = min(1, observed ÷ max(expected, 0.25)).
+      A large 30% core with one report therefore yields poorly, and a small 45% core with one report does not
+      get a full score.
+    </p>
+
+    <h2>Significant-threat placement (severity)</h2>
+    <p>
+      A significant report meets a magnitude threshold: tornado EF2 or higher, wind 75 or higher, or hail 2.00 or
+      higher. Significant contours are the ones marked significant in the outlook. NOAA DAT tornado damage points
+      that qualify as significant also count here as supplemental evidence.
+    </p>
+    <table>
+      <thead><tr><th>Situation</th><th>Score</th></tr></thead>
+      <tbody>
+        <tr><td>Significant contour drawn and significant report observed</td><td>0.50 + 0.50 × (significant reports within 25 miles of the significant contour ÷ all significant reports)</td></tr>
+        <tr><td>Significant contour drawn, no significant report observed</td><td>0.70</td></tr>
+        <tr><td>Significant report observed, no significant contour drawn</td><td>0.40</td></tr>
+        <tr><td>Neither</td><td>Not evaluated</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Diagnostics (not in the grade)</h2>
+    <p>
+      These are shown in the breakdown for transparency. They carry no weight in the headline grade.
+    </p>
+    <ul>
+      <li><strong>Probability skill:</strong> a Brier skill score on the verification grid. Cells are about 10 km apart, and the spacing coarsens to stay under 16,000 cells. A cell's forecast is the highest contour probability that contains it. A cell is observed if a report is within 25 miles. The score is 1 − Brier ÷ (p × (1 − p)), clamped to 0–1, where p is the observed frequency. It is 0 when no cell is observed.</li>
+      <li><strong>Spatial contingency:</strong> the area CSI of all painted contours against the 25-mile report footprint, averaged across probability tiers. CSI = hit ÷ (hit + false alarm + miss), in km².</li>
+      <li><strong>False-alarm discipline:</strong> the probability-weighted false-alarm rate on forecast cells, which is the weighted false-alarm total divided by the weighted forecast total. The score is 1 minus that rate, so empty high-probability paint costs more than an empty low-probability skirt.</li>
+    </ul>
+
+    <h2>Package rollup and data quality</h2>
+    <p>
+      The package grade is the equal-weight mean of the applicable product grades (tornado, wind, hail), rounded to one
+      decimal. Products without a forecast, or with no applicable component, are left out. Data quality is a gate,
+      not a score weight. The observation count is the largest report count of any product that has forecast
+      geometry, plus tornado DAT damage points.
+    </p>
+    <table>
+      <thead><tr><th>Status</th><th>When</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td>Good, "No reports"</td><td>0 observations</td><td>Product grades shown where applicable. Package grade shown.</td></tr>
+        <tr><td>Good, "Forecast and reports available"</td><td>3 or more observations</td><td>Package grade shown.</td></tr>
+        <tr><td>Limited</td><td>1 or 2 observations</td><td>Product grades shown. Package grade withheld.</td></tr>
+        <tr><td>Blocked</td><td>Storm reports failed to load, or the package has no hazard contours</td><td>No run. No grade.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Letter bands</h2>
+    <p>A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, F &lt; 60. Grades display one decimal (for example 82.4 / B).</p>
+
+    <h2>Graded layers</h2>
+    <p>
+      The dashboard opens on the categorical map for context. Only the tornado, wind, and hail probability
+      contours are graded. The categorical outlook and TSTM (sub-severe general thunder) areas are not scored.
+    </p>
+
+    <h2>Caveats</h2>
+    <ul>
+      <li>Forecast Grade is an educational tool. It is not an official verification product, and it is not an official source of warnings or advisories.</li>
+      <li>Grades change only through versioned GFC releases. There are no per-user weight settings.</li>
+      <li>Every formula change bumps the formula version. Each saved grade records the version it was computed with.</li>
+    </ul>
+
+    <p style="margin-top:2rem">
+      Area-method inspiration:
+      <a href="https://armchairforecaster.com/pages/library/#verification">Armchair Forecaster — Verification</a>.
+    </p>
+  </body>
+</html>

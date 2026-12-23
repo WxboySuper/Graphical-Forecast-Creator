@@ -22,6 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - On narrow phones, Severe now shows all eight day buttons and the next-day arrow without clipping Days 4 and 8.
+- **Forecast Grade Methodology link:** The Methodology link opens the methodology page again instead of the home page, and the page now describes the current gfc-ver-4 formula.
 - **Canceled Premium plan end date:** Canceling Premium through the Stripe billing portal now marks the plan as canceled on the Account page and shows when Premium access ends.
 - **Cross-tab autosave conflict:** Loading the other tab's saved forecast version no longer writes it back and triggers another conflict in the source tab, while edits made afterward still autosave normally.
 - **Severe autosave conflict after returning to a tab:** The conflict notice now clears once the editor restores the other tab's saved version, so autosave resumes. It stays open when that restore is skipped, so this tab does not overwrite the other tab's save.
