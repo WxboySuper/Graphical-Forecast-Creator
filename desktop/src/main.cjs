@@ -13,7 +13,7 @@ const {
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
-const { createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { BETA_APP_ORIGIN, createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
 const { isSignInTraffic, redact } = require('./diagnostics.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
@@ -67,7 +67,7 @@ const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
   return net.fetch(request, { bypassCustomProtocolHandlers: true }).then((response) => {
-    if (response.status >= 400 && isSignInTraffic(url)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
+    if (response.status >= 400 && isSignInTraffic(url, APP_ORIGIN, AUTH_HOSTS)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
     return response;
   }, (error) => {
     log(redact(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`));
@@ -255,6 +255,8 @@ const resetSignIn = async () => {
     detail: 'You will be signed out of GFC on this computer and can sign in again. Your saved forecasts stay.',
   });
   if (response !== 0) return;
+  // A pending browser sign-in would sign the user straight back in.
+  browserSignIn?.cancel();
   await session.defaultSession.clearStorageData({ storages: ['cookies'] });
   log('sign-in reset');
   if (mainWindow) await mainWindow.loadURL(`${APP_ORIGIN}/account`);
@@ -286,7 +288,10 @@ const buildMenu = (channel) => {
         { label: `Version ${app.getVersion()} (${channel})`, enabled: false },
         { label: 'Check for updates', click: () => void checkForUpdates({ manual: true }) },
         { label: 'Update channel', submenu: [channelItem('stable', 'Stable'), channelItem('beta', 'Beta')] },
-        { label: 'Reset sign-in…', click: () => void resetSignIn().catch(() => log('sign-in reset failed')) },
+        // Only Clerk (beta) keeps its session in cookies; Firebase builds would stay signed in.
+        ...(APP_ORIGIN === BETA_APP_ORIGIN
+          ? [{ label: 'Reset sign-in…', click: () => void resetSignIn().catch(() => log('sign-in reset failed')) }]
+          : []),
         { type: 'separator' },
         { label: 'Open gfcweather.com', click: () => openExternalIfSafe('https://gfcweather.com') },
         { label: 'Report a problem', click: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose') },

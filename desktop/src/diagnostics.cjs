@@ -12,7 +12,10 @@ const redact = (message) =>
     .replace(/\b[\w-]{40,}\b/g, '[token]')
     .slice(0, MAX_LENGTH);
 
-/** True for the requests account sign-in depends on: Clerk's hosts and the app's own API. */
-const isSignInTraffic = (url) => url.hostname.startsWith('clerk.') || url.pathname.startsWith('/api/');
+/** True for the requests account sign-in depends on: Clerk, the auth hosts and the app's own server paths. */
+const isSignInTraffic = (url, appOrigin, authHosts = []) =>
+  url.hostname.startsWith('clerk.')
+  || authHosts.includes(url.hostname)
+  || (url.origin === appOrigin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')));
 
 module.exports = { isSignInTraffic, redact };

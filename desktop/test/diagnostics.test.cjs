@@ -15,8 +15,11 @@ test('redact keeps a message to one bounded line', () => {
   assert.ok(out.length <= 300);
 });
 
-test('isSignInTraffic covers Clerk and the account API only', () => {
-  assert.equal(isSignInTraffic(new URL('https://clerk.gfcweather.com/v1/client')), true);
-  assert.equal(isSignInTraffic(new URL('https://beta.gfcweather.com/api/me/bootstrap')), true);
-  assert.equal(isSignInTraffic(new URL('https://tiles.openfreemap.org/planet')), false);
+test('isSignInTraffic covers Clerk, the auth hosts and the app origin server paths only', () => {
+  const check = (value) => isSignInTraffic(new URL(value), 'https://beta.gfcweather.com', ['auth.example.com']);
+  assert.equal(check('https://clerk.gfcweather.com/v1/client'), true);
+  assert.equal(check('https://auth.example.com/token'), true);
+  assert.equal(check('https://beta.gfcweather.com/api/me/bootstrap'), true);
+  assert.equal(check('https://beta.gfcweather.com/__/auth/handler'), true);
+  assert.equal(check('https://tiles.openfreemap.org/api/planet'), false);
 });
