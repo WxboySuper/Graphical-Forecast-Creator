@@ -3,6 +3,7 @@
 const { app, dialog } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { feedUrlForChannel } = require('./shared.cjs');
+const { updateErrorMessage } = require('./update-errors.cjs');
 
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
@@ -41,9 +42,9 @@ const checkForUpdates = async ({ manual = false, allowDowngrade = false } = {}) 
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {
-    log(`update check failed: ${error && error.message}`);
+    log(`update check failed: ${error && error.stack ? error.stack : error}`);
     // The updater also emits 'error' and clears manualCheck there, so this avoids a second dialog.
-    if (manualCheck) await showMessage({ type: 'error', message: 'Could not check for updates.', detail: String(error && error.message) });
+    if (manualCheck) await showMessage({ type: 'error', message: 'Could not check for updates.', detail: updateErrorMessage(error) });
     manualCheck = false;
   }
 };
@@ -63,8 +64,8 @@ const initUpdater = ({ channel, logger, windowGetter }) => {
     if (manualCheck) void showMessage({ type: 'info', message: `Downloading version ${info.version}.`, detail: 'You will be asked to restart when it is ready.' });
   });
   autoUpdater.on('error', (error) => {
-    log(`updater error: ${error && error.message}`);
-    if (manualCheck) void showMessage({ type: 'error', message: 'Update failed.', detail: String(error && error.message) });
+    log(`updater error: ${error && error.stack ? error.stack : error}`);
+    if (manualCheck) void showMessage({ type: 'error', message: 'Update failed.', detail: updateErrorMessage(error) });
     manualCheck = false;
   });
   autoUpdater.on('update-downloaded', async (info) => {
