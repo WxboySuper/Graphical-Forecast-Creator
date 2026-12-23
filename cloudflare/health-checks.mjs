@@ -177,12 +177,19 @@ const fetchHtml = async (assets, rootUrl) => {
     const reader = response.body.getReader();
     const chunks = [];
     let size = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_HTML_BYTES) { await reader.cancel(); return null; }
-      chunks.push(value);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_HTML_BYTES) { await reader.cancel(); return null; }
+        chunks.push(value);
+      }
+    } catch {
+      await reader.cancel().catch(() => {});
+      return null;
+    } finally {
+      reader.releaseLock();
     }
     const bytes = new Uint8Array(size);
     let offset = 0;
@@ -289,6 +296,9 @@ const tagEndIndex = (html, start) => {
 
 const tagName = (tag) => tag.match(/^<\s*\/?\s*([a-z][\w:-]*)\b/i)?.[1]?.toLowerCase() ?? '';
 
+// Browsers also close a comment on --!>.
+const COMMENT_END = /--!?>/g;
+
 // Raw text ends only at its own closing tag; any other "</" inside it, quoted or not, is plain text.
 const findRawClose = (html, start, name) => {
   const closing = new RegExp(`</${name}\\s*>`, 'gi');
@@ -313,9 +323,16 @@ const visibleHtml = (html) => {
   while (cursor < html.length) {
     if (html.startsWith('<!--', cursor)) {
       output += html.slice(keptStart, cursor);
-      const close = html.indexOf('-->', cursor + 4);
-      if (close === -1) return output;
-      cursor = close + 3;
+      const contentStart = cursor + 4;
+      if (html[contentStart] === '>') {
+        cursor = contentStart + 1;
+      } else if (html[contentStart] === '-' && html[contentStart + 1] === '>') {
+        cursor = contentStart + 2;
+      } else {
+        COMMENT_END.lastIndex = contentStart;
+        if (!COMMENT_END.test(html)) return output;
+        cursor = COMMENT_END.lastIndex;
+      }
       keptStart = cursor;
       continue;
     }
@@ -450,7 +467,8 @@ export async function inspectAppAssets(request, env, options) {
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;
-  } catch {
+  } catch (error) {
+    console.error('[app-health] inspection failed', error?.name);
     return ['app.check_failed'];
   }
 }
