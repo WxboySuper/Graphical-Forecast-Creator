@@ -13,7 +13,7 @@ on:
         description: Update channel the build is published to
         type: choice
         options: [stable, beta]
-        default: stable
+        default: beta
       version:
         description: Desktop version, for example 0.1.0 (stable) or 0.2.0-beta.1 (beta)
         type: string
@@ -22,7 +22,7 @@ on:
         description: Web app ref to package. The stable channel only accepts a stable line.
         type: choice
         options: [stable/2.x, main]
-        default: stable/2.x
+        default: main
       publish:
         description: Publish the release and update the channel feed. Off builds artifacts only.
         type: boolean
