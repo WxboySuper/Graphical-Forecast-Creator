@@ -1,6 +1,6 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../beta-clerk-d1-worker.mjs';
+import worker, { __test } from '../beta-clerk-d1-worker.mjs';
 import {
   createLocalD1, createRehearsalKeys, createRehearsalToken, createRehearsalEnv,
   installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllRows, readAllTables,
@@ -178,6 +178,23 @@ test('readAllRows rejects unapproved SQL identifiers before preparing a query', 
   await assert.rejects(readAllRows(db, 'users; DROP TABLE users', 'clerk_id'), /Unsupported rehearsal row query/);
   await assert.rejects(readAllRows(db, 'users', 'clerk_id DESC'), /Unsupported rehearsal row query/);
   assert.equal(prepared, false);
+});
+
+test('refreshed entitlement ignores inherited Stripe interval keys', () => {
+  const person = makePerson({
+    clerkId: 'user_interval', email: 'interval@example.invalid', legacyUid: 'legacy_interval',
+    stripeIntent: { ...premiumIntent('user_interval'), interval: 'toString' },
+  });
+  const expected = expectedRefreshedEntitlement({ planInterval: 'annual' }, person);
+  assert.equal(expected.planInterval, 'annual');
+});
+
+test('Clerk deletion handler reports cleanup failure as an error response', async () => {
+  const response = await __test.handleClerkUserDeleted('user_cleanup_failure', {
+    DB: { prepare() { throw new Error('database unavailable'); } },
+  });
+  assert.equal(response.status, 500);
+  assert.match((await response.json()).error, /cleanup failed/i);
 });
 
 test('refreshed entitlement preserves snapshot interval for unknown Stripe interval', () => {

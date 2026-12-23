@@ -795,7 +795,10 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     }
 
     for (const person of people.filter((entry) => entry.afterMigration === 'delete-account' && entry.httpStatus === 200)) {
-      await __test.handleClerkUserDeleted(person.clerkId, env);
+      const deletion = await __test.handleClerkUserDeleted(person.clerkId, env);
+      if (!deletion.ok) {
+        throw new Error(`Clerk deletion cleanup failed for ${person.clerkId}: ${deletion.status} ${await deletion.text()}`);
+      }
       deletedClerkIds.add(person.clerkId);
     }
 
