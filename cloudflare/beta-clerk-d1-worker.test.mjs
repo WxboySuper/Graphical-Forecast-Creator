@@ -3393,3 +3393,30 @@ test('HEAD on Auto-TSTM reads is refused once the read budget is spent, before a
   assert.deepEqual(keys, ['203.0.113.7', '203.0.113.7']);
   assert.deepEqual(bucket.reads, []);
 });
+
+test('an Auto-TSTM 429 carries the same CORS headers as its data answers, so an allowed browser origin can read the refusal', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const env = { ...tstmEnv(bucket), TSTM_READ_RATE_LIMIT: refusingLimiter([]) };
+  const origin = 'https://beta.gfcweather.com';
+  const refused = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/status', {
+    headers: { Origin: origin, 'cf-connecting-ip': '203.0.113.7' },
+  }), env);
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.match(refused.headers.get('Vary') ?? '', /Origin/);
+  assert.equal(refused.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(refused.headers.get('Retry-After'), '60');
+});
+
+test('a disabled Auto-TSTM deployment answers 404 before the read limiter, so it spends no read budget', async () => {
+  const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
+  const keys = [];
+  const env = { ...tstmEnv(bucket), TSTM_GENERATION_ENABLED: 'false', TSTM_READ_RATE_LIMIT: refusingLimiter(keys) };
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/tstm/latest?day=1&period=full', {
+    headers: { 'cf-connecting-ip': '203.0.113.7' },
+  }), env);
+  assert.equal(response.status, 404);
+  assert.deepStrictEqual(await response.json(), { error: 'Auto-TSTM is not enabled on this deployment.' });
+  assert.deepEqual(keys, []);
+  assert.deepEqual(bucket.reads, []);
+});
