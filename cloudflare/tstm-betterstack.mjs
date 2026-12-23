@@ -377,6 +377,7 @@ const coversResource = (row, resourceId) => {
  * @param {object} options
  * @param {string} options.token
  * @param {string} options.statusPageId
+ * @param {string} [options.resourceId] skip reports that list only other resources
  * @param {string} options.title
  * @param {typeof globalThis.fetch} [fetchImpl]
  * @returns {Promise<string[]>}
