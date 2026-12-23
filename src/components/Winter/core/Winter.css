@@ -2036,6 +2036,8 @@ button.winter-timeline__link:hover {
   .winter-stage .winter-empty-card,
   .winter-bottom__map .winter-empty-card {
     max-height: 100%;
+    /* On very short maps keep a usable card and let the overlay scroll. */
+    min-height: 160px;
     overflow-y: auto;
   }
 }
