@@ -1,0 +1,19 @@
+cloudflare/tstm-status-sync.mjs
+  s_c9392eb48795dc::t_861543239d9eca 460,484-487
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f00a6160d4cdfc8f062cfe4685ddca05693d290f",
+  "prompts": {},
+  "sessions": {
+    "s_c9392eb48795dc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a402-a583-7861-8772-e6fda09cdfaf",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
