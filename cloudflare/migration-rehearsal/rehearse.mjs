@@ -664,7 +664,7 @@ async function runQuotaProbes({ env, people, privateKey }) {
     body: JSON.stringify({ product: { id: 'probe-product', userId: productsPerson.clerkId, version: 1, name: 'Probe product' } }),
   }), env);
   addProbe(
-    'create a new custom product on an account with 20 migrated products (new-account limit is 16)',
+    'create a new custom product on an account with 20 migrated products (new-account limit is 20)',
     response.status,
     'migration_import rows do not consume the new-write quota, so the create succeeds (200) in a legacy slot',
   );

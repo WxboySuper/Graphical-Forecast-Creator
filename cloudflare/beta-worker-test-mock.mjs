@@ -603,8 +603,8 @@ function createProductSlot(db, params) {
 }
 
 function findAvailableMockProductSlot(products, userId) {
-  const slots = [...Array.from({ length: 16 }, (_, index) => `product-${String(index + 1).padStart(2, '0')}`),
-    ...Array.from({ length: 16 }, (_, index) => `active-${String(index + 1).padStart(2, '0')}`)];
+  const slots = [...Array.from({ length: 20 }, (_, index) => `product-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 20 }, (_, index) => `active-${String(index + 1).padStart(2, '0')}`)];
   return slots.find((candidate) => !products.has(`${userId}:${candidate}`));
 }
 
