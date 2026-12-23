@@ -1,0 +1,37 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_fbeac863eddc6d::t_cd8ee13cf10d28 3309
+  s_fbeac863eddc6d::t_8aca02f5b35d6c 882
+  s_fbeac863eddc6d::t_a16d0045db2519 855
+  s_fbeac863eddc6d::t_5aa94bb7e4758c 735
+  s_fbeac863eddc6d::t_1303d3440731c9 815
+  s_fbeac863eddc6d::t_8d5d91eb5ec288 805
+  s_fbeac863eddc6d::t_0512ef196cb8b7 3235
+  s_fbeac863eddc6d::t_b7074e7ba63078 3207,3209,3211,3214
+  s_fbeac863eddc6d::t_5d6328dcbf2be3 774
+  s_fbeac863eddc6d::t_52c40e40354716 3241-3294
+  s_fbeac863eddc6d::t_204a9ab59edace 850
+  s_fbeac863eddc6d::t_72dbb9557f3bb6 866
+  s_fbeac863eddc6d::t_9d58c37ed5607b 76-85
+  s_fbeac863eddc6d::t_7aafb9b1cc35f3 3324
+  s_fbeac863eddc6d::t_52a0e74ca7c43b 838
+  s_fbeac863eddc6d::t_cdcf5585d49cb8 822
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_fbeac863eddc6d::t_bbca5fdea43225 652-656
+  s_fbeac863eddc6d::t_c3cbfc0525c117 668-673
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a3c5e7f9ce5fdd39a1162e1c12bcd223dbb9b4b",
+  "prompts": {},
+  "sessions": {
+    "s_fbeac863eddc6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72ffc41-f0e0-4231-8901-8a9a3b8d0afe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
