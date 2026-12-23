@@ -170,7 +170,7 @@ Review and Skip to my card.
 - A missing value stays `null` or `0` as recorded, never zero-filled: sparse data has no hazard
   mix, no focus centres, and no best graded day. `scenes.ts` drops the journey, shift, hazard, and
   graded scenes when their input is missing (sparse plays 6 scenes instead of 10).
-- Convective season uses April to July as a labelled placeholder window (`CONVECTIVE_WINDOW_MONTHS`,
+- Convective season is April to July (`CONVECTIVE_WINDOW_MONTHS`,
   months 3 through 6 zero-based).
 - When a year has no busiest month yet (`peak` is null), the rhythm scene reveals the monthly
   chart immediately without a guess, highlight, or feedback, so the scene never becomes a dead end.

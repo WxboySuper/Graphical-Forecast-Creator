@@ -1,12 +1,12 @@
 export const GENERIC_YEAR_DATA = {
   year: 2026,
-  throughDate: 'December 19, 2026',
+  throughDate: 'December 22, 2026',
   source: 'NOAA Storm Prediction Center preliminary filtered storm reports',
   sourceUrl: 'https://www.spc.noaa.gov/climo/reports/',
-  tornadoReports: 1617,
-  windReports: 21512,
-  hailReports: 5206,
-  monthlyTornadoReports: [23, 55, 211, 306, 174, 399, 137, 100, 57, 56, 18, 81],
+  tornadoReports: 1623,
+  windReports: 21576,
+  hailReports: 5233,
+  monthlyTornadoReports: [23, 55, 211, 306, 174, 399, 137, 100, 57, 56, 18, 87],
   biggestDays: [
     { date: 'Apr 17', count: 102 },
     { date: 'Jun 21', count: 70 },

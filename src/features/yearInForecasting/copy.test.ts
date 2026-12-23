@@ -138,26 +138,27 @@ describe('voice-specific structure', () => {
     });
   });
 
-  test('dense discussion copy quotes the derived shift distances and placeholder window', () => {
+  test('dense discussion copy quotes the derived shift distances and April to July window', () => {
     const discussion = copyFor({ voice: 'discussion', data: dense });
     expect(discussion.split.heading).toBe('Two layers, one 1,110-mile shift');
     expect(discussion.split.body).toContain('about 1,110 miles');
     expect(discussion.split.body).toContain('within about 140 miles');
     expect(discussion.split.connector).toBe('about 1,110 miles apart');
-    expect(discussion.convective.badge).toBe('Placeholder window');
     expect(discussion.convective.windowLabel).toBe('April to July');
     expect(discussion.convective.heading).toBe('27 of 48 forecasts fell in the April to July window');
     expect(discussion.convective.body).toContain('27 of 48 forecasts (56 percent)');
     expect(discussion.convective.body).toContain('8 in April, 9 in May, 7 in June and 3 in July');
     expect(discussion.convective.footnote).toContain('April to July');
-    expect(discussion.convective.footnote).toContain('labelled stand-in');
+    expect(discussion.convective.footnote).toBe('Convective season here means April to July.');
+    expect(JSON.stringify(discussion.convective)).not.toMatch(/placeholder|stand/i);
   });
 
   test('dense playful copy keeps the journey coordinates and graded day', () => {
     const playful = copyFor({ voice: 'playful', data: dense });
     expect(playful.convective.windowLabel).toBe('April to July');
     expect(playful.convective.heading).toBe('27 of 48 forecasts landed in the April to July window');
-    expect(playful.convective.footnote).toContain('does not tag');
+    expect(playful.convective.eyebrow).toBe('Convective season');
+    expect(JSON.stringify(playful.convective)).not.toMatch(/placeholder|sort of|stand/i);
     expect(playful.journey.caption).toContain('31°N');
     expect(playful.journey.caption).toContain('45°N');
     expect(playful.graded.lede).toBe('Best graded day: May 19. Grade: A-. Hazard: hail.');
@@ -256,4 +257,9 @@ describe('guess feedback', () => {
     expect(playful).toMatch(/called it.*hail and wind.*50%/i);
     expect(discussion).toMatch(/hail and wind shared the lead.*your call was right/i);
   });
+});
+
+test.each(['discussion', 'playful'] as const)('%s graded heading is singular for one graded forecast', (voice) => {
+  const { graded } = copyFor({ voice, data: { ...dense, gradedForecasts: 1 } });
+  expect(graded.heading).toMatch(/^1 forecast (was|got)/);
 });

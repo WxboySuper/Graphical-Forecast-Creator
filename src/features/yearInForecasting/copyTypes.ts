@@ -116,7 +116,6 @@ export interface YearCopy {
   };
   convective: {
     eyebrow: string;
-    badge: string;
     windowLabel: string;
     heading: string;
     body: string;

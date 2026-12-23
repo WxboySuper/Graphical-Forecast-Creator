@@ -26,7 +26,7 @@ export const REVIEW_NOTES = [
   'Fixture data only. Dense sample: 48 forecasts. Sparse sample: 3 forecasts.',
   'Map boundaries come from the vendored Natural Earth and US states files in public/geodata.',
   'Focus dots are coarse monthly centres, not forecast outlines and not location claims.',
-  'Convective season uses April to July as a labelled placeholder window.',
+  'Convective season is April to July.',
   'A missing grade is not zero. Sparse data drops the journey, shift, hazard, and graded scenes.',
   'Title rules read usage and focus patterns only. No rule reads a grade or claims skill.',
   'URLs: ?voice=discussion or ?voice=playful, ?data=sparse, ?motion=reduce.',
