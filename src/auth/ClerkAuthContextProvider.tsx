@@ -29,6 +29,7 @@ import {
 } from './AuthProvider';
 import type { AuthBackend } from './AuthBackend';
 import { createClerkAuthBackend } from './clerkAuthBackend';
+import { carryOverAccountHistory, hasUncarriedHistory } from '../utils/accountHistoryCarryOver';
 const shouldResetForClerkAccountChange = (isSignedIn: boolean, userId: string | undefined, bootstrapKey: string): boolean => {
   if (!isSignedIn) return false;
   if (!userId) return false;
@@ -287,6 +288,12 @@ function readMigrationWarningString(value: unknown): string | null {
 const selectClerkMigrationWarning = (bootstrapKey: string, userId: string | undefined, warning: string | null): string | null =>
   bootstrapKey === userId ? warning : null;
 
+/** Brings history saved on this device under the account's old id over to the new one. */
+const carryOverClerkHistory = (body: Record<string, unknown>, userId: string): void => {
+  const legacyUid = (body.user as { legacyUid?: unknown } | undefined)?.legacyUid;
+  if (typeof legacyUid === 'string' && legacyUid) carryOverAccountHistory(legacyUid, userId);
+};
+
 /** Applies remote settings from bootstrap, or seeds fallback settings from local state when the account has none yet. */
 const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: ClerkBootstrapContext): void => {
   const settings = readRemoteSettings(body?.settings ?? undefined);
@@ -311,6 +318,7 @@ const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: Cle
 const applyClerkBootstrapResponse = (body: Record<string, unknown>, requestId: number, context: ClerkBootstrapContext): void => {
   if (requestId !== context.betaAccessRequestIdRef.current) return;
   if (!context.clerkUserId) return;
+  carryOverClerkHistory(body, context.clerkUserId);
   context.setBetaAccess(readClerkBetaAccess(body));
   applyClerkBootstrapSettings(body, context);
   context.hasInitializedSettingsRef.current = true;
@@ -659,6 +667,24 @@ const resolveClerkAuthStatus = (context: ClerkAuthStatusContext): AuthStatus => 
   return context.currentUser ? 'signed_in' : 'signed_out';
 };
 
+/** True while older history on this device may still need copying to the signed-in account. */
+const isAwaitingCarryOver = (userId: string | undefined, bootstrapKey: string, error: string | null): boolean => {
+  if (!userId) return false;
+  const settled = bootstrapKey === userId || Boolean(error);
+  return !settled && hasUncarriedHistory(userId);
+};
+
+/** Holds the account back while its older history is copied, so editors do not open an empty draft first. */
+const useVisibleClerkAccount = (
+  currentUser: User | null,
+  status: AuthStatus,
+  awaitingCarryOver: boolean,
+): { user: User | null; status: AuthStatus } =>
+  awaitingCarryOver ? { user: null, status: 'loading' } : { user: currentUser, status };
+
+const isClerkConfigured = (): boolean =>
+  typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__);
+
 const useClerkSession = () => {
   const { isLoaded, isSignedIn, getToken } = useClerkAuth();
   const clerk = useClerk();
@@ -936,10 +962,14 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
   const updateSyncedSettings = useClerkSettings({ session, preferences, state, currentUser, putSettings });
   const { signOutUser, deleteAccount } = useClerkAccountActions({ session, state, backend, refreshBetaAccess });
   const hasInitializedSettings = Boolean(currentUser && state.bootstrapKey === currentUser.uid && state.hasInitializedSettingsRef.current);
-  const authStatus = resolveClerkAuthStatus({
-    isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
-    isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
-  });
+  const { user: visibleUser, status: authStatus } = useVisibleClerkAccount(
+    currentUser,
+    resolveClerkAuthStatus({
+      isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
+      isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
+    }),
+    isAwaitingCarryOver(session.clerkUser?.id, state.bootstrapKey, state.error),
+  );
 
   const retryBetaAccess = useCallback(() => {
     clearBetaSessionRejection();
@@ -949,12 +979,12 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
   const value = useMemo<AuthContextValue>(() => ({
     status: authStatus,
     settingsSyncStatus: state.settingsSyncStatus,
-    user: currentUser,
+    user: visibleUser,
     authProvider: 'clerk',
     syncedSettings: state.bootstrapKey === currentUser?.uid ? state.syncedSettings : null,
     error: state.error,
     migrationWarning: selectClerkMigrationWarning(state.bootstrapKey, currentUser?.uid, state.migrationWarning),
-    hostedAuthEnabled: typeof __GFC_CLERK_PUBLISHABLE_KEY__ !== 'undefined' && Boolean(__GFC_CLERK_PUBLISHABLE_KEY__),
+    hostedAuthEnabled: isClerkConfigured(),
     betaAccess: state.betaAccess,
     betaAccessLoading: state.betaAccessLoading,
     signInWithGoogle: disabledAuthAction,
@@ -964,7 +994,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     deleteAccount,
     updateSyncedSettings,
     refreshBetaAccess: retryBetaAccess,
-  }), [authStatus, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
+  }), [authStatus, visibleUser, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
     state.error, state.migrationWarning, state.betaAccess, state.betaAccessLoading, deleteAccount, retryBetaAccess, signOutUser, updateSyncedSettings]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

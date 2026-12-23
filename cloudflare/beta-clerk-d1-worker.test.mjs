@@ -449,6 +449,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     }));
     const migrated = await afterUpload.json();
     assert.equal(migrated.user.migrationStatus, 'complete');
+    assert.equal(migrated.user.legacyUid, 'firebase_late_uid');
     assert.equal(migrated.user.migrationWarning, null);
     assert.equal(migrated.user.betaAccess, true);
     assert.deepStrictEqual(migrated.settings, { darkMode: true, defaultForecasterName: 'keep this', migratedField: 'from snapshot' });

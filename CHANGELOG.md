@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Desktop sign-in:** Beta desktop builds now let you finish Google sign-in in your default browser and return the session to the app.
 - **Desktop updates:** Failed desktop updates now show a plain-language message instead of the raw HTTP error, with full details kept in the desktop log.
 - **Winter layout choice:** Switch between sidebar and bottom-tab layouts, keep the choice on this device, and send an optional one-time preference through the existing feedback service.

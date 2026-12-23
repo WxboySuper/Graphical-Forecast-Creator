@@ -38,3 +38,24 @@ it('does not hammer the Worker when it rejects the session', async () => {
   expect(paths.filter((path) => path === '/api/me/bootstrap')).toHaveLength(1);
   expect(paths).toHaveLength(1);
 });
+
+it('carries history saved under the old account id over to the new one', async () => {
+  localStorage.clear();
+  const history = '[{"date":"2026-05-01","savedAt":"2026-05-01T12:00:00.000Z","days":{}}]';
+  localStorage.setItem('gfc-forecast-ledger-v1:user-firebase_old', history);
+  global.fetch = jest.fn(async () => ({
+    ok: true, status: 200, json: async () => ({ user: { id: 'user_1', betaAccess: true, legacyUid: 'firebase_old' } }),
+  })) as unknown as typeof fetch;
+  const store = configureStore({ reducer: { theme, overlays, monitor } });
+  const seen: Array<string | null> = [];
+  /** Records what was already copied each time the account became visible. */
+  const Watcher = () => {
+    const auth = useContext(AuthContext)!;
+    if (auth.user) seen.push(localStorage.getItem('gfc-forecast-ledger-v1:user-user_1'));
+    return null;
+  };
+  render(<Provider store={store}><ClerkAuthContextProvider><Watcher /></ClerkAuthContextProvider></Provider>);
+  for (let i = 0; i < 20; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((value) => value === history)).toBe(true);
+});
