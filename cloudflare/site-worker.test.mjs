@@ -643,3 +643,15 @@ test('a failed non-HTML response under the assets mount is not cached either', a
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal(await response.text(), 'boom');
 });
+
+test('a 304 under the assets mount passes through with its cache headers', async () => {
+  const upstream = new Response(null, {
+    status: 304,
+    headers: { 'content-type': 'text/html', 'cache-control': 'public, max-age=31536000, immutable' },
+  });
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.resolve(upstream) },
+  });
+  assert.equal(response.status, 304);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+});

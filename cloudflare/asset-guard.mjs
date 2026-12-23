@@ -37,12 +37,12 @@ const withNoStore = (response) => {
  */
 // Known limit, tracked in #2181 (beta binding failures).
 export const guardAssetResponse = async (assetResponse, pathname) => {
-  if (!isAssetPath(pathname)) return assetResponse;
-  // Every failed response, whatever its type: `_headers` marks /assets/* immutable by path. 304 is not a failure.
-  if (!assetResponse.ok && assetResponse.status !== 304) return withNoStore(assetResponse);
+  // A 304 is a revalidation, not a failure.
+  if (!isAssetPath(pathname) || assetResponse.status === 304) return assetResponse;
+  // Every failed response, whatever its type: `_headers` marks /assets/* immutable by path.
+  if (!assetResponse.ok) return withNoStore(assetResponse);
   const contentType = assetResponse.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (contentType !== 'text/html') return assetResponse;
-  if (!assetResponse.ok) return assetResponse;
   const headers = new Headers({ 'Cache-Control': 'no-store' });
   for (const name of SECURITY_HEADERS) {
     const value = assetResponse.headers.get(name);
