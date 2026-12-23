@@ -99,7 +99,12 @@ describe('source loaders', () => {
     });
 
     test('shows a failed report feed error once, without nested parentheses', async () => {
-      mockFetch('', false, 'Internal Server Error');
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Server Error',
+        text: () => Promise.resolve(''),
+      }) as unknown as typeof global.fetch;
       await expect(loadReportsForDate(null)).rejects.toMatchObject({
         message: "Storm reports could not be loaded: Failed to load today's storm reports (HTTP 500).",
       });
