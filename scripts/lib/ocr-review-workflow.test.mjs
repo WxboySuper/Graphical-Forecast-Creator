@@ -91,6 +91,13 @@ test('a draft, HOLD/WIP, or fork pull request skips the review and still passes 
   assert.match(gate.with.script, /core\.setFailed\(`OCR review did not complete/);
 });
 
+test('the model reviews only when the pull request opens', () => {
+  const skip = stepById('skip');
+  assert.match(skip.env.EVENT_ACTION, /github\.event\.action/);
+  assert.match(skip.run, /"\$EVENT_ACTION" != "opened"/);
+  assert.match(skip.run, /after_open=true/);
+});
+
 test('a fork head is not reviewed by the automatic run', () => {
   // The run holds a write-scoped token and the API key secret, and a
   // synchronize event lets a fork author re-arm it on every push. The
@@ -330,9 +337,10 @@ function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commi
   };
 }
 
-const gateEnv = ({ outcome = 'success', skipped = 'false', failed = '0', routed = '0' } = {}) => ({
+const gateEnv = ({ outcome = 'success', skipped = 'false', afterOpen = 'false', failed = '0', routed = '0' } = {}) => ({
   OCR_OUTCOME: outcome,
   OCR_SKIPPED: skipped,
+  OCR_AFTER_OPEN: afterOpen,
   OCR_COMMENTS_FAILED: failed,
   OCR_COMMENTS_ROUTED: routed,
   GATE_HEAD_SHA: HEAD,
@@ -392,6 +400,11 @@ async function runGate(options = {}) {
   )(github, context, core, fakeRequire));
   return { failures, calls };
 }
+
+test('a push after the opening review passes without a model result', async () => {
+  const { failures } = await runGate({ skipped: 'true', afterOpen: 'true', outcome: 'skipped' });
+  assert.deepEqual(failures, []);
+});
 
 test('a clean review passes the gate', async () => {
   const { failures } = await runGate();
