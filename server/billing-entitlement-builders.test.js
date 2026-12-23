@@ -58,6 +58,28 @@ test('builds subscription entitlement writes from Stripe lifecycle data', () => 
   assert.deepEqual(result.payload.currentPeriodEnd, new Date(1_700_000_000 * 1000));
 });
 
+test('treats a future cancel_at from the billing portal as a pending cancellation', () => {
+  const cancelAt = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+  const payload = createSubscriptionEntitlementPayload({
+    id: 'sub_portal', status: 'active', cancel_at_period_end: false,
+    cancel_at: cancelAt, current_period_end: cancelAt + 24 * 60 * 60,
+  }, 'user-1', 'cus_123');
+
+  assert.equal(payload.cancelAtPeriodEnd, true);
+  assert.deepEqual(payload.currentPeriodEnd, new Date(cancelAt * 1000));
+});
+
+test('ignores a cancel_at that has already passed', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = createSubscriptionEntitlementPayload({
+    id: 'sub_past', status: 'active', cancel_at_period_end: false,
+    cancel_at: now - 24 * 60 * 60, current_period_end: now + 10 * 24 * 60 * 60,
+  }, 'user-1', 'cus_123');
+
+  assert.equal(payload.cancelAtPeriodEnd, false);
+  assert.deepEqual(payload.currentPeriodEnd, new Date((now + 10 * 24 * 60 * 60) * 1000));
+});
+
 test('prefers payment intents when locating a refund target', () => {
   assert.deepEqual(
     getCheckoutRefundTarget(

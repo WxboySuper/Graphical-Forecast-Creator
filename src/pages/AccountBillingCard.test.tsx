@@ -64,3 +64,41 @@ describe('AccountBillingCard checkout', () => {
     expect(screen.getByRole('link', { name: /view pricing/i })).toHaveAttribute('href', 'https://gfcweather.com/pricing/');
   });
 });
+
+describe('AccountBillingCard cancellation', () => {
+  it('shows the plan as canceled and the date access ends', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'active',
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date('2027-01-22T12:00:00Z'),
+      planInterval: 'annual',
+      premiumActive: true,
+      stripeCustomerId: 'cus_123',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('canceled')).toBeInTheDocument();
+    expect(screen.getByText(/Cancels on January 22, 2027/)).toBeInTheDocument();
+  });
+
+  it('does not mention cancellation for a plan that renews normally', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'active',
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: new Date('2027-01-22T12:00:00Z'),
+      planInterval: 'annual',
+      premiumActive: true,
+      stripeCustomerId: 'cus_123',
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
+  });
+});
