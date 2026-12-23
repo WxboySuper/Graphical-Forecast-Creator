@@ -17,10 +17,17 @@ export interface AutoSaveConflictNoticeProps {
   userId?: string | null;
   workspaceId: ForecastWorkspaceId;
   addToast: AddToastFn;
+  /** Called after loading the other tab's version, so the page can reset editor fields and cloud selection. */
+  onOtherVersionLoaded?: () => void;
 }
 
 /** Renders the persistent cross-tab conflict notice for the mounted workspace. */
-export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ userId, workspaceId, addToast }) => {
+export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({
+  userId,
+  workspaceId,
+  addToast,
+  onOtherVersionLoaded,
+}) => {
   const storageKey = getAutoSaveStorageKey(userId, workspaceId);
   const status = useSyncExternalStore(
     subscribeAutoSaveConflicts,
@@ -40,6 +47,7 @@ export const AutoSaveConflictNotice: React.FC<AutoSaveConflictNoticeProps> = ({ 
 
   const handleLoadOther = () => {
     if (reloadAutoSaveFromOtherTab({ dispatch, addToast, userId, workspaceId })) {
+      onOtherVersionLoaded?.();
       trackEvent('autosave_conflict_resolved', `${workspaceId}:load_other`);
     }
   };
