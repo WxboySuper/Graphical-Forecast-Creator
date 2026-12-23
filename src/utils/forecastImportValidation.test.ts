@@ -398,6 +398,27 @@ describe('issue #2268 severe import validation', () => {
       expect(result.reason).toMatch(/range/i);
     }
   });
+
+  it('rejects non-date day metadata timestamps', () => {
+    const save = validSave();
+    const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+    day.metadata.lastModified = 'not a date';
+    const result = validateForecastImport(save);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/metadata\.lastModified/i);
+    expect(result.reason).toMatch(/date/i);
+  });
+
+  it('rejects malformed lowProbabilityOutlooks metadata', () => {
+    for (const lowProbabilityOutlooks of ['x', ['not-an-outlook']]) {
+      const save = validSave();
+      const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+      day.metadata.lowProbabilityOutlooks = lowProbabilityOutlooks;
+      const result = validateForecastImport(save);
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/lowProbabilityOutlooks/i);
+    }
+  });
 });
 
 describe('validateForecastData compatibility', () => {
