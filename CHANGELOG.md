@@ -38,6 +38,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Cross-tab autosave conflicts:** Debounced autosave now serializes its check and write across tabs so two tabs saving simultaneously can no longer silently overwrite each other.
 - **PWA install icons:** Installing GFC now shows the GFC cloud mark, matching the site favicon, instead of the default React logo.
 - **Package grade label:** In forecast verification, a Good-quality package with no grade now reads "No package grade" instead of "Package grade withheld," which remains for Limited or Blocked data.
 - **Auto-categorical worker recovery:** After consecutive worker failures exhaust the restart limit, automatic categorical derivation now recovers on a later edit once a 30-second cooldown passes, without requiring a page reload.
