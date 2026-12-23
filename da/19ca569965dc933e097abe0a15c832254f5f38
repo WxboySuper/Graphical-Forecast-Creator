@@ -1,0 +1,27 @@
+src/components/VerificationMode/VerificationMode.tsx
+  s_6c42910a56d4c1::t_26944f1582f5d8 22,47
+src/store/forecastSavedCycle.ts
+  s_6c42910a56d4c1::t_26944f1582f5d8 3,10
+src/store/forecastCycleHydration.ts
+  s_6c42910a56d4c1::t_26944f1582f5d8 2,16
+src/utils/categoricalLegacyMigration.ts
+  s_6c42910a56d4c1::t_26944f1582f5d8 1-71
+src/store/forecastLegacyImport.ts
+  s_6c42910a56d4c1::t_26944f1582f5d8 2,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "da19ca569965dc933e097abe0a15c832254f5f38",
+  "prompts": {},
+  "sessions": {
+    "s_6c42910a56d4c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16221843-f8a4-4282-9ada-9472fcbbb20f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
