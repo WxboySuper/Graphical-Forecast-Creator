@@ -1758,6 +1758,10 @@ async function handleClerkUserDeleted(userId, env, ctx) {
     await reportWorkerError(ctx, env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
+  // Deleting the Stripe customer ends its subscriptions now; the daily cron only retries failures.
+  const cleanup = flushStripeCleanupQueue(env, ctx).catch((error) => reportWorkerError(ctx, env, error, 'stripe-cleanup-failed'));
+  if (ctx?.waitUntil) ctx.waitUntil(cleanup);
+  else await cleanup;
   return json({ received: true });
 }
 

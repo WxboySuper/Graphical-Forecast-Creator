@@ -3634,6 +3634,38 @@ test('a deleted account is not re-imported from the migration snapshot', async (
   });
 });
 
+test('account deletion ends the Stripe customer right away, not at the next cron', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db);
+  const secret = Buffer.from('clerk-webhook-test-secret');
+  env.CLERK_WEBHOOK_SIGNING_SECRET = `whsec_${secret.toString('base64')}`;
+  env.STRIPE_SECRET_KEY = 'sk_test_unit';
+  const calls = [];
+  const background = [];
+  const originalFetch = globalThis.fetch;
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/me/bootstrap', env)).status, 200);
+    db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_delete_now' }));
+    const clerkFetch = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      if (!String(input).startsWith('https://api.stripe.com/')) return clerkFetch(input, init);
+      calls.push(`${init.method} ${new URL(String(input)).pathname}`);
+      return Response.json({ deleted: true });
+    };
+    const body = JSON.stringify({ type: 'user.deleted', data: { id: 'user_beta_test' } });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', secret).update(`msg_2.${timestamp}.${body}`).digest('base64');
+    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/webhooks/clerk', {
+      method: 'POST', body,
+      headers: { 'svix-id': 'msg_2', 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` },
+    }), env, { waitUntil: (promise) => background.push(promise) });
+    assert.equal(response.status, 200, await response.clone().text());
+    await Promise.all(background);
+  });
+  globalThis.fetch = originalFetch;
+  assert.deepEqual(calls, ['DELETE /v1/customers/cus_delete_now']);
+});
+
 /** Stubs Clerk's sign-in token endpoint for the desktop handoff tests and leaves profile lookups to withClerkFetch. */
 const withSignInTokenFetch = (handler, action) => withClerkFetch(async () => {
   const profileFetch = globalThis.fetch;
