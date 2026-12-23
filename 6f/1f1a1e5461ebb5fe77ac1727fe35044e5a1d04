@@ -1,0 +1,24 @@
+scripts/release-stable-auth-backend.test.mjs
+  s_3d606d709fb5f1::t_58f7f909d0ab44 50,52-54,60-64
+  s_3d606d709fb5f1::t_37d5963354801b 75,77-94
+  s_3d606d709fb5f1::t_76466fdeb6287c 126-129,133-135
+  s_3d606d709fb5f1::t_54f9021fe110dd 65,136,191-227
+  s_3d606d709fb5f1::t_cb2ad2550aeb1d 66
+  s_3d606d709fb5f1::t_a39dce1cc6aff9 137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6f1f1a1e5461ebb5fe77ac1727fe35044e5a1d04",
+  "prompts": {},
+  "sessions": {
+    "s_3d606d709fb5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "352bb218-4c50-4744-be51-76350dad4edf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
