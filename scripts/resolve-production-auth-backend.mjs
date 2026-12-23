@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /**
@@ -32,17 +32,33 @@ export function productionWranglerConfigFor(backend) {
   return config;
 }
 
-/** Returns why a backend cannot release yet, or null when it may proceed. */
-export function productionAuthBackendBlocker(backend) {
+const CLERK_D1_HOSTNAME_PLACEHOLDER = 'SET_PRODUCTION_CLERK_D1_HOSTNAME';
+
+/**
+ * Returns why a backend cannot release yet, or null when it may proceed.
+ * clerk-d1 stays closed while its config source is missing or still names the hostname placeholder, so the run
+ * fails before any version, push or tag step. The hostname is decided at cutover (#1914).
+ */
+export function productionAuthBackendBlocker(backend, clerkD1ConfigSource) {
   if (backend === 'clerk-d1') {
-    return 'The production Clerk+D1 release path is not enabled yet. It stays off until cutover (#1914) adds the production D1, R2, Clerk and Stripe resources and the deploy step. Release with auth_backend=firebase.';
+    if (typeof clerkD1ConfigSource !== 'string' || clerkD1ConfigSource.includes(CLERK_D1_HOSTNAME_PLACEHOLDER)) {
+      return 'The production Clerk+D1 release path is not enabled yet. Its hostname is decided at cutover (#1914), and the production config keeps SET_PRODUCTION_CLERK_D1_HOSTNAME until then. Release with auth_backend=firebase.';
+    }
   }
   return null;
 }
 
+function readClerkD1ConfigSource() {
+  try {
+    return readFileSync(new URL('../cloudflare/wrangler.production.clerk-d1.jsonc', import.meta.url), 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 function main() {
   const backend = resolveProductionAuthBackend(process.env.AUTH_BACKEND);
-  const blocker = productionAuthBackendBlocker(backend);
+  const blocker = productionAuthBackendBlocker(backend, backend === 'clerk-d1' ? readClerkD1ConfigSource() : null);
   if (blocker) {
     console.error(`::error::${blocker}`);
     process.exit(1);
