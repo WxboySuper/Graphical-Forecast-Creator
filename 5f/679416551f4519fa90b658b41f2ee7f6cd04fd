@@ -1,0 +1,21 @@
+src/config/productionAuthBackend.test.ts
+  s_f4f62684bd66af::t_2cd9963f07b432 1-51
+scripts/release-stable-auth-backend.test.mjs
+  s_f4f62684bd66af::t_c922eab1e995e3 210-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f679416551f4519fa90b658b41f2ee7f6cd04fd",
+  "prompts": {},
+  "sessions": {
+    "s_f4f62684bd66af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbceb448-672d-44e0-be75-0cac6a210f2e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
