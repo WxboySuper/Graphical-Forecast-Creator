@@ -47,6 +47,11 @@
   background: var(--bg-primary);
 }
 
+.dark-mode .monitor-mesoscale {
+  border-color: rgba(71, 85, 105, 0.9);
+  background: rgb(30, 41, 59);
+}
+
 .monitor-mesoscale__model,
 .monitor-mesoscale__meta {
   display: flex;

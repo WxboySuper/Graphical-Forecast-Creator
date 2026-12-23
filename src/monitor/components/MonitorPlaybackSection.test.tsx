@@ -9,6 +9,8 @@ const playingSettings: MonitorSettings = {
   ...DEFAULT_MONITOR_SETTINGS,
   animationEnabled: true,
   radarMode: 'mrms-conus',
+  satelliteProduct: 'none',
+  alertsEnabled: false,
 };
 
 const renderPlayback = (settings: MonitorSettings) => render(
