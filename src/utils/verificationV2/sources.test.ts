@@ -275,7 +275,13 @@ describe('source loaders', () => {
 
   describe('loadForecastFromCloud', () => {
     const cloudPayload = serializeForecast(
-      { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+      {
+        days: {
+          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600', createdAt: '2026-03-11T12:00:00Z', lastModified: '2026-03-11T12:00:00Z' }, data: {} },
+        },
+        currentDay: 1,
+        cycleDate: '2026-05-01',
+      },
       { center: [0, 0], zoom: 0 }
     );
 
@@ -317,9 +323,13 @@ describe('source loaders', () => {
     });
 
     test('rejects a cloud cycle with no forecast days', async () => {
+      const emptyPayload = serializeForecast(
+        { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+        { center: [0, 0], zoom: 0 }
+      );
       mockedLoadCloudCycle.mockResolvedValue({
         success: true,
-        data: cloudCycle(),
+        data: cloudCycle({ payload: emptyPayload }),
       } as CloudOperationResult<CloudCycle>);
 
       await expect(

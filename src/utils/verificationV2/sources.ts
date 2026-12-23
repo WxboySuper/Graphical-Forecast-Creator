@@ -83,13 +83,26 @@ const toDatLoadError = (error: unknown, signal?: AbortSignal): SourceLoadError =
   return new SourceLoadError(`NOAA DAT surveys could not be loaded (${detail}).`);
 };
 
-/** Deserializes a saved forecast payload and surfaces a blocking error. */
-const deserializeCycle = (payload: unknown, parseErrorMessage: string): ForecastCycle => {
+/**
+ * Deserializes a saved forecast payload and surfaces a blocking error. Every
+ * source (file and cloud) passes through here, so an empty package is rejected
+ * the same way no matter where it was loaded from.
+ */
+const deserializeCycle = (
+  payload: unknown,
+  parseErrorMessage: string,
+  noDaysErrorMessage: string
+): ForecastCycle => {
+  let cycle: ForecastCycle;
   try {
-    return resolveNativeFileContent(payload).forecastCycle;
+    cycle = resolveNativeFileContent(payload).forecastCycle;
   } catch {
     throw new SourceLoadError(parseErrorMessage);
   }
+  if (Object.keys(cycle.days ?? {}).length === 0) {
+    throw new SourceLoadError(noDaysErrorMessage);
+  }
+  return cycle;
 };
 
 /** Loads and validates a forecast package from an uploaded file, or blocks. */
@@ -105,11 +118,11 @@ export const loadForecastFromFile = async (file: File): Promise<ForecastCycle> =
     throw new SourceLoadError('That file is not a valid GFC forecast package.');
   }
 
-  const cycle = deserializeCycle(raw, 'That forecast package could not be parsed.');
-  if (Object.keys(cycle.days ?? {}).length === 0) {
-    throw new SourceLoadError('That forecast package has no forecast days.');
-  }
-  return cycle;
+  return deserializeCycle(
+    raw,
+    'That forecast package could not be parsed.',
+    'That forecast package has no forecast days.'
+  );
 };
 
 export interface LoadForecastFromCloudParams {
@@ -131,7 +144,11 @@ export const loadForecastFromCloud = async (
       result.error ?? 'That cloud cycle could not be loaded. Choose a saved cycle from your library.'
     );
   }
-  return deserializeCycle(result.data.payload, 'That cloud cycle could not be parsed.');
+  return deserializeCycle(
+    result.data.payload,
+    'That cloud cycle could not be parsed.',
+    'That cloud cycle has no forecast days.'
+  );
 };
 
 /** Resolves a valid report date to the SPC archive date format. */

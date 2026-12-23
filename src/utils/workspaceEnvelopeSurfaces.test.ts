@@ -19,7 +19,9 @@ const mockedLoadCloudCycle = loadCloudCycle as jest.MockedFunction<typeof loadCl
 const buildCycle = (cycleDate: string): ForecastCycle => ({
   cycleDate,
   currentDay: 1,
-  days: {},
+  days: {
+    1: { day: 1, metadata: { issueDate: cycleDate, validDate: cycleDate, issuanceTime: '0600', createdAt: `${cycleDate}T00:00:00.000Z`, lastModified: `${cycleDate}T00:00:00.000Z` }, data: {} },
+  },
 });
 
 const buildMetadata = (cycleDate: string): CycleMetadata => ({
