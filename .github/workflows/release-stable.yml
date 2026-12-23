@@ -60,6 +60,7 @@ jobs:
         id: auth
         env:
           AUTH_BACKEND: ${{ inputs.auth_backend }}
+          GITHUB_REF: ${{ github.ref }}
         run: node scripts/resolve-production-auth-backend.mjs
 
       - name: Resolve requested line

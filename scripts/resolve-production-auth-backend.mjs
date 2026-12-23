@@ -48,6 +48,18 @@ export function productionAuthBackendBlocker(backend, clerkD1ConfigSource) {
   return null;
 }
 
+/**
+ * Returns why a run ref cannot release this backend, or null when it may proceed.
+ * production-promote allows only stable/** branches and approved tags. The clerk-d1 draft is created before that gate
+ * runs, so a clerk-d1 run from any other ref must stop here, before any draft exists. Firebase is not checked.
+ */
+export function productionReleaseRefBlocker(backend, ref) {
+  if (backend !== 'clerk-d1') return null;
+  if (typeof ref === 'string' && /^refs\/heads\/stable\/.+/.test(ref)) return null;
+  return `clerk-d1 releases must run from a stable/** branch (select stable/N.x in the workflow ref), got ${ref || 'no ref'}. `
+    + 'production-promote would reject this ref after the draft release is created, so the run stops here.';
+}
+
 function readClerkD1ConfigSource() {
   try {
     return readFileSync(new URL('../cloudflare/wrangler.production.clerk-d1.jsonc', import.meta.url), 'utf8');
@@ -58,7 +70,8 @@ function readClerkD1ConfigSource() {
 
 function main() {
   const backend = resolveProductionAuthBackend(process.env.AUTH_BACKEND);
-  const blocker = productionAuthBackendBlocker(backend, backend === 'clerk-d1' ? readClerkD1ConfigSource() : null);
+  const blocker = productionAuthBackendBlocker(backend, backend === 'clerk-d1' ? readClerkD1ConfigSource() : null)
+    ?? productionReleaseRefBlocker(backend, process.env.GITHUB_REF);
   if (blocker) {
     console.error(`::error::${blocker}`);
     process.exit(1);

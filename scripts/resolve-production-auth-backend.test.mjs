@@ -128,7 +128,7 @@ test('Release | Stable resolves auth_backend before any version, push or tag ste
   const workflow = readRepo('.github/workflows/release-stable.yml');
   const resolveLine = workflow.split('\n  final_changelog_audit:\n')[0];
   assert.match(resolveLine, /auth_backend: \$\{\{ steps\.auth\.outputs\.auth_backend \}\}/);
-  assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
+  assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+GITHUB_REF: \$\{\{ github\.ref \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
   assert.match(resolveLine, /sparse-checkout: \|\n\s+scripts\/resolve-production-auth-backend\.mjs\n\s+cloudflare\/wrangler\.production\.clerk-d1\.jsonc/);
   assert.doesNotMatch(workflow.split('\n  release:\n')[0], /git push|git tag|gh release create/);
 });
