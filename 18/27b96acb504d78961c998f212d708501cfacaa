@@ -1,0 +1,27 @@
+cloudflare/feedback-worker.test.mjs
+  s_334820c058b443::t_6dd670180d2359 959
+  s_334820c058b443::t_9bb2e6afd3ffc2 952
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_334820c058b443::t_6dd670180d2359 437-455
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_334820c058b443::t_66c3d03cd0f3cd 77-78,164,177
+  s_334820c058b443::t_77fc5b2801aec3 163
+cloudflare/feedback/discord.mjs
+  s_334820c058b443::t_77fc5b2801aec3 78-81,138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1827b96acb504d78961c998f212d708501cfacaa",
+  "prompts": {},
+  "sessions": {
+    "s_334820c058b443": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e5f9-7b32-9b2c-23512eede73d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
