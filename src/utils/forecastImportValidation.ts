@@ -18,6 +18,7 @@ import {
   isRecord,
   isWorkspaceSaveEnvelope,
 } from './forecastWorkspaceEnvelope';
+import { WINTER_EXPORT_FORMAT } from '../components/Winter/core/winterModel';
 
 /**
  * Bounded, schema-aware validation for imported forecast files.
@@ -194,6 +195,9 @@ export function validateForecastImport(data: unknown): ImportValidationResult {
   if (declaresWorkspaceEnvelope(data)) {
     return validateWorkspaceEnvelope(data);
   }
+
+  // The JSON file Winter exports has its own format marker and no envelope.
+  if (data.format === WINTER_EXPORT_FORMAT) return fail(WINTER_FILE_IMPORT_MESSAGE);
 
   // Workflow package wrapper: validate the embedded forecast payload.
   if (isWorkflowWrapper(candidate)) {

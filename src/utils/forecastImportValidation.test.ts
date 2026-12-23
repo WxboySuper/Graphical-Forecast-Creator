@@ -313,6 +313,14 @@ describe('workspace envelope validation', () => {
       });
   });
 
+  it('says an exported Winter JSON file belongs to Winter', () => {
+    expect(validateForecastImport({ format: 'gfc-winter-forecast', version: 1, title: 'Lake storm' }))
+      .toEqual({
+        ok: false,
+        reason: 'This file belongs to the Winter workspace. Open Winter to import it.',
+      });
+  });
+
   it('rejects an envelope whose forecast is not an object', () => {
     expect(validateForecastImport({ schemaVersion: 1, workspaceId: 'severe', forecast: 'not-an-object' }))
       .toEqual({ ok: false, reason: 'This workspace forecast is incomplete or invalid.' });
