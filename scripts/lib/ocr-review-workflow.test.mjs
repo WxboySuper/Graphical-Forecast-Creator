@@ -91,11 +91,14 @@ test('a draft, HOLD/WIP, or fork pull request skips the review and still passes 
   assert.match(gate.with.script, /core\.setFailed\(`OCR review did not complete/);
 });
 
-test('the model reviews only when the pull request opens', () => {
+test('the model is not called again once a review has succeeded', () => {
   const skip = stepById('skip');
-  assert.match(skip.env.EVENT_ACTION, /github\.event\.action/);
-  assert.match(skip.run, /"\$EVENT_ACTION" != "opened"/);
+  assert.match(skip.run, /ocr-reviewed/);
+  assert.match(skip.run, /github-actions\[bot\]/);
   assert.match(skip.run, /after_open=true/);
+  const record = workflow.jobs['ocr-review'].steps.find((step) => step.name === 'Record the completed review');
+  assert.equal(record.if, "steps.ocr.outcome == 'success'");
+  assert.match(record.run, /<!-- ocr-reviewed -->/);
 });
 
 test('a fork head is not reviewed by the automatic run', () => {
