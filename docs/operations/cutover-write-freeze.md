@@ -121,5 +121,5 @@ Only use this path before D1 accepts real writes. After that, the cutover cannot
 ## Known gaps
 
 - **Deploys drop the switch.** The production deploy writes `config/.env` from generated values and does not preserve `GFC_WRITE_FREEZE`. Until the workflow preserves it, do not deploy during a freeze, and check the switch after any deploy.
-- **The Cloudflare Worker is not frozen.** `GFC_WRITE_FREEZE` covers only `server/`. Before D1 takes real writes, the Worker needs its own gate.
+- **The Cloudflare Worker has its own switch.** `server/` and the Worker are frozen separately. Set the Worker's with `wrangler secret put GFC_WRITE_FREEZE --config <worker config>` (value `true`) so a deploy does not drop it, and lift it with `wrangler secret delete GFC_WRITE_FREEZE`. While on, the Worker refuses every API request except public reads (account reads can create rows), returns `503` to webhooks so they are retried, and skips scheduled jobs.
 - **Stripe retry period.** Stripe stops retrying after about three days. A freeze that runs longer risks losing events.
