@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { type SavedCycle } from '../../store/forecastSlice';
 import useHomePageLogic from './useHomePageLogic';
+import { resetAutoSaveVersionGuard } from '../../hooks/autoSaveVersionGuard';
 
 const mockNavigate = jest.fn();
 const mockAddToast = jest.fn();
@@ -61,6 +62,7 @@ describe('useHomePageLogic', () => {
       user: { uid: 'user-1' },
     });
     localStorage.clear();
+    resetAutoSaveVersionGuard();
   });
 
   afterEach(() => {
