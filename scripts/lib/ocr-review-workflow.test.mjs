@@ -91,6 +91,18 @@ test('a draft, HOLD/WIP, or fork pull request skips the review and still passes 
   assert.match(gate.with.script, /core\.setFailed\(`OCR review did not complete/);
 });
 
+test('the model is not called again once a review has succeeded', () => {
+  const skip = stepById('skip');
+  assert.match(skip.run, /ocr-reviewed/);
+  assert.match(skip.run, /github-actions\[bot\]/);
+  assert.match(skip.run, /after_open=true/);
+  const record = workflow.jobs['ocr-review'].steps.find((step) => step.name === 'Record the completed review');
+  assert.match(record.if, /steps\.ocr\.outcome == 'success'/);
+  assert.match(record.if, /comments_failed == '0'/);
+  assert.match(record.if, /comments_routed == '0'/);
+  assert.match(record.run, /<!-- ocr-reviewed -->/);
+});
+
 test('a fork head is not reviewed by the automatic run', () => {
   // The run holds a write-scoped token and the API key secret, and a
   // synchronize event lets a fork author re-arm it on every push. The
@@ -330,9 +342,10 @@ function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commi
   };
 }
 
-const gateEnv = ({ outcome = 'success', skipped = 'false', failed = '0', routed = '0' } = {}) => ({
+const gateEnv = ({ outcome = 'success', skipped = 'false', afterOpen = 'false', failed = '0', routed = '0' } = {}) => ({
   OCR_OUTCOME: outcome,
   OCR_SKIPPED: skipped,
+  OCR_AFTER_OPEN: afterOpen,
   OCR_COMMENTS_FAILED: failed,
   OCR_COMMENTS_ROUTED: routed,
   GATE_HEAD_SHA: HEAD,
@@ -393,6 +406,11 @@ async function runGate(options = {}) {
   return { failures, calls };
 }
 
+test('a push after the opening review passes without a model result', async () => {
+  const { failures } = await runGate({ skipped: 'true', afterOpen: 'true', outcome: 'skipped' });
+  assert.deepEqual(failures, []);
+});
+
 test('a clean review passes the gate', async () => {
   const { failures } = await runGate();
   assert.deepEqual(failures, []);
@@ -418,6 +436,14 @@ test('a resolved high thread still blocks the head when the review does not repo
   // what clears the check.
   const { failures } = await runGate({ threads: [botThread({ resolved: true })], contents: SAME });
   assert.equal(failures.length, 1);
+});
+
+test('a push after the opening review keeps high threads blocking until the file changes', async () => {
+  const after = { skipped: 'true', afterOpen: 'true', outcome: 'skipped' };
+  const unchanged = await runGate({ ...after, threads: [botThread({ resolved: true })], contents: SAME });
+  assert.equal(unchanged.failures.length, 1);
+  const changed = await runGate({ ...after, threads: [botThread()], contents: CHANGED });
+  assert.deepEqual(changed.failures, []);
 });
 
 test('a rerun of the same head keeps an unfixed high thread blocking', async () => {

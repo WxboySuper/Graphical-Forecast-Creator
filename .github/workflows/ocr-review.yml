@@ -1,5 +1,10 @@
 name: Review | OCR
 
+# The model reviews each PR once, to save usage: normally when it opens. A
+# skipped or failed review is tried again on the next event; after one
+# succeeds, later pushes report the check without calling the model, so those
+# commits are not reviewed. Comment /ocr for another review.
+#
 # OCR reports only actionable, medium-or-higher bugs, security, and correctness issues.
 # Non-interference design:
 # - Own concurrency group (ocr-<pr>), so neither reviewer cancels the other.
@@ -160,6 +165,8 @@ jobs:
         id: skip
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           # GitHub's contains() ignores case, so this keeps the old job-level
           # behavior: "wip: feature" and "Hold: investigation" skip the
@@ -190,6 +197,16 @@ jobs:
               reason="head from a fork"
             fi
           fi
+          after_open=false
+          if [ "$skip" = "false" ] && [ "$EVENT_NAME" = "pull_request_target" ]; then
+            reviewed=$(gh api "repos/$REPOSITORY/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- ocr-reviewed -->"))) | .id') || reviewed=""
+            if [ -n "$reviewed" ]; then
+              skip=true
+              after_open=true
+              reason="already reviewed once; comment /ocr for another review"
+            fi
+          fi
+          echo "after_open=$after_open" >> "$GITHUB_OUTPUT"
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
           echo "OCR review skip=$skip ($reason)"
@@ -230,6 +247,17 @@ jobs:
           base_ref: ${{ steps.pr-refs.outputs.base_ref }}
           head_sha: ${{ steps.pr-refs.outputs.head_sha }}
           pr_number: ${{ steps.pr-refs.outputs.pr_number }}
+
+      - name: Record the completed review
+        # A finding with no inline thread has nothing to block it later, so
+        # such a run is not recorded and the next push is reviewed again.
+        if: steps.ocr.outcome == 'success' && steps.ocr.outputs.comments_failed == '0' && steps.ocr.outputs.comments_routed == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr-refs.outputs.pr_number }}
+        run: |
+          gh api "repos/$REPOSITORY/issues/$PR_NUMBER/comments" -f body='OCR reviewed this PR. Later pushes are not re-reviewed; comment `/ocr` for another review. <!-- ocr-reviewed -->' > /dev/null || echo "::warning::Could not record the review; the next push will be reviewed again."
 
       - name: Post OCR digest summary
         id: ocr-digest
@@ -404,6 +432,7 @@ jobs:
         env:
           OCR_OUTCOME: ${{ steps.ocr.outcome }}
           OCR_SKIPPED: ${{ steps.skip.outputs.skip }}
+          OCR_AFTER_OPEN: ${{ steps.skip.outputs.after_open }}
           OCR_COMMENTS_FAILED: ${{ steps.ocr.outputs.comments_failed }}
           OCR_COMMENTS_ROUTED: ${{ steps.ocr.outputs.comments_routed }}
           GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.pr-refs.outputs.head_sha }}
@@ -414,18 +443,22 @@ jobs:
             // on purpose: the check has to report on this head SHA, and there
             // is nothing to gate. A review that ran and failed is still a
             // failure.
-            if (process.env.OCR_SKIPPED === 'true') {
+            // A push after the opening review has no new model result, but open
+            // high threads from that review still gate the new head.
+            const afterOpen = process.env.OCR_AFTER_OPEN === 'true';
+            if (process.env.OCR_SKIPPED === 'true' && !afterOpen) {
               core.info('OCR gate passed: this revision was skipped (draft PR, HOLD/WIP title, or fork head).');
               return;
             }
             const outcome = process.env.OCR_OUTCOME || 'unknown';
-            if (outcome !== 'success') {
+            if (!afterOpen && outcome !== 'success') {
               core.setFailed(`OCR review did not complete (outcome=${outcome}).`);
               return;
             }
             const fs = require('fs');
-            let result;
+            let result = {};
             try {
+              if (!afterOpen) // nothing to read after the opening review
               result = JSON.parse(fs.readFileSync('/tmp/ocr-result.json', 'utf8'));
             } catch (error) {
               core.setFailed(`OCR gate could not read result file (${error.message}).`);

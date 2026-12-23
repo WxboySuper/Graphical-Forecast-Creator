@@ -12,7 +12,7 @@ Their schedules are maintained by the external scheduler, not by files in
 
 | Workflow | Trigger | Work |
 | --- | --- | --- |
-| `ocr-review.yml` | `pull_request_target`: `opened`, `ready_for_review`, `synchronize`, `reopened`, `edited`. A trusted collaborator can request a review with an issue comment starting `/ocr`. | Reviews eligible same-repository PRs and posts or updates the review summary. Automatic reviews skip draft PRs, HOLD/WIP titles, and fork heads. |
+| `ocr-review.yml` | `pull_request_target`: `opened`, `ready_for_review`, `synchronize`, `reopened`, `edited`. A trusted collaborator can request a review with an issue comment starting `/ocr`. | Reviews eligible same-repository PRs and posts or updates the review summary. Automatic reviews skip draft PRs, HOLD/WIP titles, and fork heads. The model reviews a PR once; after a successful review, later events report the check without calling it (use `/ocr` for another). |
 | `opencode.yml` | Created issue comments or PR review comments starting `/oc` or `/opencode`, posted by `WxboySuper`. | Runs an owner-requested OpenCode task or issue triage. |
 | `opencode-issue-triage.yml` | `issues.opened`; bot-authored issues are skipped. | Adds a code-backed observation or a focused question when useful. |
 | `opencode-changelog-pr.yml` | `pull_request_target`: `opened`, `reopened`, `ready_for_review`. | Prepares changelog metadata for same-repository Dependabot PRs and drafts entries for eligible same-repository PRs. |
