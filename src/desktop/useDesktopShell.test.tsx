@@ -65,6 +65,18 @@ describe('useDesktopShell hooks', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('leaves a drop that another control already handled', () => {
+    window.gfcDesktop = makeBridge();
+    const onFile = jest.fn();
+    renderHook(() => useDesktopFileDrop(onFile));
+    const event = dropEvent(['Files'], [new File(['{}'], 'cycle.json')]);
+    event.preventDefault();
+
+    window.dispatchEvent(event);
+
+    expect(onFile).not.toHaveBeenCalled();
+  });
+
   it('leaves non-file drops alone so text can still be dropped into fields', () => {
     window.gfcDesktop = makeBridge();
     const onFile = jest.fn();

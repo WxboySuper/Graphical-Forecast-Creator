@@ -33,7 +33,9 @@ export const useDesktopFileDrop = (onFile: (file: File) => void): void => {
       if (carriesFiles(event)) event.preventDefault();
     };
     const handleDrop = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
+      // A drop zone or file input under the pointer keeps its own handling.
+      const onFileInput = event.target instanceof HTMLInputElement && event.target.type === 'file';
+      if (event.defaultPrevented || onFileInput || !carriesFiles(event)) return;
       event.preventDefault();
       const file = event.dataTransfer?.files?.[0];
       if (file) onFile(file);
