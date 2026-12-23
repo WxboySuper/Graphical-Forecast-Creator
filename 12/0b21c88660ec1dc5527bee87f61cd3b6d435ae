@@ -1,0 +1,22 @@
+src/monitor/nwsAlerts.ts
+  s_71df00a8e66b17::t_e2b21dbbb8d64a 118,121
+  s_71df00a8e66b17::t_83ea0fbbf4a9e5 111-117
+CHANGELOG.md
+  s_71df00a8e66b17::t_d5e107838ad339 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "120b21c88660ec1dc5527bee87f61cd3b6d435ae",
+  "prompts": {},
+  "sessions": {
+    "s_71df00a8e66b17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d7b7f4fe-ec77-4a23-b1b8-ea644a3a6a9e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
