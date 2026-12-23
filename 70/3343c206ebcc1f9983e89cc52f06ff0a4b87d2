@@ -1,0 +1,22 @@
+src/hooks/useAutoSave.test.tsx
+  s_e882bc770a9569::t_a5c515d75f48a7 13
+  s_e882bc770a9569::t_8af419d2208102 716,719,727-733,736,738-744
+  s_e882bc770a9569::t_1428da7093372c 734-735,737
+  s_e882bc770a9569::t_f4a5d8ce896e2f 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "703343c206ebcc1f9983e89cc52f06ff0a4b87d2",
+  "prompts": {},
+  "sessions": {
+    "s_e882bc770a9569": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88e37b31-6363-4007-98f2-c66cee0b8754",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
