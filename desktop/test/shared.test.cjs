@@ -93,3 +93,18 @@ test('app origin falls back to production unless it is a valid https origin', ()
   assert.equal(normalizeAppOrigin('http://beta.gfcweather.com'), 'https://app.gfcweather.com');
   assert.equal(normalizeAppOrigin(undefined), 'https://app.gfcweather.com');
 });
+
+test('the app page keeps its Origin on Clerk requests, so session tokens carry the party the Worker checks', () => {
+  const { restoreAppOrigin } = require('../src/shared.cjs');
+  const app = 'https://beta.gfcweather.com';
+  const hosts = ['clerk.gfcweather.com'];
+  const send = (url, referrer) => {
+    const request = { url, referrer, headers: new Headers() };
+    restoreAppOrigin(request, app, hosts);
+    return request.headers.get('origin');
+  };
+  assert.equal(send('https://clerk.gfcweather.com/v1/client', `${app}/account`), app);
+  assert.equal(send('https://clerk.gfcweather.com/v1/client', 'https://evil.example/'), null);
+  assert.equal(send('https://clerk.gfcweather.com/v1/client', ''), null);
+  assert.equal(send('https://example.com/', `${app}/account`), null);
+});

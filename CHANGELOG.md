@@ -39,6 +39,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
+- **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Help > Reset sign-in, which keeps your forecasts, and records sign-in errors in its log.
 - **Cross-tab autosave conflicts:** Debounced autosave now serializes its check and write across tabs so two tabs saving simultaneously can no longer silently overwrite each other.
 - **Winter probability threshold labels:** Switching Winter amount units now converts probability threshold labels written as a number plus an amount unit so legend labels match the selected unit, while other text and layer names stay unchanged.

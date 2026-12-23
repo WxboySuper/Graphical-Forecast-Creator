@@ -5,6 +5,7 @@
  * account-deletion sections from provider state. It delegates mutations to
  * auth and billing hooks so the page remains a route-level composition layer.
  */
+import { SESSION_REJECTED_ERROR } from '../lib/betaApi';
 import React, { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
@@ -869,7 +870,7 @@ const DisabledStateView: React.FC = () => (
 
 /** Production-facing account page for hosted sign-in, synced defaults, and local-only fallback. */
 const AccountPage: React.FC = () => {
-  const { authProvider, error, hostedAuthEnabled, status } = useAuth();
+  const { authProvider, error, hostedAuthEnabled, signOutUser, status } = useAuth();
   const accountView = resolveAccountView(authProvider, hostedAuthEnabled, status);
 
   return (
@@ -879,7 +880,7 @@ const AccountPage: React.FC = () => {
         {accountView === 'signed-in' ? <SignedInAccountView /> : null}
         {accountView === 'clerk-signed-out' ? <BetaSignInCard /> : null}
         {accountView === 'clerk-loading' ? <BetaAccountLoading /> : null}
-        {accountView === 'clerk-error' ? <BetaAccountError error={error} /> : null}
+        {accountView === 'clerk-error' ? <BetaAccountError error={error} onSignInAgain={() => { signOutUser().catch(() => undefined); }} /> : null}
         {accountView === 'legacy-signed-out' ? <SignedOutAccountView /> : null}
       </div>
     </div>
@@ -908,13 +909,14 @@ const BetaSignInCard = () => (
   <BetaAuthCard title="Sign in to GFC" description="One account for your settings, your plan, and Premium cloud saves." allowSignUp />
 );
 
-const BetaAccountError = ({ error }: { error: string | null }) => (
+const BetaAccountError = ({ error, onSignInAgain }: { error: string | null; onSignInAgain: () => void }) => (
   <>
     {/* The sign-in layout needs the page width, so it sits below the error instead of inside it. */}
     <div className="mx-auto max-w-xl rounded-xl border border-destructive/40 bg-card p-6 text-center">
       <p role="alert" className="text-destructive">
         {error ?? 'Unable to load your beta account. Refresh the page and try again.'}
       </p>
+      {error === SESSION_REJECTED_ERROR ? <Button className="mt-4" onClick={onSignInAgain}>Sign in again</Button> : null}
     </div>
     <BetaSignInCard />
   </>
