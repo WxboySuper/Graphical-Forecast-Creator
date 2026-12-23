@@ -879,6 +879,7 @@ export const subscribeToCloudCycles = (
   }
   let active = true;
   let latestSnapshot = 0;
+  let knownLegacy: CloudCycleMetadata[] = [];
   try {
     const cyclesQuery = query(getCloudCyclesCollectionRef(), where('userId', '==', userId));
     const unsubscribe = onSnapshot(
@@ -888,19 +889,21 @@ export const subscribeToCloudCycles = (
         // Merge legacy copies on every snapshot, matching listCloudCycles, so they stay listed once hosted cycles exist.
         // A slow legacy read for an earlier snapshot must not overwrite a newer list.
         const sequence = ++latestSnapshot;
+        // Publish hosted changes at once, with the last known legacy copies, rather than waiting on the legacy read.
+        const publish = () => onUpdate(sortCloudCycleMetadata(mergeVisibleCycleMetadata(metadata, knownLegacy)));
+        if (metadata.length > 0) publish();
         readLegacyCloudCycles({ userId })
           .then((legacyCycles) => {
             if (!active || sequence !== latestSnapshot) {
               return;
             }
-            onUpdate(sortCloudCycleMetadata(mergeVisibleCycleMetadata(metadata, legacyCycles.map(toCloudCycleMetadata))));
+            knownLegacy = legacyCycles.map(toCloudCycleMetadata);
+            publish();
           })
           .catch((error: unknown) => {
             if (!active || sequence !== latestSnapshot) {
               return;
             }
-            // Hosted cycles are still valid when only the legacy read fails.
-            if (metadata.length > 0) onUpdate(sortCloudCycleMetadata(metadata));
             onError?.(error instanceof Error ? error : new Error('Unable to load legacy cloud cycles.'));
           });
       },

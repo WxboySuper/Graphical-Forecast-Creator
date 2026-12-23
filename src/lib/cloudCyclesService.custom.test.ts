@@ -158,3 +158,17 @@ test('realtime updates keep legacy cycles visible once a hosted cycle exists', a
   expect(onError).not.toHaveBeenCalled();
   stop();
 });
+
+test('hosted updates do not wait for the legacy read', () => {
+  const onUpdate = jest.fn();
+  (getDoc as jest.Mock).mockReturnValue(new Promise(() => undefined));
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => {
+    next({ docs: [{ id: 'hosted', data: () => ({ id: 'hosted', userId: 'user-1', label: 'Hosted', cycleDate: '2026-07-18' }) }] });
+    return jest.fn();
+  });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError: jest.fn() });
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  stop();
+});
