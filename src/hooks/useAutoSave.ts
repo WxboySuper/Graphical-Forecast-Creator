@@ -532,24 +532,14 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
   useEffect(() => {
     const snapshot: ForecastSnapshot = { forecastCycle, mapView, workflowMetadata, cycleGeneration };
     latestSnapshotRef.current = snapshot;
-<<<<<<< HEAD
-    if (consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot)) return;
-=======
     // Consume the marker on every run so a stale one cannot swallow a later real edit.
     const loadedFromOtherTab = consumeLoadedFromOtherTab(getAutoSaveStorageKey(userId, workspaceId));
-    // A disabled workspace owns its save slot itself. Track the snapshot as
-    // scheduled so a later scope change does not flush it to that slot.
-    if (!enabled) {
-      lastScheduledSnapshotRef.current = snapshot;
-      return;
-    }
     // The first render and the other tab's loaded version are both baselines, not edits.
     const firstRender = consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot);
     if (firstRender || loadedFromOtherTab) {
       lastScheduledSnapshotRef.current = snapshot;
       return;
     }
->>>>>>> eb0cd7c3 (Merge pull request #2351 from WxboySuper/fix/2334-autosave-bounce)
 
     const effectScope: AutoSaveScope = { userId, workspaceId };
     const pendingAutoSave = createPendingAutoSave(effectScope, snapshot);
