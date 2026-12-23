@@ -47,12 +47,21 @@ test('the firebase release steps keep their names, order and conditions', () => 
   assert.equal(stepNamed(jobs.release, 'Create GitHub stable release').if, '${{ !inputs.dry_run }}');
 });
 
-test('the firebase publish step still runs the same command with the same environment', () => {
+test('the firebase publish step still publishes immediately to the same ref with the same environment', () => {
   const publish = stepNamed(jobs.release, 'Create GitHub stable release');
-  assert.equal(publish.run, 'node scripts/create-github-release.mjs "${{ steps.version.outputs.version }}" "$RELEASE_REF"');
+  assert.equal(publish.run, 'node scripts/create-github-release.mjs "${{ steps.version.outputs.version }}" "$RELEASE_TARGET"');
+  assert.equal(publish.env.RELEASE_TARGET, '${{ inputs.auth_backend == \'clerk-d1\' && steps.version.outputs.source_sha || needs.resolve_line.outputs.ref }}');
+  assert.equal(publish.env.RELEASE_DRAFT, '${{ inputs.auth_backend == \'clerk-d1\' && \'true\' || \'false\' }}');
   assert.equal(publish.env.GH_TOKEN, '${{ secrets.GH_PAT }}');
   assert.equal(publish.env.RELEASE_NOTES_MODE, 'changelog-and-prs');
   assert.equal(publish.env.CHANGELOG_LANE, 'stable-hotfix');
+});
+
+test('the clerk-d1 release is a draft pinned to the pushed commit, so the release job never publishes it', () => {
+  const publish = stepNamed(jobs.release, 'Create GitHub stable release');
+  assert.ok(publish.env.RELEASE_DRAFT.includes(CLERK_GATE), 'draft only for clerk-d1');
+  assert.ok(publish.env.RELEASE_TARGET.includes("steps.version.outputs.source_sha"), 'clerk-d1 targets the pushed commit');
+  assert.ok(publish.env.RELEASE_TARGET.includes('needs.resolve_line.outputs.ref'), 'firebase keeps the stable ref');
 });
 
 test('the firebase resolve_line job keeps its outputs and still resolves the backend before any push or tag', () => {
@@ -63,8 +72,26 @@ test('the firebase resolve_line job keeps its outputs and still resolves the bac
 
 test('every job that is not part of the firebase path runs only for clerk-d1', () => {
   const added = Object.keys(jobs).filter((name) => !FIREBASE_JOBS.includes(name));
-  assert.deepEqual(added, ['deploy_clerk_d1']);
+  assert.deepEqual(added, ['deploy_clerk_d1', 'publish_clerk_d1']);
   assert.ok(String(jobs.deploy_clerk_d1.if ?? '').includes(CLERK_GATE));
+  assert.ok(String(jobs.publish_clerk_d1.if ?? '').includes(CLERK_GATE));
+});
+
+test('a clerk-d1 release is published only after its Clerk+D1 deploy succeeds', () => {
+  const publishJob = jobs.publish_clerk_d1;
+  assert.deepEqual(publishJob.needs, ['resolve_line', 'release', 'deploy_clerk_d1']);
+  assert.match(publishJob.if, /!cancelled\(\)/);
+  assert.ok(publishJob.if.includes(CLERK_GATE));
+  assert.ok(publishJob.if.includes("needs.deploy_clerk_d1.result == 'success'"));
+  assert.ok(publishJob.if.includes("needs.release.result == 'success'"));
+  assert.ok(publishJob.if.includes('!inputs.dry_run'));
+});
+
+test('the clerk-d1 publish finalizes the draft with the GitHub token, so it does not start the firebase production deploy', () => {
+  const finalize = stepNamed(jobs.publish_clerk_d1, 'Publish the draft stable release');
+  assert.equal(finalize.run, 'node scripts/create-github-release.mjs finalize "${{ needs.release.outputs.version }}"');
+  assert.equal(finalize.env.GH_TOKEN, '${{ github.token }}');
+  assert.equal(jobs.publish_clerk_d1.permissions.contents, 'write');
 });
 
 test('the release job has no clerk-d1 steps, so the firebase release cannot be changed by the new input', () => {
@@ -96,7 +123,16 @@ test('the caller passes only the production secrets the deploy needs', () => {
     'CLOUDFLARE_API_TOKEN',
     'PRODUCTION_CLERK_PUBLISHABLE_KEY',
     'PRODUCTION_D1_DATABASE_ID',
+    'SENTRY_AUTH_TOKEN',
+    'SENTRY_ORG',
+    'SENTRY_PROJECT',
+    'VITE_SENTRY_DSN',
   ]);
+});
+
+test('the reusable deploy declares every secret its caller passes', () => {
+  const declared = Object.keys(deployWorkflow.on.workflow_call.secrets).sort();
+  assert.deepEqual(declared, Object.keys(jobs.deploy_clerk_d1.secrets).sort());
 });
 
 test('the release workflow itself never names the production-promote environment', () => {
@@ -151,4 +187,41 @@ test('the deploy has a visible recovery hint on failure, like the beta deploy', 
   const hint = deployJob.steps.find((step) => step.if === 'failure()');
   assert.ok(hint, 'a failure() step must print the rollback and restore commands');
   assert.match(hint.run, /rollback --config cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc/);
+});
+
+const buildStep = stepNamed(deployJob, 'Build the production frontend');
+
+test('the production Clerk+D1 build targets production, not the local default', () => {
+  assert.equal(buildStep.env.VITE_BUILD_TARGET, 'production');
+  assert.equal(buildStep.env.PUBLIC_URL, 'https://app.gfcweather.com');
+});
+
+test('the production Clerk+D1 build carries the beta frontend env with production values, by secret and var name', () => {
+  assert.equal(buildStep.env.VITE_CLERK_PUBLISHABLE_KEY, '${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}');
+  assert.equal(buildStep.env.VITE_SENTRY_DSN, '${{ secrets.VITE_SENTRY_DSN }}');
+  assert.equal(buildStep.env.VITE_SENTRY_ENVIRONMENT, 'production');
+  assert.equal(buildStep.env.VITE_MESOSCALE_WORKER_URL_PRODUCTION, '${{ vars.MESOSCALE_WORKER_URL }}');
+  assert.equal(buildStep.env.SENTRY_AUTH_TOKEN, '${{ secrets.SENTRY_AUTH_TOKEN }}');
+  assert.equal(buildStep.env.SENTRY_ORG, '${{ secrets.SENTRY_ORG }}');
+  assert.equal(buildStep.env.SENTRY_PROJECT, '${{ secrets.SENTRY_PROJECT }}');
+  assert.equal(buildStep.env.CI, 'false');
+});
+
+test('the production Clerk+D1 build refuses to run without its publishable key, before the build', () => {
+  const names = deployJob.steps.map((step) => step.name);
+  const check = stepNamed(deployJob, 'Require the production Clerk publishable key');
+  assert.ok(check, 'the publishable key check must exist');
+  assert.equal(check.env.CLERK_PUBLISHABLE_KEY, '${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}');
+  assert.ok(names.indexOf(check.name) < names.indexOf('Build the production frontend'));
+});
+
+test('the production Clerk+D1 deploy publishes source maps before the Worker deploy, like the beta deploy', () => {
+  const names = deployJob.steps.map((step) => step.name);
+  const publish = names.indexOf('Publish Sentry source maps');
+  const verify = names.indexOf('Verify Sentry sourcemap publication');
+  const deploy = names.indexOf('Deploy the production Clerk+D1 Worker');
+  assert.ok(publish > names.indexOf('Build the production frontend'));
+  assert.ok(verify > publish);
+  assert.ok(deploy > verify);
+  assert.match(stepNamed(deployJob, 'Publish Sentry source maps').run, /publish-sentry-sourcemaps\.mjs/);
 });
