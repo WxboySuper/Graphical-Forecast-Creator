@@ -36,7 +36,7 @@ export { getForecastImportWorkspaceError };
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import { getForecastDataFromWorkspacePayload, type ForecastWorkspacePayload } from '../utils/forecastWorkspacePersistence';
 import type { ForecastImportResult } from '../utils/forecastTransfer';
-import { getAutoSaveStorageKey, markAutoSaveRestored, migrateWorkspaceAutoSaves, resolveAutoSaveConflict, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
+import { getAutoSaveStorageKey, markAutoSaveLoadedFromOtherTab, markAutoSaveRestored, migrateWorkspaceAutoSaves, resolveAutoSaveConflict, selectPreferredAutoSaveValue } from '../hooks/useAutoSave';
 import { writeAutoSaveValue } from '../hooks/autoSaveVersionGuard';
 import {
   DAY_ROLLOVER_CHECK_INTERVAL_MS,
@@ -562,6 +562,8 @@ export const reloadAutoSaveFromOtherTab = ({
   }
   // Replace this tab's drafts too: the notice says loading replaces this tab's unsaved edits.
   restoreStoredForecastPayload(data, dispatch);
+  // The restore is not a user edit: the debounce must not write it back and bounce the conflict (issue #2334).
+  markAutoSaveLoadedFromOtherTab(userId, workspaceId);
   resolveAutoSaveConflict(storageKey);
   addToast("Loaded the other tab's version.", 'success');
   return true;
