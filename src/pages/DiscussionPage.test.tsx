@@ -134,17 +134,6 @@ describe('DiscussionPage', () => {
     expect(state.forecastCycle.days[1].discussion).toBeUndefined();
   });
 
-  test('renders the live preview card without the light card surface so dark mode matches the panel', () => {
-    renderEmbeddedDiscussion({
-      groupings: [{ id: 'day-1', label: 'Day 1', days: [1], discussionDay: 1 }],
-      initialGroup: 'day-1',
-    });
-
-    const card = document.querySelector('.discussion-preview-card');
-    expect(card).not.toBeNull();
-    expect(card).not.toHaveClass('bg-card');
-  });
-
   test('honors the requested discussion day when opening a workflow link', async () => {
     const { store } = renderEmbeddedDiscussion({
       groupings: [

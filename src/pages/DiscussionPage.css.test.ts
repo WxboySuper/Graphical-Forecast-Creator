@@ -9,6 +9,6 @@ import path from 'node:path';
 describe('DiscussionPage.css live preview', () => {
   it('lets the preview card take the dark panel background instead of a lighter surface', () => {
     const css = readFileSync(path.join(__dirname, 'DiscussionPage.css'), 'utf8');
-    expect(css).toMatch(/\.dark-mode\s+\.discussion-preview-card\s*\{[^}]*background:\s*transparent;/);
+    expect(css).toMatch(/\.dark-mode\s+\.discussion-preview-text\s*\{[^}]*background:\s*transparent;/);
   });
 });

@@ -185,7 +185,8 @@
 }
 
 /* Dark mode: the card takes the dark pane behind it instead of a lighter surface. */
-.dark-mode .discussion-preview-card {
+.dark-mode .discussion-preview-card,
+.dark-mode .discussion-preview-text {
   background: transparent;
 }
 
