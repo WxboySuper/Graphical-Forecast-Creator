@@ -1,0 +1,25 @@
+.github/workflows/release-stable.yml
+  s_f678a550654355::t_e83727bbbcbf44 138
+  s_f678a550654355::t_675f0305286dd5 214
+  s_f678a550654355::t_10c19abd5152e5 232-320
+  s_f678a550654355::t_0d1060289d7816 53-55
+scripts/release-stable-auth-backend.test.mjs
+  s_f678a550654355::t_618da0ac6cb911 124
+  s_f678a550654355::t_afa9c5f93609ff 97-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9f1332fd02209237f1df7ad6da361c671d14734",
+  "prompts": {},
+  "sessions": {
+    "s_f678a550654355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1023d2b5-9a88-468c-be6b-7fae4b682a31",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
