@@ -419,6 +419,39 @@ describe('issue #2268 severe import validation', () => {
       expect(result.reason).toMatch(/lowProbabilityOutlooks/i);
     }
   });
+
+  it('rejects non-array polygon ring positions', () => {
+    const feature = validFeature();
+    feature.geometry = {
+      type: 'Polygon',
+      coordinates: [[[0, 0], null, [1, 1], [0, 0]]],
+    } as never;
+    const result = validateForecastImport(withTornado([['30%', [feature]]]));
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/geometry/i);
+  });
+
+  it('rejects impossible calendar dates in day metadata', () => {
+    for (const impossibleDate of ['2026-02-30', '2026-02-30T12:00:00Z', '2026-13-01']) {
+      const save = validSave();
+      const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+      day.metadata.validDate = impossibleDate;
+      const result = validateForecastImport(save);
+      expect(result.ok).toBe(false);
+      expect(result.reason).toMatch(/metadata\.validDate/i);
+      expect(result.reason).toMatch(/date/i);
+    }
+  });
+
+  it('accepts blank legacy day metadata dates', () => {
+    const save = validSave();
+    const day = (save.forecastCycle as { days: Record<string, { metadata: Record<string, unknown> }> }).days[1];
+    day.metadata.issueDate = '';
+    day.metadata.validDate = '   ';
+    day.metadata.createdAt = '';
+    day.metadata.lastModified = '';
+    expect(validateForecastImport(save).ok).toBe(true);
+  });
 });
 
 describe('validateForecastData compatibility', () => {
@@ -440,4 +473,10 @@ describe('validateForecastData compatibility', () => {
 
 it('accepts legacy "#" significant probability keys (#2268)', () => {
   expect(validateForecastData(withTornado([['10#', []]]))).toBe(true);
+});
+
+it('accepts legacy "%#" significant probability keys (#2268)', () => {
+  for (const key of ['10%#', '30%#']) {
+    expect(validateForecastData(withTornado([[key, []]]))).toBe(true);
+  }
 });
