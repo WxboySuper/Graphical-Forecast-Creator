@@ -13,6 +13,7 @@ export const TOO_SMALL_MESSAGE = 'This area is too small to show on the map. Dra
 // Vertex-drag refusals: the edit is reverted, so the wording says so.
 export const EDIT_CROSSING_MESSAGE = 'That move would make the area cross itself, so the change was undone. Move the point without crossing lines.';
 export const EDIT_TOO_SMALL_MESSAGE = 'That move would make the area too small to show on the map, so the change was undone. Keep the area large enough or zoom in.';
+export const EDIT_HOLE_MESSAGE = 'That move would push a hole out of the area or into another hole, so the change was undone. Keep holes inside and apart.';
 
 const orientation = (a: readonly number[], b: readonly number[], c: readonly number[]): number => {
   const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -70,12 +71,37 @@ export const checkDrawnRing = (ring: Ring, resolution: number): string | null =>
   return null;
 };
 
+/** Ray-casting test for a point against a closed ring. */
+const pointInRing = (point: readonly number[], ring: Ring): boolean => {
+  let inside = false;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const [a, b] = [ring[i], ring[i + 1]];
+    if ((a[1] > point[1]) === (b[1] > point[1])) continue;
+    if (point[0] < a[0] + ((point[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0])) inside = !inside;
+  }
+  return inside;
+};
+
+const ringsTouch = (first: Ring, second: Ring): boolean => first.slice(1).some((end, i) => (
+  second.slice(1).some((otherEnd, j) => segmentsTouch(first[i], end, second[j], otherEnd))
+));
+
+/** True when a hole leaves the outer ring, or touches or nests with another hole. */
+const holesMisplaced = ([outer, ...holes]: readonly Ring[]): boolean => holes.some((hole, index) => (
+  ringsTouch(hole, outer)
+  || !pointInRing(hole[0], outer)
+  || holes.slice(index + 1).some((other) => (
+    ringsTouch(hole, other) || pointInRing(hole[0], other) || pointInRing(other[0], hole)
+  ))
+));
+
 /**
  * Returns the reason to reject an edited polygon, or null when it may be committed.
- * Checks every ring (outer ring and holes) because a vertex drag can change any of them.
+ * A vertex drag can change the outer ring or a hole; the size floor applies to the outer ring only.
  */
 export const checkEditedRings = (rings: readonly Ring[], resolution: number): string | null => {
   if (rings.some((ring) => ringSelfIntersects(ring))) return EDIT_CROSSING_MESSAGE;
-  if (rings.some((ring) => ringAreaPixels(ring, resolution) < MIN_DRAWN_AREA_PIXELS)) return EDIT_TOO_SMALL_MESSAGE;
-  return null;
+  if (rings.length === 0) return null;
+  if (ringAreaPixels(rings[0], resolution) < MIN_DRAWN_AREA_PIXELS) return EDIT_TOO_SMALL_MESSAGE;
+  return holesMisplaced(rings) ? EDIT_HOLE_MESSAGE : null;
 };
