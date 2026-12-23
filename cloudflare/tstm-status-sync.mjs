@@ -273,6 +273,61 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
   return LATE_SUPERSEDED_BY_OUTAGE_MESSAGE;
 };
 
+/**
+ * A healthy tick with no tracked id may still find a late item orphaned by a failed state write and
+ * rollback. Only what a successful lookup returns is closed, so a failed lookup closes nothing.
+ * The late report closes with the monitor notice while a monitor outage is live.
+ *
+ * @param {object} options
+ * @param {object} options.api
+ * @param {{lateDegradedReportId: string|null, lateInternalIncidentId: string|null}} options.state
+ * @param {boolean} options.monitorOutageLive
+ * @param {Array<unknown>} options.errors collects per-step failures for the caller
+ */
+const closeOrphanedLateItems = async ({ api, state, monitorOutageLive, errors }) => {
+  if (!state.lateDegradedReportId) {
+    const closeMessage = monitorOutageLive ? LATE_SUPERSEDED_BY_MONITOR_MESSAGE : LATE_RECOVERY_MESSAGE;
+    await runSyncStep(errors, 'orphaned late degraded report close', async () => {
+      const orphanIds = await listOpenStatusReportIds({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        title: LATE_DEGRADED_TITLE,
+      }, api.fetchImpl);
+      for (const reportId of orphanIds) {
+        try {
+          await createStatusUpdate({
+            token: api.token,
+            statusPageId: api.statusPageId,
+            resourceId: api.resourceId,
+            reportId,
+            message: closeMessage,
+            resourceStatus: 'resolved',
+          }, api.fetchImpl);
+        } catch (error) {
+          if (!isTerminalBetterStackStateError(error)) throw error;
+        }
+      }
+    });
+  }
+
+  if (!state.lateInternalIncidentId) {
+    await runSyncStep(errors, 'orphaned internal incident resolve', async () => {
+      const orphanIds = await listOpenInternalIncidentIds({
+        token: api.token,
+        summary: scopedInternalLateSummary(api),
+      }, api.fetchImpl);
+      for (const incidentId of orphanIds) {
+        await resolveInternalIncident({
+          token: api.token,
+          incidentId,
+          resolvedBy: api.requesterEmail,
+        }, api.fetchImpl);
+      }
+    });
+  }
+};
+
 export const runLateDataSync = async ({
   api, state, persist, now, entries, activeMonitor, monitorIncidentsUnavailable,
 }) => {
@@ -366,47 +421,8 @@ export const runLateDataSync = async ({
     });
   }
 
-  // A healthy tick with no tracked id may still find an item orphaned by a failed state write and
-  // rollback. Closing only what a successful lookup returns keeps a failed lookup from closing anything.
-  if (isFresh && !state.lateDegradedReportId) {
-    await runSyncStep(errors, 'orphaned late degraded report close', async () => {
-      const orphanIds = await listOpenStatusReportIds({
-        token: api.token,
-        statusPageId: api.statusPageId,
-        resourceId: api.resourceId,
-        title: LATE_DEGRADED_TITLE,
-      }, api.fetchImpl);
-      for (const reportId of orphanIds) {
-        try {
-          await createStatusUpdate({
-            token: api.token,
-            statusPageId: api.statusPageId,
-            resourceId: api.resourceId,
-            reportId,
-            message: LATE_RECOVERY_MESSAGE,
-            resourceStatus: 'resolved',
-          }, api.fetchImpl);
-        } catch (error) {
-          if (!isTerminalBetterStackStateError(error)) throw error;
-        }
-      }
-    });
-  }
-
-  if (isFresh && !state.lateInternalIncidentId) {
-    await runSyncStep(errors, 'orphaned internal incident resolve', async () => {
-      const orphanIds = await listOpenInternalIncidentIds({
-        token: api.token,
-        summary: scopedInternalLateSummary(api),
-      }, api.fetchImpl);
-      for (const incidentId of orphanIds) {
-        await resolveInternalIncident({
-          token: api.token,
-          incidentId,
-          resolvedBy: api.requesterEmail,
-        }, api.fetchImpl);
-      }
-    });
+  if (isFresh) {
+    await closeOrphanedLateItems({ api, state, monitorOutageLive, errors });
   }
 
   if (hasOutage && isLate) {
