@@ -1,0 +1,14 @@
+cloudflare/wrangler.production.clerk-d1.jsonc
+  h_47d0a2826d5f8b 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c307657ad6e8bcf0aef2778543dd20179870bb2",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
