@@ -43,6 +43,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
 - **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.
 - **Cross-tab autosave conflicts:** Debounced autosave now serializes its check and write across tabs so two tabs saving simultaneously can no longer silently overwrite each other.
+- **Premium survey account switch:** A late submission from a previously signed-in account no longer closes the survey for the account now signed in.
+- **Premium survey cross-tab dismissal:** Dismissing or submitting the survey in another tab now closes the open survey dialog in this tab.
+- **Feedback Discord threads:** Status updates and initial feedback delivery no longer overwrite or create duplicate Discord threads.
 - **Winter probability threshold labels:** Switching Winter amount units now converts probability threshold labels written as a number plus an amount unit so legend labels match the selected unit, while other text and layer names stay unchanged.
 - **PWA install icons:** Installing GFC now shows the GFC cloud mark, matching the site favicon, instead of the default React logo.
 - **Package grade label:** In forecast verification, a Good-quality package with no grade now reads "No package grade" instead of "Package grade withheld," which remains for Limited or Blocked data.

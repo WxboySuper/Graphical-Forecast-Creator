@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -7,7 +7,7 @@ import {
   PREMIUM_UPGRADE_SURVEY_CATEGORY,
 } from '../../config/feedback';
 import { FeedbackSubmitError, submitFeedback } from '../../lib/feedbackClient';
-import { setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
+import { getPremiumUpgradeSurveyStatusKey, setPremiumUpgradeSurveyStatus } from '../../lib/premiumUpgradeSurveyState';
 import { isPremiumUpgradeSurveyEligible } from './premiumUpgradeSurveyEligibility';
 import { usePremiumSurveyPreviewOverride } from './usePremiumSurveyPreviewOverride';
 import { usePremiumUpgradeSurveyGrace } from './premiumUpgradeSurveyGrace';
@@ -73,14 +73,30 @@ export function usePremiumUpgradeSurvey({
   const [error, setError] = useState<string | null>(null);
   // User id with a submit in flight. Set synchronously so a rapid second submit cannot duplicate the entry.
   const sendingUserRef = useRef<string | null>(null);
+  const submitGenerationRef = useRef(0);
+  const currentUserIdRef = useRef(userId);
+  const [statusEpoch, setStatusEpoch] = useState(0);
+
+  useLayoutEffect(() => {
+    currentUserIdRef.current = userId;
+  }, [userId]);
 
   useEffect(() => {
+    submitGenerationRef.current += 1;
     sendingUserRef.current = null;
     setResolved(false);
     setOpen(false);
     setMessage('');
     setSending(false);
     setError(null);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    const key = getPremiumUpgradeSurveyStatusKey(userId);
+    const onStorage = (event: StorageEvent) => { if (event.key === key) setStatusEpoch((epoch) => epoch + 1); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [userId]);
 
   const eligible = useMemo(
@@ -92,9 +108,9 @@ export function usePremiumUpgradeSurvey({
       userId,
       paidPremium,
       previewOverride,
-      graceEpoch,
+      graceEpoch: graceEpoch + statusEpoch,
     }),
-    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, userId],
+    [blocked, entitlementLoading, graceEpoch, paidPremium, previewOverride, resolved, signedIn, statusEpoch, userId],
   );
 
   useEffect(() => {
@@ -105,7 +121,7 @@ export function usePremiumUpgradeSurvey({
     const timer = window.setTimeout(() => setOpen(true), 400);
     // skipcq: JS-0045 -- React effects intentionally return cleanup callbacks.
     return () => window.clearTimeout(timer);
-  }, [eligible]);
+  }, [eligible, userId]);
 
   const trimmedLength = message.trim().length;
   const hasAuth = Boolean(user && userId && signedIn);
@@ -136,6 +152,7 @@ export function usePremiumUpgradeSurvey({
       if (!canSubmit || !user || !userId) return;
       if (sendingUserRef.current) return;
       sendingUserRef.current = userId;
+      const generation = submitGenerationRef.current;
       setSending(true);
       setError(null);
       submitFeedback(user, {
@@ -146,10 +163,13 @@ export function usePremiumUpgradeSurvey({
       })
         .then(() => {
           setPremiumUpgradeSurveyStatus(userId, 'submitted');
+          setStatusEpoch((epoch) => epoch + 1);
+          if (currentUserIdRef.current !== userId) return;
           setResolved(true);
           setOpen(false);
         })
         .catch((err: unknown) => {
+          if (submitGenerationRef.current !== generation) return;
           setError(
             err instanceof FeedbackSubmitError
               ? err.message
@@ -157,8 +177,8 @@ export function usePremiumUpgradeSurvey({
           );
         })
         .finally(() => {
-          if (sendingUserRef.current === userId) sendingUserRef.current = null;
-          setSending(false);
+          if (sendingUserRef.current === userId && submitGenerationRef.current === generation) sendingUserRef.current = null;
+          if (submitGenerationRef.current === generation) setSending(false);
         });
     },
   };

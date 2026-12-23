@@ -98,7 +98,7 @@ class FakeD1 {
     } },
     { matches: (sql) => sql.startsWith('UPDATE feedback SET discord_status'), run: (db, args) => {
       const row = db.rows.find((item) => item.id === args[2]);
-      if (row) { row.discord_status = args[0]; row.discord_thread_id = args[1]; }
+      if (row) { row.discord_status = args[0]; row.discord_thread_id = row.discord_thread_id ?? args[1]; }
       return { meta: { changes: row ? 1 : 0 } };
     } },
     { matches: (sql) => sql.startsWith('UPDATE feedback SET discord_thread_id'), run: (db, args) => {
@@ -940,6 +940,103 @@ test('a deleted forum thread is replaced by a new thread for the update', async 
   assert.equal(calls[1].url.searchParams.has('thread_id'), false);
   assert.equal(calls[1].body.thread_name, 'Update: idea fb-7');
   assert.equal(db.rows[0].discord_thread_id, '888888888888888888', 'later updates use the replacement thread');
+});
+
+test('a successful forum submission posts exactly one Discord message', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: new URL(url), body: JSON.parse(init.body) });
+    return Response.json({ id: '9', channel_id: '999999999999999999' });
+  };
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-once', status: 'new', discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-once', category: 'bug', message: 'one post', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.thread_name !== undefined, true);
+});
+
+test('a status change already sent to the updates webhook is not replayed after delivery', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: new URL(url), body: JSON.parse(init.body) });
+    return Response.json({ id: '9', channel_id: '999999999999999999' });
+  };
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-updates', created_at: env.NOW(), category: 'bug', message: 'x', build_target: 'production', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-updates', category: 'bug', message: 'x', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 1);
+});
+
+test('a status already announced in a replacement thread is not replayed after delivery', async () => {
+  const calls = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum' } });
+  env.FETCH = async (url, init) => {
+    calls.push({ url: new URL(url), body: JSON.parse(init.body) });
+    // A slow original delivery: the status change has already started its own thread.
+    db.rows[0].discord_thread_id = '111111111111111111';
+    return Response.json({ id: '9', channel_id: '999999999999999999' });
+  };
+  db.rows = [{ id: 'fb-slow', created_at: env.NOW(), category: 'bug', message: 'x', build_target: 'production', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-slow', category: 'bug', message: 'x', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 1);
+});
+
+test('a status changed during pending delivery is posted once into the created thread', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const parsed = new URL(url);
+    const body = JSON.parse(init.body);
+    calls.push({ url: parsed, body });
+    return body.thread_name
+      ? Response.json({ id: '9', channel_id: '999999999999999999' })
+      : Response.json({ id: '10' });
+  };
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-race', created_at: env.NOW(), uid_hash: 'h', email: null, category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'handled', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-race', category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url.searchParams.get('thread_id'), '999999999999999999');
+  assert.match(calls[1].body.content, /Handled/);
+});
+
+test('a status update while delivery is pending does not start a competing thread', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const parsed = new URL(url);
+    const body = JSON.parse(init.body);
+    calls.push({ url: parsed, body });
+    if ('thread_name' in body) return Response.json({ id: '9', channel_id: '999999999999999999' });
+    return Response.json({ message: 'thread_name is required', code: 220001 }, { status: 400 });
+  };
+  const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-11', created_at: env.NOW(), uid_hash: 'h', email: null, category: 'bug', message: 'pending delivery item', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-11', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
+  assert.equal(response.status, 200);
+  await Promise.all(waits);
+  assert.equal(calls.length, 1, 'do not repeat the same threadless request');
+  assert.equal(calls.every((call) => !('thread_name' in call.body)), true, 'no competing thread created');
+  assert.equal(db.rows[0].discord_thread_id, null, 'the pending delivery keeps ownership of thread creation');
+});
+
+test('a stale pending delivery with no thread can create a thread for a status update', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url: new URL(url), body });
+    return body.thread_name
+      ? Response.json({ id: '9', channel_id: '999999999999999999' })
+      : Response.json({ message: 'thread required', code: 220001 }, { status: 400 });
+  };
+  const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-stale', created_at: env.NOW() - 60_000, uid_hash: 'h', email: null, category: 'bug', message: 'stale delivery', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-stale', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
+  await Promise.all(waits);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].body.thread_name, 'Update: bug fb-stale');
 });
 
 test('a failed pre-read never blocks the stored status change', async () => {
