@@ -7,10 +7,10 @@ import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, updateDiscussionDraft } from '../store/forecastSlice';
-import { clearAutoSave, isAutoSaveConflicted, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
+import { clearAutoSave, isAutoSaveConflicted, markAutoSaveLoadedFromOtherTab, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
-import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
+import { rememberAutoSaveVersion, resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
 
 jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
@@ -713,10 +713,10 @@ describe('useAutoSave', () => {
       expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
     });
 
-    test('persists a queued debounced edit when its effect re-runs without a new edit', async () => {
+    test('drops a queued debounced edit when the workspace disables autosave before the lock is granted', async () => {
       const { store, view, release } = renderWithQueuedEdit();
 
-      // Same storage scope, but the effect cleanup runs and the new run creates no pending edit.
+      // Same storage scope, but autosave is disabled. The workspace owns this slot, so the queued write must not land.
       view.rerender(
         <Provider store={store}>
           <Harness enabled={false} />
@@ -724,7 +724,24 @@ describe('useAutoSave', () => {
       );
       await releaseLockAndFlush(release);
 
-      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+      expect(localStorage.getItem(KEY)).toBe(base);
+    });
+
+    test('drops a queued debounced edit when the user loads the other tab version before the lock is granted', async () => {
+      const { store, release } = renderWithQueuedEdit();
+      const otherTab = JSON.stringify({ otherTab: true });
+
+      // This tab has already observed the other tab's saved version, and the user chose to load it.
+      // The editor reloads it in this same scope, so the stale queued write must not replace it.
+      localStorage.setItem(KEY, otherTab);
+      rememberAutoSaveVersion(KEY);
+      markAutoSaveLoadedFromOtherTab();
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 9 }));
+      });
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(otherTab);
     });
 
     test('a newer edit replaces the queued debounced write, which then writes nothing stale', async () => {
