@@ -362,7 +362,7 @@ const hasMorePages = (body, pageHasNewRows) => {
  * @param {boolean} [options.truncateAtMaxPages]
  * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, aggregate_state?: unknown, name?: unknown, cause?: unknown}}>>}
  */
-const listUnresolvedRows = async ({
+export const listUnresolvedRows = async ({
   token, label, buildUrl, fetchImpl, maxPages, truncateAtMaxPages = false,
 }) => {
   const rows = [];

@@ -8,9 +8,13 @@ import {
   listOpenInternalIncidentIds,
   listOpenMonitorIncidents,
   listOpenStatusReportIds,
+  listUnresolvedRows,
   resolveInternalIncident,
   STATUS_REPORT_SCAN_MAX_PAGES,
 } from './tstm-betterstack.mjs';
+
+/** The `page` query value of each URL, in call order. */
+const pagesOf = (urls) => urls.map((url) => new URL(String(url)).searchParams.get('page'));
 
 test('resolveInternalIncident accepts 404 and varied already-resolved 409 bodies', async () => {
   const cases = [
@@ -532,9 +536,9 @@ test('listOpenStatusReportIds asks for open reports and keeps only unresolved ma
 });
 
 test('listOpenStatusReportIds stops at the bounded newest window and still returns a match inside it', async () => {
-  let calls = 0;
+  const urls = [];
   const fetchImpl = async (url) => {
-    calls += 1;
+    urls.push(String(url));
     const page = Number(new URL(String(url)).searchParams.get('page'));
     const data = page === 1
       ? [{ id: 'r-open', attributes: { title: 'T', aggregate_state: 'degraded' } }]
@@ -543,13 +547,13 @@ test('listOpenStatusReportIds stops at the bounded newest window and still retur
   };
   const ids = await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl);
   assert.deepEqual(ids, ['r-open']);
-  assert.equal(calls, STATUS_REPORT_SCAN_MAX_PAGES);
+  assert.deepEqual(pagesOf(urls), Array.from({ length: STATUS_REPORT_SCAN_MAX_PAGES }, (_, i) => String(i + 1)));
 });
 
 test('listOpenStatusReportIds returns nothing instead of throwing when history is longer than the window', async () => {
-  let calls = 0;
+  const urls = [];
   const fetchImpl = async (url) => {
-    calls += 1;
+    urls.push(String(url));
     const page = Number(new URL(String(url)).searchParams.get('page'));
     return new Response(JSON.stringify({
       data: [{ id: `old-${page}`, attributes: { title: 'T', aggregate_state: 'resolved' } }],
@@ -564,9 +568,21 @@ test('listOpenStatusReportIds returns nothing instead of throwing when history i
   } finally {
     console.warn = originalWarn;
   }
-  assert.equal(calls, STATUS_REPORT_SCAN_MAX_PAGES);
+  assert.deepEqual(pagesOf(urls), Array.from({ length: STATUS_REPORT_SCAN_MAX_PAGES }, (_, i) => String(i + 1)));
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /scan truncated at 2 pages/);
+  assert.ok(warnings[0].startsWith('[tstm-status] '), warnings[0]);
+  assert.match(warnings[0], new RegExp(`scan truncated at ${STATUS_REPORT_SCAN_MAX_PAGES} pages`));
+});
+
+test('listUnresolvedRows rejects a maxPages that is not a positive integer before fetching', async () => {
+  const fetchImpl = async () => { throw new Error('fetched'); };
+  for (const maxPages of [0, -1, 1.5, Number.NaN, '2', undefined]) {
+    await assert.rejects(
+      () => listUnresolvedRows({ token: 't', label: 'L', buildUrl: () => 'https://example.invalid/', fetchImpl, maxPages }),
+      /maxPages must be a positive integer/,
+      `maxPages ${String(maxPages)}`,
+    );
+  }
 });
 
 test('open-item lookups keep each row once when a row repeats across pages', async () => {

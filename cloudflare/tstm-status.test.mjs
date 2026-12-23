@@ -7,6 +7,8 @@ import {
   createStatusUpdate,
   LATE_DEGRADED_TITLE,
   LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
+  LATE_SUPERSEDED_BY_OUTAGE_MESSAGE,
+  LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 import { classifyTstmHealth } from './tstm-health-logic.mjs';
@@ -1430,6 +1432,56 @@ test('an orphaned late report closes with the monitor-downtime notice when an ou
   await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
   const closing = fake.updateMessages.filter((u) => u.reportId === orphanId);
   assert.deepEqual(closing.map((u) => u.message), [LATE_SUPERSEDED_BY_MONITOR_MESSAGE]);
+});
+
+test('an orphaned late report closes with the outage notice on an outage-only tick', async () => {
+  const fake = fakeBetterStack();
+  const env = await orphanLateItemAfterFailedWrite(fake, 'updateStatus');
+  const orphanId = fake.reports.find((r) => !r.resolved).id;
+
+  const outageEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+    [2, { available: false, reason: 'unavailable' }],
+  ];
+  await runTstmStatusSync({ env, now: NOW, entries: outageEntries, fetchImpl: fake.fetchImpl });
+  const closing = fake.updateMessages.filter((u) => u.reportId === orphanId);
+  assert.deepEqual(closing.map((u) => u.message), [LATE_SUPERSEDED_BY_OUTAGE_MESSAGE]);
+  assert.equal(fake.reports.find((r) => r.id === orphanId).resolved, true);
+});
+
+test('an orphaned late report closed during late-plus-outage uses the superseded-by-outage notice', async () => {
+  const fake = fakeBetterStack();
+  const env = await orphanLateItemAfterFailedWrite(fake, 'updateStatus');
+  const orphanId = fake.reports.find((r) => !r.resolved).id;
+
+  const lateAndOutageEntries = [
+    [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+    [2, { available: false, reason: 'unavailable' }],
+  ];
+  await runTstmStatusSync({ env, now: NOW, entries: lateAndOutageEntries, fetchImpl: fake.fetchImpl });
+  const closing = fake.updateMessages.filter((u) => u.reportId === orphanId);
+  assert.deepEqual(closing.map((u) => u.message), [LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE]);
+});
+
+test('an orphaned late report already closed in Better Stack is logged and skipped on a healthy tick', async () => {
+  const fake = fakeBetterStack();
+  const env = await orphanLateItemAfterFailedWrite(fake, 'updateStatus');
+  const orphanId = fake.reports.find((r) => !r.resolved).id;
+  const fetchImpl = async (url, init = {}) => {
+    if (init.method === 'POST' && String(url).endsWith(`/status-reports/${orphanId}/status-updates`)) {
+      return new Response(JSON.stringify({ errors: ['report not found'] }), { status: 404 });
+    }
+    return fake.fetchImpl(url, init);
+  };
+  const errors = [];
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args.join(' ')); };
+  try {
+    await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl });
+  } finally {
+    console.error = originalError;
+  }
+  assert.ok(errors.some((line) => line.includes('[tstm-status] orphaned late degraded report already closed in Better Stack')));
 });
 
 test('a healthy tick resolves no orphan while the open-item lookup is failing', async () => {
