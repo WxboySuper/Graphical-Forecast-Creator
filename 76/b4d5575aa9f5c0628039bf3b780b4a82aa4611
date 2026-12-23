@@ -1,0 +1,19 @@
+src/utils/forecastGeometryValidation.ts
+  s_96dcdcf1b4069f::t_d24d3fc3ca1fb3 23-28,42-43,56-67,180-185,191-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76b4d5575aa9f5c0628039bf3b780b4a82aa4611",
+  "prompts": {},
+  "sessions": {
+    "s_96dcdcf1b4069f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f2b13adffe0EJAZm6VxGnKax",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
