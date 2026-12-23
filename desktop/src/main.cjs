@@ -291,7 +291,7 @@ const buildMenu = (channel) => {
         { label: 'Update channel', submenu: [channelItem('stable', 'Stable'), channelItem('beta', 'Beta')] },
         // Only Clerk (beta) keeps its session in cookies; Firebase builds would stay signed in.
         ...(APP_ORIGIN === BETA_APP_ORIGIN
-          ? [{ label: 'Reset sign-in…', click: () => void resetSignIn().catch(() => log('sign-in reset failed')) }]
+          ? [{ label: 'Reset sign-in…', click: () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`))) }]
           : []),
         { type: 'separator' },
         { label: 'Open gfcweather.com', click: () => openExternalIfSafe('https://gfcweather.com') },

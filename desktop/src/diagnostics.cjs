@@ -6,7 +6,7 @@ const MAX_LENGTH = 300;
 const redact = (message) =>
   String(message)
     .replace(/\s+/g, ' ')
-    .replace(/(https?:\/\/[^\s?#'"]*)[?#][^\s'"]*/g, '$1')
+    .replace(/(\/[^\s?#'"]*)[?#][^\s'"]*/g, '$1')
     .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token]')
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
     .replace(/\b[\w-]{40,}\b/g, '[token]')

@@ -9,6 +9,12 @@ test('redact removes query strings, fragments, tokens and email addresses', () =
   assert.equal(out, 'GET https://clerk.gfcweather.com/v1/client failed for [email] [token]');
 });
 
+test('redact strips the query of relative URLs and long opaque tokens', () => {
+  assert.equal(redact('GET /api/me/bootstrap?code=abc123 failed'), 'GET /api/me/bootstrap failed');
+  assert.equal(redact('load //host.example/path#secret'), 'load //host.example/path');
+  assert.equal(redact(`key ${'a'.repeat(48)} rejected`), 'key [token] rejected');
+});
+
 test('redact keeps a message to one bounded line', () => {
   const out = redact(`first\nsecond ${'x '.repeat(600)}`);
   assert.ok(!out.includes('\n'));
