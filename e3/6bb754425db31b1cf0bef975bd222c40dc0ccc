@@ -1,0 +1,41 @@
+src/auth/ClerkAuthContextProvider.rejected.test.tsx
+  s_87429489ed0674::t_2ce7dccd2b08a1 50-57,59-60
+src/auth/ClerkAuthContextProvider.tsx
+  s_4b021a8bcb45c5::t_9d3e556618e022 32,670-675,953-956,969,984
+src/utils/accountHistoryCarryOver.test.ts
+  s_8f27c26e6edba7::t_e5c04096020124 59-69
+src/utils/accountHistoryCarryOver.ts
+  s_8f27c26e6edba7::t_ca3d90b0c96358 28-96,99-100,121-153,155-156,161-163,167-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e36bb754425db31b1cf0bef975bd222c40dc0ccc",
+  "prompts": {},
+  "sessions": {
+    "s_4b021a8bcb45c5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9446cf45-546d-4f4d-8f7b-235a743e9edf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_87429489ed0674": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a497-bfeb-77c2-b3d8-717ef2f3db7b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8f27c26e6edba7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a4a1-40ac-7d11-ae4a-5f8bc99cdbfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
