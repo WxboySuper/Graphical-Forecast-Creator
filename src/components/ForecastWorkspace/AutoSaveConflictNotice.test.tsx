@@ -130,25 +130,25 @@ describe('AutoSaveConflictNotice', () => {
   });
 
   test("Load other tab's version tells the page the editor was replaced, so discussion text resets", () => {
-    const onDiscussionReplaced = jest.fn();
-    pageProps = { onDiscussionReplaced };
+    const onOtherVersionLoaded = jest.fn();
+    pageProps = { onOtherVersionLoaded };
     mountTab();
     causeConflict();
 
     fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
 
-    expect(onDiscussionReplaced).toHaveBeenCalledTimes(1);
+    expect(onOtherVersionLoaded).toHaveBeenCalledTimes(1);
   });
 
   test("Load other tab's version clears the cloud selection so the loaded version cannot sync into it", () => {
-    const onCloudSelectionCleared = jest.fn();
-    pageProps = { onCloudSelectionCleared };
+    const onOtherVersionLoaded = jest.fn();
+    pageProps = { onOtherVersionLoaded };
     mountTab();
     causeConflict();
 
     fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
 
-    expect(onCloudSelectionCleared).toHaveBeenCalledTimes(1);
+    expect(onOtherVersionLoaded).toHaveBeenCalledTimes(1);
   });
 
   test("Load other tab's version keeps the notice when the other version cannot be read", () => {

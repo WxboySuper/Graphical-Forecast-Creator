@@ -862,8 +862,10 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
         userId={user?.uid}
         workspaceId={workspaceId}
         addToast={addToast}
-        onDiscussionReplaced={() => setDiscussionImportRevision((revision) => revision + 1)}
-        onCloudSelectionCleared={clearCurrent}
+        onOtherVersionLoaded={() => {
+          setDiscussionImportRevision((revision) => revision + 1);
+          clearCurrent();
+        }}
       />
       <div ref={workspaceRef} role="region" tabIndex={-1} aria-label="Forecast workspace" className="forecast-page-workspace" data-testid="forecast-page-workspace">
         <ForecastWorkspaceSurfaces
