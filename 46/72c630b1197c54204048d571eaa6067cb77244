@@ -1,0 +1,20 @@
+src/utils/forecastImportValidation.ts
+  s_8c8204abf34a4a::t_f28c45cc4987cd 134-137
+  s_8c8204abf34a4a::t_4b7a3eb13389c0 39-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4672c630b1197c54204048d571eaa6067cb77244",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
