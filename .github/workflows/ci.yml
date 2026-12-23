@@ -201,6 +201,9 @@ jobs:
       - name: Run hostile-client Firestore rules tests
         run: pnpm test:firestore-rules
 
+      - name: Keep the cutover freeze rules in step with the live rules
+        run: pnpm test:firestore-freeze
+
   license-policy:
     runs-on: ubuntu-latest
     steps:

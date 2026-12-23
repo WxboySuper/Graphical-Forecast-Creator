@@ -3,6 +3,7 @@
 const { setupExpressErrorHandler } = require('./sentry');
 const { createHash, timingSafeEqual } = require('node:crypto');
 const net = require('node:net');
+const { createWriteFreezeMiddleware, isWriteFreezeEnabled } = require('./write-freeze');
 
 const WORKER_CLIENT_IP_HEADER = 'x-gfc-worker-client-ip';
 const WORKER_SECRET_HEADER = 'x-gfc-worker-secret';
@@ -46,6 +47,9 @@ function configureApp(app, express) {
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
   app.use(trustBetaWorkerClientIp);
+  // Cutover freeze: refuses mutations before any route, body parser or rate limiter runs.
+  // Off by default, so behaviour is unchanged unless GFC_WRITE_FREEZE is set.
+  app.use(createWriteFreezeMiddleware({ enabled: isWriteFreezeEnabled(process.env) }));
 
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'public, max-age=60').status(200).json({ ok: true }));
 
