@@ -63,6 +63,7 @@ import { applyCreateOutlookUpdate } from './forecastVersioning';
 import { applyDiscussionDraftMigrations } from './forecastDiscussionDrafts';
 import { applyLegacyForecastImport } from './forecastLegacyImport';
 import { applyCopyFeaturesFromPrevious } from './forecastCopy';
+import { markCopiedCategorical } from './forecastRollover';
 import { restoreSavedCycle } from './forecastSavedCycle';
 import { hydrateForecastCycle } from './forecastCycleHydration';
 import { applyWorkflowPackageImport } from './forecastWorkflowImport';
@@ -71,6 +72,7 @@ import { saveForecastCycle } from './forecastCyclePersistence';
 import { applyCompletionValidation, applyCompleteCycle, applyCompleteWithOmissions } from './forecastCompletion';
 import { resetForecastState } from './forecastReset';
 import { applyCopyOutlookGeometryBetweenHazards } from './forecastGeometryCopy';
+import { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
 
 const HISTORY_LIMIT = 50;
 
@@ -322,7 +324,12 @@ const copyCompatibleOutlooks = (
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (clonedMap) {
-      targetData[targetType] = clonedMap;
+      // Same as forecastRollover: areas stay generated only when their source travels too.
+      const losesSource = getDayBucket(sourceDay) !== getDayBucket(targetDay)
+        || !hasProbabilisticSource(sourceData, sourceDay);
+      targetData[targetType] = targetType === 'categorical' && losesSource
+        ? markCopiedCategorical(clonedMap)
+        : clonedMap;
     }
   });
 };
