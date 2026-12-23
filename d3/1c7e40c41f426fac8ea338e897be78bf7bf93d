@@ -1,0 +1,19 @@
+src/components/Winter/core/winterPolygonGeometry.ts
+  s_305d5e00792a2a::t_d95e2e3dc4bf61 16,74-97,100,104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d31c7e40c41f426fac8ea338e897be78bf7bf93d",
+  "prompts": {},
+  "sessions": {
+    "s_305d5e00792a2a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe591515-59b0-47e9-81ac-d9638e686cbc",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
