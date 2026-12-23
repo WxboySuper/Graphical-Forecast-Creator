@@ -3347,3 +3347,25 @@ test('billing checkout past the checkout limit answers 429 before any Stripe cal
     });
   });
 });
+
+test('billing portal past the portal limit answers 429 before any D1 or Stripe work, keyed by client IP', async () => {
+  const keys = [];
+  const env = {
+    ...createEnv(),
+    STRIPE_SECRET_KEY: 'sk_test',
+    BILLING_PORTAL_RATE_LIMIT: refusingLimiter(keys),
+  };
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/portal', {
+    method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.7' },
+  }), env);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '60');
+  assert.deepEqual(keys, ['203.0.113.7']);
+});
+
+test('the Stripe webhook past its per-IP limit answers 429 before reading the body', async () => {
+  const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_test', BILLING_WEBHOOK_RATE_LIMIT: refusingLimiter([]) };
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', { method: 'POST', body: '{}' }), env);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '60');
+});

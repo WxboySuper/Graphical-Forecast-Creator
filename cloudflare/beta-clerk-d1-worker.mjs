@@ -8,7 +8,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
-import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse } from './beta-worker-rate-limit.mjs';
+import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
@@ -1589,6 +1589,9 @@ async function handlePublicApi(request, env, path, ctx) {
 async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
+  // Per-IP limits run first, before the capability gate, auth and any D1 work, as the VPS limiters do.
+  const limited = await routeRateLimitResponse(request, env, path);
+  if (limited) return limited;
   if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path, ctx);
