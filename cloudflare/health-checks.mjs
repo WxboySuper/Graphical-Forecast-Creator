@@ -270,44 +270,71 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   } catch { return null; }
 };
 
+const RAW_TEXT_TAGS = new Set(['script', 'style', 'textarea', 'title', 'noscript']);
+
+const tagEndIndex = (html, start) => {
+  let quote = '';
+  for (let index = start + 1; index < html.length; index += 1) {
+    const character = html[index];
+    if (quote) {
+      if (character === quote) quote = '';
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === '>') return index + 1;
+  }
+  return html.length;
+};
+
+const tagName = (tag) => tag.match(/^<\s*\/?\s*([a-z][\w:-]*)\b/i)?.[1]?.toLowerCase() ?? '';
+
+const findRawClose = (html, start, name) => {
+  let candidate = html.indexOf('<', start);
+  while (candidate !== -1) {
+    if (html[candidate + 1] === '/') {
+      const end = tagEndIndex(html, candidate);
+      const tag = html.slice(candidate, end);
+      const closeName = tagName(tag);
+      if (closeName === name && /^<\/\s*[\w:-]+\s*>$/i.test(tag)) return { start: candidate, end };
+      candidate = end;
+      continue;
+    }
+    candidate = html.indexOf('<', candidate + 1);
+  }
+  return null;
+};
+
 /**
- * Removes HTML comments repeatedly until no comment opener remains.
- *
- * Repeating matters because stripping one comment can join surrounding text into a new opener.
- * An opener with no closer stops the loop with the markup unchanged from that pass.
+ * Hides comments and raw text bodies while keeping visible markup and title text.
  *
  * @param {string} html The fetched root HTML.
- * @returns {string} The markup with every complete HTML comment removed.
+ * @returns {string} HTML with comments and hidden raw text removed from inspection.
  */
-const RAW_CLOSE_PATTERN = /<\/\s*(script|style|textarea|title|noscript)\s*>/gi;
-
 const visibleHtml = (html) => {
   let output = '';
   let cursor = 0;
-  const scanner = /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|noscript)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
-  while (true) {
-    scanner.lastIndex = cursor;
-    const match = scanner.exec(html);
-    if (!match) break;
-    const start = match.index;
-    output += html.slice(cursor, start);
-    if (match[0].startsWith('<!--')) {
-      cursor = start + match[0].length;
+  let keptStart = 0;
+  while (cursor < html.length) {
+    if (html.startsWith('<!--', cursor)) {
+      output += html.slice(keptStart, cursor);
+      const close = html.indexOf('-->', cursor + 4);
+      if (close === -1) return output;
+      cursor = close + 3;
+      keptStart = cursor;
       continue;
     }
-    const tag = match[1].toLowerCase();
-    output += match[0];
-    cursor = start + match[0].length;
-    RAW_CLOSE_PATTERN.lastIndex = cursor;
-    const close = RAW_CLOSE_PATTERN.exec(html);
-    if (close && close[1].toLowerCase() === tag) {
-      const body = html.slice(cursor, close.index);
-      output += tag === 'title' ? body.replace(START_TAG_PATTERN, '') : ' '.repeat(body.length);
-      output += close[0];
-      cursor = close.index + close[0].length;
-    }
+    if (html[cursor] !== '<') { cursor += 1; continue; }
+    const end = tagEndIndex(html, cursor);
+    const name = tagName(html.slice(cursor, end));
+    if (!RAW_TEXT_TAGS.has(name)) { cursor = end; continue; }
+    output += html.slice(keptStart, end);
+    const close = findRawClose(html, end, name);
+    if (!close) return output;
+    if (name === 'title') output += html.slice(end, close.start).replace(START_TAG_PATTERN, '');
+    else output += ' '.repeat(close.start - end);
+    output += html.slice(close.start, close.end);
+    cursor = close.end;
+    keptStart = cursor;
   }
-  return output + html.slice(cursor);
+  return output + html.slice(keptStart);
 };
 
 const bundleSourceOf = (tag) => {

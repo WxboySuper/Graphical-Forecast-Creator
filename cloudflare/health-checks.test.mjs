@@ -295,7 +295,26 @@ test('bundle probes stop at the documented cap', async () => {
   const requests = [];
   const env = { ASSETS: { fetch: async (request) => { const path = new URL(request.url).pathname; requests.push(path); return new Response(path === '/' ? `<title>Graphical Forecast Creator</title><div id="root"></div>${refs}` : 'ok', { headers: { 'content-type': path === '/' ? 'text/html' : 'application/javascript' } }); } } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
-  assert.ok(requests.length <= 17);
+  assert.deepEqual(requests, ['/', ...Array.from({ length: 16 }, (_, i) => `/assets/${i}.js`)]);
+});
+
+test('quoted tag attributes do not start raw text elements', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root" data-x="<script>"></div>'
+    + '<script src="/assets/app.js"></script>';
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => { const path = new URL(request.url).pathname; requests.push(path); return new Response(path === '/' ? html : 'ok', { headers: { 'content-type': path === '/' ? 'text/html' : 'application/javascript' } }); } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('an unclosed raw text element hides the remaining document', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script>const text = "</style>";</script><style>body { color: red; }'
+    + '<script src="/assets/ghost.js"></script>';
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => { const path = new URL(request.url).pathname; requests.push(path); return new Response(path === '/' ? html : 'ok', { headers: { 'content-type': path === '/' ? 'text/html' : 'application/javascript' } }); } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_missing']);
+  assert.deepEqual(requests, ['/']);
 });
 
 test('markup and comment markers in raw text elements are ignored', async () => {
