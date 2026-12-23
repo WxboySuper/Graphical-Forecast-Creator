@@ -8,7 +8,9 @@ import { CategoriesSection } from '../sidebar/panels/CategoriesSection';
 import { AreasPanel } from '../sidebar/panels/AreasPanel';
 import { getActiveLayer } from '../core/winterModel';
 import type { WinterForecastDoc, WinterNotify, WinterTool } from '../core/winterTypes';
-import type { BottomTab, Surface } from './useWinterBottomActions';
+
+export type Surface = 'map' | 'discussion' | 'timeline';
+export type BottomTab = 'draw' | 'windows' | 'layers' | 'categories' | 'areas';
 
 export const SURFACES: Array<{ id: Surface; label: string; icon: React.ReactNode }> = [
   { id: 'map', label: 'Map', icon: <MapIcon aria-hidden="true" /> },
