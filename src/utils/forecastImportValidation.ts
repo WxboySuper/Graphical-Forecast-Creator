@@ -36,6 +36,9 @@ import {
  * can never partially mutate the active forecast.
  */
 
+/** Shown when a Winter file is imported into a workspace that cannot hold it. */
+const WINTER_FILE_IMPORT_MESSAGE = 'This file belongs to the Winter workspace. Open Winter to import it.';
+
 /** Bounds-check the raw import file bytes before parsing. */
 export const validateImportFileBytes = (bytes: Uint8Array | ArrayBuffer | undefined | null): ImportValidationResult => {
   if (bytes == null) return { ok: true };
@@ -128,7 +131,10 @@ const validateDeclaredWorkspaceOwner = (workspaceId: unknown): ImportValidationR
 };
 
 /** Validates a workspace envelope before recursing into its forecast. */
-const validateWorkspaceEnvelope = (data: unknown): ImportValidationResult => {
+const validateWorkspaceEnvelope = (data: Record<string, unknown>): ImportValidationResult => {
+  // Winter saves are valid files for another workspace, so say that instead of
+  // calling them incomplete. Winter's payload is never a Severe forecast.
+  if (data.workspaceId === 'winter') return fail(WINTER_FILE_IMPORT_MESSAGE);
   if (!isWorkspaceSaveEnvelope(data)) return fail('This workspace forecast is incomplete or invalid.');
   return validateForecastImport(data.forecast);
 };
