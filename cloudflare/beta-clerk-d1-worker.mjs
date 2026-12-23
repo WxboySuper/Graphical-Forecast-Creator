@@ -510,18 +510,26 @@ function hasExactKeys(value, required, optional = []) {
 const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omissions'];
 const WORKFLOW_OUTLOOK_STATUSES = ['in-progress', 'completed', 'skipped', 'omitted'];
 const isIntegerInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+// Firestore's string.size() counts characters, so measure code points rather than UTF-16 units.
+const isBoundedText = (value, max) => typeof value === 'string' && [...value].length > 0 && [...value].length <= max;
 
 function isValidWorkflowOutlookVersion(version) {
   return isObject(version) && hasExactKeys(version, ['version', 'status', 'createdAt'], ['derivedFrom'])
     && isIntegerInRange(version.version, 1, 32)
     && WORKFLOW_OUTLOOK_STATUSES.includes(version.status)
+    && isBoundedText(version.createdAt, 64)
     && (!Object.hasOwn(version, 'derivedFrom') || isIntegerInRange(version.derivedFrom, 1, 32));
 }
 
 function isValidWorkflowMetadataFields(metadata) {
-  return WORKFLOW_CYCLE_STATUSES.includes(metadata.status)
+  return isBoundedText(metadata.cycleId, 128)
+    && isBoundedText(metadata.workflowId, 128)
+    && isBoundedText(metadata.cycleDate, 32)
+    && WORKFLOW_CYCLE_STATUSES.includes(metadata.status)
     && Array.isArray(metadata.outlookVersions) && metadata.outlookVersions.length <= 32
-    && metadata.outlookVersions.every(isValidWorkflowOutlookVersion);
+    && metadata.outlookVersions.every(isValidWorkflowOutlookVersion)
+    && isBoundedText(metadata.createdAt, 64)
+    && isBoundedText(metadata.updatedAt, 64);
 }
 
 function isValidWorkflowRecordEnvelope(record) {
