@@ -1,0 +1,54 @@
+docs/workflow-analytics.md
+  s_096e2eef0817f3::t_e767d771223536 7
+  s_096e2eef0817f3::t_9943496d313704 8
+CHANGELOG.md
+  s_36876157443c87::t_5f744e58303382 16-21
+cloudflare/telemetry-worker.test.mjs
+  s_36876157443c87::t_5861bc73882aaf 189-193,197-200
+cloudflare/telemetry/admin-page.mjs
+  s_36876157443c87::t_2e391be089dddf 65
+cloudflare/telemetry/admin-page.test.mjs
+  s_36876157443c87::t_31a0fd1ea65887 17-21
+docs/agents/reference.md
+  s_36876157443c87::t_10433acefc933c 58
+server/flags.json
+  s_36876157443c87::t_1abd0ad966bbbc 25-26
+src/features/README.md
+  s_36876157443c87::t_646b6cb09ffb9d 10-12
+src/features/yearInForecasting/data/README.md
+  s_36876157443c87::t_a7e9451a84d043 3
+src/lib/telemetry/index.test.ts
+  s_36876157443c87::t_0cfb7e9e1a0d95 39-43
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_36876157443c87::t_19e575782e6e99 24-28,55,65-79
+src/routing/buildFeatureGatedRoutes.tsx
+  s_36876157443c87::t_da147042fcef6e 18
+cloudflare/telemetry/events.mjs
+  s_096e2eef0817f3::t_c218b92e48528d 11-12
+src/lib/telemetry/events.ts
+  s_096e2eef0817f3::t_18b95fec49e879 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d583b3469687e235d10d7563559901305ff795d7",
+  "prompts": {},
+  "sessions": {
+    "s_096e2eef0817f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ebbbd43-8286-4b7e-8d7c-6dc9c7c1e8e4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_36876157443c87": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "12e935e8-e37e-48dc-bad9-4b0d57ed8d14",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
