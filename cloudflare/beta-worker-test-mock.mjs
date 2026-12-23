@@ -27,9 +27,12 @@ function firstUserLookup(database, sql, params) {
 /** Handles direct user lookups by Clerk ID for the shapes the Worker issues. */
 function firstUserDirectLookup(database, sql, params) {
   if (sql.startsWith('SELECT * FROM users WHERE clerk_id')) return database.users.get(params[0]) || null;
-  if (sql.startsWith('SELECT clerk_id, legacy_uid FROM users WHERE clerk_id')) {
+  if (sql.startsWith('SELECT email_hash FROM deleted_snapshot_emails')) {
+    return database.deletedSnapshotEmails.has(params[0]) ? { email_hash: params[0] } : null;
+  }
+  if (sql.startsWith('SELECT clerk_id, legacy_uid, email FROM users WHERE clerk_id')) {
     const user = database.users.get(params[0]);
-    return user ? { clerk_id: user.clerk_id, legacy_uid: user.legacy_uid ?? null } : null;
+    return user ? { clerk_id: user.clerk_id, legacy_uid: user.legacy_uid ?? null, email: user.email } : null;
   }
   if (!sql.startsWith('SELECT beta_access FROM users WHERE clerk_id')) return UNHANDLED_QUERY;
   const user = database.users.get(params[0]);
@@ -251,6 +254,7 @@ function insertUser(database, sql, params) {
 class D1Mock {
   constructor() {
     this.users = new Map();
+    this.deletedSnapshotEmails = new Set();
     this.settings = new Map();
     this.records = new Map();
     this.entitlements = new Map();
@@ -553,7 +557,9 @@ function addProductMetric(events, params) {
 
 /** Handles cleanup-queue and deleted-account tombstone writes. */
 function runBillingMutation(db, sql, params) {
-  if (sql.startsWith('INSERT OR IGNORE INTO billing_cleanup_queue')) {
+  if (sql.startsWith('INSERT OR IGNORE INTO deleted_snapshot_emails')) {
+    db.deletedSnapshotEmails.add(params[0]);
+  } else if (sql.startsWith('INSERT OR IGNORE INTO billing_cleanup_queue')) {
     db.billingCleanupQueue.set(params[0], { customer_id: params[0], created_at: params[1], attempts: 0 });
   } else if (sql.startsWith('INSERT INTO deleted_account_billing') || sql.startsWith('INSERT OR IGNORE INTO deleted_account_billing')) {
     db.deletedBilling.set(params[0], { stripe_customer_id: params[0], clerk_id: params[1], legacy_uid: params[2], deleted_at: params[3] });

@@ -1,5 +1,5 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
-import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
+import { createUserEnsurer, forgetUserSnapshot, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
 import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
 import { isFrozenWrite, isWriteFreezeEnabled, writeFreezeResponse } from './write-freeze.mjs';
@@ -1701,7 +1701,7 @@ async function flushStripeCleanupQueue(env, ctx) {
 /** Deletes all D1 rows for a Clerk user in one batch, queueing Stripe customer deletion and writing the deleted-account tombstone. */
 async function deleteBetaUserData(userId, env) {
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', userId);
-  const deletedUser = await env.DB.prepare('SELECT clerk_id, legacy_uid FROM users WHERE clerk_id = ?').bind(userId).first();
+  const deletedUser = await env.DB.prepare('SELECT clerk_id, legacy_uid, email FROM users WHERE clerk_id = ?').bind(userId).first();
   const statements = [];
   if (typeof entitlement?.stripeCustomerId === 'string' && entitlement.stripeCustomerId) {
     const now = new Date().toISOString();
@@ -1713,6 +1713,8 @@ async function deleteBetaUserData(userId, env) {
       ON CONFLICT(stripe_customer_id) DO UPDATE SET clerk_id = excluded.clerk_id, legacy_uid = excluded.legacy_uid, deleted_at = excluded.deleted_at`)
       .bind(entitlement.stripeCustomerId, userId, deletedUser?.legacy_uid || null, now));
   }
+  // Runs before the user row goes, so a failed delete can be retried with the email still known.
+  if (deletedUser?.email) statements.push(await forgetUserSnapshot(env, deletedUser.email));
   statements.push(
     env.DB.prepare('DELETE FROM cloud_cycles WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM workflow_awareness WHERE user_id = ?').bind(userId),

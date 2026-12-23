@@ -890,7 +890,7 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedEmailMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
@@ -898,6 +898,7 @@ async function createD1SQLite() {
     readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0007_custom_product_quota_20.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0008_deleted_snapshot_emails.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -907,6 +908,7 @@ async function createD1SQLite() {
   sqlite.exec(tstmLockMigration);
   sqlite.exec(cycleWorkspaceQuotaMigration);
   sqlite.exec(customProductQuotaMigration);
+  sqlite.exec(deletedEmailMigration);
   return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration };
 }
 
@@ -3563,5 +3565,39 @@ test('cloud cycle saves refuse with 400 a payload over the 750kb cap inside an a
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body });
     assert.equal(response.status, 400, await response.clone().text());
     assert.equal(db.cloudCycles.has('user_beta_test:cycle-big-payload'), false);
+  });
+});
+
+test('a deleted account is not re-imported from the migration snapshot', async () => {
+  const db = new D1Mock();
+  const env = createEnv(db, {
+    uid: 'firebase_old_uid', email: 'test@example.com', userSettings: { darkMode: true },
+    cloudCycles: [{ id: 'cycle-old', label: 'Old cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
+    workflowAwareness: [], customProducts: [],
+  });
+  const removed = [];
+  // Keeps serving the object afterwards, as a later snapshot upload would.
+  env.FIRESTORE_SNAPSHOT.delete = async (key) => { removed.push(key); };
+  const secret = Buffer.from('clerk-webhook-test-secret');
+  env.CLERK_WEBHOOK_SIGNING_SECRET = `whsec_${secret.toString('base64')}`;
+  const deleteUser = () => {
+    const body = JSON.stringify({ type: 'user.deleted', data: { id: 'user_beta_test' } });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', secret).update(`msg_1.${timestamp}.${body}`).digest('base64');
+    return worker.fetch(new Request('https://beta.gfcweather.com/api/webhooks/clerk', {
+      method: 'POST', body,
+      headers: { 'svix-id': 'msg_1', 'svix-timestamp': timestamp, 'svix-signature': `v1,${signature}` },
+    }), env, { waitUntil() {} });
+  };
+
+  await withClerkFetch(async () => {
+    assert.equal((await call('/api/me/bootstrap', env)).status, 200);
+    assert.equal(db.cloudCycles.size, 1);
+    const deleted = await deleteUser();
+    assert.equal(deleted.status, 200, await deleted.clone().text());
+    assert.deepStrictEqual(removed, [await __test.emailSnapshotKey('test@example.com')]);
+    assert.equal((await call('/api/me/bootstrap', env)).status, 200);
+    assert.equal(db.cloudCycles.size, 0);
+    assert.equal(db.users.get('user_beta_test').legacy_uid ?? null, null);
   });
 });

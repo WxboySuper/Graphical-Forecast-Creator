@@ -437,6 +437,23 @@ async function readUserSnapshot(env, email) {
   return snapshot;
 }
 
+/**
+ * Removes a deleted account's per-user snapshot and returns the statement recording the deletion.
+ * The record also covers a later snapshot upload that still holds the account.
+ */
+export async function forgetUserSnapshot(env, email) {
+  const emailHash = await emailSnapshotHash(email);
+  await env.FIRESTORE_SNAPSHOT?.delete?.(`by-email/${emailHash}.json`);
+  return env.DB.prepare('INSERT OR IGNORE INTO deleted_snapshot_emails (email_hash, deleted_at) VALUES (?, ?)')
+    .bind(emailHash, new Date().toISOString());
+}
+
+/** True when an account with this email was deleted, so its snapshot must stay unused. */
+async function isSnapshotForgotten(db, email) {
+  return Boolean(await db.prepare('SELECT email_hash FROM deleted_snapshot_emails WHERE email_hash = ?')
+    .bind(await emailSnapshotHash(email)).first());
+}
+
 /** Throws unless the snapshot manifest is complete and lists the sign-in email hash. */
 async function validateSnapshotManifest(env, emailHash) {
   const manifest = await readSnapshotManifest(env);
@@ -664,7 +681,7 @@ export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (us
   }
 
   // Identity checks run before any profile write, so a refusal truly imports nothing.
-  const snapshot = await readUserSnapshot(env, user.email);
+  const snapshot = await isSnapshotForgotten(env.DB, user.email) ? null : await readUserSnapshot(env, user.email);
   await assertSnapshotLegacyUidAvailable(env.DB, user, snapshot);
   assertSnapshotLegacyUidMatchesExisting(existing, snapshot);
   await refreshClerkProfileIfNeeded(env, existing, user);
