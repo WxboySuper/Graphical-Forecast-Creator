@@ -8,7 +8,7 @@ Nothing in this runbook deploys on its own. Each step is manual and needs the re
 
 | Layer | Switch | Writes | Reads |
 |-------|--------|--------|-------|
-| VPS API (`server/`) | `GFC_WRITE_FREEZE=true` | `POST`, `PUT`, `PATCH`, `DELETE` get `503` with `code: "write_freeze"` and `Retry-After: 300`. Stripe webhook gets `503`, so Stripe keeps and retries the event. | `GET`/`HEAD` keep working. `/api/sentry-tunnel` stays open (telemetry only). |
+| VPS API (`server/`) | `GFC_WRITE_FREEZE=true` | `POST`, `PUT`, `PATCH`, `DELETE` get `503` with `code: "write_freeze"` and `Retry-After: 300`. Stripe webhook gets `503`, so Stripe keeps and retries the event. | `GET`/`HEAD` keep working. `/api/sentry-tunnel` stays open (telemetry only). The boot-time capability write is skipped too, so a restart during the window writes nothing. |
 | Firestore (client writes go direct) | `server/cutover/firestore.freeze.rules`, deployed by hand | Client writes are denied by rules. | Reads allowed for the same paths as `firestore.rules`. |
 
 The VPS uses the Admin SDK, which bypasses Firestore rules. The VPS switch is what stops server-side writes. The rules file is what stops the web client.
@@ -25,15 +25,16 @@ The VPS uses the Admin SDK, which bypasses Firestore rules. The VPS switch is wh
    ```
 
 4. In the Stripe dashboard, confirm there are no webhook events already failing or retrying.
+5. **List every API on the production Firebase project.** `gfc-staging-analytics` runs on the same host and uses the same Firebase credentials as production. Its public `/api/cloud-cycles` route accepts saves from signed-in premium users through the Admin SDK, which bypasses the frozen rules. Any API left writable can save forecasts during or after the export, and those saves would be missing from D1. Freeze or stop staging with the same steps as production, and treat it as a writer in every check below.
 
 ## 🪜 Order of freeze
 
-Freeze the API first, then the client rules, then export. The export runs last so the snapshot is taken after both writers stop.
+Freeze the APIs first, then the client rules, then export. The export runs last so the snapshot is taken after every writer stops.
 
-1. **Freeze the VPS API.**
-   - On the production host, set `GFC_WRITE_FREEZE=true` in the `.env` that the process reads (`/opt/gfc-analytics/current/.env`, copied from `config/.env` at deploy). Set it in both files so a restart keeps it.
-   - Restart the process with pm2 (`pm2 restart gfc-analytics`), then check the startup log for `[analytics] GFC_WRITE_FREEZE is on`.
-   - Run the [API checks](#api-checks) below.
+1. **Freeze the VPS APIs.** Do this for both `gfc-analytics` (production) and `gfc-staging-analytics`. Staging can be stopped instead (`pm2 stop gfc-staging-analytics`) if it is not needed during the window, but stopped is not the same as frozen: confirm it is down with `pm2 status` before continuing.
+   - On the production host, set `GFC_WRITE_FREEZE=true` in the `.env` that the process reads (`/opt/gfc-analytics/current/.env`, copied from `config/.env` at deploy). Set it in both files so a restart keeps it. Do the same for the staging process's env file.
+   - Restart each process with pm2 (`pm2 restart gfc-analytics`, `pm2 restart gfc-staging-analytics`), then check the startup log for `[analytics] GFC_WRITE_FREEZE is on`.
+   - Run the [API checks](#api-checks) below against the production host and the staging host.
 
 2. **Deploy the freeze Firestore rules by hand.** The Firebase CLI reads `firestore.rules` from `firebase.json`. Do this in a **throwaway checkout**, never in the working tree you commit from:
 
@@ -74,7 +75,7 @@ node server/export-firestore-beta-snapshot.mjs --output <private-directory-outsi
 
 ### API checks
 
-Replace `<api-host>` with the production API host. The freeze check runs before auth, so these work without credentials.
+Replace `<api-host>` with the production API host, then repeat every check with the staging API host. Every API on the Firebase project must refuse writes before the export starts. The freeze check runs before auth, so these work without credentials.
 
 ```bash
 # Writes are refused with a clear 503 and a retry hint
@@ -112,7 +113,7 @@ Only use this path before D1 accepts real writes. After that, the cutover cannot
    firebase deploy --only firestore:rules --project <firebase-project-id>
    ```
 
-2. **Unfreeze the API.** Set `GFC_WRITE_FREEZE=false` (or remove it) in both env files, restart `gfc-analytics` with pm2, and confirm the freeze log line is gone. Then `POST /api/cloud-cycles` no longer returns `503` for the freeze.
+2. **Unfreeze the APIs.** Set `GFC_WRITE_FREEZE=false` (or remove it) in both env files for production and staging, restart `gfc-analytics` and `gfc-staging-analytics` with pm2 (or start staging again if it was stopped), and confirm the freeze log line is gone. Then `POST /api/cloud-cycles` no longer returns `503` for the freeze on either host.
 3. **Stripe.** Confirm the held events deliver. Resend any that Stripe marks as failed from the dashboard's event list.
 4. **Check the app.** Sign in, save a forecast, and confirm the write succeeds.
 5. **Record the abort** and the reason in the private release log. Keep the export for reference.
