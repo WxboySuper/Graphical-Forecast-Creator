@@ -11,6 +11,7 @@ import { cloneEntries, cloneIntegratedCustomLayers } from './forecastSnapshotHel
 import { clearHistory } from './forecastHistory';
 import { advanceCycleGeneration } from './forecastSliceWorkspaceHelpers';
 import type { ForecastState } from './forecastSlice';
+import { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
 
 type DayBucket = 'day12' | 'day3' | 'day48';
 
@@ -49,6 +50,29 @@ const getDayBucket = (day: DayType): DayBucket => {
   return 'day48';
 };
 
+<<<<<<< HEAD
+=======
+/**
+ * Turns generated categorical features into ordinary content on a copy or rollover
+ * target whose probabilistic source does not travel with them, so
+ * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
+ * would leave them read-only in the editor and skipped by land trimming.
+ */
+const markCopiedCategorical = (map: Map<string, GeoJSON.Feature[]>): Map<string, GeoJSON.Feature[]> => {
+  const copied = new Map<string, GeoJSON.Feature[]>();
+  map.forEach((features, probability) => {
+    copied.set(probability, features.map((feature) => ({
+      ...feature,
+      // Only generated provenance is downgraded; manual areas keep theirs.
+      properties: feature.properties?.derivedFrom === 'auto-generated'
+        ? { ...feature.properties, derivedFrom: 'copied' }
+        : { ...feature.properties },
+    })));
+  });
+  return copied;
+};
+
+>>>>>>> 965f8f68 (Merge pull request #2325 from WxboySuper/t3/preserve-legacy-categorical-areas)
 /** Copies outlook maps allowed by the source and target day compatibility rules. */
 export const copyCompatibleOutlooks = (
   sourceData: OutlookData,
@@ -60,7 +84,17 @@ export const copyCompatibleOutlooks = (
 
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
+<<<<<<< HEAD
     if (clonedMap) targetData[targetType] = clonedMap;
+=======
+    if (!clonedMap) return;
+    // Areas stay generated only when the source that can regenerate or clear them travels too.
+    const losesSource = getDayBucket(sourceDay) !== getDayBucket(targetDay)
+      || !hasProbabilisticSource(sourceData, sourceDay);
+    targetData[targetType] = targetType === 'categorical' && losesSource
+      ? markCopiedCategorical(clonedMap)
+      : clonedMap;
+>>>>>>> 965f8f68 (Merge pull request #2325 from WxboySuper/t3/preserve-legacy-categorical-areas)
   });
 };
 
