@@ -963,7 +963,7 @@ test('a status change already sent to the updates webhook is not replayed after 
     return Response.json({ id: '9', channel_id: '999999999999999999' });
   };
   const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: fetcher } });
-  db.rows = [{ id: 'fb-updates', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
+  db.rows = [{ id: 'fb-updates', created_at: env.NOW(), category: 'bug', message: 'x', build_target: 'production', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
   const { notifyDiscord } = await import('./feedback/discord.mjs');
   await notifyDiscord(env, null, { id: 'fb-updates', category: 'bug', message: 'x', page: '/', app_version: '2.0.0', build_target: 'production' });
   assert.equal(calls.length, 1);
