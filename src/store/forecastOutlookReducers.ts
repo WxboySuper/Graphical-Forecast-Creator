@@ -171,6 +171,7 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
         action.payload.isSignificant ?? state.drawingState.isSignificant,
       ),
     ]);
+    dayData.metadata.lastModified = deps.readActionTimestamp(action);
     deps.invalidateCompletionAcknowledgement(state);
     state.isSaved = false;
   },

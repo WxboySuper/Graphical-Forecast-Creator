@@ -451,10 +451,19 @@ export const forecastSlice = createSlice({
       state.isSaved = false;
     },
 
-    /** Replaces the deterministic placeholder date on an untouched first-visit cycle. */
+    /** Replaces the deterministic placeholder date and day timestamps on an untouched first-visit cycle. */
     initializeForecastCycleDate: (state, action: UnknownAction) => {
       if (state.forecastCycle.cycleDate !== INITIAL_CYCLE_DATE) return;
+      const timestamp = readActionTimestamp(action);
       state.forecastCycle.cycleDate = getActionLocalCalendarDate(action);
+      Object.values(state.forecastCycle.days).forEach((dayData) => {
+        const metadata = dayData?.metadata;
+        if (!metadata) return;
+        const dateKeys = ['issueDate', 'validDate', 'createdAt', 'lastModified'] as const;
+        dateKeys.forEach((key) => {
+          if (metadata[key] === INITIAL_TIMESTAMP) metadata[key] = timestamp;
+        });
+      });
     },
 
     // Cycle History Management
