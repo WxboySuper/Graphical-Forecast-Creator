@@ -1,0 +1,24 @@
+src/lib/cloudCyclesService.ts
+  s_2e0c92cc906065::t_59b00f26ffe432 539-551
+  s_2e0c92cc906065::t_4f0c94a7cf62a9 27
+src/lib/cloudCyclesService.legacy.test.ts
+  s_2e0c92cc906065::t_3b4556ac971fe3 93-95
+src/hooks/useCloudCycles.ts
+  s_2e0c92cc906065::t_c9636d7e70b4f3 841
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aaada081c280b3fa16f3ef5e88581406667953a8",
+  "prompts": {},
+  "sessions": {
+    "s_2e0c92cc906065": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d03d118-e80e-4b4b-91cd-1fb99ff3ea00",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
