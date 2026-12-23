@@ -1,0 +1,14 @@
+docs/operations/account-recovery.md
+  h_47d0a2826d5f8b 9,11-13,15,17-18,20-26,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "428f48897ca3bf1cc4151a31ae01eaecc43e0805",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
