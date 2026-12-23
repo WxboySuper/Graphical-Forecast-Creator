@@ -6,6 +6,7 @@ import { downloadBlob, readForecastImportFile, validateForecastDataReason } from
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
 import { buildWorkspaceForecastFilename } from '../utils/forecastTransfer/transferExportUtils';
 import { resolveNativeFileContent } from '../utils/forecastTransfer/nativeImportUtils';
+import { ImportReadError } from '../utils/importParseErrors';
 import { DEFAULT_FORECAST_WORKSPACE, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
 import {
   markAsSaved,
@@ -31,7 +32,9 @@ export function createFileHandlers({ addToast, dispatch, forecastCycle, cycleMet
 
   /** Maps a read/parse failure to an actionable toast message. */
   const notifyReadFailure = (file: File, error: unknown): void => {
-    if (file.name.toLowerCase().endsWith('.zip')) {
+    if (error instanceof ImportReadError) {
+      addToast(error.message, 'error');
+    } else if (file.name.toLowerCase().endsWith('.zip')) {
       addToast('File is not a valid GFC package.', 'error');
     } else if (error instanceof SyntaxError) {
       addToast('File is not valid JSON.', 'error');

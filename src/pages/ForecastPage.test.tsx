@@ -925,7 +925,7 @@ describe('ForecastPage helpers', () => {
     } as unknown as File);
 
     await expect(parseLoadedForecast(makeTextFile('not json'), addToast)).resolves.toBeNull();
-    expect(addToast).toHaveBeenCalledWith('File is not valid JSON.', 'error');
+    expect(addToast).toHaveBeenCalledWith('This file is not valid JSON. It may be empty, cut off, or edited by hand.', 'error');
 
     await expect(parseLoadedForecast(makeTextFile(JSON.stringify({ nope: true })), addToast)).resolves.toBeNull();
     expect(addToast).toHaveBeenCalledWith('Forecast file is missing forecastCycle or outlooks data.', 'error');

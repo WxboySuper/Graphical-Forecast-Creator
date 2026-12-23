@@ -23,6 +23,7 @@ import { buildWorkflowExportPackage, isWorkflowExportPackage, type WorkflowExpor
 import { declaresWorkspaceEnvelope, isWorkspaceSaveEnvelope, getForecastDataFromWorkspacePayload, createForecastWorkspaceSave } from './forecastWorkspaceEnvelope';
 import { flag } from '../config/flags';
 import { MAX_IMPORT_BYTES, validateForecastImport, validateImportFileBytes } from './forecastImportValidation';
+import { INVALID_JSON_IMPORT_MESSAGE, INVALID_PACKAGE_IMPORT_MESSAGE, plainImportError, readPlainly } from './importParseErrors';
 
 export { MAX_IMPORT_BYTES } from './forecastImportValidation';
 
@@ -130,12 +131,16 @@ const toCanonicalJson = (value: unknown): string => {
   return JSON.stringify(value) ?? 'null';
 };
 
+/** Expands and parses one package entry, keeping parser text out of the user-facing message. */
+const readPackageEntry = (entry: JSZip.JSZipObject): Promise<unknown> =>
+  readPlainly(INVALID_PACKAGE_IMPORT_MESSAGE, async () => JSON.parse(await expandPackageEntry(entry)) as unknown);
+
 /** Checks that the optional copy of the forecast agrees with the package manifest. */
 const assertPackageFallbackMatches = async (manifest: unknown, zip: JSZip): Promise<void> => {
   const fallbackEntry = zip.file('forecast_cycle.json');
   if (!fallbackEntry) return;
 
-  const fallback = JSON.parse(await expandPackageEntry(fallbackEntry)) as unknown;
+  const fallback = await readPackageEntry(fallbackEntry);
   const manifestForecast = (manifest as { forecast?: unknown } | null)?.forecast;
   if (manifestForecast === undefined) return;
   if (toCanonicalJson(manifestForecast) !== toCanonicalJson(fallback)) {
@@ -145,20 +150,29 @@ const assertPackageFallbackMatches = async (manifest: unknown, zip: JSZip): Prom
 
 /** Extracts the required manifest while preserving the streaming size gate. */
 const readForecastPackage = async (file: File, bytes?: Uint8Array): Promise<unknown> => {
-  const zip = await JSZip.loadAsync(bytes ?? file);
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(bytes ?? file);
+  } catch (error) {
+    throw plainImportError(INVALID_PACKAGE_IMPORT_MESSAGE, error);
+  }
   const manifestEntry = zip.file('workflow_package.json');
   if (!manifestEntry) {
     throw new Error('Package is missing workflow_package.json.');
   }
 
-  const manifest = JSON.parse(await expandPackageEntry(manifestEntry)) as unknown;
+  const manifest = await readPackageEntry(manifestEntry);
   await assertPackageFallbackMatches(manifest, zip);
   return manifest;
 };
 /** Parses a plain JSON forecast from already-read bytes or the File text API. */
 const readForecastJson = async (file: File, bytes?: Uint8Array): Promise<unknown> => {
   const text = bytes ? new TextDecoder().decode(bytes) : await file.text();
-  return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw plainImportError(INVALID_JSON_IMPORT_MESSAGE, error);
+  }
 };
 
 /** Reads either a plain forecast JSON file or a GFC workflow ZIP package. */

@@ -184,6 +184,12 @@
   color: var(--text-primary);
 }
 
+/* Dark mode: the card takes the dark pane behind it instead of a lighter surface. */
+.dark-mode .discussion-preview-card,
+.dark-mode .discussion-preview-text {
+  background: transparent;
+}
+
 .dark-mode .discussion-top-rail {
   background: rgba(45, 45, 48, 0.82);
 }
