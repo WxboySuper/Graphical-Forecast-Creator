@@ -76,6 +76,9 @@ describe('migrateLegacyGeneratedOutlook', () => {
 });
 
 describe('migrateLegacyGeneratedCategorical', () => {
+  const markersOn = (cycle: ForecastCycle, day: DayType) =>
+    (cycle.days[day]?.data.categorical?.get('MRGL') ?? []).map((feature) => feature.properties?.derivedFrom);
+
   const cycleWith = (days: Partial<Record<DayType, OutlookData>>): ForecastCycle => ({
     currentDay: 1,
     cycleDate: '2026-12-22',
@@ -85,7 +88,7 @@ describe('migrateLegacyGeneratedCategorical', () => {
     }])),
   } as unknown as ForecastCycle);
 
-  test('migrates each day by its own source and leaves days with a source untouched', () => {
+  test('migrates a day with no source and keeps the marker on a day with a source', () => {
     const cycle = cycleWith({
       1: { tornado: new Map([['30%', [tornadoSource()]]]), categorical: new Map([['MRGL', [generated('day1-source')]]]) },
       3: { categorical: new Map([['MRGL', [generated('day3-copy')]]]) },
@@ -93,8 +96,17 @@ describe('migrateLegacyGeneratedCategorical', () => {
 
     const migrated = migrateLegacyGeneratedCategorical(cycle);
 
-    expect(migrated.days[1]?.data.categorical?.get('MRGL')?.[0]?.properties?.derivedFrom).toBe('auto-generated');
-    expect(migrated.days[3]?.data.categorical?.get('MRGL')?.[0]?.properties?.derivedFrom).toBeUndefined();
+    expect(markersOn(migrated, 1)).toEqual(['auto-generated']);
+    expect(markersOn(migrated, 3)).toEqual([undefined]);
+  });
+
+  test('leaves the rest of the cycle unchanged', () => {
+    const cycle = cycleWith({
+      3: { categorical: new Map([['MRGL', [generated('day3-copy')]]]) },
+    });
+
+    const migrated = migrateLegacyGeneratedCategorical(cycle);
+
     expect(migrated.currentDay).toBe(1);
     expect(migrated.cycleDate).toBe('2026-12-22');
   });
