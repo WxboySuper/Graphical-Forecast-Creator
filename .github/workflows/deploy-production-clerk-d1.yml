@@ -1,0 +1,120 @@
+name: Deploy production Clerk+D1 Worker
+
+run-name: "Production Clerk+D1 Worker deploy ${{ inputs.version }}"
+
+# Called only by release-stable.yml for auth_backend=clerk-d1, after the stable release is published.
+# It mirrors the beta deploy in deploy-workers.yml: production D1 backup with an R2 round-trip check, D1 migrations,
+# then deploy of the generated production config. The production-promote environment holds the approval gate here.
+# Nothing runs from this workflow until cutover (#1914) sets the production hostname, because the caller refuses
+# clerk-d1 before that.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Stable release version being deployed'
+        required: true
+        type: string
+      source_sha:
+        description: 'Full commit SHA the release job pushed'
+        required: true
+        type: string
+    secrets:
+      PRODUCTION_D1_DATABASE_ID:
+        required: true
+      PRODUCTION_CLERK_PUBLISHABLE_KEY:
+        required: true
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy production Clerk+D1 Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production-promote
+    concurrency:
+      group: deploy-production-clerk-d1
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Require the production D1 database id
+        env:
+          PRODUCTION_D1_DATABASE_ID: ${{ secrets.PRODUCTION_D1_DATABASE_ID }}
+        run: |
+          if [ -z "$PRODUCTION_D1_DATABASE_ID" ]; then
+            echo "::error::PRODUCTION_D1_DATABASE_ID is required." >&2
+            exit 1
+          fi
+
+      - name: Checkout the released commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+          cache: pnpm
+
+      - name: Read the pinned Wrangler version
+        run: node -e "const m=require('./cloudflare/workers.json');console.log('WRANGLER_VERSION='+m.wranglerVersion)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the production frontend
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+          VITE_SENTRY_ENVIRONMENT: production
+        run: pnpm run build
+
+      - name: Prepare the production Clerk+D1 config
+        env:
+          PRODUCTION_D1_DATABASE_ID: ${{ secrets.PRODUCTION_D1_DATABASE_ID }}
+        run: node scripts/prepare-production-clerk-d1-config.mjs
+
+      - name: Back up production D1 and verify the round trip
+        run: |
+          set -euo pipefail
+          CONFIG=cloudflare/wrangler.production.clerk-d1.generated.jsonc
+          BUCKET=gfc-production-firestore-migration-snapshot
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 export gfc-production --remote --skip-confirmation --output production-d1-backup.sql --config $CONFIG
+          BACKUP_KEY="d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql"
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object put --remote "$BUCKET/$BACKUP_KEY" --file production-d1-backup.sql --config $CONFIG
+          pnpm dlx wrangler@$WRANGLER_VERSION r2 object get --remote "$BUCKET/$BACKUP_KEY" --file production-d1-backup-verified.sql --config $CONFIG
+          test -s production-d1-backup-verified.sql || { echo "::error::D1 backup round-trip verification produced an empty file." >&2; exit 1; }
+          cmp --silent production-d1-backup.sql production-d1-backup-verified.sql || { echo "::error::D1 backup round-trip mismatch." >&2; exit 1; }
+
+      - name: Apply production D1 migrations
+        run: |
+          set -euo pipefail
+          CONFIG=cloudflare/wrangler.production.clerk-d1.generated.jsonc
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 migrations list gfc-production --remote --config $CONFIG
+          pnpm dlx wrangler@$WRANGLER_VERSION d1 migrations apply gfc-production --remote --config $CONFIG
+
+      - name: Deploy the production Clerk+D1 Worker
+        run: |
+          set -euo pipefail
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.production.clerk-d1.generated.jsonc
+
+      - name: Print recovery commands on failure
+        if: failure()
+        run: |
+          echo "Roll back the Worker: pnpm dlx wrangler@$WRANGLER_VERSION rollback --config cloudflare/wrangler.production.clerk-d1.generated.jsonc"
+          echo "Restore D1 only if needed: verify d1-backups/${RELEASE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.sql from gfc-production-firestore-migration-snapshot, then run d1 execute gfc-production --remote --file <verified file>."
