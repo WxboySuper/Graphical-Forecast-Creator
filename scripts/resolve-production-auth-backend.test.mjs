@@ -39,9 +39,20 @@ test('firebase keeps the existing production Worker config, and clerk-d1 names t
   assert.throws(() => productionWranglerConfigFor('firebase-beta'), /No production Wrangler config/);
 });
 
-test('the Firebase target is never blocked, and clerk-d1 is blocked until cutover', () => {
+test('the Firebase target is never blocked, and clerk-d1 is blocked until its hostname is decided', () => {
   assert.equal(productionAuthBackendBlocker('firebase'), null);
+  assert.equal(productionAuthBackendBlocker('firebase', 'SET_PRODUCTION_CLERK_D1_HOSTNAME'), null);
   assert.match(productionAuthBackendBlocker('clerk-d1'), /not enabled yet.*#1914/);
+  assert.match(productionAuthBackendBlocker('clerk-d1', 'origin SET_PRODUCTION_CLERK_D1_HOSTNAME'), /not enabled yet.*#1914/);
+});
+
+test('clerk-d1 is refused without the config it would deploy, so a missing file cannot open the gate', () => {
+  assert.match(productionAuthBackendBlocker('clerk-d1', undefined), /not enabled yet/);
+});
+
+test('clerk-d1 opens only once the committed config names a real hostname', () => {
+  const config = readRepo('cloudflare/wrangler.production.clerk-d1.jsonc');
+  assert.equal(productionAuthBackendBlocker('clerk-d1', config.replace(/SET_PRODUCTION_CLERK_D1_HOSTNAME/g, 'clerk.example.test')), null);
 });
 
 test('the CLI writes the firebase outputs and leaves the production config unchanged', () => {
@@ -87,7 +98,7 @@ test('Release | Stable resolves auth_backend before any version, push or tag ste
   const resolveLine = workflow.split('\n  final_changelog_audit:\n')[0];
   assert.match(resolveLine, /auth_backend: \$\{\{ steps\.auth\.outputs\.auth_backend \}\}/);
   assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
-  assert.match(resolveLine, /sparse-checkout: scripts\/resolve-production-auth-backend\.mjs/);
+  assert.match(resolveLine, /sparse-checkout: \|\n\s+scripts\/resolve-production-auth-backend\.mjs\n\s+cloudflare\/wrangler\.production\.clerk-d1\.jsonc/);
   assert.doesNotMatch(workflow.split('\n  release:\n')[0], /git push|git tag|gh release create/);
 });
 
