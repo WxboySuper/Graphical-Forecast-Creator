@@ -46,6 +46,7 @@ const createEnv = (db = new D1Mock(), snapshot = null, manifest = snapshot ? sna
   PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
   CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
   CLERK_JWT_KEY: jwtKey,
+  CUSTOM_PRODUCTS_HOSTED_ENABLED: 'true',
   ASSETS: { fetch: () => new Response('assets') },
   FIRESTORE_SNAPSHOT: {
     get: (key) => {
@@ -61,6 +62,16 @@ const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Requ
   headers: { Authorization: `Bearer ${createToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
+
+/** A hosted custom product in the shape createHostedProduct() and reviseProduct() write (src/lib/customProductRepositoryModel.ts). */
+const hostedProduct = (overrides = {}) => ({
+  schemaVersion: '1.0.0', id: 'product-1', userId: 'user_beta_test', label: 'Severe grid', version: 1, status: 'active',
+  categories: [{ id: 'tornado', label: 'Tornado', order: 0, style: { fillColor: '#ff0000', fillOpacity: 0.4, strokeColor: '#000000', strokeOpacity: 1, strokeWidth: 1, hatch: 'none' } }],
+  createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z', ...overrides,
+});
+const createProduct = (env, product) => call('/api/custom-products', env, { method: 'POST', body: { product } });
+const patchProduct = (env, productId, expectedVersion, product) => call(`/api/custom-products/${productId}`, env, { method: 'PATCH', body: { expectedVersion, product } });
+const storedProductVersion = (db, key = 'user_beta_test:product-01') => JSON.parse(db.customProducts.get(key).data_json).version;
 
 /** A stored Auto-TSTM object that is fresh at the real clock, as the publish workflow writes it. */
 const storedTstm = (overrides = {}) => ({
@@ -485,7 +496,7 @@ test('snapshot migration preserves cycles and products beyond new-account quotas
     assert.equal(db.customProducts.has('user_beta_test:legacy-21'), true);
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
     const overQuota = await call('/api/custom-products', env, { method: 'POST', body: {
-      product: { id: 'new-product', userId: 'user_beta_test', version: 1 },
+      product: hostedProduct({ id: 'new-product' }),
     } });
     assert.equal(overQuota.status, 200);
     assert.equal(db.customProducts.size, 22);
@@ -1386,22 +1397,14 @@ test('custom products validate IDs and support account-scoped CRUD with version 
       product: { id: '  ', userId: 'user_beta_test', version: 1 },
     } });
     assert.equal(invalid.status, 400);
-    const create = await call('/api/custom-products', env, { method: 'POST', body: {
-      product: { id: ' product-1 ', userId: 'user_beta_test', version: 1, label: 'Test' },
-    } });
+    const create = await createProduct(env, hostedProduct({ id: 'product-1' }));
     assert.equal(create.status, 200, await create.clone().text());
     assert.equal((await create.json()).product.id, 'product-1');
-    const update = await call('/api/custom-products/product-1', env, { method: 'PATCH', body: {
-      expectedVersion: 1, product: { id: 'product-1', userId: 'user_beta_test', version: 2, label: 'Updated' },
-    } });
+    const update = await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, label: 'Updated', updatedAt: '2026-10-02T00:00:00.000Z' }));
     assert.equal(update.status, 200);
-    const stale = await call('/api/custom-products/product-1', env, { method: 'PATCH', body: {
-      expectedVersion: 1, product: { id: 'product-1', userId: 'user_beta_test', version: 2 },
-    } });
+    const stale = await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, updatedAt: '2026-10-03T00:00:00.000Z' }));
     assert.equal(stale.status, 409);
-    const invalidPatch = await call('/api/custom-products/product-1', env, { method: 'PATCH', body: {
-      expectedVersion: 2, product: { id: 'another-product', userId: 'user_beta_test', version: 3 },
-    } });
+    const invalidPatch = await patchProduct(env, 'product-1', 2, hostedProduct({ id: 'another-product', version: 3, updatedAt: '2026-10-03T00:00:00.000Z' }));
     assert.equal(invalidPatch.status, 400);
     const remove = await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 2 } });
     assert.equal(remove.status, 200);
@@ -1414,11 +1417,107 @@ test('custom product creation retries a concurrent slot collision', async () => 
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   db.failNextCustomProductSlotInsert = true;
   await withClerkFetch(async () => {
-    const response = await call('/api/custom-products', createEnv(db), { method: 'POST', body: {
-      product: { id: 'race-product', userId: 'user_beta_test', version: 1 },
-    } });
+    const response = await createProduct(createEnv(db), hostedProduct({ id: 'race-product' }));
     assert.equal(response.status, 200);
     assert.equal(db.customProducts.get('user_beta_test:product-01')?.product_id, 'race-product');
+  });
+});
+
+test('hosted custom product writes fail closed unless CUSTOM_PRODUCTS_HOSTED_ENABLED is exactly true', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  await withClerkFetch(async () => {
+    for (const value of [undefined, 'false', '1', 'TRUE', ' true']) {
+      const env = { ...createEnv(db), CUSTOM_PRODUCTS_HOSTED_ENABLED: value };
+      const response = await createProduct(env, hostedProduct());
+      assert.equal(response.status, 503, `create with gate=${JSON.stringify(value)}`);
+    }
+    assert.equal(db.customProducts.size, 0);
+    const enabledEnv = createEnv(db);
+    assert.equal((await createProduct(enabledEnv, hostedProduct())).status, 200);
+    const disabledEnv = { ...enabledEnv, CUSTOM_PRODUCTS_HOSTED_ENABLED: 'false' };
+    assert.equal((await patchProduct(disabledEnv, 'product-1', 1, hostedProduct({ version: 2, label: 'Blocked', updatedAt: '2026-10-02T00:00:00.000Z' }))).status, 503);
+    assert.equal((await call('/api/custom-products', disabledEnv)).status, 200);
+    assert.equal((await call('/api/custom-products/product-1', disabledEnv, { method: 'DELETE', body: { expectedVersion: 1 } })).status, 200);
+  });
+});
+
+test('hosted custom product create accepts client-shaped boundary values', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const categories = Array.from({ length: 12 }, (_, order) => ({ ...hostedProduct().categories[0], id: `c${order}`, order }));
+  await withClerkFetch(async () => {
+    const response = await createProduct(createEnv(db), hostedProduct({ label: 'x'.repeat(64), description: 'd'.repeat(500), categories }));
+    assert.equal(response.status, 200, await response.clone().text());
+  });
+});
+
+test('hosted custom product create refuses payloads the Firestore rule refuses', async () => {
+  const refused = [
+    ['wrong schemaVersion', { schemaVersion: '2.0.0' }],
+    ['missing schemaVersion', { schemaVersion: undefined }],
+    ['empty label', { label: '' }],
+    ['label over 64', { label: 'x'.repeat(65) }],
+    ['description over 500', { description: 'd'.repeat(501) }],
+    ['non-string description', { description: 42 }],
+    ['no categories', { categories: [] }],
+    ['13 categories', { categories: Array.from({ length: 13 }, (_, order) => ({ ...hostedProduct().categories[0], id: `c${order}`, order })) }],
+    ['archived on create', { status: 'archived' }],
+    ['unknown status', { status: 'draft' }],
+    ['date-only createdAt', { createdAt: '2026-10-01' }],
+    ['missing updatedAt', { updatedAt: undefined }],
+    ['unknown key', { extra: true }],
+    ['builtIn key', { builtIn: false }],
+    ['id over 128', { id: 'x'.repeat(129) }],
+  ];
+  await withClerkFetch(async () => {
+    for (const [name, override] of refused) {
+      const db = new D1Mock();
+      db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+      const response = await createProduct(createEnv(db), hostedProduct(override));
+      assert.equal(response.status, 400, name);
+      assert.equal(db.customProducts.size, 0, `${name} stored a row`);
+    }
+  });
+});
+
+test('hosted custom product updates refuse changes the Firestore rule refuses and leave the row unchanged', async () => {
+  const T2 = '2026-10-02T00:00:00.000Z';
+  const refused = [
+    ['changed createdAt', { createdAt: '2026-09-01T00:00:00.000Z' }],
+    ['changed owner', { userId: 'user_other' }],
+    ['backward updatedAt', { updatedAt: '2026-09-30T00:00:00.000Z' }],
+    ['equal updatedAt', { updatedAt: '2026-10-01T00:00:00.000Z' }],
+    ['skipped version', { version: 3 }],
+    ['empty label', { label: '' }],
+    ['no categories', { categories: [] }],
+    ['wrong schemaVersion', { schemaVersion: '2.0.0' }],
+  ];
+  await withClerkFetch(async () => {
+    for (const [name, override] of refused) {
+      const db = new D1Mock();
+      db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+      const env = createEnv(db);
+      assert.equal((await createProduct(env, hostedProduct())).status, 200);
+      const response = await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, updatedAt: T2, ...override }));
+      assert.equal(response.status, 400, name);
+      assert.equal(storedProductVersion(db), 1, `${name} changed the row`);
+    }
+  });
+});
+
+test('archived hosted custom products are read-only except for status restore', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  await withClerkFetch(async () => {
+    assert.equal((await createProduct(env, hostedProduct())).status, 200);
+    const archive = await patchProduct(env, 'product-1', 1, hostedProduct({ status: 'archived', version: 2, updatedAt: '2026-10-02T00:00:00.000Z' }));
+    assert.equal(archive.status, 200, await archive.clone().text());
+    const editWhileArchived = await patchProduct(env, 'product-1', 2, hostedProduct({ status: 'archived', version: 3, label: 'Renamed', updatedAt: '2026-10-03T00:00:00.000Z' }));
+    assert.equal(editWhileArchived.status, 400);
+    const restore = await patchProduct(env, 'product-1', 2, hostedProduct({ status: 'active', version: 3, updatedAt: '2026-10-03T00:00:00.000Z' }));
+    assert.equal(restore.status, 200, await restore.clone().text());
   });
 });
 
@@ -2196,12 +2295,12 @@ test('custom product creation and edits require premium while reads and deletes 
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const env = createEnv(db);
   await withClerkFetch(async () => {
-    const created = await call('/api/custom-products', env, { method: 'POST', body: { product: { id: 'owned', userId: 'user_beta_test', version: 1 } } });
+    const created = await call('/api/custom-products', env, { method: 'POST', body: { product: hostedProduct({ id: 'owned' }) } });
     assert.equal(created.status, 200);
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
-    const blockedCreate = await call('/api/custom-products', env, { method: 'POST', body: { product: { id: 'second', userId: 'user_beta_test', version: 1 } } });
+    const blockedCreate = await call('/api/custom-products', env, { method: 'POST', body: { product: hostedProduct({ id: 'second' }) } });
     assert.equal(blockedCreate.status, 403);
-    const blockedPatch = await call('/api/custom-products/owned', env, { method: 'PATCH', body: { product: { id: 'owned', userId: 'user_beta_test', version: 2 }, expectedVersion: 1 } });
+    const blockedPatch = await call('/api/custom-products/owned', env, { method: 'PATCH', body: { product: hostedProduct({ id: 'owned', version: 2, updatedAt: '2026-10-02T00:00:00.000Z' }), expectedVersion: 1 } });
     assert.equal(blockedPatch.status, 403);
     assert.equal((await call('/api/custom-products', env)).status, 200);
     assert.equal((await call('/api/custom-products/owned', env, { method: 'DELETE', body: { expectedVersion: 1 } })).status, 200);
