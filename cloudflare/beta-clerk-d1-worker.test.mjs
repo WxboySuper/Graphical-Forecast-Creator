@@ -1190,6 +1190,43 @@ test('workflow awareness accepts every rule status and refuses out-of-enum statu
   });
 });
 
+test('workflow awareness accepts maximum string lengths and refuses empty or oversized workflow strings', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const atLimit = clientWorkflowRecord({
+      metadata: {
+        cycleId: 'c'.repeat(128),
+        workflowId: 'w'.repeat(128),
+        cycleDate: 'd'.repeat(32),
+        createdAt: 'a'.repeat(64),
+        updatedAt: 'u'.repeat(64),
+        outlookVersions: [{ version: 1, status: 'in-progress', createdAt: 'o'.repeat(64) }],
+      },
+    });
+    assert.equal((await putWorkflowRecord(db, atLimit)).status, 200);
+    const withMetadata = (metadata) => clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused', ...metadata } });
+    const refused = [
+      withMetadata({ cycleId: 'x'.repeat(129) }),
+      withMetadata({ workflowId: '' }),
+      withMetadata({ workflowId: 'w'.repeat(129) }),
+      withMetadata({ cycleDate: '' }),
+      withMetadata({ cycleDate: 'd'.repeat(33) }),
+      withMetadata({ createdAt: '' }),
+      withMetadata({ createdAt: 'a'.repeat(65) }),
+      withMetadata({ updatedAt: '' }),
+      withMetadata({ updatedAt: 'u'.repeat(65) }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress', createdAt: '' }] }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress', createdAt: 'o'.repeat(65) }] }),
+    ];
+    for (const record of refused) {
+      const response = await putWorkflowRecord(db, record);
+      assert.equal(response.status, 400, JSON.stringify(record.metadata).slice(0, 120));
+    }
+    assert.equal(db.workflowAwareness.size, 1);
+    assert.equal(db.workflowAwareness.has('user_beta_test:cycle-refused'), false);
+  });
+});
+
 test('custom products validate IDs and support account-scoped CRUD with version checks', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
