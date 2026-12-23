@@ -1,0 +1,29 @@
+docs/operations/cutover-write-freeze.md
+  s_2e0c92cc906065::t_903d6033438783 124
+cloudflare/beta-clerk-d1-worker.mjs
+  s_7c4ee714fbd530::t_7da30ac78db394 5,1614,1923-1924,1940-1943
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15203d3caefaaff72459b51c0160979c09e6732d",
+  "prompts": {},
+  "sessions": {
+    "s_2e0c92cc906065": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d03d118-e80e-4b4b-91cd-1fb99ff3ea00",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_7c4ee714fbd530": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "413df02f-24b8-45c0-a050-33c48f1b9675",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
