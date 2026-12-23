@@ -856,7 +856,12 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
           </span>
         </div>
       ) : null}
-      <AutoSaveConflictNotice userId={user?.uid} workspaceId={workspaceId} addToast={addToast} />
+      <AutoSaveConflictNotice
+        userId={user?.uid}
+        workspaceId={workspaceId}
+        addToast={addToast}
+        onDiscussionReplaced={() => setDiscussionImportRevision((revision) => revision + 1)}
+      />
       <div ref={workspaceRef} role="region" tabIndex={-1} aria-label="Forecast workspace" className="forecast-page-workspace" data-testid="forecast-page-workspace">
         <ForecastWorkspaceSurfaces
           workspaceId={workspaceId}
