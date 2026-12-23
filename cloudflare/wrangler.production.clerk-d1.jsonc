@@ -4,8 +4,10 @@
   // NOT DEPLOYED BY ANY WORKFLOW YET. Production stays on wrangler.production.jsonc (gfc-production, Firebase proxy)
   // until the cutover in #1914. Nothing here changes what runs today.
   //
-  // Every SET_* value is a placeholder for a resource that does not exist yet. Wrangler refuses to deploy while any
-  // placeholder remains, so an unfinished config cannot reach production by accident. Replace them at cutover only.
+  // Two SET_* placeholders remain. The D1 database id is not committed: scripts/prepare-production-clerk-d1-config.mjs
+  // injects it from the PRODUCTION_D1_DATABASE_ID secret at deploy time, into a generated file. The hostname is
+  // decided at cutover. Wrangler refuses to deploy while either placeholder remains, so an unfinished config cannot
+  // reach production by accident.
   //
   // The account comes from CLOUDFLARE_ACCOUNT_ID at deploy time, so no account id is committed here.
   // The BETA_ prefix on Worker code env names (such as BETA_INVITE_TOKEN) is inherited from the shared Worker source.
@@ -46,11 +48,11 @@
   "r2_buckets": [
     {
       "binding": "FIRESTORE_SNAPSHOT",
-      "bucket_name": "SET_PRODUCTION_SNAPSHOT_BUCKET"
+      "bucket_name": "gfc-production-firestore-migration-snapshot"
     },
     {
       "binding": "TSTM_BUCKET",
-      "bucket_name": "SET_PRODUCTION_TSTM_BUCKET"
+      "bucket_name": "gfc-production-tstm"
     }
   ],
   // VPS limits, enforced per Cloudflare location. Own namespaces, so production never shares counters with beta.
