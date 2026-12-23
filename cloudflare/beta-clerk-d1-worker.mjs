@@ -13,6 +13,7 @@ import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
+import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -812,6 +813,7 @@ async function classifyCustomProductSlotFailure({ db, error, userId, productId, 
 }
 
 async function createCustomProduct(request, env, user) {
+  if (!isHostedCustomProductsEnabled(env)) return hostedCustomProductsDisabled();
   const denied = await requirePremiumCustomProducts(env, user);
   if (denied) return denied;
   const input = parseNewCustomProduct(await readBody(request), user.clerk_id);
@@ -829,27 +831,31 @@ function parseNewCustomProduct(body, userId) {
 }
 
 function normalizeNewCustomProduct(product, userId) {
-  const productId = typeof product?.id === 'string' ? product.id.trim() : '';
   if (!isObject(product)) return invalidCustomProduct();
-  if (!isValidNewProductId(productId)) return invalidCustomProduct();
-  if (!isNewProductOwner(product, userId)) return invalidCustomProduct();
+  const productId = typeof product.id === 'string' ? product.id.trim() : '';
+  if (productId.includes('/') || !isNewProductOwner(product, userId)) return invalidCustomProduct();
   product.id = productId;
+  if (!isValidCustomProductCreate(product, userId)) return invalidCustomProduct();
   return { product, dataJson: JSON.stringify(product) };
+}
+
+function hostedCustomProductsDisabled() {
+  return json({ error: 'Hosted custom products are not enabled on this deployment.' }, 503);
 }
 
 function invalidCustomProduct() { return { response: json({ error: 'Invalid custom product.' }, 400) }; }
 
-function isValidNewProductId(id) { return Boolean(id && id.length <= 128 && !id.includes('/')); }
 function isNewProductOwner(product, userId) { return product?.userId === userId && product?.version === 1 && product?.builtIn !== true; }
 function hasValidPayloadSize(dataJson) { return new TextEncoder().encode(dataJson).length <= MAX_CYCLE_BYTES; }
 function oversizedCustomProduct() { return { response: json({ error: 'Custom product is too large.' }, 413) }; }
 
 async function patchCustomProduct({ request, env, user, productId, currentRow, current }) {
+  if (!isHostedCustomProductsEnabled(env)) return hostedCustomProductsDisabled();
   const denied = await requirePremiumCustomProducts(env, user);
   if (denied) return denied;
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
-  const input = parseCustomProductPatch(body, productId, user.clerk_id, current.version);
+  const input = parseCustomProductPatch(body, productId, user.clerk_id, current);
   if (input.response) return input.response;
   const { product, dataJson } = input;
   const result = await env.DB.prepare(`UPDATE custom_products SET data_json = ? WHERE user_id = ? AND slot_id = ? AND product_id = ? AND json_extract(data_json, '$.version') = ?`)
@@ -857,13 +863,14 @@ async function patchCustomProduct({ request, env, user, productId, currentRow, c
   return result.meta.changes ? json({ success: true, product }) : json({ error: 'This product changed in another session. Refresh and try again.' }, 409);
 }
 
-function parseCustomProductPatch(body, productId, userId, currentVersion) {
+function parseCustomProductPatch(body, productId, userId, current) {
   const product = body?.product;
-  if (!isObject(body)) return { response: json({ error: 'Invalid custom product.' }, 400) };
+  if (!isObject(body)) return invalidCustomProduct();
   if (!matchesProductIdentity(product, productId, userId) || !hasValidProductPatchVersion(product, body.expectedVersion)) {
-    return { response: json({ error: 'Invalid custom product.' }, 400) };
+    return invalidCustomProduct();
   }
-  if (!isCurrentProductVersion(product, body.expectedVersion, currentVersion)) return changedProductResponse();
+  if (!isCurrentProductVersion(product, body.expectedVersion, current.version)) return changedProductResponse();
+  if (!isValidCustomProductRevision(product, current, userId)) return invalidCustomProduct();
   const dataJson = JSON.stringify(product);
   return hasValidPayloadSize(dataJson) ? { product, dataJson } : oversizedCustomProduct();
 }
