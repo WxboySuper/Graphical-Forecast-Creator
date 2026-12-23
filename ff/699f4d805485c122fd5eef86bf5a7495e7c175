@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_9ad4f9b48bee04::t_9379e6fb7e0a06 25
+public/docs/forecast-grade-methodology.html
+  s_9ad4f9b48bee04::t_acabb7ccd31d62 6-56,58-144,146
+  s_9ad4f9b48bee04::t_eb7861d9795a35 57
+  s_9ad4f9b48bee04::t_37d3a1e6bad999 3-5
+  s_9ad4f9b48bee04::t_a0effa847d2c64 145
+  s_9ad4f9b48bee04::t_06ef69e4af8118 147-148
+  s_9ad4f9b48bee04::t_3eaebf6fad9fb2 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff699f4d805485c122fd5eef86bf5a7495e7c175",
+  "prompts": {},
+  "sessions": {
+    "s_9ad4f9b48bee04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "602826f3-f086-49ec-8750-6022b9c11994",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
