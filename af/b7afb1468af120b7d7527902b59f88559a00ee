@@ -1,0 +1,19 @@
+e2e/tabbed-toolbar-layout.spec.ts
+  s_0c08a591c2ec03::t_a619620b96217b 151-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afb7afb1468af120b7d7527902b59f88559a00ee",
+  "prompts": {},
+  "sessions": {
+    "s_0c08a591c2ec03": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ac3f61b-e83a-4daa-8c7b-07ed90df3eeb",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
