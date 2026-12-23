@@ -38,6 +38,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Winter probability threshold labels:** Switching Winter amount units now converts probability threshold labels written as a number plus an amount unit so legend labels match the selected unit, while other text and layer names stay unchanged.
 - **PWA install icons:** Installing GFC now shows the GFC cloud mark, matching the site favicon, instead of the default React logo.
 - **Package grade label:** In forecast verification, a Good-quality package with no grade now reads "No package grade" instead of "Package grade withheld," which remains for Limited or Blocked data.
 - **Auto-categorical worker recovery:** After consecutive worker failures exhaust the restart limit, automatic categorical derivation now recovers on a later edit once a 30-second cooldown passes, without requiring a page reload.
