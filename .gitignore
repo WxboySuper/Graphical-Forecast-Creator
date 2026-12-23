@@ -90,6 +90,8 @@ cloudflare/wrangler.beta.clerk-d1.generated.jsonc
 cloudflare/wrangler.production.clerk-d1.generated.jsonc
 beta-d1-backup.sql
 beta-d1-backup-verified.sql
+production-d1-backup.sql
+production-d1-backup-verified.sql
 beta-firestore-manifest.json
 beta-firestore-full-snapshot.jsonl
 beta-firestore-email-hashes.txt

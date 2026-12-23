@@ -156,6 +156,14 @@ jobs:
           set -euo pipefail
           pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.production.clerk-d1.generated.jsonc
 
+      # The same live checks the firebase production deploy runs (deploy-main-to-vps.yml). A failure fails this job,
+      # so publish_clerk_d1 never publishes a release whose site does not serve the released version.
+      - name: Smoke test the live production Worker and API
+        run: node scripts/smoke-test-beta-site.mjs
+        env:
+          SITE_ORIGIN: https://app.gfcweather.com
+          EXPECTED_VERSION: ${{ inputs.version }}
+
       - name: Print recovery commands on failure
         if: failure()
         run: |
