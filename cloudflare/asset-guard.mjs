@@ -1,3 +1,5 @@
+import { serviceUnavailable } from './site-worker-response.mjs';
+
 const ASSET_MOUNT = '/assets';
 
 /** Matches the asset mount itself and all paths beneath it. */
@@ -50,4 +52,20 @@ export const guardAssetResponse = async (assetResponse, pathname) => {
   }
   await assetResponse.body?.cancel().catch(() => {});
   return new Response(null, { status: 404, headers });
+};
+
+/**
+ * Reads a static asset and guards it, answering a missing or failing assets binding with a no-store 503.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @param {string} pathname The request pathname.
+ * @returns {Promise<Response>} The guarded asset response or a no-store 503.
+ */
+export const serveGuardedAsset = async (request, env, pathname) => {
+  if (typeof env?.ASSETS?.fetch !== 'function') return serviceUnavailable('The static assets binding is missing.');
+  let assetResponse;
+  try { assetResponse = await env.ASSETS.fetch(request); }
+  catch { return serviceUnavailable('The static assets are unavailable.'); }
+  return guardAssetResponse(assetResponse, pathname);
 };
