@@ -1903,6 +1903,22 @@ test('Stripe cancel_at in the past does not mark an active subscription as cance
   assert.equal(entitlement.currentPeriodEnd, new Date((now + 10 * 24 * 60 * 60) * 1000).toISOString());
 });
 
+test('Stripe period end is read from the subscription item when the root field is absent', async () => {
+  const db = new D1Mock();
+  setupInvoiceAccount(db);
+  const env = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_beta_test' };
+  const end = Math.floor(Date.now() / 1000) + 10 * 24 * 60 * 60;
+  const response = await sendSignedStripeEvent(env, {
+    id: 'evt_item_period', type: 'customer.subscription.updated', created: 1502,
+    data: { object: {
+      id: 'sub_item', customer: 'cus_invoice', status: 'active', cancel_at_period_end: true,
+      items: { data: [{ current_period_end: end }] }, metadata: {},
+    } },
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(JSON.parse(db.entitlements.get('user_invoice')).currentPeriodEnd, new Date(end * 1000).toISOString());
+});
+
 test('Stripe webhook rejects malformed JSON even when its signature is valid', async () => {
   const raw = '{';
   const timestamp = String(Math.floor(Date.now() / 1000));

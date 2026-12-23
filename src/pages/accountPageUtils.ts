@@ -77,7 +77,7 @@ export const getCancellationCopy = (
 ): string | null => {
   if (!premiumActive || !cancelAtPeriodEnd) return null;
   if (!currentPeriodEnd) return "Cancellation is scheduled. Premium stays active until the end of this billing period.";
-  const endDate = currentPeriodEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const endDate = currentPeriodEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   return `Cancels on ${endDate}. Premium stays active until then.`;
 };
 

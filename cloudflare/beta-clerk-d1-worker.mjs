@@ -1071,8 +1071,10 @@ function futureCancelAt(subscription) {
   return seconds > Date.now() / 1000 ? seconds : null;
 }
 
+/** When access ends: a scheduled cancel date, else the billing period end (on the item since Stripe API 2025-03-31). */
 function stripePeriodEnd(subscription) {
-  const seconds = futureCancelAt(subscription) ?? Number(subscription?.current_period_end);
+  const seconds = futureCancelAt(subscription)
+    ?? Number(subscription?.current_period_end || subscription?.items?.data?.[0]?.current_period_end);
   if (!seconds) return null;
   return new Date(seconds * 1000).toISOString();
 }
