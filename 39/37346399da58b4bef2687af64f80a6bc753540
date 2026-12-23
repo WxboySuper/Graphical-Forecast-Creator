@@ -1,0 +1,21 @@
+src/pages/ForecastPage.test.tsx
+  s_d3600ff3799ce0::t_ae06728adca2cd 842
+e2e/day-rollover.spec.ts
+  s_d3600ff3799ce0::t_7a4589b56fda2a 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3937346399da58b4bef2687af64f80a6bc753540",
+  "prompts": {},
+  "sessions": {
+    "s_d3600ff3799ce0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f1044a2ffecemLqaR81EgfVe",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
