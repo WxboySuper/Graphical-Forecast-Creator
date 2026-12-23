@@ -167,10 +167,27 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl));
-    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html')) return await response.text();
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html') || !response.body) return null;
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_HTML_BYTES) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder().decode(bytes);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
+
+const MAX_HTML_BYTES = 1024 * 1024;
+const MAX_BUNDLE_PROBES = 16;
 
 /**
  * Checks fetched HTML for the expected product marker text.
@@ -262,21 +279,43 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
  * @param {string} html The fetched root HTML.
  * @returns {string} The markup with every complete HTML comment removed.
  */
-const stripHtmlComments = (html) => {
-  let markup = html;
-  while (markup.includes('<!--')) {
-    const stripped = markup.replace(/<!--[\s\S]*?-->/g, '');
-    if (stripped === markup) break;
-    markup = stripped;
+const RAW_CLOSE_PATTERN = /<\/\s*(script|style|textarea|title|noscript)\s*>/gi;
+
+const visibleHtml = (html) => {
+  let output = '';
+  let cursor = 0;
+  const scanner = /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|noscript)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  while (true) {
+    scanner.lastIndex = cursor;
+    const match = scanner.exec(html);
+    if (!match) break;
+    const start = match.index;
+    output += html.slice(cursor, start);
+    if (match[0].startsWith('<!--')) {
+      cursor = start + match[0].length;
+      continue;
+    }
+    const tag = match[1].toLowerCase();
+    output += match[0];
+    cursor = start + match[0].length;
+    RAW_CLOSE_PATTERN.lastIndex = cursor;
+    const close = RAW_CLOSE_PATTERN.exec(html);
+    if (close && close[1].toLowerCase() === tag) {
+      const body = html.slice(cursor, close.index);
+      output += tag === 'title' ? body.replace(START_TAG_PATTERN, '') : ' '.repeat(body.length);
+      output += close[0];
+      cursor = close.index + close[0].length;
+    }
   }
-  return markup;
+  return output + html.slice(cursor);
 };
 
 const bundleSourceOf = (tag) => {
   if (/^<script\b/i.test(tag)) return attributeValue(tag, 'src') || null;
   if (!/^<link\b/i.test(tag)) return null;
   const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-  return rel.includes('modulepreload') ? attributeValue(tag, 'href') || null : null;
+  const href = attributeValue(tag, 'href').trim();
+  return rel.includes('modulepreload') && href ? href : null;
 };
 
 /**
@@ -294,7 +333,7 @@ const findAppBundles = (html, rootUrl, assetPrefix) => {
     const source = bundleSourceOf(match[0]);
     if (source === null) continue;
     const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
-    if (!bundleUrl || seen.has(bundleUrl.href)) continue;
+    if (!bundleUrl || bundleUrl.pathname === '/' || seen.has(bundleUrl.href)) continue;
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   }
@@ -336,7 +375,7 @@ const rootUrlFor = (request) => {
  * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
  */
 const bundlesAreAvailable = async (assets, bundles) => {
-  for (const scriptUrl of bundles) {
+  for (const scriptUrl of bundles.slice(0, MAX_BUNDLE_PROBES)) {
     if (!await bundleIsAvailable(assets, scriptUrl)) return false;
   }
   return true;
@@ -379,9 +418,9 @@ export async function inspectAppAssets(request, env, options) {
     const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
     const html = await fetchHtml(assets, rootUrl);
     if (html === null) return ['app.html_unavailable'];
-    const visibleHtml = stripHtmlComments(html);
-    const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
-    const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
+    const parsedHtml = visibleHtml(html);
+    const failing = appHtmlFailures(parsedHtml, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(parsedHtml, rootUrl, assetPrefix);
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;

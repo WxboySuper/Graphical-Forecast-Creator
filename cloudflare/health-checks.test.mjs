@@ -268,3 +268,42 @@ test('commented-out bundles are not fetched', async () => {
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
   assert.deepEqual(requests, ['/', '/assets/app.js']);
 });
+
+test('an unclosed comment hides the rest of the document', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><!-- <script src="/assets/ghost.js"></script>';
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), assetsEnv(html, null)), ['app.bundle_missing']);
+});
+
+test('whitespace and root-document modulepreload references are ignored', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>'
+    + '<link rel="modulepreload" href="   "><link rel="modulepreload" href="/">';
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => { requests.push(new URL(request.url).pathname); return new Response(new URL(request.url).pathname === '/' ? html : 'ok', { headers: { 'content-type': new URL(request.url).pathname === '/' ? 'text/html' : 'application/javascript' } }); } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { assetPrefix: '/' }), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('HTML reads stop and cancel after the size limit', async () => {
+  let cancelled = false;
+  const env = { ASSETS: { fetch: async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); }, cancel() { cancelled = true; } }), { headers: { 'content-type': 'text/html' } }) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+});
+
+test('bundle probes stop at the documented cap', async () => {
+  const refs = Array.from({ length: 30 }, (_, i) => `<script src="/assets/${i}.js"></script>`).join('');
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => { const path = new URL(request.url).pathname; requests.push(path); return new Response(path === '/' ? `<title>Graphical Forecast Creator</title><div id="root"></div>${refs}` : 'ok', { headers: { 'content-type': path === '/' ? 'text/html' : 'application/javascript' } }); } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.ok(requests.length <= 17);
+});
+
+test('markup and comment markers in raw text elements are ignored', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script>"<!--"; "<script src=\'/assets/ghost.js\'>";</script>'
+    + '<textarea><div id="fake"></div></textarea><script src="/assets/app.js"></script>';
+  const requests = [];
+  const env = { ASSETS: { fetch: async (request) => { const path = new URL(request.url).pathname; requests.push(path); return new Response(path === '/' ? html : 'ok', { headers: { 'content-type': path === '/' ? 'text/html' : 'application/javascript' } }); } } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
