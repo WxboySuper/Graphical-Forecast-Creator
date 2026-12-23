@@ -1,0 +1,31 @@
+src/components/VerificationMode/VerificationMode.tsx
+  s_6c42910a56d4c1::t_e1725af4f37535 55
+  s_6c42910a56d4c1::t_4d4c4fc8c15e96 24
+src/store/forecastSavedCycle.ts
+  s_6c42910a56d4c1::t_e1725af4f37535 3,10
+src/hooks/useAutoCategorical.ts
+  s_6c42910a56d4c1::t_36d6c6a33419bd 151-154,157
+src/store/forecastCycleHydration.ts
+  s_6c42910a56d4c1::t_e1725af4f37535 2,16
+src/store/forecastLegacyImport.ts
+  s_6c42910a56d4c1::t_e1725af4f37535 2,19
+src/utils/categoricalLegacyMigration.ts
+  s_6c42910a56d4c1::t_9bdd204c614841 1-59,63-71
+  s_6c42910a56d4c1::t_450ceae009796a 60-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "32d4df6c7312fef16220b3e9d38707c524340b42",
+  "prompts": {},
+  "sessions": {
+    "s_6c42910a56d4c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16221843-f8a4-4282-9ada-9472fcbbb20f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
