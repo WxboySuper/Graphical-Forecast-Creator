@@ -14,10 +14,25 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Winter drawing and layers:** Winter now has a layer editor for renaming, deleting, and setting probabilistic probability values, an inches/centimeters amount-unit setting that updates category ranges and legend exports, open-ended category lower bounds, and a probability percent field on areas drawn on probabilistic layers. Both layouts share the same controls.
 - **Winter undo shortcuts:** Ctrl/Cmd+Z undoes and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes Winter drawing edits, as in Severe. The shortcuts leave text fields and the discussion editor alone.
 - **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
+- **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
+- **Year in Forecasting history and phone voice:** The recap now reads your saved forecasts and grades for the current calendar year instead of sample data, shows a friendly empty state when you have no forecasts this year yet, and keeps the Playful/Discussion voice switch available on phones. When optional usage statistics are enabled, it counts recap opens, last-scene reaches, guesses and skips, voice switches, and story or post card downloads.
+- **Winter workspace (beta):** Winter forecasting opens on beta with a map-first sidebar layout. Name your own period or event time windows, add snow or ice layers with custom categories and thresholds, draw and edit areas with undo/redo, add linked storm timeline entries, write the inline discussion, and export JSON or PNG/SVG map images with a legend and an unofficial forecast notice. Autosaves on this device. Cloud save remains a local preview in this stage.
+- **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
+- **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.
+- **Mesoscale area styling:** Choose how each Mesoscale area looks. Pick the fill (none, hatch, or solid), its color and strength, and the outline color, width, and style (solid, dashed, dotted, or dash-dot) from colorblind-friendly swatches or any custom color. The legend and area list follow your choices, and **Reset to hazard default** returns an area to the color its hazard gives it. Areas you do not change look exactly as before.
+- **Beta Clerk and D1 migration:** Add a beta-only Clerk sign-in and Cloudflare D1 API path, with verified-email Firestore account migration and a retained R2 snapshot source. Firebase remains the beta release default until the migration is explicitly selected; production is unchanged.
+- **Auto-TSTM on beta:** The forecast editor Tools tab now offers Auto-TSTM on beta, previewing cached SPC REFS thunderstorm guidance for Day 1 or Day 2 before you apply it. Production is unchanged.
 
 #### Changed
 
 - **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
+- **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
+- **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
+- **Beta sign-in layout:** Beta sign-in now pairs the heading and account details beside Clerk's card with a Sign in and Create account switch, stacking the form under the title on narrow screens.
+- **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
+- **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
+- **Send feedback:** Send feedback is now available in the production app as well as the beta site.
+- **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 
 #### Fixed
 
@@ -126,31 +141,6 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **App libraries:** Updated Clerk backend to 3.33.1 and Clerk React to 6.19.7, Sentry React to 11.19.0, Immer to 11.2.13, Lucide icons to 1.82.0, and React Router to 8.5.3 with related build and test tools while keeping existing forecast, discussion, monitor, and verification behavior unchanged.
 - **App libraries:** Updated Firebase to 13.4, Clerk backend to 3.31 and Clerk React to 6.19, Redux Toolkit to 2.15, Sentry React to 11.16, Lucide icons to 1.77, React Router to 8.5.2, and related build and test tools while keeping existing forecast, discussion, monitor, and verification behavior unchanged.
 - **Server dependencies:** Updated server error reporting, request rate limiting, and premium billing libraries to keep monitoring, abuse protection, and checkout reliable.
-
-#### Changed
-
-- **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
-- **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
-
-- **Beta sign-in layout:** Beta sign-in now pairs the heading and account details beside Clerk's card with a Sign in and Create account switch, stacking the form under the title on narrow screens.
-- **Beta account carryover:** Beta sign-in explains saved work syncs across devices, existing accounts carry over by email, and prior email-password users create an account with the same email to set a new password.
-- **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
-- **Send feedback:** Send feedback is now available in the production app as well as the beta site.
-- **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
-
-#### Added
-
-- **Year in Forecasting preview:** A new recap page shows a signed-in user's forecast year in a cream-and-ink SHIFT theme, with yearly totals, monthly activity, where focus moved, hazard mix, graded highlights, forecaster type, and share cards. Signed-out visitors see a sign-in prompt instead of the recap. The preview stays behind its local development flag while account history is wired in.
-- **Year in Forecasting history and phone voice:** The recap now reads your saved forecasts and grades for the current calendar year instead of sample data, shows a friendly empty state when you have no forecasts this year yet, and keeps the Playful/Discussion voice switch available on phones. When optional usage statistics are enabled, it counts recap opens, last-scene reaches, guesses and skips, voice switches, and story or post card downloads.
-- **Winter workspace (beta):** Winter forecasting opens on beta with a map-first sidebar layout. Name your own period or event time windows, add snow or ice layers with custom categories and thresholds, draw and edit areas with undo/redo, add linked storm timeline entries, write the inline discussion, and export JSON or PNG/SVG map images with a legend and an unofficial forecast notice. Autosaves on this device. Cloud save remains a local preview in this stage.
-- **Premium upgrade survey:** Paying Premium users see a one-time in-app prompt asking why they upgraded and what would make Premium worth more. Answers go through the existing feedback service with a dedicated category so the team can filter them.
-
-- **Beta privacy policy (Clerk+D1):** The beta app now shows Privacy Policy Version 5 when sign-in uses Clerk and Cloudflare D1. It describes Clerk sign-in, D1 cloud saves, and account deletion on the beta path. Production and the public privacy page stay on Version 4.
-
-- **Mesoscale area styling:** Choose how each Mesoscale area looks. Pick the fill (none, hatch, or solid), its color and strength, and the outline color, width, and style (solid, dashed, dotted, or dash-dot) from colorblind-friendly swatches or any custom color. The legend and area list follow your choices, and **Reset to hazard default** returns an area to the color its hazard gives it. Areas you do not change look exactly as before.
-- **Beta Clerk and D1 migration:** Add a beta-only Clerk sign-in and Cloudflare D1 API path, with verified-email Firestore account migration and a retained R2 snapshot source. Firebase remains the beta release default until the migration is explicitly selected; production is unchanged.
-
-- **Auto-TSTM on beta:** The forecast editor Tools tab now offers Auto-TSTM on beta, previewing cached SPC REFS thunderstorm guidance for Day 1 or Day 2 before you apply it. Production is unchanged.
 
 ### Stable v2.x hotfixes
 

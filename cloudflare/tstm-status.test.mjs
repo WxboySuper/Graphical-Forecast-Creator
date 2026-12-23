@@ -173,10 +173,16 @@ test('classifyTstmHealth separates outage and late failures', () => {
   assert.equal(result.lateOnly, false);
 });
 
+const OPEN_REPORT_LIST = 'GET https://incidents.betterstack.com/api/v4/status-pages/';
+
 const mockFetch = (handlers) => async (url, init) => {
   const key = `${init?.method ?? 'GET'} ${url}`;
   const matches = handlers.filter(([pattern]) => key === pattern || key.startsWith(`${pattern}?`) || key.startsWith(`${pattern}/`));
   const handler = matches.sort((a, b) => b[0].length - a[0].length)[0];
+  // Tests that never seed an open report answer the open-report lookup with an empty list.
+  if (!handler && key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  }
   if (!handler) throw new Error(`unmocked fetch: ${key}`);
   return handler[1](url, init);
 };
@@ -450,6 +456,9 @@ test('monitor incident list failure does not open a late degraded report while d
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       throw new Error('incident list exploded');
     }
@@ -485,6 +494,9 @@ test('incident list failure blocks late-only degraded reporting for that tick', 
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       throw new Error('incident list exploded');
     }
@@ -514,6 +526,9 @@ test('persisted state survives a later Better Stack failure', async () => {
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
@@ -543,6 +558,9 @@ test('persisted state survives a later Better Stack failure', async () => {
   let secondReportCreates = 0;
   const fetchImpl2 = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
@@ -1162,4 +1180,183 @@ test('status sync fails without persisting an id when Better Stack returns no re
   }), /returned no id.*Auto-TSTM guidance is running late/);
   const state = await loadOpsState(bucket);
   assert.equal(state.lateDegradedReportId, null);
+});
+
+/**
+ * Stateful Better Stack fake for reuse tests: open reports and incidents persist across ticks,
+ * and `faults` injects the failures these tests care about.
+ */
+const fakeBetterStack = () => {
+  const reports = [];
+  const incidents = [];
+  const monitorIncidents = [];
+  const posts = { reports: 0, incidents: 0 };
+  const faults = { reportNoId: false, incidentNoId: false, listStatus: 0, updateStatus: 0 };
+  let seq = 0;
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  const fetchImpl = async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    const method = init.method ?? 'GET';
+    const path = parsed.pathname;
+    if (method === 'GET' && path === '/api/v4/status-pages/sp-1/status-reports') {
+      if (faults.listStatus) return json({ errors: ['list unavailable'] }, faults.listStatus);
+      return json({ data: reports.map((r) => ({ id: r.id, attributes: { title: r.title, aggregate_state: r.resolved ? 'resolved' : 'degraded' } })) });
+    }
+    if (method === 'POST' && path === '/api/v4/status-pages/sp-1/status-reports') {
+      posts.reports += 1;
+      const body = JSON.parse(init.body);
+      const id = `report-${(seq += 1)}`;
+      reports.push({ id, title: body.title, resolved: false });
+      return faults.reportNoId ? json({}, 201) : json({ data: { id } }, 201);
+    }
+    if (method === 'POST' && path.startsWith('/api/v4/status-pages/sp-1/status-reports/') && path.endsWith('/status-updates')) {
+      if (faults.updateStatus) return json({ errors: ['update unavailable'] }, faults.updateStatus);
+      const id = path.split('/')[6];
+      const report = reports.find((r) => r.id === id);
+      if (!report) return json({ errors: ['report not found'] }, 404);
+      if (JSON.parse(init.body).affected_resources[0].status === 'resolved') report.resolved = true;
+      return json({}, 201);
+    }
+    if (method === 'GET' && path === '/api/v8/incidents') {
+      if (parsed.searchParams.has('monitor_id')) {
+        const monitorId = parsed.searchParams.get('monitor_id');
+        return json({
+          data: monitorIncidents
+            .filter((i) => i.monitorId === monitorId)
+            .map((i) => ({ id: i.id, attributes: { cause: 'Status 503' }, relationships: { monitor: { data: { id: i.monitorId } } } })),
+        });
+      }
+      return json({
+        data: incidents.filter((i) => !i.resolved).map((i) => ({ id: i.id, attributes: { name: i.summary } })),
+      });
+    }
+    if (method === 'POST' && path === '/api/v8/incidents') {
+      posts.incidents += 1;
+      const body = JSON.parse(init.body);
+      const id = `inc-${(seq += 1)}`;
+      incidents.push({ id, summary: body.summary, resolved: false });
+      return faults.incidentNoId ? json({}, 200) : json({ data: { id } }, 201);
+    }
+    if (method === 'POST' && path.startsWith('/api/v8/incidents/') && path.endsWith('/resolve')) {
+      const incident = incidents.find((i) => i.id === path.split('/')[4]);
+      if (incident) incident.resolved = true;
+      return json({}, 200);
+    }
+    throw new Error(`unmocked fetch: ${method} ${url}`);
+  };
+  return { fetchImpl, faults, posts, reports, incidents, monitorIncidents };
+};
+
+const reuseLateEntries = [
+  [1, { available: true, stale: false, run: '2026-06-15T00:00:00Z', ingestedAt: '2026-06-15T01:00:00Z' }],
+  [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+];
+
+const reuseHealthyEntries = [
+  [1, { available: true, stale: false, run: '2026-06-15T12:00:00Z', ingestedAt: '2026-06-15T14:00:00Z' }],
+  [2, { available: true, stale: false, run: '2026-06-15T06:00:00Z', ingestedAt: '2026-06-15T08:00:00Z' }],
+];
+
+/** Makes bucket writes fail until `control.crashed` is cleared, the way a crash between POST and persist leaves state. */
+const crashingBucket = (initial = {}) => {
+  const bucket = bucketWith(initial);
+  const realPut = bucket.put;
+  const control = { crashed: true };
+  bucket.put = async (...args) => {
+    if (control.crashed) throw new Error('R2 write lost');
+    return realPut(...args);
+  };
+  return { bucket, control };
+};
+
+test('a create response without an id leaves no duplicate: the next tick adopts the open report', async () => {
+  const fake = fakeBetterStack();
+  fake.faults.reportNoId = true;
+  const bucket = bucketWith({});
+  const env = baseEnv(bucket);
+  await assert.rejects(
+    () => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }),
+    /returned no id/,
+  );
+  assert.equal(fake.posts.reports, 1);
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+
+  fake.faults.reportNoId = false;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.reports, 1);
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+  assert.equal((await loadOpsState(bucket)).lateDegradedReportId, fake.reports[0].id);
+});
+
+test('a missing incident id leaves no duplicate: the next tick adopts the open internal incident', async () => {
+  const fake = fakeBetterStack();
+  fake.faults.incidentNoId = true;
+  const bucket = bucketWith({});
+  const env = baseEnv(bucket);
+  await assert.rejects(
+    () => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }),
+    /returned no id/,
+  );
+  assert.equal(fake.posts.incidents, 1);
+
+  fake.faults.incidentNoId = false;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.incidents, 1);
+  assert.equal(fake.incidents.filter((i) => !i.resolved).length, 1);
+  assert.equal((await loadOpsState(bucket)).lateInternalIncidentId, fake.incidents[0].id);
+});
+
+test('crash between a degraded report POST and its state write does not open a second report', async () => {
+  const fake = fakeBetterStack();
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  // The crash also takes out the rollback update, so the report stays open in Better Stack.
+  fake.faults.updateStatus = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.posts.reports, 1);
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+  assert.equal((await tryLoadOpsState(bucket)).state.lateDegradedReportId, null);
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.reports, 1);
+  assert.equal(fake.reports.filter((r) => !r.resolved).length, 1);
+  assert.equal((await loadOpsState(bucket)).lateDegradedReportId, fake.reports[0].id);
+});
+
+test('crash between a monitor downtime POST and its state write adopts the open downtime report', async () => {
+  const fake = fakeBetterStack();
+  fake.monitorIncidents.push({ id: 'mi-9', monitorId: 'mon-7' });
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.updateStatus = 500;
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.posts.reports, 1);
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+  assert.equal(fake.posts.reports, 1);
+  const state = await loadOpsState(bucket);
+  assert.equal(state.monitorOutageReportId, fake.reports[0].id);
+  assert.equal(state.trackedMonitorIncidentId, 'mi-9');
+});
+
+test('an unreadable open-report list fails closed: no report is created while the lookup is unknown', async () => {
+  const fake = fakeBetterStack();
+  fake.faults.listStatus = 500;
+  const bucket = bucketWith({});
+  await assert.rejects(() => runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.posts.reports, 0);
+  assert.equal((await loadOpsState(bucket)).lateDegradedReportId, null);
+});
+
+test('a failed state write while adopting an open report leaves that report open', async () => {
+  const fake = fakeBetterStack();
+  fake.reports.push({ id: 'report-old', title: 'Auto-TSTM guidance is running late', resolved: false });
+  const { bucket } = crashingBucket({});
+  await assert.rejects(() => runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.posts.reports, 0);
+  assert.equal(fake.reports[0].resolved, false);
 });
