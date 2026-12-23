@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Package grade label:** In forecast verification, a Good-quality package with no grade now reads "No package grade" instead of "Package grade withheld," which remains for Limited or Blocked data.
 - **Import error messages:** Invalid JSON, GFC package, and KMZ imports now show plain-language errors while the raw parser error is logged to the console.
 - **Winter workspace imports:** Importing a Winter forecast file into another workspace now explains that the file belongs to Winter and should be opened there.
 - **Dark-mode Live Preview:** The Discussion Live Preview text block now uses the dark panel background instead of a lighter surface in dark mode.
