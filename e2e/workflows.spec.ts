@@ -6,23 +6,23 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
-import { navigateToDiscussion, navigateToSevereForecast } from './testSetup';
+import { navigateToDiscussion, navigateToSevereForecast, privacyPolicyAcceptedVersion } from './testSetup';
 
 const workflowPanel = (page: Page) => page.locator('section[aria-label="Forecast package workflow"]');
 const homeNav = (page: Page) => page.locator('a[href="/"]').last();
 
 /** Starts each test from a genuinely empty local session while accepting app agreements. */
 const prepareWorkflowSession = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
+  await page.addInitScript((privacyVersion: string) => {
     if (sessionStorage.getItem('gfc-e2e-session-initialized') === 'true') return;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '5');
+    localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
     localStorage.setItem('gfc-telemetry-consent', 'denied');
     sessionStorage.setItem('gfc-e2e-session-initialized', 'true');
-  });
+  }, privacyPolicyAcceptedVersion);
 };
 
 /** Starts one of the user-facing workflow templates from Home. */

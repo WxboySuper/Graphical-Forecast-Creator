@@ -1,3 +1,4 @@
+import { privacyPolicyAcceptedVersion } from '../testSetup';
 import type { Page } from '@playwright/test';
 import {
   LANDMASK_SLIVER_FEATURE_ID,
@@ -99,14 +100,14 @@ const buildSeededForecast = () => {
 
 export const seedLandmaskSliverForecast = async (page: Page): Promise<void> => {
   const forecastData = buildSeededForecast();
-  await page.addInitScript(({ payload, storageKey }) => {
+  await page.addInitScript(({ payload, storageKey, privacyVersion }) => {
     localStorage.removeItem('forecastData');
     localStorage.removeItem(storageKey);
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '5');
+    localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
     localStorage.setItem('gfc-telemetry-consent', 'denied');
     localStorage.setItem(storageKey, JSON.stringify(payload));
-  }, { payload: forecastData, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY });
+  }, { payload: forecastData, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY, privacyVersion: privacyPolicyAcceptedVersion });
 };
 

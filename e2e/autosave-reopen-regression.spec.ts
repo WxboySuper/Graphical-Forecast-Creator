@@ -1,3 +1,4 @@
+import { privacyPolicyAcceptedVersion } from './testSetup';
 import { expect, test } from '@playwright/test';
 import {
   dragLandmaskSliverVertex,
@@ -51,17 +52,17 @@ const seedPayload = createForecastWorkspaceSave('severe', {
 });
 
 const seedDisposableForecast = async (page: import('@playwright/test').Page): Promise<void> => {
-  await page.addInitScript(({ payload, storageKey }) => {
+  await page.addInitScript(({ payload, storageKey, privacyVersion }) => {
     if (sessionStorage.getItem('gfc-autosave-repro-seeded') === 'true') return;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '5');
+    localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
     localStorage.setItem('gfc-telemetry-consent', 'denied');
     localStorage.setItem(storageKey, JSON.stringify(payload));
     sessionStorage.setItem('gfc-autosave-repro-seeded', 'true');
-  }, { payload: seedPayload, storageKey: autosaveKey });
+  }, { payload: seedPayload, storageKey: autosaveKey, privacyVersion: privacyPolicyAcceptedVersion });
 };
 
 test.describe('Severe autosave reopen repro', () => {
@@ -134,12 +135,12 @@ test.describe('Severe autosave reopen repro', () => {
 
     const reopened = await context.newPage();
     await installLandmaskSliverObservers(reopened);
-    await reopened.addInitScript(() => {
+    await reopened.addInitScript((privacyVersion: string) => {
       localStorage.setItem('gfc-local-beta-bypass', 'true');
       localStorage.setItem('gfc-tos-accepted', '4');
-      localStorage.setItem('gfc-privacy-policy-accepted', '5');
+      localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
       localStorage.setItem('gfc-telemetry-consent', 'denied');
-    });
+    }, privacyPolicyAcceptedVersion);
     await reopened.goto(severeUrl, { waitUntil: 'domcontentloaded' });
     await expect(reopened.locator('.map-container .ol-viewport')).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => readTornadoOuterRing(reopened), { timeout: 10_000 }).not.toEqual(original);
