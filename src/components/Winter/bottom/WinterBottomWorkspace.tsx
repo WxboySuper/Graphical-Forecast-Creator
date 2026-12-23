@@ -10,18 +10,24 @@ import { WinterSaveDialog } from '../core/WinterDialogs';
 import { useWinterForecast } from '../core/useWinterForecast';
 import { useWinterCloud } from '../core/useWinterCloud';
 import { useWinterMapExport } from '../core/useWinterMapExport';
+import { useWinterWorkspaceActions, type WinterSetupGap, type WinterStartView } from '../core/useWinterWorkspaceActions';
 import ExportModal from '../../DrawingTools/ExportModal';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { getActiveLayer, isEmptyDoc } from '../core/winterModel';
 import type { WinterNotify } from '../core/winterTypes';
 import { DiscussionPanel } from '../sidebar/panels/DiscussionPanel';
 import { TimelinePanel } from '../sidebar/panels/TimelinePanel';
-import { BottomDock, BottomHeader, EmptyOverlay } from './WinterBottomParts';
-import { useWinterBottomActions, type BottomTab, type Surface } from './useWinterBottomActions';
+import { BottomDock, BottomHeader, EmptyOverlay, type BottomTab, type Surface } from './WinterBottomParts';
 import '../core/Winter.css';
 import './WinterBottomWorkspace.css';
 
 const WinterMap = lazy(() => import('../core/WinterMap').then((module) => ({ default: module.WinterMap })));
+
+// The bottom layout keeps one generic draw-blocked toast and one box toast for every gap or category state.
+const bottomSetupMessage = (): string => 'Create a time window and layer first.';
+const bottomBoxAddedMessage = (): string => 'Area added at the center of the view';
+// Each missing window or layer opens the matching bottom tab.
+const bottomRevealTab = (gap: WinterSetupGap): BottomTab => (gap === 'window' ? 'windows' : 'layers');
 
 export interface WinterBottomWorkspaceProps {
   userId?: string | null;
@@ -44,7 +50,21 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   const { isModalOpen: isExportModalOpen, isExporting, initiateExport, confirmExport, cancelExport } = useWinterMapExport(map, notify);
   const forceLegendOpen = isExportModalOpen || isExporting;
   const cloud = useWinterCloud({ userId, enabled: authReady, replaceStoredForecast: controller.replaceStoredForecast, notify });
-  const actions = useWinterBottomActions({ controller, notify, map, setCompareOpen, setSurface, setBottomTab, setSaveDialogOpen, forgetCloudCopy: cloud.forgetCloudCopy });
+  const actions = useWinterWorkspaceActions({
+    controller,
+    notify,
+    map,
+    forgetCloudCopy: cloud.forgetCloudCopy,
+    setCompareOpen,
+    setSaveDialogOpen,
+    setupMessage: bottomSetupMessage,
+    revealSetup: (gap) => setBottomTab(bottomRevealTab(gap)),
+    boxAddedMessage: bottomBoxAddedMessage,
+    landAfterReplace: (view: WinterStartView) => {
+      setSurface('map');
+      setBottomTab(view);
+    },
+  });
 
   const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const canDraw = Boolean(doc.activeWindowId && getActiveLayer(doc));
