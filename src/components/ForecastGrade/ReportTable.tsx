@@ -73,7 +73,7 @@ const ReportTable: React.FC<ReportTableProps> = ({ reports, product, selectedId,
                     <td className="py-1.5">
                       {report.location}, {report.state}
                     </td>
-                    <td className="py-1.5 tabular-nums">{report.magnitude ?? '—'}</td>
+                    <td className="py-1.5 tabular-nums">{report.magnitude || '—'}</td>
                     <td className="py-1.5 tabular-nums">{report.time}</td>
                   </tr>
                 );
