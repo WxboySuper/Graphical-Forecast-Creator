@@ -73,6 +73,16 @@ const createProduct = (env, product) => call('/api/custom-products', env, { meth
 const patchProduct = (env, productId, expectedVersion, product) => call(`/api/custom-products/${productId}`, env, { method: 'PATCH', body: { expectedVersion, product } });
 const storedProductVersion = (db, key = 'user_beta_test:product-01') => JSON.parse(db.customProducts.get(key).data_json).version;
 
+/** Cycle metadata in the shape buildBetaCloudCycleSaveContext() sends (src/lib/cloudCyclesService.ts). */
+const clientCycleMetadata = (overrides = {}) => ({
+  id: 'cycle-1', userId: 'user_beta_test', label: 'Morning', cycleDate: '2026-10-15',
+  createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
+  forecastDays: 3, totalOutlooks: 12, totalFeatures: 40, isReadOnly: false, payloadHash: 'abc123', workspaceId: 'severe',
+  ...overrides,
+});
+const cycleBody = (overrides = {}) => ({ id: 'cycle-refused', label: 'Morning', cycleDate: '2026-10-15', payloadJson: '{}', ...overrides });
+const saveCycle = (env, body) => call('/api/cloud-cycles', env, { method: 'POST', body });
+
 /** A stored Auto-TSTM object that is fresh at the real clock, as the publish workflow writes it. */
 const storedTstm = (overrides = {}) => ({
   run: new Date().toISOString(),
@@ -722,7 +732,7 @@ test('cloud cycle writes reject malformed payloads and preserve ownership and ti
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const env = createEnv(db);
-  const cycle = { id: 'cycle-1', label: 'Morning', cycleDate: '2026-10-15', metadata: { createdAt: '2026-10-01T00:00:00.000Z', userId: 'spoofed-user' }, payloadJson: '{}' };
+  const cycle = { id: 'cycle-1', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-1', label: 'Morning', userId: 'spoofed-user' }), payloadJson: '{}' };
   await withClerkFetch(async () => {
     const malformed = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, payloadJson: '{' } });
     assert.equal(malformed.status, 400);
@@ -761,7 +771,7 @@ test('lapsed premium keeps cloud cycle reads and deletes but refuses rename and 
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const env = createEnv(db);
-  const cycle = { id: 'cycle-lapsed', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  const cycle = { id: 'cycle-lapsed', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-lapsed' }), payloadJson: '{}' };
   await withClerkFetch(async () => {
     assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
@@ -792,7 +802,7 @@ test('cloud cycle quota check rejects writes at the limit', async () => {
   const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'new-cycle', label: 'New', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
+      id: 'new-cycle', label: 'New', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'new-cycle', label: 'New' }), payloadJson: '{}',
     } });
     assert.equal(response.status, 409);
   });
@@ -802,14 +812,14 @@ test('cloud cycle update-only writes return not found before checking quota', as
   const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'existing-0', label: 'Updated' }), payloadJson: '{}', updateOnly: true,
     } });
     assert.equal(updated.status, 200);
     assert.equal(db.cloudCycles.size, 100);
     assert.equal(db.cloudCycles.get('user_beta_test:existing-0').label, 'Updated');
 
     const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+      id: 'deleted-cycle', label: 'Deleted', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'deleted-cycle', label: 'Deleted' }), payloadJson: '{}', updateOnly: true,
     } });
     assert.equal(response.status, 404);
     assert.deepEqual(await response.json(), { error: 'Cloud cycle not found.' });
@@ -825,7 +835,7 @@ test('cloud cycle update-only writes do not recreate deleted cycles when below q
     assert.equal(db.cloudCycles.size, 0);
 
     const staleUpdate = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'existing-0', label: 'Stale', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}', updateOnly: true,
+      id: 'existing-0', label: 'Stale', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'existing-0', label: 'Stale' }), payloadJson: '{}', updateOnly: true,
     } });
     assert.equal(staleUpdate.status, 404);
     assert.deepEqual(await staleUpdate.json(), { error: 'Cloud cycle not found.' });
@@ -837,12 +847,12 @@ test('cloud cycle quota is per workspace: Severe filling up does not block anoth
   const db = cloudCycleQuotaDatabase();
   await withClerkFetch(async () => {
     const otherWorkspace = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'mesoscale-cycle', label: 'Mesoscale', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}',
+      id: 'mesoscale-cycle', label: 'Mesoscale', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'mesoscale-cycle', label: 'Mesoscale', workspaceId: 'mesoscale' }), payloadJson: '{}',
     } });
     assert.equal(otherWorkspace.status, 200);
 
     const severe = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-      id: 'severe-over', label: 'Severe', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}',
+      id: 'severe-over', label: 'Severe', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'severe-over', label: 'Severe' }), payloadJson: '{}',
     } });
     assert.equal(severe.status, 409);
   });
@@ -853,7 +863,7 @@ test('an existing cycle cannot move to another workspace, even as an update-only
   await withClerkFetch(async () => {
     for (const updateOnly of [false, true]) {
       const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-        id: 'existing-0', label: 'Moved', cycleDate: '2026-10-15', metadata: { workspaceId: 'mesoscale' }, payloadJson: '{}', updateOnly,
+        id: 'existing-0', label: 'Moved', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'existing-0', label: 'Moved', workspaceId: 'mesoscale' }), payloadJson: '{}', updateOnly,
       } });
       assert.equal(response.status, 409);
       assert.deepEqual(await response.json(), { error: 'Cloud cycle belongs to another workspace.' });
@@ -869,7 +879,7 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
     await withClerkFetch(async () => {
       const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
-        id: 'bad-workspace', label: 'Bad', cycleDate: '2026-10-15', metadata: { workspaceId }, payloadJson: '{}',
+        id: 'bad-workspace', label: 'Bad', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'bad-workspace', label: 'Bad', workspaceId }), payloadJson: '{}',
       } });
       assert.equal(response.status, 400);
       assert.equal(db.cloudCycles.size, 0);
@@ -3194,13 +3204,14 @@ test('cloud cycle writes accept a Winter envelope only when metadata names the s
     forecast: { discussion: 'Snow', amountUnit: 'inches', windows: [], layers: [], areas: [], timeline: [] },
   });
   const cycle = { id: 'winter-1', label: 'Winter', cycleDate: '2026-12-21', payloadJson };
+  const winterMetadata = (workspaceId) => clientCycleMetadata({ id: 'winter-1', label: 'Winter', cycleDate: '2026-12-21', workspaceId });
   await withClerkFetch(async () => {
-    const untagged = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: {} } });
+    const untagged = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: winterMetadata(undefined) } });
     assert.equal(untagged.status, 400);
-    const mismatched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'severe' } } });
+    const mismatched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: winterMetadata('severe') } });
     assert.equal(mismatched.status, 400);
     assert.equal(db.cloudCycles.has('user_beta_test:winter-1'), false);
-    const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: { workspaceId: 'winter' } } });
+    const matched = await call('/api/cloud-cycles', env, { method: 'POST', body: { ...cycle, metadata: winterMetadata('winter') } });
     // Follow the live beta flag: when winterWorkspace is off for beta, a Winter save must be refused.
     const winterEnabled = resolveFlag('winterWorkspace', 'beta') === true;
     assert.equal(matched.status, winterEnabled ? 200 : 400, await matched.clone().text());
@@ -3221,9 +3232,63 @@ test('cloud cycle writes reject a Winter envelope that breaks the Winter schema'
     forecast: { discussion: 'Snow', amountUnit: 'miles', windows: [], layers: [], areas: [], timeline: [] },
   });
   await withClerkFetch(async () => {
-    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: { id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', payloadJson, metadata: { workspaceId: 'winter' } } });
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body: { id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', payloadJson, metadata: clientCycleMetadata({ id: 'winter-bad', label: 'Winter', cycleDate: '2026-12-21', workspaceId: 'winter' }) } });
     assert.equal(response.status, 400);
     assert.equal(db.cloudCycles.has('user_beta_test:winter-bad'), false);
+  });
+});
+
+const outlookVersion = (version, overrides = {}) => ({ version, status: 'completed', createdAt: '2026-10-01T00:00:00.000Z', ...overrides });
+const workflowMetadata = (overrides = {}) => ({
+  id: 'workflow-1', workflowId: 'workflow-1', cycleDate: '2026-10-15', status: 'completed',
+  outlookVersions: [outlookVersion(1)], createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z', ...overrides,
+});
+
+const cycleMetadataRefusals = [
+  ['forecastDays above 8', { forecastDays: 9 }],
+  ['negative forecastDays', { forecastDays: -1 }],
+  ['fractional forecastDays', { forecastDays: 1.5 }],
+  ['string forecastDays', { forecastDays: '3' }],
+  ['totalOutlooks above 100000', { totalOutlooks: 100001 }],
+  ['negative totalFeatures', { totalFeatures: -1 }],
+  ['non-boolean isReadOnly', { isReadOnly: 'no' }],
+  ['payloadHash over 128', { payloadHash: 'x'.repeat(129) }],
+  ['missing createdAt', { createdAt: undefined }],
+  ['updatedAt over 64', { updatedAt: 'x'.repeat(65) }],
+  ['metadata id that is not the cycle id', { id: 'other-cycle' }],
+  ['metadata label over 200', { label: 'x'.repeat(201) }],
+  ['unknown workspaceId', { workspaceId: 'bogus' }],
+  ['unknown metadata key', { extraField: true }],
+  ['workflow cycleDate that differs from the cycle', { workflowMetadata: workflowMetadata({ cycleDate: '2026-10-16' }) }],
+  ['workflow status outside the enum', { workflowMetadata: workflowMetadata({ status: 'done' }) }],
+  ['workflow with the awareness key cycleId', { workflowMetadata: { ...workflowMetadata(), cycleId: 'cycle-refused' } }],
+  ['33 outlook versions', { workflowMetadata: workflowMetadata({ outlookVersions: Array.from({ length: 33 }, (_, index) => outlookVersion(index + 1)) }) }],
+  ['outlook status outside the enum', { workflowMetadata: workflowMetadata({ outlookVersions: [outlookVersion(1, { status: 'pending' })] }) }],
+];
+
+test('cloud cycle saves refuse metadata the Firestore rule refuses and store nothing', async () => {
+  await withClerkFetch(async () => {
+    for (const [name, override] of cycleMetadataRefusals) {
+      const db = new D1Mock();
+      db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+      const metadata = clientCycleMetadata({ id: 'cycle-refused', ...override });
+      const response = await saveCycle(createEnv(db), cycleBody({ metadata }));
+      assert.equal(response.status, 400, name);
+      assert.equal(db.cloudCycles.size, 0, `${name} stored a row`);
+    }
+  });
+});
+
+test('cloud cycle saves accept client-shaped metadata at the rule boundaries', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const metadata = clientCycleMetadata({
+    id: 'cycle-edge', label: 'x'.repeat(200), forecastDays: 8, totalOutlooks: 100000, totalFeatures: 0, payloadHash: 'h'.repeat(128),
+    workflowMetadata: workflowMetadata({ outlookVersions: [outlookVersion(1), outlookVersion(2, { status: 'skipped', derivedFrom: 1 })] }),
+  });
+  await withClerkFetch(async () => {
+    const response = await saveCycle(createEnv(db), cycleBody({ id: 'cycle-edge', metadata }));
+    assert.equal(response.status, 200, await response.clone().text());
   });
 });
 
@@ -3241,7 +3306,7 @@ test('cloud cycle saves past the save limit answer 429 before any D1 write, keye
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const keys = [];
   const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: refusingLimiter(keys) };
-  const cycle = { id: 'cycle-limited', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  const cycle = { id: 'cycle-limited', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-limited' }), payloadJson: '{}' };
   await withClerkFetch(async () => {
     const response = await call('/api/cloud-cycles', env, { method: 'POST', body: cycle });
     assert.equal(response.status, 429);
@@ -3256,7 +3321,7 @@ test('cloud cycle saves go through when the rate limit binding fails, so an outa
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   const env = { ...createEnv(db), CLOUD_CYCLE_SAVE_RATE_LIMIT: { limit: async () => { throw new Error('binding offline'); } } };
-  const cycle = { id: 'cycle-outage', label: 'Morning', cycleDate: '2026-10-15', metadata: {}, payloadJson: '{}' };
+  const cycle = { id: 'cycle-outage', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-outage' }), payloadJson: '{}' };
   await withClerkFetch(async () => {
     assert.equal((await call('/api/cloud-cycles', env, { method: 'POST', body: cycle })).status, 200);
     assert.equal(db.cloudCycles.has('user_beta_test:cycle-outage'), true);

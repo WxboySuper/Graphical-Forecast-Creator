@@ -649,7 +649,11 @@ async function runQuotaProbes({ env, people, privateKey }) {
   let response = await worker.fetch(new Request(`${ORIGIN}/api/cloud-cycles`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token(cyclesPerson)}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: 'probe-new-cycle', label: 'Probe cycle', cycleDate: '2026-11-20', metadata: {}, payloadJson: '{}' }),
+    body: JSON.stringify({ id: 'probe-new-cycle', label: 'Probe cycle', cycleDate: '2026-11-20', payloadJson: '{}', metadata: {
+      id: 'probe-new-cycle', userId: cyclesPerson.clerkId, label: 'Probe cycle', cycleDate: '2026-11-20',
+      createdAt: '2026-11-20T00:00:00.000Z', updatedAt: '2026-11-20T00:00:00.000Z',
+      forecastDays: 3, totalOutlooks: 0, totalFeatures: 0, isReadOnly: false, workspaceId: 'severe',
+    } }),
   }), env);
   addProbe(
     'create a new cloud cycle on an account with 101 migrated cycles (new-account limit is 100)',
@@ -661,8 +665,12 @@ async function runQuotaProbes({ env, people, privateKey }) {
   response = await worker.fetch(new Request(`${ORIGIN}/api/custom-products`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token(productsPerson)}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ product: { id: 'probe-product', userId: productsPerson.clerkId, version: 1, name: 'Probe product' } }),
-  }), env);
+    body: JSON.stringify({ product: {
+      schemaVersion: '1.0.0', id: 'probe-product', userId: productsPerson.clerkId, label: 'Probe product', version: 1, status: 'active',
+      categories: [{ id: 'tornado', label: 'Tornado', order: 0, style: { fillColor: '#ff0000', fillOpacity: 0.4, strokeColor: '#000000', strokeOpacity: 1, strokeWidth: 1, hatch: 'none' } }],
+      createdAt: '2026-11-20T00:00:00.000Z', updatedAt: '2026-11-20T00:00:00.000Z',
+    } }),
+  }), { ...env, CUSTOM_PRODUCTS_HOSTED_ENABLED: 'true' });
   addProbe(
     'create a new custom product on an account with 20 migrated products (new-account limit is 20)',
     response.status,
