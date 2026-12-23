@@ -554,9 +554,15 @@ jobs:
               if (error && error.status === 404) return null;
               throw error;
             }));
+            // GitHub caps a tree listing and marks it truncated. A file missing
+            // from a cut-short listing may only be past the cap, so a truncated
+            // listing throws, which leaves the thread unfixed.
             const entriesOf = (treeSha) => once(`tree:${treeSha}`, () => github.rest.git.getTree({
               owner, repo, tree_sha: treeSha,
-            }).then(({ data }) => data.tree));
+            }).then(({ data }) => {
+              if (data.truncated) throw new Error(`git tree ${treeSha} listing was truncated`);
+              return data.tree;
+            }));
             const blobAt = (path, ref) => once(`blob:${ref}:${path}`, async () => {
               let treeSha = await rootTreeOf(ref);
               if (treeSha === null) return null;
