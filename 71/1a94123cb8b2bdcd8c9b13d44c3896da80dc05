@@ -1,0 +1,31 @@
+cloudflare/beta-user-migration.mjs
+  s_2e0c92cc906065::t_307f32dc58a2a9 440-456,684
+cloudflare/beta-worker-test-mock.mjs
+  s_2e0c92cc906065::t_39bf1237066336 30-33,35,257,560-562
+cloudflare/beta-clerk-d1-worker.mjs
+  s_7c4ee714fbd530::t_3a3bd9b00f106a 2,1704,1716-1717
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "711a94123cb8b2bdcd8c9b13d44c3896da80dc05",
+  "prompts": {},
+  "sessions": {
+    "s_2e0c92cc906065": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d03d118-e80e-4b4b-91cd-1fb99ff3ea00",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_7c4ee714fbd530": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "413df02f-24b8-45c0-a050-33c48f1b9675",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
