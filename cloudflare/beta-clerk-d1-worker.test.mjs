@@ -3028,7 +3028,6 @@ test('TSTM status sync trigger takes over an expired D1 lease and releases it', 
   assert.deepEqual(calls.map((call) => `${call.method} ${call.path}`), [
     'GET /api/v8/incidents',
     'GET /api/v4/status-pages/sp-1/status-reports',
-    'GET /api/v4/status-pages/sp-1/status-reports',
     'GET /api/v8/incidents',
   ]);
   assert.equal(db.tstmStatusSyncLocks.size, 0);
@@ -3053,7 +3052,7 @@ test('TSTM status sync still runs when the D1 lease cannot be acquired', async (
     globalThis.fetch = originalFetch;
   }
   assert.deepEqual(await response.json(), { ok: true });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
 });
 
 test('TSTM status sync trigger reports skipped when the bucket cannot persist or ops state is unreadable', async () => {

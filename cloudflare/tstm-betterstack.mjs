@@ -414,11 +414,11 @@ const coversResource = (row, resourceId) => {
  * @param {string} options.token
  * @param {string} options.statusPageId
  * @param {string} [options.resourceId] skip reports that list only other resources
- * @param {string} options.title
+ * @param {string|string[]} options.title one title, or several to read in a single scan
  * @param {typeof globalThis.fetch} [fetchImpl]
- * @returns {Promise<string[]>}
+ * @returns {Promise<Record<string, string[]>>} open report ids keyed by title
  */
-export const listOpenStatusReportIds = async ({
+export const listOpenStatusReportIdsByTitle = async ({
   token, statusPageId, resourceId, title,
 }, fetchImpl = fetch) => {
   const rows = await listUnresolvedRows({
@@ -435,11 +435,17 @@ export const listOpenStatusReportIds = async ({
       return url.toString();
     },
   });
-  return rows
-    .filter((row) => row.attributes?.title === title && row.attributes?.aggregate_state !== 'resolved')
+  const titles = Array.isArray(title) ? title : [title];
+  return Object.fromEntries(titles.map((item) => [item, rows
+    .filter((row) => row.attributes?.title === item && row.attributes?.aggregate_state !== 'resolved')
     .filter((row) => coversResource(row, resourceId))
-    .map((row) => String(row.id));
+    .map((row) => String(row.id))]));
 };
+
+/** Single-title form of {@link listOpenStatusReportIdsByTitle}. */
+export const listOpenStatusReportIds = async (options, fetchImpl = fetch) => (
+  (await listOpenStatusReportIdsByTitle(options, fetchImpl))[options.title]
+);
 
 /**
  * Ids of open (unresolved) internal incidents with this exact summary.

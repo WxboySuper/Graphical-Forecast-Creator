@@ -19,6 +19,7 @@ import {
   listOpenInternalIncidentIds,
   listOpenMonitorIncidents,
   listOpenStatusReportIds,
+  listOpenStatusReportIdsByTitle,
   MONITOR_DOWN_MESSAGE,
   MONITOR_DOWN_TITLE,
   MONITOR_OUTAGE_ROLLBACK_MESSAGE,
@@ -288,12 +289,14 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
  * closed, and reports Better Stack already closed are logged and skipped.
  */
 const closeOrphanedReportsByTitle = async (api, { title, closeMessage, logLabel }) => {
-  const orphanIds = await listOpenStatusReportIds({
+  api.orphanStatusReportIdsByTitle ??= listOpenStatusReportIdsByTitle({
     token: api.token,
     statusPageId: api.statusPageId,
     resourceId: api.resourceId,
-    title,
+    title: [LATE_DEGRADED_TITLE, MONITOR_DOWN_TITLE],
   }, api.fetchImpl);
+  const orphanIdsByTitle = await api.orphanStatusReportIdsByTitle;
+  const orphanIds = orphanIdsByTitle[title] ?? [];
   for (const reportId of orphanIds) {
     await resolveStatusReport(api, reportId, closeMessage, logLabel);
   }

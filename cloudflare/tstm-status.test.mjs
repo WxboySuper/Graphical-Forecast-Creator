@@ -1436,6 +1436,21 @@ test('a monitor outage report orphaned by a failed state write and rollback clos
   assert.deepEqual(fake.updateMessages.filter((update) => update.reportId === orphan.id).map((update) => update.message), [MONITOR_RECOVERY_MESSAGE]);
 });
 
+test('a healthy tick fetches status reports once to close both kinds of orphan', async () => {
+  const fake = fakeBetterStack();
+  fake.reports.push(
+    { id: 'orphan-late', title: LATE_DEGRADED_TITLE, resolved: false },
+    { id: 'orphan-monitor', title: MONITOR_DOWN_TITLE, resolved: false },
+  );
+
+  await runTstmStatusSync({
+    env: baseEnv(bucketWith({})), now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl,
+  });
+
+  assert.equal(fake.calls.statusList, 1);
+  assert.equal(fake.reports.every((report) => report.resolved), true);
+});
+
 test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
   const fake = fakeBetterStack();
   const env = await orphanLateItemAfterFailedWrite(fake, 'incidentResolve');
@@ -1575,7 +1590,7 @@ test('a long status-report history does not block creating a new late report', a
 test('a healthy tick looks up late and monitor report orphans without creating anything', async () => {
   const fake = fakeBetterStack();
   await runTstmStatusSync({ env: baseEnv(bucketWith({})), now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
-  assert.equal(fake.calls.statusList, 2);
+  assert.equal(fake.calls.statusList, 1);
   assert.equal(fake.calls.incidentList, 1);
   assert.equal(fake.posts.reports + fake.posts.incidents, 0);
 });
