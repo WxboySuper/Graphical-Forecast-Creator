@@ -8,6 +8,7 @@ import { buildYearData } from './data/buildYearData';
 import { useYearInForecastingData } from './data/useYearInForecastingData';
 import YearInForecastingPage from './YearInForecastingPage';
 
+jest.mock('./fonts', () => ({ loadExperienceFonts: jest.fn(() => Promise.resolve()), fontsAreReady: () => true }));
 jest.mock('../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('../../lib/telemetry/events', () => ({ trackEvent: jest.fn() }));
 jest.mock('./data/useYearInForecastingData', () => ({ useYearInForecastingData: jest.fn() }));

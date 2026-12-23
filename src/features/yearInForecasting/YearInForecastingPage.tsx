@@ -27,10 +27,8 @@ import { useYearRecapData } from './useYearRecapData';
 import { AuthDisabledPrompt, AuthErrorPrompt, RecapErrorPrompt, RecapLoadingPrompt } from './YearRecapGate';
 import { YearExperienceView } from './YearExperienceView';
 import { GenericYearView } from './GenericYearView';
+import { PERSONAL_RECAP_MIN_FORECASTS } from './genericData';
 import './yearInForecasting.css';
-
-/** Forecasts this calendar year needed before the personal recap replaces the generic one. */
-export const PERSONAL_RECAP_MIN_FORECASTS = 3;
 
 interface YearRecapStageProps {
   initial: InitialParams;
@@ -159,10 +157,10 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   const source = useYearRecapData({ userId, dataSet });
 
   if (source.status === 'loading') return <RecapLoadingPrompt />;
-  if (source.status === 'signed-out') return <GenericYearView />;
-  if (source.status === 'empty') return <GenericYearView signedIn />;
+  if (source.status === 'signed-out') return <GenericYearView motionForced={readInitialParams().motionForced} />;
+  if (source.status === 'empty') return <GenericYearView signedIn motionForced={initial.motionForced} />;
   if (source.status === 'error') return <RecapErrorPrompt />;
-  if (source.data.forecastCount < PERSONAL_RECAP_MIN_FORECASTS) return <GenericYearView signedIn />;
+  if (source.data.forecastCount < PERSONAL_RECAP_MIN_FORECASTS) return <GenericYearView signedIn motionForced={initial.motionForced} />;
   return (
     <YearRecapStage
       initial={initial}
@@ -176,11 +174,11 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
 /** Page entry: loads account data or map assets only for a signed-in visitor with a personal recap. */
 const YearInForecastingPage: React.FC = () => {
   const { status, user } = useAuth();
-  if (isGenericYearPreviewEnabled(window.location.search)) return <GenericYearView />;
+  if (isGenericYearPreviewEnabled(window.location.search)) return <GenericYearView motionForced={readInitialParams().motionForced} />;
   if (status === 'loading') return <RecapLoadingPrompt />;
   if (status === 'error') return <AuthErrorPrompt />;
   if (status === 'disabled') return <AuthDisabledPrompt />;
-  if (status !== 'signed_in' || !user) return <GenericYearView />;
+  if (status !== 'signed_in' || !user) return <GenericYearView motionForced={readInitialParams().motionForced} />;
   return <YearRecapExperience userId={user.uid} />;
 };
 

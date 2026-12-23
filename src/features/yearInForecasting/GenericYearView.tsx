@@ -7,8 +7,11 @@
  * is its own small view so composition stays readable and the root only handles navigation.
  * `signedIn` only changes the last scene's calls to action; it never reads account data.
  */
-import { useState, type CSSProperties, type ElementType } from 'react';
+import { useEffect, useState, type CSSProperties, type ElementType } from 'react';
 import { ArrowLeft, ArrowRight, CloudHail, Wind } from 'lucide-react';
+import { Link } from 'react-router';
+import { loadExperienceFonts } from './fonts';
+import { PERSONAL_RECAP_MIN_FORECASTS } from './genericData';
 import { MONTH_SHORT } from './format';
 import {
   GENERIC_REPORT_SOURCE,
@@ -297,23 +300,23 @@ const NudgeScene: React.FC<GenericSceneProps> = ({ signedIn = false }) => (
       </h1>
       {signedIn ? (
         <>
-          <p className="yif-lede">Save three forecasts this year and your own recap opens here.</p>
+          <p className="yif-lede">Once you have saved {PERSONAL_RECAP_MIN_FORECASTS} forecasts this year, your own recap opens here.</p>
           <div className="yif-generic__actions">
-            <a className="yif-btn yif-btn--primary" href="/forecast">
+            <Link className="yif-btn yif-btn--primary" to="/forecast">
               Make a forecast
-            </a>
+            </Link>
           </div>
         </>
       ) : (
         <>
           <p className="yif-lede">Sign in, or start making forecasts, to get your own year in forecasting.</p>
           <div className="yif-generic__actions">
-            <a className="yif-btn yif-btn--primary" href="/account">
+            <Link className="yif-btn yif-btn--primary" to="/account">
               Sign in
-            </a>
-            <a className="yif-btn yif-btn--ghost" href="/forecast">
+            </Link>
+            <Link className="yif-btn yif-btn--ghost" to="/forecast">
               Make a forecast
-            </a>
+            </Link>
           </div>
         </>
       )}
@@ -427,18 +430,25 @@ const GenericFooter: React.FC<GenericFooterProps> = ({ index, onPrev, onNext, on
 export interface GenericYearViewProps {
   /** Signed-in users get forecast calls to action on the last scene instead of sign-in. */
   signedIn?: boolean;
+  /** `?motion=reduce`, on top of the browser preference. */
+  motionForced?: boolean;
 }
 
-export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = false }) => {
+export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = false, motionForced = false }) => {
   const [index, setIndex] = useState(0);
-  const reducedMotion = useMediaQuery({ query: '(prefers-reduced-motion: reduce)' });
+  const systemReducedMotion = useMediaQuery({ query: '(prefers-reduced-motion: reduce)' });
+  const reducedMotion = systemReducedMotion || motionForced;
+  useEffect(() => {
+    // Fallback fonts are an acceptable result if a face fails to load.
+    loadExperienceFonts().catch(() => undefined);
+  }, []);
   const scene = GENERIC_SCENES[index];
   const Scene = SCENE_VIEWS[scene];
   const goPrev = () => setIndex((value) => Math.max(0, value - 1));
   const goNext = () => setIndex((value) => Math.min(TOTAL_SCENES - 1, value + 1));
   const goTo = (target: number) => setIndex(target);
   return (
-    <main
+    <div
       className="yif yif-generic"
       data-scene={scene}
       data-motion={reducedMotion ? 'reduce' : 'full'}
@@ -456,7 +466,7 @@ export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = fal
         </section>
       </div>
       <GenericFooter index={index} onPrev={goPrev} onNext={goNext} onGoTo={goTo} />
-    </main>
+    </div>
   );
 };
 

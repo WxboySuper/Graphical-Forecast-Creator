@@ -1,6 +1,6 @@
 import { fireEvent, render as baseRender, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { loadExperienceFonts } from './fonts';
 import { GENERIC_SCENE_TITLES, GENERIC_SCENES } from './genericData';
 import { GenericYearView } from './GenericYearView';
