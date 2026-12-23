@@ -87,6 +87,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Page titles and focus reset:** Each page now shows its own browser tab title, such as Severe Forecast or Verification, and focus moves to the main content when switching pages.
 - **Accessible loading indicators:** Gated pages and the Forecast Grade dashboard now show and announce a loading message instead of a blank pane while content loads.
 - **Keyboard focus on buttons:** Buttons now show a visible focus outline when navigated to with a keyboard.
+- **Realtime cloud list keeps older copies:** The live Cloud Library list keeps older cloud copies visible once a hosted cycle exists, matching the list you get on load.
+- **Cloud Library free access labels:** Signed-in free accounts see Mode "Read-only" (matching the expired-Premium state) instead of "Locked", and the note now says cloud saves need Premium.
 
 #### Dependencies
 
