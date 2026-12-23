@@ -41,33 +41,40 @@ const extractHelpers = (text) => {
  * Splits rules into the shared helper functions and a flat list of allow
  * statements, each tagged with the match path it sits under.
  */
+const RULE_TOKEN = /\bmatch\s+(\S+)\s*\{|\ballow\s+([a-z, ]+?)\s*:\s*([^;]+?)\s*;|([{}])/g;
+
+const openMatch = (state, matchPath) => {
+  state.depth += 1;
+  state.stack.push({ path: matchPath, depth: state.depth });
+  state.matchPaths.push(matchPath);
+};
+
+const recordAllow = (state, [, , ops, condition]) => {
+  state.allows.push({
+    path: state.stack.at(-1)?.path ?? '',
+    ops: ops.split(',').map((op) => op.trim()).filter(Boolean),
+    condition: normalize(condition).replace(/^if\s+/, ''),
+  });
+};
+
+const closeBlock = (state) => {
+  if (state.stack.at(-1)?.depth === state.depth) state.stack.pop();
+  state.depth -= 1;
+};
+
+/** Applies one token to the parser state. Each token kind has a single branch. */
+const applyToken = (state, token) => {
+  if (token[1] !== undefined) openMatch(state, token[1]);
+  else if (token[2] !== undefined) recordAllow(state, token);
+  else if (token[4] === '{') state.depth += 1;
+  else closeBlock(state);
+};
+
 const parseRules = (source) => {
   const text = source.replace(/\/\/[^\n]*/g, '');
-  const helpers = extractHelpers(text);
-  const pattern = /\bmatch\s+(\S+)\s*\{|\ballow\s+([a-z, ]+?)\s*:\s*([^;]+?)\s*;|([{}])/g;
-  const stack = [];
-  const matchPaths = [];
-  const allows = [];
-  let depth = 0;
-  for (const token of text.matchAll(pattern)) {
-    if (token[1] !== undefined) {
-      depth += 1;
-      stack.push({ path: token[1], depth });
-      matchPaths.push(token[1]);
-    } else if (token[2] !== undefined) {
-      allows.push({
-        path: stack.at(-1)?.path ?? '',
-        ops: token[2].split(',').map((op) => op.trim()).filter(Boolean),
-        condition: normalize(token[3]).replace(/^if\s+/, ''),
-      });
-    } else if (token[4] === '{') {
-      depth += 1;
-    } else if (token[4] === '}') {
-      if (stack.at(-1)?.depth === depth) stack.pop();
-      depth -= 1;
-    }
-  }
-  return { helpers, matchPaths, allows };
+  const state = { depth: 0, stack: [], matchPaths: [], allows: [] };
+  for (const token of text.matchAll(RULE_TOKEN)) applyToken(state, token);
+  return { helpers: extractHelpers(text), matchPaths: state.matchPaths, allows: state.allows };
 };
 
 const readRules = async (file) => parseRules(await readFile(file, 'utf8'));
