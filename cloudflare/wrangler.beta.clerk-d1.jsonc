@@ -49,6 +49,7 @@
   "vars": {
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com",
     "TSTM_GENERATION_ENABLED": "true",
+    "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",
     "CORS_ALLOWED_ORIGINS": "https://beta.gfcweather.com,http://localhost:3000,http://localhost:3002"
   },
   // Auto-TSTM Better Stack: gfc-beta Worker secrets only (wrangler secret put). Vars here are overwritten on deploy.
