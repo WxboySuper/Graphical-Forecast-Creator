@@ -56,6 +56,17 @@ describe('carrying saved history over to a new account id', () => {
     expect(read(getCycleHistoryStorageKey(NEW)).cycles.map((item: { id: string }) => item.id)).toEqual(['c1', 'c2']);
   });
 
+  test('keeps older plain-list cycle history and adds up lifetime totals', () => {
+    put(getCycleHistoryStorageKey(OLD), [cycle('c1')]);
+    put(getCycleHistoryStorageKey(NEW), { cycles: [cycle('c2')], lifetimeCycleStats: { totalCyclesMade: 5, totalForecastsMade: 7 } });
+
+    carryOverAccountHistory(OLD, NEW);
+
+    const merged = read(getCycleHistoryStorageKey(NEW));
+    expect(merged.cycles.map((item: { id: string }) => item.id)).toEqual(['c1', 'c2']);
+    expect(merged.lifetimeCycleStats).toEqual({ totalCyclesMade: 6, totalForecastsMade: 7 });
+  });
+
   test('runs once, so history deleted afterwards does not come back', () => {
     put(getForecastLedgerStorageKey(OLD), [entry('2026-05-01')]);
     carryOverAccountHistory(OLD, NEW);

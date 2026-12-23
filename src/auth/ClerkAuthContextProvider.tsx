@@ -29,7 +29,7 @@ import {
 } from './AuthProvider';
 import type { AuthBackend } from './AuthBackend';
 import { createClerkAuthBackend } from './clerkAuthBackend';
-import { carryOverAccountHistory } from '../utils/accountHistoryCarryOver';
+import { carryOverAccountHistory, hasUncarriedHistory } from '../utils/accountHistoryCarryOver';
 const shouldResetForClerkAccountChange = (isSignedIn: boolean, userId: string | undefined, bootstrapKey: string): boolean => {
   if (!isSignedIn) return false;
   if (!userId) return false;
@@ -667,6 +667,12 @@ const resolveClerkAuthStatus = (context: ClerkAuthStatusContext): AuthStatus => 
   return context.currentUser ? 'signed_in' : 'signed_out';
 };
 
+/** True while older history on this device may still need copying to the signed-in account. */
+const isAwaitingCarryOver = (userId: string | undefined, bootstrapKey: string, error: string | null): boolean => {
+  if (!userId || bootstrapKey === userId || error) return false;
+  return hasUncarriedHistory(userId);
+};
+
 const useClerkSession = () => {
   const { isLoaded, isSignedIn, getToken } = useClerkAuth();
   const clerk = useClerk();
@@ -944,7 +950,10 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
   const updateSyncedSettings = useClerkSettings({ session, preferences, state, currentUser, putSettings });
   const { signOutUser, deleteAccount } = useClerkAccountActions({ session, state, backend, refreshBetaAccess });
   const hasInitializedSettings = Boolean(currentUser && state.bootstrapKey === currentUser.uid && state.hasInitializedSettingsRef.current);
-  const authStatus = resolveClerkAuthStatus({
+  // Holding the account back keeps editors from opening an empty draft before the old one is copied.
+  const awaitingCarryOver = isAwaitingCarryOver(session.clerkUser?.id, state.bootstrapKey, state.error);
+  const visibleUser = awaitingCarryOver ? null : currentUser;
+  const authStatus = awaitingCarryOver ? 'loading' : resolveClerkAuthStatus({
     isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
     isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
   });
@@ -957,7 +966,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
   const value = useMemo<AuthContextValue>(() => ({
     status: authStatus,
     settingsSyncStatus: state.settingsSyncStatus,
-    user: currentUser,
+    user: visibleUser,
     authProvider: 'clerk',
     syncedSettings: state.bootstrapKey === currentUser?.uid ? state.syncedSettings : null,
     error: state.error,
@@ -972,7 +981,7 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
     deleteAccount,
     updateSyncedSettings,
     refreshBetaAccess: retryBetaAccess,
-  }), [authStatus, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
+  }), [authStatus, visibleUser, state.settingsSyncStatus, currentUser, state.bootstrapKey, state.syncedSettings,
     state.error, state.migrationWarning, state.betaAccess, state.betaAccessLoading, deleteAccount, retryBetaAccess, signOutUser, updateSyncedSettings]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

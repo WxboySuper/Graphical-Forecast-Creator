@@ -25,28 +25,79 @@ const parse = (value: string): unknown => {
 const union = (previous: Item[], current: Item[], identity: (item: Item) => string): Item[] =>
   Array.from(new Map([...previous, ...current].map((item) => [identity(item), item])).values());
 
+type Merger = (before: unknown, after: unknown) => string | null;
+
+/** Latest save of a forecast wins. */
+const mergeLedgers: Merger = (before, after) => {
+  if (!Array.isArray(before) || !Array.isArray(after)) return null;
+  const ordered = [...before, ...after].sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
+  return JSON.stringify(union(ordered, [], (item) => `${item.workspaceId}|${item.date}`));
+};
+
+/** Grade cards are kept newest first. */
+const mergeCards: Merger = (before, after) => {
+  if (!Array.isArray(before) || !Array.isArray(after)) return null;
+  const cards = union(before, after, (item) => String(item.id));
+  return JSON.stringify(cards.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+};
+
+interface Stats {
+  totalCyclesMade: number;
+  totalForecastsMade: number;
+  forecastStreak?: number;
+  lastSavedCycleDate?: string;
+}
+
+interface History {
+  cycles: Item[];
+  lifetimeCycleStats?: Stats;
+}
+
+/** Reads both stored formats: a snapshot object, or the older plain list of cycles. */
+const readHistory = (value: unknown): History | null => {
+  if (Array.isArray(value)) return { cycles: value };
+  return Array.isArray((value as History | null)?.cycles) ? (value as History) : null;
+};
+
+/** Lifetime totals of a history; a plain list only knows about the cycles it holds. */
+const statsOf = ({ cycles, lifetimeCycleStats }: History): Stats =>
+  lifetimeCycleStats ?? {
+    totalCyclesMade: cycles.length,
+    totalForecastsMade: cycles.reduce((total, cycle) => total + ((cycle.stats as Item | undefined)?.forecastDays as number ?? 0), 0),
+  };
+
+/** Adds the totals of both accounts and keeps the streak that ends last. */
+const addStats = (before: Stats, after: Stats): Stats => {
+  const latest = String(before.lastSavedCycleDate ?? '') > String(after.lastSavedCycleDate ?? '') ? before : after;
+  return {
+    ...latest,
+    totalCyclesMade: before.totalCyclesMade + after.totalCyclesMade,
+    totalForecastsMade: before.totalForecastsMade + after.totalForecastsMade,
+  };
+};
+
+/** Saved cycles are kept oldest first. */
+const mergeCycles: Merger = (before, after) => {
+  const previous = readHistory(before);
+  if (!previous) return null;
+  const current = readHistory(after);
+  if (!current) return JSON.stringify(previous);
+  return JSON.stringify({
+    cycles: union(previous.cycles, current.cycles, (item) => String(item.id)),
+    lifetimeCycleStats: addStats(statsOf(previous), statsOf(current)),
+  });
+};
+
+const MERGERS: Array<[string, Merger]> = [
+  ['gfc-forecast-ledger-v1:', mergeLedgers],
+  ['gfc-forecast-grade-cards-v1:', mergeCards],
+  ['gfc-cycle-history:', mergeCycles],
+];
+
 /** Combines an old and a new value for one key, or returns null to keep the new one. */
 const merge = (key: string, previous: string, current: string): string | null => {
-  const before = parse(previous);
-  const after = parse(current);
-  if (key.startsWith('gfc-forecast-ledger-v1:') && Array.isArray(before) && Array.isArray(after)) {
-    // Oldest save first, so the latest save of a forecast wins.
-    const ordered = [...before, ...after].sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
-    return JSON.stringify(union(ordered, [], (item) => `${item.workspaceId}|${item.date}`));
-  }
-  if (key.startsWith('gfc-forecast-grade-cards-v1:') && Array.isArray(before) && Array.isArray(after)) {
-    const cards = union(before, after, (item) => String(item.id));
-    return JSON.stringify(cards.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
-  }
-  if (key.startsWith('gfc-cycle-history:')) {
-    const oldCycles = (before as { cycles?: unknown } | null)?.cycles;
-    if (!Array.isArray(oldCycles)) return null;
-    const newCycles = (after as { cycles?: unknown } | null)?.cycles;
-    if (!Array.isArray(newCycles)) return previous;
-    // Saved cycles are kept oldest first.
-    return JSON.stringify({ ...(after as Item), cycles: union(oldCycles, newCycles, (item) => String(item.id)) });
-  }
-  return null;
+  const merger = MERGERS.find(([prefix]) => key.startsWith(prefix))?.[1];
+  return merger ? merger(parse(previous), parse(current)) : null;
 };
 
 /** Returns where an old account's key belongs under the new id, or null for any other key. */
@@ -67,30 +118,54 @@ const copyKey = (key: string, target: string): void => {
   if (next !== null) localStorage.setItem(target, next);
 };
 
+const storedKeys = (): string[] =>
+  Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) as string);
+
+/** Old keys already copied to this account, so nothing is added twice or brought back after a delete. */
+const readDone = (newId: string): string[] => {
+  const value = parse(localStorage.getItem(`${DONE_PREFIX}:${newId}`) ?? '[]');
+  return Array.isArray(value) ? (value as string[]) : [];
+};
+
+/** Keys filed under an id from before the switch. New ids all start with `user_`. */
+const OLD_ACCOUNT_KEY = /:user[-:](?!user_)/;
+
+/** True when this device holds older account history that `newId` has not taken over. */
+export const hasUncarriedHistory = (newId: string): boolean => {
+  try {
+    const done = new Set(readDone(newId));
+    return storedKeys().some((key) => !key.startsWith(DONE_PREFIX) && OLD_ACCOUNT_KEY.test(key) && !done.has(key));
+  } catch {
+    return false;
+  }
+};
+
+/** Copies one key and records it. Returns false when storage refused the write. */
+const carryKey = (key: string, target: string, newId: string): boolean => {
+  try {
+    copyKey(key, target);
+    localStorage.setItem(`${DONE_PREFIX}:${newId}`, JSON.stringify([...readDone(newId), key]));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Copies history from `oldId` to `newId`, once per device. A failed write (full
- * storage) leaves it unfinished, so the next sign-in tries again.
+ * Copies history from `oldId` to `newId`, once per key. A failed write (full
+ * storage) leaves that key for the next sign-in.
  */
 export const carryOverAccountHistory = (oldId: string, newId: string): void => {
   if (oldId === newId) return;
   try {
-    const doneKey = `${DONE_PREFIX}:${newId}`;
-    if (localStorage.getItem(doneKey) !== null) return;
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) as string);
-    const moves = keys
+    const done = new Set(readDone(newId));
+    const moves = storedKeys()
+      .filter((key) => !done.has(key))
       .map((key) => [key, targetKey(key, oldId, newId)] as const)
       .filter((move): move is readonly [string, string] => move[1] !== null);
-    if (moves.length === 0) return;
-    let complete = true;
-    moves.forEach(([key, target]) => {
-      try {
-        copyKey(key, target);
-      } catch {
-        complete = false;
-      }
-    });
     if (localStorage.getItem(CYCLE_CLAIM_KEY) === oldId) localStorage.setItem(CYCLE_CLAIM_KEY, newId);
-    if (complete) localStorage.setItem(doneKey, oldId);
+    if (moves.length === 0) return;
+    moves.forEach(([key, target]) => carryKey(key, target, newId));
     window.dispatchEvent(new Event(HISTORY_CARRIED_OVER_EVENT));
   } catch {
     // Storage blocked: sign-in must still work.
