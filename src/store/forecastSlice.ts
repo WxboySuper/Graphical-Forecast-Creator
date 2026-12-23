@@ -148,6 +148,8 @@ export interface ForecastState {
   outlookVersionSnapshots: OutlookVersionSnapshot[];
   /** Editor-visible auto-categorical derivation error, or null when derivation is healthy. */
   autoCategoricalError: string | null;
+  /** Day the automatic derivation error belongs to; only that day may clear it. */
+  autoCategoricalErrorDay: number | null;
   lastTrimResult: TrimOutlookDataResult | null;
 }
 
@@ -504,6 +506,7 @@ export const forecastSlice = createSlice({
       state.isWorkflowActive = false;
       state.lastTrimResult = null;
       state.autoCategoricalError = null;
+      state.autoCategoricalErrorDay = null;
       // Editor-owned state belongs to the workspace too: camera, active tool
       // settings, custom-layer selection, and the completion dialog all reset to
       // the new workspace's own defaults so the mount never starts Severe's
@@ -746,9 +749,18 @@ export const forecastSlice = createSlice({
       }, readActionTimestamp(action), createEmptyOutlook);
     },
 
-    /** Sets the editor-visible auto-categorical derivation error (null clears it). */
-    setAutoCategoricalError: (state, action: PayloadAction<string | null>) => {
-      state.autoCategoricalError = action.payload;
+    /** Sets the auto-categorical derivation error and the day it describes (null clears it). */
+    setAutoCategoricalError: (state, action: PayloadAction<{ message: string; day: number } | null>) => {
+      state.autoCategoricalError = action.payload?.message ?? null;
+      state.autoCategoricalErrorDay = action.payload?.day ?? null;
+    },
+
+    /** Clears the derivation error only when it describes the given day, so other days cannot dismiss it. */
+    clearAutoCategoricalErrorForDay: (state, action: PayloadAction<number>) => {
+      if (state.autoCategoricalErrorDay === action.payload) {
+        state.autoCategoricalError = null;
+        state.autoCategoricalErrorDay = null;
+      }
     },
 
     /** Hydrates the workflow-active flag from storage via the store subscription. */
@@ -828,6 +840,7 @@ export const {
   createOutlookUpdate,
   startFromPreviousCycle,
   setAutoCategoricalError,
+  clearAutoCategoricalErrorForDay,
   setWorkflowActive,
 } = forecastSlice.actions;
 

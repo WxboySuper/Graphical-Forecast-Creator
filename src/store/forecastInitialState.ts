@@ -38,5 +38,6 @@ export const createInitialForecastState = (): ForecastState => ({
   isWorkflowActive: false,
   outlookVersionSnapshots: [],
   autoCategoricalError: null,
+  autoCategoricalErrorDay: null,
   lastTrimResult: null,
 });

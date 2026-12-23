@@ -51,6 +51,7 @@ import reducer, {
   updateDiscussionDraft,
   migrateDiscussionDrafts,
   setAutoCategoricalError,
+  clearAutoCategoricalErrorForDay,
   setOutlookOpacity,
   selectCurrentOutlookOpacity,
   toggleSignificant,
@@ -1424,11 +1425,25 @@ describe('forecastSlice undo/redo', () => {
 
     describe('autoCategoricalError', () => {
       it('starts null and can be set and cleared', () => {
-        let state = reducer(undefined, setAutoCategoricalError('union failed'));
+        let state = reducer(undefined, setAutoCategoricalError({ message: 'union failed', day: 1 }));
         expect(state.autoCategoricalError).toBe('union failed');
+        expect(state.autoCategoricalErrorDay).toBe(1);
 
         state = reducer(state, setAutoCategoricalError(null));
         expect(state.autoCategoricalError).toBeNull();
+        expect(state.autoCategoricalErrorDay).toBeNull();
+      });
+
+      it('clears only when the day it describes is cleared', () => {
+        let state = reducer(undefined, setAutoCategoricalError({ message: 'union failed', day: 1 }));
+
+        state = reducer(state, clearAutoCategoricalErrorForDay(3));
+        expect(state.autoCategoricalError).toBe('union failed');
+        expect(state.autoCategoricalErrorDay).toBe(1);
+
+        state = reducer(state, clearAutoCategoricalErrorForDay(1));
+        expect(state.autoCategoricalError).toBeNull();
+        expect(state.autoCategoricalErrorDay).toBeNull();
       });
     });
   });

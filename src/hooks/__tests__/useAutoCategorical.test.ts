@@ -698,7 +698,7 @@ describe('processOutlooksToCategorical', () => {
     });
     await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
     act(() => {
-      store.dispatch(setAutoCategoricalError('Previous categorical geometry was preserved.'));
+      store.dispatch(setAutoCategoricalError({ message: 'Previous categorical geometry was preserved.', day: 1 }));
     });
 
     act(() => {
@@ -736,6 +736,90 @@ describe('processOutlooksToCategorical', () => {
     await waitFor(() => {
       expect(store.getState().forecast.autoCategoricalError).toBeNull();
     });
+  });
+
+  test('a derivation error on one day survives switching to a day with no source, and clears when that day re-derives', async () => {
+    const store = createStore();
+    const controlled = createControlledController();
+    const ProviderComponent = Provider as unknown as React.ComponentType<{ store: ReturnType<typeof createStore>; children?: React.ReactNode }>;
+    render(React.createElement(
+      ProviderComponent,
+      { store },
+      React.createElement(HookHarness, { controllerFactory: () => controlled.controller }),
+    ));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(1));
+    await act(async () => {
+      controlled.requests[0].resolve({ ok: false, error: 'controlled derivation failure' });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i));
+
+    // Day 3 has no total severe polygons, so it has no source and runs the cleanup.
+    act(() => {
+      store.dispatch(setForecastDay(3));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i);
+
+    // Day 4 skips the effect entirely, so the Day 1 error must survive it too.
+    act(() => {
+      store.dispatch(setForecastDay(4));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i);
+
+    // Returning to Day 1 re-derives it; a successful derivation clears its error.
+    act(() => {
+      store.dispatch(setForecastDay(1));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(2));
+    await act(async () => {
+      controlled.requests[1].resolve({ ok: true, features: [] });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toBeNull());
+  });
+
+  test('a successful derivation on another day does not clear the Day 1 error', async () => {
+    const store = createStore();
+    const controlled = createControlledController();
+    const ProviderComponent = Provider as unknown as React.ComponentType<{ store: ReturnType<typeof createStore>; children?: React.ReactNode }>;
+    render(React.createElement(
+      ProviderComponent,
+      { store },
+      React.createElement(HookHarness, { controllerFactory: () => controlled.controller }),
+    ));
+
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(1));
+    await act(async () => {
+      controlled.requests[0].resolve({ ok: false, error: 'controlled derivation failure' });
+    });
+    await waitFor(() => expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i));
+
+    // Day 2 derives successfully; that must not dismiss the Day 1 error.
+    act(() => {
+      store.dispatch(setForecastDay(2));
+    });
+    act(() => {
+      store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-2', 3) }));
+    });
+    await waitFor(() => expect(controlled.requests).toHaveLength(2));
+    await act(async () => {
+      controlled.requests[1].resolve({ ok: true, features: [] });
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(store.getState().forecast.autoCategoricalError).toMatch(/controlled/i);
   });
 
   test('does not re-derive after publishing the same categorical output', async () => {
