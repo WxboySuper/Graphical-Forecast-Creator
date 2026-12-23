@@ -56,10 +56,15 @@ test('production Clerk+D1 config uses only the placeholders that cutover must re
   assert.deepEqual(placeholders, [
     'SET_AFTER_CREATING_PRODUCTION_D1',
     'SET_PRODUCTION_CLERK_D1_HOSTNAME',
-    'SET_PRODUCTION_SNAPSHOT_BUCKET',
-    'SET_PRODUCTION_TSTM_BUCKET',
   ]);
   assert.equal(production.d1_databases[0].database_id, 'SET_AFTER_CREATING_PRODUCTION_D1');
+});
+
+test('production Clerk+D1 config binds the production R2 buckets that exist today', () => {
+  assert.deepEqual(byBinding(production.r2_buckets, 'bucket_name'), {
+    FIRESTORE_SNAPSHOT: 'gfc-production-firestore-migration-snapshot',
+    TSTM_BUCKET: 'gfc-production-tstm',
+  });
 });
 
 test('production Clerk+D1 config keeps Auto-TSTM off and registers only the daily Stripe cleanup cron', () => {

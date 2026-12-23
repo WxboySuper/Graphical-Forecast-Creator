@@ -50,15 +50,11 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: scripts/resolve-production-auth-backend.mjs
+          sparse-checkout: |
+            scripts/resolve-production-auth-backend.mjs
+            cloudflare/wrangler.production.clerk-d1.jsonc
           sparse-checkout-cone-mode: false
           persist-credentials: false
-
-      - name: Resolve production auth backend
-        id: auth
-        env:
-          AUTH_BACKEND: ${{ inputs.auth_backend }}
-        run: node scripts/resolve-production-auth-backend.mjs
 
       - name: Resolve requested line
         id: line
@@ -84,6 +80,26 @@ jobs:
           fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "Resolved stable line: $REF"
+
+      # The gate must read the config of the branch being released, not the default branch's copy.
+      - name: Read the release line's Clerk+D1 config
+        if: inputs.auth_backend == 'clerk-d1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ steps.line.outputs.ref }}
+        run: |
+          set -euo pipefail
+          FILE=cloudflare/wrangler.production.clerk-d1.jsonc
+          rm -f "$FILE"
+          gh api "repos/${REPOSITORY}/contents/${FILE}?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$FILE"
+
+      - name: Resolve production auth backend
+        id: auth
+        env:
+          AUTH_BACKEND: ${{ inputs.auth_backend }}
+          GITHUB_REF: ${{ github.ref }}
+        run: node scripts/resolve-production-auth-backend.mjs
 
   final_changelog_audit:
     needs: [resolve_line]
@@ -133,6 +149,7 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      source_sha: ${{ steps.version.outputs.source_sha }}
     env:
       RELEASE_REF: ${{ needs.resolve_line.outputs.ref }}
       AUDITED_HEAD: ${{ needs.final_changelog_audit.outputs.head_sha }}
@@ -208,6 +225,7 @@ jobs:
             git commit -m "chore(release): prepare ${VERSION}"
             git push origin "HEAD:${RELEASE_REF}"
           fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Stop after dry run
         if: inputs.dry_run
@@ -224,4 +242,53 @@ jobs:
           RELEASE_NOTES_MODE: changelog-and-prs
           PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
           NOTES_FILE: stable-release-notes.md
-        run: node scripts/create-github-release.mjs "${{ steps.version.outputs.version }}" "$RELEASE_REF"
+          # clerk-d1 creates a draft pinned to the pushed commit. publish_clerk_d1 publishes it only after its deploy succeeds.
+          RELEASE_DRAFT: ${{ inputs.auth_backend == 'clerk-d1' && 'true' || 'false' }}
+          RELEASE_TARGET: ${{ inputs.auth_backend == 'clerk-d1' && steps.version.outputs.source_sha || needs.resolve_line.outputs.ref }}
+        run: node scripts/create-github-release.mjs "${{ steps.version.outputs.version }}" "$RELEASE_TARGET"
+
+  # Clerk+D1 only. The deploy itself lives in deploy-production-clerk-d1.yml, which owns the production-promote gate.
+  # resolve_line keeps clerk-d1 closed until the production hostname is set at cutover (#1914), so this job cannot
+  # run from the repository today. The firebase path never reaches it.
+  deploy_clerk_d1:
+    name: Deploy production Clerk+D1 Worker
+    needs: [resolve_line, release]
+    if: ${{ !cancelled() && inputs.auth_backend == 'clerk-d1' && !inputs.dry_run && needs.release.result == 'success' }}
+    uses: ./.github/workflows/deploy-production-clerk-d1.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      source_sha: ${{ needs.release.outputs.source_sha }}
+    secrets:
+      PRODUCTION_D1_DATABASE_ID: ${{ secrets.PRODUCTION_D1_DATABASE_ID }}
+      PRODUCTION_CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+    permissions:
+      contents: read
+
+  # Clerk+D1 only. The release stays a draft until the deploy above succeeds, so a failed backup, migration or deploy
+  # never leaves a published release. GITHUB_TOKEN publishes it, which does not fire a release event: the firebase
+  # production deploy (deploy-main-to-vps.yml, release: released) does not run for a clerk-d1 release.
+  publish_clerk_d1:
+    name: Publish stable release after Clerk+D1 deploy
+    needs: [resolve_line, release, deploy_clerk_d1]
+    if: ${{ !cancelled() && inputs.auth_backend == 'clerk-d1' && !inputs.dry_run && needs.release.result == 'success' && needs.deploy_clerk_d1.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the released commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.release.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Publish the draft stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/create-github-release.mjs finalize "${{ needs.release.outputs.version }}"

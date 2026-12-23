@@ -9,6 +9,7 @@ import {
   DEFAULT_PRODUCTION_AUTH_BACKEND,
   PRODUCTION_AUTH_BACKENDS,
   productionAuthBackendBlocker,
+  productionReleaseRefBlocker,
   productionWranglerConfigFor,
   resolveProductionAuthBackend,
 } from './resolve-production-auth-backend.mjs';
@@ -39,9 +40,36 @@ test('firebase keeps the existing production Worker config, and clerk-d1 names t
   assert.throws(() => productionWranglerConfigFor('firebase-beta'), /No production Wrangler config/);
 });
 
-test('the Firebase target is never blocked, and clerk-d1 is blocked until cutover', () => {
+test('the Firebase target is never blocked, and clerk-d1 is blocked until its hostname is decided', () => {
   assert.equal(productionAuthBackendBlocker('firebase'), null);
+  assert.equal(productionAuthBackendBlocker('firebase', 'SET_PRODUCTION_CLERK_D1_HOSTNAME'), null);
   assert.match(productionAuthBackendBlocker('clerk-d1'), /not enabled yet.*#1914/);
+  assert.match(productionAuthBackendBlocker('clerk-d1', 'origin SET_PRODUCTION_CLERK_D1_HOSTNAME'), /not enabled yet.*#1914/);
+});
+
+test('clerk-d1 is refused from any ref outside stable/**, before the draft release exists', () => {
+  // production-promote only allows stable/** branches and approved tags. The clerk-d1 draft is created before that gate,
+  // so a run from main must stop here instead.
+  assert.equal(productionReleaseRefBlocker('clerk-d1', 'refs/heads/stable/2.x'), null);
+  for (const ref of ['refs/heads/main', 'refs/heads/feat/x', 'refs/tags/v2.1.0', 'refs/heads/stable', '', undefined]) {
+    const blocker = productionReleaseRefBlocker('clerk-d1', ref);
+    assert.match(blocker ?? '', /clerk-d1 releases must run from a stable\/\*\* branch/, `ref ${ref} must be refused`);
+    assert.match(blocker, /production-promote/);
+  }
+});
+
+test('the release ref rule never blocks firebase, so its release path is unchanged', () => {
+  assert.equal(productionReleaseRefBlocker('firebase', 'refs/heads/main'), null);
+  assert.equal(productionReleaseRefBlocker('firebase', undefined), null);
+});
+
+test('clerk-d1 is refused without the config it would deploy, so a missing file cannot open the gate', () => {
+  assert.match(productionAuthBackendBlocker('clerk-d1', undefined), /not enabled yet/);
+});
+
+test('clerk-d1 opens only once the committed config names a real hostname', () => {
+  const config = readRepo('cloudflare/wrangler.production.clerk-d1.jsonc');
+  assert.equal(productionAuthBackendBlocker('clerk-d1', config.replace(/SET_PRODUCTION_CLERK_D1_HOSTNAME/g, 'clerk.example.test')), null);
 });
 
 test('the CLI writes the firebase outputs and leaves the production config unchanged', () => {
@@ -50,6 +78,20 @@ test('the CLI writes the firebase outputs and leaves the production config uncha
     const output = path.join(dir, 'github-output');
     execFileSync(process.execPath, [script], {
       env: { ...process.env, AUTH_BACKEND: '', GITHUB_OUTPUT: output },
+      stdio: 'pipe',
+    });
+    assert.equal(readFileSync(output, 'utf8'), 'auth_backend=firebase\nwrangler_config=cloudflare/wrangler.production.jsonc\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the CLI reads GITHUB_REF and leaves firebase runs from main unaffected', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gfc-auth-backend-'));
+  try {
+    const output = path.join(dir, 'github-output');
+    execFileSync(process.execPath, [script], {
+      env: { ...process.env, AUTH_BACKEND: 'firebase', GITHUB_REF: 'refs/heads/main', GITHUB_OUTPUT: output },
       stdio: 'pipe',
     });
     assert.equal(readFileSync(output, 'utf8'), 'auth_backend=firebase\nwrangler_config=cloudflare/wrangler.production.jsonc\n');
@@ -86,9 +128,15 @@ test('Release | Stable resolves auth_backend before any version, push or tag ste
   const workflow = readRepo('.github/workflows/release-stable.yml');
   const resolveLine = workflow.split('\n  final_changelog_audit:\n')[0];
   assert.match(resolveLine, /auth_backend: \$\{\{ steps\.auth\.outputs\.auth_backend \}\}/);
-  assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
-  assert.match(resolveLine, /sparse-checkout: scripts\/resolve-production-auth-backend\.mjs/);
+  assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+GITHUB_REF: \$\{\{ github\.ref \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
+  assert.match(resolveLine, /sparse-checkout: \|\n\s+scripts\/resolve-production-auth-backend\.mjs\n\s+cloudflare\/wrangler\.production\.clerk-d1\.jsonc/);
   assert.doesNotMatch(workflow.split('\n  release:\n')[0], /git push|git tag|gh release create/);
+});
+
+test('Release | Stable hands the run ref to the resolver, so a clerk-d1 run from a disallowed ref stops before the draft', () => {
+  const workflow = readRepo('.github/workflows/release-stable.yml');
+  const resolveLine = workflow.split('\n  final_changelog_audit:\n')[0];
+  assert.match(resolveLine, /AUTH_BACKEND: \$\{\{ inputs\.auth_backend \}\}\n\s+GITHUB_REF: \$\{\{ github\.ref \}\}\n\s+run: node scripts\/resolve-production-auth-backend\.mjs/);
 });
 
 test('the Firebase target does not reference the production Clerk+D1 config or the new backend switch', () => {
