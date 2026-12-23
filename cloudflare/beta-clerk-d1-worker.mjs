@@ -507,10 +507,28 @@ function hasExactKeys(value, required, optional = []) {
     && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
 
+const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omissions'];
+const WORKFLOW_OUTLOOK_STATUSES = ['in-progress', 'completed', 'skipped', 'omitted'];
+const isIntegerInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+
+function isValidWorkflowOutlookVersion(version) {
+  return isObject(version) && hasExactKeys(version, ['version', 'status', 'createdAt'], ['derivedFrom'])
+    && isIntegerInRange(version.version, 1, 32)
+    && WORKFLOW_OUTLOOK_STATUSES.includes(version.status)
+    && (!Object.hasOwn(version, 'derivedFrom') || isIntegerInRange(version.derivedFrom, 1, 32));
+}
+
+function isValidWorkflowMetadataFields(metadata) {
+  return WORKFLOW_CYCLE_STATUSES.includes(metadata.status)
+    && Array.isArray(metadata.outlookVersions) && metadata.outlookVersions.length <= 32
+    && metadata.outlookVersions.every(isValidWorkflowOutlookVersion);
+}
+
 function isValidWorkflowRecordEnvelope(record) {
   return isObject(record) && hasExactKeys(record, WORKFLOW_RECORD_KEYS)
     && record.consentVersion === 1 && record.schemaVersion === 1
-    && isObject(record.metadata) && hasExactKeys(record.metadata, WORKFLOW_METADATA_KEYS);
+    && isObject(record.metadata) && hasExactKeys(record.metadata, WORKFLOW_METADATA_KEYS)
+    && isValidWorkflowMetadataFields(record.metadata);
 }
 
 function invalidWorkflowRecord() { return { response: json({ error: 'Invalid workflow record.' }, 400) }; }
