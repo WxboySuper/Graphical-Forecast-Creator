@@ -679,6 +679,7 @@ describe('useAutoSave', () => {
       const lockManager = installFakeLockManager();
       localStorage.setItem(KEY, base);
       markAutoSaveRestored();
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- plain test helper, not a hook
       useZoomSerializer();
       const store = createStore();
       const view = render(
@@ -763,6 +764,7 @@ describe('useAutoSave', () => {
       const { store, view, release } = renderWithQueuedEdit();
       const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
 
+      // eslint-disable-next-line testing-library/no-unnecessary-act -- rerender is wrapped to flush the queued effect
       act(() => {
         view.rerender(
           <Provider store={store}>
