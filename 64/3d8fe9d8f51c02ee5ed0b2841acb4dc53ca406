@@ -1,0 +1,19 @@
+cloudflare/tstm-status.test.mjs
+  s_67026fec481aea::t_830169fb8cfd0a 1390-1394,1397,1399-1406,1414,1416-1417,1420-1421,1424,1426-1427,1429,1431-1432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "643d8fe9d8f51c02ee5ed0b2841acb4dc53ca406",
+  "prompts": {},
+  "sessions": {
+    "s_67026fec481aea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f955c3e1-41a9-4d32-9a74-745562cd433b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
