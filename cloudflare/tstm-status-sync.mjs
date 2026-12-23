@@ -154,14 +154,8 @@ export const readBetterStackConfig = (env) => {
   return { token, statusPageId, resourceId, monitorId, requesterEmail };
 };
 
-/**
- * @param {object} api
- * @param {object} state
- * @param {(object) => Promise<void>} persist
- * @param {string} reportId
- * @param {string} message
- */
-const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, message) => {
+/** Resolves a status report and logs terminal Better Stack state errors. */
+const resolveStatusReport = async (api, reportId, message, logLabel) => {
   try {
     await createStatusUpdate({
       token: api.token,
@@ -173,8 +167,22 @@ const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, m
     }, api.fetchImpl);
   } catch (error) {
     if (!isTerminalBetterStackStateError(error)) throw error;
-    console.error('[tstm-status] late degraded report already closed in Better Stack; clearing tracked id', errorLogText(error));
+    console.error(`[tstm-status] ${logLabel}`, errorLogText(error));
   }
+};
+
+/**
+ * @param {object} api
+ * @param {object} state
+ * @param {(object) => Promise<void>} persist
+ * @param {string} reportId
+ * @param {string} message
+ */
+const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, message) => {
+  await resolveStatusReport(
+    api, reportId, message,
+    'late degraded report already closed in Better Stack; clearing tracked id',
+  );
   state.lateDegradedReportId = null;
   await persist();
 };
@@ -466,19 +474,10 @@ const closeOrphanedMonitorOutageReports = async (api) => {
     title: MONITOR_DOWN_TITLE,
   }, api.fetchImpl);
   for (const reportId of orphanIds) {
-    try {
-      await createStatusUpdate({
-        token: api.token,
-        statusPageId: api.statusPageId,
-        resourceId: api.resourceId,
-        reportId,
-        message: MONITOR_RECOVERY_MESSAGE,
-        resourceStatus: 'resolved',
-      }, api.fetchImpl);
-    } catch (error) {
-      if (!isTerminalBetterStackStateError(error)) throw error;
-      console.error('[tstm-status] orphaned monitor outage report already closed in Better Stack; skipping', errorLogText(error));
-    }
+    await resolveStatusReport(
+      api, reportId, MONITOR_RECOVERY_MESSAGE,
+      'orphaned monitor outage report already closed in Better Stack; skipping',
+    );
   }
 };
 /**
@@ -543,24 +542,15 @@ export const runMonitorOutageSync = async ({
 
   if (!activeMonitor && state.monitorOutageReportId) {
     await runSyncStep(errors, 'monitor outage report close', async () => {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId: state.monitorOutageReportId,
-          message: MONITOR_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
-      }
+      await resolveStatusReport(
+        api, state.monitorOutageReportId, MONITOR_RECOVERY_MESSAGE,
+        'monitor outage report already closed in Better Stack; clearing tracked id',
+      );
       state.monitorOutageReportId = null;
       state.trackedMonitorIncidentId = null;
       await persist();
     });
-  } else if (!activeMonitor && !state.monitorOutageReportId) {
+  } else if (!activeMonitor) {
     await runSyncStep(errors, 'orphaned monitor outage report close', () => closeOrphanedMonitorOutageReports(api));
   } else if (activeMonitor && state.trackedMonitorIncidentId && activeMonitor.id !== state.trackedMonitorIncidentId) {
     state.trackedMonitorIncidentId = activeMonitor.id;
@@ -624,19 +614,10 @@ export const runTrackedOpsStateTeardown = async ({ env, fetchImpl = fetch }) => 
 
   if (state.monitorOutageReportId) {
     await runSyncStep(errors, 'capability-disabled monitor outage close', async () => {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId: state.monitorOutageReportId,
-          message: MONITOR_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
-      }
+      await resolveStatusReport(
+        api, state.monitorOutageReportId, MONITOR_RECOVERY_MESSAGE,
+        'monitor outage report already closed in Better Stack; clearing tracked id',
+      );
       state.monitorOutageReportId = null;
       state.trackedMonitorIncidentId = null;
       await persist();

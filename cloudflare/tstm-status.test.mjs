@@ -1435,6 +1435,7 @@ test('a monitor outage report orphaned by a failed state write and rollback clos
   assert.equal(fake.reports.find((report) => report.id === orphan.id).resolved, true);
   assert.deepEqual(fake.updateMessages.filter((update) => update.reportId === orphan.id).map((update) => update.message), [MONITOR_RECOVERY_MESSAGE]);
 });
+
 test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
   const fake = fakeBetterStack();
   const env = await orphanLateItemAfterFailedWrite(fake, 'incidentResolve');
