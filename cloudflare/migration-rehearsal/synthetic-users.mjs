@@ -225,7 +225,7 @@ export function generateSyntheticPeople(seed = 20261214) {
       raw: null,
     };
     build(person);
-    Object.defineProperty(person, 'rawBytes', { enumerable: true, get: () => byteLength(JSON.stringify(person.raw ?? {})) });
+    Object.defineProperty(person, 'rawBytes', { enumerable: true, configurable: true, get: () => byteLength(JSON.stringify(person.raw ?? {})) });
     people.push(person);
     return person;
   };
@@ -676,7 +676,7 @@ export function simulateExporterExport(people) {
       customProducts: person.raw?.customProducts ?? [],
     };
     person.snapshot = snapshot;
-    Object.defineProperty(person, 'snapshotBytes', { enumerable: true, get: () => byteLength(JSON.stringify(snapshot)) });
+    Object.defineProperty(person, 'snapshotBytes', { enumerable: true, configurable: true, get: () => byteLength(JSON.stringify(snapshot)) });
     snapshotByEmailHash.set(emailHash(email), snapshot);
   }
   return snapshotByEmailHash;
