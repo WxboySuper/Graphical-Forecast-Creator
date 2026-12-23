@@ -6,6 +6,8 @@ import {
   createStatusReport,
   createStatusUpdate,
   LATE_DEGRADED_TITLE,
+  MONITOR_DOWN_TITLE,
+  MONITOR_RECOVERY_MESSAGE,
   LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
   LATE_SUPERSEDED_BY_OUTAGE_MESSAGE,
   LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE,
@@ -1413,6 +1415,27 @@ test('a late report orphaned by a failed state write and rollback is closed by t
   assert.equal(fake.posts.reports, 1);
 });
 
+test('a monitor outage report orphaned by a failed state write and rollback closes after recovery', async () => {
+  const fake = fakeBetterStack();
+  fake.monitorIncidents.push({ id: 'mi-live', monitorId: 'mon-7' });
+  const { bucket, control } = crashingBucket({});
+  const env = baseEnv(bucket);
+  fake.faults.updateStatus = 500;
+
+  await assert.rejects(() => runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl }));
+  const orphan = fake.reports.find((report) => report.title === MONITOR_DOWN_TITLE);
+  assert.ok(orphan);
+  assert.equal(orphan.resolved, false);
+
+  control.crashed = false;
+  fake.faults.updateStatus = 0;
+  fake.monitorIncidents.length = 0;
+  await runTstmStatusSync({ env, now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
+
+  assert.equal(fake.reports.find((report) => report.id === orphan.id).resolved, true);
+  assert.deepEqual(fake.updateMessages.filter((update) => update.reportId === orphan.id).map((update) => update.message), [MONITOR_RECOVERY_MESSAGE]);
+});
+
 test('an internal incident orphaned by a failed state write and rollback is resolved by the next healthy tick', async () => {
   const fake = fakeBetterStack();
   const env = await orphanLateItemAfterFailedWrite(fake, 'incidentResolve');
@@ -1549,10 +1572,10 @@ test('a long status-report history does not block creating a new late report', a
   assert.equal((await loadOpsState(bucket)).lateDegradedReportId, fake.reports.at(-1).id);
 });
 
-test('a healthy tick adds one open-item lookup per list and creates nothing', async () => {
+test('a healthy tick looks up late and monitor report orphans without creating anything', async () => {
   const fake = fakeBetterStack();
   await runTstmStatusSync({ env: baseEnv(bucketWith({})), now: NOW, entries: reuseHealthyEntries, fetchImpl: fake.fetchImpl });
-  assert.equal(fake.calls.statusList, 1);
+  assert.equal(fake.calls.statusList, 2);
   assert.equal(fake.calls.incidentList, 1);
   assert.equal(fake.posts.reports + fake.posts.incidents, 0);
 });
