@@ -5,7 +5,7 @@ import { act, render, renderHook } from '@testing-library/react';
 import { useWinterForecast, type WinterForecastController } from './useWinterForecast';
 import { isWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
-import { createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
+import { convertDocAmounts, createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import { legacyDocToStoredForecast } from './winterReduxModel';
 import type { WinterArea } from './winterTypes';
 import winterReducer, {
@@ -657,6 +657,26 @@ describe('useWinterForecast', () => {
       result.current.undo();
     });
     expect(selectWinterForecast(store.getState()).amountUnit).toBe('centimeters');
+  });
+
+  it('undo and redo of a unit switch restore the converted threshold labels in one step', () => {
+    const { result } = renderSampleHook();
+    const thresholdOf = (id: string) => result.current.doc.layers.find((layer) => layer.id === id)?.threshold;
+    expect(thresholdOf('l3')).toBe('6 in');
+    act(() => {
+      result.current.updateDoc((previous) => convertDocAmounts(previous, 'centimeters'));
+    });
+    expect(thresholdOf('l3')).toBe('15.24 cm');
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.doc.amountUnit).toBe('inches');
+    expect(thresholdOf('l3')).toBe('6 in');
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.doc.amountUnit).toBe('centimeters');
+    expect(thresholdOf('l3')).toBe('15.24 cm');
   });
 
   it('maps probabilistic layer thresholds and area probability values to the slice', () => {
