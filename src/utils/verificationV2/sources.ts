@@ -105,7 +105,11 @@ export const loadForecastFromFile = async (file: File): Promise<ForecastCycle> =
     throw new SourceLoadError('That file is not a valid GFC forecast package.');
   }
 
-  return deserializeCycle(raw, 'That forecast package could not be parsed.');
+  const cycle = deserializeCycle(raw, 'That forecast package could not be parsed.');
+  if (Object.keys(cycle.days ?? {}).length === 0) {
+    throw new SourceLoadError('That forecast package has no forecast days.');
+  }
+  return cycle;
 };
 
 export interface LoadForecastFromCloudParams {
@@ -183,7 +187,8 @@ export const loadReportsForDate = async (
       throw error;
     }
     const detail = error instanceof Error ? error.message : 'Unknown error';
-    throw new SourceLoadError(`Storm reports could not be loaded (${detail}).`);
+    // Details that already end with a period are a full sentence; avoid wrapping them in parentheses.
+    throw new SourceLoadError(`Storm reports could not be loaded: ${detail.replace(/\.$/, '')}.`);
   }
 };
 
