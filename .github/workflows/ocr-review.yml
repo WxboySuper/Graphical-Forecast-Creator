@@ -543,6 +543,7 @@ jobs:
                 if (page === 30) throw new Error('pull request file list reached the 3,000-file API limit');
               }
             } catch (error) {
+              changedPaths = null; // a partial list must not clear any thread
               problems.push(`OCR gate could not read the complete pull request file list (${error.message}).`);
             }
 

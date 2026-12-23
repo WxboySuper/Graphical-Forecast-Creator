@@ -533,7 +533,9 @@ test('an unreadable or capped file list keeps the thread blocking', async () => 
   const capped = Array.from({ length: 3000 }, (_, i) => ({ filename: `docs/${i}.md` }));
   for (const options of [{ filesError: true }, { changedFiles: capped }]) {
     const { failures } = await runGate({ threads: [botThread()], contents: SAME, ...options });
-    assert.ok(failures.length >= 1);
+    assert.equal(failures.length, 1);
+    assert.match(String(failures[0]), /complete pull request file list/);
+    assert.match(String(failures[0]), /high/i);
   }
 });
 
