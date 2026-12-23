@@ -673,7 +673,7 @@ describe('useAutoSave', () => {
 
     /**
      * Restores a Severe scope, holds the key lock as another tab would, and fires the debounce for a
-     * zoom-6 edit so its write is queued behind that lock.
+     * zoom 6 edit so its write is queued behind that lock.
      */
     const renderWithQueuedEdit = () => {
       const lockManager = installFakeLockManager();
