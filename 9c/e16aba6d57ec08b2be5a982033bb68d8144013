@@ -1,0 +1,21 @@
+src/components/PrivacyPolicy/PrivacyPolicyModal.test.tsx
+  s_096e2eef0817f3::t_718de0c65bd3e5 167
+src/features/yearInForecasting/useYearRecapData.ts
+  s_096e2eef0817f3::t_795b7df6ac81c9 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ce16aba6d57ec08b2be5a982033bb68d8144013",
+  "prompts": {},
+  "sessions": {
+    "s_096e2eef0817f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ebbbd43-8286-4b7e-8d7c-6dc9c7c1e8e4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
