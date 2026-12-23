@@ -546,12 +546,13 @@ jobs:
             };
             // A 404 means the commit is gone, which a force-push can do to the
             // commit a finding was posted on. Its files are then absent there,
-            // the same as the contents API's 404 used to say. Any other error
-            // still propagates, so the thread stays unfixed.
+            // the same as the contents API's 404 used to say. A 404 at the head,
+            // where nothing was compared, and any other error
+            // still propagate, so the thread stays unfixed.
             const rootTreeOf = (commitSha) => once(`commit:${commitSha}`, () => github.rest.git.getCommit({
               owner, repo, commit_sha: commitSha,
             }).then(({ data }) => data.tree.sha, (error) => {
-              if (error && error.status === 404) return null;
+              if (error && error.status === 404 && commitSha !== headSha) return null;
               throw error;
             }));
             // GitHub caps a tree listing and marks it truncated. A file missing
