@@ -16,6 +16,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Stale categorical outlooks:** Deleting the last probabilistic tornado, wind, hail, or Day 3 total severe polygon now clears the auto-generated categorical risk areas instead of leaving them behind, while preserving manual TSTM and imported categorical areas.
+- **Legacy categorical outlook areas:** Opening a saved cycle or switching to a day with no probabilistic source now keeps its categorical areas instead of deleting them. They become ordinary areas you can edit or delete. Generated areas are still cleared when you delete the last polygon they came from.
 - **Stale derivation errors:** Removing the last probabilistic source also clears any leftover automatic categorical generation error, including errors from an initial failed derivation.
 - **Saved-cycle categorical areas:** Opening a saved cycle or switching to a forecast day with no probabilistic polygons no longer deletes categorical areas copied from another day. Generated areas are still removed when you delete the last probabilistic polygon.
 - **Day-switch outlook reset:** Switching to a forecast day that does not support the currently selected outlook type now selects an allowed type with its default probability and clears any carried-over significant flag, so the next drawn polygon is saved.
