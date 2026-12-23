@@ -120,13 +120,18 @@ test('the caller passes the release version and the pushed commit to the deploy 
 
 test('the caller passes only the production secrets the deploy needs', () => {
   assert.deepEqual(Object.keys(jobs.deploy_clerk_d1.secrets).sort(), [
+    'ADMIN_UID_ALLOWLIST',
     'CLOUDFLARE_ACCOUNT_ID',
     'CLOUDFLARE_API_TOKEN',
     'PRODUCTION_CLERK_PUBLISHABLE_KEY',
     'PRODUCTION_D1_DATABASE_ID',
+    'PROD_STRIPE_WEBHOOK_SECRET',
     'SENTRY_AUTH_TOKEN',
     'SENTRY_ORG',
     'SENTRY_PROJECT',
+    'STRIPE_PRICE_ANNUAL_STANDARD',
+    'STRIPE_PRICE_MONTHLY',
+    'STRIPE_SECRET_KEY',
     'VITE_SENTRY_DSN',
   ]);
 });
