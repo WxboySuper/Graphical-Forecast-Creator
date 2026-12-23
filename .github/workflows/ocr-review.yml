@@ -477,7 +477,7 @@ jobs:
                       nodes {
                         path
                         comments(first: 1) {
-                          nodes { body author { __typename login } originalCommit { oid } }
+                          nodes { body author { __typename login } originalCommit { oid } diffHunk }
                         }
                       }
                     }
@@ -545,10 +545,15 @@ jobs:
               return memo.get(key);
             };
             // A 404 means the commit is gone, which a force-push can do to the
-            // commit a finding was posted on. Its files are then absent there,
-            // the same as the contents API's 404 used to say. A 404 at the head,
-            // where nothing was compared, and any other error
-            // still propagate, so the thread stays unfixed.
+            // commit a finding was posted on. The file cannot be compared by
+            // blob then, so the review comment's diff hunk stands in: the
+            // hunk's new-side lines are the flagged code. The thread stays
+            // blocking while every flagged line is still in the head file,
+            // and clears once the file is gone at head or any flagged line
+            // has changed. A hunk with no usable line keeps the blob rule,
+            // where the gone commit's files count as absent. A 404 at the
+            // head, where nothing was compared, and any other error still
+            // propagate, so the thread stays unfixed.
             const rootTreeOf = (commitSha) => once(`commit:${commitSha}`, () => github.rest.git.getCommit({
               owner, repo, commit_sha: commitSha,
             }).then(({ data }) => data.tree.sha, (error) => {
@@ -577,6 +582,18 @@ jobs:
               }
               return null;
             });
+            // The new-side lines of a review comment's diff hunk (context and
+            // added lines), without the diff prefix. Blank lines are left out:
+            // they match almost any file. A hunk with no such line is unusable.
+            const flaggedLinesOf = (hunk) => String(hunk || '').split('\n')
+              .filter((line) => line.startsWith(' ') || line.startsWith('+'))
+              .map((line) => line.slice(1).trim())
+              .filter((line) => line.length > 0);
+            // A blob's text, decoded from the git data API, which answers for
+            // any file size. Each blob is read once.
+            const textOf = (blobSha) => once(`text:${blobSha}`, () => github.rest.git.getBlob({
+              owner, repo, file_sha: blobSha,
+            }).then(({ data }) => Buffer.from(data.content, data.encoding === 'base64' ? 'base64' : 'utf8').toString('utf8')));
             const unfixed = [];
             for (const { path, root } of highThreads) {
               const base = root.originalCommit && root.originalCommit.oid;
@@ -585,6 +602,19 @@ jobs:
                 continue;
               }
               try {
+                const flagged = (await rootTreeOf(base)) === null ? flaggedLinesOf(root.diffHunk) : [];
+                if (flagged.length > 0) {
+                  // The finding's commit is gone. Compare the flagged lines at
+                  // head instead of the blobs. A file gone at head is fixed.
+                  const headBlob = await blobAt(path, headSha);
+                  if (headBlob !== null) {
+                    const headLines = new Set((await textOf(headBlob)).split('\n').map((line) => line.trim()));
+                    // Still blocking only while every flagged line is in head.
+                    // Any line that changed means the flagged code was touched.
+                    if (flagged.every((line) => headLines.has(line))) unfixed.push(path);
+                  }
+                  continue;
+                }
                 const before = await blobAt(path, base);
                 const after = await blobAt(path, headSha);
                 // null means absent at that commit. Two equal values, both
