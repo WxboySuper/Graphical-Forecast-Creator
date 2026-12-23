@@ -30,7 +30,7 @@ Other automation (OpenCode, Todoist, release): [release-ops](release-ops.md), [o
 - **OCR merge gate (`ocr-review`)**: `.github/workflows/ocr-review.yml` runs on every PR head and fails the required check when:
   - the review did not complete, or a finding was reported but could not be posted as an inline thread (nothing would block it);
   - this run reports a high or critical finding;
-  - an open high or critical bot thread from an earlier run has no later commit that changed its flagged file. Resolution state is not read, so a resolved thread, a same-head rerun, or a trivial follow-up commit does not clear it.
+  - an open high or critical bot thread from an earlier run has no later commit that changed its flagged file. Resolution state is not read, so a resolved thread, a same-head rerun, or a trivial follow-up commit does not clear it. If the finding's commit is gone (force-push, 404), the review comment's diff hunk stands in: the thread stays blocking while every flagged line is still in the head file, and clears once a flagged line changed or the file is gone at head. A thread with no usable hunk falls back to the blob comparison.
 
   Medium and lower findings pass this check. Their open threads block through the branch ruleset (`required_review_thread_resolution`). The pinned action's `incremental` mode only skips re-posting overlapping comments. It never clears or resolves a thread. The gate script is covered by `scripts/lib/ocr-review-workflow.test.mjs`, which runs it against a fake GitHub client.
 - **No branch protection** on `main` (see [reference](reference.md#github)). Check CI yourself before declaring done.

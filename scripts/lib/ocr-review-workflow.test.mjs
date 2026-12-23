@@ -204,6 +204,18 @@ const SAME = { [`${FILE}@${ORIGIN}`]: 'old-blob', [`${FILE}@${HEAD}`]: 'old-blob
 const CHANGED = { [`${FILE}@${ORIGIN}`]: 'old-blob', [`${FILE}@${HEAD}`]: 'new-blob' };
 const REMOVED = { [`${FILE}@${ORIGIN}`]: 'old-blob' };
 
+// A review comment's diff hunk. Its new-side lines (context and added) are the
+// flagged lines: the code the finding was written about.
+const HUNK = [
+  '@@ -10,3 +10,3 @@',
+  ' const a = 1;',
+  '-if (ok) return;',
+  '+if (!ok) return;',
+  ' const b = 2;',
+].join('\n');
+const FLAGGED_TEXT = 'const a = 1;\nif (!ok) return;\nconst b = 2;\n';
+const NEW_HEAD_BLOB = 'head-blob';
+
 const botThread = ({
   path = FILE,
   severity = 'high',
@@ -212,6 +224,7 @@ const botThread = ({
   login = 'github-actions',
   typename = 'Bot',
   body,
+  diffHunk = '',
 } = {}) => ({
   id: `thread-${path}-${severity}-${resolved}-${originOid}`,
   isResolved: resolved,
@@ -221,6 +234,7 @@ const botThread = ({
       body: body ?? `<!-- ocr-1700000000-1-abcdef0123 -->\n![bug · ${severity}](https://img.shields.io/badge/bug-${severity}-red)\n\nThe guard is missing.`,
       author: { login, __typename: typename },
       originalCommit: { oid: originOid },
+      diffHunk,
     }],
   },
 });
@@ -256,7 +270,7 @@ function treeEntries(contents, ref, dir) {
 // file, the way it refuses a file over 1 MB. The gate must not depend on it.
 // `commitErrors` maps a commit id to the HTTP status its lookup fails with, so
 // a 404 can stand for a commit a force-push removed.
-function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, calls }) {
+function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, blobs = {}, blobErrors = {}, calls }) {
   const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
   const failIfBroken = () => {
     if (apiError) throw Object.assign(new Error('Server Error'), { status: 500 });
@@ -285,6 +299,15 @@ function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commi
             throw Object.assign(new Error('No commit found for the requested SHA'), { status: commitErrors[commitSha] });
           }
           return { data: { tree: { sha: `${commitSha}|` } } };
+        },
+        getBlob: async ({ file_sha: fileSha }) => {
+          calls.blobs += 1;
+          failIfBroken();
+          if (blobErrors[fileSha]) {
+            throw Object.assign(new Error('Server Error'), { status: blobErrors[fileSha] });
+          }
+          if (!(fileSha in blobs)) throw Object.assign(new Error('Not Found'), { status: 404 });
+          return { data: { content: Buffer.from(blobs[fileSha], 'utf8').toString('base64'), encoding: 'base64' } };
         },
         getTree: async ({ tree_sha: treeSha }) => {
           calls.trees += 1;
@@ -334,8 +357,10 @@ async function runGate(options = {}) {
     tooLarge = false,
     truncated = '',
     commitErrors = {},
+    blobs = {},
+    blobErrors = {},
   } = options;
-  const calls = { graphql: 0, contents: 0, commits: 0, trees: 0 };
+  const calls = { graphql: 0, contents: 0, commits: 0, trees: 0, blobs: 0 };
   const failures = [];
   const fakeFs = { readFileSync: () => (typeof result === 'string' ? result : JSON.stringify(result)) };
   const github = fakeGithub({
@@ -345,6 +370,8 @@ async function runGate(options = {}) {
     tooLarge,
     truncated,
     commitErrors,
+    blobs,
+    blobErrors,
     calls,
   });
   const core = { info() {}, warning() {}, setFailed: (message) => failures.push(message) };
@@ -574,6 +601,129 @@ test('a server error reading the finding\'s commit still leaves the thread unfix
     threads: [botThread()],
     contents: CHANGED,
     commitErrors: { [ORIGIN]: 500 },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('the gate reads each review thread\'s diff hunk for the 404 fallback', () => {
+  assert.match(gateStep.with.script, /nodes \{ body author \{ __typename login \} originalCommit \{ oid \} diffHunk \}/);
+});
+
+test('a force-pushed finding commit keeps a high thread blocking while its flagged lines are still at head', async () => {
+  // The finding's commit is gone (404), so the file cannot be compared by
+  // blob. The review comment's hunk stands in: every flagged line is still
+  // in the head file, so the flagged code is unchanged and the thread blocks.
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: FLAGGED_TEXT },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a force-pushed finding commit clears a high thread once its flagged lines are gone from head', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'const x = 9;\nreturn;\n' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a force-pushed finding commit clears a high thread when a flagged line changed at head', async () => {
+  // Only one of the three flagged lines was rewritten. The flagged code no
+  // longer matches the hunk, so the author changed it and the thread clears.
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'const a = 1;\nif (ok && extra) return;\nconst b = 2;\n' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a force-pushed finding commit clears a high thread when only the indentation was fixed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'const a = 1;\n  if (!ok) return;\nconst b = 2;\n' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a force-pushed finding commit with a CRLF head file still blocks unchanged lines', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: FLAGGED_TEXT.replace(/\n/g, '\r\n') },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a force-pushed finding commit clears a high thread when the flagged file is gone at head', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: {},
+    commitErrors: { [ORIGIN]: 404 },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a force-pushed finding commit with no usable hunk keeps the existing rule', async () => {
+  // No hunk: the file's blob at head differs from the missing blob at the
+  // gone commit, so the current rule still clears it.
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: '' })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: FLAGGED_TEXT },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a hunk with only blank or removed lines is not usable and keeps the existing rule', async () => {
+  const onlyRemoved = '@@ -1,2 +1,1 @@\n-old line\n \n';
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: onlyRemoved })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'old line\n' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a hunk fallback whose head file cannot be read fails closed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'const x = 9;\n' },
+    blobErrors: { [NEW_HEAD_BLOB]: 500 },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a hunk fallback on a truncated head tree fails closed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    truncated: HEAD,
+    blobs: { [NEW_HEAD_BLOB]: 'const x = 9;\n' },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a hunk fallback with a head commit that errors fails closed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404, [HEAD]: 500 },
+    blobs: { [NEW_HEAD_BLOB]: 'const x = 9;\n' },
   });
   assert.equal(failures.length, 1);
 });
