@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, Menu, net, screen, session, shell } = require('electron');
 const {
   cleanUserAgent,
   isPopupAllowed,
