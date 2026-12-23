@@ -278,11 +278,34 @@ const CLIENT_SETTINGS_KEYS = [
   'monitorSettings', 'createdAt', 'updatedAt', 'cloudCycles',
 ];
 
+// Mirrors hasValidClientSettingsFields and isValidGhostOutlooks in firestore.rules (#2283).
+const CLIENT_BASE_MAP_STYLES = ['osm', 'carto-light', 'esri-satellite', 'blank'];
+const CLIENT_FORECAST_UI_VARIANTS = ['integrated', 'workspace_dock', 'floating_panels', 'tabbed_toolbar'];
+const CLIENT_GHOST_OUTLOOK_KEYS = ['tornado', 'wind', 'hail', 'categorical', 'totalSevere', 'day4-8'];
+
+function isValidGhostOutlooks(value) {
+  return isObject(value) && hasExactKeys(value, CLIENT_GHOST_OUTLOOK_KEYS)
+    && CLIENT_GHOST_OUTLOOK_KEYS.every((key) => typeof value[key] === 'boolean');
+}
+
+function hasValidClientSettingsFields(settings) {
+  const has = (key) => Object.hasOwn(settings, key);
+  return (!has('darkMode') || typeof settings.darkMode === 'boolean')
+    && (!has('stateBorders') || typeof settings.stateBorders === 'boolean')
+    && (!has('counties') || typeof settings.counties === 'boolean')
+    && (!has('baseMapStyle') || CLIENT_BASE_MAP_STYLES.includes(settings.baseMapStyle))
+    && (!has('ghostOutlooks') || isValidGhostOutlooks(settings.ghostOutlooks))
+    && (!has('defaultForecasterName') || (typeof settings.defaultForecasterName === 'string' && [...settings.defaultForecasterName].length <= 200))
+    && (!has('forecastUiVariant') || CLIENT_FORECAST_UI_VARIANTS.includes(settings.forecastUiVariant));
+}
+
 async function saveUserSettings(request, env, user) {
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   if (!isObject(body?.settings)) return json({ error: 'Invalid settings.' }, 400);
-  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key))) return json({ error: 'Invalid settings.' }, 400);
+  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key)) || !hasValidClientSettingsFields(body.settings)) {
+    return json({ error: 'Invalid settings.' }, 400);
+  }
   const dataJson = JSON.stringify(body.settings);
   if (new TextEncoder().encode(dataJson).length > MAX_CYCLE_BYTES) return json({ error: 'Settings are too large.' }, 413);
   await env.DB.prepare(`INSERT INTO user_settings (user_id, data_json, updated_at) VALUES (?, ?, ?)
