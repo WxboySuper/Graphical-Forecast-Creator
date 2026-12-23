@@ -1,0 +1,35 @@
+src/lib/cloudCyclesService.ts
+  s_213d8672f18700::t_7be126dfdbbcbb 556
+  s_213d8672f18700::t_76f04131c0b195 193,195
+  s_213d8672f18700::t_83dba9a4a46aae 533-534,542-543,547
+  s_213d8672f18700::t_bdc7f134723753 573-574,577
+  s_213d8672f18700::t_b5cd63df39ebe4 9
+  s_213d8672f18700::t_073b712c63036c 366-367,384
+  s_fbeac863eddc6d::t_1d90a5fe71be19 421,551-555,557-563
+CHANGELOG.md
+  s_213d8672f18700::t_6803d5b9aacbc8 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c713089d452c09ea8d27ce9a89a456a3ff743eb",
+  "prompts": {},
+  "sessions": {
+    "s_213d8672f18700": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d492d45-478d-45f3-b6c1-73dab347d6bd",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_fbeac863eddc6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72ffc41-f0e0-4231-8901-8a9a3b8d0afe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
