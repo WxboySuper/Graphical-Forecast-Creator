@@ -1,0 +1,21 @@
+src/store/forecastLegacyGeneratedMigration.test.ts
+  s_df1fc77acdf9da::t_23e4c07260ca3d 116,122
+src/store/forecastRolloverProvenance.test.ts
+  s_df1fc77acdf9da::t_aa285f08171e4f 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56455113350797eaf47d0773255dc50eb0082f79",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
