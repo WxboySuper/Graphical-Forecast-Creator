@@ -1,0 +1,19 @@
+src/hooks/categoricalWorker.test.ts
+  s_51a1a1514f1dbd::t_f2770a9c0fed02 133-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1f8cec5a34b0d97384f27fd0b810c65d96d92ea3",
+  "prompts": {},
+  "sessions": {
+    "s_51a1a1514f1dbd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42a9770c-f3d7-4483-b421-3158cd6f3895",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
