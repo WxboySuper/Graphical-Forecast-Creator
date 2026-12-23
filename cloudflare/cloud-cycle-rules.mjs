@@ -13,10 +13,13 @@ const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omi
 
 // The stored document: client metadata plus the authenticated owner and the payload byte count.
 export function isValidCloudCycleDocument(data, userId) {
-  const doc = { ...data.metadata, userId, payloadBytes: data.bytes };
   return isPlainObject(data.metadata)
-    && hasExactKeys(doc, CLOUD_CYCLE_REQUIRED_KEYS, CLOUD_CYCLE_OPTIONAL_KEYS)
-    && doc.id === data.id
+    && isValidCloudCycle({ ...data.metadata, userId, payloadBytes: data.bytes }, data.id);
+}
+
+function isValidCloudCycle(doc, id) {
+  return hasExactKeys(doc, CLOUD_CYCLE_REQUIRED_KEYS, CLOUD_CYCLE_OPTIONAL_KEYS)
+    && doc.id === id
     && hasValidCloudCycleText(doc)
     && hasValidCloudCycleCounts(doc)
     && hasValidCloudCycleFlags(doc)

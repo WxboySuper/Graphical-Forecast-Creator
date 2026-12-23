@@ -7,7 +7,7 @@ import {
   verifyPerson, splitSqlStatements, parseArgs, STALE_PROCESSING_CLAIM_AGE_MS,
 } from './rehearse.mjs';
 import {
-  buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash,
+  buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash, buildProbeProduct,
 } from './synthetic-users.mjs';
 import { actualChecksums } from './expected-state.mjs';
 
@@ -489,12 +489,10 @@ test('characterization: migrated products above the new-account limit do not blo
       Authorization: `Bearer ${createRehearsalToken(person.clerkId, privateKey, 'probe-products')}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ product: {
-      schemaVersion: '1.0.0', id: 'brand-new-product', userId: person.clerkId, label: 'New product', version: 1, status: 'active',
-      categories: [{ id: 'tornado', label: 'Tornado', order: 0, style: { fillColor: '#ff0000', fillOpacity: 0.4, strokeColor: '#000000', strokeOpacity: 1, strokeWidth: 1, hatch: 'none' } }],
-      createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
-    } }),
-  }), { ...env, CUSTOM_PRODUCTS_HOSTED_ENABLED: 'true' });
+    body: JSON.stringify({ product: buildProbeProduct({
+      id: 'brand-new-product', userId: person.clerkId, label: 'New product', timestamp: '2026-10-01T00:00:00.000Z',
+    }) }),
+  }), env);
   // Current behavior (200) diverges from the docs (409) and is tracked in
   // #1910. Accept either outcome so fixing #1910 does not fail this test; a
   // 500 or other status still fails.

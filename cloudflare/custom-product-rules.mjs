@@ -1,5 +1,6 @@
 // Port of the hosted custom product checks in firestore.rules (isValidCustomProduct,
 // isValidCustomProductUpdate, isCustomProductsHostedEnabled). Keep these in step with the rules.
+import { isPlainObject } from './firestore-rule-checks.mjs';
 
 const PRODUCT_KEYS = ['schemaVersion', 'id', 'userId', 'label', 'description', 'version', 'status', 'categories', 'createdAt', 'updatedAt'];
 const REQUIRED_PRODUCT_KEYS = PRODUCT_KEYS.filter((key) => key !== 'description');
@@ -89,8 +90,4 @@ function isTextWithin(value, min, max) {
 
 function isTimestamp(value) {
   return typeof value === 'string' && TIMESTAMP_PATTERN.test(value);
-}
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
