@@ -98,6 +98,13 @@ describe('source loaders', () => {
       expect(global.fetch).toHaveBeenCalledWith('https://www.spc.noaa.gov/climo/reports/240506_rpts_filtered.csv');
     });
 
+    test('shows a failed report feed error once, without nested parentheses', async () => {
+      mockFetch('', false, 'Internal Server Error');
+      await expect(loadReportsForDate(null)).rejects.toMatchObject({
+        message: "Storm reports could not be loaded: Failed to load today's storm reports (HTTP 500).",
+      });
+    });
+
     test('routes null to today\'s SPC reports feed', async () => {
       mockFetch(emptyFilteredFeed);
       const reports = await loadReportsForDate(null);
@@ -227,13 +234,29 @@ describe('source loaders', () => {
     };
 
     const validPayload = serializeForecast(
-      { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+      {
+        days: {
+          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600' }, data: {} },
+        },
+        currentDay: 1,
+        cycleDate: '2026-05-01',
+      },
       { center: [0, 0], zoom: 0 }
     );
 
     test('returns a ForecastCycle for a valid uploaded file', async () => {
       const cycle = await loadForecastFromFile(fileFor(validPayload));
       expect(cycle.cycleDate).toBe('2026-05-01');
+    });
+
+    test('rejects a package with no forecast days', async () => {
+      const emptyPayload = serializeForecast(
+        { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+        { center: [0, 0], zoom: 0 }
+      );
+      await expect(loadForecastFromFile(fileFor(emptyPayload))).rejects.toThrow(
+        'That forecast package has no forecast days.'
+      );
     });
 
     test('throws SourceLoadError for malformed file data', async () => {
