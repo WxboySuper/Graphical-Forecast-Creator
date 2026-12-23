@@ -1,0 +1,31 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_d966e436e3815b::t_d06ff4a5ce5ab6 142
+  s_d966e436e3815b::t_b2b1b7f4f3f285 158-162
+  s_d966e436e3815b::t_72c92dae234584 12
+cloudflare/production-api-parity.test.mjs
+  s_d966e436e3815b::t_3423a9b9c95a90 140
+cloudflare/beta-worker-rate-limit.mjs
+  s_d966e436e3815b::t_c561db265b37a5 20
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_d966e436e3815b::t_96fe10954bff56 68-69
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_d966e436e3815b::t_daef32a31ab846 53-54
+cloudflare/beta-desktop-sign-in.mjs
+  s_d966e436e3815b::t_ce8388a5825554 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c9f490223e120ded3cffeef7fa1647b76fdbbc3",
+  "prompts": {},
+  "sessions": {
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
