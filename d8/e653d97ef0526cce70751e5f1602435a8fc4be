@@ -1,0 +1,14 @@
+src/components/PrivacyPolicy/PrivacyPolicyModal.test.tsx
+  h_47d0a2826d5f8b 167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d8e653d97ef0526cce70751e5f1602435a8fc4be",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
