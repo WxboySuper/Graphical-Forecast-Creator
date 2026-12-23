@@ -10,6 +10,22 @@ export const MAX_FEATURES_PER_MAP = 5_000;
 
 const OUTLOOK_MAP_FIELDS = new Set(['tornado', 'wind', 'hail', 'totalSevere', 'day4-8', 'categorical']);
 
+/** Probability and hatching keys each outlook map may contain. */
+const ALLOWED_PROBABILITY_KEYS: Record<string, ReadonlySet<string>> = {
+  tornado: new Set(['2%', '5%', '10%', '15%', '30%', '45%', '60%', 'CIG1', 'CIG2', 'CIG3']),
+  wind: new Set(['5%', '15%', '30%', '45%', '60%', '75%', '90%', 'CIG1', 'CIG2', 'CIG3']),
+  hail: new Set(['5%', '15%', '30%', '45%', '60%', 'CIG1', 'CIG2']),
+  totalSevere: new Set(['5%', '15%', '30%', '45%', '60%', 'CIG1', 'CIG2']),
+  categorical: new Set(['TSTM', 'MRGL', 'SLGT', 'ENH', 'MDT', 'HIGH']),
+  'day4-8': new Set(['15%', '30%']),
+};
+
+/** Returns true when the probability key belongs to the outlook field named by the path. */
+const isValidProbabilityKey = (field: string, probability: string): boolean => {
+  const allowed = ALLOWED_PROBABILITY_KEYS[field];
+  return allowed === undefined || allowed.has(probability);
+};
+
 /**
  * Normalizes a serialized outlook map into `[probability, features][]` entries,
  * returning null when the value is neither the canonical array form nor a
@@ -42,6 +58,11 @@ const validateProbabilityEntry = (
   features: unknown,
   path: string,
 ): ImportValidationResult | null => {
+  const dotIndex = path.lastIndexOf('.');
+  const field = dotIndex === -1 ? '' : path.slice(dotIndex + 1);
+  if (!isValidProbabilityKey(field, probability)) {
+    return fail(`${path} has invalid probability key "${probability}".`);
+  }
   if (!Array.isArray(features)) {
     return fail(`${path} entry "${probability}" is missing its feature list.`);
   }
