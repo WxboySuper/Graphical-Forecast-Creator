@@ -14,6 +14,8 @@ import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
+import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
+import { isValidCloudCycleDocument } from './cloud-cycle-rules.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -515,10 +517,10 @@ function cloudCycleWriteError(error) {
   return null;
 }
 
-function parseCloudCycleInput(body) {
+function parseCloudCycleInput(body, userId) {
   if (body === BODY_TOO_LARGE) return { response: json({ error: 'Request body is too large.' }, 413) };
   const data = normalizeCloudCycleInput(body);
-  if (!hasValidCloudCycleFields(data)) return invalidCloudCycleInput();
+  if (!hasValidCloudCycleFields(data, userId)) return invalidCloudCycleInput();
   if (!isJsonText(data.payloadJson)) return invalidCloudCycleInput();
   return { data };
 }
@@ -537,10 +539,11 @@ function normalizedString(value) { return typeof value === 'string' ? value.trim
 // This Worker is the beta deployment, so the Winter payload follows the beta flag value.
 const WINTER_WORKSPACE_ENABLED = resolveFlag('winterWorkspace', 'beta') === true;
 
-function hasValidCloudCycleFields(data) {
+function hasValidCloudCycleFields(data, userId) {
   return hasValidCloudCycleId(data.id) && hasValidCloudCycleLabel(data.label)
     && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata)
     && getCloudCycleQuota(getCloudCycleWorkspace(data.metadata)) > 0
+    && isValidCloudCycleDocument(data, userId)
     && isValidCloudCyclePayload({ payloadJson: data.payloadJson, metadata: data.metadata, winterEnabled: WINTER_WORKSPACE_ENABLED });
 }
 
@@ -576,7 +579,7 @@ async function saveCloudCycle(request, env, user) {
   if (await isRateLimited(env, RATE_LIMIT_BINDINGS.cloudCycleSave, user.clerk_id)) {
     return rateLimitedResponse('Too many cloud cycle saves right now. Please wait a moment and try again.');
   }
-  const input = parseCloudCycleInput(await readBody(request));
+  const input = parseCloudCycleInput(await readBody(request), user.clerk_id);
   if (input.response) return input.response;
   const accessError = await requirePremiumCloudStorage(env, user);
   if (accessError) return accessError;
@@ -655,24 +658,7 @@ async function saveWorkflowAwareness(request, env, user) {
 const WORKFLOW_RECORD_KEYS = ['consentVersion', 'schemaVersion', 'metadata'];
 const WORKFLOW_METADATA_KEYS = ['cycleId', 'workflowId', 'cycleDate', 'status', 'outlookVersions', 'createdAt', 'updatedAt'];
 
-function hasExactKeys(value, required, optional = []) {
-  return required.every((key) => Object.hasOwn(value, key))
-    && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
-}
-
 const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omissions'];
-const WORKFLOW_OUTLOOK_STATUSES = ['in-progress', 'completed', 'skipped', 'omitted'];
-const isIntegerInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
-// Firestore's string.size() counts characters, so measure code points rather than UTF-16 units.
-const isBoundedText = (value, max) => typeof value === 'string' && [...value].length > 0 && [...value].length <= max;
-
-function isValidWorkflowOutlookVersion(version) {
-  return isObject(version) && hasExactKeys(version, ['version', 'status', 'createdAt'], ['derivedFrom'])
-    && isIntegerInRange(version.version, 1, 32)
-    && WORKFLOW_OUTLOOK_STATUSES.includes(version.status)
-    && isBoundedText(version.createdAt, 64)
-    && (!Object.hasOwn(version, 'derivedFrom') || isIntegerInRange(version.derivedFrom, 1, 32));
-}
 
 function isValidWorkflowMetadataFields(metadata) {
   return isBoundedText(metadata.cycleId, 128)
