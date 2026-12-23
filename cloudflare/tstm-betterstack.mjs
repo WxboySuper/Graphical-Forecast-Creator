@@ -334,10 +334,10 @@ export const listOpenMonitorIncidents = async ({
  * @param {string} options.label
  * @param {(page: number) => string} options.buildUrl
  * @param {typeof globalThis.fetch} options.fetchImpl
- * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, summary?: unknown, resolved?: unknown}}>>}
+ * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, aggregate_state?: unknown, name?: unknown, cause?: unknown}}>>}
  */
 const listUnresolvedRows = async ({
-  token, label, buildUrl, fetchImpl,
+  token, label, buildUrl, fetchImpl, newestFirst = false,
 }) => {
   const rows = [];
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
@@ -349,7 +349,8 @@ const listUnresolvedRows = async ({
     const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
     const more = explicit ? hasNext : body.data.length >= INCIDENTS_PER_PAGE;
     if (!more || body.data.length === 0) return rows;
-    if (page === INCIDENTS_MAX_PAGES) {
+    // A newest-first history can stop at the cap: anything still open is recent.
+    if (page === INCIDENTS_MAX_PAGES && !newestFirst) {
       throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: INCIDENTS_MAX_PAGES }, { secrets: [token] });
     }
   }
@@ -360,8 +361,8 @@ const listUnresolvedRows = async ({
  * Ids of open (unresolved) status reports on the page with this exact title.
  * Used before creating a report so a lost create id or unpersisted create is reused, not duplicated.
  *
- * Assumption: the v4 status-reports list accepts `resolved=false` and returns `data[].id` and
- * `data[].attributes.title`. Rows that are marked resolved are dropped client-side as well.
+ * The v4 status-reports list has no resolved filter, so closed reports are dropped here by
+ * `aggregate_state`.
  *
  * @param {object} options
  * @param {string} options.token
@@ -375,16 +376,17 @@ export const listOpenStatusReportIds = async ({ token, statusPageId, title }, fe
     token,
     label: 'Better Stack status report list',
     fetchImpl,
+    newestFirst: true,
     buildUrl: (page) => {
       const url = new URL(`${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`);
-      url.searchParams.set('resolved', 'false');
+      url.searchParams.set('sort', '-starts_at');
       url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
       url.searchParams.set('page', String(page));
       return url.toString();
     },
   });
   return rows
-    .filter((row) => row?.id != null && row.attributes?.title === title && row.attributes?.resolved !== true)
+    .filter((row) => row?.id != null && row.attributes?.title === title && row.attributes?.aggregate_state !== 'resolved')
     .map((row) => String(row.id));
 };
 
@@ -392,8 +394,7 @@ export const listOpenStatusReportIds = async ({ token, statusPageId, title }, fe
  * Ids of open (unresolved) internal incidents with this exact summary.
  * Internal incidents are not linked to a monitor, so they are matched by summary alone.
  *
- * Assumption: the v8 incidents list (already used by listOpenMonitorIncidents) returns
- * `data[].attributes.summary` for each row.
+ * The v8 list returns the text as `name` (and `cause` for manual incidents), not `summary`.
  *
  * @param {object} options
  * @param {string} options.token
@@ -415,7 +416,7 @@ export const listOpenInternalIncidentIds = async ({ token, summary }, fetchImpl 
     },
   });
   return rows
-    .filter((row) => row?.id != null && row.attributes?.summary === summary)
+    .filter((row) => row?.id != null && [row.attributes?.name, row.attributes?.cause].includes(summary))
     .map((row) => String(row.id));
 };
 

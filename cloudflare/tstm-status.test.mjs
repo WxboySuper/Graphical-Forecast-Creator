@@ -1200,7 +1200,7 @@ const fakeBetterStack = () => {
     const path = parsed.pathname;
     if (method === 'GET' && path === '/api/v4/status-pages/sp-1/status-reports') {
       if (faults.listStatus) return json({ errors: ['list unavailable'] }, faults.listStatus);
-      return json({ data: reports.filter((r) => !r.resolved).map((r) => ({ id: r.id, attributes: { title: r.title } })) });
+      return json({ data: reports.map((r) => ({ id: r.id, attributes: { title: r.title, aggregate_state: r.resolved ? 'resolved' : 'degraded' } })) });
     }
     if (method === 'POST' && path === '/api/v4/status-pages/sp-1/status-reports') {
       posts.reports += 1;
@@ -1227,7 +1227,7 @@ const fakeBetterStack = () => {
         });
       }
       return json({
-        data: incidents.filter((i) => !i.resolved).map((i) => ({ id: i.id, attributes: { summary: i.summary } })),
+        data: incidents.filter((i) => !i.resolved).map((i) => ({ id: i.id, attributes: { name: i.summary } })),
       });
     }
     if (method === 'POST' && path === '/api/v8/incidents') {

@@ -515,9 +515,9 @@ test('listOpenStatusReportIds asks for open reports and keeps only unresolved ma
     urls.push(String(url));
     return new Response(JSON.stringify({
       data: [
-        { id: 'r-1', attributes: { title: 'Auto-TSTM health check failing', resolved: false } },
-        { id: 'r-2', attributes: { title: 'Auto-TSTM health check failing', resolved: true } },
-        { id: 'r-3', attributes: { title: 'Something else', resolved: false } },
+        { id: 'r-1', attributes: { title: 'Auto-TSTM health check failing', aggregate_state: 'downtime' } },
+        { id: 'r-2', attributes: { title: 'Auto-TSTM health check failing', aggregate_state: 'resolved' } },
+        { id: 'r-3', attributes: { title: 'Something else', aggregate_state: 'degraded' } },
       ],
     }), { status: 200 });
   };
@@ -527,7 +527,20 @@ test('listOpenStatusReportIds asks for open reports and keeps only unresolved ma
   assert.deepEqual(ids, ['r-1']);
   const url = new URL(urls[0]);
   assert.equal(url.origin + url.pathname, 'https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports');
-  assert.equal(url.searchParams.get('resolved'), 'false');
+  assert.equal(url.searchParams.get('sort'), '-starts_at');
+});
+
+test('listOpenStatusReportIds stops at the page cap on a long history instead of failing', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({
+      data: [{ id: `r-${calls}`, attributes: { title: 'T', aggregate_state: 'resolved' } }],
+      pagination: { next: 'more' },
+    }), { status: 200 });
+  };
+  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), []);
+  assert.equal(calls, 20);
 });
 
 test('listOpenStatusReportIds follows explicit pagination before deciding a title is absent', async () => {
@@ -556,8 +569,8 @@ test('listOpenInternalIncidentIds matches unresolved incidents by summary', asyn
     urls.push(String(url));
     return new Response(JSON.stringify({
       data: [
-        { id: 'i-1', attributes: { summary: 'Auto-TSTM cached guidance is late (internal)' } },
-        { id: 'i-2', attributes: { summary: 'Unrelated' } },
+        { id: 'i-1', attributes: { name: 'Auto-TSTM cached guidance is late (internal)' } },
+        { id: 'i-2', attributes: { name: 'Unrelated' } },
       ],
     }), { status: 200 });
   };
