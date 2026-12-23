@@ -1,0 +1,40 @@
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_d3ef65f9e5125b::t_dee3873f0db0e8 2,4-10,34
+  s_d3ef65f9e5125b::t_8af05e685f3ae3 151-155,162-163,165,176,183
+  s_d3ef65f9e5125b::t_e7642124504378 27,32-33
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_d3ef65f9e5125b::t_df7b9a02a504d7 6
+  s_d3ef65f9e5125b::t_ca4c950a79031e 48
+  s_d3ef65f9e5125b::t_d553ec49cc41d1 1,46-47,49-55,64-68,73,81,84,88-89,91-95,117,121,126,130-149,153,158-159,162,165-168,171-183,187,189-202
+src/features/yearInForecasting/GenericYearView.tsx
+  s_d3ef65f9e5125b::t_2226e7fe38f1f4 290-291,298-319
+  s_d3ef65f9e5125b::t_b2011655a3f2db 35-36
+  s_d3ef65f9e5125b::t_1cb4d8d8dc1d89 455
+  s_d3ef65f9e5125b::t_844260ef9ed59a 2-4,8
+  s_d3ef65f9e5125b::t_e034d06825c2da 427-432
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_d3ef65f9e5125b::t_de839da9d4794a 1
+  s_d3ef65f9e5125b::t_902396086e44b9 20-36
+src/features/yearInForecasting/README.md
+  s_d3ef65f9e5125b::t_a4deceb19004b7 162-167
+  s_d3ef65f9e5125b::t_76c9647ac539d9 214
+  s_d3ef65f9e5125b::t_5516016e00f445 12-14,20-37
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_d3ef65f9e5125b::t_c40d6ce70533d7 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f00857b731aa96436e591a64a3becbe946202b9f",
+  "prompts": {},
+  "sessions": {
+    "s_d3ef65f9e5125b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebeb2bb4-3b23-4e72-b4ae-d8dcbb6cddd8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
