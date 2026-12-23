@@ -1,0 +1,21 @@
+src/components/Beta/desktopSignIn.test.ts
+  s_d966e436e3815b::t_d64ebf08f05032 1-55
+src/components/Beta/desktopSignIn.ts
+  s_d966e436e3815b::t_7385e8ad147bb4 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c6f7f7de15230a7992e9ab2c9f6cd96080254d0",
+  "prompts": {},
+  "sessions": {
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
