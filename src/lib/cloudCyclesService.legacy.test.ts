@@ -57,3 +57,28 @@ test('renaming a legacy cycle explains why it cannot be renamed', async () => {
   expect(result.success).toBe(false);
   expect(result.error).toMatch(/older cloud copy/i);
 });
+
+test('a legacy cycle is still found when the rules deny reading the missing hosted document', async () => {
+  (getDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) => {
+    if (ref.parts[1] !== 'userSettings') throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+    return { exists: () => true, data: () => ({ cloudCycles: { 'cycle-a': record } }) };
+  });
+  await expect(deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' })).resolves.toEqual({ success: true });
+});
+
+test('an inherited object key is not treated as a legacy cycle', async () => {
+  mockLegacyStore({ 'cycle-a': record });
+  await expect(deleteCloudCycle({ userId: 'user-1', cycleId: 'constructor' }))
+    .resolves.toEqual({ success: false, error: 'Cloud cycle not found' });
+  expect(updateDoc).not.toHaveBeenCalled();
+});
+
+test('a blocked legacy delete leaves the hosted copy untouched', async () => {
+  (getDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) => ({
+    exists: () => true,
+    data: () => (ref.parts[1] === 'userSettings' ? { cloudCycles: { 'cycle-a': record, 'cycle-b': record } } : record),
+  }));
+  const result = await deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' });
+  expect(result.success).toBe(false);
+  expect(deleteDoc).not.toHaveBeenCalled();
+});
