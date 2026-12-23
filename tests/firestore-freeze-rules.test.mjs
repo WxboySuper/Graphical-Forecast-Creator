@@ -17,13 +17,33 @@ const WRITE_OPS = ['write', 'create', 'update', 'delete'];
 const normalize = (text) => text.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
 
 /**
- * Splits rules into the shared header (functions) and a flat list of allow
+ * Returns every `function name(...) { ... }` in the rules, normalized, in
+ * source order. Helpers sit inside the database match block, so they are found
+ * by name rather than by position. Bodies are matched by brace depth because
+ * string literals can contain braces (for example `[0-9]{4}`).
+ */
+const extractHelpers = (text) => {
+  const helpers = [];
+  for (const start of text.matchAll(/\bfunction\s+\w+\s*\(/g)) {
+    let depth = 0;
+    let end = text.indexOf('{', start.index);
+    for (; end < text.length; end += 1) {
+      if (text[end] === '{') depth += 1;
+      if (text[end] === '}') depth -= 1;
+      if (depth === 0) break;
+    }
+    helpers.push(normalize(text.slice(start.index, end + 1)));
+  }
+  return helpers.join('\n');
+};
+
+/**
+ * Splits rules into the shared helper functions and a flat list of allow
  * statements, each tagged with the match path it sits under.
  */
 const parseRules = (source) => {
   const text = source.replace(/\/\/[^\n]*/g, '');
-  const firstMatch = text.search(/\bmatch\s+\S+\s*\{/);
-  const header = normalize(text.slice(0, firstMatch));
+  const helpers = extractHelpers(text);
   const pattern = /\bmatch\s+(\S+)\s*\{|\ballow\s+([a-z, ]+?)\s*:\s*([^;]+?)\s*;|([{}])/g;
   const stack = [];
   const matchPaths = [];
@@ -47,7 +67,7 @@ const parseRules = (source) => {
       depth -= 1;
     }
   }
-  return { header, matchPaths, allows };
+  return { helpers, matchPaths, allows };
 };
 
 const readRules = async (file) => parseRules(await readFile(file, 'utf8'));
