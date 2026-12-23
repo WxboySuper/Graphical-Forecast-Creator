@@ -17,6 +17,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   capabilitiesStatus: 'CAPABILITIES_STATUS_RATE_LIMIT',
   tstmRead: 'TSTM_READ_RATE_LIMIT',
   billingWebhook: 'BILLING_WEBHOOK_RATE_LIMIT',
+  desktopSignInTicket: 'DESKTOP_SIGN_IN_TICKET_RATE_LIMIT',
 });
 
 /**

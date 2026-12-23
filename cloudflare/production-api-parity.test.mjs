@@ -137,6 +137,7 @@ test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate name
     SENTRY_TUNNEL_RATE_LIMIT: 120, CLOUD_CYCLE_SAVE_RATE_LIMIT: 30, BILLING_CHECKOUT_RATE_LIMIT: 5,
     BILLING_PORTAL_RATE_LIMIT: 10, ADMIN_METRICS_RATE_LIMIT: 30, METRICS_EVENT_RATE_LIMIT: 120,
     CAPABILITIES_STATUS_RATE_LIMIT: 120, TSTM_READ_RATE_LIMIT: 120, BILLING_WEBHOOK_RATE_LIMIT: 100,
+    DESKTOP_SIGN_IN_TICKET_RATE_LIMIT: 10,
   };
   const namespaces = [];
   for (const file of ['./wrangler.beta.clerk-d1.jsonc', './wrangler.production.clerk-d1.jsonc']) {

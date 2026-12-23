@@ -4,6 +4,8 @@
  * owns application composition but delegates state, feature exposure, auth,
  * and page behavior to their dedicated modules.
  */
+import DesktopSignInPage from './components/Beta/DesktopSignInPage';
+import DesktopSignInCompletePage from './components/Beta/DesktopSignInCompletePage';
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router';
@@ -179,6 +181,9 @@ const AppRoutes: React.FC = () => {
       {/* The closed-beta gate is gone; keep old bookmarks and invite links working. */}
       <Route path="beta" element={<Navigate to="/" replace />} />
       <Route path="beta-access/*" element={<Navigate to="/" replace />} />
+      {/* Desktop app browser sign-in: standalone pages outside the app shell. */}
+      <Route path="desktop-sign-in" element={<DesktopSignInPage />} />
+      <Route path="desktop-sign-in/complete" element={<DesktopSignInCompletePage />} />
       <Route element={<AppLayout />}>
         {/* Pricing and release notes now live on the marketing site. */}
         <Route path="updates" element={<ExternalRedirect to={MARKETING_UPDATES_URL} label="what's new" />} />

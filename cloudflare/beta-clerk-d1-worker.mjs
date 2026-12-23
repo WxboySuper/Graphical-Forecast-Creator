@@ -9,6 +9,7 @@ import { BODY_LIMITS, MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeIn
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
+import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
@@ -138,6 +139,7 @@ async function handleAuthenticatedApi(context) {
     handleWorkflowAwarenessRoutes,
     handleCustomProductRoutes,
     handleUserRecordRoutes,
+    handleDesktopSignInRoutes,
   ];
   for (const handler of handlers) {
     const response = await handler(context);
@@ -150,6 +152,11 @@ async function handleAccountBootstrapAndBilling({ request, env, path, user }) {
   if (path === '/api/billing/checkout' && request.method === 'POST') return startBillingCheckout(request, env, user);
   if (path === '/api/billing/portal' && request.method === 'POST') return openBillingPortal(request, env, user);
   if (path === '/api/beta/claim' && request.method === 'POST') return claimBetaAccess(request, env, user);
+  return null;
+}
+
+async function handleDesktopSignInRoutes({ request, env, path, user }) {
+  if (path === '/api/desktop/sign-in-ticket' && request.method === 'POST') return createDesktopSignInTicket(env, user);
   return null;
 }
 

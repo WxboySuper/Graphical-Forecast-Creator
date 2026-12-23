@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, net, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, Menu, net, screen, session, shell } = require('electron');
 const {
   cleanUserAgent,
   isPopupAllowed,
@@ -13,6 +13,7 @@ const {
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
+const { createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
 
@@ -87,6 +88,71 @@ const openExternalIfSafe = (value) => {
   }
 };
 
+let browserSignIn = null;
+let signInDialogAbort = null;
+
+const showMainMessage = (options) => (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options));
+
+const focusMainWindow = () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+};
+
+/**
+ * Sends Google sign-in to the default browser. The app keeps its page, shows one non-blocking dialog with Cancel,
+ * and resumes from the completion route once the browser returns a ticket. A new attempt replaces the old one.
+ */
+const beginBrowserSignIn = () => {
+  if (!browserSignIn) {
+    browserSignIn = createBrowserSignInHandoff({ appOrigin: APP_ORIGIN, openExternal: (url) => shell.openExternal(url), log });
+  }
+  signInDialogAbort?.abort();
+  const dialogAbort = new AbortController();
+  signInDialogAbort = dialogAbort;
+  const attempt = browserSignIn.start();
+  const closeDialog = () => {
+    dialogAbort.abort();
+    if (signInDialogAbort === dialogAbort) signInDialogAbort = null;
+  };
+
+  void showMainMessage({
+    type: 'info',
+    buttons: ['Cancel'],
+    cancelId: 0,
+    message: 'Finish signing in in your browser',
+    detail: 'GFC will continue here when you return. Cancel to go back to the sign-in page.',
+    signal: dialogAbort.signal,
+  })
+    .then(({ response }) => {
+      // Closing the dialog after success also resolves it, so only a click on Cancel counts.
+      if (response === 0 && !dialogAbort.signal.aborted) attempt.cancel();
+    })
+    .catch(() => {});
+
+  void attempt.result.then((outcome) => {
+    closeDialog();
+    if (outcome.outcome === 'replaced') return;
+    if (outcome.outcome === 'ticket') {
+      if (!mainWindow) return;
+      focusMainWindow();
+      void mainWindow.loadURL(`${APP_ORIGIN}/desktop-sign-in/complete#ticket=${encodeURIComponent(outcome.ticket)}`)
+        // The error can carry the URL with the ticket, so only the fact is logged.
+        .catch(() => log('could not load the sign-in completion page'));
+      return;
+    }
+    // Cancelled, timed out or failed: the page may still show a spinner, so reload it to a usable sign-in page.
+    if (mainWindow) mainWindow.webContents.reload();
+    if (outcome.outcome === 'timeout') {
+      void showMainMessage({ type: 'info', message: 'The sign-in timed out.', detail: 'Start it again from GFC when you are ready.' }).catch(() => {});
+    }
+    if (outcome.outcome === 'failed') {
+      void showMainMessage({ type: 'error', message: 'Could not open your browser.', detail: 'Check your default browser, then try again.' }).catch(() => {});
+    }
+  });
+};
+
 const createWindow = () => {
   const saved = restoreState(readState(windowStateFile()), screen.getAllDisplays());
   mainWindow = new BrowserWindow({
@@ -102,6 +168,10 @@ const createWindow = () => {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+      beginBrowserSignIn();
+      return { action: 'deny' };
+    }
     // Sign-in popups need their opener, so they stay in the app. Other links open in the browser.
     if (isSignInUrl(url)) {
       return {
@@ -116,12 +186,24 @@ const createWindow = () => {
     // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const guard = (event, url) => {
+      if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+        event.preventDefault();
+        child.close();
+        beginBrowserSignIn();
+        return;
+      }
       if (!isAppUrl(url) && !isSignInUrl(url)) event.preventDefault();
     };
     child.webContents.on('will-navigate', guard);
     child.webContents.on('will-redirect', guard);
   });
   const guardMainNavigation = (event, url) => {
+    // Redirects also fire for iframes (Google One Tap), which must not open the browser on their own.
+    if (event.isMainFrame !== false && shouldHandOffToBrowser(APP_ORIGIN, url)) {
+      event.preventDefault();
+      beginBrowserSignIn();
+      return;
+    }
     // Redirect-style sign-in (Clerk's Google button) navigates the main window to the sign-in host and back.
     if (isAppUrl(url) || isSignInUrl(url)) return;
     event.preventDefault();
@@ -148,6 +230,7 @@ const createWindow = () => {
   };
   mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
+    browserSignIn?.cancel();
     mainWindow = null;
   });
   void mainWindow.loadURL(`${APP_ORIGIN}/`);
