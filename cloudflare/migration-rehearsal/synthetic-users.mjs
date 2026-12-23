@@ -71,6 +71,15 @@ function isoDaysAgo(rng, days) {
   return new Date(Date.UTC(2026, 10, 20) - Math.floor(rng() * days) * 86_400_000).toISOString();
 }
 
+// The new custom product that the quota probes try to create.
+export function buildProbeProduct({ id, userId, label, timestamp }) {
+  return {
+    schemaVersion: '1.0.0', id, userId, label, version: 1, status: 'active',
+    categories: [{ id: 'tornado', label: 'Tornado', order: 0, style: { fillColor: '#ff0000', fillOpacity: 0.4, strokeColor: '#000000', strokeOpacity: 1, strokeWidth: 1, hatch: 'none' } }],
+    createdAt: timestamp, updatedAt: timestamp,
+  };
+}
+
 function makeCycle(person, rng, index, { payloadJson, label, cycleDate } = {}) {
   const resolvedPayload = payloadJson ?? paddedPayload(rng, 240, 2_400);
   const id = `cycle-${String(index).padStart(4, '0')}`;

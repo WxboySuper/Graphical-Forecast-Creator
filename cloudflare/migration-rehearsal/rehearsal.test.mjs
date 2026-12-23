@@ -7,7 +7,7 @@ import {
   verifyPerson, splitSqlStatements, parseArgs, STALE_PROCESSING_CLAIM_AGE_MS,
 } from './rehearse.mjs';
 import {
-  buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash,
+  buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash, buildProbeProduct,
 } from './synthetic-users.mjs';
 import { actualChecksums } from './expected-state.mjs';
 
@@ -489,7 +489,9 @@ test('characterization: migrated products above the new-account limit do not blo
       Authorization: `Bearer ${createRehearsalToken(person.clerkId, privateKey, 'probe-products')}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ product: { id: 'brand-new-product', userId: person.clerkId, version: 1 } }),
+    body: JSON.stringify({ product: buildProbeProduct({
+      id: 'brand-new-product', userId: person.clerkId, label: 'New product', timestamp: '2026-10-01T00:00:00.000Z',
+    }) }),
   }), env);
   // Current behavior (200) diverges from the docs (409) and is tracked in
   // #1910. Accept either outcome so fixing #1910 does not fail this test; a

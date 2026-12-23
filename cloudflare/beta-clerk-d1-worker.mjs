@@ -13,6 +13,9 @@ import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv } from './tstm-worker.mjs';
+import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
+import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
+import { isValidCloudCycleDocument } from './cloud-cycle-rules.mjs';
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -514,10 +517,10 @@ function cloudCycleWriteError(error) {
   return null;
 }
 
-function parseCloudCycleInput(body) {
+function parseCloudCycleInput(body, userId) {
   if (body === BODY_TOO_LARGE) return { response: json({ error: 'Request body is too large.' }, 413) };
   const data = normalizeCloudCycleInput(body);
-  if (!hasValidCloudCycleFields(data)) return invalidCloudCycleInput();
+  if (!hasValidCloudCycleFields(data, userId)) return invalidCloudCycleInput();
   if (!isJsonText(data.payloadJson)) return invalidCloudCycleInput();
   return { data };
 }
@@ -536,10 +539,11 @@ function normalizedString(value) { return typeof value === 'string' ? value.trim
 // This Worker is the beta deployment, so the Winter payload follows the beta flag value.
 const WINTER_WORKSPACE_ENABLED = resolveFlag('winterWorkspace', 'beta') === true;
 
-function hasValidCloudCycleFields(data) {
+function hasValidCloudCycleFields(data, userId) {
   return hasValidCloudCycleId(data.id) && hasValidCloudCycleLabel(data.label)
     && hasValidCloudCycleDate(data.cycleDate) && data.bytes <= MAX_CYCLE_BYTES && isObject(data.metadata)
     && getCloudCycleQuota(getCloudCycleWorkspace(data.metadata)) > 0
+    && isValidCloudCycleDocument(data, userId)
     && isValidCloudCyclePayload({ payloadJson: data.payloadJson, metadata: data.metadata, winterEnabled: WINTER_WORKSPACE_ENABLED });
 }
 
@@ -575,7 +579,7 @@ async function saveCloudCycle(request, env, user) {
   if (await isRateLimited(env, RATE_LIMIT_BINDINGS.cloudCycleSave, user.clerk_id)) {
     return rateLimitedResponse('Too many cloud cycle saves right now. Please wait a moment and try again.');
   }
-  const input = parseCloudCycleInput(await readBody(request));
+  const input = parseCloudCycleInput(await readBody(request), user.clerk_id);
   if (input.response) return input.response;
   const accessError = await requirePremiumCloudStorage(env, user);
   if (accessError) return accessError;
@@ -654,24 +658,7 @@ async function saveWorkflowAwareness(request, env, user) {
 const WORKFLOW_RECORD_KEYS = ['consentVersion', 'schemaVersion', 'metadata'];
 const WORKFLOW_METADATA_KEYS = ['cycleId', 'workflowId', 'cycleDate', 'status', 'outlookVersions', 'createdAt', 'updatedAt'];
 
-function hasExactKeys(value, required, optional = []) {
-  return required.every((key) => Object.hasOwn(value, key))
-    && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
-}
-
 const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omissions'];
-const WORKFLOW_OUTLOOK_STATUSES = ['in-progress', 'completed', 'skipped', 'omitted'];
-const isIntegerInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
-// Firestore's string.size() counts characters, so measure code points rather than UTF-16 units.
-const isBoundedText = (value, max) => typeof value === 'string' && [...value].length > 0 && [...value].length <= max;
-
-function isValidWorkflowOutlookVersion(version) {
-  return isObject(version) && hasExactKeys(version, ['version', 'status', 'createdAt'], ['derivedFrom'])
-    && isIntegerInRange(version.version, 1, 32)
-    && WORKFLOW_OUTLOOK_STATUSES.includes(version.status)
-    && isBoundedText(version.createdAt, 64)
-    && (!Object.hasOwn(version, 'derivedFrom') || isIntegerInRange(version.derivedFrom, 1, 32));
-}
 
 function isValidWorkflowMetadataFields(metadata) {
   return isBoundedText(metadata.cycleId, 128)
@@ -812,6 +799,7 @@ async function classifyCustomProductSlotFailure({ db, error, userId, productId, 
 }
 
 async function createCustomProduct(request, env, user) {
+  if (!isHostedCustomProductsEnabled(env)) return hostedCustomProductsDisabled();
   const denied = await requirePremiumCustomProducts(env, user);
   if (denied) return denied;
   const input = parseNewCustomProduct(await readBody(request), user.clerk_id);
@@ -829,27 +817,31 @@ function parseNewCustomProduct(body, userId) {
 }
 
 function normalizeNewCustomProduct(product, userId) {
-  const productId = typeof product?.id === 'string' ? product.id.trim() : '';
   if (!isObject(product)) return invalidCustomProduct();
-  if (!isValidNewProductId(productId)) return invalidCustomProduct();
-  if (!isNewProductOwner(product, userId)) return invalidCustomProduct();
+  const productId = typeof product.id === 'string' ? product.id.trim() : '';
+  if (productId.includes('/') || !isNewProductOwner(product, userId)) return invalidCustomProduct();
   product.id = productId;
+  if (!isValidCustomProductCreate(product, userId)) return invalidCustomProduct();
   return { product, dataJson: JSON.stringify(product) };
+}
+
+function hostedCustomProductsDisabled() {
+  return json({ error: 'Hosted custom products are not enabled on this deployment.' }, 503);
 }
 
 function invalidCustomProduct() { return { response: json({ error: 'Invalid custom product.' }, 400) }; }
 
-function isValidNewProductId(id) { return Boolean(id && id.length <= 128 && !id.includes('/')); }
 function isNewProductOwner(product, userId) { return product?.userId === userId && product?.version === 1 && product?.builtIn !== true; }
 function hasValidPayloadSize(dataJson) { return new TextEncoder().encode(dataJson).length <= MAX_CYCLE_BYTES; }
 function oversizedCustomProduct() { return { response: json({ error: 'Custom product is too large.' }, 413) }; }
 
 async function patchCustomProduct({ request, env, user, productId, currentRow, current }) {
+  if (!isHostedCustomProductsEnabled(env)) return hostedCustomProductsDisabled();
   const denied = await requirePremiumCustomProducts(env, user);
   if (denied) return denied;
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
-  const input = parseCustomProductPatch(body, productId, user.clerk_id, current.version);
+  const input = parseCustomProductPatch(body, productId, user.clerk_id, current);
   if (input.response) return input.response;
   const { product, dataJson } = input;
   const result = await env.DB.prepare(`UPDATE custom_products SET data_json = ? WHERE user_id = ? AND slot_id = ? AND product_id = ? AND json_extract(data_json, '$.version') = ?`)
@@ -857,13 +849,14 @@ async function patchCustomProduct({ request, env, user, productId, currentRow, c
   return result.meta.changes ? json({ success: true, product }) : json({ error: 'This product changed in another session. Refresh and try again.' }, 409);
 }
 
-function parseCustomProductPatch(body, productId, userId, currentVersion) {
+function parseCustomProductPatch(body, productId, userId, current) {
   const product = body?.product;
-  if (!isObject(body)) return { response: json({ error: 'Invalid custom product.' }, 400) };
+  if (!isObject(body)) return invalidCustomProduct();
   if (!matchesProductIdentity(product, productId, userId) || !hasValidProductPatchVersion(product, body.expectedVersion)) {
-    return { response: json({ error: 'Invalid custom product.' }, 400) };
+    return invalidCustomProduct();
   }
-  if (!isCurrentProductVersion(product, body.expectedVersion, currentVersion)) return changedProductResponse();
+  if (!isCurrentProductVersion(product, body.expectedVersion, current.version)) return changedProductResponse();
+  if (!isValidCustomProductRevision(product, current, userId)) return invalidCustomProduct();
   const dataJson = JSON.stringify(product);
   return hasValidPayloadSize(dataJson) ? { product, dataJson } : oversizedCustomProduct();
 }

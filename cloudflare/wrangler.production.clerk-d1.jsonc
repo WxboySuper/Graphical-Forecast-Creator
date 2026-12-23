@@ -63,6 +63,7 @@
     "PUBLIC_ORIGIN": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME",
     // Auto-TSTM is not part of the production launch, and the Worker reports it unavailable regardless.
     "TSTM_GENERATION_ENABLED": "false",
+    "CUSTOM_PRODUCTS_HOSTED_ENABLED": "false",
     "CORS_ALLOWED_ORIGINS": "https://SET_PRODUCTION_CLERK_D1_HOSTNAME"
   },
   // Daily Stripe cleanup only. Beta's TSTM status sync (gfc-beta, Better Stack) is not registered here.
