@@ -20,7 +20,8 @@ const {
   isTrustedAppFrame,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
-const { createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { BETA_APP_ORIGIN, createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { isSignInTraffic, redact } = require('./diagnostics.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
 
@@ -72,8 +73,11 @@ const serveLocalFile = async (url) => {
 const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
-  return net.fetch(request, { bypassCustomProtocolHandlers: true }).catch((error) => {
-    log(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`);
+  return net.fetch(request, { bypassCustomProtocolHandlers: true }).then((response) => {
+    if (response.status >= 400 && isSignInTraffic(url, APP_ORIGIN, AUTH_HOSTS)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
+    return response;
+  }, (error) => {
+    log(redact(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`));
     throw error;
   });
 };
@@ -237,6 +241,11 @@ const createWindow = () => {
   };
   mainWindow.webContents.on('will-navigate', guardMainNavigation);
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
+  // The first argument carries level and message; the positional ones after it are deprecated.
+  mainWindow.webContents.on('console-message', (details) => {
+    if (details.level === 'error') log(redact(`page error: ${details.message}`));
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
   // Windows reports isMaximized() as false while minimized, so follow the events instead.
   let maximized = saved.maximized;
@@ -260,6 +269,24 @@ const createWindow = () => {
     mainWindow = null;
   });
   void mainWindow.loadURL(`${APP_ORIGIN}/`);
+};
+
+/** Signs this app out by removing cookies only. Forecasts and settings live in other storage and stay. */
+const resetSignIn = async () => {
+  const { response } = await showMainMessage({
+    type: 'question',
+    buttons: ['Reset sign-in', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message: 'Reset sign-in?',
+    detail: 'You will be signed out of GFC on this computer and can sign in again. Your saved forecasts stay.',
+  });
+  if (response !== 0) return;
+  // A pending browser sign-in would sign the user straight back in.
+  browserSignIn?.cancel();
+  await session.defaultSession.clearStorageData({ storages: ['cookies'] });
+  log('sign-in reset');
+  if (mainWindow) await mainWindow.loadURL(`${APP_ORIGIN}/account`);
 };
 
 // The update channel the window is on. The "more" menu reads it each time it opens.
@@ -289,6 +316,10 @@ const buildMoreMenu = () =>
     version: app.getVersion(),
     channel: currentChannel,
     onCommand: sendCommand,
+    // Only Clerk (beta) keeps its session in cookies; Firebase builds would stay signed in.
+    onResetSignIn: APP_ORIGIN === BETA_APP_ORIGIN
+      ? () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`)))
+      : undefined,
     onCheckUpdates: () => void checkForUpdates({ manual: true }),
     onSetChannel: setChannel,
     onReportProblem: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose'),

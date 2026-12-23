@@ -7,10 +7,10 @@ import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, updateDiscussionDraft } from '../store/forecastSlice';
-import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
+import { clearAutoSave, isAutoSaveConflicted, markAutoSaveLoadedFromOtherTab, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
-import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
+import { rememberAutoSaveVersion, resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
 
 jest.mock('../utils/fileUtils', () => ({
   serializeForecast: jest.fn(() => ({ serialized: true })),
@@ -555,5 +555,292 @@ describe('useAutoSave', () => {
       forecast: { zoom: 6 },
     }));
     expect(localStorage.getItem('forecastData:custom')).toBeNull();
+  });
+
+  describe('cross-tab key lock', () => {
+    const KEY = 'forecastData';
+    const LOCK_NAME = `gfc-autosave:${KEY}`;
+    const base = JSON.stringify({ base: true });
+    const savedEdit = JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } });
+
+    /** Lets queued lock grants and their awaited callbacks run to completion. */
+    const flushLockQueue = async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    };
+
+    /** Minimal Web Locks stand-in: one holder per name, FIFO waiters, grants in request order. */
+    const installFakeLockManager = () => {
+      const held = new Set<string>();
+      const waiting = new Map<string, (() => void)[]>();
+      const request = (name: string, callback: () => unknown): Promise<unknown> => new Promise((resolve, reject) => {
+        const run = () => {
+          held.add(name);
+          Promise.resolve()
+            .then(callback)
+            .then(resolve, reject)
+            .finally(() => {
+              held.delete(name);
+              waiting.get(name)?.shift()?.();
+            });
+        };
+        if (held.has(name)) {
+          waiting.set(name, [...(waiting.get(name) ?? []), run]);
+        } else {
+          run();
+        }
+      });
+      Object.defineProperty(window.navigator, 'locks', { value: { request }, configurable: true });
+      return {
+        /** Holds the lock as another tab would, until the returned function is called. */
+        hold(name: string): () => void {
+          let release!: () => void;
+          const gate = new Promise<void>((resolve) => { release = resolve; });
+          void request(name, () => gate);
+          return release;
+        },
+      };
+    };
+
+    const renderSevere = () => {
+      const store = createStore();
+      render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+      return store;
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(window.navigator, 'locks');
+    });
+
+    test('defers a debounced autosave write until the autosave key lock is granted', async () => {
+      const lockManager = installFakeLockManager();
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      const store = renderSevere();
+
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      // Another tab holds the key lock, so this tab must not write yet.
+      expect(localStorage.getItem(KEY)).toBe(base);
+
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(savedEdit);
+    });
+
+    test('re-checks the stored version once the lock is granted, so another tab save is not overwritten', async () => {
+      const lockManager = installFakeLockManager();
+      const otherTab = JSON.stringify({ otherTab: true });
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      const store = renderSevere();
+
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      // The other tab writes while it holds the lock, after this tab's debounce fired.
+      localStorage.setItem(KEY, otherTab);
+
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(otherTab);
+      expect(isAutoSaveConflicted(KEY)).toBe(true);
+    });
+
+    /** Serializes the map zoom so each stored value shows which edit it came from. */
+    const useZoomSerializer = () => {
+      (serializeForecast as jest.Mock).mockImplementation(
+        (_cycle: unknown, mapView: { zoom: number }) => ({ zoom: mapView.zoom }),
+      );
+    };
+    const zoomSaved = (zoom: number) => JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { zoom } });
+
+    /**
+     * Restores a Severe scope, holds the key lock as another tab would, and fires the debounce for a
+     * zoom 6 edit so its write is queued behind that lock.
+     */
+    const renderWithQueuedEdit = () => {
+      const lockManager = installFakeLockManager();
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- plain test helper, not a hook
+      useZoomSerializer();
+      const store = createStore();
+      const view = render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      return { store, view, release };
+    };
+
+    const releaseLockAndFlush = async (release: () => void) => {
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+    };
+
+    test('persists a queued debounced edit when the hook unmounts before the lock is granted', async () => {
+      const { view, release } = renderWithQueuedEdit();
+
+      view.unmount();
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
+
+    test('drops a queued debounced edit when the workspace disables autosave before the lock is granted', async () => {
+      const { store, view, release } = renderWithQueuedEdit();
+
+      // Same storage scope, but autosave is disabled. The workspace owns this slot, so the queued write must not land.
+      view.rerender(
+        <Provider store={store}>
+          <Harness enabled={false} />
+        </Provider>,
+      );
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(base);
+    });
+
+    test('drops a queued debounced edit when the user loads the other tab version before the lock is granted', async () => {
+      const { store, release } = renderWithQueuedEdit();
+      const otherTab = JSON.stringify({ otherTab: true });
+
+      // This tab has already observed the other tab's saved version, and the user chose to load it.
+      // The editor reloads it in this same scope, so the stale queued write must not replace it.
+      localStorage.setItem(KEY, otherTab);
+      rememberAutoSaveVersion(KEY);
+      markAutoSaveLoadedFromOtherTab();
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 9 }));
+      });
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(otherTab);
+    });
+
+    test('a newer edit replaces the queued debounced write, which then writes nothing stale', async () => {
+      const { store, release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 7 }));
+      });
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBe(base);
+
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(7));
+    });
+
+    test('clearing the autosave while a write is queued keeps the cleared draft cleared', async () => {
+      const { release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        clearAutoSave(undefined, 'severe');
+      });
+      expect(localStorage.getItem(KEY)).toBeNull();
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    test('a scope switch while a write is queued flushes it once and the old callback writes nothing more', async () => {
+      const { store, view, release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act -- rerender is wrapped to flush the queued effect
+      act(() => {
+        view.rerender(
+          <Provider store={store}>
+            <Harness workspaceId="custom" />
+          </Provider>,
+        );
+      });
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+      const callsAfterSwitch = serializeWorkspaceSpy.mock.calls.length;
+
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(callsAfterSwitch);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+      expect(localStorage.getItem('forecastData:custom')).toBeNull();
+    });
+
+    test('pagehide while a write is queued flushes it once and the old callback writes nothing more', async () => {
+      const { release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
+
+    test('falls back to an unlocked write when the lock request rejects', async () => {
+      Object.defineProperty(window.navigator, 'locks', {
+        value: { request: () => Promise.reject(new DOMException('blocked', 'SecurityError')) },
+        configurable: true,
+      });
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      useZoomSerializer();
+      const store = createStore();
+      render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      await act(async () => {
+        await flushLockQueue();
+      });
+
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
   });
 });

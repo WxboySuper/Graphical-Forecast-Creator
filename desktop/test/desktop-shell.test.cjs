@@ -91,6 +91,15 @@ test('the more menu lists the native items and routes web-only actions back to t
   assert.deepEqual(calls, ['command:documentation', 'command:feedback', 'check', 'report', 'logs']);
 });
 
+test('the more menu offers Reset sign-in only when the build supports it', () => {
+  const calls = [];
+  const options = { version: '3.0.0', channel: 'beta', channels: { beta: 'Beta' } };
+  const reset = (template) => template.find((item) => item.label === 'Reset sign-in…');
+  assert.equal(reset(buildMoreMenuTemplate(options)), undefined);
+  reset(buildMoreMenuTemplate({ ...options, onResetSignIn: () => calls.push('reset') })).click();
+  assert.deepEqual(calls, ['reset']);
+});
+
 test('the channel submenu marks the current channel and switches on click', () => {
   const calls = [];
   const template = buildMoreMenuTemplate({

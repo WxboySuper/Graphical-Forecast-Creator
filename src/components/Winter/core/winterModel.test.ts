@@ -3,6 +3,7 @@ import {
   CANVAS_WIDTH,
   canvasToLonLat,
   convertAmount,
+  convertDocAmounts,
   createBlankDoc,
   createExampleDoc,
   formatRange,
@@ -18,6 +19,7 @@ import {
   sanitizeWinterDoc,
   wordCount,
 } from './winterModel';
+import type { WinterForecastDoc } from './winterTypes';
 
 describe('winterModel', () => {
   it('starts blank and round-trips canvas and geographic coordinates', () => {
@@ -226,5 +228,56 @@ describe('convertAmount', () => {
       }
       expect(current).toBe(value);
     }
+  });
+});
+
+describe('convertDocAmounts probability threshold labels', () => {
+  const layerById = (doc: WinterForecastDoc, id: string) => {
+    const layer = doc.layers.find((item) => item.id === id);
+    if (!layer) throw new Error(`missing layer ${id}`);
+    return layer;
+  };
+
+  const withThreshold = (threshold: string): WinterForecastDoc => {
+    const doc = createExampleDoc();
+    return { ...doc, layers: doc.layers.map((layer) => (layer.id === 'l3' ? { ...layer, threshold } : layer)) };
+  };
+
+  it('converts an exact number plus unit threshold label with the categorical conversion', () => {
+    const cm = convertDocAmounts(createExampleDoc(), 'centimeters');
+    expect(layerById(cm, 'l3').threshold).toBe('15.24 cm');
+    expect(layerById(cm, 'l4').threshold).toBe('0.635 cm');
+  });
+
+  it('converts centimeter labels back to inches when switching to inches', () => {
+    const cm = convertDocAmounts(createExampleDoc(), 'centimeters');
+    const back = convertDocAmounts(cm, 'inches');
+    expect(layerById(back, 'l3').threshold).toBe('6 in');
+    expect(layerById(back, 'l4').threshold).toBe('0.25 in');
+  });
+
+  it('keeps an optional leading comparison sign', () => {
+    expect(layerById(convertDocAmounts(withThreshold('≥ 6 in'), 'centimeters'), 'l3').threshold).toBe('≥ 15.24 cm');
+  });
+
+  it('leaves labels that are not exactly a number plus a unit untouched', () => {
+    for (const label of ['6 in (heavy)', 'about 6 in', '60%', '6 inches of snow', 'six inches', '']) {
+      expect(layerById(convertDocAmounts(withThreshold(label), 'centimeters'), 'l3').threshold).toBe(label);
+    }
+  });
+
+  it('never changes layer names or probability thresholds', () => {
+    const cm = convertDocAmounts(createExampleDoc(), 'centimeters');
+    expect(layerById(cm, 'l3').name).toBe('Snow ≥ 6 in');
+    expect(layerById(cm, 'l3').thresholds).toEqual(layerById(createExampleDoc(), 'l3').thresholds);
+  });
+
+  it('does not drift when the unit is switched back and forth repeatedly', () => {
+    let doc = createExampleDoc();
+    for (let i = 0; i < 50; i += 1) {
+      doc = convertDocAmounts(convertDocAmounts(doc, 'centimeters'), 'inches');
+    }
+    expect(layerById(doc, 'l3').threshold).toBe('6 in');
+    expect(layerById(doc, 'l4').threshold).toBe('0.25 in');
   });
 });

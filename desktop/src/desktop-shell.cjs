@@ -64,7 +64,7 @@ const buildAppMenuTemplate = ({ onCommand }) => [
 ];
 
 /** The "more" menu shown from the navbar. Web-only actions go back to the page as commands. */
-const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, onCommand, onCheckUpdates, onSetChannel, onReportProblem, onOpenLogs }) => [
+const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, onCommand, onCheckUpdates, onSetChannel, onReportProblem, onOpenLogs, onResetSignIn }) => [
   { label: `Version ${version} (${channel})`, enabled: false },
   { label: 'Check for updates', click: () => onCheckUpdates() },
   {
@@ -82,6 +82,7 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
   { label: 'Terms of Service', click: () => onCommand('terms') },
   { label: 'Privacy Policy', click: () => onCommand('privacy') },
   { type: 'separator' },
+  ...(onResetSignIn ? [{ label: 'Reset sign-in…', click: () => onResetSignIn() }] : []),
   { label: 'Report a problem', click: () => onReportProblem() },
   { label: 'Open log folder', click: () => onOpenLogs() },
 ];

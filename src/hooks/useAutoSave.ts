@@ -15,6 +15,7 @@ import {
   rememberAutoSaveVersion,
   reopenAutoSaveConflict,
   resolveAutoSaveConflict,
+  runAutoSaveKeyLocked,
   writeAutoSaveValue,
 } from './autoSaveVersionGuard';
 export {
@@ -454,10 +455,15 @@ const consumeFirstRender = (
 const commitScheduledAutoSave = ({ generation, pending, refs }: ScheduledAutoSaveCommit): void => {
   const { saveGenerationRef, pendingAutoSaveRef, saveTimeoutRef } = refs;
   saveTimeoutRef.current = null;
-  if (generation !== saveGenerationRef.current) return;
-  if (pendingAutoSaveRef.current !== pending) return;
-  pendingAutoSaveRef.current = null;
-  persistAutoSave(pending);
+  const isCurrent = () => generation === saveGenerationRef.current && pendingAutoSaveRef.current === pending;
+  if (!isCurrent()) return;
+  // Stay pending until the key lock is granted, so a pagehide flush can still write it synchronously.
+  // Re-check on grant: a newer edit, scope change or pagehide flush may have superseded it meanwhile.
+  runAutoSaveKeyLocked(getAutoSaveStorageKey(pending.userId, pending.workspaceId), () => {
+    if (!isCurrent()) return;
+    pendingAutoSaveRef.current = null;
+    persistAutoSave(pending);
+  });
 };
 
 /** Clears a scheduled debounce, flushing it when the storage scope already moved on. */
@@ -469,11 +475,16 @@ const cleanupScheduledAutoSave = ({ pending, effectScope, refs }: ScheduledAutoS
     latestSnapshotRef,
     lastScheduledSnapshotRef,
   } = refs;
+  // A cleared timer means the debounce already fired and this pending waits on the key lock.
+  const queuedOnLock = saveTimeoutRef.current === null;
   if (saveTimeoutRef.current !== null) {
     clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = null;
   }
   if (pendingAutoSaveRef.current !== pending) return;
+  // A same-scope effect re-run leaves a queued write to its lock callback, which still persists it.
+  // A newer edit replaces it through the generation check, and clearAutoSave cancels it.
+  if (queuedOnLock && isSameScope(currentScopeRef.current, effectScope)) return;
   // Do not lose the previous workspace's last debounced edit when a
   // route switch changes the storage destination.
   if (!isSameScope(currentScopeRef.current, effectScope)) {
@@ -538,6 +549,22 @@ const cancelPendingAutoSaveOnClear = (
 /** Consumes a load-from-other-tab marker for this scope; returns whether it was set. */
 const consumeLoadedFromOtherTab = (storageKey: string): boolean => loadedFromOtherTabScopes.delete(storageKey);
 
+/**
+ * Drops a queued write, including one waiting on the key lock, so it cannot land over the
+ * editor state that replaced it. The generation bump also fails any callback already queued.
+ */
+const dropQueuedAutoSave = ({ pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef }: Pick<
+  AutoSaveRefs,
+  'pendingAutoSaveRef' | 'saveTimeoutRef' | 'saveGenerationRef'
+>): void => {
+  if (saveTimeoutRef.current !== null) {
+    clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = null;
+  }
+  pendingAutoSaveRef.current = null;
+  saveGenerationRef.current += 1;
+};
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, discussionDraftsByScope, cycleGeneration, userId, workspaceId, enabled, refs }: DebouncedAutoSaveParams): void => {
   const {
@@ -554,15 +581,24 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
     latestSnapshotRef.current = snapshot;
     // Consume the marker on every run so a stale one cannot swallow a later real edit.
     const loadedFromOtherTab = consumeLoadedFromOtherTab(getAutoSaveStorageKey(userId, workspaceId));
-    // A disabled workspace owns its save slot itself. Track the snapshot as
-    // scheduled so a later scope change does not flush it to that slot.
+    // A disabled workspace owns its save slot itself. Drop any write still queued
+    // behind the key lock, and track the snapshot as scheduled so a later scope
+    // change does not flush it to that slot.
     if (!enabled) {
+      dropQueuedAutoSave({ pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef });
       lastScheduledSnapshotRef.current = snapshot;
       return;
     }
-    // The first render and the other tab's loaded version are both baselines, not edits.
+    // The first render is a baseline, not an edit.
     const firstRender = consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot);
-    if (firstRender || loadedFromOtherTab) {
+    if (firstRender) {
+      lastScheduledSnapshotRef.current = snapshot;
+      return;
+    }
+    // The other tab's loaded version is a baseline too. A write queued before the load
+    // holds this tab's older edit, so it is dropped rather than written over that version.
+    if (loadedFromOtherTab) {
+      dropQueuedAutoSave({ pendingAutoSaveRef, saveTimeoutRef, saveGenerationRef });
       lastScheduledSnapshotRef.current = snapshot;
       return;
     }

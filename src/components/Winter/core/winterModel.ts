@@ -150,21 +150,42 @@ export const convertAmount = (value: number | null, from: WinterAmountUnit, to: 
   return roundConvertedAmount(to === 'centimeters' ? value * CM_PER_INCH : value / CM_PER_INCH);
 };
 
+/** Exactly a number plus a known amount unit, with an optional leading comparison sign. */
+const AMOUNT_THRESHOLD_LABEL = /^(?:(<=|>=|[<>≤≥])\s*)?(\d+(?:\.\d+)?|\.\d+)\s*(inches|inch|in|centimeters|centimeter|cm)$/i;
+
+/**
+ * Converts a probability threshold label such as "6 in" or "≥ 0.25 in" to the target unit.
+ * Only labels that are exactly a number plus a known amount unit change; any other text is returned as typed.
+ * Labels already in the target unit are returned unchanged, so toggling units never rewrites them.
+ */
+export const convertThresholdLabel = (label: string, amountUnit: WinterAmountUnit): string => {
+  const match = AMOUNT_THRESHOLD_LABEL.exec(label.trim());
+  if (!match) return label;
+  const [, sign, digits, unit] = match;
+  const from: WinterAmountUnit = /^(cm|centimeters?)$/i.test(unit) ? 'centimeters' : 'inches';
+  if (from === amountUnit) return label;
+  const converted = convertAmount(Number(digits), from, amountUnit);
+  if (converted === null) return label;
+  return `${sign ? `${sign} ` : ''}${converted} ${amountUnit === 'centimeters' ? 'cm' : 'in'}`;
+};
+
 /**
  * Returns the document in the new unit with every categorical category bound converted.
- * Probabilistic layers keep their percent values.
+ * Probability layers keep their percent values; their threshold labels convert when they are exactly a number plus unit.
  */
 export const convertDocAmounts = (doc: WinterForecastDoc, amountUnit: WinterAmountUnit): WinterForecastDoc => {
   if (doc.amountUnit === amountUnit) return doc;
   const from = doc.amountUnit;
-  const layers = doc.layers.map((layer) => (layer.mode === 'probabilistic' ? layer : {
-    ...layer,
-    categories: layer.categories.map((category) => ({
-      ...category,
-      min: convertAmount(category.min, from, amountUnit),
-      max: convertAmount(category.max, from, amountUnit),
-    })),
-  }));
+  const layers = doc.layers.map((layer) => (layer.mode === 'probabilistic'
+    ? { ...layer, threshold: convertThresholdLabel(layer.threshold, amountUnit) }
+    : {
+      ...layer,
+      categories: layer.categories.map((category) => ({
+        ...category,
+        min: convertAmount(category.min, from, amountUnit),
+        max: convertAmount(category.max, from, amountUnit),
+      })),
+    }));
   return { ...doc, amountUnit, layers };
 };
 

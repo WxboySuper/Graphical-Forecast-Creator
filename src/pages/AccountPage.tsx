@@ -29,6 +29,7 @@ import {
 } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { useAuth } from "../auth/AuthProvider";
+import BetaAccountLoading from "../components/Beta/BetaAccountLoading";
 import BetaAuthCard from "../components/Beta/BetaAuthCard";
 import { isDesktopApp } from "../desktop/desktopBridge";
 import { useEntitlement } from "../billing/EntitlementProvider";
@@ -920,10 +921,6 @@ const BetaSignInCard = () => {
   const card = <BetaAuthCard title="Sign in to GFC" description="One account for your settings, your plan, and Premium cloud saves." allowSignUp />;
   return isDesktopApp() ? <DesktopSignInPanel>{card}</DesktopSignInPanel> : card;
 };
-
-const BetaAccountLoading = () => (
-  <div role="status" className="mx-auto max-w-xl rounded-xl border bg-card p-8 text-center text-muted-foreground">Loading your beta account…</div>
-);
 
 const BetaAccountError = ({ error }: { error: string | null }) => (
   <>
