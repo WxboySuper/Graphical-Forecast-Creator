@@ -1,0 +1,29 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_fbeac863eddc6d::t_7d136833d9f638 816
+  s_fbeac863eddc6d::t_5576df4fe6010f 16
+  s_fbeac863eddc6d::t_519fd88be18f6b 853,858
+  s_fbeac863eddc6d::t_7c3f858ec014ef 866,868,870,872-873
+  s_fbeac863eddc6d::t_55a332044f9e5c 835-836,838,842-845
+docs/research/beta-clerk-auth-migration.md
+  s_fbeac863eddc6d::t_34fbd5df32e4fe 32
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_fbeac863eddc6d::t_a2aab1e1b74a91 492-497
+cloudflare/custom-product-rules.mjs
+  s_fbeac863eddc6d::t_fc4b9b3c40d17c 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0fe050567b041324cb3b7a7c70f2811969b5f759",
+  "prompts": {},
+  "sessions": {
+    "s_fbeac863eddc6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72ffc41-f0e0-4231-8901-8a9a3b8d0afe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+src/utils/forecastImportValidation.test.ts
+  s_d3600ff3799ce0::t_66839035c177c8 422-454,477-481
+  s_360b3aa7c5c428::t_8fcc899b7461be 482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45b08d175fab8995d4520dc2ddd45572f8f4dee4",
+  "prompts": {},
+  "sessions": {
+    "s_360b3aa7c5c428": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c52478a-a835-487d-b160-be0967c4e173",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d3600ff3799ce0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f1044a2ffecemLqaR81EgfVe",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
