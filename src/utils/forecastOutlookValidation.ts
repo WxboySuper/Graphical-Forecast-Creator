@@ -25,7 +25,7 @@ const ALLOWED_PROBABILITY_KEYS: Record<string, ReadonlySet<string>> = {
 /** Returns true when the probability key belongs to the outlook field named by the path. */
 const isValidProbabilityKey = (field: string, probability: string): boolean => {
   const allowed = ALLOWED_PROBABILITY_KEYS[field];
-  return allowed === undefined || allowed.has(probability);
+  return allowed === undefined || allowed.has(probability.replace('#', '%'));
 };
 
 /**
