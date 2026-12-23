@@ -263,3 +263,8 @@ test.each(['discussion', 'playful'] as const)('%s graded heading is singular for
   const { graded } = copyFor({ voice, data: { ...dense, gradedForecasts: 1 } });
   expect(graded.heading).toMatch(/^1 forecast (was|got)/);
 });
+
+test('playful convective body reads as English when every forecast is in the window', () => {
+  const { convective } = copyFor({ voice: 'playful', data: { ...dense, forecastCount: 27 } });
+  expect(convective.body).toMatch(/^All 27 forecasts landed in the April to July window: /);
+});

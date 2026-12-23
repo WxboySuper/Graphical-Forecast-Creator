@@ -134,7 +134,7 @@ const playfulWindowBody = ({ data, derived }: ConvectiveInput): string => {
   }
   const intro =
     total === data.forecastCount
-      ? `All ${plural({ count: total, singular: 'forecast' })} landed between ${windowRange({ derived })}`
+      ? `All ${plural({ count: total, singular: 'forecast' })} landed in the ${windowRange({ derived })} window`
       : `${windowRange({ derived })} held ${total} of your ${data.forecastCount} forecasts`;
   return `${intro}: ${windowMonthList({ derived })}.`;
 };
