@@ -133,3 +133,28 @@ test('subscription checks the legacy store when the initial collection is empty'
   stop();
   expect(unsubscribe).toHaveBeenCalled();
 });
+
+test('realtime updates keep legacy cycles visible once a hosted cycle exists', async () => {
+  const onUpdate = jest.fn();
+  const onError = jest.fn();
+  const payload = {
+    version: '1.0.0', type: 'forecast-cycle', timestamp: '2026-07-17T00:00:00.000Z',
+    forecastCycle: { currentDay: 1, cycleDate: '2026-07-17', days: {} },
+  } as GFCForecastSaveData;
+  (getDoc as jest.Mock).mockResolvedValue({ data: () => ({ cloudCycles: { legacy: {
+    id: 'legacy', userId: 'user-1', label: 'Legacy', cycleDate: '2026-07-17',
+    createdAt: '2026-07-17T00:00:00.000Z', updatedAt: '2026-07-17T00:00:00.000Z', payload,
+  } } }) });
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => {
+    void next({ docs: [{ id: 'hosted', data: () => ({ id: 'hosted', userId: 'user-1', label: 'Hosted', cycleDate: '2026-07-18' }) }] });
+    return jest.fn();
+  });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  const lastIds = onUpdate.mock.calls.at(-1)?.[0].map((cycle: { id: string }) => cycle.id).sort();
+  expect(lastIds).toEqual(['hosted', 'legacy']);
+  expect(onError).not.toHaveBeenCalled();
+  stop();
+});
