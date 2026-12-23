@@ -230,4 +230,21 @@ describe('nwsAlerts', () => {
       global.fetch = originalFetch;
     }
   });
+
+  test.each([
+    ['a FeatureCollection without features', { type: 'FeatureCollection' }],
+    ['a features value that is not an array', { type: 'FeatureCollection', features: 'nope' }],
+  ])('rejects a 200 payload with %s instead of clearing alerts', async (_label, payload) => {
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => payload,
+    }) as jest.Mock;
+
+    try {
+      await expect(fetchActiveNwsAlerts()).rejects.toThrow();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });
