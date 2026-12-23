@@ -11,6 +11,7 @@ import { cloneEntries, cloneIntegratedCustomLayers } from './forecastSnapshotHel
 import { clearHistory } from './forecastHistory';
 import { advanceCycleGeneration } from './forecastSliceWorkspaceHelpers';
 import type { ForecastState } from './forecastSlice';
+import { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
 
 type DayBucket = 'day12' | 'day3' | 'day48';
 
@@ -51,7 +52,7 @@ const getDayBucket = (day: DayType): DayBucket => {
 
 /**
  * Turns generated categorical features into ordinary content on a copy or rollover
- * target. The probabilistic source does not travel with them, so
+ * target whose probabilistic source does not travel with them, so
  * they can never be regenerated there; keeping `derivedFrom: 'auto-generated'`
  * would leave them read-only in the editor and skipped by land trimming.
  */
@@ -81,9 +82,10 @@ export const copyCompatibleOutlooks = (
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (!clonedMap) return;
-    // Every categorical copy becomes ordinary content: the source's probabilistic
-    // polygons do not travel with it, so it can never be regenerated on the target.
-    targetData[targetType] = targetType === 'categorical'
+    // Areas stay generated only when the source that can regenerate or clear them travels too.
+    const losesSource = getDayBucket(sourceDay) !== getDayBucket(targetDay)
+      || !hasProbabilisticSource(sourceData, sourceDay);
+    targetData[targetType] = targetType === 'categorical' && losesSource
       ? markCopiedCategorical(clonedMap)
       : clonedMap;
   });
