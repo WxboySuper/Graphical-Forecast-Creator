@@ -1,0 +1,67 @@
+privacy_policy.md
+  s_096e2eef0817f3::t_8d2d23919354b7 2
+  s_096e2eef0817f3::t_f61293025b05dd 27,38
+src/components/PrivacyPolicy/PrivacyPolicyModal.test.tsx
+  s_096e2eef0817f3::t_afec7ab08b3e9c 54
+  s_096e2eef0817f3::t_302bda682422a3 138
+  s_096e2eef0817f3::t_d4cb783b2ffca0 89,131
+  s_096e2eef0817f3::t_29652ffb5d71ea 29,61
+  s_096e2eef0817f3::t_b92d31f336de85 92
+src/components/PrivacyPolicy/PrivacyPolicyModal.tsx
+  s_096e2eef0817f3::t_6208613ac8af26 248
+  s_096e2eef0817f3::t_9d029e3eb843e7 200
+  s_096e2eef0817f3::t_a47ad47d5b5fdb 67-69
+  s_096e2eef0817f3::t_2e2258b4e69cfe 14-15
+e2e/testSetup.ts
+  s_096e2eef0817f3::t_3a468c48a217e7 8
+e2e/autosave-reopen-regression.spec.ts
+  s_096e2eef0817f3::t_e9bd5254f6fce3 60,140
+e2e/day-rollover.spec.ts
+  s_096e2eef0817f3::t_13adb4734f4848 58
+e2e/helpers/landmaskSliverSeed.ts
+  s_096e2eef0817f3::t_54da779e4a35ad 80
+e2e/kmz-export.spec.ts
+  s_096e2eef0817f3::t_ee81bb0c075438 90
+e2e/outlook-masking.spec.ts
+  s_096e2eef0817f3::t_39b4e1e58d14ec 14
+e2e/paint-bucket.spec.ts
+  s_096e2eef0817f3::t_6e1e78470718b9 14
+e2e/workflows.spec.ts
+  s_096e2eef0817f3::t_d49f4a2ef6132e 22
+src/features/yearInForecasting/GenericYearView.test.tsx
+  s_096e2eef0817f3::t_d683c200e81557 1-61
+src/features/yearInForecasting/GenericYearView.tsx
+  s_096e2eef0817f3::t_fc3ed65678598d 1-473
+src/features/yearInForecasting/README.md
+  s_096e2eef0817f3::t_8e80b925dee2bb 12-14,20-37,162-167,214
+src/features/yearInForecasting/YearInForecastingPage.test.tsx
+  s_096e2eef0817f3::t_3a758cbc9b1808 1,6,11,47-56,65-69,74,82,85,89-90,92-96,118,122,127,131-150,154,159-160,163,166-169,172-184,188,190-203
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_096e2eef0817f3::t_25730fe980160a 2,4-10,18,27,29-30,149-153,160-161,163,174,177,181
+src/features/yearInForecasting/YearRecapGate.tsx
+  s_096e2eef0817f3::t_e2b6735ab3f0ea 1
+src/features/yearInForecasting/genericData.ts
+  s_096e2eef0817f3::t_b66b367337a2ff 1-41
+src/features/yearInForecasting/genericYearView.css
+  s_096e2eef0817f3::t_931208789ef0bd 1-692
+src/features/yearInForecasting/reviewTools.ts
+  s_096e2eef0817f3::t_99653d7f308d96 6-9
+src/features/yearInForecasting/shiftLettering.ts
+  s_096e2eef0817f3::t_60792581d5ab7b 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9dade7900e12f3434d3944ce0889795a1b9303c8",
+  "prompts": {},
+  "sessions": {
+    "s_096e2eef0817f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ebbbd43-8286-4b7e-8d7c-6dc9c7c1e8e4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
