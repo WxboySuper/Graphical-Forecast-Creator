@@ -347,7 +347,7 @@ jobs:
 
               const excerpt = (c) => {
                 const text = String(
-                  c.message || c.title || c.body || c.text || '',
+                  c.content || c.message || c.title || c.body || c.text || '',
                 ).replace(/\s+/g, ' ').trim();
                 return text.length > 300 ? `${text.slice(0, 297)}...` : text;
               };
@@ -536,19 +536,32 @@ jobs:
             // and so does a path absent at both commits. Blob ids are memoized,
             // so threads that share a file and a commit read it once. Anything
             // that cannot be read counts as unfixed.
-            const blobCache = new Map();
-            const blobAt = (path, ref) => {
-              const key = `${ref}:${path}`;
-              if (!blobCache.has(key)) {
-                blobCache.set(key, github.rest.repos.getContent({ owner, repo, path, ref })
-                  .then(({ data }) => (data && typeof data.sha === 'string' ? data.sha : null))
-                  .catch((error) => {
-                    if (error.status === 404) return null;
-                    throw error;
-                  }));
-              }
-              return blobCache.get(key);
+            // The git data API answers for any file size; the contents API
+            // refuses files over 1 MB. So the ids come from the commit's tree,
+            // walked one directory at a time, and each tree is read once.
+            const memo = new Map();
+            const once = (key, load) => {
+              if (!memo.has(key)) memo.set(key, load());
+              return memo.get(key);
             };
+            const rootTreeOf = (commitSha) => once(`commit:${commitSha}`, () => github.rest.git.getCommit({
+              owner, repo, commit_sha: commitSha,
+            }).then(({ data }) => data.tree.sha));
+            const entriesOf = (treeSha) => once(`tree:${treeSha}`, () => github.rest.git.getTree({
+              owner, repo, tree_sha: treeSha,
+            }).then(({ data }) => data.tree));
+            const blobAt = (path, ref) => once(`blob:${ref}:${path}`, async () => {
+              let treeSha = await rootTreeOf(ref);
+              const segments = path.split('/');
+              for (let index = 0; index < segments.length; index++) {
+                const entry = (await entriesOf(treeSha)).find((candidate) => candidate.path === segments[index]);
+                if (!entry) return null;
+                if (index === segments.length - 1) return entry.sha;
+                if (entry.type !== 'tree') return null;
+                treeSha = entry.sha;
+              }
+              return null;
+            });
             const unfixed = [];
             for (const { path, root } of highThreads) {
               const base = root.originalCommit && root.originalCommit.oid;
