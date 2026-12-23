@@ -53,8 +53,6 @@ jobs:
       contents: read
     env:
       RELEASE_VERSION: ${{ inputs.version }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Require the production D1 database id
         env:
@@ -133,6 +131,9 @@ jobs:
         run: node scripts/prepare-production-clerk-d1-config.mjs
 
       - name: Back up production D1 and verify the round trip
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           CONFIG=cloudflare/wrangler.production.clerk-d1.generated.jsonc
@@ -145,6 +146,9 @@ jobs:
           cmp --silent production-d1-backup.sql production-d1-backup-verified.sql || { echo "::error::D1 backup round-trip mismatch." >&2; exit 1; }
 
       - name: Apply production D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           CONFIG=cloudflare/wrangler.production.clerk-d1.generated.jsonc
@@ -155,6 +159,8 @@ jobs:
         env:
           # The Worker validates /api/sentry-tunnel envelopes itself, so it holds the browser DSN.
           SENTRY_BROWSER_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           SECRETS_ARGS=()
@@ -170,9 +176,13 @@ jobs:
       # The same live checks the firebase production deploy runs (deploy-main-to-vps.yml). A failure fails this job,
       # so publish_clerk_d1 never publishes a release whose site does not serve the released version.
       - name: Smoke test the live production Worker and API
-        run: node scripts/smoke-test-beta-site.mjs
+        run: |
+          set -euo pipefail
+          # Test the hostname this run deployed to, never a fixed one that another Worker may still serve.
+          HOST=$(grep -oP '"pattern":\s*"\K[^"/*]+' cloudflare/wrangler.production.clerk-d1.generated.jsonc | head -n1)
+          [ -n "$HOST" ] || { echo "::error::No route hostname in the deployed config." >&2; exit 1; }
+          SITE_ORIGIN="https://$HOST" node scripts/smoke-test-beta-site.mjs
         env:
-          SITE_ORIGIN: https://app.gfcweather.com
           EXPECTED_VERSION: ${{ inputs.version }}
 
       - name: Print recovery commands on failure

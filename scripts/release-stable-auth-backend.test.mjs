@@ -197,8 +197,10 @@ test('the deploy smoke-tests the live production site against the released versi
   assert.ok(deployAt >= 0, 'the Worker deploy step must exist');
   assert.ok(smokeAt > deployAt, 'the smoke test must run after the Worker deploy');
   const smoke = deployJob.steps[smokeAt];
-  assert.equal(smoke.run, 'node scripts/smoke-test-beta-site.mjs');
-  assert.equal(smoke.env.SITE_ORIGIN, 'https://app.gfcweather.com');
+  assert.match(smoke.run, /node scripts\/smoke-test-beta-site\.mjs/);
+  // The origin comes from the deployed config, so an old Worker on another hostname cannot satisfy the check.
+  assert.match(smoke.run, /wrangler\.production\.clerk-d1\.generated\.jsonc/);
+  assert.doesNotMatch(smoke.run, /gfcweather\.com/);
   assert.equal(smoke.env.EXPECTED_VERSION, '${{ inputs.version }}');
   assert.equal(smoke.if, undefined, 'a failed smoke test must fail the job, so publish_clerk_d1 never runs');
   assert.equal(deployJob.steps.at(-1).if, 'failure()', 'the recovery hint stays the last step');

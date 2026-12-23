@@ -56,13 +56,6 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Resolve production auth backend
-        id: auth
-        env:
-          AUTH_BACKEND: ${{ inputs.auth_backend }}
-          GITHUB_REF: ${{ github.ref }}
-        run: node scripts/resolve-production-auth-backend.mjs
-
       - name: Resolve requested line
         id: line
         env:
@@ -87,6 +80,26 @@ jobs:
           fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "Resolved stable line: $REF"
+
+      # The gate must read the config of the branch being released, not the default branch's copy.
+      - name: Read the release line's Clerk+D1 config
+        if: inputs.auth_backend == 'clerk-d1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ steps.line.outputs.ref }}
+        run: |
+          set -euo pipefail
+          FILE=cloudflare/wrangler.production.clerk-d1.jsonc
+          rm -f "$FILE"
+          gh api "repos/${REPOSITORY}/contents/${FILE}?ref=${REF}" -H 'Accept: application/vnd.github.raw' > "$FILE"
+
+      - name: Resolve production auth backend
+        id: auth
+        env:
+          AUTH_BACKEND: ${{ inputs.auth_backend }}
+          GITHUB_REF: ${{ github.ref }}
+        run: node scripts/resolve-production-auth-backend.mjs
 
   final_changelog_audit:
     needs: [resolve_line]
