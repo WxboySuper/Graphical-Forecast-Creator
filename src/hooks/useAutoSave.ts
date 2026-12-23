@@ -125,20 +125,10 @@ interface DebouncedAutoSaveParams {
   >;
 }
 
-<<<<<<< HEAD
-const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata }: PendingAutoSave): void => {
+const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata }: PendingAutoSave): boolean => {
   try {
     const data = serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata);
-    localStorage.setItem(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
-=======
-const persistAutoSave = ({ userId, workspaceId, forecastCycle, mapView, workflowMetadata, discussionDraftsByScope }: PendingAutoSave): boolean => {
-  try {
-    const data = withDiscussionDrafts(
-      serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata),
-      discussionDraftsByScope,
-    );
     return writeAutoSaveValue(getAutoSaveStorageKey(userId, workspaceId), JSON.stringify(data));
->>>>>>> b3b82591 (Merge pull request #2289 from WxboySuper/fix/2269-severe-autosave-conflict)
   } catch {
     // Auto-save silently fails to avoid disrupting editing.
     return false;
@@ -189,16 +179,12 @@ export const clearAutoSave = (
   try {
     // Starting a fresh workflow deliberately discards this tab's version, so drop any open conflict on every key first.
     const storageKey = getAutoSaveStorageKey(userId, workspaceId);
-    const baseKey = getWorkspaceAutoSaveBaseKey(workspaceId);
+    const baseKey = getAutoSaveStorageBaseKey(workspaceId);
     resolveAutoSaveConflict(storageKey);
     if (userId) resolveAutoSaveConflict(baseKey);
     const removed = writeAutoSaveValue(storageKey, null);
     if (userId) {
-<<<<<<< HEAD
-      localStorage.removeItem(getAutoSaveStorageBaseKey(workspaceId));
-=======
       writeAutoSaveValue(baseKey, null);
->>>>>>> b3b82591 (Merge pull request #2289 from WxboySuper/fix/2269-severe-autosave-conflict)
     }
     // A refused removal leaves the stored draft in place, so listeners must not reset as if it were gone.
     if (!removed) return;
