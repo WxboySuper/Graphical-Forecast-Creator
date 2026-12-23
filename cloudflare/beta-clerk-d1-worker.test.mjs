@@ -890,7 +890,7 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedEmailMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, deletedSnapshotMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
@@ -898,7 +898,7 @@ async function createD1SQLite() {
     readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0007_custom_product_quota_20.sql', import.meta.url), 'utf8'),
-    readFile(new URL('./migrations/0008_deleted_snapshot_emails.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0008_deleted_snapshots.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -908,7 +908,7 @@ async function createD1SQLite() {
   sqlite.exec(tstmLockMigration);
   sqlite.exec(cycleWorkspaceQuotaMigration);
   sqlite.exec(customProductQuotaMigration);
-  sqlite.exec(deletedEmailMigration);
+  sqlite.exec(deletedSnapshotMigration);
   return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration };
 }
 
@@ -3575,9 +3575,6 @@ test('a deleted account is not re-imported from the migration snapshot', async (
     cloudCycles: [{ id: 'cycle-old', label: 'Old cycle', cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} }],
     workflowAwareness: [], customProducts: [],
   });
-  const removed = [];
-  // Keeps serving the object afterwards, as a later snapshot upload would.
-  env.FIRESTORE_SNAPSHOT.delete = async (key) => { removed.push(key); };
   const secret = Buffer.from('clerk-webhook-test-secret');
   env.CLERK_WEBHOOK_SIGNING_SECRET = `whsec_${secret.toString('base64')}`;
   const deleteUser = () => {
@@ -3595,9 +3592,15 @@ test('a deleted account is not re-imported from the migration snapshot', async (
     assert.equal(db.cloudCycles.size, 1);
     const deleted = await deleteUser();
     assert.equal(deleted.status, 200, await deleted.clone().text());
-    assert.deepStrictEqual(removed, [await __test.emailSnapshotKey('test@example.com')]);
     assert.equal((await call('/api/me/bootstrap', env)).status, 200);
     assert.equal(db.cloudCycles.size, 0);
     assert.equal(db.users.get('user_beta_test').legacy_uid ?? null, null);
+    assert.ok(db.deletedSnapshots.has('uid:firebase_old_uid'));
+    // An email changed since the import leaves only the legacy uid to match on.
+    db.users.delete('user_beta_test');
+    db.deletedSnapshots.clear();
+    db.deletedSnapshots.add('uid:firebase_old_uid');
+    assert.equal((await call('/api/me/bootstrap', env)).status, 200);
+    assert.equal(db.cloudCycles.size, 0);
   });
 });

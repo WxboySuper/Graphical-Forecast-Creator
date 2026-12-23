@@ -1713,8 +1713,7 @@ async function deleteBetaUserData(userId, env) {
       ON CONFLICT(stripe_customer_id) DO UPDATE SET clerk_id = excluded.clerk_id, legacy_uid = excluded.legacy_uid, deleted_at = excluded.deleted_at`)
       .bind(entitlement.stripeCustomerId, userId, deletedUser?.legacy_uid || null, now));
   }
-  // Runs before the user row goes, so a failed delete can be retried with the email still known.
-  if (deletedUser?.email) statements.push(await forgetUserSnapshot(env, deletedUser.email));
+  if (deletedUser) statements.push(...await forgetUserSnapshot(env, deletedUser));
   statements.push(
     env.DB.prepare('DELETE FROM cloud_cycles WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM workflow_awareness WHERE user_id = ?').bind(userId),

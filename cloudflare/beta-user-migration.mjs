@@ -438,20 +438,28 @@ async function readUserSnapshot(env, email) {
 }
 
 /**
- * Removes a deleted account's per-user snapshot and returns the statement recording the deletion.
- * The record also covers a later snapshot upload that still holds the account.
+ * Statements recording a deleted account, so its migration snapshot is never imported again. The snapshot
+ * object stays: the beta deploy verifies that every object in the manifest is still there. The legacy uid
+ * covers an account whose email changed after it was imported.
  */
-export async function forgetUserSnapshot(env, email) {
-  const emailHash = await emailSnapshotHash(email);
-  await env.FIRESTORE_SNAPSHOT?.delete?.(`by-email/${emailHash}.json`);
-  return env.DB.prepare('INSERT OR IGNORE INTO deleted_snapshot_emails (email_hash, deleted_at) VALUES (?, ?)')
-    .bind(emailHash, new Date().toISOString());
+export async function forgetUserSnapshot(env, { email, legacy_uid: legacyUid }) {
+  const keys = [email && `email:${await emailSnapshotHash(email)}`, legacyUid && `uid:${legacyUid}`].filter(Boolean);
+  const now = new Date().toISOString();
+  return keys.map((key) => env.DB.prepare('INSERT OR IGNORE INTO deleted_snapshots (snapshot_key, deleted_at) VALUES (?, ?)')
+    .bind(key, now));
 }
 
-/** True when an account with this email was deleted, so its snapshot must stay unused. */
-async function isSnapshotForgotten(db, email) {
-  return Boolean(await db.prepare('SELECT email_hash FROM deleted_snapshot_emails WHERE email_hash = ?')
-    .bind(await emailSnapshotHash(email)).first());
+/** True when an account with this identity was deleted. */
+async function isSnapshotForgotten(db, key) {
+  return Boolean(await db.prepare('SELECT snapshot_key FROM deleted_snapshots WHERE snapshot_key = ?').bind(key).first());
+}
+
+/** The snapshot for a sign-in email, unless it belongs to a deleted account. */
+async function readImportableSnapshot(env, email) {
+  if (await isSnapshotForgotten(env.DB, `email:${await emailSnapshotHash(email)}`)) return null;
+  const snapshot = await readUserSnapshot(env, email);
+  if (snapshot && await isSnapshotForgotten(env.DB, `uid:${snapshot.uid}`)) return null;
+  return snapshot;
 }
 
 /** Throws unless the snapshot manifest is complete and lists the sign-in email hash. */
@@ -681,7 +689,7 @@ export const createUserEnsurer = (refreshMigratedStripeEntitlement) => async (us
   }
 
   // Identity checks run before any profile write, so a refusal truly imports nothing.
-  const snapshot = await isSnapshotForgotten(env.DB, user.email) ? null : await readUserSnapshot(env, user.email);
+  const snapshot = await readImportableSnapshot(env, user.email);
   await assertSnapshotLegacyUidAvailable(env.DB, user, snapshot);
   assertSnapshotLegacyUidMatchesExisting(existing, snapshot);
   await refreshClerkProfileIfNeeded(env, existing, user);

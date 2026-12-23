@@ -27,8 +27,8 @@ function firstUserLookup(database, sql, params) {
 /** Handles direct user lookups by Clerk ID for the shapes the Worker issues. */
 function firstUserDirectLookup(database, sql, params) {
   if (sql.startsWith('SELECT * FROM users WHERE clerk_id')) return database.users.get(params[0]) || null;
-  if (sql.startsWith('SELECT email_hash FROM deleted_snapshot_emails')) {
-    return database.deletedSnapshotEmails.has(params[0]) ? { email_hash: params[0] } : null;
+  if (sql.startsWith('SELECT snapshot_key FROM deleted_snapshots')) {
+    return database.deletedSnapshots.has(params[0]) ? { snapshot_key: params[0] } : null;
   }
   if (sql.startsWith('SELECT clerk_id, legacy_uid, email FROM users WHERE clerk_id')) {
     const user = database.users.get(params[0]);
@@ -254,7 +254,7 @@ function insertUser(database, sql, params) {
 class D1Mock {
   constructor() {
     this.users = new Map();
-    this.deletedSnapshotEmails = new Set();
+    this.deletedSnapshots = new Set();
     this.settings = new Map();
     this.records = new Map();
     this.entitlements = new Map();
@@ -279,6 +279,7 @@ class D1Mock {
     const state = Object.fromEntries(['users', 'settings', 'records', 'entitlements', 'metrics', 'cloudCycles', 'workflowAwareness', 'customProducts', 'stripeEvents', 'billingCleanupQueue', 'deletedBilling', 'tstmStatusSyncLocks']
       .map((key) => [key, new Map([...this[key]].map(([id, value]) => [id, structuredClone(value)]))]));
     const metricEvents = new Set(this.metricEvents);
+    const deletedSnapshots = new Set(this.deletedSnapshots);
     try {
       const results = [];
       for (const statement of statements) results.push(await statement.run());
@@ -286,6 +287,7 @@ class D1Mock {
     } catch (error) {
       for (const [key, value] of Object.entries(state)) this[key] = value;
       this.metricEvents = metricEvents;
+      this.deletedSnapshots = deletedSnapshots;
       throw error;
     }
   }
@@ -557,8 +559,8 @@ function addProductMetric(events, params) {
 
 /** Handles cleanup-queue and deleted-account tombstone writes. */
 function runBillingMutation(db, sql, params) {
-  if (sql.startsWith('INSERT OR IGNORE INTO deleted_snapshot_emails')) {
-    db.deletedSnapshotEmails.add(params[0]);
+  if (sql.startsWith('INSERT OR IGNORE INTO deleted_snapshots')) {
+    db.deletedSnapshots.add(params[0]);
   } else if (sql.startsWith('INSERT OR IGNORE INTO billing_cleanup_queue')) {
     db.billingCleanupQueue.set(params[0], { customer_id: params[0], created_at: params[1], attempts: 0 });
   } else if (sql.startsWith('INSERT INTO deleted_account_billing') || sql.startsWith('INSERT OR IGNORE INTO deleted_account_billing')) {
