@@ -1,0 +1,62 @@
+.github/workflows/ocr-review.yml
+  h_47d0a2826d5f8b 11-27,356,392,399-402,430-566,569-571
+CHANGELOG.md
+  h_47d0a2826d5f8b 19-24
+docs/agents/ci-and-gotchas.md
+  h_47d0a2826d5f8b 30-35
+docs/agents/workflow.md
+  h_47d0a2826d5f8b 70-82
+scripts/lib/ocr-review-workflow.test.mjs
+  h_47d0a2826d5f8b 8-9,60-69,162-177,188-485
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  h_47d0a2826d5f8b 583-752,781-806
+src/components/ForecastGrade/useForecastGrade.ts
+  h_47d0a2826d5f8b 158-159,227-239,242,244,247,249,251-253,265,313-317,355-359,483,486,492
+src/components/Map/OpenLayersForecastMap.tsx
+  h_47d0a2826d5f8b 102,943-956
+src/components/Map/openLayersForecastDrawHandlers.ts
+  h_47d0a2826d5f8b 38-42
+src/components/VerificationMode/VerificationMode.tsx
+  h_47d0a2826d5f8b 22,47
+src/hooks/__tests__/useAutoCategorical.test.ts
+  h_47d0a2826d5f8b 18-19,23-35,370-740
+src/hooks/autoCategoricalCleanup.ts
+  h_47d0a2826d5f8b 1-57
+src/hooks/useAutoCategorical.ts
+  h_47d0a2826d5f8b 8,12,128,151-160,209
+src/store/forecastCycleHydration.ts
+  h_47d0a2826d5f8b 2,16
+src/store/forecastDayOutlookType.test.ts
+  h_47d0a2826d5f8b 1-86
+src/store/forecastLegacyGeneratedMigration.test.ts
+  h_47d0a2826d5f8b 1-133
+src/store/forecastLegacyImport.ts
+  h_47d0a2826d5f8b 2,19
+src/store/forecastOutlookReducers.ts
+  h_47d0a2826d5f8b 18-19,91-106
+src/store/forecastRollover.ts
+  h_47d0a2826d5f8b 14,53-72,84-90
+src/store/forecastRolloverProvenance.test.ts
+  h_47d0a2826d5f8b 1-30
+src/store/forecastSavedCycle.ts
+  h_47d0a2826d5f8b 3,10
+src/store/forecastSlice.test.ts
+  h_47d0a2826d5f8b 1280-1305
+src/store/forecastSlice.ts
+  h_47d0a2826d5f8b 66,75,327-332
+src/utils/categoricalLegacyMigration.test.ts
+  h_47d0a2826d5f8b 1-118
+src/utils/categoricalLegacyMigration.ts
+  h_47d0a2826d5f8b 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90504a7a131eb39924ca93f8bba2b693de666ea6",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
