@@ -262,7 +262,7 @@ export const AppLayout: React.FC = () => {
   useEffect(() => {
     // The beta banner publishes its height in --beta-banner-height (0px when hidden) so workspaces keep fitting the viewport.
     const navbarHeight = desktop ? DESKTOP_NAVBAR_HEIGHT : NAVBAR_HEIGHT;
-    document.documentElement.style.setProperty('--app-header-height', `calc(${navbarHeight} + var(--beta-banner-height, 0px))`);
+    document.documentElement.style.setProperty('--app-header-height', `calc(${navbarHeight} + var(--beta-banner-height, 0px) + var(--alert-banner-height, 0px))`);
   }, [desktop]);
 
   // Keyboard shortcuts for navigation

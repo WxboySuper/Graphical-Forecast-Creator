@@ -154,14 +154,8 @@ export const readBetterStackConfig = (env) => {
   return { token, statusPageId, resourceId, monitorId, requesterEmail };
 };
 
-/**
- * @param {object} api
- * @param {object} state
- * @param {(object) => Promise<void>} persist
- * @param {string} reportId
- * @param {string} message
- */
-const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, message) => {
+/** Resolves a status report and logs terminal Better Stack state errors. */
+const resolveStatusReport = async (api, reportId, message, logLabel) => {
   try {
     await createStatusUpdate({
       token: api.token,
@@ -173,8 +167,22 @@ const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, m
     }, api.fetchImpl);
   } catch (error) {
     if (!isTerminalBetterStackStateError(error)) throw error;
-    console.error('[tstm-status] late degraded report already closed in Better Stack; clearing tracked id', errorLogText(error));
+    console.error(`[tstm-status] ${logLabel}`, errorLogText(error));
   }
+};
+
+/**
+ * @param {object} api
+ * @param {object} state
+ * @param {(object) => Promise<void>} persist
+ * @param {string} reportId
+ * @param {string} message
+ */
+const resolveTrackedLateDegradedReport = async (api, state, persist, reportId, message) => {
+  await resolveStatusReport(
+    api, reportId, message,
+    'late degraded report already closed in Better Stack; clearing tracked id',
+  );
   state.lateDegradedReportId = null;
   await persist();
 };
@@ -276,39 +284,28 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
 };
 
 /**
- * Closes late degraded reports that a failed state write and rollback left open with no tracked id.
- * Only what a successful lookup returns is closed, so a failed lookup closes nothing. Terminal close
- * errors mean Better Stack already closed the report, so they are logged and skipped.
- *
- * @param {object} options
- * @param {object} options.api
- * @param {string} options.closeMessage the same notice the tracked close would post
- * @param {Array<unknown>} options.errors collects per-step failures for the caller
+ * Closes open reports with a title that no saved id points to. Only what a successful lookup returns is
+ * closed, and reports Better Stack already closed are logged and skipped.
  */
+const closeOrphanedReportsByTitle = async (api, { title, closeMessage, logLabel }) => {
+  const orphanIds = await listOpenStatusReportIds({
+    token: api.token,
+    statusPageId: api.statusPageId,
+    resourceId: api.resourceId,
+    title,
+  }, api.fetchImpl);
+  for (const reportId of orphanIds) {
+    await resolveStatusReport(api, reportId, closeMessage, logLabel);
+  }
+};
+
+/** Closes orphaned late degraded reports, collecting failures in `errors`. */
 const closeOrphanedLateReports = async ({ api, closeMessage, errors }) => {
-  await runSyncStep(errors, 'orphaned late degraded report close', async () => {
-    const orphanIds = await listOpenStatusReportIds({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      title: LATE_DEGRADED_TITLE,
-    }, api.fetchImpl);
-    for (const reportId of orphanIds) {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId,
-          message: closeMessage,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] orphaned late degraded report already closed in Better Stack; skipping', errorLogText(error));
-      }
-    }
-  });
+  await runSyncStep(errors, 'orphaned late degraded report close', () => closeOrphanedReportsByTitle(api, {
+    title: LATE_DEGRADED_TITLE,
+    closeMessage,
+    logLabel: 'orphaned late degraded report already closed in Better Stack; skipping',
+  }));
 };
 
 /**
@@ -457,6 +454,13 @@ export const runLateDataSync = async ({
   throwSyncErrors(errors, '[tstm-status] late-data sync partial failure');
 };
 
+/** Closes open monitor-outage reports that no saved id points to, after the monitor has recovered. */
+const closeOrphanedMonitorOutageReports = async (api) => closeOrphanedReportsByTitle(api, {
+  title: MONITOR_DOWN_TITLE,
+  closeMessage: MONITOR_RECOVERY_MESSAGE,
+  logLabel: 'orphaned monitor outage report already closed in Better Stack; skipping',
+});
+
 /**
  * @param {object} options
  * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
@@ -519,23 +523,16 @@ export const runMonitorOutageSync = async ({
 
   if (!activeMonitor && state.monitorOutageReportId) {
     await runSyncStep(errors, 'monitor outage report close', async () => {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId: state.monitorOutageReportId,
-          message: MONITOR_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
-      }
+      await resolveStatusReport(
+        api, state.monitorOutageReportId, MONITOR_RECOVERY_MESSAGE,
+        'monitor outage report already closed in Better Stack; clearing tracked id',
+      );
       state.monitorOutageReportId = null;
       state.trackedMonitorIncidentId = null;
       await persist();
     });
+  } else if (!activeMonitor) {
+    await runSyncStep(errors, 'orphaned monitor outage report close', () => closeOrphanedMonitorOutageReports(api));
   } else if (activeMonitor && state.trackedMonitorIncidentId && activeMonitor.id !== state.trackedMonitorIncidentId) {
     state.trackedMonitorIncidentId = activeMonitor.id;
     await persist();
@@ -598,19 +595,10 @@ export const runTrackedOpsStateTeardown = async ({ env, fetchImpl = fetch }) => 
 
   if (state.monitorOutageReportId) {
     await runSyncStep(errors, 'capability-disabled monitor outage close', async () => {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId: state.monitorOutageReportId,
-          message: MONITOR_RECOVERY_MESSAGE,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] monitor outage report already closed in Better Stack; clearing tracked id', errorLogText(error));
-      }
+      await resolveStatusReport(
+        api, state.monitorOutageReportId, MONITOR_RECOVERY_MESSAGE,
+        'monitor outage report already closed in Better Stack; clearing tracked id',
+      );
       state.monitorOutageReportId = null;
       state.trackedMonitorIncidentId = null;
       await persist();
