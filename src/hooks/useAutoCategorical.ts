@@ -5,9 +5,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '../store';
 import { applyAutoCategoricalSync, selectCurrentOutlooks, selectCurrentDay, setAutoCategoricalError } from '../store/forecastSlice';
 import { OutlookData } from '../types/outlooks';
 import { createDerivationController } from './categoricalWorker';
+import { clearStaleGeneratedCategorical, hasProbabilisticSource } from './autoCategoricalCleanup';
 import { toDerivationErrorMessage } from './categoricalErrors';
 
 const geometryIds = new WeakMap<object, number>();
@@ -123,6 +125,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
   const dispatch = useDispatch();
   const outlooks = useSelector(selectCurrentOutlooks);
   const currentDay = useSelector(selectCurrentDay);
+  const autoCategoricalError = useSelector((state: RootState) => state.forecast.autoCategoricalError);
   const processingRef = useRef(false);
   const lastProcessedRef = useRef<string>('');
   const latestHashRef = useRef<string>('');
@@ -145,28 +148,20 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
       return;
     }
 
+    // With nothing to derive from, record the baseline and clear any generated
+    // areas that outlived their source polygons. This runs before the unchanged
+    // hash check: an empty Day 3 has the same '' signature as the initial baseline,
+    // so a fresh mount would otherwise skip the cleanup.
+    if (!hasProbabilisticSource(outlooks, currentDay)) {
+      lastProcessedRef.current = currentHash;
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError);
+      return;
+    }
+
     // A successful derivation already handled this probabilistic state. The
     // generated categorical map changes Redux state, so checking hasChanges
     // here would start the same derivation again.
     if (currentHash === lastProcessedRef.current) {
-      return;
-    }
-
-    // Skip if there are no changes to process
-    let hasChanges = false;
-    if (currentDay === 1 || currentDay === 2) {
-      hasChanges = ['tornado', 'wind', 'hail'].some(type => {
-        const map = outlooks[type as keyof typeof outlooks];
-        return map instanceof Map && map.size > 0;
-      });
-    } else if (currentDay === 3) {
-      hasChanges = outlooks.totalSevere instanceof Map ? outlooks.totalSevere.size > 0 : false;
-    }
-
-    // With nothing to process, record the baseline and skip derivation so an
-    // empty mount does not spawn work that races with a follow-up edit.
-    if (!hasChanges) {
-      lastProcessedRef.current = currentHash;
       return;
     }
 
@@ -211,7 +206,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
           }
         }
       });
-  }, [controller, dispatch, outlooks, currentDay, processingRevision]);
+  }, [controller, dispatch, outlooks, currentDay, processingRevision, autoCategoricalError]);
 
   useEffect(() => () => controller.dispose(), [controller]);
 
