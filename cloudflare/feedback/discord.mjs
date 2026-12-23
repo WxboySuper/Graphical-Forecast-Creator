@@ -75,7 +75,8 @@ async function deliver(env, record) {
   try {
     // COALESCE keeps a thread already recorded by a status update instead of overwriting or clearing it.
     await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = COALESCE(discord_thread_id, ?) WHERE id = ?').bind(result.status, result.threadId, record.id).run();
-    if (result.threadId) {
+    // A separate updates webhook already received the change when it was made, so only the main webhook replays.
+    if (result.threadId && updateTarget(env, record).url === env.FEEDBACK_DISCORD_WEBHOOK_URL) {
       const current = await env.FEEDBACK_DB.prepare('SELECT status FROM feedback WHERE id = ?').bind(record.id).first();
       if (current?.status && current.status !== 'new' /* inserted rows start as 'new' */) await deliverStatusUpdate(env, record.id, current.status);
     }

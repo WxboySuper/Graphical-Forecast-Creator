@@ -956,6 +956,19 @@ test('a successful forum submission posts exactly one Discord message', async ()
   assert.equal(calls[0].body.thread_name !== undefined, true);
 });
 
+test('a status change already sent to the updates webhook is not replayed after delivery', async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url: new URL(url), body: JSON.parse(init.body) });
+    return Response.json({ id: '9', channel_id: '999999999999999999' });
+  };
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FEEDBACK_DISCORD_UPDATES_WEBHOOK_URL: 'https://discord.example/updates', FETCH: fetcher } });
+  db.rows = [{ id: 'fb-updates', status: 'handled', discord_status: 'pending', discord_thread_id: null }];
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-updates', category: 'bug', message: 'x', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.length, 1);
+});
+
 test('a status changed during pending delivery is posted once into the created thread', async () => {
   const calls = [];
   const fetcher = async (url, init) => {
@@ -1004,7 +1017,7 @@ test('a stale pending delivery with no thread can create a thread for a status u
       : Response.json({ message: 'thread required', code: 220001 }, { status: 400 });
   };
   const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
-  db.rows = [{ id: 'fb-stale', created_at: Date.now() - 60000, uid_hash: 'h', email: null, category: 'bug', message: 'stale delivery', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  db.rows = [{ id: 'fb-stale', created_at: env.NOW() - 60_000, uid_hash: 'h', email: null, category: 'bug', message: 'stale delivery', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
   await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-stale', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
   await Promise.all(waits);
   assert.equal(calls.length, 2);
