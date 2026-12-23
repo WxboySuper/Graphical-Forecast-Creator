@@ -13,7 +13,7 @@ const ipRequest = (method, path, ip = '203.0.113.7') => new Request(`https://bet
   method, headers: { 'cf-connecting-ip': ip },
 });
 
-test('every VPS-limited route maps to its own per-IP binding', () => {
+test('every VPS-limited route maps to its per-IP binding, TSTM reads sharing one', () => {
   assert.deepEqual(Object.keys(IP_RATE_LIMITED_ROUTES).sort(), [
     'GET /api/admin/metrics',
     'GET /api/capabilities/status',
@@ -32,6 +32,8 @@ test('every VPS-limited route maps to its own per-IP binding', () => {
   assert.equal(IP_RATE_LIMITED_ROUTES['POST /api/billing/webhook'].binding, RATE_LIMIT_BINDINGS.billingWebhook);
   assert.equal(IP_RATE_LIMITED_ROUTES['GET /api/tstm/latest'].binding, RATE_LIMIT_BINDINGS.tstmRead);
   assert.equal(IP_RATE_LIMITED_ROUTES['GET /api/tstm/status'].binding, RATE_LIMIT_BINDINGS.tstmRead);
+  assert.equal(IP_RATE_LIMITED_ROUTES['HEAD /api/tstm/latest'].binding, RATE_LIMIT_BINDINGS.tstmRead);
+  assert.equal(IP_RATE_LIMITED_ROUTES['HEAD /api/tstm/status'].binding, RATE_LIMIT_BINDINGS.tstmRead);
 });
 
 test('a refused VPS-limited route answers 429 with Retry-After and is keyed by the client IP', async () => {

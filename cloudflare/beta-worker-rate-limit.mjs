@@ -23,16 +23,18 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
  * Per-IP limits that run before authentication, as the VPS limiters do, so a refused request does no D1 or Stripe
  * work. Keys are `METHOD /path`. Limits are pinned in wrangler.*.clerk-d1.jsonc, not here.
  */
+const TSTM_LIMIT_MESSAGE = 'Too many Auto-TSTM requests right now. Please wait a moment and try again.';
+
 export const IP_RATE_LIMITED_ROUTES = Object.freeze({
   'POST /api/billing/portal': { binding: RATE_LIMIT_BINDINGS.billingPortal, message: 'Too many billing portal requests right now. Please wait a moment and try again.' },
   'GET /api/admin/metrics': { binding: RATE_LIMIT_BINDINGS.adminMetrics, message: 'Too many admin metric requests right now. Please wait a moment and try again.' },
   'POST /api/metrics/event': { binding: RATE_LIMIT_BINDINGS.metricsEvent, message: 'Too many metrics events right now. Please wait a moment and try again.' },
   'GET /api/capabilities/status': { binding: RATE_LIMIT_BINDINGS.capabilitiesStatus, message: 'Too many capability requests right now. Please wait a moment and try again.' },
   // HEAD is served by the same read path as GET (tstm-worker.mjs strips only the body), so it shares the budget.
-  'GET /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
-  'HEAD /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
-  'GET /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
-  'HEAD /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
+  'GET /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: TSTM_LIMIT_MESSAGE },
+  'HEAD /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: TSTM_LIMIT_MESSAGE },
+  'GET /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: TSTM_LIMIT_MESSAGE },
+  'HEAD /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: TSTM_LIMIT_MESSAGE },
   'POST /api/billing/webhook': { binding: RATE_LIMIT_BINDINGS.billingWebhook, message: 'Too many billing webhook requests right now. Please wait a moment and try again.' },
 });
 
