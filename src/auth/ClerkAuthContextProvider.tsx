@@ -669,9 +669,18 @@ const resolveClerkAuthStatus = (context: ClerkAuthStatusContext): AuthStatus => 
 
 /** True while older history on this device may still need copying to the signed-in account. */
 const isAwaitingCarryOver = (userId: string | undefined, bootstrapKey: string, error: string | null): boolean => {
-  if (!userId || bootstrapKey === userId || error) return false;
-  return hasUncarriedHistory(userId);
+  if (!userId) return false;
+  const settled = bootstrapKey === userId || Boolean(error);
+  return !settled && hasUncarriedHistory(userId);
 };
+
+/** Holds the account back while its older history is copied, so editors do not open an empty draft first. */
+const useVisibleClerkAccount = (
+  currentUser: User | null,
+  status: AuthStatus,
+  awaitingCarryOver: boolean,
+): { user: User | null; status: AuthStatus } =>
+  awaitingCarryOver ? { user: null, status: 'loading' } : { user: currentUser, status };
 
 const useClerkSession = () => {
   const { isLoaded, isSignedIn, getToken } = useClerkAuth();
@@ -950,13 +959,14 @@ export const ClerkAuthContextProvider: React.FC<{ children: React.ReactNode }> =
   const updateSyncedSettings = useClerkSettings({ session, preferences, state, currentUser, putSettings });
   const { signOutUser, deleteAccount } = useClerkAccountActions({ session, state, backend, refreshBetaAccess });
   const hasInitializedSettings = Boolean(currentUser && state.bootstrapKey === currentUser.uid && state.hasInitializedSettingsRef.current);
-  // Holding the account back keeps editors from opening an empty draft before the old one is copied.
-  const awaitingCarryOver = isAwaitingCarryOver(session.clerkUser?.id, state.bootstrapKey, state.error);
-  const visibleUser = awaitingCarryOver ? null : currentUser;
-  const authStatus = awaitingCarryOver ? 'loading' : resolveClerkAuthStatus({
-    isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
-    isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
-  });
+  const { user: visibleUser, status: authStatus } = useVisibleClerkAccount(
+    currentUser,
+    resolveClerkAuthStatus({
+      isLoaded: session.isLoaded, isUserLoaded: session.isUserLoaded, error: state.error,
+      isSignedIn: session.isSignedIn, hasInitializedSettings, currentUser,
+    }),
+    isAwaitingCarryOver(session.clerkUser?.id, state.bootstrapKey, state.error),
+  );
 
   const retryBetaAccess = useCallback(() => {
     clearBetaSessionRejection();
