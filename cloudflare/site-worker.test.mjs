@@ -630,3 +630,16 @@ test('getTrustedClientIp accepts matching secrets and rejects mismatched, empty,
     );
   }
 });
+
+test('a failed non-HTML response under the assets mount is not cached either', async () => {
+  const upstream = new Response('boom', {
+    status: 500,
+    headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=31536000, immutable' },
+  });
+  const response = await worker.fetch(new Request('https://app.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.resolve(upstream) },
+  });
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(await response.text(), 'boom');
+});
