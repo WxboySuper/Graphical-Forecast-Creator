@@ -1,0 +1,29 @@
+src/hooks/useFileLoader.ts
+  s_8c8204abf34a4a::t_75d3fa6f1297d3 9
+  s_8c8204abf34a4a::t_356f12d65be8fe 35-37
+src/utils/importParseErrors.ts
+  s_8c8204abf34a4a::t_45c3c42685c5ed 1-23
+src/utils/fileUtils.ts
+  s_8c8204abf34a4a::t_564d4348d543a0 26
+  s_8c8204abf34a4a::t_affdaf18181b7a 147-155
+  s_8c8204abf34a4a::t_00e1955a1e76a5 158-163,169,176-180
+src/utils/forecastTransfer/kmlImportUtils.ts
+  s_8c8204abf34a4a::t_89f7f146a26c9f 73-78
+  s_8c8204abf34a4a::t_7bf49ee482d8d6 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8d6043b9b4b0a68b0302829c4d1a78efb20b2a50",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
