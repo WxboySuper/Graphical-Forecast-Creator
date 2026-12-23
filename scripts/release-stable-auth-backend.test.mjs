@@ -92,11 +92,15 @@ test('the clerk-d1 job runs backup, then restore verification, then migrations, 
   const runs = jobs.deploy_clerk_d1.steps.map((step) => step.run ?? '');
   const indexOf = (pattern) => runs.findIndex((run) => pattern.test(run));
   const backup = indexOf(/d1 export gfc-production --remote/);
-  const verify = indexOf(/cmp --silent/);
   const migrate = indexOf(/d1 migrations apply gfc-production --remote/);
   const deploy = indexOf(/ deploy --config cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc/);
-  assert.ok(backup >= 0 && verify > backup, 'D1 export must precede its round-trip verification');
-  assert.ok(migrate > verify, 'migrations must wait for a verified backup');
+  const backupScript = runs[backup];
+  assert.ok(backup >= 0, 'the backup step must exist');
+  const exportAt = backupScript.indexOf('d1 export');
+  const readBackAt = backupScript.indexOf('r2 object get');
+  const compareAt = backupScript.indexOf('cmp --silent');
+  assert.ok(exportAt >= 0 && exportAt < readBackAt && readBackAt < compareAt, 'export, read back, then compare, in that order');
+  assert.ok(migrate > backup, 'migrations must wait for the verified backup step');
   assert.ok(deploy > migrate, 'the Worker must deploy after migrations');
 });
 
@@ -117,7 +121,7 @@ test('the clerk-d1 job checks out the commit the release job pushed, not a movin
 test('the clerk-d1 job has a visible rollback hint on failure, like the beta deploy', () => {
   const hint = jobs.deploy_clerk_d1.steps.find((step) => step.if === 'failure()');
   assert.ok(hint, 'a failure() step must print the rollback and restore commands');
-  assert.match(hint.run, /wrangler rollback --config cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc/);
+  assert.match(hint.run, /rollback --config cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc/);
 });
 
 function isClerkStep(job, name) {
