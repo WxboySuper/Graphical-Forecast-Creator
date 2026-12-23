@@ -168,7 +168,7 @@ describe('month, hazard, and convective-season derivations', () => {
     expect(getHazardSlices(sparse)).toBeNull();
   });
 
-  test('convective placeholder window is April to July for both samples', () => {
+  test('convective window is April to July for both samples', () => {
     expect([...CONVECTIVE_WINDOW_MONTHS]).toEqual([3, 4, 5, 6]);
     expect(MONTH_NAMES[CONVECTIVE_WINDOW_MONTHS[0]]).toBe('April');
     expect(MONTH_NAMES[CONVECTIVE_WINDOW_MONTHS[3]]).toBe('July');

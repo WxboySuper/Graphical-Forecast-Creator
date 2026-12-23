@@ -635,12 +635,6 @@
   text-transform: uppercase;
 }
 
-.yif-badge--placeholder {
-  background: var(--yif-paper-lift);
-  color: var(--yif-ink);
-  border-color: var(--yif-rule-strong);
-}
-
 /* ===== Buttons ===== */
 
 .yif .yif-btn {

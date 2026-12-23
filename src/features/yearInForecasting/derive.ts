@@ -58,7 +58,7 @@ export interface PeakMonthSummary {
   activeMonths: number;
 }
 
-/** April through July, used as a clearly labelled placeholder because GFC does not tag convective seasons yet. */
+/** The convective season: April through July. */
 export const CONVECTIVE_WINDOW_MONTHS = [3, 4, 5, 6] as const;
 
 export const HAZARD_ORDER: readonly HazardKey[] = ['hail', 'wind', 'tornado'];
@@ -165,7 +165,7 @@ export const getPeakMonth = (data: YearInForecastingData): PeakMonthSummary | nu
   };
 };
 
-/** Forecast counts for the April to July placeholder window, plus their share of the year. */
+/** Forecast counts for the April to July window, plus their share of the year. */
 export const getConvectiveWindow = (data: YearInForecastingData): ConvectiveWindow => {
   const months = CONVECTIVE_WINDOW_MONTHS.map((month) => ({
     month,

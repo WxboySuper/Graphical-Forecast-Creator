@@ -181,7 +181,7 @@ const TornadoesScene: React.FC<GenericSceneProps> = ({ reducedMotion }) => {
     <div className="yif-generic__content yif-generic__tornadoes">
       <div className="yif-generic__tornado-head">
         <div className="yif-generic__head-copy">
-          <p className="yif-eyebrow">January 1 – December 19</p>
+          <p className="yif-eyebrow">January 1 – {GENERIC_YEAR_DATA.throughDate.replace(/, \d{4}$/, '')}</p>
           <h1 id="yif-generic-heading" className="yif-title yif-title--display">
             Tornado reports so far
           </h1>

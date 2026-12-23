@@ -1,6 +1,6 @@
 /**
  * Scenes that present a reveal without requiring input: cover, the year in numbers,
- * graded forecasts, the convective-season placeholder, and the forecaster type.
+ * graded forecasts, the convective season, and the forecaster type.
  */
 import { useState, type CSSProperties } from 'react';
 import { describeFocusSpan, type YearCopy } from './copy';
@@ -158,10 +158,9 @@ export const GradedScene: React.FC<SceneProps> = ({ data, copy, active, reducedM
   );
 };
 
-/** Placeholder window and range badges. */
+/** Month range badge. */
 const ConvectiveBadges: React.FC<{ copy: YearCopy['convective'] }> = ({ copy }) => (
   <div className="yif-badge-row">
-    <span className="yif-badge yif-badge--placeholder">{copy.badge}</span>
     <span className="yif-badge">{copy.windowLabel}</span>
   </div>
 );
@@ -190,7 +189,7 @@ const SeasonColumn: React.FC<SeasonColumnProps> = ({ entry, index, max, revealed
   );
 };
 
-/** April to July placeholder window breakdown. */
+/** April to July breakdown. */
 export const ConvectiveScene: React.FC<SceneProps> = ({ copy, derived, active, reducedMotion }) => {
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 160 });
   const { convective } = derived;
