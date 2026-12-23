@@ -1247,6 +1247,39 @@ test('user settings refuse keys outside the Firestore settings allowlist and kee
   });
 });
 
+const validGhostOutlooks = { tornado: true, wind: false, hail: false, categorical: true, totalSevere: false, 'day4-8': false };
+
+test('user settings accept valid scalar fields and refuse wrong types, enums and ghost outlook shapes', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = {
+      darkMode: true, baseMapStyle: 'carto-light', stateBorders: false, counties: true,
+      ghostOutlooks: validGhostOutlooks, defaultForecasterName: 'f'.repeat(200), forecastUiVariant: 'tabbed_toolbar',
+    };
+    assert.equal((await putSettings(db, accepted)).status, 200);
+    const refused = [
+      { darkMode: 'yes' },
+      { stateBorders: 1 },
+      { counties: null },
+      { baseMapStyle: 'mapbox' },
+      { baseMapStyle: 'carto-dark' },
+      { defaultForecasterName: 'f'.repeat(201) },
+      { defaultForecasterName: 42 },
+      { forecastUiVariant: 'sidebar' },
+      { ghostOutlooks: { ...validGhostOutlooks, extra: true } },
+      { ghostOutlooks: { tornado: true, wind: false, hail: false, categorical: true, totalSevere: false } },
+      { ghostOutlooks: { ...validGhostOutlooks, wind: 'yes' } },
+      { ghostOutlooks: [true, false] },
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, accepted);
+  });
+});
+
 test('custom products validate IDs and support account-scoped CRUD with version checks', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
