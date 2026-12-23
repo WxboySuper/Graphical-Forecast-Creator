@@ -19,6 +19,7 @@ import {
   claimAnonymousForecastLedger,
   recordForecastLedgerChange,
 } from './forecastLedger';
+import { HISTORY_CARRIED_OVER_EVENT } from './accountHistoryCarryOver';
 import {
   DEFAULT_FORECAST_WORKSPACE,
   resolveForecastWorkspaceId,
@@ -350,6 +351,17 @@ export const useCycleHistoryPersistence = (userId?: string | null): void => {
     if (snapshot.cycles.length > 0) {
       dispatch(loadCycleHistory(snapshot));
     }
+  }, [dispatch, userId]);
+
+  useEffect(() => {
+    /** Reads storage again after history arrived from the account's old id. */
+    const reload = () => {
+      const snapshot = loadCycleHistorySnapshotFromStorage(userId);
+      backfillForecastLedger(userId, snapshot.cycles);
+      if (snapshot.cycles.length > 0) dispatch(loadCycleHistory(snapshot));
+    };
+    window.addEventListener(HISTORY_CARRIED_OVER_EVENT, reload);
+    return () => window.removeEventListener(HISTORY_CARRIED_OVER_EVENT, reload);
   }, [dispatch, userId]);
 };
 

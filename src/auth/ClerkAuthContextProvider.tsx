@@ -29,6 +29,7 @@ import {
 } from './AuthProvider';
 import type { AuthBackend } from './AuthBackend';
 import { createClerkAuthBackend } from './clerkAuthBackend';
+import { carryOverAccountHistory } from '../utils/accountHistoryCarryOver';
 const shouldResetForClerkAccountChange = (isSignedIn: boolean, userId: string | undefined, bootstrapKey: string): boolean => {
   if (!isSignedIn) return false;
   if (!userId) return false;
@@ -287,6 +288,12 @@ function readMigrationWarningString(value: unknown): string | null {
 const selectClerkMigrationWarning = (bootstrapKey: string, userId: string | undefined, warning: string | null): string | null =>
   bootstrapKey === userId ? warning : null;
 
+/** Brings history saved on this device under the account's old id over to the new one. */
+const carryOverClerkHistory = (body: Record<string, unknown>, userId: string): void => {
+  const legacyUid = (body.user as { legacyUid?: unknown } | undefined)?.legacyUid;
+  if (typeof legacyUid === 'string' && legacyUid) carryOverAccountHistory(legacyUid, userId);
+};
+
 /** Applies remote settings from bootstrap, or seeds fallback settings from local state when the account has none yet. */
 const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: ClerkBootstrapContext): void => {
   const settings = readRemoteSettings(body?.settings ?? undefined);
@@ -311,6 +318,7 @@ const applyClerkBootstrapSettings = (body: Record<string, unknown>, context: Cle
 const applyClerkBootstrapResponse = (body: Record<string, unknown>, requestId: number, context: ClerkBootstrapContext): void => {
   if (requestId !== context.betaAccessRequestIdRef.current) return;
   if (!context.clerkUserId) return;
+  carryOverClerkHistory(body, context.clerkUserId);
   context.setBetaAccess(readClerkBetaAccess(body));
   applyClerkBootstrapSettings(body, context);
   context.hasInitializedSettingsRef.current = true;

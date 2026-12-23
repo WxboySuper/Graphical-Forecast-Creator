@@ -165,6 +165,8 @@ const NO_SNAPSHOT_MIGRATION_WARNING = 'No saved GFC data was found for this sign
 async function bootstrapAccount(env, user) {
   return json({
     user: { id: user.clerk_id, email: user.email, displayName: user.display_name, betaAccess: Boolean(user.beta_access), migrationStatus: user.migration_status,
+      // The old account id, so the app can find history this device saved under it.
+      ...(user.legacy_uid && { legacyUid: user.legacy_uid }),
       migrationWarning: user.migration_status === 'no_match' ? NO_SNAPSHOT_MIGRATION_WARNING : null },
     settings: await readJsonRecord(env.DB, 'user_settings', user.clerk_id),
     entitlement: await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id),
