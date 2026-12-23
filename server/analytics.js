@@ -3,6 +3,7 @@
 const { initSentry } = require('./sentry');
 const { configureApp } = require('./analytics-app');
 const { ensureCustomProductsCapabilityAtStartup } = require('./feature-capabilities');
+const { logWriteFreezeState } = require('./write-freeze');
 
 /** Loads env vars, creates the Express app, and binds the analytics server. */
 async function start() {
@@ -18,6 +19,7 @@ async function start() {
   await ensureCustomProductsCapabilityAtStartup();
   const { logCapabilityStartupState } = require('./capabilities');
   logCapabilityStartupState(process.env);
+  logWriteFreezeState(process.env);
 
   // Bind to loopback only — never exposed to the internet directly (nginx proxies in)
   app.listen(PORT, '127.0.0.1', () => {
