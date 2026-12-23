@@ -92,3 +92,13 @@ test('deleting a hosted cycle with no legacy copy removes the payload and the me
   expect(deleteDoc).toHaveBeenCalledTimes(2);
   expect(updateDoc).not.toHaveBeenCalled();
 });
+
+test('a hidden legacy entry does not blame other listed copies when it blocks the delete', async () => {
+  // 'cycle-bad' is stored but does not normalize, so the library never lists it.
+  mockLegacyStore({ 'cycle-a': record, 'cycle-bad': 'not a cycle' });
+  const result = await deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' });
+  expect(result.success).toBe(false);
+  expect(result.error).not.toMatch(/other older copies/i);
+  expect(result.error).toMatch(/cannot (see|show)/i);
+  expect(updateDoc).not.toHaveBeenCalled();
+});
