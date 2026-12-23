@@ -1,0 +1,19 @@
+desktop/build/icon.svg
+  s_51d123fa367c20::t_ebf16320b2a7a4 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7673cf62d8c6185a7986043eb52226de92ef079",
+  "prompts": {},
+  "sessions": {
+    "s_51d123fa367c20": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c21a4fb1-bb5b-453f-a33c-52ffcb7b188b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
