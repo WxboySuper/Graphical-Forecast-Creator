@@ -19,6 +19,8 @@ test('every VPS-limited route maps to its own per-IP binding', () => {
     'GET /api/capabilities/status',
     'GET /api/tstm/latest',
     'GET /api/tstm/status',
+    'HEAD /api/tstm/latest',
+    'HEAD /api/tstm/status',
     'POST /api/billing/portal',
     'POST /api/billing/webhook',
     'POST /api/metrics/event',

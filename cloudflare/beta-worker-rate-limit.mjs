@@ -28,8 +28,11 @@ export const IP_RATE_LIMITED_ROUTES = Object.freeze({
   'GET /api/admin/metrics': { binding: RATE_LIMIT_BINDINGS.adminMetrics, message: 'Too many admin metric requests right now. Please wait a moment and try again.' },
   'POST /api/metrics/event': { binding: RATE_LIMIT_BINDINGS.metricsEvent, message: 'Too many metrics events right now. Please wait a moment and try again.' },
   'GET /api/capabilities/status': { binding: RATE_LIMIT_BINDINGS.capabilitiesStatus, message: 'Too many capability requests right now. Please wait a moment and try again.' },
+  // HEAD is served by the same read path as GET (tstm-worker.mjs strips only the body), so it shares the budget.
   'GET /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
+  'HEAD /api/tstm/latest': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
   'GET /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
+  'HEAD /api/tstm/status': { binding: RATE_LIMIT_BINDINGS.tstmRead, message: 'Too many Auto-TSTM requests right now. Please wait a moment and try again.' },
   'POST /api/billing/webhook': { binding: RATE_LIMIT_BINDINGS.billingWebhook, message: 'Too many billing webhook requests right now. Please wait a moment and try again.' },
 });
 
