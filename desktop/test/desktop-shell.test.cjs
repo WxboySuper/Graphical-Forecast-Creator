@@ -1,0 +1,119 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {
+  DESKTOP_COMMANDS,
+  DESKTOP_IPC,
+  TITLE_BAR_HEIGHT,
+  buildAppMenuTemplate,
+  buildMoreMenuTemplate,
+  isDesktopCommand,
+  isTrustedAppFrame,
+  normalizeTitleBarTheme,
+  titleBarOverlayFor,
+} = require('../src/desktop-shell.cjs');
+
+const APP_ORIGIN = 'https://app.gfcweather.com';
+
+test('title bar themes map to the navbar colours in light and dark mode', () => {
+  assert.deepEqual(titleBarOverlayFor('light'), { color: '#ffffff', symbolColor: '#0f172a', height: TITLE_BAR_HEIGHT });
+  assert.deepEqual(titleBarOverlayFor('dark'), { color: '#0f172a', symbolColor: '#e2e8f0', height: TITLE_BAR_HEIGHT });
+});
+
+test('unknown title bar themes fall back to light', () => {
+  assert.equal(normalizeTitleBarTheme('dark'), 'dark');
+  assert.equal(normalizeTitleBarTheme('light'), 'light');
+  assert.equal(normalizeTitleBarTheme('purple'), 'light');
+  assert.equal(normalizeTitleBarTheme(undefined), 'light');
+});
+
+test('only the known commands pass the renderer allowlist', () => {
+  for (const command of DESKTOP_COMMANDS) assert.equal(isDesktopCommand(command), true);
+  assert.equal(isDesktopCommand('quit'), false);
+  assert.equal(isDesktopCommand('__proto__'), false);
+  assert.equal(isDesktopCommand(42), false);
+});
+
+test('only the main frame of the app origin is trusted to call the bridge', () => {
+  const mainFrame = { url: `${APP_ORIGIN}/forecast/severe` };
+  assert.equal(isTrustedAppFrame(mainFrame, mainFrame, APP_ORIGIN), true);
+  // A sign-in popup or iframe is a different frame object, even on the same origin.
+  assert.equal(isTrustedAppFrame({ url: `${APP_ORIGIN}/x` }, mainFrame, APP_ORIGIN), false);
+  assert.equal(isTrustedAppFrame({ url: 'https://accounts.google.com/o/oauth2' }, { url: 'https://accounts.google.com/' }, APP_ORIGIN), false);
+  assert.equal(isTrustedAppFrame({ url: 'https://evil.example' }, { url: 'https://evil.example' }, APP_ORIGIN), false);
+  assert.equal(isTrustedAppFrame({ url: 'not a url' }, { url: 'not a url' }, APP_ORIGIN), false);
+  assert.equal(isTrustedAppFrame(null, mainFrame, APP_ORIGIN), false);
+});
+
+test('the app menu keeps Ctrl+O as the import accelerator and sends it as a command', () => {
+  const sent = [];
+  const template = buildAppMenuTemplate({ onCommand: (command) => sent.push(command) });
+  const file = template.find((item) => item.label === 'File');
+  const open = file.submenu.find((item) => item.accelerator === 'CmdOrCtrl+O');
+  assert.ok(open, 'Ctrl+O is registered');
+  open.click();
+  assert.deepEqual(sent, ['import']);
+});
+
+test('the app menu does not add a second Ctrl+1..4 navigation set that the web app already owns', () => {
+  const template = buildAppMenuTemplate({ onCommand: () => {} });
+  const accelerators = JSON.stringify(template);
+  assert.equal(accelerators.includes('CmdOrCtrl+1'), false);
+  assert.equal(accelerators.includes('CmdOrCtrl+2'), false);
+  assert.equal(accelerators.includes('CmdOrCtrl+3'), false);
+  assert.equal(accelerators.includes('CmdOrCtrl+4'), false);
+});
+
+test('the more menu lists the native items and routes web-only actions back to the page', () => {
+  const calls = [];
+  const template = buildMoreMenuTemplate({
+    version: '3.0.0-beta.62',
+    channel: 'beta',
+    channels: { stable: 'Stable', beta: 'Beta' },
+    onCommand: (command) => calls.push(`command:${command}`),
+    onCheckUpdates: () => calls.push('check'),
+    onSetChannel: (id) => calls.push(`channel:${id}`),
+    onReportProblem: () => calls.push('report'),
+    onOpenLogs: () => calls.push('logs'),
+  });
+  const labels = template.map((item) => item.label).filter(Boolean);
+  assert.equal(labels[0], 'Version 3.0.0-beta.62 (beta)');
+  assert.equal(template[0].enabled, false);
+  for (const label of ['Check for updates', 'Update channel', 'Documentation', 'Send feedback', 'Terms of Service', 'Privacy Policy', 'Report a problem', 'Open log folder']) {
+    assert.ok(labels.includes(label), `${label} is listed`);
+  }
+  template.find((item) => item.label === 'Documentation').click();
+  template.find((item) => item.label === 'Send feedback').click();
+  template.find((item) => item.label === 'Check for updates').click();
+  template.find((item) => item.label === 'Report a problem').click();
+  template.find((item) => item.label === 'Open log folder').click();
+  assert.deepEqual(calls, ['command:documentation', 'command:feedback', 'check', 'report', 'logs']);
+});
+
+test('the channel submenu marks the current channel and switches on click', () => {
+  const calls = [];
+  const template = buildMoreMenuTemplate({
+    version: '3.0.0',
+    channel: 'stable',
+    channels: { stable: 'Stable', beta: 'Beta' },
+    onCommand: () => {},
+    onCheckUpdates: () => {},
+    onSetChannel: (id) => calls.push(id),
+    onReportProblem: () => {},
+    onOpenLogs: () => {},
+  });
+  const channel = template.find((item) => item.label === 'Update channel').submenu;
+  assert.equal(channel.find((item) => item.label === 'Stable').checked, true);
+  assert.equal(channel.find((item) => item.label === 'Beta').checked, false);
+  channel.find((item) => item.label === 'Beta').click();
+  assert.deepEqual(calls, ['beta']);
+});
+
+test('IPC channel names are fixed strings', () => {
+  assert.deepEqual(DESKTOP_IPC, {
+    showMenu: 'gfc:show-app-menu',
+    setTitleBarTheme: 'gfc:set-titlebar-theme',
+    command: 'gfc:command',
+  });
+});

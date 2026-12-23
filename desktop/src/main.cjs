@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, dialog, Menu, net, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } = require('electron');
 const {
   cleanUserAgent,
   isPopupAllowed,
@@ -13,6 +13,13 @@ const {
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
+const {
+  DESKTOP_IPC,
+  buildAppMenuTemplate,
+  buildMoreMenuTemplate,
+  isTrustedAppFrame,
+  titleBarOverlayFor,
+} = require('./desktop-shell.cjs');
 const { createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
@@ -165,8 +172,18 @@ const createWindow = () => {
     title: 'Graphical Forecast Creator',
     icon: iconFile,
     backgroundColor: '#0b1220',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    // The navbar draws the title bar. The window keeps only its caption buttons, in the overlay colours.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { ...titleBarOverlayFor('light') },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
+      additionalArguments: [`--gfc-app-origin=${APP_ORIGIN}`],
+    },
   });
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
       beginBrowserSignIn();
@@ -176,7 +193,16 @@ const createWindow = () => {
     if (isSignInUrl(url)) {
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: { width: 520, height: 700, parent: mainWindow, autoHideMenuBar: true, icon: iconFile },
+        // Sign-in popups keep the normal frame and have no menu bar.
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 700,
+          parent: mainWindow,
+          titleBarStyle: 'default',
+          autoHideMenuBar: true,
+          menuBarVisible: false,
+          icon: iconFile,
+        },
       };
     }
     openExternalIfSafe(url);
@@ -236,40 +262,66 @@ const createWindow = () => {
   void mainWindow.loadURL(`${APP_ORIGIN}/`);
 };
 
-const buildMenu = (channel) => {
-  const channelItem = (id, label) => ({
-    label,
-    type: 'radio',
-    checked: channel === id,
-    click: () => {
-      try {
-        writeChannel(settingsFile(), id);
-      } catch (error) {
-        log(`saving channel failed: ${error && error.message}`);
-      }
-      buildMenu(id);
-      void switchChannel(id);
-    },
+// The update channel the window is on. The "more" menu reads it each time it opens.
+let currentChannel = 'stable';
+
+/** Sends a menu command to the page. The menu only ever targets the app window. */
+const sendCommand = (command) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  focusMainWindow();
+  mainWindow.webContents.send(DESKTOP_IPC.command, command);
+};
+
+/** Switches the update channel from the "more" menu, remembers the choice and checks the new feed. */
+const setChannel = (id) => {
+  try {
+    writeChannel(settingsFile(), id);
+  } catch (error) {
+    log(`saving channel failed: ${error && error.message}`);
+  }
+  currentChannel = id;
+  void switchChannel(id);
+};
+
+/** The overflow menu opened from the navbar. The menu bar itself is hidden, so this is the only place for these items. */
+const buildMoreMenu = () =>
+  Menu.buildFromTemplate(buildMoreMenuTemplate({
+    version: app.getVersion(),
+    channel: currentChannel,
+    onCommand: sendCommand,
+    onCheckUpdates: () => void checkForUpdates({ manual: true }),
+    onSetChannel: setChannel,
+    onReportProblem: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose'),
+    onOpenLogs: () => void shell.showItemInFolder(logFile()),
+  }));
+
+/** Installs the hidden menu that holds the keyboard accelerators. Its menu bar is never shown. */
+const installAppMenu = () => {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate({ onCommand: sendCommand })));
+};
+
+const toCoordinate = (value) => (Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
+
+/** Only the app's own top frame may use the bridge. Anything else is ignored without a reply. */
+const isTrustedBridgeSender = (event) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return false;
+  return isTrustedAppFrame(event.senderFrame, mainWindow.webContents.mainFrame, APP_ORIGIN);
+};
+
+const registerBridgeHandlers = () => {
+  ipcMain.on(DESKTOP_IPC.showMenu, (event, point) => {
+    if (!isTrustedBridgeSender(event) || !point) return;
+    buildMoreMenu().popup({ window: mainWindow, x: toCoordinate(point.x), y: toCoordinate(point.y) });
   });
-  const template = [
-    { label: 'File', submenu: [{ role: 'quit' }] },
-    { role: 'editMenu' },
-    { role: 'viewMenu' },
-    { role: 'windowMenu' },
-    {
-      label: 'Help',
-      submenu: [
-        { label: `Version ${app.getVersion()} (${channel})`, enabled: false },
-        { label: 'Check for updates', click: () => void checkForUpdates({ manual: true }) },
-        { label: 'Update channel', submenu: [channelItem('stable', 'Stable'), channelItem('beta', 'Beta')] },
-        { type: 'separator' },
-        { label: 'Open gfcweather.com', click: () => openExternalIfSafe('https://gfcweather.com') },
-        { label: 'Report a problem', click: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose') },
-        { label: 'Open log folder', click: () => void shell.showItemInFolder(logFile()) },
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  ipcMain.on(DESKTOP_IPC.setTitleBarTheme, (event, theme) => {
+    // macOS keeps its own traffic lights, so there is no overlay to colour.
+    if (!isTrustedBridgeSender(event) || process.platform === 'darwin') return;
+    try {
+      mainWindow.setTitleBarOverlay(titleBarOverlayFor(theme));
+    } catch (error) {
+      log(`setting the title bar failed: ${error && error.message}`);
+    }
+  });
 };
 
 if (!app.requestSingleInstanceLock()) {
@@ -285,8 +337,10 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
     session.defaultSession.protocol.handle('https', handleHttpsRequest);
     const channel = readChannel(settingsFile(), buildInfo.channel);
+    currentChannel = channel;
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
-    buildMenu(channel);
+    installAppMenu();
+    registerBridgeHandlers();
     createWindow();
     initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
   });

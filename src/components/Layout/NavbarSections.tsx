@@ -5,7 +5,7 @@
  * route registration or authorization policy.
  */
 import { useRef, useState } from 'react';
-import type { FC, ReactNode } from 'react';
+import type { FC, ReactNode, MouseEvent as ReactMouseEvent } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import {
   Map,
@@ -57,6 +57,7 @@ import {
 import { ForecastNavigationMenu } from './ForecastMenu';
 import type { LucideIcon } from 'lucide-react';
 import { MARKETING_PRICING_URL, MARKETING_UPDATES_URL } from '../../config/marketingLinks';
+import { getDesktopBridge, isDesktopApp } from '../../desktop/desktopBridge';
 declare const __GFC_APP_VERSION__: string;
 
 const appVersion = formatDisplayVersion(typeof __GFC_APP_VERSION__ !== 'undefined' ? __GFC_APP_VERSION__ : 'dev');
@@ -335,6 +336,34 @@ const MoreActionsMenu: FC<{
   );
 };
 
+/** In the desktop app the overflow button opens the native menu, which lists the same actions. */
+const DesktopMoreButton: FC = () => {
+  const openNativeMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    getDesktopBridge()?.showAppMenu(rect.left, rect.bottom);
+  };
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="More actions"
+      title="More"
+      onClick={openNativeMenu}
+      className="app-navbar__actionButton app-navbar__iconButton"
+    >
+      <MoreHorizontal className="h-5 w-5" />
+    </Button>
+  );
+};
+
+/** Chooses the overflow control for this shell: the web dropdown in the browser, the native menu on desktop. */
+const MoreActions: FC<{
+  onViewTerms?: () => void;
+  onViewPrivacyPolicy?: () => void;
+  onToggleDocumentation?: () => void;
+}> = (props) => (isDesktopApp() ? <DesktopMoreButton /> : <MoreActionsMenu {...props} />);
+
 /** Utility cluster containing account, dark-mode toggle, and overflow menu. */
 const RightUtilityCluster: FC<RightActionsProps> = ({ darkMode, onViewTerms, onViewPrivacyPolicy, onToggleDocumentation, onToggleDarkMode }) => {
   const { hostedAuthEnabled, status, user } = useAuth();
@@ -366,7 +395,7 @@ const RightUtilityCluster: FC<RightActionsProps> = ({ darkMode, onViewTerms, onV
         </TooltipContent>
       </Tooltip>
 
-      <MoreActionsMenu
+      <MoreActions
         onViewTerms={onViewTerms}
         onViewPrivacyPolicy={onViewPrivacyPolicy}
         onToggleDocumentation={onToggleDocumentation}

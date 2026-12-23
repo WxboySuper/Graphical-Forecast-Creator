@@ -447,3 +447,26 @@
     display: none !important;
   }
 }
+
+/*
+ * Desktop shell: the navbar is the window title bar. Only the empty parts of the bar drag the window.
+ * Controls opt out, and the window's caption buttons sit in the space the navbar leaves on the right.
+ */
+.app-navbar--desktop {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.app-navbar--desktop .app-navbar__inner {
+  height: 47px;
+  padding-right: calc(100vw - env(titlebar-area-width, 100vw));
+}
+
+.app-navbar--desktop :is(a, button, input, select, textarea, label) {
+  -webkit-app-region: no-drag;
+}
+
+/* Dialogs, menus and drawers sit over the bar, so the bar must not drag under them. */
+body:has([role='dialog'], [role='menu'], [aria-modal='true']) .app-navbar--desktop {
+  -webkit-app-region: no-drag;
+}

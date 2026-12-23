@@ -8,6 +8,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { toggleDarkMode } from '../../store/themeSlice';
 import { RootState } from '../../store';
 import { TooltipProvider } from '../ui/tooltip';
+import { cn } from '../../lib/utils';
+import { isDesktopApp } from '../../desktop/desktopBridge';
 import { BrandSection, MainTabs, RightActions } from './NavbarSections';
 import './Navbar.css';
 
@@ -27,6 +29,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const dispatch = useDispatch();
   const darkMode = useSelector((state: RootState) => state.theme.darkMode);
+  // On desktop the navbar is also the window's title bar, so it gets drag-region styling.
+  const desktop = isDesktopApp();
 
   /** Dispatches the toggleDarkMode action to switch between light and dark themes. */
   const handleToggleDarkMode = () => {
@@ -35,7 +39,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <TooltipProvider>
-      <header className="app-navbar sticky top-0 z-panel">
+      <header className={cn('app-navbar sticky top-0 z-panel', desktop && 'app-navbar--desktop')}>
         <div className="app-navbar__shine" />
         <nav className="app-navbar__inner" aria-label="Main navigation">
           <div className="app-navbar__left">

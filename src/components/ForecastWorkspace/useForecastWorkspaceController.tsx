@@ -3,7 +3,8 @@
  * Purpose: Coordinates forecast workspace controller state, callbacks, persistence, and modal orchestration.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { subscribeDesktopImport, takeDesktopImportRequest } from '../../desktop/desktopBridge';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../store';
 import { selectCanRedo, selectCanUndo, selectForecastCycle, selectOmittedDays, setActiveOutlookType, setForecastDay } from '../../store/forecastSlice';
@@ -107,6 +108,7 @@ export interface ForecastWorkspaceController {
   onTransferExported: (format: ForecastTransferFormat, scope: ForecastTransferScope) => void;
   showTransferModal: boolean;
   transferDirection: ForecastTransferDirection;
+  transferInitialFile: File | null;
   isTransferBusy: boolean;
   onTransferBusyChange: (busy: boolean) => void;
   forecastCycle: ReturnType<typeof selectForecastCycle>;
@@ -213,6 +215,7 @@ interface BuildForecastWorkspaceControllerArgs {
   cancelExport: () => void;
   showTransferModal: boolean;
   transferDirection: ForecastTransferDirection;
+  transferInitialFile: File | null;
   isTransferBusy: boolean;
   onTransferBusyChange: (busy: boolean) => void;
   onCloseTransferModal: () => void;
@@ -435,7 +438,21 @@ function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferDirection, setTransferDirection] = useState<ForecastTransferDirection>('export');
+  const [transferInitialFile, setTransferInitialFile] = useState<File | null>(null);
   const [isTransferBusy, setIsTransferBusy] = useState(false);
+
+  // Desktop Ctrl+O and dropped .json files open the import dialog. Requests made before this page mounted are taken on mount.
+  useEffect(() => {
+    const openDesktopImport = () => {
+      const request = takeDesktopImportRequest();
+      if (!request) return;
+      setTransferDirection('import');
+      setTransferInitialFile(request.file);
+      setShowTransferModal(true);
+    };
+    openDesktopImport();
+    return subscribeDesktopImport(openDesktopImport);
+  }, []);
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [tempDate, setTempDate] = useState('');
 
@@ -471,6 +488,8 @@ function useForecastWorkspaceModalState(cycleDate: string, dispatch: ReturnType<
     setShowTransferModal,
     transferDirection,
     setTransferDirection,
+    transferInitialFile,
+    setTransferInitialFile,
     isTransferBusy,
     setIsTransferBusy,
     isEditingDate,
@@ -611,9 +630,13 @@ function useForecastWorkspaceControllerArgs({
     cancelExport: core.cancelExport,
     showTransferModal: modalState.showTransferModal,
     transferDirection: modalState.transferDirection,
+    transferInitialFile: modalState.transferInitialFile,
     isTransferBusy: modalState.isTransferBusy,
     onTransferBusyChange: modalState.setIsTransferBusy,
-    onCloseTransferModal: () => modalState.setShowTransferModal(false),
+    onCloseTransferModal: () => {
+      modalState.setShowTransferModal(false);
+      modalState.setTransferInitialFile(null);
+    },
     onTransferDirectionChange: modalState.setTransferDirection,
     onTransferImported: onImportResult,
     onTransferExported: onExportComplete ?? (() => undefined),
