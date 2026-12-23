@@ -315,6 +315,17 @@ describe('source loaders', () => {
         loadForecastFromCloud({ userId: 'user-1', cycleId: 'missing' })
       ).rejects.toBeInstanceOf(SourceLoadError);
     });
+
+    test('rejects a cloud cycle with no forecast days', async () => {
+      mockedLoadCloudCycle.mockResolvedValue({
+        success: true,
+        data: cloudCycle(),
+      } as CloudOperationResult<CloudCycle>);
+
+      await expect(
+        loadForecastFromCloud({ userId: 'user-1', cycleId: 'cycle-1' })
+      ).rejects.toThrow('That cloud cycle has no forecast days.');
+    });
   });
 });
 
