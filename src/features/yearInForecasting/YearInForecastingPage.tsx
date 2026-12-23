@@ -1,11 +1,13 @@
 /**
- * Year in Forecasting route (`/year-in-forecasting`), gated behind the local-only
- * `yearInForecasting` dev flag.
+ * Year in Forecasting route (`/year-in-forecasting`), gated behind the `yearInForecasting` flag.
  *
- * Signed-out visitors get a friendly sign-in prompt before any recap data loads. Signed-in
- * visitors get the stage experience from `useYearRecapData`, which is the single data-source
- * seam. Assets, journey state, keyboard, gestures, and the view live in focused sibling modules.
- * Query switches: `?voice=discussion|playful`, `?motion=reduce`; development builds also read `?data=`.
+ * Signed-out visitors and signed-in users with fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts
+ * this year get the generic recap (`GenericYearView`). Signed-in users with enough forecasts get the
+ * personal stage experience from `useYearRecapData`, which is the single data-source seam. Loading,
+ * auth-disabled, auth-error, and data-error states keep their own gates. Assets, journey state,
+ * keyboard, gestures, and the view live in focused sibling modules.
+ * Query switches: `?voice=discussion|playful`, `?motion=reduce`; development builds also read `?data=`
+ * and `?view=generic`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
@@ -22,17 +24,13 @@ import { useJourneyState } from './useJourneyState';
 import { useSceneGestures } from './useSceneGestures';
 import { useSceneKeyboard } from './useSceneKeyboard';
 import { useYearRecapData } from './useYearRecapData';
-import {
-  AuthDisabledPrompt,
-  AuthErrorPrompt,
-  RecapEmptyPrompt,
-  RecapErrorPrompt,
-  RecapLoadingPrompt,
-  SignedOutPrompt,
-} from './YearRecapGate';
+import { AuthDisabledPrompt, AuthErrorPrompt, RecapErrorPrompt, RecapLoadingPrompt } from './YearRecapGate';
 import { YearExperienceView } from './YearExperienceView';
 import { GenericYearView } from './GenericYearView';
 import './yearInForecasting.css';
+
+/** Forecasts this calendar year needed before the personal recap replaces the generic one. */
+export const PERSONAL_RECAP_MIN_FORECASTS = 3;
 
 interface YearRecapStageProps {
   initial: InitialParams;
@@ -150,16 +148,21 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
   );
 };
 
-/** Signed-in recap controller: owns the data seam and renders loading, empty, or error gate states. */
+/**
+ * Signed-in recap controller: owns the data seam. Loading and data-error states keep their gates;
+ * no history, or fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts, shows the generic recap with
+ * forecast calls to action. Only a ready personal recap mounts the stage and its map assets.
+ */
 const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   const [initial] = useState(readInitialParams);
   const [dataSet, setDataSet] = useState<DataSetId>(initial.dataSet);
   const source = useYearRecapData({ userId, dataSet });
 
   if (source.status === 'loading') return <RecapLoadingPrompt />;
-  if (source.status === 'signed-out') return <SignedOutPrompt />;
-  if (source.status === 'empty') return <RecapEmptyPrompt />;
+  if (source.status === 'signed-out') return <GenericYearView />;
+  if (source.status === 'empty') return <GenericYearView signedIn />;
   if (source.status === 'error') return <RecapErrorPrompt />;
+  if (source.data.forecastCount < PERSONAL_RECAP_MIN_FORECASTS) return <GenericYearView signedIn />;
   return (
     <YearRecapStage
       initial={initial}
@@ -170,14 +173,14 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   );
 };
 
-/** Page entry: blocks the recap behind sign-in before loading account data or map assets. */
+/** Page entry: loads account data or map assets only for a signed-in visitor with a personal recap. */
 const YearInForecastingPage: React.FC = () => {
   const { status, user } = useAuth();
   if (isGenericYearPreviewEnabled(window.location.search)) return <GenericYearView />;
   if (status === 'loading') return <RecapLoadingPrompt />;
   if (status === 'error') return <AuthErrorPrompt />;
   if (status === 'disabled') return <AuthDisabledPrompt />;
-  if (status !== 'signed_in' || !user) return <SignedOutPrompt />;
+  if (status !== 'signed_in' || !user) return <GenericYearView />;
   return <YearRecapExperience userId={user.uid} />;
 };
 

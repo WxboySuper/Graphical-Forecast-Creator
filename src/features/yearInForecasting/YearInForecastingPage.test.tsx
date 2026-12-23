@@ -1,8 +1,9 @@
-/** Signed-out, auth-gate, empty, real-data, and dev-only Review boundaries for the recap page. */
+/** Generic-recap, personal-recap, auth, loading, and error boundaries for the recap page. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { trackEvent } from '../../lib/telemetry/events';
+import type { ForecastLedgerEntry } from '../../utils/forecastLedger';
 import { buildYearData } from './data/buildYearData';
 import { useYearInForecastingData } from './data/useYearInForecastingData';
 import YearInForecastingPage from './YearInForecastingPage';
@@ -42,12 +43,16 @@ jest.mock('./YearExperienceView', () => ({
 const mockUseAuth = useAuth as jest.Mock;
 const mockedData = useYearInForecastingData as jest.Mock;
 
-const sparseReport = () => buildYearData([{
-  date: '2026-03-02',
-  workspaceId: 'severe',
-  savedAt: '2026-03-02T18:00:00.000Z',
-  days: { 1: { outlooks: 0, hazards: {} } },
-}], [], 2026);
+/** Builds a ledger with `count` saved forecasts on distinct days in 2026. */
+const reportWithForecasts = (count: number) => {
+  const ledger: ForecastLedgerEntry[] = Array.from({ length: count }, (_, index) => ({
+    date: `2026-03-${String(index + 1).padStart(2, '0')}`,
+    workspaceId: 'severe',
+    savedAt: `2026-03-${String(index + 1).padStart(2, '0')}T18:00:00.000Z`,
+    days: { 1: { outlooks: 0, hazards: {} } },
+  }));
+  return buildYearData(ledger, [], 2026);
+};
 
 const renderPage = () =>
   render(
@@ -56,11 +61,16 @@ const renderPage = () =>
     </MemoryRouter>,
   );
 
+/** Jumps the generic recap to its last scene, where the calls to action live. */
+const goToLastGenericScene = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Go to scene 6:/ }));
+};
+
 describe('YearInForecastingPage', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
     mockUseAuth.mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
-    mockedData.mockReturnValue({ status: 'ready', data: sparseReport() });
+    mockedData.mockReturnValue({ status: 'ready', data: reportWithForecasts(3) });
     jest.mocked(trackEvent).mockClear();
   });
 
@@ -68,16 +78,21 @@ describe('YearInForecastingPage', () => {
     mockUseAuth.mockReset();
     mockedData.mockReset();
     globalThis.__GFC_DEV_MODE__ = false;
+    window.history.replaceState(null, '', '/');
   });
 
-  test('shows the friendly sign-in prompt for a signed-out visitor', () => {
+  test('shows the generic recap to a signed-out visitor with sign-in on the last scene', () => {
     mockUseAuth.mockReturnValue({ status: 'signed_out', user: null });
     renderPage();
 
-    expect(screen.getByTestId('yif-gate')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sign in to see your forecast year' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
+    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-gate')).not.toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+    expect(mockedData).not.toHaveBeenCalled();
+
+    goToLastGenericScene();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href', '/forecast');
     expect(trackEvent).not.toHaveBeenCalled();
   });
 
@@ -99,43 +114,92 @@ describe('YearInForecastingPage', () => {
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     const action = screen.getByRole(control.role, { name: control.name });
     if (control.href) expect(action).toHaveAttribute('href', control.href);
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
   });
 
-  test('shows a loading gate instead of the recap while auth resolves', () => {
+  test('shows a loading gate instead of the generic or personal recap while auth resolves', () => {
     mockUseAuth.mockReturnValue({ status: 'loading', user: null });
     renderPage();
 
     expect(screen.getByRole('heading', { name: 'Putting your recap together' })).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
   });
 
-  test('opens the recap with real ready data and counts the open', () => {
+  test('shows a loading gate while the signed-in account data resolves', () => {
+    mockedData.mockReturnValue({ status: 'loading', data: null });
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Putting your recap together' })).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+  });
+
+  test('keeps the recap data error gate instead of the generic recap', () => {
+    // An unmapped source state reaches the seam's error branch, which must show the error gate.
+    mockedData.mockReturnValue({ status: 'unmapped', data: null });
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'We could not load your forecast year' })).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  test('opens the personal recap with real ready data at three forecasts and counts the open', () => {
     renderPage();
 
     expect(screen.getByTestId('yif-view')).toBeInTheDocument();
-    expect(screen.queryByTestId('yif-gate')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
     expect(screen.getByTestId('yif-view')).toHaveAttribute('data-total', '6');
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_opened');
   });
 
-  test('shows a friendly empty state when this year has no forecasts', () => {
-    mockedData.mockReturnValue({ status: 'empty', data: sparseReport() });
+  test('shows the generic recap to a signed-in user with fewer than three forecasts', () => {
+    mockedData.mockReturnValue({ status: 'ready', data: reportWithForecasts(2) });
     renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Your first forecast starts the story' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Start forecasting' })).toHaveAttribute('href', '/forecast');
+    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
     expect(trackEvent).not.toHaveBeenCalledWith('year_in_forecasting_opened');
+
+    goToLastGenericScene();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href', '/forecast');
   });
 
-  test('shows the sign-in prompt if the data seam reports signed out', () => {
+  test('shows the generic recap to a signed-in user with no forecasts this year', () => {
+    mockedData.mockReturnValue({ status: 'empty', data: null });
+    renderPage();
+
+    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+
+    goToLastGenericScene();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href', '/forecast');
+  });
+
+  test('shows the generic recap with sign-in if the data seam reports signed out', () => {
     mockedData.mockReturnValue({ status: 'signed-out', data: null });
     renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Sign in to see your forecast year' })).toBeInTheDocument();
+    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
     expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
+    goToLastGenericScene();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  test('keeps the generic preview reachable in development before the auth gate', () => {
+    globalThis.__GFC_DEV_MODE__ = true;
+    window.history.replaceState(null, '', '/?view=generic');
+    mockUseAuth.mockReturnValue({ status: 'loading', user: null });
+    renderPage();
+
+    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-gate')).not.toBeInTheDocument();
+    goToLastGenericScene();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   test('counts reaching the last scene once per recap open', () => {

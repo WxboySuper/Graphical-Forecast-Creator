@@ -1,8 +1,11 @@
 /**
- * Development-only generic Year in Forecasting recap, opened with `?view=generic`.
+ * Generic Year in Forecasting recap. The page shows it to signed-out visitors and to signed-in
+ * users with fewer than three forecasts this year. `?view=generic` (development builds) opens it
+ * directly before the auth gate.
  *
  * Six scenes read fixed public weather and community totals from `genericData.ts`. Each scene
  * is its own small view so composition stays readable and the root only handles navigation.
+ * `signedIn` only changes the last scene's calls to action; it never reads account data.
  */
 import { useState, type CSSProperties, type ElementType } from 'react';
 import { ArrowLeft, ArrowRight, CloudHail, Wind } from 'lucide-react';
@@ -29,6 +32,8 @@ const COMMUNITY_TOTALS = [
 
 interface GenericSceneProps {
   reducedMotion: boolean;
+  /** Only the last scene reads this: signed-in users are not asked to sign in. */
+  signedIn?: boolean;
 }
 
 interface TornadoBarProps {
@@ -282,23 +287,36 @@ const CommunityScene: React.FC<GenericSceneProps> = ({ reducedMotion }) => (
   </div>
 );
 
-/** Nudge: sign-in and forecast calls to action beside a ticket card. */
-const NudgeScene: React.FC<GenericSceneProps> = () => (
+/** Nudge: sign-in (signed-out) or forecast (signed-in) calls to action beside a ticket card. */
+const NudgeScene: React.FC<GenericSceneProps> = ({ signedIn = false }) => (
   <div className="yif-generic__nudge">
     <div className="yif-generic__nudge-copy">
       <p className="yif-eyebrow">Your forecast year</p>
       <h1 id="yif-generic-heading" className="yif-title yif-title--display">
         Make the next one yours.
       </h1>
-      <p className="yif-lede">Sign in, or start making forecasts, to get your own year in forecasting.</p>
-      <div className="yif-generic__actions">
-        <a className="yif-btn yif-btn--primary" href="/account">
-          Sign in
-        </a>
-        <a className="yif-btn yif-btn--ghost" href="/forecast">
-          Make a forecast
-        </a>
-      </div>
+      {signedIn ? (
+        <>
+          <p className="yif-lede">Save three forecasts this year and your own recap opens here.</p>
+          <div className="yif-generic__actions">
+            <a className="yif-btn yif-btn--primary" href="/forecast">
+              Make a forecast
+            </a>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="yif-lede">Sign in, or start making forecasts, to get your own year in forecasting.</p>
+          <div className="yif-generic__actions">
+            <a className="yif-btn yif-btn--primary" href="/account">
+              Sign in
+            </a>
+            <a className="yif-btn yif-btn--ghost" href="/forecast">
+              Make a forecast
+            </a>
+          </div>
+        </>
+      )}
     </div>
     <aside className="yif-generic__ticket" aria-label="Year in forecasting ticket">
       <ShiftWordmark className="yif-generic__ticket-mark" />
@@ -406,7 +424,12 @@ const GenericFooter: React.FC<GenericFooterProps> = ({ index, onPrev, onNext, on
   );
 };
 
-export const GenericYearView: React.FC = () => {
+export interface GenericYearViewProps {
+  /** Signed-in users get forecast calls to action on the last scene instead of sign-in. */
+  signedIn?: boolean;
+}
+
+export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = false }) => {
   const [index, setIndex] = useState(0);
   const reducedMotion = useMediaQuery({ query: '(prefers-reduced-motion: reduce)' });
   const scene = GENERIC_SCENES[index];
@@ -429,7 +452,7 @@ export const GenericYearView: React.FC = () => {
           aria-labelledby="yif-generic-heading"
           key={scene}
         >
-          <Scene reducedMotion={reducedMotion} />
+          <Scene reducedMotion={reducedMotion} signedIn={signedIn} />
         </section>
       </div>
       <GenericFooter index={index} onPrev={goPrev} onNext={goNext} onGoTo={goTo} />

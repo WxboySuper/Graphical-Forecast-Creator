@@ -9,17 +9,32 @@ for its chunk.
 
 - `pnpm run dev -- --port 3104`, then `/year-in-forecasting?localBetaBypass=true&localTestAccount=free`
   for a local signed-in fixture, or `/year-in-forecasting?localBetaBypass=true` to see the
-  signed-out sign-in prompt. Signed-out visitors never mount the recap or load its map data.
-  Development builds use the sample fixtures for review; production reads the signed-in
-  account's retained history for the current calendar year and ignores `?data=`.
+  generic recap as a signed-out visitor. Signed-out visitors never mount the personal recap or load
+  its map data. Development builds use the sample fixtures for review; production reads the
+  signed-in account's retained history for the current calendar year and ignores `?data=`.
 - Query switches: `?voice=playful` (default) or `?voice=discussion`; `?motion=reduce`. In
   development builds only, `?data=sparse` selects the sparse sample fixture (dense is default).
 - In development only, the **Review** button flips voice, data set, forced reduced motion, jumps
   between scenes, and lists the title rules. Production builds hide the button and never render
   the drawer.
-- In development builds, `/year-in-forecasting?view=generic` opens the generic recap prototype before
-  the auth gate. It uses fixed SPC report data and lifetime GFC community totals from `genericData.ts`;
-  it does not call the account data seam or telemetry.
+- In development builds, `/year-in-forecasting?view=generic` opens the generic recap before the
+  auth gate, whatever the auth state. It uses fixed SPC report data and lifetime GFC community
+  totals from `genericData.ts`; it does not call the account data seam or telemetry.
+
+## Which recap a visitor sees
+
+| Visitor | Auth / data state | Shows |
+|---|---|---|
+| Signed out | `signed_out` | Generic recap, last scene offers **Sign in** and **Make a forecast** |
+| Signed in, fewer than 3 forecasts this year | `ready` with `forecastCount` 1 or 2 | Generic recap, last scene offers **Make a forecast** only (no sign-in) |
+| Signed in, no history this year | `empty` | Generic recap, same signed-in last scene |
+| Signed in, 3 or more forecasts this year | `ready` | Personal recap stage (`YearExperienceView`) |
+| Auth or data still loading | `loading` | Loading gate; never the generic recap |
+| Auth check failed, or data read failed | `error` | Existing error gate with retry or home link |
+| Hosted sign-in disabled in this build | `disabled` | Existing "accounts are off" gate |
+
+`PERSONAL_RECAP_MIN_FORECASTS` (3) in `YearInForecastingPage.tsx` sets the personal-recap threshold.
+The check counts saved forecasts (`forecastCount`) for the current calendar year only.
 
 ## SHIFT idea (2026)
 
@@ -144,11 +159,12 @@ Review and Skip to my card.
   the dense/sparse fixtures in `fixtures.ts` and the `?data=` setting with
   `isFixtureDataEnabled()` (`__GFC_DEV_MODE__`), so fixture selection never ships as a user-visible
   option.
-- `YearInForecastingPage.tsx` reads `useAuth` before mounting the recap. Signed-out visitors see a
-  friendly sign-in prompt, auth-check failures offer a retry, and disabled hosted auth explains
-  that no sign-in path exists. The map, assets, and recap data stay unmounted in every gate.
-- A user with no forecasts or grades this year sees the friendly empty gate with links to start
-  forecasting or go home instead of a dead end.
+- `YearInForecastingPage.tsx` reads `useAuth` before mounting any recap. Signed-out visitors see the
+  generic recap, auth-check failures offer a retry, and disabled hosted auth explains that no
+  sign-in path exists. The map, assets, and personal recap data stay unmounted outside a ready
+  personal recap.
+- A signed-in user with fewer than 3 forecasts this year (including none) sees the generic recap
+  with forecast calls to action, never a dead-end gate. Grades alone do not unlock the personal recap.
 - `derive.ts`, `model.ts`, and `forecasterType.ts` only sum counts, find maxima, and measure
   distances between recorded values. There are no averages, hit rates, or scores.
 - A missing value stays `null` or `0` as recorded, never zero-filled: sparse data has no hazard
@@ -195,7 +211,7 @@ Fresh on the Map (3 forecasts across 2 months).
 | `copy.ts`, `copyTypes.ts`, `copyNarrative.ts`, `copyRecap.ts`, `copyFeedback.ts` | Both voices, every number derived from the fixture |
 | `fixtures.ts`, `derive.ts`, `forecasterType.ts`, `model.ts`, `scenes.ts`, `format.ts` | Pure data layer |
 | `ReviewPanel.tsx`, `ReviewPanelParts.tsx`, `reviewTools.ts`, `brand.ts`, `fonts.ts`, `sceneHooks.ts`, `yearInForecasting.css` | Dev-only review drawer and dev gates, palette + lucide mark geometry, font loading, motion hooks, styles |
-| `GenericYearView.tsx`, `genericData.ts`, `genericYearView.css` | Development-only public recap prototype and its fixed weather and community totals |
+| `GenericYearView.tsx`, `genericData.ts`, `genericYearView.css` | Generic recap for signed-out and under-threshold visitors, with its fixed weather and community totals |
 
 ## Constraints and bundle impact
 
