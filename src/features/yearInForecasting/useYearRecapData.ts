@@ -36,6 +36,8 @@ export const useYearRecapData = ({
   }
 
   switch (source.status) {
+    case 'loading':
+      return { status: 'loading', data: null, error: null };
     case 'ready':
       return { status: 'ready', data: source.data, error: null };
     case 'empty':

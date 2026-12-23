@@ -164,7 +164,7 @@ describe('PrivacyPolicyModal component', () => {
     fireEvent.click(acceptButton);
 
     expect(onAcceptMock).toHaveBeenCalled();
-    expect(localStorage.getItem('gfc-privacy-policy-accepted')).toBe('4');
+    expect(localStorage.getItem('gfc-privacy-policy-accepted')).toBe('5');
   });
 
   test('renders view-only mode when specified', () => {
