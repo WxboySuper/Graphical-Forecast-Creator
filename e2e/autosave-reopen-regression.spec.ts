@@ -57,7 +57,7 @@ const seedDisposableForecast = async (page: import('@playwright/test').Page): Pr
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '4');
+    localStorage.setItem('gfc-privacy-policy-accepted', '5');
     localStorage.setItem('gfc-telemetry-consent', 'denied');
     localStorage.setItem(storageKey, JSON.stringify(payload));
     sessionStorage.setItem('gfc-autosave-repro-seeded', 'true');
@@ -137,7 +137,7 @@ test.describe('Severe autosave reopen repro', () => {
     await reopened.addInitScript(() => {
       localStorage.setItem('gfc-local-beta-bypass', 'true');
       localStorage.setItem('gfc-tos-accepted', '4');
-      localStorage.setItem('gfc-privacy-policy-accepted', '4');
+      localStorage.setItem('gfc-privacy-policy-accepted', '5');
       localStorage.setItem('gfc-telemetry-consent', 'denied');
     });
     await reopened.goto(severeUrl, { waitUntil: 'domcontentloaded' });

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 const privacyPolicyAcceptedVersion =
-  process.env.VITE_BUILD_TARGET === 'beta' ? '5' : '4';
+  process.env.VITE_BUILD_TARGET === 'beta' ? '6' : '5';
 
 /** Prepares app-level browser state so route and UI tests can exercise their target behavior. */
 export const prepareAppState = async (page: Page): Promise<void> => {
