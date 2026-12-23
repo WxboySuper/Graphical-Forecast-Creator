@@ -72,6 +72,7 @@ import { saveForecastCycle } from './forecastCyclePersistence';
 import { applyCompletionValidation, applyCompleteCycle, applyCompleteWithOmissions } from './forecastCompletion';
 import { resetForecastState } from './forecastReset';
 import { applyCopyOutlookGeometryBetweenHazards } from './forecastGeometryCopy';
+import { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
 
 const HISTORY_LIMIT = 50;
 
@@ -323,8 +324,10 @@ const copyCompatibleOutlooks = (
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (clonedMap) {
-      // Same as forecastRollover: every generated categorical copy becomes manual content.
-      targetData[targetType] = targetType === 'categorical'
+      // Same as forecastRollover: areas stay generated only when their source travels too.
+      const losesSource = getDayBucket(sourceDay) !== getDayBucket(targetDay)
+        || !hasProbabilisticSource(sourceData, sourceDay);
+      targetData[targetType] = targetType === 'categorical' && losesSource
         ? markCopiedCategorical(clonedMap)
         : clonedMap;
     }
