@@ -1,0 +1,19 @@
+.github/workflows/desktop-release.yml
+  s_0fb26435c3bf57::t_0345df9c101964 290-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e92991a6a45caf90b18673530c63577a966e7944",
+  "prompts": {},
+  "sessions": {
+    "s_0fb26435c3bf57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11772c93-feb3-4533-98d5-50b87c143cb4",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
