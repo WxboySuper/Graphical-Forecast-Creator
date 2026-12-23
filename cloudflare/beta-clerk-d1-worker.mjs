@@ -13,6 +13,7 @@ import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handle
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { guardAssetResponse } from './asset-guard.mjs';
+import { serviceUnavailable } from './site-worker-response.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsResponse } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
@@ -1929,11 +1930,27 @@ async function handleBetaApiRequest(request, env, url, ctx) {
   catch (error) { return workerErrorResponse(error, env, ctx); }
 }
 
+/**
+ * Serves a static asset, answering a missing or failing assets binding with a no-store 503 like `site-worker.mjs`.
+ *
+ * @param {Request} request The incoming request.
+ * @param {object} env The Worker environment holding the assets binding.
+ * @param {URL} url The parsed request URL.
+ * @returns {Promise<Response>} The guarded asset response or a no-store 503.
+ */
+async function serveBetaStaticAsset(request, env, url) {
+  if (typeof env?.ASSETS?.fetch !== 'function') return serviceUnavailable('The static assets binding is missing.');
+  let assetResponse;
+  try { assetResponse = await env.ASSETS.fetch(request); }
+  catch { return serviceUnavailable('The static assets are unavailable.'); }
+  return guardAssetResponse(assetResponse, url.pathname);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
-      return guardAssetResponse(await env.ASSETS.fetch(request), url.pathname);
+      return serveBetaStaticAsset(request, env, url);
     }
     return handleBetaApiRequest(request, env, url, ctx);
   },
