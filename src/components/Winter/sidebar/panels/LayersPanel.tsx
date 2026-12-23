@@ -69,6 +69,7 @@ interface LayerFormProps {
   onChange: (updater: (previous: LayerFormState) => LayerFormState) => void;
   onSubmit: (event: React.FormEvent) => void;
   onCancel: () => void;
+  error: string | null;
 }
 
 interface LayerFormInputsProps {
@@ -158,6 +159,19 @@ const applyLayerEdit = (previous: WinterForecastDoc, layer: WinterLayer, existin
     : [layer, ...previous.layers],
   activeLayerId: layer.id,
 });
+
+// Layer names must identify one layer in the list, area labels and legend, so compare ignoring case and outer spaces.
+const layerNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+const sameLayerName = (a: string, b: string): boolean => layerNameKey(a) === layerNameKey(b);
+
+const unusedLayerName = (base: string, layers: WinterLayer[]): string => {
+  let name = base;
+  for (let suffix = 2; layers.some((layer) => sameLayerName(layer.name, name)); suffix += 1) name = `${base} ${suffix}`;
+  return name;
+};
+
+const duplicateLayerNameMessage = (name: string): string =>
+  `A layer named "${name.trim()}" already exists. Choose a different name.`;
 
 const layerSavedMessage = (layer: WinterLayer, existing: WinterLayer | null): string =>
   (existing ? `Updated layer "${layer.name}"` : `Added layer "${layer.name}" with one starter category`);
@@ -362,11 +376,12 @@ const LayerFormInputs: React.FC<LayerFormInputsProps> = ({ form, nameRef, onChan
   </>
 );
 
-const LayerForm: React.FC<LayerFormProps> = ({ open, form, nameRef, onChange, onSubmit, onCancel }) => {
+const LayerForm: React.FC<LayerFormProps> = ({ open, form, nameRef, onChange, onSubmit, onCancel, error }) => {
   if (!open) return null;
   return (
     <form className="winter-form" onSubmit={onSubmit} aria-label={form.editId ? 'Edit layer' : 'Add layer'}>
       <LayerFormInputs form={form} nameRef={nameRef} onChange={onChange} />
+      {error ? <p className="winter-form__error" role="alert">{error}</p> : null}
       <div className="winter-form__actions">
         <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">
           {form.editId ? 'Save changes' : 'Add layer'}
@@ -382,6 +397,7 @@ const LayerForm: React.FC<LayerFormProps> = ({ open, form, nameRef, onChange, on
 export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSelectLayer, notify }) => {
   const [layerFormOpen, setLayerFormOpen] = useState(false);
   const [layerForm, setLayerForm] = useState<LayerFormState>(emptyLayerForm);
+  const [layerNameError, setLayerNameError] = useState<string | null>(null);
   const layerNameRef = useRef<HTMLInputElement>(null);
   const activeLayer = doc.layers.find((layer) => layer.id === doc.activeLayerId) ?? null;
 
@@ -394,17 +410,20 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
     if (!shouldCloseEditForm(layerFormOpen, layerForm.editId, doc.activeLayerId)) return;
     setLayerFormOpen(false);
     setLayerForm(emptyLayerForm());
+    setLayerNameError(null);
   }, [doc.activeLayerId, layerForm.editId, layerFormOpen]);
 
   // skipcq: JS-D1001
   const openAddForm = (): void => {
     setLayerForm(emptyLayerForm());
+    setLayerNameError(null);
     setLayerFormOpen(true);
   };
 
   // skipcq: JS-D1001
   const openEditForm = (layer: WinterLayer): void => {
     setLayerForm(layerFormFromLayer(layer));
+    setLayerNameError(null);
     setLayerFormOpen(true);
   };
 
@@ -412,6 +431,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
   const closeLayerForm = (): void => {
     setLayerFormOpen(false);
     setLayerForm(emptyLayerForm());
+    setLayerNameError(null);
   };
 
   // skipcq: JS-D1001
@@ -423,6 +443,14 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
       return;
     }
     const layer = buildLayerFromForm(layerForm, existing);
+    // An unnamed new layer gets a numbered default, so a name the forecaster never typed cannot block it.
+    if (!existing && !layerForm.name.trim()) layer.name = unusedLayerName(layer.name, doc.layers);
+    const clash = doc.layers.some((item) => item.id !== layer.id && sameLayerName(item.name, layer.name));
+    if (clash) {
+      // Keep the form open with the typed values so the forecaster can pick another name.
+      setLayerNameError(duplicateLayerNameMessage(layer.name));
+      return;
+    }
     updateDoc((previous) => applyLayerEdit(previous, layer, existing));
     closeLayerForm();
     notify(layerSavedMessage(layer, existing), 'success');
@@ -480,6 +508,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
           onChange={setLayerForm}
           onSubmit={submitLayer}
           onCancel={closeLayerForm}
+          error={layerNameError}
         />
       </section>
 
