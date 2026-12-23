@@ -283,6 +283,20 @@ test('a missing beta app asset returns 404 instead of the SPA shell, keeping non
   assert.equal(await passthrough.text(), '<!doctype html><html><body>forbidden</body></html>');
 });
 
+test('a missing or failing beta assets binding answers a no-store 503 instead of an unhandled Worker error', async () => {
+  const missing = await worker.fetch(new Request('https://beta.gfcweather.com/'), {});
+  assert.equal(missing.status, 503);
+  assert.equal(missing.headers.get('cache-control'), 'no-store');
+  assert.match((await missing.json()).error, /assets binding is missing/);
+
+  const failing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/app.js'), {
+    ASSETS: { fetch: () => Promise.reject(new Error('binding failed')) },
+  });
+  assert.equal(failing.status, 503);
+  assert.equal(failing.headers.get('cache-control'), 'no-store');
+  assert.match((await failing.json()).error, /assets are unavailable/);
+});
+
 test('authentication rejects signed sessions when no authorized party is configured', async () => {
   const env = createEnv();
   env.CLERK_AUTHORIZED_PARTIES = '';
