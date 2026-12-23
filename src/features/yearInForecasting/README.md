@@ -19,7 +19,8 @@ for its chunk.
   the drawer.
 - In development builds, `/year-in-forecasting?view=generic` opens the generic recap before the
   auth gate, whatever the auth state. It uses fixed SPC report data and lifetime GFC community
-  totals from `genericData.ts`; it does not call the account data seam or telemetry.
+  totals from `genericData.ts` (cut off at `DATA_CUTOFF` there;
+  never refresh past it); it does not call the account data seam or telemetry.
 
 ## Which recap a visitor sees
 

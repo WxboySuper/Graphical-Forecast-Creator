@@ -1,12 +1,15 @@
+/** The data cutoff for every number here, NOAA and community. It is fixed: never refresh past it. */
+const DATA_CUTOFF = 'December 20, 2026';
+
 export const GENERIC_YEAR_DATA = {
   year: 2026,
-  throughDate: 'December 22, 2026',
+  throughDate: DATA_CUTOFF,
   source: 'NOAA Storm Prediction Center preliminary filtered storm reports',
   sourceUrl: 'https://www.spc.noaa.gov/climo/reports/',
-  tornadoReports: 1623,
-  windReports: 21576,
-  hailReports: 5233,
-  monthlyTornadoReports: [23, 55, 211, 306, 174, 399, 137, 100, 57, 56, 18, 87],
+  tornadoReports: 1617,
+  windReports: 21512,
+  hailReports: 5206,
+  monthlyTornadoReports: [23, 55, 211, 306, 174, 399, 137, 100, 57, 56, 18, 81],
   biggestDays: [
     { date: 'Apr 17', count: 102 },
     { date: 'Jun 21', count: 70 },
@@ -14,7 +17,7 @@ export const GENERIC_YEAR_DATA = {
     { date: 'Mar 15', count: 58 },
     { date: 'Mar 11', count: 54 },
   ],
-  communityAsOf: 'Dec 20, 2026',
+  communityAsOf: DATA_CUTOFF,
   community: {
     forecasters: 189,
     forecasts: 1723,
