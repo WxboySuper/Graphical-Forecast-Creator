@@ -53,6 +53,7 @@ describe('createInitialForecastState', () => {
       isWorkflowActive: false,
       outlookVersionSnapshots: [],
       autoCategoricalError: null,
+      autoCategoricalErrorDay: null,
       lastTrimResult: null,
     });
   });

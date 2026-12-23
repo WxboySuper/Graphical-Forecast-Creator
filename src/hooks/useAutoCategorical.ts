@@ -5,8 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import type { RootState } from '../store';
-import { applyAutoCategoricalSync, selectCurrentOutlooks, selectCurrentDay, setAutoCategoricalError } from '../store/forecastSlice';
+import { applyAutoCategoricalSync, clearAutoCategoricalErrorForDay, selectCurrentOutlooks, selectCurrentDay, setAutoCategoricalError } from '../store/forecastSlice';
 import { OutlookData } from '../types/outlooks';
 import { createDerivationController } from './categoricalWorker';
 import { clearStaleGeneratedCategorical, hasProbabilisticSource } from './autoCategoricalCleanup';
@@ -125,7 +124,6 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
   const dispatch = useDispatch();
   const outlooks = useSelector(selectCurrentOutlooks);
   const currentDay = useSelector(selectCurrentDay);
-  const autoCategoricalError = useSelector((state: RootState) => state.forecast.autoCategoricalError);
   const processingRef = useRef(false);
   const lastProcessedRef = useRef<string>('');
   const latestHashRef = useRef<string>('');
@@ -154,7 +152,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
     // so a fresh mount would otherwise skip the cleanup.
     if (!hasProbabilisticSource(outlooks, currentDay)) {
       lastProcessedRef.current = currentHash;
-      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError);
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, currentDay);
       return;
     }
 
@@ -188,7 +186,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
           // update. A new probabilistic edit produces a new hash and remains
           // eligible for derivation.
           lastProcessedRef.current = currentHash;
-          dispatch(setAutoCategoricalError(message));
+          dispatch(setAutoCategoricalError({ message, day: currentDay }));
           return;
         }
         // Advance the baseline only after a successful derivation so a failure
@@ -196,7 +194,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
         lastProcessedRef.current = currentHash;
         const categoricalMap = buildCategoricalMap(tstmFeatures, result.features);
         dispatch(applyAutoCategoricalSync({ map: categoricalMap }));
-        dispatch(setAutoCategoricalError(null));
+        dispatch(clearAutoCategoricalErrorForDay(currentDay));
       })
       .finally(() => {
         if (requestId === requestIdRef.current) {
@@ -206,7 +204,7 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
           }
         }
       });
-  }, [controller, dispatch, outlooks, currentDay, processingRevision, autoCategoricalError]);
+  }, [controller, dispatch, outlooks, currentDay, processingRevision]);
 
   useEffect(() => () => controller.dispose(), [controller]);
 

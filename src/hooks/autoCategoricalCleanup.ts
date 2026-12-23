@@ -8,7 +8,7 @@
  * `utils/categoricalLegacyMigration`), so they never reach this cleanup.
  */
 import type { useDispatch } from 'react-redux';
-import { applyAutoCategoricalSync, setAutoCategoricalError } from '../store/forecastSlice';
+import { applyAutoCategoricalSync, clearAutoCategoricalErrorForDay } from '../store/forecastSlice';
 import type { OutlookData } from '../types/outlooks';
 
 export { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
@@ -38,20 +38,19 @@ export const removeGeneratedCategorical = (
 };
 
 /**
- * Clears generated areas whose source is gone, and the recovery error that
- * described them. The error is cleared even when no generated area exists,
- * because a first derivation can fail before it produces any.
+ * Clears generated areas whose source is gone on the given day, and the recovery
+ * error when it describes that day. The error is cleared even when no generated
+ * area exists, because a first derivation can fail before it produces any. An
+ * error for a different day is left alone: its own day owns it.
  */
 export const clearStaleGeneratedCategorical = (
   dispatch: ReturnType<typeof useDispatch>,
   categorical: OutlookData['categorical'],
-  currentError: string | null
+  currentDay: number
 ): void => {
   const kept = categorical instanceof Map ? removeGeneratedCategorical(categorical) : null;
   if (kept) {
     dispatch(applyAutoCategoricalSync({ map: kept }));
   }
-  if (kept || currentError !== null) {
-    dispatch(setAutoCategoricalError(null));
-  }
+  dispatch(clearAutoCategoricalErrorForDay(currentDay));
 };

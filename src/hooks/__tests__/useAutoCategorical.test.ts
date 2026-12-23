@@ -698,7 +698,7 @@ describe('processOutlooksToCategorical', () => {
     });
     await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
     act(() => {
-      store.dispatch(setAutoCategoricalError('Previous categorical geometry was preserved.'));
+      store.dispatch(setAutoCategoricalError({ message: 'Previous categorical geometry was preserved.', day: 1 }));
     });
 
     act(() => {
