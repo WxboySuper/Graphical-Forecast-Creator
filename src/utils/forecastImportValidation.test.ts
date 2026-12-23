@@ -305,6 +305,14 @@ describe('workspace envelope validation', () => {
     expect(validateForecastData({ schemaVersion: 1, workspaceId: 'bogus', forecast: validSave() })).toBe(false);
   });
 
+  it('says a Winter envelope belongs to Winter instead of calling it incomplete', () => {
+    expect(validateForecastImport({ schemaVersion: 1, workspaceId: 'winter', forecast: { title: 'Lake storm' } }))
+      .toEqual({
+        ok: false,
+        reason: 'This file belongs to the Winter workspace. Open Winter to import it.',
+      });
+  });
+
   it('rejects an envelope whose forecast is not an object', () => {
     expect(validateForecastImport({ schemaVersion: 1, workspaceId: 'severe', forecast: 'not-an-object' }))
       .toEqual({ ok: false, reason: 'This workspace forecast is incomplete or invalid.' });
