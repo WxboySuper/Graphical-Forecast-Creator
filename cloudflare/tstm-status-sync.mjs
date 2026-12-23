@@ -293,32 +293,25 @@ const lateDegradedCloseMessage = (isFresh, hasOutage, isLate) => {
  * @param {string} options.closeMessage the same notice the tracked close would post
  * @param {Array<unknown>} options.errors collects per-step failures for the caller
  */
-const closeOrphanedLateReports = async ({ api, closeMessage, errors }) => {
-  await runSyncStep(errors, 'orphaned late degraded report close', async () => {
-    const orphanIds = await listOpenStatusReportIds({
-      token: api.token,
-      statusPageId: api.statusPageId,
-      resourceId: api.resourceId,
-      title: LATE_DEGRADED_TITLE,
-    }, api.fetchImpl);
-    for (const reportId of orphanIds) {
-      try {
-        await createStatusUpdate({
-          token: api.token,
-          statusPageId: api.statusPageId,
-          resourceId: api.resourceId,
-          reportId,
-          message: closeMessage,
-          resourceStatus: 'resolved',
-        }, api.fetchImpl);
-      } catch (error) {
-        if (!isTerminalBetterStackStateError(error)) throw error;
-        console.error('[tstm-status] orphaned late degraded report already closed in Better Stack; skipping', errorLogText(error));
-      }
-    }
-  });
+const closeOrphanedReportsByTitle = async (api, { title, closeMessage, logLabel }) => {
+  const orphanIds = await listOpenStatusReportIds({
+    token: api.token,
+    statusPageId: api.statusPageId,
+    resourceId: api.resourceId,
+    title,
+  }, api.fetchImpl);
+  for (const reportId of orphanIds) {
+    await resolveStatusReport(api, reportId, closeMessage, logLabel);
+  }
 };
 
+const closeOrphanedLateReports = async ({ api, closeMessage, errors }) => {
+  await runSyncStep(errors, 'orphaned late degraded report close', () => closeOrphanedReportsByTitle(api, {
+    title: LATE_DEGRADED_TITLE,
+    closeMessage,
+    logLabel: 'orphaned late degraded report already closed in Better Stack; skipping',
+  }));
+};
 /**
  * A healthy tick with no tracked id may still find an internal incident orphaned by a failed state
  * write and rollback. Only what a successful lookup returns is resolved.
@@ -466,20 +459,12 @@ export const runLateDataSync = async ({
 };
 
 /** Closes open monitor-outage reports that no saved id points to, after the monitor has recovered. */
-const closeOrphanedMonitorOutageReports = async (api) => {
-  const orphanIds = await listOpenStatusReportIds({
-    token: api.token,
-    statusPageId: api.statusPageId,
-    resourceId: api.resourceId,
-    title: MONITOR_DOWN_TITLE,
-  }, api.fetchImpl);
-  for (const reportId of orphanIds) {
-    await resolveStatusReport(
-      api, reportId, MONITOR_RECOVERY_MESSAGE,
-      'orphaned monitor outage report already closed in Better Stack; skipping',
-    );
-  }
-};
+const closeOrphanedMonitorOutageReports = async (api) => closeOrphanedReportsByTitle(api, {
+  title: MONITOR_DOWN_TITLE,
+  closeMessage: MONITOR_RECOVERY_MESSAGE,
+  logLabel: 'orphaned monitor outage report already closed in Better Stack; skipping',
+});
+
 /**
  * @param {object} options
  * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
