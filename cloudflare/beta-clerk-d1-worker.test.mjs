@@ -1108,24 +1108,26 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
   });
 });
 
-const clientWorkflowRecord = ({ envelope = {}, metadata = {} } = {}) => ({
-  consentVersion: 1,
-  schemaVersion: 1,
-  ...envelope,
-  metadata: {
-    cycleId: 'cycle-1',
-    workflowId: 'workflow-1',
-    cycleDate: '2026-12-22',
-    status: 'in-progress',
-    outlookVersions: [
-      { version: 1, status: 'in-progress', createdAt: '2026-12-22T12:00:00.000Z' },
-      { version: 2, status: 'completed', derivedFrom: 1, createdAt: '2026-12-22T13:00:00.000Z' },
-    ],
-    createdAt: '2026-12-22T12:00:00.000Z',
-    updatedAt: '2026-12-22T13:00:00.000Z',
-    ...metadata,
-  },
-});
+function clientWorkflowRecord({ envelope = {}, metadata = {} } = {}) {
+  return {
+    consentVersion: 1,
+    schemaVersion: 1,
+    ...envelope,
+    metadata: {
+      cycleId: 'cycle-1',
+      workflowId: 'workflow-1',
+      cycleDate: '2026-12-22',
+      status: 'in-progress',
+      outlookVersions: [
+        { version: 1, status: 'in-progress', createdAt: '2026-12-22T12:00:00.000Z' },
+        { version: 2, status: 'completed', derivedFrom: 1, createdAt: '2026-12-22T13:00:00.000Z' },
+      ],
+      createdAt: '2026-12-22T12:00:00.000Z',
+      updatedAt: '2026-12-22T13:00:00.000Z',
+      ...metadata,
+    },
+  };
+}
 
 const putWorkflowRecord = (db, record) => call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
 

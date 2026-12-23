@@ -271,11 +271,13 @@ async function readAccountRecord(env, table, key, user) {
   return json({ [key]: await readJsonRecord(env.DB, table, user.clerk_id) });
 }
 
-// Mirrors hasValidClientSettingsKeys in firestore.rules (#2283).
+// Mirrors hasValidClientSettingsKeys in firestore.rules (#2283). `cloudCycles` is deliberately absent:
+// the rules refuse it on create and only allow its removal on update, and the PUT replaces the whole
+// document, so a settings save that omits it removes the legacy value. The D1 migration strips it too.
 const CLIENT_SETTINGS_KEYS = [
   'darkMode', 'baseMapStyle', 'stateBorders', 'counties',
   'ghostOutlooks', 'defaultForecasterName', 'forecastUiVariant',
-  'monitorSettings', 'createdAt', 'updatedAt', 'cloudCycles',
+  'monitorSettings', 'createdAt', 'updatedAt',
 ];
 
 // Mirrors hasValidClientSettingsFields and isValidGhostOutlooks in firestore.rules (#2283).
@@ -324,51 +326,105 @@ function isValidMesoscaleSettings(mesoscale) {
       && typeof layer.id === 'string' && layer.id.trim().length > 0 && isUnitInterval(layer.opacity));
 }
 
-function isValidMonitorSettings(monitor) {
-  return isObject(monitor) && hasExactKeys(monitor, MONITOR_SETTINGS_KEYS, ['mesoscale'])
-    && ['none', 'mrms-conus', 'site'].includes(monitor.radarMode)
+const isBoolean = (value) => typeof value === 'boolean';
+
+function isValidRadarSettings(monitor) {
+  return ['none', 'mrms-conus', 'site'].includes(monitor.radarMode)
     && ['bref-qcd', 'cref-qcd', 'sr-bref', 'sr-bvel'].includes(monitor.radarProduct)
     && typeof monitor.radarSite === 'string' && [...monitor.radarSite].length <= 4
-    && isUnitInterval(monitor.radarOpacity)
-    && ['none', 'goes-visible', 'goes-longwave', 'goes-water-vapor', 'goes-shortwave'].includes(monitor.satelliteProduct)
-    && isUnitInterval(monitor.satelliteOpacity)
-    && isValidOutlookSource(monitor.outlookSource)
-    && ['tornado', 'wind', 'hail', 'categorical'].includes(monitor.outlookType)
-    && isValidMapView(monitor.mapView)
-    && typeof monitor.animationEnabled === 'boolean'
-    && Number.isInteger(monitor.animationSpeedMs) && monitor.animationSpeedMs >= 150 && monitor.animationSpeedMs <= 2000
-    && typeof monitor.stormReportsEnabled === 'boolean'
-    && typeof monitor.stormReportsFilterTornado === 'boolean'
-    && typeof monitor.stormReportsFilterWind === 'boolean'
-    && typeof monitor.stormReportsFilterHail === 'boolean'
-    && typeof monitor.stormReportsMatchOutlookType === 'boolean'
-    && typeof monitor.alertsEnabled === 'boolean'
-    && isUnitInterval(monitor.alertsOpacity)
-    && typeof monitor.alertsShowWatches === 'boolean'
-    && typeof monitor.alertsShowWarnings === 'boolean'
-    && typeof monitor.alertsShowAdvisories === 'boolean'
-    && isObject(monitor.referenceLayers) && hasExactKeys(monitor.referenceLayers, ['spcMesoscaleDiscussionEnabled'])
-    && typeof monitor.referenceLayers.spcMesoscaleDiscussionEnabled === 'boolean'
-    && (!Object.hasOwn(monitor, 'mesoscale') || isValidMesoscaleSettings(monitor.mesoscale));
+    && isUnitInterval(monitor.radarOpacity);
 }
 
-function hasValidClientSettingsFields(settings) {
-  const has = (key) => Object.hasOwn(settings, key);
-  return (!has('darkMode') || typeof settings.darkMode === 'boolean')
-    && (!has('stateBorders') || typeof settings.stateBorders === 'boolean')
-    && (!has('counties') || typeof settings.counties === 'boolean')
-    && (!has('baseMapStyle') || CLIENT_BASE_MAP_STYLES.includes(settings.baseMapStyle))
-    && (!has('ghostOutlooks') || isValidGhostOutlooks(settings.ghostOutlooks))
-    && (!has('defaultForecasterName') || (typeof settings.defaultForecasterName === 'string' && [...settings.defaultForecasterName].length <= 200))
-    && (!has('forecastUiVariant') || CLIENT_FORECAST_UI_VARIANTS.includes(settings.forecastUiVariant))
-    && (!has('monitorSettings') || isValidMonitorSettings(settings.monitorSettings));
+function isValidSatelliteSettings(monitor) {
+  return ['none', 'goes-visible', 'goes-longwave', 'goes-water-vapor', 'goes-shortwave'].includes(monitor.satelliteProduct)
+    && isUnitInterval(monitor.satelliteOpacity);
+}
+
+function isValidOutlookSelection(monitor) {
+  return isValidOutlookSource(monitor.outlookSource)
+    && ['tornado', 'wind', 'hail', 'categorical'].includes(monitor.outlookType)
+    && isValidMapView(monitor.mapView);
+}
+
+function isValidAnimationSettings(monitor) {
+  return isBoolean(monitor.animationEnabled)
+    && Number.isInteger(monitor.animationSpeedMs) && monitor.animationSpeedMs >= 150 && monitor.animationSpeedMs <= 2000;
+}
+
+function isValidStormReportSettings(monitor) {
+  return isBoolean(monitor.stormReportsEnabled)
+    && isBoolean(monitor.stormReportsFilterTornado)
+    && isBoolean(monitor.stormReportsFilterWind)
+    && isBoolean(monitor.stormReportsFilterHail)
+    && isBoolean(monitor.stormReportsMatchOutlookType);
+}
+
+function isValidAlertSettings(monitor) {
+  return isBoolean(monitor.alertsEnabled)
+    && isUnitInterval(monitor.alertsOpacity)
+    && isBoolean(monitor.alertsShowWatches)
+    && isBoolean(monitor.alertsShowWarnings)
+    && isBoolean(monitor.alertsShowAdvisories);
+}
+
+function isValidReferenceLayers(value) {
+  return isObject(value) && hasExactKeys(value, ['spcMesoscaleDiscussionEnabled'])
+    && isBoolean(value.spcMesoscaleDiscussionEnabled);
+}
+
+const MONITOR_SECTION_VALIDATORS = [
+  isValidRadarSettings,
+  isValidSatelliteSettings,
+  isValidOutlookSelection,
+  isValidAnimationSettings,
+  isValidStormReportSettings,
+  isValidAlertSettings,
+  (monitor) => isValidReferenceLayers(monitor.referenceLayers),
+  (monitor) => !Object.hasOwn(monitor, 'mesoscale') || isValidMesoscaleSettings(monitor.mesoscale),
+];
+
+function isValidMonitorSettings(monitor) {
+  return isObject(monitor) && hasExactKeys(monitor, MONITOR_SETTINGS_KEYS, ['mesoscale'])
+    && MONITOR_SECTION_VALIDATORS.every((isValid) => isValid(monitor));
+}
+
+// Mirrors the per-field checks in hasValidClientSettingsFields (#2283). Each key is checked only when present.
+const CLIENT_FIELD_VALIDATORS = {
+  darkMode: isBoolean,
+  stateBorders: isBoolean,
+  counties: isBoolean,
+  ghostOutlooks: isValidGhostOutlooks,
+  defaultForecasterName: (value) => typeof value === 'string' && [...value].length <= 200,
+  forecastUiVariant: (value) => CLIENT_FORECAST_UI_VARIANTS.includes(value),
+  monitorSettings: isValidMonitorSettings,
+};
+
+// `carto-dark` is refused for new writes; firestore.rules keeps it only while the stored value is already carto-dark and unchanged.
+function isValidClientBaseMapStyle(value, allowLegacyBaseMapStyle) {
+  return CLIENT_BASE_MAP_STYLES.includes(value) || (allowLegacyBaseMapStyle && value === 'carto-dark');
+}
+
+function hasValidClientSettingsFields(settings, allowLegacyBaseMapStyle = false) {
+  const hasValidBaseMapStyle = !Object.hasOwn(settings, 'baseMapStyle')
+    || isValidClientBaseMapStyle(settings.baseMapStyle, allowLegacyBaseMapStyle);
+  return hasValidBaseMapStyle && Object.entries(CLIENT_FIELD_VALIDATORS)
+    .every(([key, isValid]) => !Object.hasOwn(settings, key) || isValid(settings[key]));
+}
+
+// Only a save that writes `carto-dark` needs the stored document, so ordinary saves skip the extra read.
+async function allowsLegacyBaseMapStyle(env, user, settings) {
+  if (settings.baseMapStyle !== 'carto-dark') return false;
+  const stored = await readJsonRecord(env.DB, 'user_settings', user.clerk_id);
+  return stored?.baseMapStyle === 'carto-dark';
 }
 
 async function saveUserSettings(request, env, user) {
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   if (!isObject(body?.settings)) return json({ error: 'Invalid settings.' }, 400);
-  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key)) || !hasValidClientSettingsFields(body.settings)) {
+  const allowLegacy = await allowsLegacyBaseMapStyle(env, user, body.settings);
+  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key))
+    || !hasValidClientSettingsFields(body.settings, allowLegacy)) {
     return json({ error: 'Invalid settings.' }, 400);
   }
   const dataJson = JSON.stringify(body.settings);
@@ -637,12 +693,17 @@ function isValidWorkflowRecordEnvelope(record) {
 
 function invalidWorkflowRecord() { return { response: json({ error: 'Invalid workflow record.' }, 400) }; }
 
+function readWorkflowRecordCycleId(body) {
+  const metadata = body?.record?.metadata;
+  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return null;
+  const cycleId = metadata.cycleId.trim();
+  return cycleId && !cycleId.includes('/') ? cycleId : null;
+}
+
 function parseWorkflowAwarenessInput(body) {
   if (body === BODY_TOO_LARGE) return { response: json({ error: 'Request body is too large.' }, 413) };
-  const metadata = body?.record?.metadata;
-  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return invalidWorkflowRecord();
-  const cycleId = metadata.cycleId.trim();
-  if (!cycleId || cycleId.includes('/')) return invalidWorkflowRecord();
+  const cycleId = readWorkflowRecordCycleId(body);
+  if (!cycleId) return invalidWorkflowRecord();
   body.record.metadata.cycleId = cycleId;
   if (!isValidWorkflowRecordEnvelope(body.record)) return invalidWorkflowRecord();
   const dataJson = JSON.stringify(body.record);
