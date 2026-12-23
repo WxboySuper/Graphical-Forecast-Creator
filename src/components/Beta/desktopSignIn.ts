@@ -24,10 +24,18 @@ export const parseDesktopSignInRequest = (search: string): DesktopSignInRequest 
   return { port, state };
 };
 
+/** True for a ticket-shaped value from the Backend API. Clerk makes the final check when it is redeemed. */
+export const isDesktopTicket = (value: string): boolean => TICKET_PATTERN.test(value);
+
 /** Reads the one-time ticket from the completion URL fragment. */
 export const parseTicketFragment = (hash: string): string | null => {
   const ticket = new URLSearchParams(hash.replace(/^#/, '')).get('ticket') ?? '';
-  return TICKET_PATTERN.test(ticket) ? ticket : null;
+  return isDesktopTicket(ticket) ? ticket : null;
+};
+
+/** Sends the browser to the desktop app's loopback callback. Kept separate so tests can replace the navigation. */
+export const openDesktopCallback = (url: string): void => {
+  window.location.href = url;
 };
 
 /** The loopback address is fixed. The desktop app never gives the page a host to send the ticket to. */
