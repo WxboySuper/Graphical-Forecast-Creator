@@ -528,8 +528,27 @@ jobs:
               problems.push('OCR gate stopped reading review threads after 20 pages.');
             }
 
-            // A high thread is fixed only when the flagged file's content at
-            // this head differs from its content at the finding's original
+            // Read the entire PR file list before deciding that a finding is
+            // outside the diff. The API caps a pull request at 3,000 files.
+            let changedPaths;
+            try {
+              changedPaths = new Set();
+              for (let page = 1; page <= 30; page++) {
+                const { data: files } = await github.rest.pulls.listFiles({ owner, repo, pull_number: prNumber, per_page: 100, page });
+                for (const file of files) {
+                  changedPaths.add(file.filename);
+                  if (file.previous_filename) changedPaths.add(file.previous_filename);
+                }
+                if (files.length < 100) break;
+                if (page === 30) throw new Error('pull request file list reached the 3,000-file API limit');
+              }
+            } catch (error) {
+              problems.push(`OCR gate could not read the complete pull request file list (${error.message}).`);
+            }
+
+            // A high thread is fixed when the flagged file is not part of the
+            // PR diff, or when its content at this head differs from its
+            // content at the finding's original
             // commit. A path that is absent at one of the two commits, which
             // covers a file a later commit adds, removes, or renames, differs
             // too. A same-head rerun has identical content, so it stays blocked,
@@ -596,6 +615,7 @@ jobs:
             }).then(({ data }) => Buffer.from(data.content, data.encoding === 'base64' ? 'base64' : 'utf8').toString('utf8')));
             const unfixed = [];
             for (const { path, root } of highThreads) {
+              if (changedPaths && path && !changedPaths.has(path)) continue;
               const base = root.originalCommit && root.originalCommit.oid;
               if (!path || !shaPattern.test(String(base || '')) || !shaPattern.test(headSha)) {
                 unfixed.push(path);
