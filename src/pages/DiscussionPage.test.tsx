@@ -240,4 +240,107 @@ describe('DiscussionPage', () => {
 
     expect(store.getState().forecast.forecastCycle.days[1]?.discussion?.diyContent).toBe('Typed just before leaving');
   });
+
+  test('blocks saving when Valid To is earlier than Valid From', () => {
+    mockUseAuth.mockReturnValue({
+      syncedSettings: { defaultForecasterName: '' },
+      user: { displayName: '' },
+    });
+    const store = createStore();
+    store.dispatch(setDiscussionGroupings([
+      { id: 'day-1', label: 'Day 1', days: [1], discussionDay: 1 },
+    ]));
+
+    render(
+      <MemoryRouter>
+        <Provider store={store}>
+          <DiscussionPage />
+        </Provider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText('Valid From'), { target: { value: '2026-12-22T12:00' } });
+    fireEvent.change(screen.getByLabelText('Valid To'), { target: { value: '2026-12-22T06:00' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Valid To must be after Valid From');
+    expect(store.getState().forecast.forecastCycle.days[1]?.discussion).toBeUndefined();
+  });
+
+  test('does not autosave a Valid To that is earlier than Valid From', () => {
+    jest.useFakeTimers();
+    try {
+      mockUseAuth.mockReturnValue({
+        syncedSettings: { defaultForecasterName: '' },
+        user: { displayName: '' },
+      });
+      const store = createStore();
+      store.dispatch(setDiscussionGroupings([
+        { id: 'day-1', label: 'Day 1', days: [1], discussionDay: 1 },
+      ]));
+
+      render(
+        <MemoryRouter>
+          <Provider store={store}>
+            <DiscussionPage />
+          </Provider>
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText('Valid From'), { target: { value: '2026-12-22T12:00' } });
+      fireEvent.change(screen.getByLabelText('Valid To'), { target: { value: '2026-12-22T06:00' } });
+      fireEvent.change(screen.getByPlaceholderText(/Write your forecast discussion here/i), {
+        target: { value: 'Inverted range text' },
+      });
+      act(() => { jest.advanceTimersByTime(5000); });
+
+      expect(store.getState().forecast.forecastCycle.days[1]?.discussion).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test.each(['2026-12-22T06:00', '2026-12-22T12:00'])(
+    'holds edits while Valid To is %s and publishes them once the range is fixed',
+    (badEnd) => {
+      jest.useFakeTimers();
+      try {
+        mockUseAuth.mockReturnValue({
+          syncedSettings: { defaultForecasterName: '' },
+          user: { displayName: '' },
+        });
+        const store = createStore();
+        store.dispatch(setDiscussionGroupings([
+          { id: 'day-1', label: 'Day 1', days: [1], discussionDay: 1 },
+        ]));
+        render(
+          <MemoryRouter>
+            <Provider store={store}>
+              <DiscussionPage />
+            </Provider>
+          </MemoryRouter>
+        );
+        const saved = () => store.getState().forecast.forecastCycle.days[1]?.discussion;
+
+        fireEvent.change(screen.getByLabelText('Valid From'), { target: { value: '2026-12-22T12:00' } });
+        fireEvent.change(screen.getByLabelText('Valid To'), { target: { value: '2026-12-22T18:00' } });
+        fireEvent.change(screen.getByPlaceholderText(/Write your forecast discussion here/i), {
+          target: { value: 'Pending text' },
+        });
+        // Reverse the range while that edit's autosave timer is still pending.
+        fireEvent.change(screen.getByLabelText('Valid To'), { target: { value: badEnd } });
+        act(() => { runExitPublishers(); jest.advanceTimersByTime(5000); });
+
+        expect(saved()).toBeUndefined();
+        expect(store.getState().forecast.discussionDraftsByScope['day-1']?.diyContent).toBe('Pending text');
+
+        fireEvent.change(screen.getByLabelText('Valid To'), { target: { value: '2026-12-22T18:00' } });
+        act(() => { jest.advanceTimersByTime(5000); });
+
+        expect(saved()?.diyContent).toBe('Pending text');
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
 });

@@ -92,6 +92,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Keyboard focus on buttons:** Buttons now show a visible focus outline when navigated to with a keyboard.
 - **Realtime cloud list keeps older copies:** The live Cloud Library list keeps older cloud copies visible once a hosted cycle exists, matching the list you get on load.
 - **Cloud Library free access labels:** Signed-in free accounts see Mode "Read-only" (matching the expired-Premium state) instead of "Locked", and the note now says cloud saves need Premium.
+- **Discussion Valid To before Valid From:** The Discussion editor now shows a message under Valid To when it is not after Valid From, and Save and autosave are blocked until the range is corrected.
 
 #### Dependencies
 

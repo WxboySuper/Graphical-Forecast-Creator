@@ -32,7 +32,7 @@ import type { RootState } from '../store';
 import { DiscussionMode, DiscussionData, DayType, ForecastCycle, WorkflowMetadata } from '../types/outlooks';
 import { compileDiscussionToText, exportDiscussionToFile } from '../utils/discussionUtils';
 import { registerExitPublisher } from '../utils/autoSaveExit';
-import useDiscussionFormState, { GuidedContentState, buildDiscussionDataFrom } from './useDiscussionFormState';
+import useDiscussionFormState, { GuidedContentState, buildDiscussionDataFrom, getValidRangeError } from './useDiscussionFormState';
 import { useAuth } from '../auth/AuthProvider';
 import { queueProductMetric } from '../utils/productMetrics';
 import {
@@ -125,6 +125,7 @@ const DiscussionHeaderBar: React.FC<{
 const MetadataSection: React.FC<{
   validStart: string;
   validEnd: string;
+  validRangeError: string | null;
   forecasterName: string;
   onValidStartChange: (value: string) => void;
   onValidEndChange: (value: string) => void;
@@ -132,6 +133,7 @@ const MetadataSection: React.FC<{
 }> = ({
   validStart,
   validEnd,
+  validRangeError,
   forecasterName,
   onValidStartChange,
   onValidEndChange,
@@ -180,8 +182,12 @@ const MetadataSection: React.FC<{
           type="datetime-local"
           value={validEnd}
           onChange={handleValidEndInputChange}
+          aria-invalid={validRangeError ? true : undefined}
           className="h-9"
         />
+        {validRangeError ? (
+          <p role="alert" className="text-xs text-destructive">{validRangeError}</p>
+        ) : null}
         <span className="text-xs text-muted-foreground">{formatDateTime(validEnd)}</span>
       </div>
 
@@ -297,16 +303,18 @@ const DiscussionPreviewPane: React.FC<{ compiledText: string }> = ({ compiledTex
 /** Persists edited discussion data after the configured idle delay, or at once if the page is closing. */
 const useDiscussionAutoSave = (opts: {
   hasUnsavedChanges: boolean;
+  blocked: boolean;
   buildDiscussionData: () => DiscussionData;
   currentDay: DayType;
   scopeId: string;
   dispatch: ReturnType<typeof useDispatch>;
   clearUnsaved: (v: boolean) => void;
 }) => {
-  const { hasUnsavedChanges, buildDiscussionData, currentDay, scopeId, dispatch, clearUnsaved } = opts;
+  const { hasUnsavedChanges, blocked, buildDiscussionData, currentDay, scopeId, dispatch, clearUnsaved } = opts;
 
   useEffect(() => {
-    if (!hasUnsavedChanges) return undefined;
+    // An invalid range (Valid To not after Valid From) must not reach the forecast.
+    if (!hasUnsavedChanges || blocked) return undefined;
     /** Moves the typed text into the forecast, where autosave can see it. */
     const publish = () => {
       dispatch(updateDiscussion({ day: currentDay, scopeId, discussion: buildDiscussionData() }));
@@ -319,7 +327,7 @@ const useDiscussionAutoSave = (opts: {
       clearTimeout(timer);
       unregisterExitPublisher();
     };
-  }, [hasUnsavedChanges, buildDiscussionData, currentDay, dispatch, clearUnsaved, scopeId]);
+  }, [hasUnsavedChanges, blocked, buildDiscussionData, currentDay, dispatch, clearUnsaved, scopeId]);
 };
 
 // Computes derived values (compiled text and word count) in a focused hook.
@@ -350,21 +358,26 @@ const useDiscussionActions = (opts: {
   dispatch: ReturnType<typeof useDispatch>;
   currentDay: DayType;
   scopeId: string;
+  blocked: boolean;
   buildDiscussionData: () => DiscussionData;
   clearUnsaved: (v: boolean) => void;
   addToast: AddToastFn;
   user: ReturnType<typeof useAuth>['user'];
   onSaved: () => void;
 }) => {
-  const { dispatch, currentDay, scopeId, buildDiscussionData, clearUnsaved, addToast, user, onSaved } = opts;
+  const { dispatch, currentDay, scopeId, blocked, buildDiscussionData, clearUnsaved, addToast, user, onSaved } = opts;
 
   const handleSave = useCallback(() => {
+    if (blocked) {
+      addToast('Discussion not saved: Valid To must be after Valid From.', 'error');
+      return;
+    }
     dispatch(updateDiscussion({ day: currentDay, scopeId, discussion: buildDiscussionData() }));
     clearUnsaved(false);
     queueProductMetric({ event: 'discussion_saved', user });
     addToast('Discussion saved!', 'success');
     onSaved();
-  }, [dispatch, currentDay, scopeId, buildDiscussionData, clearUnsaved, addToast, user, onSaved]);
+  }, [dispatch, currentDay, scopeId, blocked, buildDiscussionData, clearUnsaved, addToast, user, onSaved]);
 
   const handleExport = useCallback(() => {
     exportDiscussionToFile(buildDiscussionData(), currentDay);
@@ -422,8 +435,12 @@ const useDiscussionEditorState = ({
     form.setHasUnsavedChanges(false);
   }, [buildDiscussionData, discussionKey, dispatch, form]);
 
+  const validRangeError = getValidRangeError(form.validStart, form.validEnd);
+  const rangeBlocked = validRangeError !== null;
+
   useDiscussionAutoSave({
     hasUnsavedChanges: form.hasUnsavedChanges,
+    blocked: rangeBlocked,
     buildDiscussionData,
     currentDay,
     scopeId: discussionKey,
@@ -443,6 +460,7 @@ const useDiscussionEditorState = ({
     dispatch,
     currentDay,
     scopeId: discussionKey,
+    blocked: rangeBlocked,
     buildDiscussionData,
     clearUnsaved: form.setHasUnsavedChanges,
     addToast,
@@ -454,6 +472,7 @@ const useDiscussionEditorState = ({
     mode: form.mode,
     validStart: form.validStart,
     validEnd: form.validEnd,
+    validRangeError,
     forecasterName: form.forecasterName,
     diyContent: form.diyContent,
     guidedContent: form.guidedContent,
@@ -646,6 +665,7 @@ export const DiscussionPage: React.FC<{ embedded?: boolean; resetToken?: number 
           <MetadataSection
             validStart={editorState.validStart}
             validEnd={editorState.validEnd}
+            validRangeError={editorState.validRangeError}
             forecasterName={editorState.forecasterName}
             onValidStartChange={editorState.setValidStart}
             onValidEndChange={editorState.setValidEnd}
