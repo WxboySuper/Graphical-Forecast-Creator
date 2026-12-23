@@ -472,23 +472,23 @@ test('snapshot migration preserves cycles and products beyond new-account quotas
   const env = createEnv(db, {
     uid: 'firebase_old_uid', email: 'test@example.com',
     cloudCycles: Array.from({ length: 105 }, (_, index) => ({ id: `cycle-${index}`, label: `Cycle ${index}`, cycleDate: '2026-10-15', payloadJson: '{}', metadata: {} })),
-    customProducts: Array.from({ length: 20 }, (_, index) => ({ id: `legacy-${index}`, data: { id: `product-${index}`, version: 1 } })),
+    customProducts: Array.from({ length: 21 }, (_, index) => ({ id: `legacy-${index}`, data: { id: `product-${index}`, version: 1 } })),
   });
   await withClerkFetch(async () => {
     const response = await call('/api/me/bootstrap', env);
     assert.equal(response.status, 200);
     assert.equal(db.cloudCycles.size, 105);
-    assert.equal(db.customProducts.size, 20);
+    assert.equal(db.customProducts.size, 21);
     assert.ok(db.batchSizes.every((size) => size <= 50));
     assert.equal(db.customProducts.has('user_beta_test:product-01'), true);
-    assert.equal(db.customProducts.has('user_beta_test:product-16'), true);
-    assert.equal(db.customProducts.has('user_beta_test:legacy-17'), true);
+    assert.equal(db.customProducts.has('user_beta_test:product-20'), true);
+    assert.equal(db.customProducts.has('user_beta_test:legacy-21'), true);
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
     const overQuota = await call('/api/custom-products', env, { method: 'POST', body: {
       product: { id: 'new-product', userId: 'user_beta_test', version: 1 },
     } });
     assert.equal(overQuota.status, 200);
-    assert.equal(db.customProducts.size, 21);
+    assert.equal(db.customProducts.size, 22);
   });
 });
 
@@ -869,13 +869,14 @@ for (const [name, workspaceId] of [['an unknown workspaceId', 'bogus'], ['a work
 /** Creates an in-memory SQLite database with the real Worker migrations applied. */
 async function createD1SQLite() {
   const sqlite = new DatabaseSync(':memory:');
-  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, workerSource] = await Promise.all([
+  const [schema, workflowLimitMigration, cyclePayloadLimitMigration, deletedBillingMigration, tstmLockMigration, cycleWorkspaceQuotaMigration, customProductQuotaMigration, workerSource] = await Promise.all([
     readFile(new URL('./migrations/0001_beta_auth_data.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0002_workflow_payload_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0003_cloud_cycle_payload_bytes_limit.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0004_deleted_account_billing.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0005_tstm_status_sync_lock.sql', import.meta.url), 'utf8'),
     readFile(new URL('./migrations/0006_cloud_cycle_workspace_quota.sql', import.meta.url), 'utf8'),
+    readFile(new URL('./migrations/0007_custom_product_quota_20.sql', import.meta.url), 'utf8'),
     readFile(new URL('./beta-clerk-d1-worker.mjs', import.meta.url), 'utf8'),
   ]);
   sqlite.exec(schema);
@@ -884,20 +885,21 @@ async function createD1SQLite() {
   sqlite.exec(deletedBillingMigration);
   sqlite.exec(tstmLockMigration);
   sqlite.exec(cycleWorkspaceQuotaMigration);
-  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration };
+  sqlite.exec(customProductQuotaMigration);
+  return { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration };
 }
 
 test('the D1 schema and Worker quota constants agree in SQLite', async () => {
-  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration } = await createD1SQLite();
+  const { sqlite, schema, workerSource, cycleWorkspaceQuotaMigration, customProductQuotaMigration } = await createD1SQLite();
   try {
     assert.equal(MAX_PRODUCT_METRIC_DAILY_EVENTS, 500);
     assert.match(workerSource, /from '\.\.\/server\/cloud-cycle-quota\.js'/);
     for (const cap of new Set(Object.values(CLOUD_CYCLE_QUOTA_BY_WORKSPACE))) {
       assert.ok(cycleWorkspaceQuotaMigration.includes(`>= ${cap}`), `cloud cycle SQL quota should remain ${cap}`);
     }
-    for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 16], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
+    for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 20], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
-      assert.ok(schema.includes(`>= ${limit}`), `${constant} SQL quota should remain ${limit}`);
+      assert.ok(`${schema}${customProductQuotaMigration}`.includes(`>= ${limit}`), `${constant} SQL quota should remain ${limit}`);
     }
     assert.doesNotThrow(() => sqlite.prepare(`SELECT (SELECT 1 FROM users LIMIT 1) AS users,
       (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
@@ -1020,8 +1022,8 @@ test('D1 capacity and merge SQL execute against SQLite', async () => {
     insertSlot.run('user_sqlite', 'two', '{}', 'user_sqlite', 'user_sqlite', 2);
     assert.equal(insertSlot.run('user_sqlite', 'three', '{}', 'user_sqlite', 'user_sqlite', 2).changes, 0);
     const directProduct = sqlite.prepare('INSERT INTO custom_products (user_id, slot_id, product_id, data_json) VALUES (?, ?, ?, ?)');
-    for (let index = 2; index < 16; index += 1) directProduct.run('user_sqlite', `product-${index + 1}`, `product-${index + 1}`, '{}');
-    assert.throws(() => directProduct.run('user_sqlite', 'product-17', 'product-17', '{}'), /custom_product_quota_reached/);
+    for (let index = 2; index < 20; index += 1) directProduct.run('user_sqlite', `product-${index + 1}`, `product-${index + 1}`, '{}');
+    assert.throws(() => directProduct.run('user_sqlite', 'product-21', 'product-21', '{}'), /custom_product_quota_reached/);
 
     const recordWrite = sqlite.prepare(`INSERT INTO user_records (user_id, record_type, record_id, data_json, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM user_records WHERE user_id = ? AND record_type = ? AND record_id = ?)

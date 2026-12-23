@@ -1,7 +1,7 @@
 import { MAX_CYCLE_BYTES, isObject, normalizeEmail, sha256Hex } from './beta-worker-utils.mjs';
 import { isValidSnapshotManifest } from './beta-snapshot-manifest.mjs';
 
-const MAX_CUSTOM_PRODUCTS = 16;
+const MAX_CUSTOM_PRODUCTS = 20;
 const MAX_WORKFLOW_RECORDS = 200;
 const MAX_MIGRATED_CLOUD_CYCLES = 300;
 const MAX_MIGRATED_WORKFLOW_RECORDS = MAX_WORKFLOW_RECORDS;
