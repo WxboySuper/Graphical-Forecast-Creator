@@ -355,3 +355,8 @@ test('a mismatched closing tag inside a script does not swallow the real closing
   const html = `<html><head><title>Graphical Forecast Creator</title></head><body><div id="root"></div><script>"</b>x/"</script><script src="/assets/app.js"></script></body></html>`;
   assert.deepEqual(await inspectAppAssets(new Request('https://example.test/health'), { ASSETS: assetsEnv(html).ASSETS }), []);
 });
+
+test('an unmatched quote after "</" inside a script does not hide the rest of the page', async () => {
+  const html = `<html><head><title>Graphical Forecast Creator</title></head><body><script>const a = "</";</script><div id="root"></div><script src="/assets/app.js"></script></body></html>`;
+  assert.deepEqual(await inspectAppAssets(new Request('https://example.test/health'), { ASSETS: assetsEnv(html).ASSETS }), []);
+});

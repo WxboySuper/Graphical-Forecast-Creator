@@ -289,20 +289,12 @@ const tagEndIndex = (html, start) => {
 
 const tagName = (tag) => tag.match(/^<\s*\/?\s*([a-z][\w:-]*)\b/i)?.[1]?.toLowerCase() ?? '';
 
+// Raw text ends only at its own closing tag; any other "</" inside it, quoted or not, is plain text.
 const findRawClose = (html, start, name) => {
-  let candidate = html.indexOf('<', start);
-  while (candidate !== -1) {
-    if (html[candidate + 1] === '/') {
-      const end = tagEndIndex(html, candidate);
-      const tag = html.slice(candidate, end);
-      const closeName = tagName(tag);
-      if (closeName === name && /^<\/\s*[\w:-]+\s*>$/i.test(tag)) return { start: candidate, end };
-      candidate = html.indexOf('<', end);
-      continue;
-    }
-    candidate = html.indexOf('<', candidate + 1);
-  }
-  return null;
+  const closing = new RegExp(`</${name}\\s*>`, 'gi');
+  closing.lastIndex = start;
+  const match = closing.exec(html);
+  return match ? { start: match.index, end: closing.lastIndex } : null;
 };
 
 /**
