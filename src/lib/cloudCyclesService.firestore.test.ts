@@ -204,6 +204,7 @@ test.each([
         existingId: 'cycle-1',
       }),
     expectedResult: { success: false, error: 'Cloud cycle not found' },
+    expectedReads: ['cloudCycles/cycle-1'],
     getWriteMock: () => globalThis.fetch as jest.Mock,
   },
   {
@@ -215,6 +216,7 @@ test.each([
         newLabel: 'Unauthorized Rename',
       }),
     expectedResult: { success: false, error: 'Cloud cycle not found' },
+    expectedReads: ['cloudCycles/cycle-1', 'userSettings/attacker-2'],
     getWriteMock: () => mockSetDoc,
   },
   {
@@ -224,17 +226,18 @@ test.each([
         userId: 'attacker-2',
         cycleId: 'cycle-1',
       }),
-    expectedResult: { success: true },
+    expectedResult: { success: false, error: 'Cloud cycle not found' },
+    expectedReads: ['cloudCycles/cycle-1', 'userSettings/attacker-2'],
     getWriteMock: () => mockDeleteDoc,
   },
-])('Firestore $name', async ({ invoke, expectedResult, getWriteMock }) => {
+])('Firestore $name', async ({ invoke, expectedResult, expectedReads, getWriteMock }) => {
   const payload = createNearLimitPayload();
   const harness = setupFirestoreHarness('owner-1', 'cycle-1', payload);
 
   const result = await invoke(payload);
 
   expect(result).toEqual(expectedResult);
-  expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1']);
+  expect(harness.getReadPaths()).toEqual(expectedReads);
   expect(harness.getDownloadedPayloadBytes()).toBe(0);
   expect(getWriteMock()).not.toHaveBeenCalled();
 });
@@ -308,7 +311,7 @@ test('Firestore deleteCloudCycle reads only parent metadata before deleting payl
   });
 
   expect(result).toEqual({ success: true });
-  expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1']);
+  expect(harness.getReadPaths()).toEqual(['cloudCycles/cycle-1', 'userSettings/user-1']);
   expect(harness.getDownloadedPayloadBytes()).toBe(0);
   expect(mockDeleteDoc.mock.calls.map(([ref]) => flattenRefPath(ref).join('/'))).toEqual([
     'cloudCycles/cycle-1/payload/payload',

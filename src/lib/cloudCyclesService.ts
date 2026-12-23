@@ -6,7 +6,7 @@
  * rename/delete/list/subscribe primitives. UI hooks own permission and status
  * policy; this service owns transport and record-shape boundaries.
  */
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, where, db } from '../auth/firebaseDataAdapter';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, db } from '../auth/firebaseDataAdapter';
 import { v4 as uuidv4 } from 'uuid';
 import { firebaseAuthBackend } from '../auth/firebaseAuthBackend';
 import { CloudCycleMetadata, CloudCycle, CloudOperationResult } from '../types/cloudCycles';
@@ -26,6 +26,8 @@ const LEGACY_USER_SETTINGS_COLLECTION = 'userSettings';
 const CLOUD_CYCLES_COLLECTION = 'cloudCycles';
 const PAYLOAD_SUBCOLLECTION = 'payload';
 const PAYLOAD_DOC_ID = 'payload';
+const LEGACY_DELETE_BLOCKED = 'This is an older cloud copy that cannot be deleted on its own while other older copies exist.';
+const LEGACY_RENAME_BLOCKED = 'This is an older cloud copy that cannot be renamed. Load it and save it as a new cycle instead.';
 
 /** Metadata-only Firestore document shape; the forecast payload lives in the `payload` subcollection. */
 interface CloudCycleDocument extends CloudCycleMetadata {
@@ -205,7 +207,15 @@ const getCloudCyclePayloadDocRef = ({ cycleId }: CycleIdParams) =>
   doc(collection(getCloudCyclesCollectionRef(), cycleId, PAYLOAD_SUBCOLLECTION), PAYLOAD_DOC_ID);
 
 /** Reads the latest Firestore snapshot for one cloud cycle document. */
-const getCloudCycleDocSnapshot = ({ cycleId }: CycleIdParams) => getDoc(getCloudCycleDocRef({ cycleId }));
+// The read rule checks the stored owner, so Firestore denies (not "absent") a missing document.
+const getCloudCycleDocSnapshot = async ({ cycleId }: CycleIdParams) => {
+  try {
+    return await getDoc(getCloudCycleDocRef({ cycleId }));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'permission-denied') return null;
+    throw error;
+  }
+};
 
 /** Returns the legacy user-settings document where pre-Phase 4 cloud cycles were stored. */
 const getLegacyUserSettingsRef = ({ userId }: UserIdParams) => {
@@ -392,35 +402,27 @@ const readCloudCycleMetadataFromQuery = ({ snapshot, fallbackUserId }: ReadCloud
     )
     .filter((cycle): cycle is CloudCycleMetadata => Boolean(cycle));
 
+/** Reads the raw legacy cycle map, which older clients stored as an object or a JSON string. */
+const readLegacyStore = async ({ userId }: UserIdParams): Promise<Record<string, unknown> | null> => {
+  const snapshot = await getDoc(getLegacyUserSettingsRef({ userId }));
+  const rawValue = (snapshot.data() as LegacyUserSettingsDocument | undefined)?.cloudCycles;
+  if (typeof rawValue !== 'string') return isPlainObject(rawValue) ? rawValue : null;
+  try {
+    const parsed = JSON.parse(rawValue) as unknown;
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const hasLegacyEntry = (store: Record<string, unknown> | null, cycleId: string): boolean =>
+  Boolean(store) && Object.prototype.hasOwnProperty.call(store, cycleId);
+
 /** Reads older cloud-cycle data from the legacy user-settings document if present. */
 const readLegacyCloudCycles = async ({ userId }: UserIdParams): Promise<CloudCycle[]> => {
   try {
-    const snapshot = await getDoc(getLegacyUserSettingsRef({ userId }));
-    const legacyData = snapshot.data() as LegacyUserSettingsDocument | undefined;
-    const rawValue = legacyData?.cloudCycles;
-
-    if (!rawValue) {
-      return [];
-    }
-
-    const rawStore = typeof rawValue === 'string'
-      ? (() => {
-          try {
-            const parsed = JSON.parse(rawValue) as unknown;
-            return isPlainObject(parsed) ? parsed : null;
-          } catch {
-            return null;
-          }
-        })()
-      : isPlainObject(rawValue)
-        ? rawValue
-        : null;
-
-    if (!rawStore) {
-      return [];
-    }
-
-    return Object.entries(rawStore)
+    const rawStore = await readLegacyStore({ userId });
+    return Object.entries(rawStore ?? {})
       .map(([cycleId, rawRecord]) => normalizeCloudCycleRecord({ cycleId, rawRecord, fallbackUserId: userId }))
       .filter((cycle): cycle is CloudCycle => Boolean(cycle));
   } catch (error) {
@@ -455,7 +457,7 @@ const readCloudCyclePayload = async ({ cycleId }: CycleIdParams): Promise<CloudC
 /** Fetches one cloud cycle by id, including legacy fallback and migration support. */
 const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
   const docSnapshot = await getCloudCycleDocSnapshot({ cycleId });
-  if (docSnapshot.exists()) {
+  if (docSnapshot?.exists()) {
     const payload = await readCloudCyclePayload({ cycleId });
     const cycle = normalizeCloudCycleRecord({
       cycleId: docSnapshot.id,
@@ -476,7 +478,7 @@ const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): 
 /** Returns existing cloud-cycle metadata only when the parent document belongs to the current signed-in user. */
 const getOwnedCloudCycleMetadata = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycleDocument | null> => {
   const existingSnapshot = await getCloudCycleDocSnapshot({ cycleId });
-  if (!existingSnapshot.exists()) {
+  if (!existingSnapshot?.exists()) {
     return null;
   }
 
@@ -615,15 +617,7 @@ export const deleteCloudCycle = async (
 ): Promise<CloudOperationResult> => {
   try {
     if (getSelectedAuthBackend() === 'clerk') return await deleteBetaCloudCycle(params);
-    const existingCycle = await getOwnedCloudCycleMetadata(params);
-    if (!existingCycle) {
-      return { success: true };
-    }
-
-    await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
-    await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
-
-    return { success: true };
+    return await deleteFirestoreCloudCycle(params);
   } catch (error) {
     console.error('Error deleting cloud cycle:', error);
     return {
@@ -631,6 +625,29 @@ export const deleteCloudCycle = async (
       error: `Failed to delete cloud cycle: ${error instanceof Error ? error.message : 'Unknown error'}`,
     };
   }
+};
+
+/**
+ * Deletes the hosted copy and any legacy copy. Security rules only let a client
+ * remove the whole legacy field, so one of several legacy copies cannot go.
+ */
+const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
+  const hosted = await getOwnedCloudCycleMetadata(params);
+  const legacyStore = await readLegacyStore(params);
+  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
+  if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
+
+  // Check this first so a refused delete leaves every copy in place.
+  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
+
+  if (hosted) {
+    await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
+    await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
+  }
+  if (!isLegacy) return { success: true };
+
+  await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
+  return { success: true };
 };
 
 const deleteBetaCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
@@ -667,7 +684,11 @@ const renameBetaCloudCycle = async (params: RenameCloudCycleParams): Promise<Clo
 
 const renameFirestoreCloudCycle = async (params: RenameCloudCycleParams): Promise<CloudOperationResult> => {
   const existing = await getOwnedCloudCycleMetadata(params);
-  if (!existing) return { success: false, error: 'Cloud cycle not found' };
+  if (!existing) {
+    const legacyStore = await readLegacyStore(params);
+    const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
+    return { success: false, error: isLegacy ? LEGACY_RENAME_BLOCKED : 'Cloud cycle not found' };
+  }
   const nextDocument = await createRenamedCloudCycleDocument(params, existing);
   await setDoc(getCloudCycleDocRef({ cycleId: params.cycleId }), nextDocument);
   return { success: true };
