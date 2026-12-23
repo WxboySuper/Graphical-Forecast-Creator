@@ -100,7 +100,6 @@ jobs:
           VITE_BUILD_TARGET: production
           # Selects the Clerk+D1 bundle for this production build. Without it the build keeps Firebase auth.
           VITE_PRODUCTION_AUTH_BACKEND: clerk-d1
-          PUBLIC_URL: https://app.gfcweather.com
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
           VITE_SENTRY_ENVIRONMENT: production
@@ -109,7 +108,12 @@ jobs:
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           CI: 'false'
-        run: pnpm run build
+        run: |
+          set -euo pipefail
+          # PUBLIC_URL becomes the asset base, so it must be the hostname this Worker is routed to.
+          HOST=$(grep -oP '"pattern":\s*"\K[^"/*]+' cloudflare/wrangler.production.clerk-d1.jsonc | head -n1)
+          [ -n "$HOST" ] || { echo "::error::No route hostname in the production config." >&2; exit 1; }
+          PUBLIC_URL="https://$HOST" pnpm run build
 
       - name: Publish Sentry source maps
         env:

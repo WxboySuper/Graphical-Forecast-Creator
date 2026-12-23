@@ -223,7 +223,8 @@ const buildStep = stepNamed(deployJob, 'Build the production frontend');
 
 test('the production Clerk+D1 build targets production, not the local default', () => {
   assert.equal(buildStep.env.VITE_BUILD_TARGET, 'production');
-  assert.equal(buildStep.env.PUBLIC_URL, 'https://app.gfcweather.com');
+  assert.equal(buildStep.env.PUBLIC_URL, undefined, 'the asset base comes from the routed hostname');
+  assert.match(buildStep.run, /PUBLIC_URL="https:\/\/\$HOST" pnpm run build/);
 });
 
 test('the production Clerk+D1 build carries the beta frontend env with production values, by secret and var name', () => {
