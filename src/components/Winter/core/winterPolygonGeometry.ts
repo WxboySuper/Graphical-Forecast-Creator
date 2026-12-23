@@ -10,6 +10,9 @@ export const MIN_DRAWN_AREA_PIXELS = 16;
 
 export const CROSSING_MESSAGE = 'This shape crosses itself. Draw it again without crossing lines.';
 export const TOO_SMALL_MESSAGE = 'This area is too small to show on the map. Draw a larger area or zoom in.';
+// Vertex-drag refusals: the edit is reverted, so the wording says so.
+export const EDIT_CROSSING_MESSAGE = 'That move would make the area cross itself, so the change was undone. Move the point without crossing lines.';
+export const EDIT_TOO_SMALL_MESSAGE = 'That move would make the area too small to show on the map, so the change was undone. Keep the area large enough or zoom in.';
 
 const orientation = (a: readonly number[], b: readonly number[], c: readonly number[]): number => {
   const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -64,5 +67,15 @@ export const ringAreaPixels = (ring: Ring, resolution: number): number => {
 export const checkDrawnRing = (ring: Ring, resolution: number): string | null => {
   if (ringSelfIntersects(ring)) return CROSSING_MESSAGE;
   if (ringAreaPixels(ring, resolution) < MIN_DRAWN_AREA_PIXELS) return TOO_SMALL_MESSAGE;
+  return null;
+};
+
+/**
+ * Returns the reason to reject an edited polygon, or null when it may be committed.
+ * Checks every ring (outer ring and holes) because a vertex drag can change any of them.
+ */
+export const checkEditedRings = (rings: readonly Ring[], resolution: number): string | null => {
+  if (rings.some((ring) => ringSelfIntersects(ring))) return EDIT_CROSSING_MESSAGE;
+  if (rings.some((ring) => ringAreaPixels(ring, resolution) < MIN_DRAWN_AREA_PIXELS)) return EDIT_TOO_SMALL_MESSAGE;
   return null;
 };

@@ -18,7 +18,7 @@ import { Fill, Stroke, Style, Text } from 'ol/style';
 import type { Polygon } from 'geojson';
 import { removeDrawInteraction } from '../../Map/openLayersForecastUtilityHelpers';
 import { findCategory, hexToRgba, isValidPolygon, normalizeHex } from './winterModel';
-import { checkDrawnRing } from './winterPolygonGeometry';
+import { checkDrawnRing, checkEditedRings } from './winterPolygonGeometry';
 import type { WinterForecastDoc, WinterTool } from './winterTypes';
 import { WINTER_VERTEX_HANDLE_KEY } from './winterVertexHandles';
 
@@ -26,8 +26,13 @@ const AREA_LAYER_Z_INDEX = 1000;
 
 const geoJson = new GeoJSON({ dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857' });
 
+/** Same checks as a new shape, applied to every ring of an edited polygon. */
+const editRejection = (geometry: Geometry | undefined, resolution: number): string | null => (
+  checkEditedRings((geometry as OLPolygon | undefined)?.getCoordinates() ?? [], resolution)
+);
+
 // skipcq: JS-D1001
-const featureToPolygon = (feature: Feature<Geometry>): Polygon | null => {
+const featureToPolygon =(feature: Feature<Geometry>): Polygon | null => {
   const geometry = feature.getGeometry();
   if (!geometry) return null;
   try {
@@ -225,9 +230,7 @@ export const AreaLayer: React.FC<AreaLayerProps> = ({
     });
     modify.on('modifyend', () => {
       const edited = feature as Feature<Geometry>;
-      // Same validation as a new shape: no self-crossing, no sub-pixel area.
-      const ring = (edited.getGeometry() as OLPolygon | undefined)?.getCoordinates()[0];
-      const reason = ring ? checkDrawnRing(ring, map.getView().getResolution() || 1) : null;
+      const reason = editRejection(edited.getGeometry(), map.getView().getResolution() || 1);
       if (reason) {
         if (geometryBeforeDrag) edited.setGeometry(geometryBeforeDrag);
         onDrawRejectedRef.current?.(reason);
