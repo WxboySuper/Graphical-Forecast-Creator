@@ -270,6 +270,38 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getAllByText('Snow totals').length).toBeGreaterThan(0);
   });
 
+  it('rejects a layer name already used in the forecast on add and on rename', () => {
+    renderWorkspace();
+    loadSample();
+    const layerNames = () => screen.queryAllByText('Snowfall total', { selector: '.winter-layer__name' }).length;
+    expect(layerNames()).toBe(1);
+
+    // Add with the same name, differing only in case and spacing: rejected, form stays open.
+    fireEvent.click(screen.getByRole('button', { name: /Add layer/ }));
+    let form = screen.getByRole('form', { name: 'Add layer' });
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: '  snowfall TOTAL ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add layer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('A layer named "snowfall TOTAL" already exists. Choose a different name.');
+    form = screen.getByRole('form', { name: 'Add layer' });
+    expect(layerNames()).toBe(1);
+
+    // A unique name saves and clears the duplicate notice.
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snow B' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add layer' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Snow B', { selector: '.winter-layer__name' }).length).toBe(1);
+
+    // Renaming onto an existing name is rejected and the saved name is unchanged.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit layer' }));
+    form = screen.getByRole('form', { name: 'Edit layer' });
+    fireEvent.change(within(form).getByLabelText('Layer name'), { target: { value: 'Snowfall total' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('A layer named "Snowfall total" already exists.');
+    expect(screen.getByRole('form', { name: 'Edit layer' })).toBeInTheDocument();
+    expect(layerNames()).toBe(1);
+    expect(screen.getAllByText('Snow B', { selector: '.winter-layer__name' }).length).toBe(1);
+  });
+
   it('edits probability values on a probabilistic layer', () => {
     renderWorkspace();
     loadSample();
