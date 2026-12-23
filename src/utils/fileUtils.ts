@@ -23,6 +23,7 @@ import { buildWorkflowExportPackage, isWorkflowExportPackage, type WorkflowExpor
 import { declaresWorkspaceEnvelope, isWorkspaceSaveEnvelope, getForecastDataFromWorkspacePayload, createForecastWorkspaceSave } from './forecastWorkspaceEnvelope';
 import { flag } from '../config/flags';
 import { MAX_IMPORT_BYTES, validateForecastImport, validateImportFileBytes } from './forecastImportValidation';
+import { INVALID_JSON_IMPORT_MESSAGE, INVALID_PACKAGE_IMPORT_MESSAGE, plainImportError } from './importParseErrors';
 
 export { MAX_IMPORT_BYTES } from './forecastImportValidation';
 
@@ -143,22 +144,40 @@ const assertPackageFallbackMatches = async (manifest: unknown, zip: JSZip): Prom
   }
 };
 
+/** Parses the package manifest, keeping the raw parser text out of the user-facing message. */
+const parsePackageManifest = (text: string): unknown => {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw plainImportError(INVALID_PACKAGE_IMPORT_MESSAGE, error);
+  }
+};
+
 /** Extracts the required manifest while preserving the streaming size gate. */
 const readForecastPackage = async (file: File, bytes?: Uint8Array): Promise<unknown> => {
-  const zip = await JSZip.loadAsync(bytes ?? file);
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(bytes ?? file);
+  } catch (error) {
+    throw plainImportError(INVALID_PACKAGE_IMPORT_MESSAGE, error);
+  }
   const manifestEntry = zip.file('workflow_package.json');
   if (!manifestEntry) {
     throw new Error('Package is missing workflow_package.json.');
   }
 
-  const manifest = JSON.parse(await expandPackageEntry(manifestEntry)) as unknown;
+  const manifest = await parsePackageManifest(await expandPackageEntry(manifestEntry));
   await assertPackageFallbackMatches(manifest, zip);
   return manifest;
 };
 /** Parses a plain JSON forecast from already-read bytes or the File text API. */
 const readForecastJson = async (file: File, bytes?: Uint8Array): Promise<unknown> => {
   const text = bytes ? new TextDecoder().decode(bytes) : await file.text();
-  return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw plainImportError(INVALID_JSON_IMPORT_MESSAGE, error);
+  }
 };
 
 /** Reads either a plain forecast JSON file or a GFC workflow ZIP package. */
