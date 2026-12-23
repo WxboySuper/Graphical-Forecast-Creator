@@ -9,6 +9,7 @@ export const BETTERSTACK_REQUEST_TIMEOUT_MS = 8_000;
 const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
 const INCIDENTS_PER_PAGE = 50;
 const INCIDENTS_MAX_PAGES = 20;
+const STATUS_REPORTS_PER_PAGE = 250;
 const ERROR_BODY_MAX_LENGTH = 300;
 const MIN_REDACT_SECRET_LENGTH = 6;
 
@@ -323,6 +324,114 @@ export const listOpenMonitorIncidents = async ({
     }
   }
   return incidents;
+};
+
+/**
+ * Collects unresolved rows from a paged Better Stack list. Throws on any unreadable page so a caller
+ * never mistakes a failed lookup for "nothing open" and creates a duplicate.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.label
+ * @param {(page: number) => string} options.buildUrl
+ * @param {typeof globalThis.fetch} options.fetchImpl
+ * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, aggregate_state?: unknown, name?: unknown, cause?: unknown}}>>}
+ */
+const listUnresolvedRows = async ({
+  token, label, buildUrl, fetchImpl, perPage = INCIDENTS_PER_PAGE,
+}) => {
+  const rows = [];
+  for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
+    const response = await betterStackFetch(fetchImpl, buildUrl(page), { headers: authHeaders(token) });
+    const { body, text } = await readResponseBody(response);
+    if (!response.ok) throw apiError(`${label} failed`, response.status, body, { text, secrets: [token] });
+    if (!Array.isArray(body?.data)) throw apiError(`${label} had invalid data`, response.status, body, { text, secrets: [token] });
+    if (body.data.some((row) => String(row?.id ?? '').trim() === '')) {
+      throw apiError(`${label} had a row without an id`, response.status, body, { text, secrets: [token] });
+    }
+    rows.push(...body.data);
+    const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
+    const more = explicit ? hasNext : body.data.length >= perPage;
+    if (!more || body.data.length === 0) return rows;
+    if (page === INCIDENTS_MAX_PAGES) {
+      throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: INCIDENTS_MAX_PAGES }, { secrets: [token] });
+    }
+  }
+  return rows;
+};
+
+/** A report that lists no resources is kept; one that lists only other resources is not ours. */
+const coversResource = (row, resourceId) => {
+  const affected = row.attributes?.affected_resources;
+  if (!resourceId || !Array.isArray(affected) || affected.length === 0) return true;
+  return affected.some((item) => String(item?.status_page_resource_id) === String(resourceId));
+};
+
+/**
+ * Ids of open (unresolved) status reports on the page with this exact title.
+ * Used before creating a report so a lost create id or unpersisted create is reused, not duplicated.
+ *
+ * The v4 status-reports list has no resolved filter, so closed reports are dropped here by
+ * `aggregate_state`.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.statusPageId
+ * @param {string} [options.resourceId] skip reports that list only other resources
+ * @param {string} options.title
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<string[]>}
+ */
+export const listOpenStatusReportIds = async ({
+  token, statusPageId, resourceId, title,
+}, fetchImpl = fetch) => {
+  const rows = await listUnresolvedRows({
+    token,
+    label: 'Better Stack status report list',
+    fetchImpl,
+    perPage: STATUS_REPORTS_PER_PAGE,
+    buildUrl: (page) => {
+      const url = new URL(`${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`);
+      url.searchParams.set('sort', '-starts_at');
+      url.searchParams.set('per_page', String(STATUS_REPORTS_PER_PAGE));
+      url.searchParams.set('page', String(page));
+      return url.toString();
+    },
+  });
+  return rows
+    .filter((row) => row.attributes?.title === title && row.attributes?.aggregate_state !== 'resolved')
+    .filter((row) => coversResource(row, resourceId))
+    .map((row) => String(row.id));
+};
+
+/**
+ * Ids of open (unresolved) internal incidents with this exact summary.
+ * Internal incidents are not linked to a monitor, so they are matched by summary alone.
+ *
+ * The v8 list returns the text as `name` (and `cause` for manual incidents), not `summary`.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.summary
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<string[]>}
+ */
+export const listOpenInternalIncidentIds = async ({ token, summary }, fetchImpl = fetch) => {
+  const rows = await listUnresolvedRows({
+    token,
+    label: 'Better Stack internal incident list',
+    fetchImpl,
+    buildUrl: (page) => {
+      const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
+      url.searchParams.set('resolved', 'false');
+      url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+      url.searchParams.set('page', String(page));
+      return url.toString();
+    },
+  });
+  return rows
+    .filter((row) => [row.attributes?.name, row.attributes?.cause].includes(summary))
+    .map((row) => String(row.id));
 };
 
 export const LATE_DEGRADED_TITLE = 'Auto-TSTM guidance is running late';
