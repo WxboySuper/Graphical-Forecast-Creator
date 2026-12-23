@@ -1,8 +1,7 @@
 import { redirectAlias } from './site-worker-hosts.mjs';
-import { serviceUnavailable } from './site-worker-response.mjs';
 import { proxySiteApi } from './site-worker-api.mjs';
 import { edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAppAssets } from './health-checks.mjs';
-import { guardAssetResponse } from './asset-guard.mjs';
+import { serveGuardedAsset } from './asset-guard.mjs';
 
 const API_PREFIX = '/api';
 
@@ -68,34 +67,6 @@ const routeHealthCheck = async (request, requestUrl, env) => {
   return headResponse(response, request.method);
 };
 
-/**
- * Fetches one static asset response, reporting a failed binding read as null.
- *
- * @param {Request} request The incoming request.
- * @param {object} env The Worker environment holding the assets binding.
- * @returns {Promise<Response|null>} The asset response, or null when the binding read fails.
- */
-const fetchAssetResponse = async (request, env) => {
-  try { return await env.ASSETS.fetch(request); } catch { return null; }
-};
-
-/**
- * Serves a static asset, hiding SPA HTML fallbacks under the assets mount behind a 404.
- *
- * @param {Request} request The incoming request.
- * @param {object} env The Worker environment holding the assets binding.
- * @param {URL} requestUrl The parsed request URL.
- * @returns {Promise<Response>} The asset response or a no-store 503/404.
- */
-const serveStaticAsset = async (request, env, requestUrl) => {
-  if (typeof env?.ASSETS?.fetch !== 'function') {
-    return serviceUnavailable('The static assets binding is missing.');
-  }
-  const assetResponse = await fetchAssetResponse(request, env);
-  if (!assetResponse) return serviceUnavailable('The static assets are unavailable.');
-  return guardAssetResponse(assetResponse, requestUrl.pathname);
-};
-
 /** Serves static assets and proxies API paths to the configured VPS origin. */
 export default {
   async fetch(request, env) {
@@ -105,6 +76,6 @@ export default {
     const healthResponse = await routeHealthCheck(request, requestUrl, env);
     if (healthResponse) return healthResponse;
     if (isApiPath(requestUrl.pathname)) return proxySiteApi(request, requestUrl, env);
-    return serveStaticAsset(request, env, requestUrl);
+    return serveGuardedAsset(request, env, requestUrl.pathname);
   },
 };

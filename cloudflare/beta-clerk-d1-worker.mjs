@@ -12,7 +12,7 @@ import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
-import { guardAssetResponse } from './asset-guard.mjs';
+import { serveGuardedAsset } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsResponse } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
@@ -1933,7 +1933,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
-      return guardAssetResponse(await env.ASSETS.fetch(request), url.pathname);
+      return serveGuardedAsset(request, env, url.pathname);
     }
     return handleBetaApiRequest(request, env, url, ctx);
   },
