@@ -172,3 +172,23 @@ test('hosted updates do not wait for the legacy read', () => {
   expect(onUpdate).toHaveBeenCalledTimes(1);
   stop();
 });
+
+
+test('a slow legacy read for an older snapshot does not overwrite the newer list', async () => {
+  const onUpdate = jest.fn();
+  const reads: Array<(value: unknown) => void> = [];
+  (getDoc as jest.Mock).mockImplementation(() => new Promise((resolve) => { reads.push(resolve); }));
+  let emit: (value: unknown) => void = () => undefined;
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => { emit = next; return jest.fn(); });
+  const hosted = (id: string) => ({ docs: [{ id, data: () => ({ id, userId: 'user-1', label: id, cycleDate: '2026-07-18' }) }] });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError: jest.fn() });
+  emit(hosted('older'));
+  emit(hosted('newer'));
+  reads[1]({ data: () => ({ cloudCycles: {} }) });
+  reads[0]({ data: () => ({ cloudCycles: {} }) });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  expect(onUpdate.mock.calls.at(-1)?.[0].map((cycle: { id: string }) => cycle.id)).toEqual(['newer']);
+  stop();
+});
