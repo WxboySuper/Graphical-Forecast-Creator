@@ -50,6 +50,7 @@ import {
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
 import { isDesktopApp } from './desktop/desktopBridge';
+import { DesktopDragStrip } from './desktop/DesktopDragStrip';
 
 // Heavy feature routes are lazy-loaded so the application shell stays small and
 // independent of the map/editor and secondary workflow chunks. Each route reloads
@@ -266,7 +267,7 @@ const AgreementGate: React.FC = () => {
   }, [setPrivacyAccepted]);
 
   // The desktop window has no title bar here, so the agreement screens need their own strip to drag by.
-  const dragStrip = isDesktopApp() ? <div className="desktop-drag-strip" aria-hidden="true" /> : null;
+  const dragStrip = <DesktopDragStrip />;
 
   if (!tosAccepted) return <>{dragStrip}<ToSModal onAccept={handleAcceptToS} /></>;
 
