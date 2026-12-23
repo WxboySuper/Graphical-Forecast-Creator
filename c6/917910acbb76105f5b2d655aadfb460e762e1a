@@ -1,0 +1,86 @@
+src/components/ForecastWorkspace/ForecastWorkspaceModals.tsx
+  s_007af876e2dddf::t_519c98e3569c2b 66
+desktop/src/preload.cjs
+  s_007af876e2dddf::t_3678ed1828622f 1-45
+src/desktop/desktopBridge.test.ts
+  s_007af876e2dddf::t_24760d323d8348 1-53
+src/components/Layout/Navbar.tsx
+  s_007af876e2dddf::t_02c94d3799dcf1 11-12
+  s_007af876e2dddf::t_bc97fd8a9e54b7 42
+  s_007af876e2dddf::t_d3c56cabaf4805 32-33
+desktop/test/desktop-shell.test.cjs
+  s_007af876e2dddf::t_a8ed5fc3b045f7 1-119
+src/pages/AccountPage.tsx
+  s_007af876e2dddf::t_3521530bb4a3ea 919-922
+  s_007af876e2dddf::t_f0186cff9ce86e 33
+  s_007af876e2dddf::t_c90c515f5f8317 834-854,860,867-873
+src/components/Layout/NavbarSections.tsx
+  s_007af876e2dddf::t_fd62e51c747855 8
+  s_007af876e2dddf::t_ada856f3bf5093 60
+  s_007af876e2dddf::t_313ce2047da814 339-340,342-366
+  s_007af876e2dddf::t_801c1d3c2d09a3 341
+  s_007af876e2dddf::t_d7c09dfcb63749 398
+src/components/Feedback/BetaFeedbackChrome.tsx
+  s_007af876e2dddf::t_011d7f209799cc 10
+  s_007af876e2dddf::t_e685e94c873620 124-129,131
+desktop/src/desktop-shell.cjs
+  s_007af876e2dddf::t_28d456e59469d9 1-16,20-66,68-89,91-100
+  s_007af876e2dddf::t_292a24247e2c29 67
+  s_007af876e2dddf::t_f45cc82e82b6f1 90
+  s_007af876e2dddf::t_c1ca615c9d7e05 17-19
+src/components/Layout/Navbar.css
+  s_007af876e2dddf::t_53b4e12735455c 450-472
+src/components/Layout/AppLayout.tsx
+  s_007af876e2dddf::t_cefd27188fc173 209-249,262-264
+  s_007af876e2dddf::t_cd1b966607dd20 70,75,80,85-86
+  s_007af876e2dddf::t_c48201e7c02ed0 140-141
+  s_007af876e2dddf::t_e77bcaecbe2c09 59-60
+  s_007af876e2dddf::t_f8d569f59aa609 6,17,20-22
+  s_007af876e2dddf::t_381afa78e12e75 300
+src/App.tsx
+  s_007af876e2dddf::t_92a4ce7e3b49dd 52
+  s_007af876e2dddf::t_2a1640a7da9ee0 194
+  s_007af876e2dddf::t_cdb9cadef0e2f4 178-180
+src/desktop/desktopBridge.ts
+  s_007af876e2dddf::t_8fbb8de2bd68ac 1-56
+src/desktop/useDesktopShell.test.tsx
+  s_007af876e2dddf::t_182f14a579d68e 1-90
+src/desktop/useDesktopShell.ts
+  s_007af876e2dddf::t_9762139ae3e678 1-49
+src/components/ForecastWorkspace/ForecastTransferModal.tsx
+  s_007af876e2dddf::t_d26b92d5496695 86
+  s_007af876e2dddf::t_c4aaf2b28d5dd8 6
+  s_007af876e2dddf::t_b9c0754abd1466 36-37
+  s_007af876e2dddf::t_fa1e5391e59d7b 208-215
+desktop/src/main.cjs
+  s_007af876e2dddf::t_aab1bb59236f76 6,16-22,315
+  s_007af876e2dddf::t_7824aae350ed0f 196-205
+  s_007af876e2dddf::t_f5a69b7a19ce7d 340,342-343
+  s_007af876e2dddf::t_e562345676df63 265-314,316-323
+  s_007af876e2dddf::t_a2541c3685323a 175-184,186
+src/components/ForecastWorkspace/useForecastWorkspaceController.tsx
+  s_007af876e2dddf::t_d4ccc49eac6495 6-7
+  s_007af876e2dddf::t_3146230b3d8629 441,443-455
+  s_007af876e2dddf::t_b2a0f38521a5d3 491-492
+  s_007af876e2dddf::t_15d589335fcc8e 633,636-639
+  s_007af876e2dddf::t_ccaaae7c9b9d81 111
+  s_007af876e2dddf::t_8462a7f4793729 218
+src/lib/uiConstants.ts
+  s_007af876e2dddf::t_8886a503a3a6cd 5-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6917910acbb76105f5b2d655aadfb460e762e1a",
+  "prompts": {},
+  "sessions": {
+    "s_007af876e2dddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6aa67727-43f0-4067-87a1-5da780677cb4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
