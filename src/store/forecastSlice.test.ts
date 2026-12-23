@@ -1507,6 +1507,32 @@ describe('applyCreateOutlookUpdate seam', () => {
     expect(next.completionValidation.lastResult).toBeNull();
   });
 
+  describe('first-visit forecast day metadata', () => {
+    const BOOTSTRAP_AT = new Date(2026, 11, 22, 9, 30, 0).toISOString();
+    const DRAW_AT = new Date(2026, 11, 22, 9, 36, 0).toISOString();
+
+    it('replaces the placeholder day dates with the bootstrap time, matching cycleDate', () => {
+      const bootstrap = { ...initializeForecastCycleDate(), meta: { timestamp: BOOTSTRAP_AT } };
+      const state = reducer(undefined, bootstrap);
+      const metadata = state.forecastCycle.days[1]!.metadata;
+
+      expect(state.forecastCycle.cycleDate).toBe('2026-12-22');
+      expect(metadata.issueDate).toBe(BOOTSTRAP_AT);
+      expect(metadata.validDate).toBe(BOOTSTRAP_AT);
+      expect(metadata.createdAt).toBe(BOOTSTRAP_AT);
+      expect(metadata.lastModified).toBe(BOOTSTRAP_AT);
+    });
+
+    it('updates the day lastModified when a polygon is drawn on a first-visit forecast', () => {
+      const bootstrap = { ...initializeForecastCycleDate(), meta: { timestamp: BOOTSTRAP_AT } };
+      const draw = { ...addFeature({ feature: createFeature('first-draw', 0) }), meta: { timestamp: DRAW_AT } };
+      let state = reducer(undefined, bootstrap);
+      state = reducer(state, draw);
+
+      expect(state.forecastCycle.days[1]!.metadata.lastModified).toBe(DRAW_AT);
+    });
+  });
+
   it('clones populated days into the previous version snapshot', () => {
     const { acknowledged, now } = createAcknowledgedForecast();
     const next = applyOutlookUpdate(acknowledged, now);
