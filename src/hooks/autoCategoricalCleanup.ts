@@ -1,26 +1,17 @@
 /**
- * Cleanup for categorical areas that automatic generation left behind. When a
- * day has no probabilistic polygons left, generated areas and their recovery
- * error are stale. Manual TSTM and imported categorical areas are not generated
- * and are never removed here.
+ * Cleanup for categorical areas that automatic generation left behind. A day
+ * with no probabilistic polygons cannot own generated areas, so any generated
+ * area it still holds is stale, for example after its last source polygon was
+ * deleted. Manual TSTM and imported categorical areas are not generated and are
+ * never removed here. Legacy generated areas on a loaded day with no source are
+ * migrated to ordinary content when the cycle loads (see
+ * `utils/categoricalLegacyMigration`), so they never reach this cleanup.
  */
 import type { useDispatch } from 'react-redux';
 import { applyAutoCategoricalSync, setAutoCategoricalError } from '../store/forecastSlice';
 import type { OutlookData } from '../types/outlooks';
 
-/** Returns whether the day has probabilistic polygons that automatic categorical generation reads. */
-export const hasProbabilisticSource = (outlooks: OutlookData, currentDay: number): boolean => {
-  if (currentDay === 1 || currentDay === 2) {
-    return ['tornado', 'wind', 'hail'].some((type) => {
-      const map = outlooks[type as keyof typeof outlooks];
-      return map instanceof Map && map.size > 0;
-    });
-  }
-  if (currentDay === 3) {
-    return outlooks.totalSevere instanceof Map ? outlooks.totalSevere.size > 0 : false;
-  }
-  return false;
-};
+export { hasProbabilisticSource } from '../utils/categoricalLegacyMigration';
 
 /**
  * Removes only generated categorical features (derivedFrom 'auto-generated').

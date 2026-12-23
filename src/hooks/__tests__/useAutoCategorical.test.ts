@@ -15,7 +15,8 @@ import {
 } from '../autoCategoricalProcessing';
 import { CategoricalDerivationError } from '../categoricalErrors';
 import type { DerivationController, DerivationResult } from '../categoricalWorker';
-import { OutlookData } from '../../types/outlooks';
+import { DayType, ForecastCycle, OutlookData } from '../../types/outlooks';
+import { createEmptyOutlook, INITIAL_TIMESTAMP } from '../../store/forecastStateFactory';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
 import { captureException } from '@sentry/react';
@@ -23,7 +24,10 @@ import forecastReducer, {
   addFeature,
   applyAutoCategoricalSync,
   copyFeaturesFromPrevious,
+  importForecastCycle,
+  redoLastEdit,
   removeFeature,
+  restoreForecastCycle,
   setAutoCategoricalError,
   setForecastDay,
   undoLastEdit,
@@ -470,7 +474,7 @@ describe('processOutlooksToCategorical', () => {
     expect(copied?.properties?.derivedFrom).toBeUndefined();
   });
 
-  test('a generated area copied within the same day group is still removed when its source is gone', async () => {
+  test('a generated area copied within the same day group becomes ordinary content on a day with no source', () => {
     const sourceStore = createStore();
     sourceStore.dispatch(setForecastDay(2));
     sourceStore.dispatch(applyAutoCategoricalSync({
@@ -490,10 +494,9 @@ describe('processOutlooksToCategorical', () => {
     const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
     render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
 
-    await waitFor(() => {
-      const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
-      expect(categorical?.get('MRGL')).toBeUndefined();
-    });
+    const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+    expect(categorical?.get('MRGL')?.map((feature) => feature.id)).toEqual(['same-group']);
+    expect(categorical?.get('MRGL')?.[0]?.properties?.derivedFrom).toBe('copied');
   });
 
   test('clears stale generated categorical areas on a fresh Day 3 mount with no total severe polygons', async () => {
@@ -512,6 +515,175 @@ describe('processOutlooksToCategorical', () => {
     await waitFor(() => {
       const categorical = store.getState().forecast.forecastCycle.days[3]?.data.categorical;
       expect(categorical?.get('MRGL')).toBeUndefined();
+    });
+  });
+
+  describe('legacy generated areas migrated at load', () => {
+    type LegacyDay = { generated: string[]; source?: boolean };
+    const legacyFeature = (id: string) => ({
+      ...makeFeature(id),
+      properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+    });
+    const sourceFeature = (day: DayType) => ({
+      ...makeProbabilisticFeature(`source-${day}`, 0),
+      properties: { outlookType: day === 3 ? 'totalSevere' : 'tornado', probability: '30%', isSignificant: false },
+    });
+    const renderWithStore = (store: ReturnType<typeof createStore>) => {
+      type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+      const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+      render(React.createElement(ProviderComponent, { store }, React.createElement(HookHarness)));
+    };
+    const mrglFeatures = (store: ReturnType<typeof createStore>, day: DayType) =>
+      store.getState().forecast.forecastCycle.days[day]?.data.categorical?.get('MRGL') ?? [];
+    const mrglIds = (store: ReturnType<typeof createStore>, day: DayType) =>
+      mrglFeatures(store, day).map((feature) => feature.id);
+
+    /**
+     * Builds a cycle the way a file or saved-cycle load supplies it: generated MRGL
+     * areas on each listed day, with a probabilistic source on days marked `source`.
+     */
+    const legacyCycle = (
+      store: ReturnType<typeof createStore>,
+      days: Partial<Record<DayType, LegacyDay>>,
+      currentDay: DayType = 1,
+    ): ForecastCycle => {
+      const current = store.getState().forecast.forecastCycle;
+      const nextDays = { ...current.days };
+      (Object.entries(days) as Array<[string, LegacyDay]>).forEach(([key, spec]) => {
+        const day = Number(key) as DayType;
+        const dayData = current.days[day] ?? createEmptyOutlook(day, INITIAL_TIMESTAMP);
+        const source = new Map([['30%', [sourceFeature(day)]]]);
+        nextDays[day] = {
+          ...dayData,
+          data: {
+            ...dayData.data,
+            tornado: spec.source && day !== 3 ? source : new Map(),
+            wind: new Map(),
+            hail: new Map(),
+            totalSevere: spec.source && day === 3 ? source : new Map(),
+            categorical: new Map([['MRGL', spec.generated.map(legacyFeature)]]),
+          },
+        };
+      });
+      return { ...current, currentDay, days: nextDays };
+    };
+
+    test('legacy copied areas survive loading a day with no probabilistic source', () => {
+      const store = createStore();
+      store.dispatch(importForecastCycle(legacyCycle(store, { 1: { generated: ['legacy-day1'] } })));
+      renderWithStore(store);
+
+      expect(mrglIds(store, 1)).toEqual(['legacy-day1']);
+      expect(mrglFeatures(store, 1)[0]?.properties?.derivedFrom).toBeUndefined();
+    });
+
+    test('legacy copied areas survive day switches', () => {
+      const store = createStore();
+      store.dispatch(importForecastCycle(legacyCycle(store, {
+        1: { generated: ['legacy-day1'] },
+        2: { generated: ['legacy-day2'] },
+      })));
+      renderWithStore(store);
+
+      act(() => { store.dispatch(setForecastDay(2)); });
+      expect(mrglIds(store, 2)).toEqual(['legacy-day2']);
+      act(() => { store.dispatch(setForecastDay(1)); });
+      expect(mrglIds(store, 1)).toEqual(['legacy-day1']);
+    });
+
+    test('legacy copied areas in a loaded cycle survive after a source was seen in the previous cycle', async () => {
+      const store = createStore();
+      renderWithStore(store);
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+      act(() => {
+        store.dispatch(restoreForecastCycle(legacyCycle(store, { 1: { generated: ['legacy-loaded'] } })));
+      });
+
+      expect(mrglIds(store, 1)).toEqual(['legacy-loaded']);
+    });
+
+    test('deleting the last polygon still clears generated areas after switching days away and back', async () => {
+      const store = createStore();
+      renderWithStore(store);
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+      act(() => { store.dispatch(setForecastDay(2)); });
+      act(() => { store.dispatch(setForecastDay(1)); });
+      act(() => {
+        store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'feature-1' }));
+      });
+
+      await waitFor(() => {
+        const categorical = store.getState().forecast.forecastCycle.days[1]?.data.categorical;
+        expect(Array.from(categorical?.keys() || []).filter((key) => key !== 'TSTM')).toEqual([]);
+      });
+    });
+
+    test('deleting the last polygon clears generated areas loaded with a source, including after undo and redo', async () => {
+      const store = createStore();
+      store.dispatch(importForecastCycle(legacyCycle(store, { 1: { generated: ['stale-loaded'], source: true } })));
+      renderWithStore(store);
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+      expect(mrglIds(store, 1)).not.toContain('stale-loaded');
+
+      act(() => { store.dispatch(removeFeature({ outlookType: 'tornado', probability: '30%', featureId: 'source-1' })); });
+      await waitFor(() => expect(getCategoricalFeatures(store)).toEqual([]));
+
+      act(() => { store.dispatch(undoLastEdit()); });
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+      act(() => { store.dispatch(redoLastEdit()); });
+      await waitFor(() => expect(getCategoricalFeatures(store)).toEqual([]));
+    });
+
+    test('an area copied in from another day survives when it replaces the day source', async () => {
+      const sourceStore = createStore();
+      sourceStore.dispatch(setForecastDay(2));
+      sourceStore.dispatch(applyAutoCategoricalSync({ map: new Map([['MRGL', [legacyFeature('copied-day2')]]]) }));
+      const store = createStore();
+      renderWithStore(store);
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(getCategoricalFeatures(store).length).toBeGreaterThan(0));
+
+      act(() => {
+        store.dispatch(copyFeaturesFromPrevious({
+          sourceCycle: sourceStore.getState().forecast.forecastCycle,
+          sourceDay: 2,
+          targetDay: 1,
+        }));
+      });
+
+      expect(mrglIds(store, 1)).toEqual(['copied-day2']);
+    });
+
+    test('a derivation that lands after switching to a day with no source leaves no generated areas there', async () => {
+      const { controller, requests } = createControlledController();
+      const store = createStore();
+      type ProviderProps = { store: ReturnType<typeof createStore>; children?: React.ReactNode };
+      const ProviderComponent = Provider as unknown as React.ComponentType<ProviderProps>;
+      render(React.createElement(
+        ProviderComponent,
+        { store },
+        React.createElement(HookHarness, { controllerFactory: () => controller }),
+      ));
+
+      act(() => { store.dispatch(addFeature({ feature: makeProbabilisticFeature('feature-1', 0) })); });
+      await waitFor(() => expect(requests.length).toBe(1));
+      act(() => { store.dispatch(setForecastDay(3)); });
+
+      await act(async () => {
+        requests[0].resolve({
+          ok: true,
+          features: [{ ...makeFeature('late-day1'), properties: { outlookType: 'categorical', probability: 'ENH', derivedFrom: 'auto-generated' } }],
+        } as DerivationResult);
+      });
+
+      await waitFor(() => {
+        expect(store.getState().forecast.forecastCycle.days[3]?.data.categorical?.get('ENH')).toBeUndefined();
+      });
     });
   });
 
