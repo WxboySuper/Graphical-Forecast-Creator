@@ -207,7 +207,15 @@ const getCloudCyclePayloadDocRef = ({ cycleId }: CycleIdParams) =>
   doc(collection(getCloudCyclesCollectionRef(), cycleId, PAYLOAD_SUBCOLLECTION), PAYLOAD_DOC_ID);
 
 /** Reads the latest Firestore snapshot for one cloud cycle document. */
-const getCloudCycleDocSnapshot = ({ cycleId }: CycleIdParams) => getDoc(getCloudCycleDocRef({ cycleId }));
+// The read rule checks the stored owner, so Firestore denies (not "absent") a missing document.
+const getCloudCycleDocSnapshot = async ({ cycleId }: CycleIdParams) => {
+  try {
+    return await getDoc(getCloudCycleDocRef({ cycleId }));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'permission-denied') return null;
+    throw error;
+  }
+};
 
 /** Returns the legacy user-settings document where pre-Phase 4 cloud cycles were stored. */
 const getLegacyUserSettingsRef = ({ userId }: UserIdParams) => {
@@ -407,6 +415,9 @@ const readLegacyStore = async ({ userId }: UserIdParams): Promise<Record<string,
   }
 };
 
+const hasLegacyEntry = (store: Record<string, unknown> | null, cycleId: string): boolean =>
+  Boolean(store) && Object.prototype.hasOwnProperty.call(store, cycleId);
+
 /** Reads older cloud-cycle data from the legacy user-settings document if present. */
 const readLegacyCloudCycles = async ({ userId }: UserIdParams): Promise<CloudCycle[]> => {
   try {
@@ -446,7 +457,7 @@ const readCloudCyclePayload = async ({ cycleId }: CycleIdParams): Promise<CloudC
 /** Fetches one cloud cycle by id, including legacy fallback and migration support. */
 const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
   const docSnapshot = await getCloudCycleDocSnapshot({ cycleId });
-  if (docSnapshot.exists()) {
+  if (docSnapshot?.exists()) {
     const payload = await readCloudCyclePayload({ cycleId });
     const cycle = normalizeCloudCycleRecord({
       cycleId: docSnapshot.id,
@@ -467,7 +478,7 @@ const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): 
 /** Returns existing cloud-cycle metadata only when the parent document belongs to the current signed-in user. */
 const getOwnedCloudCycleMetadata = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycleDocument | null> => {
   const existingSnapshot = await getCloudCycleDocSnapshot({ cycleId });
-  if (!existingSnapshot.exists()) {
+  if (!existingSnapshot?.exists()) {
     return null;
   }
 
@@ -623,15 +634,17 @@ export const deleteCloudCycle = async (
 const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
   const hosted = await getOwnedCloudCycleMetadata(params);
   const legacyStore = await readLegacyStore(params);
-  const isLegacy = Boolean(legacyStore && params.cycleId in legacyStore);
+  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
   if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
+
+  // Check this first so a refused delete leaves every copy in place.
+  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
 
   if (hosted) {
     await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
     await deleteDoc(getCloudCycleDocRef({ cycleId: params.cycleId }));
   }
   if (!isLegacy) return { success: true };
-  if (Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
 
   await updateDoc(getLegacyUserSettingsRef(params), { cloudCycles: deleteField() });
   return { success: true };
@@ -673,7 +686,7 @@ const renameFirestoreCloudCycle = async (params: RenameCloudCycleParams): Promis
   const existing = await getOwnedCloudCycleMetadata(params);
   if (!existing) {
     const legacyStore = await readLegacyStore(params);
-    const isLegacy = Boolean(legacyStore && params.cycleId in legacyStore);
+    const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
     return { success: false, error: isLegacy ? LEGACY_RENAME_BLOCKED : 'Cloud cycle not found' };
   }
   const nextDocument = await createRenamedCloudCycleDocument(params, existing);
