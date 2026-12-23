@@ -985,7 +985,7 @@ test('a status update while delivery is pending does not start a competing threa
     return Response.json({ message: 'thread_name is required', code: 220001 }, { status: 400 });
   };
   const { db, env, ctx, waits } = harness({ env: { FEEDBACK_ADMIN_TOKEN: 'admin-secret', FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum', FETCH: fetcher } });
-  db.rows = [{ id: 'fb-11', created_at: Date.now(), uid_hash: 'h', email: null, category: 'bug', message: 'pending delivery item', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
+  db.rows = [{ id: 'fb-11', created_at: env.NOW(), uid_hash: 'h', email: null, category: 'bug', message: 'pending delivery item', page: '/', app_version: '2.0.0', build_target: 'production', plan: null, viewport: null, user_agent: '', status: 'new', handled_at: null, discord_status: 'pending', discord_thread_id: null }];
   const response = await worker.fetch(new Request('https://feedback.gfcweather.com/v1/feedback/fb-11', { method: 'PATCH', headers: { authorization: 'Bearer admin-secret', 'content-type': 'application/json' }, body: JSON.stringify({ status: 'handled' }) }), env, ctx);
   assert.equal(response.status, 200);
   await Promise.all(waits);
