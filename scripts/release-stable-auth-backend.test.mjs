@@ -207,6 +207,11 @@ test('the production Clerk+D1 build carries the beta frontend env with productio
   assert.equal(buildStep.env.CI, 'false');
 });
 
+test('the production Clerk+D1 build selects Clerk explicitly, and the firebase production build never sets it', () => {
+  assert.equal(buildStep.env.VITE_PRODUCTION_AUTH_BACKEND, 'clerk-d1');
+  assert.doesNotMatch(readWorkflow('deploy-main-to-vps.yml'), /VITE_PRODUCTION_AUTH_BACKEND/);
+});
+
 test('the production Clerk+D1 build refuses to run without its publishable key, before the build', () => {
   const names = deployJob.steps.map((step) => step.name);
   const check = stepNamed(deployJob, 'Require the production Clerk publishable key');
