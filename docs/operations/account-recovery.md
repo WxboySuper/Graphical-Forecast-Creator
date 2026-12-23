@@ -30,7 +30,7 @@ The Worker links saved data to a Clerk account by the account's **verified prima
 | "Already linked to another account" (409) | Another Clerk account holds that email or old user ID | Maintainer checks both accounts before changing anything |
 | Saved data over the import limits (409) | Nothing is imported; the snapshot is kept | Maintainer imports by hand |
 | Never returns | Snapshot stays stored, no account is created | Follow the retention decision in the privacy policy |
-| Wants deletion | Clerk owns deletion (`user.deleted`), which does not touch the migration snapshot | Remove their snapshot by hand, whether or not they ever signed in. Requests by email follow the privacy policy's contact path |
+| Wants deletion | Clerk owns deletion (`user.deleted`). The Worker records the deletion so the migration snapshot is never imported again; the snapshot copy stays | If they never signed in nothing is recorded, so escalate to the maintainer. Delete the retained snapshots once the migration window closes. Requests by email follow the privacy policy's contact path |
 
 ## Check before sending
 
