@@ -5,7 +5,9 @@ import {
   betterStackFetch,
   createInternalIncident,
   isAlreadyResolvedOrClosed,
+  listOpenInternalIncidentIds,
   listOpenMonitorIncidents,
+  listOpenStatusReportIds,
   resolveInternalIncident,
 } from './tstm-betterstack.mjs';
 
@@ -505,4 +507,66 @@ test('createInternalIncident failure includes sanitized non-JSON response text',
       return true;
     },
   );
+});
+
+test('listOpenStatusReportIds asks for open reports and keeps only unresolved matching titles', async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify({
+      data: [
+        { id: 'r-1', attributes: { title: 'Auto-TSTM health check failing', resolved: false } },
+        { id: 'r-2', attributes: { title: 'Auto-TSTM health check failing', resolved: true } },
+        { id: 'r-3', attributes: { title: 'Something else', resolved: false } },
+      ],
+    }), { status: 200 });
+  };
+  const ids = await listOpenStatusReportIds({
+    token: 't', statusPageId: 'sp-1', title: 'Auto-TSTM health check failing',
+  }, fetchImpl);
+  assert.deepEqual(ids, ['r-1']);
+  const url = new URL(urls[0]);
+  assert.equal(url.origin + url.pathname, 'https://incidents.betterstack.com/api/v4/status-pages/sp-1/status-reports');
+  assert.equal(url.searchParams.get('resolved'), 'false');
+});
+
+test('listOpenStatusReportIds follows explicit pagination before deciding a title is absent', async () => {
+  const pages = [
+    { data: [{ id: 'r-1', attributes: { title: 'T', resolved: false } }], pagination: { next_page: 2 } },
+    { data: [{ id: 'r-4', attributes: { title: 'T', resolved: false } }], pagination: { next_page: null } },
+  ];
+  let calls = 0;
+  const fetchImpl = async () => new Response(JSON.stringify(pages[calls++]), { status: 200 });
+  const ids = await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl);
+  assert.deepEqual(ids, ['r-1', 'r-4']);
+  assert.equal(calls, 2);
+});
+
+test('listOpenStatusReportIds rejects when the open list cannot be read', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ errors: ['down'] }), { status: 500 });
+  await assert.rejects(
+    () => listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl),
+    /status report list failed: HTTP 500/,
+  );
+});
+
+test('listOpenInternalIncidentIds matches unresolved incidents by summary', async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify({
+      data: [
+        { id: 'i-1', attributes: { summary: 'Auto-TSTM cached guidance is late (internal)' } },
+        { id: 'i-2', attributes: { summary: 'Unrelated' } },
+      ],
+    }), { status: 200 });
+  };
+  const ids = await listOpenInternalIncidentIds({
+    token: 't', summary: 'Auto-TSTM cached guidance is late (internal)',
+  }, fetchImpl);
+  assert.deepEqual(ids, ['i-1']);
+  const url = new URL(urls[0]);
+  assert.equal(url.pathname, '/api/v8/incidents');
+  assert.equal(url.searchParams.get('resolved'), 'false');
+  assert.equal(url.searchParams.has('monitor_id'), false);
 });
