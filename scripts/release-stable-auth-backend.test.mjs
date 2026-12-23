@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -187,6 +188,33 @@ test('the deploy has a visible recovery hint on failure, like the beta deploy', 
   const hint = deployJob.steps.find((step) => step.if === 'failure()');
   assert.ok(hint, 'a failure() step must print the rollback and restore commands');
   assert.match(hint.run, /rollback --config cloudflare\/wrangler\.production\.clerk-d1\.generated\.jsonc/);
+});
+
+test('the deploy smoke-tests the live production site against the released version before it can succeed', () => {
+  const names = deployJob.steps.map((step) => step.name);
+  const deployAt = names.indexOf('Deploy the production Clerk+D1 Worker');
+  const smokeAt = names.indexOf('Smoke test the live production Worker and API');
+  assert.ok(deployAt >= 0, 'the Worker deploy step must exist');
+  assert.ok(smokeAt > deployAt, 'the smoke test must run after the Worker deploy');
+  const smoke = deployJob.steps[smokeAt];
+  assert.equal(smoke.run, 'node scripts/smoke-test-beta-site.mjs');
+  assert.equal(smoke.env.SITE_ORIGIN, 'https://app.gfcweather.com');
+  assert.equal(smoke.env.EXPECTED_VERSION, '${{ inputs.version }}');
+  assert.equal(smoke.if, undefined, 'a failed smoke test must fail the job, so publish_clerk_d1 never runs');
+  assert.equal(deployJob.steps.at(-1).if, 'failure()', 'the recovery hint stays the last step');
+});
+
+test('the smoke check reads the version the production build emits', () => {
+  const viteConfig = readFileSync(path.join(repoRoot, 'vite.config.ts'), 'utf8');
+  assert.match(viteConfig, /build', 'version\.json'/);
+  assert.match(viteConfig, /version: pkg\.version/);
+});
+
+test('the production D1 backup dumps are git-ignored, so a checkout cannot commit production data', () => {
+  for (const file of ['production-d1-backup.sql', 'production-d1-backup-verified.sql', 'beta-d1-backup.sql', 'beta-d1-backup-verified.sql']) {
+    const result = spawnSync('git', ['check-ignore', '-q', file], { cwd: repoRoot });
+    assert.equal(result.status, 0, `${file} must be git-ignored`);
+  }
 });
 
 const buildStep = stepNamed(deployJob, 'Build the production frontend');
