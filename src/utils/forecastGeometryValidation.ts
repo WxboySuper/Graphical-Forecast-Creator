@@ -163,6 +163,19 @@ function inspectGeometry(
     return fail(`Forecast geometry "${geometry.type}" is missing coordinates.`);
   }
 
+  return null;
+}
+
+/** Validates polygon ring structure across one geometry and any collection children. */
+function validatePolygonStructure(value: unknown): ImportValidationResult | null {
+  const geometry = value as { type: string; coordinates?: unknown; geometries?: unknown };
+  if (geometry.type === 'GeometryCollection') {
+    for (const child of geometry.geometries as unknown[]) {
+      const result = validatePolygonStructure(child);
+      if (result) return result;
+    }
+    return null;
+  }
   if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
     return validatePolygonGeometry(geometry.type, geometry.coordinates);
   }
@@ -197,7 +210,7 @@ export function validateGeometry(
   if (budget.remaining <= 0) {
     return fail('Forecast geometry contains too many coordinates.');
   }
-  return null;
+  return validatePolygonStructure(value);
 }
 
 /** Validates one serialized outlook feature and its geometry. */
