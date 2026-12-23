@@ -1,0 +1,19 @@
+cloudflare/production-api-parity.test.mjs
+  s_4b021a8bcb45c5::t_c477912e63298f 136-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ea1eec450806c771611c34238918e3253160e87",
+  "prompts": {},
+  "sessions": {
+    "s_4b021a8bcb45c5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9446cf45-546d-4f4d-8f7b-235a743e9edf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

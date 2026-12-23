@@ -1,0 +1,19 @@
+src/utils/forecastImportValidation.ts
+  s_8c8204abf34a4a::t_862580210b6031 182,201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e309b09d7d8a3cd2f72a6e1203e51f02e5b0bf9",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

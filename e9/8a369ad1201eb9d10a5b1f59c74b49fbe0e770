@@ -1,0 +1,26 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  s_3d606d709fb5f1::t_c463f3740b869f 89-97,100-103,105,107-111,114-126
+  s_3d606d709fb5f1::t_cdf5df18daaa14 31-38
+  s_3d606d709fb5f1::t_eb168a04f45f7f 127
+.github/workflows/release-stable.yml
+  s_3d606d709fb5f1::t_756bbddc0dcac9 231-234
+  s_3d606d709fb5f1::t_b2cf46a4aea37c 252-255,258-280
+docs/agents/release-ops.md
+  s_3d606d709fb5f1::t_3dc3ce7cfcc825 99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e98a369ad1201eb9d10a5b1f59c74b49fbe0e770",
+  "prompts": {},
+  "sessions": {
+    "s_3d606d709fb5f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "352bb218-4c50-4744-be51-76350dad4edf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+src/monitor/components/MonitorPlaybackSection.test.tsx
+  s_680567ca1a8632::t_21bc7fd90f5d01 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a7e6f3b0049bc570ce37efd721ba1b6b62fcdf7",
+  "prompts": {},
+  "sessions": {
+    "s_680567ca1a8632": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aa2ddcdf-3776-4273-bcfa-2bb678e7286c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

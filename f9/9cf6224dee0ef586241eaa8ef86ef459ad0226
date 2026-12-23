@@ -1,0 +1,21 @@
+src/components/Winter/core/winterPolygonGeometry.test.ts
+  s_42e9e87d4a7e17::t_757444fffb2482 1-45
+src/components/Winter/core/WinterAreaLayer.test.tsx
+  s_42e9e87d4a7e17::t_55d7f02572e8b8 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f99cf6224dee0ef586241eaa8ef86ef459ad0226",
+  "prompts": {},
+  "sessions": {
+    "s_42e9e87d4a7e17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a1cbf1-311a-4f65-8c2f-5a39d3cb13da",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

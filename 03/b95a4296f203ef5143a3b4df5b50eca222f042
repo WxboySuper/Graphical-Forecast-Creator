@@ -1,0 +1,16 @@
+e2e/tabbed-toolbar-layout.spec.ts
+  h_47d0a2826d5f8b 156-157,167-173
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  h_47d0a2826d5f8b 42,45-47,385-396
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03b95a4296f203ef5143a3b4df5b50eca222f042",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

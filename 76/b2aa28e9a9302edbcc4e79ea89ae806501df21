@@ -1,0 +1,21 @@
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  s_3c487b0a0a13f5::t_72188f3455de2c 456-478
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_3c487b0a0a13f5::t_6bb7615e5f3375 77,157-158,175-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76b2aa28e9a9302edbcc4e79ea89ae806501df21",
+  "prompts": {},
+  "sessions": {
+    "s_3c487b0a0a13f5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a462-875f-77d3-b974-ca71032087e7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+docs/operations/cutover-write-freeze.md
+  s_634c4bc18ea746::t_3b82da0cbe5311 28,32,34-37
+  s_634c4bc18ea746::t_2311b087c0405d 78
+  s_634c4bc18ea746::t_ded0586e14226a 116
+  s_634c4bc18ea746::t_75dcc4bca77314 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7d82cd44c05a79ec912dee2e428a223a501f122",
+  "prompts": {},
+  "sessions": {
+    "s_634c4bc18ea746": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d12e0d92-7023-46bf-af2c-850c547f606a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

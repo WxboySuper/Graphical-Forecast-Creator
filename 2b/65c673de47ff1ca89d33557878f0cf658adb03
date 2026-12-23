@@ -1,0 +1,22 @@
+scripts/resolve-production-auth-backend.test.mjs
+  s_9e72ae39f83a97::t_6685dbe56db454 136-141
+  s_9e72ae39f83a97::t_c18f6c9ca211ff 12
+  s_9e72ae39f83a97::t_6e87ef11f8a166 50-65
+  s_9e72ae39f83a97::t_a3beb357cb1ee8 89-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b65c673de47ff1ca89d33557878f0cf658adb03",
+  "prompts": {},
+  "sessions": {
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

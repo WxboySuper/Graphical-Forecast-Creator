@@ -1,0 +1,21 @@
+src/lib/cloudCyclesService.ts
+  s_c3e018f7bc4c33::t_bb7c77f56372b5 655-658
+CHANGELOG.md
+  s_c3e018f7bc4c33::t_49b0749809da34 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b9c7698af72363b0fb42e31616904acaaf72946",
+  "prompts": {},
+  "sessions": {
+    "s_c3e018f7bc4c33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f762b3e1-e44b-49a6-a353-181db53377b4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+scripts/lib/ocr-review-workflow.test.mjs
+  s_a8bb090e0ba0a4::t_6e4e6acc96425e 207-218
+  s_a8bb090e0ba0a4::t_bcbf386f54573f 273
+  s_a8bb090e0ba0a4::t_753e930b79ba92 360-361,363
+  s_a8bb090e0ba0a4::t_00defaa324b792 373-374
+  s_a8bb090e0ba0a4::t_06aae15a1c6fe7 237
+  s_a8bb090e0ba0a4::t_714a71fb4a7385 608-611
+  s_a8bb090e0ba0a4::t_23fa1212e34d76 612-710
+  s_a8bb090e0ba0a4::t_d1c8fec1afaf0b 303-311
+  s_a8bb090e0ba0a4::t_442f8349711c26 227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb29dd420a2fe69192747679a808412a0ffc670d",
+  "prompts": {},
+  "sessions": {
+    "s_a8bb090e0ba0a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1b970a6b-4c71-4fcc-b4d9-3906da86be33",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

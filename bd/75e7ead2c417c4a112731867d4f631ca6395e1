@@ -1,0 +1,20 @@
+src/hooks/useAutoSave.reloadFromOtherTab.test.tsx
+  s_d53d55195af00f::t_5162eba4551158 1-13,15-135
+  s_d53d55195af00f::t_d76b0b450b2d9b 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bd75e7ead2c417c4a112731867d4f631ca6395e1",
+  "prompts": {},
+  "sessions": {
+    "s_d53d55195af00f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f4f18b3-ef7e-4ed2-b3d3-dc810cecd289",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

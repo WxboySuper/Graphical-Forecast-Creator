@@ -1,0 +1,31 @@
+desktop/src/main.cjs
+  s_007af876e2dddf::t_0cde82783d4617 13,78
+desktop/test/desktop-shell.test.cjs
+  s_007af876e2dddf::t_a9ba8cb9dc4b54 134,137-141
+src/components/Layout/AppLayout.tsx
+  s_099c250825b918::t_6f15005d670395 150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e10b9b0d09627d36025238c0f0032796ab4bfbbe",
+  "prompts": {},
+  "sessions": {
+    "s_007af876e2dddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6aa67727-43f0-4067-87a1-5da780677cb4",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_099c250825b918": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e5f2-7860-9067-5964dc9690a3",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

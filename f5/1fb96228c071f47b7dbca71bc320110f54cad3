@@ -1,0 +1,20 @@
+src/utils/verificationV2/sources.ts
+  s_522e6874c946c9::t_e5ebcc4961308e 108-112
+  s_522e6874c946c9::t_0156a66edea6a8 190-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f51fb96228c071f47b7dbca71bc320110f54cad3",
+  "prompts": {},
+  "sessions": {
+    "s_522e6874c946c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96c831bd-889f-4aa6-abab-807ca6e9aaf9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

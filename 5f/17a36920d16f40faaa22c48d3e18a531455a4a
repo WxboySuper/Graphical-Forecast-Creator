@@ -1,0 +1,20 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 42
+src/App.tsx
+  h_47d0a2826d5f8b 53,270
+src/desktop/DesktopDragStrip.test.tsx
+  h_47d0a2826d5f8b 1-18
+src/desktop/DesktopDragStrip.tsx
+  h_47d0a2826d5f8b 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f17a36920d16f40faaa22c48d3e18a531455a4a",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

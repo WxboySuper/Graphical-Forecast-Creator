@@ -1,0 +1,19 @@
+src/components/AlertBanner.test.tsx
+  s_099c250825b918::t_10a25108aa7384 16-36,246-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d291597f9e90efc73d800044cc2381c81d9e1ce7",
+  "prompts": {},
+  "sessions": {
+    "s_099c250825b918": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e5f2-7860-9067-5964dc9690a3",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

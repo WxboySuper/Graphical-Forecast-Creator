@@ -1,0 +1,20 @@
+scripts/release-stable-auth-backend.test.mjs
+  s_9e72ae39f83a97::t_9c41a117874898 4
+  s_9e72ae39f83a97::t_a3d479fdd13546 193-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17bf790f2621e7602523bbdd5e1de84467eec6e4",
+  "prompts": {},
+  "sessions": {
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+src/components/Winter/core/winterModel.test.ts
+  s_0612fa98f450ef::t_bfa5d0f3e6f82d 6
+  s_0612fa98f450ef::t_9aca2faf389020 233-283
+  s_0612fa98f450ef::t_cdd46ba33625a2 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51a87ff5438bcadc3742d5879b4843138c6accd0",
+  "prompts": {},
+  "sessions": {
+    "s_0612fa98f450ef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf4db923-187b-4a4c-baaa-9b3f870da8c4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

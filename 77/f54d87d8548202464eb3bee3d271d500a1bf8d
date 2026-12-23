@@ -1,0 +1,40 @@
+src/store/forecastSlice.ts
+  s_960d87863346dd::t_9220f241b8fa9c 151-152
+  s_960d87863346dd::t_445395d2f9366e 752-763
+  s_960d87863346dd::t_2ef2f226b9ee72 509
+  s_960d87863346dd::t_3e63473fb7539c 843
+src/store/forecastInitialState.test.ts
+  s_960d87863346dd::t_08a2d932be0042 56
+src/store/forecastInitialState.ts
+  s_960d87863346dd::t_e84717ae2fd7a3 41
+src/hooks/useAutoCategorical.ts
+  s_960d87863346dd::t_b421069282e66a 189
+  s_960d87863346dd::t_bb19e801a2cb4b 197
+  s_960d87863346dd::t_28db9908850d98 207
+  s_960d87863346dd::t_5a12759577a494 155
+  s_960d87863346dd::t_f2aa9a0c1a2ce0 8
+src/hooks/autoCategoricalCleanup.ts
+  s_960d87863346dd::t_f24a061a6fb918 41-44,49,55
+  s_960d87863346dd::t_d56ad0ea576260 11
+src/store/forecastSlice.test.ts
+  s_960d87863346dd::t_bbb2df6f1ee622 1428,1430,1434-1446
+  s_960d87863346dd::t_68fa435f86826f 54
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_960d87863346dd::t_d5b337165d06ec 701
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "77f54d87d8548202464eb3bee3d271d500a1bf8d",
+  "prompts": {},
+  "sessions": {
+    "s_960d87863346dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd495cf6-7f88-4a74-a69d-961342b9256a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

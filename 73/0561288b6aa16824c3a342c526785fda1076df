@@ -1,0 +1,16 @@
+cloudflare/feedback-worker.test.mjs
+  h_47d0a2826d5f8b 988
+cloudflare/feedback/discord.mjs
+  h_47d0a2826d5f8b 80,128-129,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "730561288b6aa16824c3a342c526785fda1076df",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

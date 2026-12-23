@@ -1,0 +1,30 @@
+src/components/AlertBanner.tsx
+  s_b0c176bb2ca45c::t_377fbf6d6caa6c 22
+  s_b0c176bb2ca45c::t_ce88d41ca5e96c 27-28
+  s_b0c176bb2ca45c::t_62e4174e1860c2 29
+  s_b0c176bb2ca45c::t_492cfb1561bff8 19-21
+  s_b0c176bb2ca45c::t_e336b3db00260c 23-26
+  s_b0c176bb2ca45c::t_53153b095347ff 30-32
+e2e/auto-tstm.spec.ts
+  s_b0c176bb2ca45c::t_b9b1eeb5c4b057 105,118,124
+  s_b0c176bb2ca45c::t_2f25061efded6d 106-117,119-122
+  s_b0c176bb2ca45c::t_463dc0b6a9abe7 123
+src/components/Layout/AppLayout.tsx
+  s_b0c176bb2ca45c::t_2f25061efded6d 212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "75b2e4f4f366e385e45d7c2b1c6c708a84ffb74a",
+  "prompts": {},
+  "sessions": {
+    "s_b0c176bb2ca45c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f4-bd69-7321-88b7-646875eefd24",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

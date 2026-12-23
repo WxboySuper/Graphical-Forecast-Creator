@@ -1,0 +1,26 @@
+src/utils/verificationV2/sources.ts
+  s_44f704e9cf507b::t_070a48a0997edc 147-151
+  s_44f704e9cf507b::t_c816dca6f1139e 121-125
+  s_44f704e9cf507b::t_e86a434e5f168c 86-96,98,102-105
+src/utils/workspaceEnvelopeSurfaces.test.ts
+  s_44f704e9cf507b::t_eead8161d60ef6 22-24
+src/utils/verificationV2/sources.test.ts
+  s_44f704e9cf507b::t_163c293bef9940 326-329,332
+  s_44f704e9cf507b::t_c396ff08002a79 278-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3032f3edc1915a711a2de07214678423339ea2b",
+  "prompts": {},
+  "sessions": {
+    "s_44f704e9cf507b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "89113f41-f1e4-4383-b411-75adadfd5037",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

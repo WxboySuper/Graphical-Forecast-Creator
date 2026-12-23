@@ -1,0 +1,23 @@
+.github/workflows/ocr-review.yml
+  s_a8bb090e0ba0a4::t_d23bf31c648381 548-556
+  s_a8bb090e0ba0a4::t_c371f00a071a6d 585-596,605-617
+  s_a8bb090e0ba0a4::t_601614047b6d49 480
+docs/agents/ci-and-gotchas.md
+  s_a8bb090e0ba0a4::t_122c35b069ac9e 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bfc88aeb7ebb5ab8fa9a02f7ccf4f27a9ea938cf",
+  "prompts": {},
+  "sessions": {
+    "s_a8bb090e0ba0a4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1b970a6b-4c71-4fcc-b4d9-3906da86be33",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

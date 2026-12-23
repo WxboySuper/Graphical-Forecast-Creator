@@ -1,0 +1,22 @@
+docs/agents/release-ops.md
+  s_f678a550654355::t_65af705eeeb2aa 147
+  s_f678a550654355::t_9d3564f9ac359d 69
+  s_f678a550654355::t_66b8e5c45fdb4d 119
+  s_f678a550654355::t_1f155ac7c66760 97-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "58a341c59a027cbbe466628c5409608a543fbdb8",
+  "prompts": {},
+  "sessions": {
+    "s_f678a550654355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1023d2b5-9a88-468c-be6b-7fae4b682a31",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+src/components/CycleManager/CycleManager.test.tsx
+  h_47d0a2826d5f8b 101
+src/store/forecastAutoCategoricalErrorSelector.test.ts
+  h_47d0a2826d5f8b 1-13
+src/store/forecastSliceSelectors.ts
+  h_47d0a2826d5f8b 91-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9ecd1c05f36c5221144dc795350c2f65ac3027d",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

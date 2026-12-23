@@ -1,0 +1,25 @@
+src/pages/accountPageUtils.ts
+  s_1ca8c9a4658efe::t_35a5762408fb6b 72-83
+src/pages/AccountBillingCard.tsx
+  s_1ca8c9a4658efe::t_ffa32a2948023e 20
+  s_1ca8c9a4658efe::t_db697441efd214 102,105,108
+  s_1ca8c9a4658efe::t_d24c20641565e2 138-139
+  s_1ca8c9a4658efe::t_1abcfb9975db90 120,122
+  s_1ca8c9a4658efe::t_f7930813995b62 191-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8796b7ed0a8389af313d4955ba0bad8e945163b4",
+  "prompts": {},
+  "sessions": {
+    "s_1ca8c9a4658efe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf92924b-190d-445f-b540-4705b2d5fa47",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

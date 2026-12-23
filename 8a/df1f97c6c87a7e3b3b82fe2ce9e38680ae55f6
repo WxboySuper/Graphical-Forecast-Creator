@@ -1,0 +1,29 @@
+desktop/src/diagnostics.cjs
+  s_007af876e2dddf::t_dd9800df66de78 15-19
+desktop/test/diagnostics.test.cjs
+  s_e882bc770a9569::t_667490dbaf8ab6 18-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8adf1f97c6c87a7e3b3b82fe2ce9e38680ae55f6",
+  "prompts": {},
+  "sessions": {
+    "s_007af876e2dddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6aa67727-43f0-4067-87a1-5da780677cb4",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e882bc770a9569": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88e37b31-6363-4007-98f2-c66cee0b8754",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

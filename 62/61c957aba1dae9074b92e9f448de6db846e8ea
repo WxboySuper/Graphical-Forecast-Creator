@@ -1,0 +1,31 @@
+.github/workflows/release-stable.yml
+  s_634c4bc18ea746::t_78f1dc07ce41ea 84-103
+.github/workflows/deploy-production-clerk-d1.yml
+  s_9e72ae39f83a97::t_3a83c4451690fe 134-136,149-151,162-163,179-184
+scripts/release-stable-auth-backend.test.mjs
+  s_634c4bc18ea746::t_6df9fa987c4c06 200-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6261c957aba1dae9074b92e9f448de6db846e8ea",
+  "prompts": {},
+  "sessions": {
+    "s_634c4bc18ea746": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d12e0d92-7023-46bf-af2c-850c547f606a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

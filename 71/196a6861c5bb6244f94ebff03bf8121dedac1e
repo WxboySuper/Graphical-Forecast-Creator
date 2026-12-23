@@ -1,0 +1,24 @@
+cloudflare/tstm-status-sync.mjs
+  s_34b887fb980395::t_8219687b1f45a1 22,292,296,298-299,700
+cloudflare/tstm-status.test.mjs
+  s_34b887fb980395::t_7f327016cbea88 1593
+  s_34b887fb980395::t_e40ea7d8d10c4a 1439-1453
+cloudflare/tstm-betterstack.mjs
+  s_34b887fb980395::t_a85519d7e83448 421,438-440,442,445-449
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71196a6861c5bb6244f94ebff03bf8121dedac1e",
+  "prompts": {},
+  "sessions": {
+    "s_34b887fb980395": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a462-8763-7e22-bca5-9ba96055bafa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

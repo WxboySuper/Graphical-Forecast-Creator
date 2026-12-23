@@ -1,0 +1,19 @@
+cloudflare/asset-guard.mjs
+  s_680184841770d8::t_539de3fedc8094 15-27,31-32,38,40,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74ac3b0ca5a665854be87295ae81516955ef347e",
+  "prompts": {},
+  "sessions": {
+    "s_680184841770d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e10ea150-d18d-41dd-821c-34dda539f25e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

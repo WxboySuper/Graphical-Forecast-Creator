@@ -1,0 +1,30 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 41
+desktop/src/main.cjs
+  h_47d0a2826d5f8b 13,70
+desktop/src/shared.cjs
+  h_47d0a2826d5f8b 61-76,108
+desktop/test/shared.test.cjs
+  h_47d0a2826d5f8b 96-110
+src/auth/ClerkAuthContextProvider.rejected.test.tsx
+  h_47d0a2826d5f8b 1-40
+src/auth/ClerkAuthContextProvider.tsx
+  h_47d0a2826d5f8b 9,214,672,677-680,794-796,804-805,944-948,966,968
+src/lib/betaApi.test.ts
+  h_47d0a2826d5f8b 1,71-103
+src/lib/betaApi.ts
+  h_47d0a2826d5f8b 27,127-142,151
+src/pages/AccountPage.tsx
+  h_47d0a2826d5f8b 8,873,883,912,919
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd4a77f5150042756700c6268c45c7a3102f5628",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

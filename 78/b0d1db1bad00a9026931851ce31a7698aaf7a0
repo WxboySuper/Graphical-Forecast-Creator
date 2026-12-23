@@ -1,0 +1,29 @@
+src/components/ForecastGrade/GradeHeadline.test.tsx
+  s_3c5408d6df38d4::t_1d7caf0be6ad96 41-53
+src/components/ForecastGrade/GradeHeadline.tsx
+  s_522e6874c946c9::t_dc39edf44fef14 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78b0d1db1bad00a9026931851ce31a7698aaf7a0",
+  "prompts": {},
+  "sessions": {
+    "s_3c5408d6df38d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74c7db62-390e-4f62-94b6-74f77550b17a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_522e6874c946c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96c831bd-889f-4aa6-abab-807ca6e9aaf9",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

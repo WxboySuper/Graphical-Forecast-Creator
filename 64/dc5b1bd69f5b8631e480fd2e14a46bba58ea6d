@@ -1,0 +1,30 @@
+docs/operations/auto-tstm-operations.md
+  s_408ea255bfceef::t_b9052f6b749ab3 132
+cloudflare/tstm-status.test.mjs
+  s_408ea255bfceef::t_a72859c98352ed 176-177,182-185
+  s_408ea255bfceef::t_884d2d99b17bef 459-461,497-499,529-531,561-563
+cloudflare/tstm-betterstack.mjs
+  s_408ea255bfceef::t_c933ef57a5d5ad 328-421
+cloudflare/tstm-status-sync.mjs
+  s_408ea255bfceef::t_f771cd516eace6 391,395
+  s_408ea255bfceef::t_514ac57baab585 208-253
+  s_408ea255bfceef::t_92fdcaa9f6eae4 287,291
+  s_408ea255bfceef::t_6108be20ffb935 19,21,207
+  s_408ea255bfceef::t_0661d17d900413 316,319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64dc5b1bd69f5b8631e480fd2e14a46bba58ea6d",
+  "prompts": {},
+  "sessions": {
+    "s_408ea255bfceef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "318d433a-ec02-4155-abaa-dc008918d44b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

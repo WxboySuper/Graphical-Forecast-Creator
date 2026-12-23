@@ -1,0 +1,42 @@
+.github/workflows/desktop-release.yml
+  h_47d0a2826d5f8b 4-6,11-19,42-43,55-56,61,66-73,107-108,124-125,202,223,242-243,263-265,275-278,289-299
+.github/workflows/release-beta.yml
+  h_47d0a2826d5f8b 7,475-490
+CHANGELOG.md
+  h_47d0a2826d5f8b 42
+cloudflare/beta-clerk-d1-worker.test.mjs
+  h_47d0a2826d5f8b 2909,3028-3032,3055
+cloudflare/tstm-betterstack.mjs
+  h_47d0a2826d5f8b 10-11,13-17,283,335-354,361-362,365-366,368-370,372-373,381-387,389-393,395,410-411,428-429,433,461,465
+cloudflare/tstm-betterstack.test.mjs
+  h_47d0a2826d5f8b 11,13,16-18,538-616,677-686
+cloudflare/tstm-status-sync.mjs
+  h_47d0a2826d5f8b 210-212,258-266,278-339,358-359,395,435-449
+cloudflare/tstm-status.test.mjs
+  h_47d0a2826d5f8b 8-11,1197,1199-1202,1210,1212-1226,1232,1240-1242,1254-1255,1268,1275,1391-1558
+cloudflare/tstm-worker.test.mjs
+  h_47d0a2826d5f8b 400-405
+docs/agents/release-ops.md
+  h_47d0a2826d5f8b 109,111-113
+package.json
+  h_47d0a2826d5f8b 3
+src/components/Winter/core/useWinterForecast.test.ts
+  h_47d0a2826d5f8b 8,662-681
+src/components/Winter/core/useWinterForecast.ts
+  h_47d0a2826d5f8b 56,58,91-107,398,400,403,408,410,413
+src/components/Winter/core/winterModel.test.ts
+  h_47d0a2826d5f8b 6,22,233-283
+src/components/Winter/core/winterModel.ts
+  h_47d0a2826d5f8b 153-171,174,179-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "834640a2b74afc3a553123e124f1bf32a8366a07",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

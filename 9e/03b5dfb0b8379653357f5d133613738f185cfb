@@ -1,0 +1,19 @@
+src/hooks/useAutoSave.test.tsx
+  s_5cb5ebbdba8e48::t_c5588ef5ce750d 682,767
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e03b5dfb0b8379653357f5d133613738f185cfb",
+  "prompts": {},
+  "sessions": {
+    "s_5cb5ebbdba8e48": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0638d4f5-95c1-45da-ad82-34ac0dc1a253",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

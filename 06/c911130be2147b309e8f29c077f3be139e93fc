@@ -1,0 +1,19 @@
+src/components/ForecastGrade/ReportTable.tsx
+  s_522e6874c946c9::t_3475ece4b1f685 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "06c911130be2147b309e8f29c077f3be139e93fc",
+  "prompts": {},
+  "sessions": {
+    "s_522e6874c946c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96c831bd-889f-4aa6-abab-807ca6e9aaf9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

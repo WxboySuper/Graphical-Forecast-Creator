@@ -1,0 +1,19 @@
+e2e/forecast-grade-dark-button.spec.ts
+  s_17c5ea22df6e70::t_bae4fa3d61722b 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "acc13b2362300431efa1f9ef751b722e7160a100",
+  "prompts": {},
+  "sessions": {
+    "s_17c5ea22df6e70": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0e5d2280-b699-4b90-8e98-ac0591527ef6",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

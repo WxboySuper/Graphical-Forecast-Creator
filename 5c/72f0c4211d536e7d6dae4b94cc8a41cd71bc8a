@@ -1,0 +1,25 @@
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_9641b66d4ba800::t_11727106abb570 3,183-191,193-199
+  s_9641b66d4ba800::t_7d8c880b61c6a7 192
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_9641b66d4ba800::t_7d8c880b61c6a7 798-799,801
+  s_9641b66d4ba800::t_01ce4634b00d96 800
+cloudflare/migration-rehearsal/expected-state.mjs
+  s_9641b66d4ba800::t_7d8c880b61c6a7 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c72f0c4211d536e7d6dae4b94cc8a41cd71bc8a",
+  "prompts": {},
+  "sessions": {
+    "s_9641b66d4ba800": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a427-5856-7430-a029-c7c1dd037835",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+src/components/Winter/core/WinterAreaLayer.test.tsx
+  s_6b473f42574416::t_b5aba72f7143ae 105-184
+  s_6b473f42574416::t_7012725acf779f 8,12
+  s_6b473f42574416::t_37fec6b6385edc 26-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a96dee29225bbc16541af3bf6680f625134d2d4c",
+  "prompts": {},
+  "sessions": {
+    "s_6b473f42574416": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fe3ed79-6130-4c78-8578-2783afa17596",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

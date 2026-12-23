@@ -1,0 +1,23 @@
+src/pages/MonitorPage.css
+  s_680567ca1a8632::t_7a91ee15437728 50-54
+src/monitor/components/MonitorPlaybackSection.tsx
+  s_680567ca1a8632::t_ce765b1b5ca0ec 20-55
+src/monitor/components/MonitorPlaybackSection.test.tsx
+  s_680567ca1a8632::t_b576dcf583a2de 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bffabb8e2943b195b7f57f1d5cb7d1557d0c7b72",
+  "prompts": {},
+  "sessions": {
+    "s_680567ca1a8632": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aa2ddcdf-3776-4273-bcfa-2bb678e7286c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

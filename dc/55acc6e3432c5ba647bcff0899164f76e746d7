@@ -1,0 +1,20 @@
+tests/firestore-freeze-rules.test.mjs
+  s_634c4bc18ea746::t_27b0013d2418d2 44-51,53-72,75-77
+  s_634c4bc18ea746::t_cdb558753e989a 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc55acc6e3432c5ba647bcff0899164f76e746d7",
+  "prompts": {},
+  "sessions": {
+    "s_634c4bc18ea746": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d12e0d92-7023-46bf-af2c-850c547f606a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  s_f678a550654355::t_3ee08df52bd938 1-120
+.github/workflows/release-stable.yml
+  s_f678a550654355::t_d415fa4d1e9402 233,240-248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89ea4ef279117c17c61833bf14362a035463aab2",
+  "prompts": {},
+  "sessions": {
+    "s_f678a550654355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1023d2b5-9a88-468c-be6b-7fae4b682a31",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

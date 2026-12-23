@@ -1,0 +1,22 @@
+CHANGELOG.md
+  s_e2bc0621dd56cf::t_4711f870496b29 24
+cloudflare/beta-clerk-d1-worker.mjs
+  s_e2bc0621dd56cf::t_eb3b735e939df6 1933-1948,1953
+  s_e2bc0621dd56cf::t_35f11f01af324b 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97273ee1493fa821b628018e296d5fbd6fb9c5a6",
+  "prompts": {},
+  "sessions": {
+    "s_e2bc0621dd56cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b607269-3789-4116-ab79-1fe2b4030caa",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

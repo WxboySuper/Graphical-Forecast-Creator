@@ -1,0 +1,16 @@
+src/components/PremiumUpgradeSurvey/PremiumUpgradeSurvey.test.tsx
+  h_47d0a2826d5f8b 478-500
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  h_47d0a2826d5f8b 77-79,138-141,162-164,182-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8134e98bce9bcc6da9f7a4f04c1e92820ea990c4",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+desktop/test/browser-sign-in.test.cjs
+  s_d966e436e3815b::t_6eecafb9fb4b17 1-209
+desktop/test/update-errors.test.cjs
+  s_d966e436e3815b::t_6eecafb9fb4b17 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "55c00b3c91c98a75d638e0cba8c136ec404f7f51",
+  "prompts": {},
+  "sessions": {
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

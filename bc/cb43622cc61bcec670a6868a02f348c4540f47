@@ -1,0 +1,37 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_0732777927fe25::t_d54ca26e85352c 2909,3028-3032,3055
+cloudflare/tstm-betterstack.mjs
+  s_0732777927fe25::t_ccdd2ffaf60fef 10-11,13-17,283,335-354,361-362,365-366,368-370,372-373,381-387,389-393,395,410-411,428-429,433,461,465
+cloudflare/tstm-betterstack.test.mjs
+  s_0732777927fe25::t_df8db2c5ef221e 11,13,16-18,538-616,677-686
+cloudflare/tstm-status-sync.mjs
+  s_0732777927fe25::t_d6e28e9923a42a 210-212,258-266,278-339,358-359,395,435-449
+cloudflare/tstm-status.test.mjs
+  s_0732777927fe25::t_65a60dcc699503 8-11,1197,1199-1202,1210,1212-1226,1232,1240-1242,1254-1255,1268,1275,1391-1558
+cloudflare/tstm-worker.test.mjs
+  s_0732777927fe25::t_a33c1b95e230b7 400-405
+src/hooks/autoSaveVersionGuard.test.ts
+  s_0732777927fe25::t_9eb5be4f529a17 1-91
+src/hooks/autoSaveVersionGuard.ts
+  s_0732777927fe25::t_bcd24bb6f93fab 85-114
+src/hooks/useAutoSave.test.tsx
+  s_0732777927fe25::t_948e4d2ef1bea7 10,13,559-845
+src/hooks/useAutoSave.ts
+  s_0732777927fe25::t_e5f483151f37c8 18,458-466,478-479,485-487,552-567,584-586,588,592,594-601
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bccb43622cc61bcec670a6868a02f348c4540f47",
+  "prompts": {},
+  "sessions": {
+    "s_0732777927fe25": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3ea-ff21-7493-aed5-845f5ab513f4",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

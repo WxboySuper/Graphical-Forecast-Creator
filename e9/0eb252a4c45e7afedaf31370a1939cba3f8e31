@@ -1,0 +1,34 @@
+src/components/Winter/core/winterPolygonGeometry.ts
+  s_42e9e87d4a7e17::t_58397d80e55585 1-69
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_42e9e87d4a7e17::t_23261e9b2495eb 96-97
+src/components/Winter/core/WinterMap.tsx
+  s_42e9e87d4a7e17::t_8856ad26d91981 106,112
+  s_42e9e87d4a7e17::t_8d6f35e1702f76 144
+CHANGELOG.md
+  s_42e9e87d4a7e17::t_7a1b4ed829d5c3 31
+src/components/Winter/core/WinterAreaLayer.tsx
+  s_42e9e87d4a7e17::t_d5fa617f6c090a 185-191
+  s_42e9e87d4a7e17::t_28ce4ae136e820 73-74
+  s_42e9e87d4a7e17::t_a56de546839c9a 21
+  s_42e9e87d4a7e17::t_72d501c519f0e7 15
+  s_42e9e87d4a7e17::t_343f934f85ece4 88,94-98
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_42e9e87d4a7e17::t_20077cc1fe4f61 380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e90eb252a4c45e7afedaf31370a1939cba3f8e31",
+  "prompts": {},
+  "sessions": {
+    "s_42e9e87d4a7e17": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a1cbf1-311a-4f65-8c2f-5a39d3cb13da",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

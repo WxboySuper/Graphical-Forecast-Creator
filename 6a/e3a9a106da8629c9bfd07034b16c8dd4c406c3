@@ -1,0 +1,71 @@
+desktop/src/desktop-shell.cjs
+  s_007af876e2dddf::t_ab52734ed575f0 67,85
+desktop/src/main.cjs
+  s_3c6ba719b6f2c2::t_a4a0d414aba599 23-24,76-80,244-248,274-291,319-322
+desktop/test/desktop-shell.test.cjs
+  s_3c6ba719b6f2c2::t_9c4a9a1b16ad2a 94-102
+CHANGELOG.md
+  s_3c6ba719b6f2c2::t_c1d98cece48d35 41-44
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3c6ba719b6f2c2::t_817d66ad7d9b78 2909,3028-3032,3055
+cloudflare/tstm-betterstack.mjs
+  s_3c6ba719b6f2c2::t_e099cefefac963 10-11,13-17,283,335-354,361-362,365-366,368-370,372-373,381-387,389-393,395,410-411,428-429,433,461,465
+cloudflare/tstm-betterstack.test.mjs
+  s_3c6ba719b6f2c2::t_f3bfc06917e7cc 11,13,16-18,538-616,677-686
+cloudflare/tstm-status-sync.mjs
+  s_3c6ba719b6f2c2::t_0b69d9019c8a6e 210-212,258-266,278-339,358-359,395,435-449
+cloudflare/tstm-status.test.mjs
+  s_3c6ba719b6f2c2::t_c6a536622ac8b9 8-11,1197,1199-1202,1210,1212-1226,1232,1240-1242,1254-1255,1268,1275,1391-1558
+cloudflare/tstm-worker.test.mjs
+  s_3c6ba719b6f2c2::t_3a07f2ef37fd51 400-405
+desktop/src/diagnostics.cjs
+  s_3c6ba719b6f2c2::t_81ab8b877df868 1-21
+desktop/test/diagnostics.test.cjs
+  s_3c6ba719b6f2c2::t_b756bc0bddf55d 1-31
+src/components/Beta/BetaAccountLoading.test.tsx
+  s_3c6ba719b6f2c2::t_8965d12bdfd303 1-20
+src/components/Beta/BetaAccountLoading.tsx
+  s_3c6ba719b6f2c2::t_63087dab2c380f 1-30
+src/components/Winter/core/useWinterForecast.test.ts
+  s_3c6ba719b6f2c2::t_1907b0dfd79b22 8,662-681
+src/components/Winter/core/useWinterForecast.ts
+  s_3c6ba719b6f2c2::t_9390d248e38de3 56,58,91-107,398,400,403,408,410,413
+src/components/Winter/core/winterModel.test.ts
+  s_3c6ba719b6f2c2::t_02d883fa4cb910 6,22,233-283
+src/components/Winter/core/winterModel.ts
+  s_3c6ba719b6f2c2::t_0514c9999e07a7 153-171,174,179-188
+src/hooks/autoSaveVersionGuard.test.ts
+  s_3c6ba719b6f2c2::t_fbffc94afc52e7 1-91
+src/hooks/autoSaveVersionGuard.ts
+  s_3c6ba719b6f2c2::t_020336c2d7b288 85-114
+src/hooks/useAutoSave.test.tsx
+  s_3c6ba719b6f2c2::t_fe198ddd4028cc 10,13,559-845
+src/hooks/useAutoSave.ts
+  s_3c6ba719b6f2c2::t_c249c4890861fe 18,458-466,478-479,485-487,552-567,584-586,588,592,594-601
+src/pages/AccountPage.tsx
+  s_3c6ba719b6f2c2::t_77d6859f37dc6a 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ae3a9a106da8629c9bfd07034b16c8dd4c406c3",
+  "prompts": {},
+  "sessions": {
+    "s_007af876e2dddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6aa67727-43f0-4067-87a1-5da780677cb4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_3c6ba719b6f2c2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3fd-1734-7b62-a24b-60d552deac85",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

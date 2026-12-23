@@ -1,0 +1,19 @@
+src/pages/CloudLibraryPage.test.tsx
+  s_f9e03841cbdfbb::t_186632fe0abb0a 100-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "abe68615562aa1cc88f0b62b0f28152b596f69bd",
+  "prompts": {},
+  "sessions": {
+    "s_f9e03841cbdfbb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c8b9b96-9ccb-4da4-beda-c088b87712fb",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

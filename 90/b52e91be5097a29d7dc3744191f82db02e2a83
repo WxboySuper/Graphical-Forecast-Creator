@@ -1,0 +1,29 @@
+cloudflare/tstm-betterstack.mjs
+  s_0fb26435c3bf57::t_6989ea601ac0fd 283
+  s_0fb26435c3bf57::t_67aec9198c5507 443,447
+  s_0fb26435c3bf57::t_ab479a23a39d93 335-337,339-340,347-348,352,355-356,364-370,372-374,376-377
+  s_0fb26435c3bf57::t_cdc329c5c5f096 10-11,13-17,338
+  s_0fb26435c3bf57::t_4f9a164e45ce9c 392-393,410-411,415
+cloudflare/tstm-worker.test.mjs
+  s_0fb26435c3bf57::t_b2e42daddc1ce3 400-404
+cloudflare/tstm-status-sync.mjs
+  s_0fb26435c3bf57::t_e0f781f65e7b28 329
+  s_0fb26435c3bf57::t_f8c96f93708929 256-264
+  s_0fb26435c3bf57::t_658909abbf83ab 369-411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90b52e91be5097a29d7dc3744191f82db02e2a83",
+  "prompts": {},
+  "sessions": {
+    "s_0fb26435c3bf57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11772c93-feb3-4533-98d5-50b87c143cb4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

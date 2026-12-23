@@ -1,0 +1,21 @@
+src/lib/betaApi.test.ts
+  s_a5846dfd4803bb::t_784e56d6e98dcc 1,103-115
+src/lib/betaApi.ts
+  s_a5846dfd4803bb::t_39d38c37ff4294 130,133,138,141-142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9597b87ea926b017c82c0d1305667c6e322eeb4b",
+  "prompts": {},
+  "sessions": {
+    "s_a5846dfd4803bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a424-69eb-7e13-bef4-6e9c76f835b0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

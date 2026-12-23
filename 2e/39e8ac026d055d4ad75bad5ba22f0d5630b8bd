@@ -1,0 +1,19 @@
+public/docs/forecast-grade-methodology.html
+  s_9ad4f9b48bee04::t_eef30f3f1a6014 86,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e39e8ac026d055d4ad75bad5ba22f0d5630b8bd",
+  "prompts": {},
+  "sessions": {
+    "s_9ad4f9b48bee04": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "602826f3-f086-49ec-8750-6022b9c11994",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

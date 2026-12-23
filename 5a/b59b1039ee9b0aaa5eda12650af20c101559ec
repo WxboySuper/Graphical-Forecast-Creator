@@ -1,0 +1,71 @@
+desktop/src/desktop-shell.cjs
+  s_007af876e2dddf::t_3fc30272eb194f 15,84
+src/components/ForecastWorkspace/ForecastTransferModal.tsx
+  s_e882bc770a9569::t_645f64b3b4ef49 184-185,187-191,211,219-223
+src/components/ForecastWorkspace/useForecastWorkspaceController.tsx
+  s_e882bc770a9569::t_a92b1e29cd4257 201-202,439,451-452,461-466,611,614
+CHANGELOG.md
+  s_836306e42da8c8::t_8786b823923074 42
+desktop/src/main.cjs
+  s_007af876e2dddf::t_f22a08ed0b1117 20,216,298
+desktop/src/preload.cjs
+  s_007af876e2dddf::t_6f451e72652c02 17
+desktop/test/desktop-shell.test.cjs
+  s_007af876e2dddf::t_8a521a5b1cd4f5 4-5,131-136
+src/App.tsx
+  s_836306e42da8c8::t_39aa8562d5a1a4 268-271,274
+src/components/ForecastWorkspace/ForecastTransferModal.review.test.tsx
+  s_836306e42da8c8::t_fe39f730ca7e24 73-97
+src/components/Layout/AppLayout.tsx
+  s_099c250825b918::t_5157300a40c0a1 6,15,21,138,212-213,233-235,313
+src/components/Layout/Navbar.css
+  s_836306e42da8c8::t_e20dc6116e77dd 473-483
+src/desktop/desktopBridge.test.ts
+  s_836306e42da8c8::t_0c7dde951777fb 46-52
+src/desktop/desktopBridge.ts
+  s_836306e42da8c8::t_9067f95119d18f 6,38-39,41,43,55-60
+src/desktop/useDesktopShell.test.tsx
+  s_836306e42da8c8::t_b4b38b51f3ff9d 43-44
+src/pages/ForecastPage.tsx
+  s_836306e42da8c8::t_42e492cc00d0e9 717
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ab59b1039ee9b0aaa5eda12650af20c101559ec",
+  "prompts": {},
+  "sessions": {
+    "s_007af876e2dddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6aa67727-43f0-4067-87a1-5da780677cb4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_099c250825b918": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e5f2-7860-9067-5964dc9690a3",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_836306e42da8c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e57d-7953-bfb3-edeaacd2edb6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e882bc770a9569": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88e37b31-6363-4007-98f2-c66cee0b8754",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

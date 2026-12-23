@@ -1,0 +1,21 @@
+cloudflare/beta-worker-rate-limit.mjs
+  s_665fd7f44d7da5::t_7a2fb1cd7d43ce 31,33,35
+cloudflare/beta-worker-rate-limit.test.mjs
+  s_665fd7f44d7da5::t_5568a72c1b284e 22-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f45ade44834f99c8f3d107a91e610c1c68ceb776",
+  "prompts": {},
+  "sessions": {
+    "s_665fd7f44d7da5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "abe45509-2eee-45e1-b327-d3cadf5166d4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

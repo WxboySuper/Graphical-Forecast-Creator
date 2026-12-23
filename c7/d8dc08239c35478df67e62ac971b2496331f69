@@ -1,0 +1,28 @@
+cloudflare/migration-rehearsal/synthetic-users.mjs
+  s_3c6ba719b6f2c2::t_9dae34c4f0cb80 228,679
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_3c6ba719b6f2c2::t_53d03c9faa45c9 657
+  s_3c6ba719b6f2c2::t_d7ed8cd65867b8 44-45,51,63-67,78,90-91,98,263-272,665,705-708,798
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_3c6ba719b6f2c2::t_03c1c6e05cefdc 168-172,181-183,188-203
+  s_3c6ba719b6f2c2::t_ece02528d2f57d 12,184-187
+  s_3c6ba719b6f2c2::t_53d03c9faa45c9 6,173-180
+cloudflare/migration-rehearsal/expected-state.mjs
+  s_3c6ba719b6f2c2::t_9dae34c4f0cb80 78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7d8dc08239c35478df67e62ac971b2496331f69",
+  "prompts": {},
+  "sessions": {
+    "s_3c6ba719b6f2c2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3fd-1734-7b62-a24b-60d552deac85",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

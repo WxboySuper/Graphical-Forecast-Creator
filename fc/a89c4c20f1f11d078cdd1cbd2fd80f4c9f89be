@@ -1,0 +1,19 @@
+cloudflare/migration-rehearsal/synthetic-users.mjs
+  s_09938b335e6371::t_a499e4036049dc 228,679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fca89c4c20f1f11d078cdd1cbd2fd80f4c9f89be",
+  "prompts": {},
+  "sessions": {
+    "s_09938b335e6371": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a3f4-accf-7900-bb90-9dda0d57d136",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_e2bc0621dd56cf::t_dec9b33fdf79f9 15,1936
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "040a7343446bdfbf743a27747c8b11de7c8b2a93",
+  "prompts": {},
+  "sessions": {
+    "s_e2bc0621dd56cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6b607269-3789-4116-ab79-1fe2b4030caa",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+package.json
+  s_1e23cbf8176ce9::t_ad13bf63b307f5 84
+  s_1e23cbf8176ce9::t_e36369b3da1f31 88
+server/cutover/firestore.freeze.rules
+  s_1e23cbf8176ce9::t_a4fe7fffb50e62 1-451
+tests/firestore-freeze-rules.test.mjs
+  s_1e23cbf8176ce9::t_b232706e1ed037 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68cd043c550ac5219d119896d6128b6b726c4600",
+  "prompts": {},
+  "sessions": {
+    "s_1e23cbf8176ce9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e92d11bb-c92f-4af0-a809-037f8de73b8a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

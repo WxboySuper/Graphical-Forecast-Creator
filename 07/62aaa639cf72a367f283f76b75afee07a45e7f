@@ -1,0 +1,25 @@
+src/hooks/useAutoSave.ts
+  s_d53d55195af00f::t_d7773a6a4651d8 38-42
+  s_d53d55195af00f::t_4ca510d5c36604 174-184
+  s_d53d55195af00f::t_e853eaec33aeb7 538,540,555-556,563-568
+  s_d53d55195af00f::t_bf417cab72afa9 539
+src/pages/forecastPageController.ts
+  s_d53d55195af00f::t_88d9673d027581 39
+  s_d53d55195af00f::t_f1b78be19eaf40 565-566
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0762aaa639cf72a367f283f76b75afee07a45e7f",
+  "prompts": {},
+  "sessions": {
+    "s_d53d55195af00f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2f4f18b3-ef7e-4ed2-b3d3-dc810cecd289",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

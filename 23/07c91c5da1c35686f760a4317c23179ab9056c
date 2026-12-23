@@ -1,0 +1,23 @@
+src/store/forecastOutlookReducers.ts
+  s_cb0e7e742bc681::t_d83d5258597f84 174
+CHANGELOG.md
+  s_cb0e7e742bc681::t_620f8c153b6b6e 96
+src/store/forecastSlice.ts
+  s_cb0e7e742bc681::t_da17c13a549f51 454,457,459-466
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2307c91c5da1c35686f760a4317c23179ab9056c",
+  "prompts": {},
+  "sessions": {
+    "s_cb0e7e742bc681": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "51606b38-39a3-4958-be23-d0f4c834961a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
