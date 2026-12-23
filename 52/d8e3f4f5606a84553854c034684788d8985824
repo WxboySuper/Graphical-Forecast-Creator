@@ -1,0 +1,25 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  s_f4f62684bd66af::t_b516bd2a9121f5 103-104
+vite.config.ts
+  s_f4f62684bd66af::t_375e89c3e3cca4 102-103
+  s_f4f62684bd66af::t_95634bf51ae86e 11
+  s_f4f62684bd66af::t_d0e3a5df02f989 39-42
+src/config/productionAuthBackend.ts
+  s_f4f62684bd66af::t_7a3c752b2e5654 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52d8e3f4f5606a84553854c034684788d8985824",
+  "prompts": {},
+  "sessions": {
+    "s_f4f62684bd66af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbceb448-672d-44e0-be75-0cac6a210f2e",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
