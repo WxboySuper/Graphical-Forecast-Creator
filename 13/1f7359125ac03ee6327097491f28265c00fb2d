@@ -1,0 +1,14 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  h_47d0a2826d5f8b 1681-1699,1706,1738,1758-1759,1765-1771
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "131f7359125ac03ee6327097491f28265c00fb2d",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
