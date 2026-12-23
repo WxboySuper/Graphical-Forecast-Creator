@@ -1,0 +1,22 @@
+src/hooks/categoricalWorker.ts
+  s_51a1a1514f1dbd::t_cc218958470f74 186
+  s_51a1a1514f1dbd::t_4de3849f06a030 87-89,91-100,113,117-126,128-130
+  s_51a1a1514f1dbd::t_faabfc048987e1 26,33-41,90
+  s_51a1a1514f1dbd::t_b36a653a7e70f0 164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b83a04e5bbd04db7a4009de27bcc8a379f19fe25",
+  "prompts": {},
+  "sessions": {
+    "s_51a1a1514f1dbd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42a9770c-f3d7-4483-b421-3158cd6f3895",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
