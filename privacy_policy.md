@@ -1,5 +1,5 @@
 # Privacy Policy
-**Version 5 — Last Updated: December 20, 2026**
+**Version 6 — Last Updated: December 20, 2026**
 
 This file mirrors the in-app Privacy Policy (`src/components/PrivacyPolicy/PrivacyPolicyModal.tsx`), which is the version users accept. Keep the two in sync.
 
@@ -11,14 +11,18 @@ This file mirrors the in-app Privacy Policy (`src/components/PrivacyPolicy/Priva
 If you use Graphical Forecast Creator (GFC) without creating an account, all of your forecast data, preferences, and cycle history remain stored locally on your device. We do not have access to this data. To show maps and weather data, your browser loads map tiles and public data directly from providers such as OpenFreeMap, Esri, NOAA/National Weather Service, and (for population estimates) WorldPop. Those providers receive your IP address and normal browser request information under their own privacy policies; they do not receive your forecasts.
 
 **2. Account & Authentication Data**
-If you choose to create an account to sync your settings or use premium features, we authenticate you via Firebase Auth. We use essential session cookies strictly to keep you logged in and we store:
+If you choose to create an account to sync your settings or use premium features, we authenticate you through Clerk, Inc. ("Clerk"), which provides sign-in for GFC. Clerk processes this information on our behalf as a processor (or "service provider") to operate authentication. Clerk's own privacy policy is at https://clerk.com/legal/privacy. We use essential session cookies, set by Clerk, strictly to keep you logged in, and we store:
 * Your email address.
 * Your authentication provider (Google or Email/Password).
-* Basic profile information (name/avatar).
+* Basic profile information (name and avatar; profile images may be served from Clerk's image host).
 * Your synced settings needed to keep the hosted account experience working across devices.
 
+You can sign in with Google (including Google's one-tap prompt, when shown) or with email and password. If you sign in with Google, Google receives the information needed to complete that sign-in under Google's privacy policy. Clerk may send you email to verify your address or reset your password; those messages are sent for us by Clerk, using mail records on gfcweather.com. To help block bots and abuse, Clerk may use its fraud-protection tools and Cloudflare Turnstile, which can receive your IP address and ordinary browser or device signals. Clerk and its subprocessors may process this information in the United States and other countries. Clerk's current subprocessor list is described at https://clerk.com/legal/subprocessors.
+
+If you already had an account under the earlier Firebase sign-in, your hosted data is meant to carry over when you sign in to Clerk with the same verified email. Passwords from the old Firebase sign-in are not moved to Clerk. If you used email and password before, choose Create account with that same email and set a new password (or use Google sign-in if that is how you signed in before). If your account was migrated, we may also keep the previous account identifier so billing and entitlements stay connected.
+
 **3. Premium Cloud Storage & Encryption**
-If you subscribe to GFC Premium and actively use Cloud Saves, your forecast cycles, metadata, and discussions are stored securely, encrypted in transit and at rest, via Firebase. This data is stored strictly to provide cross-device synchronization. We do not sell this data or use it for advertising.
+If you subscribe to GFC Premium and actively use Cloud Saves, your forecast cycles, metadata, and discussions are stored securely, encrypted in transit and at rest, on Cloudflare (D1). This data is stored strictly to provide cross-device synchronization. We do not sell this data or use it for advertising. Forecasts, discussions, and verification sessions that you do not save to the cloud remain on your device.
 
 **4. Payment Information**
 All payments are processed securely by Stripe. GFC does not collect, process, or store your credit card numbers or banking details. To operate subscriptions, we store limited billing metadata such as your subscription status, billing interval, renewal/cancellation state, and Stripe-linked customer or subscription identifiers needed to unlock and manage premium features.
@@ -51,7 +55,9 @@ Please do not put passwords, payment details, or other sensitive personal inform
 We keep feedback until we delete it, and we may keep useful feedback after you delete your account because it is stored without your profile (it includes your email only if you opted in). Deleting your account does not automatically remove feedback you sent. To have specific feedback deleted, contact us at the address in section 10 and describe roughly when you sent it and what it said; we will remove it.
 
 **7. Data Retention & Deletion**
-You own your data. You can delete your account from the Account page after confirming the request and authenticating again. The deletion process ends any subscription linked to the account, then permanently removes your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Firebase sign-in. Your local, offline saves remain untouched on your device. If cleanup cannot finish, the sign-in is kept available so you can retry. We retain a one-way hash of the deleted Firebase identifier as a deletion-safety marker so delayed billing events cannot recreate the account; it contains no email, profile, settings, metrics, or forecast content. Stripe may retain transaction records it is independently required to keep for payment, fraud-prevention, tax, or legal purposes. Feedback you sent through the feedback form is described in section 6 and is not removed automatically when you delete your account.
+You own your data. You can delete your account from the Account page after confirming the request and authenticating again. The deletion process ends any subscription linked to the account, then permanently removes your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Clerk sign-in. Your local, offline saves remain untouched on your device. If deletion cannot complete, contact us at the address in section 10 so we can help finish the request. Stripe may retain transaction records it is independently required to keep for payment, fraud-prevention, tax, or legal purposes, and we may queue deletion of the Stripe customer record linked to the account. Feedback you sent through the feedback form is described in section 6 and is not removed automatically when you delete your account.
+
+When we moved off Firebase, we exported existing hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first sign in. Leftover Firebase records may also remain. Deleting your account does not automatically remove that snapshot or those Firebase records. We plan to remove them after this change is confirmed stable. Until then, they may be kept. If you want us to look for a migration snapshot or an old Firebase sign-in in the meantime, contact us at the address in section 10.
 
 Daily visitor and active-account totals are kept as non-user-specific aggregates for product operations. The one-way fingerprints used to count them are deleted at the end of each UTC day. Optional feature statistics expire automatically after about 90 days.
 
@@ -59,7 +65,7 @@ Daily visitor and active-account totals are kept as non-user-specific aggregates
 GFC is intended for general audiences and is not directed at children under the age of 13. By creating an account, you confirm you are 13 years of age or older.
 
 **9. Security & Breach Notification**
-We rely on established service providers to run GFC and keep your data safe: Google (Firebase Authentication and Firestore) for accounts and cloud saves, Stripe for payments, Cloudflare for hosting, the feedback service, anonymous counts, and optional analytics, Sentry for error monitoring, Hostinger for the server that runs the GFC API, and PurelyMail for our email address. These providers are based in or process data in the United States and other countries. In the unlikely event of a data breach that compromises your account information, we will notify affected users via email as quickly as legally and technically possible.
+We rely on established service providers to run GFC and keep your data safe: Clerk for sign-in; Google for Google sign-in; Cloudflare for hosting, the API, hosted account data and cloud saves, migration snapshots, the feedback service, anonymous counts, and optional analytics; Stripe for payments; Sentry for error monitoring; and PurelyMail for our email address. These providers are based in or process data in the United States and other countries. In the unlikely event of a data breach that compromises your account information, we will notify affected users via email as quickly as legally and technically possible.
 
 **10. Policy Changes & Contact**
 We may update this policy as GFC evolves. Significant changes will be communicated via in-app notices or email. We do not sell or share your personal information for advertising. You can ask us for a copy of your account data, to correct it, or to delete it, and you can turn optional feature statistics off at any time from the More (…) menu under Usage data; we aim to respond within 30 days. For privacy questions, or to request manual data deletion, contact us at: contact@gfcweather.com.
