@@ -101,6 +101,15 @@ const isNestedCoordinateList = (value: unknown[]): boolean => {
   return Array.isArray(value[0]);
 };
 
+/** Walks one child of a nested coordinate list, rejecting non-array entries. */
+const walkCoordinateChild = (child: unknown, budget: CoordinateBudget): void => {
+  if (!Array.isArray(child)) {
+    budget.hasInvalidPosition = true;
+    return;
+  }
+  walkCoordinates(child, budget);
+};
+
 /** Recursively walks a nested coordinate tree, charging positions against a shared budget. */
 const walkCoordinates = (value: unknown, budget: CoordinateBudget): void => {
   if (budget.remaining <= 0) return;
@@ -109,13 +118,7 @@ const walkCoordinates = (value: unknown, budget: CoordinateBudget): void => {
     return;
   }
   if (isNestedCoordinateList(value)) {
-    for (const child of value) {
-      if (Array.isArray(child)) {
-        walkCoordinates(child, budget);
-      } else {
-        budget.hasInvalidPosition = true;
-      }
-    }
+    value.forEach((child) => walkCoordinateChild(child, budget));
     return;
   }
   markCoordinateLeaf(value, budget);
