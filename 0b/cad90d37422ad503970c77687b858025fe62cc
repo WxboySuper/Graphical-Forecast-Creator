@@ -1,0 +1,33 @@
+e2e/autosave-reopen-regression.spec.ts
+  s_fbeac863eddc6d::t_90a4c3e715caed 60,140
+e2e/day-rollover.spec.ts
+  s_fbeac863eddc6d::t_b379418a00fb21 58
+e2e/helpers/landmaskSliverSeed.ts
+  s_fbeac863eddc6d::t_d8330a66fbe843 107
+e2e/kmz-export.spec.ts
+  s_fbeac863eddc6d::t_088c9f10b339b2 90
+e2e/outlook-masking.spec.ts
+  s_fbeac863eddc6d::t_645009b4141583 14
+e2e/paint-bucket.spec.ts
+  s_fbeac863eddc6d::t_57ca0522f531da 14
+e2e/testSetup.ts
+  s_fbeac863eddc6d::t_b58635501bcc61 4
+e2e/workflows.spec.ts
+  s_fbeac863eddc6d::t_689e53b1be2f8f 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0bcad90d37422ad503970c77687b858025fe62cc",
+  "prompts": {},
+  "sessions": {
+    "s_fbeac863eddc6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72ffc41-f0e0-4231-8901-8a9a3b8d0afe",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
