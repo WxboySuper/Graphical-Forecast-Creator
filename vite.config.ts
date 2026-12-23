@@ -8,6 +8,7 @@ import { createLogger, defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { resolveBuildTarget } from './src/config/buildTarget';
+import { isClerkD1BuildSelected } from './src/config/productionAuthBackend';
 import { sentryWorkerSourceMapDebugIdsPlugin } from './scripts/lib/sentry-worker-source-map-debug-ids.mjs';
 
 /** Vendor chunk families matched by package substrings, in priority order. */
@@ -35,8 +36,10 @@ const createQuietProxyLogger = (shouldDrop: (msg: unknown) => boolean) => {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const buildTarget = resolveBuildTarget(env.VITE_BUILD_TARGET);
-  if (buildTarget === 'beta' && !env.VITE_CLERK_PUBLISHABLE_KEY?.trim()) {
-    throw new Error('VITE_CLERK_PUBLISHABLE_KEY is required for beta Clerk+D1 builds.');
+  // Beta, and production only when the release workflow sets VITE_PRODUCTION_AUTH_BACKEND=clerk-d1, bundle Clerk+D1.
+  const clerkD1BuildSelected = isClerkD1BuildSelected(buildTarget, env.VITE_PRODUCTION_AUTH_BACKEND);
+  if (clerkD1BuildSelected && !env.VITE_CLERK_PUBLISHABLE_KEY?.trim()) {
+    throw new Error('VITE_CLERK_PUBLISHABLE_KEY is required for Clerk+D1 builds.');
   }
   const base = env.PUBLIC_URL || '/';
   const pkgPath = path.resolve(__dirname, 'package.json');
@@ -96,7 +99,8 @@ export default defineConfig(({ mode }) => {
       __GFC_FIREBASE_AUTH_DOMAIN__: JSON.stringify(env.VITE_FIREBASE_AUTH_DOMAIN ?? ''),
       __GFC_FIREBASE_PROJECT_ID__: JSON.stringify(env.VITE_FIREBASE_PROJECT_ID ?? ''),
       __GFC_FIREBASE_APP_ID__: JSON.stringify(env.VITE_FIREBASE_APP_ID ?? ''),
-      __GFC_BETA_CLERK_D1__: JSON.stringify(buildTarget === 'beta'),
+      // Name kept from the beta-only flag; it now means "Clerk+D1 build selected" for beta and production.
+      __GFC_BETA_CLERK_D1__: JSON.stringify(clerkD1BuildSelected),
       __GFC_CLERK_PUBLISHABLE_KEY__: JSON.stringify(env.VITE_CLERK_PUBLISHABLE_KEY?.trim() ?? ''),
       __GFC_SENTRY_DSN__: JSON.stringify(env.VITE_SENTRY_DSN ?? ''),
       __GFC_SENTRY_ENVIRONMENT__: JSON.stringify(env.VITE_SENTRY_ENVIRONMENT ?? ''),

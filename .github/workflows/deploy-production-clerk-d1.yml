@@ -100,6 +100,8 @@ jobs:
           # Mirrors the beta build in deploy-workers.yml with production values. Without VITE_BUILD_TARGET the build
           # resolves to the local target.
           VITE_BUILD_TARGET: production
+          # Selects the Clerk+D1 bundle for this production build. Without it the build keeps Firebase auth.
+          VITE_PRODUCTION_AUTH_BACKEND: clerk-d1
           PUBLIC_URL: https://app.gfcweather.com
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
