@@ -83,7 +83,6 @@ test('a blocked legacy delete leaves the hosted copy untouched', async () => {
   expect(deleteDoc).not.toHaveBeenCalled();
 });
 
-<<<<<<< HEAD
 test('deleting a hosted cycle with no legacy copy removes the payload and the metadata', async () => {
   (getDoc as jest.Mock).mockImplementation(async (ref: { parts: unknown[] }) =>
     ref.parts[1] === 'userSettings'
@@ -91,7 +90,9 @@ test('deleting a hosted cycle with no legacy copy removes the payload and the me
       : { exists: () => true, data: () => record });
   await expect(deleteCloudCycle({ userId: 'user-1', cycleId: 'cycle-a' })).resolves.toEqual({ success: true });
   expect(deleteDoc).toHaveBeenCalledTimes(2);
-=======
+  expect(updateDoc).not.toHaveBeenCalled();
+});
+
 test('a hidden legacy entry does not blame other listed copies when it blocks the delete', async () => {
   // 'cycle-bad' is stored but does not normalize, so the library never lists it.
   mockLegacyStore({ 'cycle-a': record, 'cycle-bad': 'not a cycle' });
@@ -99,6 +100,5 @@ test('a hidden legacy entry does not blame other listed copies when it blocks th
   expect(result.success).toBe(false);
   expect(result.error).not.toMatch(/other older copies/i);
   expect(result.error).toMatch(/cannot (see|show)/i);
->>>>>>> 7e9ee7d7 (Merge pull request #2354 from WxboySuper/fix/2344-deleted-legacy-listed)
   expect(updateDoc).not.toHaveBeenCalled();
 });

@@ -838,11 +838,7 @@ function useCloudDeleteCycle({
   setCurrentCloud,
   setCycles,
   setError,
-<<<<<<< HEAD
-}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setError'> & CloudAccessContext) {
-=======
-}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setCycles' | 'setError'> & Pick<CloudAccessContext, 'userId' | 'localFixtureActive'>) {
->>>>>>> 7e9ee7d7 (Merge pull request #2354 from WxboySuper/fix/2344-deleted-legacy-listed)
+}: Pick<CloudStateContext, 'currentCloudRef' | 'setCurrentCloud' | 'setCycles' | 'setError'> & CloudAccessContext) {
   return useCloudCycleMutation<[string]>({
     userId,
     canWrite,
