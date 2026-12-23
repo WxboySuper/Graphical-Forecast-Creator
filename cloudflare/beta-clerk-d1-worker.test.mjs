@@ -3373,11 +3373,15 @@ test('metrics events over the 2kb VPS body cap answer 413 before any D1 write', 
   });
 });
 
-test('the Stripe webhook past its per-IP limit answers 429 before reading the body', async () => {
-  const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_test', BILLING_WEBHOOK_RATE_LIMIT: refusingLimiter([]) };
-  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', { method: 'POST', body: '{}' }), env);
+test('the Stripe webhook past its per-IP limit answers 429 before reading the body, keyed by the client IP', async () => {
+  const keys = [];
+  const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_test', BILLING_WEBHOOK_RATE_LIMIT: refusingLimiter(keys) };
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+    method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.7' }, body: '{}',
+  }), env);
   assert.equal(response.status, 429);
   assert.equal(response.headers.get('Retry-After'), '60');
+  assert.deepEqual(keys, ['203.0.113.7']);
 });
 
 // A JSON body of exactly `bytes` bytes once serialized, padded with a field the route ignores.
