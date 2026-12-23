@@ -3627,3 +3627,95 @@ test('a deleted account is not re-imported from the migration snapshot', async (
     assert.equal(db.cloudCycles.size, 0);
   });
 });
+
+/** Stubs Clerk's sign-in token endpoint for the desktop handoff tests and leaves profile lookups to withClerkFetch. */
+const withSignInTokenFetch = (handler, action) => withClerkFetch(async () => {
+  const profileFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => (String(input) === 'https://api.clerk.com/v1/sign_in_tokens' ? handler(input, init) : profileFetch(input, init));
+  try { return await action(); } finally { globalThis.fetch = profileFetch; }
+});
+
+const DESKTOP_TICKET = 'ticket_desktop_test_0123456789abcdef';
+
+test('desktop sign-in ticket returns a one-minute Clerk sign-in token for the caller only', async () => {
+  const env = createEnv(new D1Mock());
+  const seen = [];
+  await withSignInTokenFetch((input, init) => {
+    seen.push({ init, body: JSON.parse(init.body) });
+    return Response.json({ id: 'sit_test', object: 'sign_in_token', user_id: 'user_beta_test', token: DESKTOP_TICKET });
+  }, async () => {
+    // A body naming another user must not change whose token is minted.
+    const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST', body: { user_id: 'user_someone_else' } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ticket: DESKTOP_TICKET });
+  });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].init.method, 'POST');
+  assert.equal(seen[0].init.headers.Authorization, 'Bearer sk_test_worker');
+  assert.deepEqual(seen[0].body, { user_id: 'user_beta_test', expires_in_seconds: 60 });
+});
+
+test('desktop sign-in ticket requires a verified Clerk session', async () => {
+  const env = createEnv(new D1Mock());
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/desktop/sign-in-ticket', { method: 'POST' }), env);
+  assert.equal(response.status, 401);
+});
+
+test('desktop sign-in ticket is refused by the write freeze before any Clerk call', async () => {
+  const env = { ...createEnv(new D1Mock()), GFC_WRITE_FREEZE: 'true' };
+  let clerkCalls = 0;
+  await withSignInTokenFetch(() => { clerkCalls += 1; return Response.json({ token: DESKTOP_TICKET }); }, async () => {
+    const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'write_freeze');
+  });
+  assert.equal(clerkCalls, 0);
+});
+
+test('desktop sign-in ticket past its limit answers 429 before any Clerk call, keyed by the signed-in user', async () => {
+  const keys = [];
+  const env = { ...createEnv(new D1Mock()), DESKTOP_SIGN_IN_TICKET_RATE_LIMIT: refusingLimiter(keys) };
+  let clerkCalls = 0;
+  await withSignInTokenFetch(() => { clerkCalls += 1; return Response.json({ token: DESKTOP_TICKET }); }, async () => {
+    const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('Retry-After'), '60');
+    assert.deepEqual(await response.json(), { error: 'Too many sign-in requests right now. Please wait a moment and try again.' });
+  });
+  assert.deepEqual(keys, ['user_beta_test']);
+  assert.equal(clerkCalls, 0);
+});
+
+test('desktop sign-in ticket reports a Clerk failure in plain words and never echoes its body or the ticket', async () => {
+  const env = createEnv(new D1Mock());
+  const logs = [];
+  const originalLog = console.log;
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  const capture = (...args) => { logs.push(args.map(String).join(' ')); };
+  console.log = capture;
+  console.warn = capture;
+  console.error = capture;
+  try {
+    await withSignInTokenFetch(() => Response.json({ errors: [{ message: `leaked ${DESKTOP_TICKET}` }] }, { status: 500 }), async () => {
+      const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
+      assert.equal(response.status, 502);
+      const text = await response.text();
+      assert.equal(text.includes('leaked'), false);
+      assert.deepEqual(JSON.parse(text), { error: 'Could not start the desktop sign-in. Please try again in a moment.' });
+    });
+  } finally {
+    console.log = originalLog;
+    console.warn = originalWarn;
+    console.error = originalError;
+  }
+  assert.equal(logs.some((line) => line.includes(DESKTOP_TICKET)), false);
+});
+
+test('desktop sign-in ticket treats a Clerk reply without a token as a failure', async () => {
+  const env = createEnv(new D1Mock());
+  await withSignInTokenFetch(() => Response.json({ id: 'sit_empty', object: 'sign_in_token' }), async () => {
+    const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
+    assert.equal(response.status, 502);
+  });
+});
