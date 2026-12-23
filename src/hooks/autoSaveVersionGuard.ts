@@ -83,6 +83,36 @@ export const observeAutoSaveStorage = (key: string): void => {
 };
 
 /**
+ * Runs an autosave check-and-write under a cross-tab lock for its key, so another
+ * tab cannot write between the guard's compare and its write. Without Web Locks it
+ * runs inline, which is the same single-tab behavior as before.
+ */
+export const runAutoSaveKeyLocked = (key: string, operation: () => void): void => {
+  const locks = globalThis.navigator?.locks;
+  // The operation runs at most once, whether it runs under the lock or after a refused request.
+  let ran = false;
+  const runOnce = (): void => {
+    if (ran) return;
+    ran = true;
+    operation();
+  };
+  if (!locks) {
+    runOnce();
+    return;
+  }
+  let request: Promise<unknown>;
+  try {
+    request = locks.request(`gfc-autosave:${key}`, runOnce);
+  } catch {
+    runOnce();
+    return;
+  }
+  // A refused request (SecurityError, InvalidStateError) never ran the operation, so run it unlocked.
+  // A rejection after the operation ran is only the operation's own failure, so it is ignored here.
+  request.catch(runOnce);
+};
+
+/**
  * Writes (or removes, for null) an autosave key only if storage still holds the
  * version this tab last saw. Returns false when the write was refused.
  */
