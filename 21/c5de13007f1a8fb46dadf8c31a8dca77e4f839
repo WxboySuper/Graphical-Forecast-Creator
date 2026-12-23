@@ -1,0 +1,24 @@
+src/store/forecastLegacyGeneratedMigration.test.ts
+  s_6c42910a56d4c1::t_8d106b7a23882a 1-133
+src/utils/categoricalLegacyMigration.test.ts
+  s_6c42910a56d4c1::t_8d106b7a23882a 1-107
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_6c42910a56d4c1::t_e27f2d64afe6c7 19,27-28,477,499,502,515-518
+  s_6c42910a56d4c1::t_63e4846940dbc3 521-522,527-530,536-537,539-569,571,573,577,580,582-585,589,600-602,625,627,629-636,638-639
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21c5de13007f1a8fb46dadf8c31a8dca77e4f839",
+  "prompts": {},
+  "sessions": {
+    "s_6c42910a56d4c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16221843-f8a4-4282-9ada-9472fcbbb20f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
