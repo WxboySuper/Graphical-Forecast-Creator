@@ -469,5 +469,3 @@ export const GenericYearView: React.FC<GenericYearViewProps> = ({ signedIn = fal
     </div>
   );
 };
-
-export const genericSceneOrder = (): readonly GenericSceneId[] => GENERIC_SCENES;

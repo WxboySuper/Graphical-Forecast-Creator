@@ -3,17 +3,18 @@
  *
  * This file defines browser-level checks for the paint-bucket.spec workflow and its user-visible behavior.
  */
+import { privacyPolicyAcceptedVersion } from './testSetup';
 import { test, expect, type Page } from '@playwright/test';
 
 const startForecast = async (page: Page): Promise<void> => {
-  await page.addInitScript(() => {
+  await page.addInitScript((privacyVersion: string) => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '5');
+    localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
     localStorage.setItem('gfc-telemetry-consent', 'denied');
-  });
+  }, privacyPolicyAcceptedVersion);
   await page.goto('/?localTestAccount=premium', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Day 1', exact: true }).click();
   await page.getByRole('button', { name: 'Start Workflow', exact: true }).click();

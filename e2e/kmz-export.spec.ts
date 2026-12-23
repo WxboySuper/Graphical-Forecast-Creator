@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
-import { prepareAppState } from './testSetup';
+import { prepareAppState, privacyPolicyAcceptedVersion } from './testSetup';
 
 const polygonFeature = (coordinates: number[][][]) => ({
   type: 'Feature' as const,
@@ -82,15 +82,15 @@ const acceptAgreementsIfPresent = async (page: import('@playwright/test').Page) 
 
 const seedForecastSession = async (page: import('@playwright/test').Page) => {
   const forecastData = seededForecast();
-  await page.addInitScript(({ payload }) => {
+  await page.addInitScript(({ payload, privacyVersion }) => {
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('gfc-local-beta-bypass', 'true');
     localStorage.setItem('gfc-tos-accepted', '4');
-    localStorage.setItem('gfc-privacy-policy-accepted', '5');
+    localStorage.setItem('gfc-privacy-policy-accepted', privacyVersion);
     localStorage.setItem('gfc-telemetry-consent', 'denied');
     localStorage.setItem('forecastData', JSON.stringify(payload));
-  }, { payload: forecastData });
+  }, { payload: forecastData, privacyVersion: privacyPolicyAcceptedVersion });
 };
 
 const openTransferExport = async (page: import('@playwright/test').Page) => {
