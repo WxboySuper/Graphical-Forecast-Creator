@@ -140,17 +140,6 @@ describe('AutoSaveConflictNotice', () => {
     expect(onOtherVersionLoaded).toHaveBeenCalledTimes(1);
   });
 
-  test("Load other tab's version clears the cloud selection so the loaded version cannot sync into it", () => {
-    const onOtherVersionLoaded = jest.fn();
-    pageProps = { onOtherVersionLoaded };
-    mountTab();
-    causeConflict();
-
-    fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
-
-    expect(onOtherVersionLoaded).toHaveBeenCalledTimes(1);
-  });
-
   test("Load other tab's version keeps the notice when the other version cannot be read", () => {
     mountTab();
     causeConflict();
