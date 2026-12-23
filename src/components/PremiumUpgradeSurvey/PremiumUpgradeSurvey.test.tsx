@@ -453,4 +453,26 @@ describe('PremiumUpgradeSurveyPrompt', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(getPremiumUpgradeSurveyStatus('user-premium')).toBe('submitted');
   });
+
+  test('a late submit failure restores the answer when its account is current again', async () => {
+    let rejectSubmit: (error: Error) => void = () => undefined;
+    mockSubmit.mockImplementationOnce(() => new Promise<string>((_resolve, reject) => { rejectSubmit = reject; }));
+    const firstUser = { uid: 'user-premium', getIdToken: async () => 'token-a' };
+    const secondUser = { uid: 'user-premium-b', getIdToken: async () => 'token-b' };
+    const { rerender } = renderPrompt();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const answer = 'I wanted cloud saves for my forecasts.';
+    fireEvent.change(screen.getByLabelText(/your answer/i), { target: { value: answer } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: secondUser });
+    rerender(<MemoryRouter initialEntries={['/']}><PremiumUpgradeSurveyPrompt blocked={false} /></MemoryRouter>);
+    mockUseAuth.mockReturnValue({ status: 'signed_in', user: firstUser });
+    rerender(<MemoryRouter initialEntries={['/']}><PremiumUpgradeSurveyPrompt blocked={false} /></MemoryRouter>);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    await act(async () => { rejectSubmit(new Error('Network error')); });
+    expect(await screen.findByText('Feedback could not be sent right now. Please try again.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/your answer/i)).toHaveValue(answer);
+  });
 });
