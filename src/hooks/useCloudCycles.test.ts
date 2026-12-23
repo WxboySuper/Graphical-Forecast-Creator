@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import {
+  deleteCloudCycle,
   loadCloudCycle,
   saveCloudCycle,
   subscribeToCloudCycles,
@@ -55,6 +56,7 @@ const mockUseEntitlement = useEntitlement as jest.MockedFunction<typeof useEntit
 const mockSaveCloudCycle = saveCloudCycle as jest.MockedFunction<typeof saveCloudCycle>;
 const mockLoadCloudCycle = loadCloudCycle as jest.MockedFunction<typeof loadCloudCycle>;
 const mockSubscribe = subscribeToCloudCycles as jest.Mock;
+const mockDeleteCloudCycle = deleteCloudCycle as jest.MockedFunction<typeof deleteCloudCycle>;
 const mockReadLocalTestAccount = readLocalTestAccount as jest.MockedFunction<typeof readLocalTestAccount>;
 
 const basePayload: GFCForecastSaveData = {
@@ -523,5 +525,38 @@ describe('useCloudCycles Winter load guard', () => {
 
     expect(mockLoadCloudCycle).toHaveBeenCalledTimes(1);
     expect(loaded).toEqual(winterEnvelope);
+  });
+});
+
+describe('useCloudCycles legacy delete', () => {
+  const legacyRow = {
+    id: 'legacy-a', userId: 'user-1', label: 'Old', cycleDate: '2026-05-01',
+    createdAt: '2026-05-01T00:00:00.000Z', updatedAt: '2026-05-01T00:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockReadLocalTestAccount.mockReturnValue(null);
+    mockUseEntitlement.mockReturnValue({ premiumActive: true } as ReturnType<typeof useEntitlement>);
+    mockUseAuth.mockReturnValue({ user: { uid: 'user-1' } } as ReturnType<typeof useAuth>);
+    // The hosted-collection subscription does not fire when the legacy user-settings document changes.
+    mockSubscribe.mockImplementation(({ onUpdate }: { onUpdate: (cycles: unknown[]) => void }) => {
+      onUpdate([legacyRow]);
+      return jest.fn();
+    });
+  });
+
+  it('removes a deleted legacy copy from the list', async () => {
+    mockDeleteCloudCycle.mockResolvedValue({ success: true });
+    const { result } = renderHook(() => useCloudCycles());
+    expect(result.current.cycles.map((cycle) => cycle.id)).toEqual(['legacy-a']);
+
+    let deleted: boolean | undefined;
+    await act(async () => {
+      deleted = await result.current.deleteCycle('legacy-a');
+    });
+
+    expect(deleted).toBe(true);
+    expect(result.current.cycles.map((cycle) => cycle.id)).toEqual([]);
   });
 });
