@@ -1,0 +1,22 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { isSignInTraffic, redact } = require('../src/diagnostics.cjs');
+
+test('redact removes query strings, fragments, tokens and email addresses', () => {
+  const out = redact('GET https://clerk.gfcweather.com/v1/client?__session=abc#ticket=def failed for a.b@example.com eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl');
+  assert.equal(out, 'GET https://clerk.gfcweather.com/v1/client failed for [email] [token]');
+});
+
+test('redact keeps a message to one bounded line', () => {
+  const out = redact(`first\nsecond ${'x '.repeat(600)}`);
+  assert.ok(!out.includes('\n'));
+  assert.ok(out.length <= 300);
+});
+
+test('isSignInTraffic covers Clerk and the account API only', () => {
+  assert.equal(isSignInTraffic(new URL('https://clerk.gfcweather.com/v1/client')), true);
+  assert.equal(isSignInTraffic(new URL('https://beta.gfcweather.com/api/me/bootstrap')), true);
+  assert.equal(isSignInTraffic(new URL('https://tiles.openfreemap.org/planet')), false);
+});

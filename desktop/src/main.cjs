@@ -14,6 +14,7 @@ const {
   writeChannel,
 } = require('./shared.cjs');
 const { createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { isSignInTraffic, redact } = require('./diagnostics.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
 
@@ -65,8 +66,11 @@ const serveLocalFile = async (url) => {
 const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
-  return net.fetch(request, { bypassCustomProtocolHandlers: true }).catch((error) => {
-    log(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`);
+  return net.fetch(request, { bypassCustomProtocolHandlers: true }).then((response) => {
+    if (response.status >= 400 && isSignInTraffic(url)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
+    return response;
+  }, (error) => {
+    log(redact(`network request failed ${url.origin}${url.pathname}: ${error && error.message}`));
     throw error;
   });
 };
@@ -211,6 +215,10 @@ const createWindow = () => {
   };
   mainWindow.webContents.on('will-navigate', guardMainNavigation);
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
+  mainWindow.webContents.on('console-message', ({ level, message }) => {
+    if (level === 'error') log(redact(`page error: ${message}`));
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
   // Windows reports isMaximized() as false while minimized, so follow the events instead.
   let maximized = saved.maximized;
@@ -234,6 +242,22 @@ const createWindow = () => {
     mainWindow = null;
   });
   void mainWindow.loadURL(`${APP_ORIGIN}/`);
+};
+
+/** Signs this app out by removing cookies only. Forecasts and settings live in other storage and stay. */
+const resetSignIn = async () => {
+  const { response } = await showMainMessage({
+    type: 'question',
+    buttons: ['Reset sign-in', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message: 'Reset sign-in?',
+    detail: 'You will be signed out of GFC on this computer and can sign in again. Your saved forecasts stay.',
+  });
+  if (response !== 0) return;
+  await session.defaultSession.clearStorageData({ storages: ['cookies'] });
+  log('sign-in reset');
+  if (mainWindow) await mainWindow.loadURL(`${APP_ORIGIN}/account`);
 };
 
 const buildMenu = (channel) => {
@@ -262,6 +286,7 @@ const buildMenu = (channel) => {
         { label: `Version ${app.getVersion()} (${channel})`, enabled: false },
         { label: 'Check for updates', click: () => void checkForUpdates({ manual: true }) },
         { label: 'Update channel', submenu: [channelItem('stable', 'Stable'), channelItem('beta', 'Beta')] },
+        { label: 'Reset sign-in…', click: () => void resetSignIn().catch(() => log('sign-in reset failed')) },
         { type: 'separator' },
         { label: 'Open gfcweather.com', click: () => openExternalIfSafe('https://gfcweather.com') },
         { label: 'Report a problem', click: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose') },
