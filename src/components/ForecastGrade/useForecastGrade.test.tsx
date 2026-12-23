@@ -712,6 +712,52 @@ describe('useForecastGrade', () => {
       expect(result.current.datEvidence).toBeNull();
     });
 
+    test('loading a new package cancels a pending snapshot restore', async () => {
+      mockResolveNativeFileContent.mockReturnValueOnce({
+        forecastCycle: sampleCycle,
+        workspaceId: 'severe',
+        mapView: undefined,
+        cycleMetadata: undefined,
+      } as never);
+      let resolveRestoreReports: ((value: typeof sampleReports) => void) | undefined;
+      mockLoadReportsForDate.mockImplementationOnce(
+        () =>
+          new Promise<typeof sampleReports>((resolve) => {
+            resolveRestoreReports = resolve;
+          })
+      );
+      let rejectRestoreDat: ((reason: unknown) => void) | undefined;
+      mockLoadDatEvidenceForDate.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectRestoreDat = reject;
+          }) as never
+      );
+      const { result, store } = renderWithPackage();
+
+      act(() => {
+        result.current.applyGradeSnapshot({
+          card: { id: 'card-snap', sourceLabel: 'Cloud snapshot' },
+          package: samplePackage,
+          forecast: { kind: 'serialized-snap' },
+          reportDate: '2026-07-28',
+        } as never);
+      });
+      act(() => {
+        result.current.setForecastPackage(sampleCycle, 'file', 'new-package.json');
+      });
+      await act(async () => {
+        rejectRestoreDat?.(new SourceLoadError('DAT aborted by restore'));
+        resolveRestoreReports?.(sampleReports);
+      });
+
+      expect(result.current.sourceLabel).toBe('new-package.json');
+      expect(result.current.datError).toBeNull();
+      expect(result.current.datEvidence).toBeNull();
+      expect(result.current.reports).toEqual([]);
+      expect(store.getState().stormReports.reports).toEqual([]);
+    });
+
     test('a discarded run cannot replace the progress of a newer run', async () => {
       let staleProgress: ((value: { fraction: number; label: string }) => void) | undefined;
       let resolveStaleGrade: ((value: unknown) => void) | undefined;

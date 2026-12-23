@@ -187,6 +187,7 @@ export const useForecastGrade = (addToast: (message: string, type?: 'info' | 'su
   const setForecastPackage = useCallback(
     (nextForecast: ForecastCycle, source: PackageSourceKind, label: string) => {
       runGeneration.current += 1;
+      restoreSeqRef.current += 1; // invalidate any in-flight snapshot restore
       abortDatLoad();
       const days = daysWithData(nextForecast);
       setForecast(nextForecast);
