@@ -256,7 +256,7 @@ function treeEntries(contents, ref, dir) {
 // file, the way it refuses a file over 1 MB. The gate must not depend on it.
 // `commitErrors` maps a commit id to the HTTP status its lookup fails with, so
 // a 404 can stand for a commit a force-push removed.
-function fakeGithub({ pages, contents, apiError, tooLarge, commitErrors = {}, calls }) {
+function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, calls }) {
   const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
   const failIfBroken = () => {
     if (apiError) throw Object.assign(new Error('Server Error'), { status: 500 });
@@ -290,7 +290,11 @@ function fakeGithub({ pages, contents, apiError, tooLarge, commitErrors = {}, ca
           calls.trees += 1;
           failIfBroken();
           const [ref, dir] = treeSha.split('|');
-          return { data: { tree: treeEntries(contents, ref, dir) } };
+          // A truncated listing is cut short by GitHub: it carries only part
+          // of the directory, and the flag says so. `truncated` names the one
+          // commit whose listings are cut short.
+          if (truncated && ref === truncated) return { data: { tree: [], truncated: true } };
+          return { data: { tree: treeEntries(contents, ref, dir), truncated: false } };
         },
       },
     },
@@ -328,6 +332,7 @@ async function runGate(options = {}) {
     contents = SAME,
     apiError = false,
     tooLarge = false,
+    truncated = '',
     commitErrors = {},
   } = options;
   const calls = { graphql: 0, contents: 0, commits: 0, trees: 0 };
@@ -338,6 +343,7 @@ async function runGate(options = {}) {
     contents,
     apiError,
     tooLarge,
+    truncated,
     commitErrors,
     calls,
   });
@@ -455,6 +461,16 @@ test('a later commit that changed a flagged file over 1 MB clears a high thread'
   const { failures, calls } = await runGate({ threads: [botThread()], contents: CHANGED, tooLarge: true });
   assert.deepEqual(failures, []);
   assert.equal(calls.contents, 0, 'the gate must not depend on the contents API');
+});
+
+test('a truncated tree listing fails closed instead of reading a file as absent', async () => {
+  // GitHub caps a tree listing and marks it truncated. A flagged file missing
+  // from a truncated listing may only be past the cap, so it must not read as
+  // removed. The thread stays unfixed.
+  // Only the head listing is cut short. The origin listing is complete, so
+  // the file reads as present there and missing at head.
+  const { failures } = await runGate({ threads: [botThread()], contents: CHANGED, truncated: HEAD });
+  assert.equal(failures.length, 1);
 });
 
 test('a flagged file over 1 MB that no later commit changed stays unfixed', async () => {
