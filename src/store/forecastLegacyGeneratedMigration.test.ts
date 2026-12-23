@@ -113,13 +113,13 @@ describe('legacy generated categorical areas migrate when a cycle enters the sto
 });
 
 describe('same-group copies of generated areas', () => {
-  test('a generated area copied within the same day group becomes copied content', () => {
+  test('a generated area copied with its source stays generated', () => {
     const sourceCycle = cycleWithGeneratedAreas({ 2: { areas: ['gen-day2'], source: true } }, 2);
     let state = reducer(undefined, importForecastCycle(cycleWithGeneratedAreas({}, 1)));
 
     state = reducer(state, copyFeaturesFromPrevious({ sourceCycle, sourceDay: 2, targetDay: 1 }));
 
-    expect(markers(state, 1)).toEqual(['copied']);
+    expect(markers(state, 1)).toEqual(['auto-generated']);
   });
 });
 
