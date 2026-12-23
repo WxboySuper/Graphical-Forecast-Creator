@@ -233,10 +233,34 @@ const finding = (severity, filePath = FILE) => ({
   content: 'The guard is missing.',
 });
 
+// The git tree of a commit, built from `contents`. Each key `path@ref` is a
+// blob at that commit. Tree ids are `commit|directory`, so a directory listing
+// answers with its entries and sub-directories, the way the git data API does.
+function treeEntries(contents, ref, dir) {
+  const prefix = dir ? `${dir}/` : '';
+  const entries = new Map();
+  for (const key of Object.keys(contents)) {
+    const at = key.lastIndexOf('@');
+    const filePath = key.slice(0, at);
+    if (key.slice(at + 1) !== ref || !filePath.startsWith(prefix)) continue;
+    const [name, ...rest] = filePath.slice(prefix.length).split('/');
+    entries.set(name, rest.length === 0
+      ? { path: name, type: 'blob', sha: contents[key] }
+      : { path: name, type: 'tree', sha: `${ref}|${prefix}${name}` });
+  }
+  return [...entries.values()];
+}
+
 // A fake GitHub client. `contents` maps `path@ref` to a blob id; a missing key
-// answers 404, the way the contents API does for a path absent at that ref.
-function fakeGithub({ pages, contents, contentsError, calls }) {
+// is a path absent at that ref. `tooLarge` makes the contents API refuse every
+// file, the way it refuses a file over 1 MB. The gate must not depend on it.
+// `commitErrors` maps a commit id to the HTTP status its lookup fails with, so
+// a 404 can stand for a commit a force-push removed.
+function fakeGithub({ pages, contents, apiError, tooLarge, truncated = '', commitErrors = {}, calls }) {
   const readPage = (cursor) => pages[cursor ? Number(cursor) : 0];
+  const failIfBroken = () => {
+    if (apiError) throw Object.assign(new Error('Server Error'), { status: 500 });
+  };
   return {
     graphql: async (_query, variables) => {
       calls.graphql += 1;
@@ -246,10 +270,31 @@ function fakeGithub({ pages, contents, contentsError, calls }) {
       repos: {
         getContent: async ({ path, ref }) => {
           calls.contents += 1;
-          if (contentsError) throw Object.assign(new Error('Server Error'), { status: 500 });
+          if (tooLarge) throw Object.assign(new Error('This file is too large to be retrieved'), { status: 403 });
+          failIfBroken();
           const key = `${path}@${ref}`;
           if (!(key in contents)) throw Object.assign(new Error('Not Found'), { status: 404 });
           return { data: { sha: contents[key] } };
+        },
+      },
+      git: {
+        getCommit: async ({ commit_sha: commitSha }) => {
+          calls.commits += 1;
+          failIfBroken();
+          if (commitErrors[commitSha]) {
+            throw Object.assign(new Error('No commit found for the requested SHA'), { status: commitErrors[commitSha] });
+          }
+          return { data: { tree: { sha: `${commitSha}|` } } };
+        },
+        getTree: async ({ tree_sha: treeSha }) => {
+          calls.trees += 1;
+          failIfBroken();
+          const [ref, dir] = treeSha.split('|');
+          // A truncated listing is cut short by GitHub: it carries only part
+          // of the directory, and the flag says so. `truncated` names the one
+          // commit whose listings are cut short.
+          if (truncated && ref === truncated) return { data: { tree: [], truncated: true } };
+          return { data: { tree: treeEntries(contents, ref, dir), truncated: false } };
         },
       },
     },
@@ -285,15 +330,21 @@ async function runGate(options = {}) {
     threads = [],
     pages,
     contents = SAME,
-    contentsError = false,
+    apiError = false,
+    tooLarge = false,
+    truncated = '',
+    commitErrors = {},
   } = options;
-  const calls = { graphql: 0, contents: 0 };
+  const calls = { graphql: 0, contents: 0, commits: 0, trees: 0 };
   const failures = [];
   const fakeFs = { readFileSync: () => (typeof result === 'string' ? result : JSON.stringify(result)) };
   const github = fakeGithub({
     pages: pages ?? [{ nodes: threads, pageInfo: { hasNextPage: false, endCursor: null } }],
     contents,
-    contentsError,
+    apiError,
+    tooLarge,
+    truncated,
+    commitErrors,
     calls,
   });
   const core = { info() {}, warning() {}, setFailed: (message) => failures.push(message) };
@@ -372,7 +423,11 @@ test('a thread a human wrote, even with the marker, is not trusted', async () =>
 test('a bot thread that is medium stays out of this check', async () => {
   const { failures, calls } = await runGate({ threads: [botThread({ severity: 'medium' })], contents: SAME });
   assert.deepEqual(failures, []);
+  // A medium thread never reaches the file check, so the gate reads no
+  // commit and no tree for it. The contents API count alone was vacuous.
   assert.equal(calls.contents, 0);
+  assert.equal(calls.commits, 0);
+  assert.equal(calls.trees, 0);
 });
 
 test('high threads on every page of review threads are checked', async () => {
@@ -386,17 +441,44 @@ test('high threads on every page of review threads are checked', async () => {
   assert.equal(failures.length, 1);
 });
 
-test('two high threads on one file read that file once at each commit', async () => {
+test('two high threads on one file walk each commit\'s tree once', async () => {
+  const single = await runGate({ threads: [botThread()], contents: CHANGED });
   const { failures, calls } = await runGate({
     threads: [botThread(), botThread({ resolved: true })],
     contents: CHANGED,
   });
   assert.deepEqual(failures, []);
-  assert.equal(calls.contents, 2);
+  // One commit read per distinct commit, and the directory walk is not
+  // repeated for the second thread on the same file.
+  assert.equal(calls.commits, 2);
+  assert.equal(calls.trees, single.calls.trees);
 });
 
 test('a high thread whose file contents cannot be read fails closed', async () => {
-  const { failures } = await runGate({ threads: [botThread()], contentsError: true });
+  const { failures } = await runGate({ threads: [botThread()], apiError: true });
+  assert.equal(failures.length, 1);
+});
+
+test('a later commit that changed a flagged file over 1 MB clears a high thread', async () => {
+  // The contents API refuses files over 1 MB. The gate compares git blob ids
+  // from the commit trees instead, so size must not leave the thread unfixed.
+  const { failures, calls } = await runGate({ threads: [botThread()], contents: CHANGED, tooLarge: true });
+  assert.deepEqual(failures, []);
+  assert.equal(calls.contents, 0, 'the gate must not depend on the contents API');
+});
+
+test('a truncated tree listing fails closed instead of reading a file as absent', async () => {
+  // GitHub caps a tree listing and marks it truncated. A flagged file missing
+  // from a truncated listing may only be past the cap, so it must not read as
+  // removed. The thread stays unfixed.
+  // Only the head listing is cut short. The origin listing is complete, so
+  // the file reads as present there and missing at head.
+  const { failures } = await runGate({ threads: [botThread()], contents: CHANGED, truncated: HEAD });
+  assert.equal(failures.length, 1);
+});
+
+test('a flagged file over 1 MB that no later commit changed stays unfixed', async () => {
+  const { failures } = await runGate({ threads: [botThread()], contents: SAME, tooLarge: true });
   assert.equal(failures.length, 1);
 });
 
@@ -464,6 +546,38 @@ test('a path absent at both commits stays unfixed', async () => {
   assert.equal(failures.length, 1);
 });
 
+test('a force-push that removed the finding\'s commit does not hold a high thread forever', async () => {
+  // The git data API answers 404 for a commit that is no longer reachable.
+  // The file is then treated as absent at that commit, so a head that now
+  // has the file counts as changed and the thread clears.
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: { [`${FILE}@${HEAD}`]: 'new-blob' },
+    commitErrors: { [ORIGIN]: 404 },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a removed finding commit with the file also absent at head stays unfixed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: {},
+    commitErrors: { [ORIGIN]: 404 },
+  });
+  assert.equal(failures.length, 1);
+});
+
+test('a server error reading the finding\'s commit still leaves the thread unfixed', async () => {
+  // Only a 404 means absent. Any other failure cannot prove the file changed,
+  // so the gate fails closed even when head has a different blob.
+  const { failures } = await runGate({
+    threads: [botThread()],
+    contents: CHANGED,
+    commitErrors: { [ORIGIN]: 500 },
+  });
+  assert.equal(failures.length, 1);
+});
+
 test('a failed post fails the gate when a medium finding exists, because the counts do not say which finding failed', async () => {
   // comments_failed and comments_routed are totals across severities. One
   // failed post could be the medium finding, which would then have no thread
@@ -482,4 +596,45 @@ test('an unknown posting count is not reported as a number', async () => {
   });
   assert.equal(failures.length, 1);
   assert.doesNotMatch(failures[0], /Infinity/);
+});
+
+// ---- Digest behaviour ----
+
+async function runDigest(result) {
+  const posted = [];
+  const github = {
+    rest: {
+      issues: {
+        listComments: async () => ({ data: [] }),
+        createComment: async ({ body }) => { posted.push(body); },
+        updateComment: async ({ body }) => { posted.push(body); },
+      },
+    },
+  };
+  const core = { info() {}, warning() {}, setFailed() {} };
+  const context = { repo: { owner: 'example-owner', repo: 'example-repo' }, payload: {} };
+  const fakeFs = { readFileSync: () => JSON.stringify(result) };
+  const fakeRequire = (name) => (name === 'fs' ? fakeFs : requireFromHere(name));
+  await withEnv({
+    OCR_OUTCOME: 'success',
+    DIGEST_PR_NUMBER: '42',
+    DIGEST_HEAD_SHA: HEAD,
+    DIGEST_PAYLOAD_SHA: HEAD,
+    DIGEST_RUN_URL: 'https://example.invalid/run/1',
+  }, () => new AsyncFunction(
+    'github', 'context', 'core', 'require', stepById('ocr-digest').with.script,
+  )(github, context, core, fakeRequire));
+  return posted;
+}
+
+test('the digest shows the finding text OCR writes, which is in content', async () => {
+  // OCR results carry the finding text in `content`, not `message`, `title`,
+  // or `body`. Reading only the latter left every line "(see inline thread)".
+  const [body] = await runDigest({
+    summary: { files_reviewed: 1 },
+    groups: [],
+    comments: [finding('high')],
+  });
+  assert.match(body, /The guard is missing\./);
+  assert.doesNotMatch(body, /\(see inline thread\)/);
 });
