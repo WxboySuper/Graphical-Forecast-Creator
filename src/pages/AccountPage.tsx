@@ -866,7 +866,7 @@ const SignedOutAccountView: React.FC = () => {
 
 /** Compact, centred frame for a sign-in panel in the desktop app. */
 const DesktopSignInPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="mx-auto w-full max-w-sm pt-10" data-testid="desktop-sign-in-panel">
+  <div className="gfc-auth-compact mx-auto w-full max-w-sm pt-2" data-testid="desktop-sign-in-panel">
     {children}
   </div>
 );
