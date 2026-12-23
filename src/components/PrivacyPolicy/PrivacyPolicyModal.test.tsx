@@ -3,6 +3,7 @@
  * policy-version upgrades, modal rendering, and user actions at the privacy
  * consent UI boundary.
  */
+import { getWhatsNewItems } from './privacyPolicyConfig';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import PrivacyPolicyModal, {
   hasAcceptedPrivacyPolicy,
@@ -214,6 +215,20 @@ describe('PrivacyPolicyModal clerk-d1 build', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     clerkD1Globals.__GFC_BETA_CLERK_D1__ = false;
+  });
+
+  test('production tells Version 5 users about the move and drops the beta-only wording', () => {
+    const globals = globalThis as typeof globalThis & { __GFC_BUILD_TARGET__?: string };
+    const original = globals.__GFC_BUILD_TARGET__;
+    globals.__GFC_BUILD_TARGET__ = 'production';
+    try {
+      expect(getWhatsNewItems('5').join(' ')).toMatch(/We now use Clerk for sign-in/u);
+      const { container } = render(<PrivacyPolicyModal onAccept={onAcceptMock} viewOnly onClose={jest.fn()} />);
+      expect(container.ownerDocument.body.textContent).toMatch(/applies to GFC \(app\.gfcweather\.com\)/u);
+      expect(container.ownerDocument.body.textContent).not.toMatch(/GFC beta|your beta account|for the beta/u);
+    } finally {
+      globals.__GFC_BUILD_TARGET__ = original;
+    }
   });
 
   test('shows Privacy Policy Version 6 and Clerk sign-in wording', () => {

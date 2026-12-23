@@ -1,15 +1,19 @@
 import React from 'react';
 import ContactEmailLink from '../ContactEmailLink';
+import { isProductionPrivacyPolicyBuild } from './privacyPolicyConfig';
 
 const CLERK_PRIVACY_URL = 'https://clerk.com/legal/privacy';
 const CLERK_SUBPROCESSORS_URL = 'https://clerk.com/legal/subprocessors';
 
-/** Clerk+D1 beta in-app privacy policy body (Version 6). */
-export const PrivacyPolicyContentV5: React.FC = () => (
+/** Clerk+D1 in-app privacy policy body (Version 6), used by the beta and by production after the move. */
+export const PrivacyPolicyContentV5: React.FC = () => {
+  const isProduction = isProductionPrivacyPolicyBuild();
+  return (
   <>
     <p>
-      This Version 6 applies to the GFC beta (beta.gfcweather.com). The production site remains on Version 5 and
-      still uses Firebase Authentication and Firestore.
+      {isProduction
+        ? 'This Version 6 applies to GFC (app.gfcweather.com), which now uses Clerk for sign-in and Cloudflare for hosted account data.'
+        : 'This Version 6 applies to the GFC beta (beta.gfcweather.com). The production site remains on Version 5 and still uses Firebase Authentication and Firestore.'}
     </p>
 
     <p>
@@ -36,7 +40,7 @@ export const PrivacyPolicyContentV5: React.FC = () => (
     <h3>2. Account &amp; Authentication Data</h3>
     <p>
       If you choose to create an account to sync your settings or use premium features, we authenticate you through
-      Clerk, Inc. (&quot;Clerk&quot;), which provides sign-in for the beta. Clerk processes this information on our behalf as a
+      Clerk, Inc. (&quot;Clerk&quot;), which provides sign-in for {isProduction ? 'GFC' : 'the beta'}. Clerk processes this information on our behalf as a
       processor (or &quot;service provider&quot;) to operate authentication. Clerk&apos;s own privacy policy is at{' '}
       <a href={CLERK_PRIVACY_URL} target="_blank" rel="noopener noreferrer">
         {CLERK_PRIVACY_URL}
@@ -63,7 +67,7 @@ export const PrivacyPolicyContentV5: React.FC = () => (
       .
     </p>
     <p>
-      If you already had a beta account under the earlier Firebase sign-in, your hosted data is meant to carry over when
+      If you already had {isProduction ? 'an account' : 'a beta account'} under the earlier Firebase sign-in, your hosted data is meant to carry over when
       you sign in to Clerk with the same verified email. Passwords from the old Firebase sign-in are not moved to Clerk.
       If you used email and password before, choose Create account with that same email and set a new password (or use
       Google sign-in if that is how you signed in before). If your account was migrated, we may also keep the previous
@@ -188,7 +192,7 @@ export const PrivacyPolicyContentV5: React.FC = () => (
       You own your data. You can delete your account from the Account page after confirming the request and
       authenticating again. The deletion process ends any subscription linked to the account, then permanently removes
       your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Clerk
-      sign-in from the beta. Your local, offline saves remain untouched on your device. If deletion cannot complete,
+      sign-in{isProduction ? '' : ' from the beta'}. Your local, offline saves remain untouched on your device. If deletion cannot complete,
       contact us at the address in section 10 so we can help finish the request. Stripe may retain transaction records
       it is independently required to
       keep for payment, fraud-prevention, tax, or legal purposes, and we may queue deletion of the Stripe customer record
@@ -196,11 +200,10 @@ export const PrivacyPolicyContentV5: React.FC = () => (
       automatically when you delete your account.
     </p>
     <p>
-      When we moved the beta off Firebase, we exported some existing beta testers&apos; hosted account data into a private
-      snapshot on Cloudflare so it could be copied into the new database when you first signed in. Because production
-      still uses Firebase sign-in, leftover Firebase sign-in records from the earlier setup may also remain. Deleting
-      your beta account does not automatically remove that snapshot or those Firebase sign-in records. We plan to remove
-      them when we later phase Firebase out of production, after that change is released and confirmed stable. Until
+      {isProduction
+        ? 'When we moved off Firebase, we exported existing hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first sign in. Leftover Firebase records may also remain. Deleting your account does not automatically remove that snapshot or those Firebase records. We plan to remove them after this change is confirmed stable.'
+        : 'When we moved the beta off Firebase, we exported some existing beta testers’ hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first signed in. Because production still uses Firebase sign-in, leftover Firebase sign-in records from the earlier setup may also remain. Deleting your beta account does not automatically remove that snapshot or those Firebase sign-in records. We plan to remove them when we later phase Firebase out of production, after that change is released and confirmed stable.'}{' '}
+      Until
       then, they may be kept. If you want us to look for a migration snapshot or an old Firebase sign-in in the meantime,
       contact us at the address in section 10.
     </p>
@@ -218,8 +221,8 @@ export const PrivacyPolicyContentV5: React.FC = () => (
 
     <h3>9. Security &amp; Breach Notification</h3>
     <p>
-      We rely on established service providers to run the GFC beta and keep your data safe: Clerk for sign-in; Google for
-      Google sign-in; Cloudflare for hosting, the beta API, hosted account data and cloud saves, migration snapshots, the
+      We rely on established service providers to run {isProduction ? 'GFC' : 'the GFC beta'} and keep your data safe: Clerk for sign-in; Google for
+      Google sign-in; Cloudflare for hosting, the {isProduction ? '' : 'beta '}API, hosted account data and cloud saves, migration snapshots, the
       feedback service, anonymous counts, and optional analytics; Stripe for payments; Sentry for error monitoring; and
       PurelyMail for our email address. These providers are based in or process data in the United States and other
       countries. In the unlikely event of a data breach that compromises your account information, we will notify
@@ -235,4 +238,5 @@ export const PrivacyPolicyContentV5: React.FC = () => (
       contact us at <ContactEmailLink />.
     </p>
   </>
-);
+  );
+};

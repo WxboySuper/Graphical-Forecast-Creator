@@ -7,6 +7,11 @@ export function isClerkD1PrivacyPolicyBuild(): boolean {
   return typeof __GFC_BETA_CLERK_D1__ !== 'undefined' && __GFC_BETA_CLERK_D1__;
 }
 
+/** True for the production build, where Clerk+D1 wording must not say "beta". */
+export function isProductionPrivacyPolicyBuild(): boolean {
+  return typeof __GFC_BUILD_TARGET__ !== 'undefined' && __GFC_BUILD_TARGET__ === 'production';
+}
+
 /** Returns the in-app privacy policy version string for the active build. */
 export function getPrivacyPolicyVersion(): string {
   return isClerkD1PrivacyPolicyBuild() ? '6' : '5';
@@ -81,6 +86,17 @@ const BETA_PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
   '6': ['We may publish combined totals from account progress metrics when the totals do not identify anyone.'],
 };
 
+// Production users come from Version 5 (Firebase), so their Version 6 notes must describe the move.
+const PRODUCTION_CLERK_PRIVACY_POLICY_CHANGELOG: Record<string, string[]> = {
+  ...PRIVACY_POLICY_CHANGELOG,
+  '6': [
+    'We now use Clerk for sign-in instead of Firebase Authentication, and we store hosted account data and cloud saves on Cloudflare instead of Firestore.',
+    'You can sign in with Google or with email and password. Existing accounts are linked by verified email. Passwords do not move, so if you used email and password before, choose Create account with the same email.',
+    'Clerk uses essential session cookies, may send verification or password-reset email, may host your profile image, and may use bot and fraud checks (including Cloudflare Turnstile). See https://clerk.com/legal/privacy.',
+    'Deleting your account removes your Clerk sign-in and your data in our database. A migration snapshot and leftover Firebase records may remain until we remove them after the move is stable.',
+  ],
+};
+
 /** Compares flat or dotted privacy policy version labels for ordering. */
 export function comparePolicyVersions(left: string, right: string): number {
   if (!/^\d+(?:\.\d+)*$/.test(left) || !/^\d+(?:\.\d+)*$/.test(right)) return 1;
@@ -99,7 +115,10 @@ export function comparePolicyVersions(left: string, right: string): number {
 /** Returns the ordered list of changelog entries newer than `lastAcceptedVersion`. */
 export function getWhatsNewItems(lastAcceptedVersion: string | null): string[] {
   const activeVersion = getPrivacyPolicyVersion();
-  const changelog = isClerkD1PrivacyPolicyBuild() ? BETA_PRIVACY_POLICY_CHANGELOG : PRIVACY_POLICY_CHANGELOG;
+  const clerkChangelog = isProductionPrivacyPolicyBuild()
+    ? PRODUCTION_CLERK_PRIVACY_POLICY_CHANGELOG
+    : BETA_PRIVACY_POLICY_CHANGELOG;
+  const changelog = isClerkD1PrivacyPolicyBuild() ? clerkChangelog : PRIVACY_POLICY_CHANGELOG;
   const items: string[] = [];
   for (const [version, entries] of Object.entries(changelog)) {
     if (comparePolicyVersions(version, activeVersion) > 0) continue;
