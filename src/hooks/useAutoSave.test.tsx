@@ -662,5 +662,166 @@ describe('useAutoSave', () => {
       expect(localStorage.getItem(KEY)).toBe(otherTab);
       expect(isAutoSaveConflicted(KEY)).toBe(true);
     });
+
+    /** Serializes the map zoom so each stored value shows which edit it came from. */
+    const useZoomSerializer = () => {
+      (serializeForecast as jest.Mock).mockImplementation(
+        (_cycle: unknown, mapView: { zoom: number }) => ({ zoom: mapView.zoom }),
+      );
+    };
+    const zoomSaved = (zoom: number) => JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { zoom } });
+
+    /**
+     * Restores a Severe scope, holds the key lock as another tab would, and fires the debounce for a
+     * zoom-6 edit so its write is queued behind that lock.
+     */
+    const renderWithQueuedEdit = () => {
+      const lockManager = installFakeLockManager();
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      useZoomSerializer();
+      const store = createStore();
+      const view = render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      return { store, view, release };
+    };
+
+    const releaseLockAndFlush = async (release: () => void) => {
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+    };
+
+    test('persists a queued debounced edit when the hook unmounts before the lock is granted', async () => {
+      const { view, release } = renderWithQueuedEdit();
+
+      view.unmount();
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
+
+    test('persists a queued debounced edit when its effect re-runs without a new edit', async () => {
+      const { store, view, release } = renderWithQueuedEdit();
+
+      // Same storage scope, but the effect cleanup runs and the new run creates no pending edit.
+      view.rerender(
+        <Provider store={store}>
+          <Harness enabled={false} />
+        </Provider>,
+      );
+      await releaseLockAndFlush(release);
+
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
+
+    test('a newer edit replaces the queued debounced write, which then writes nothing stale', async () => {
+      const { store, release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 7 }));
+      });
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBe(base);
+
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(7));
+    });
+
+    test('clearing the autosave while a write is queued keeps the cleared draft cleared', async () => {
+      const { release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        clearAutoSave(undefined, 'severe');
+      });
+      expect(localStorage.getItem(KEY)).toBeNull();
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    test('a scope switch while a write is queued flushes it once and the old callback writes nothing more', async () => {
+      const { store, view, release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        view.rerender(
+          <Provider store={store}>
+            <Harness workspaceId="custom" />
+          </Provider>,
+        );
+      });
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+      const callsAfterSwitch = serializeWorkspaceSpy.mock.calls.length;
+
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(callsAfterSwitch);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+      expect(localStorage.getItem('forecastData:custom')).toBeNull();
+    });
+
+    test('pagehide while a write is queued flushes it once and the old callback writes nothing more', async () => {
+      const { release } = renderWithQueuedEdit();
+      const serializeWorkspaceSpy = jest.spyOn(forecastWorkspacePersistenceAdapter, 'serializeForecastWorkspace');
+
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+
+      await releaseLockAndFlush(release);
+
+      expect(serializeWorkspaceSpy).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
+
+    test('falls back to an unlocked write when the lock request rejects', async () => {
+      Object.defineProperty(window.navigator, 'locks', {
+        value: { request: () => Promise.reject(new DOMException('blocked', 'SecurityError')) },
+        configurable: true,
+      });
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      useZoomSerializer();
+      const store = createStore();
+      render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      await act(async () => {
+        await flushLockQueue();
+      });
+
+      expect(localStorage.getItem(KEY)).toBe(zoomSaved(6));
+    });
   });
 });
