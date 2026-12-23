@@ -173,10 +173,16 @@ test('classifyTstmHealth separates outage and late failures', () => {
   assert.equal(result.lateOnly, false);
 });
 
+const OPEN_REPORT_LIST = 'GET https://incidents.betterstack.com/api/v4/status-pages/';
+
 const mockFetch = (handlers) => async (url, init) => {
   const key = `${init?.method ?? 'GET'} ${url}`;
   const matches = handlers.filter(([pattern]) => key === pattern || key.startsWith(`${pattern}?`) || key.startsWith(`${pattern}/`));
   const handler = matches.sort((a, b) => b[0].length - a[0].length)[0];
+  // Tests that never seed an open report answer the open-report lookup with an empty list.
+  if (!handler && key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  }
   if (!handler) throw new Error(`unmocked fetch: ${key}`);
   return handler[1](url, init);
 };
@@ -450,6 +456,9 @@ test('monitor incident list failure does not open a late degraded report while d
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       throw new Error('incident list exploded');
     }
@@ -485,6 +494,9 @@ test('incident list failure blocks late-only degraded reporting for that tick', 
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       throw new Error('incident list exploded');
     }
@@ -514,6 +526,9 @@ test('persisted state survives a later Better Stack failure', async () => {
   let reportCreates = 0;
   const fetchImpl = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
@@ -543,6 +558,9 @@ test('persisted state survives a later Better Stack failure', async () => {
   let secondReportCreates = 0;
   const fetchImpl2 = async (url, init) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
+    if (key.startsWith(OPEN_REPORT_LIST) && key.includes('/status-reports?')) {
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
     if (key.startsWith('GET https://incidents.betterstack.com/api/v8/incidents')) {
       return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }

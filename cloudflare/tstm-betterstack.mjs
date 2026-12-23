@@ -325,6 +325,100 @@ export const listOpenMonitorIncidents = async ({
   return incidents;
 };
 
+/**
+ * Collects unresolved rows from a paged Better Stack list. Throws on any unreadable page so a caller
+ * never mistakes a failed lookup for "nothing open" and creates a duplicate.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.label
+ * @param {(page: number) => string} options.buildUrl
+ * @param {typeof globalThis.fetch} options.fetchImpl
+ * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, summary?: unknown, resolved?: unknown}}>>}
+ */
+const listUnresolvedRows = async ({
+  token, label, buildUrl, fetchImpl,
+}) => {
+  const rows = [];
+  for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
+    const response = await betterStackFetch(fetchImpl, buildUrl(page), { headers: authHeaders(token) });
+    const { body, text } = await readResponseBody(response);
+    if (!response.ok) throw apiError(`${label} failed`, response.status, body, { text, secrets: [token] });
+    if (!Array.isArray(body?.data)) throw apiError(`${label} had invalid data`, response.status, body, { text, secrets: [token] });
+    rows.push(...body.data);
+    const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
+    const more = explicit ? hasNext : body.data.length >= INCIDENTS_PER_PAGE;
+    if (!more || body.data.length === 0) return rows;
+    if (page === INCIDENTS_MAX_PAGES) {
+      throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: INCIDENTS_MAX_PAGES }, { secrets: [token] });
+    }
+  }
+  return rows;
+};
+
+/**
+ * Ids of open (unresolved) status reports on the page with this exact title.
+ * Used before creating a report so a lost create id or unpersisted create is reused, not duplicated.
+ *
+ * Assumption: the v4 status-reports list accepts `resolved=false` and returns `data[].id` and
+ * `data[].attributes.title`. Rows that are marked resolved are dropped client-side as well.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.statusPageId
+ * @param {string} options.title
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<string[]>}
+ */
+export const listOpenStatusReportIds = async ({ token, statusPageId, title }, fetchImpl = fetch) => {
+  const rows = await listUnresolvedRows({
+    token,
+    label: 'Better Stack status report list',
+    fetchImpl,
+    buildUrl: (page) => {
+      const url = new URL(`${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`);
+      url.searchParams.set('resolved', 'false');
+      url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+      url.searchParams.set('page', String(page));
+      return url.toString();
+    },
+  });
+  return rows
+    .filter((row) => row?.id != null && row.attributes?.title === title && row.attributes?.resolved !== true)
+    .map((row) => String(row.id));
+};
+
+/**
+ * Ids of open (unresolved) internal incidents with this exact summary.
+ * Internal incidents are not linked to a monitor, so they are matched by summary alone.
+ *
+ * Assumption: the v8 incidents list (already used by listOpenMonitorIncidents) returns
+ * `data[].attributes.summary` for each row.
+ *
+ * @param {object} options
+ * @param {string} options.token
+ * @param {string} options.summary
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<string[]>}
+ */
+export const listOpenInternalIncidentIds = async ({ token, summary }, fetchImpl = fetch) => {
+  const rows = await listUnresolvedRows({
+    token,
+    label: 'Better Stack internal incident list',
+    fetchImpl,
+    buildUrl: (page) => {
+      const url = new URL(`${INCIDENTS_ORIGIN}/api/v8/incidents`);
+      url.searchParams.set('resolved', 'false');
+      url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+      url.searchParams.set('page', String(page));
+      return url.toString();
+    },
+  });
+  return rows
+    .filter((row) => row?.id != null && row.attributes?.summary === summary)
+    .map((row) => String(row.id));
+};
+
 export const LATE_DEGRADED_TITLE = 'Auto-TSTM guidance is running late';
 export const LATE_DEGRADED_MESSAGE = 'Cached Auto-TSTM Day 1 or Day 2 guidance is older than expected (Day 1 vs REFS cycle deadlines; Day 2 vs its freshness window). The service remains available; fresh guidance will return after the next successful publish.';
 export const LATE_RECOVERY_MESSAGE = 'Auto-TSTM guidance is fresh again for all tracked days.';

@@ -16,7 +16,9 @@ import {
   LATE_SUPERSEDED_BY_MONITOR_MESSAGE,
   LATE_SUPERSEDED_BY_OUTAGE_MESSAGE,
   LATE_SUPERSEDED_LATE_AND_OUTAGE_MESSAGE,
+  listOpenInternalIncidentIds,
   listOpenMonitorIncidents,
+  listOpenStatusReportIds,
   MONITOR_DOWN_MESSAGE,
   MONITOR_DOWN_TITLE,
   MONITOR_OUTAGE_ROLLBACK_MESSAGE,
@@ -203,6 +205,53 @@ const throwSyncErrors = (errors, message) => {
 };
 
 /**
+ * Reuses the open report with this title, or creates one. A report whose create id was lost, or
+ * whose state write never happened, is found here on a later tick instead of being duplicated.
+ * A failed lookup throws, so nothing is created while the open-report state is unknown.
+ *
+ * @param {object} api
+ * @param {{title: string, message: string, resourceStatus: 'degraded'|'downtime'}} report
+ * @returns {Promise<string>}
+ */
+const reuseOrCreateStatusReport = async (api, { title, message, resourceStatus }) => {
+  const openIds = await listOpenStatusReportIds({ token: api.token, statusPageId: api.statusPageId, title }, api.fetchImpl);
+  if (openIds.length > 0) {
+    if (openIds.length > 1) console.error(`[tstm-status] ${openIds.length} open reports share one title; reusing the first`);
+    return openIds[0];
+  }
+  return createStatusReport({
+    token: api.token,
+    statusPageId: api.statusPageId,
+    resourceId: api.resourceId,
+    title,
+    message,
+    resourceStatus,
+  }, api.fetchImpl);
+};
+
+/**
+ * Reuses the open internal incident with this summary, or creates one. Same guarantees as
+ * reuseOrCreateStatusReport.
+ *
+ * @param {object} api
+ * @param {{summary: string, description: string}} incident
+ * @returns {Promise<string>}
+ */
+const reuseOrCreateInternalIncident = async (api, { summary, description }) => {
+  const openIds = await listOpenInternalIncidentIds({ token: api.token, summary }, api.fetchImpl);
+  if (openIds.length > 0) {
+    if (openIds.length > 1) console.error(`[tstm-status] ${openIds.length} open internal incidents share one summary; reusing the first`);
+    return openIds[0];
+  }
+  return createInternalIncident({
+    token: api.token,
+    requesterEmail: api.requesterEmail,
+    summary,
+    description,
+  }, api.fetchImpl);
+};
+
+/**
  * @param {boolean} isFresh
  * @param {boolean} hasOutage
  * @param {boolean} isLate
@@ -235,14 +284,11 @@ export const runLateDataSync = async ({
 
   if (lateOnly && !state.lateDegradedReportId && !monitorOutageLive) {
     await runSyncStep(errors, 'late degraded report create', async () => {
-      const reportId = await createStatusReport({
-        token: api.token,
-        statusPageId: api.statusPageId,
-        resourceId: api.resourceId,
+      const reportId = await reuseOrCreateStatusReport(api, {
         title: LATE_DEGRADED_TITLE,
         message: LATE_DEGRADED_MESSAGE,
         resourceStatus: 'degraded',
-      }, api.fetchImpl);
+      });
       await trackRemoteStateAfterCreate(
         persist,
         () => { state.lateDegradedReportId = reportId; },
@@ -267,12 +313,10 @@ export const runLateDataSync = async ({
 
   if (isLate && !state.lateInternalIncidentId) {
     await runSyncStep(errors, 'late internal incident create', async () => {
-      const incidentId = await createInternalIncident({
-        token: api.token,
-        requesterEmail: api.requesterEmail,
+      const incidentId = await reuseOrCreateInternalIncident(api, {
         summary: INTERNAL_LATE_SUMMARY,
         description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
-      }, api.fetchImpl);
+      });
       await trackRemoteStateAfterCreate(
         persist,
         () => { state.lateInternalIncidentId = incidentId; },
@@ -344,14 +388,11 @@ export const runMonitorOutageSync = async ({
 
   if (activeMonitor && !state.monitorOutageReportId) {
     await runSyncStep(errors, 'monitor downtime report create', async () => {
-      const reportId = await createStatusReport({
-        token: api.token,
-        statusPageId: api.statusPageId,
-        resourceId: api.resourceId,
+      const reportId = await reuseOrCreateStatusReport(api, {
         title: MONITOR_DOWN_TITLE,
         message: MONITOR_DOWN_MESSAGE,
         resourceStatus: 'downtime',
-      }, api.fetchImpl);
+      });
       const trackedIncidentId = activeMonitor.id;
       await trackRemoteStateAfterCreate(
         persist,
