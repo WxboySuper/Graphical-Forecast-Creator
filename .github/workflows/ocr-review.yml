@@ -544,14 +544,22 @@ jobs:
               if (!memo.has(key)) memo.set(key, load());
               return memo.get(key);
             };
+            // A 404 means the commit is gone, which a force-push can do to the
+            // commit a finding was posted on. Its files are then absent there,
+            // the same as the contents API's 404 used to say. Any other error
+            // still propagates, so the thread stays unfixed.
             const rootTreeOf = (commitSha) => once(`commit:${commitSha}`, () => github.rest.git.getCommit({
               owner, repo, commit_sha: commitSha,
-            }).then(({ data }) => data.tree.sha));
+            }).then(({ data }) => data.tree.sha, (error) => {
+              if (error && error.status === 404) return null;
+              throw error;
+            }));
             const entriesOf = (treeSha) => once(`tree:${treeSha}`, () => github.rest.git.getTree({
               owner, repo, tree_sha: treeSha,
             }).then(({ data }) => data.tree));
             const blobAt = (path, ref) => once(`blob:${ref}:${path}`, async () => {
               let treeSha = await rootTreeOf(ref);
+              if (treeSha === null) return null;
               const segments = path.split('/');
               for (let index = 0; index < segments.length; index++) {
                 const entry = (await entriesOf(treeSha)).find((candidate) => candidate.path === segments[index]);
