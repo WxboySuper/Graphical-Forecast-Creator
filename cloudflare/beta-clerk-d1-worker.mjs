@@ -1751,6 +1751,15 @@ async function handleClerkWebhook(request, env, ctx) {
   return json({ received: true });
 }
 
+/** Cleans up only this account's customer, so older queued rows cannot push it out. The daily cron retries failures. */
+async function startDeletedCustomerCleanup(env, ctx, stripeCustomerId) {
+  if (!stripeCustomerId || !env.STRIPE_SECRET_KEY) return;
+  const cleanup = cleanUpStripeCustomer(env, ctx, { stripe_customer_id: stripeCustomerId, attempts: 0 })
+    .catch((error) => reportWorkerError(ctx, env, error, 'stripe-cleanup-failed'));
+  if (ctx?.waitUntil) ctx.waitUntil(cleanup);
+  else await cleanup;
+}
+
 async function handleClerkUserDeleted(userId, env, ctx) {
   if (typeof userId !== 'string') return json({ received: true });
   clearAuthProfileCache(userId);
@@ -1762,13 +1771,7 @@ async function handleClerkUserDeleted(userId, env, ctx) {
     await reportWorkerError(ctx, env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
-  // Only this account's customer, so older queued rows cannot push it out. The daily cron retries failures.
-  if (stripeCustomerId && env.STRIPE_SECRET_KEY) {
-    const cleanup = cleanUpStripeCustomer(env, ctx, { stripe_customer_id: stripeCustomerId, attempts: 0 })
-      .catch((error) => reportWorkerError(ctx, env, error, 'stripe-cleanup-failed'));
-    if (ctx?.waitUntil) ctx.waitUntil(cleanup);
-    else await cleanup;
-  }
+  await startDeletedCustomerCleanup(env, ctx, stripeCustomerId);
   return json({ received: true });
 }
 
