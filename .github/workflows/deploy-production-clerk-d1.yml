@@ -73,6 +73,17 @@ jobs:
             exit 1
           fi
 
+      - name: Require the production Stripe secrets
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.PROD_STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PRICE_MONTHLY: ${{ secrets.STRIPE_PRICE_MONTHLY }}
+          STRIPE_PRICE_ANNUAL_STANDARD: ${{ secrets.STRIPE_PRICE_ANNUAL_STANDARD }}
+        run: |
+          for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_PRICE_MONTHLY STRIPE_PRICE_ANNUAL_STANDARD; do
+            [ -n "${!name}" ] || { echo "::error::$name is required." >&2; exit 1; }
+          done
+
       - name: Checkout the released commit
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -183,9 +194,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          for name in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_PRICE_MONTHLY STRIPE_PRICE_ANNUAL_STANDARD; do
-            [ -n "${!name}" ] || { echo "::error::$name is required." >&2; exit 1; }
-          done
           [ -n "$SENTRY_BROWSER_DSN" ] || echo "::warning::VITE_SENTRY_DSN is not set; the production Worker's Sentry tunnel is left unchanged."
           SECRETS_FILE="$RUNNER_TEMP/worker-secrets.json"
           # Empty values are left out so they never overwrite a secret already on the Worker.

@@ -5,6 +5,37 @@ import { isProductionPrivacyPolicyBuild } from './privacyPolicyConfig';
 const CLERK_PRIVACY_URL = 'https://clerk.com/legal/privacy';
 const CLERK_SUBPROCESSORS_URL = 'https://clerk.com/legal/subprocessors';
 
+/** Section 7: deletion and retention, including what stays behind from the Firebase era. */
+const RetentionSection: React.FC<{ isProduction: boolean }> = ({ isProduction }) => (
+  <>
+    <h3>7. Data Retention &amp; Deletion</h3>
+    <p>
+      You own your data. You can delete your account from the Account page after confirming the request and
+      authenticating again. The deletion process ends any subscription linked to the account, then permanently removes
+      your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Clerk
+      sign-in{isProduction ? '' : ' from the beta'}. Your local, offline saves remain untouched on your device. If deletion cannot complete,
+      contact us at the address in section 10 so we can help finish the request. Stripe may retain transaction records
+      it is independently required to
+      keep for payment, fraud-prevention, tax, or legal purposes, and we may queue deletion of the Stripe customer record
+      linked to the account. Feedback you sent through the feedback form is described in section 6 and is not removed
+      automatically when you delete your account.
+    </p>
+    <p>
+      {isProduction
+        ? 'When we moved off Firebase, we exported existing hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first sign in. Leftover Firebase records may also remain. Deleting your account does not automatically remove that snapshot or those Firebase records. We plan to remove them after this change is confirmed stable.'
+        : 'When we moved the beta off Firebase, we exported some existing beta testers’ hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first signed in. Because production still uses Firebase sign-in, leftover Firebase sign-in records from the earlier setup may also remain. Deleting your beta account does not automatically remove that snapshot or those Firebase sign-in records. We plan to remove them when we later phase Firebase out of production, after that change is released and confirmed stable.'}{' '}
+      Until
+      then, they may be kept. If you want us to look for a migration snapshot or an old Firebase sign-in in the meantime,
+      contact us at the address in section 10.
+    </p>
+    <p>
+      Daily visitor and active-account totals are kept as non-user-specific aggregates for product operations. The
+      one-way fingerprints used to count them are deleted at the end of each UTC day. Optional feature statistics expire
+      automatically after about 90 days.
+    </p>
+  </>
+);
+
 /** Clerk+D1 in-app privacy policy body (Version 6), used by the beta and by production after the move. */
 export const PrivacyPolicyContentV5: React.FC = () => {
   const isProduction = isProductionPrivacyPolicyBuild();
@@ -187,31 +218,7 @@ export const PrivacyPolicyContentV5: React.FC = () => {
       and describe roughly when you sent it and what it said; we will remove it.
     </p>
 
-    <h3>7. Data Retention &amp; Deletion</h3>
-    <p>
-      You own your data. You can delete your account from the Account page after confirming the request and
-      authenticating again. The deletion process ends any subscription linked to the account, then permanently removes
-      your cloud-hosted cycles, profile data, synced settings, user-linked progress metrics, billing linkage, and Clerk
-      sign-in{isProduction ? '' : ' from the beta'}. Your local, offline saves remain untouched on your device. If deletion cannot complete,
-      contact us at the address in section 10 so we can help finish the request. Stripe may retain transaction records
-      it is independently required to
-      keep for payment, fraud-prevention, tax, or legal purposes, and we may queue deletion of the Stripe customer record
-      linked to the account. Feedback you sent through the feedback form is described in section 6 and is not removed
-      automatically when you delete your account.
-    </p>
-    <p>
-      {isProduction
-        ? 'When we moved off Firebase, we exported existing hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first sign in. Leftover Firebase records may also remain. Deleting your account does not automatically remove that snapshot or those Firebase records. We plan to remove them after this change is confirmed stable.'
-        : 'When we moved the beta off Firebase, we exported some existing beta testers’ hosted account data into a private snapshot on Cloudflare so it could be copied into the new database when you first signed in. Because production still uses Firebase sign-in, leftover Firebase sign-in records from the earlier setup may also remain. Deleting your beta account does not automatically remove that snapshot or those Firebase sign-in records. We plan to remove them when we later phase Firebase out of production, after that change is released and confirmed stable.'}{' '}
-      Until
-      then, they may be kept. If you want us to look for a migration snapshot or an old Firebase sign-in in the meantime,
-      contact us at the address in section 10.
-    </p>
-    <p>
-      Daily visitor and active-account totals are kept as non-user-specific aggregates for product operations. The
-      one-way fingerprints used to count them are deleted at the end of each UTC day. Optional feature statistics expire
-      automatically after about 90 days.
-    </p>
+    <RetentionSection isProduction={isProduction} />
 
     <h3>8. Age Restrictions</h3>
     <p>
