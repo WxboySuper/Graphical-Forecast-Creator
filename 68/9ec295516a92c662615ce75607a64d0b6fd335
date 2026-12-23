@@ -1,0 +1,19 @@
+src/utils/forecastImportValidation.test.ts
+  s_96dcdcf1b4069f::t_7670e430b282ee 384-393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "689ec295516a92c662615ce75607a64d0b6fd335",
+  "prompts": {},
+  "sessions": {
+    "s_96dcdcf1b4069f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f2b13adffe0EJAZm6VxGnKax",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
