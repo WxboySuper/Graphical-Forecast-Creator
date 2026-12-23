@@ -215,8 +215,9 @@ const createWindow = () => {
   };
   mainWindow.webContents.on('will-navigate', guardMainNavigation);
   mainWindow.webContents.on('will-redirect', guardMainNavigation);
-  mainWindow.webContents.on('console-message', ({ level, message }) => {
-    if (level === 'error') log(redact(`page error: ${message}`));
+  // The first argument carries level and message; the positional ones after it are deprecated.
+  mainWindow.webContents.on('console-message', (details) => {
+    if (details.level === 'error') log(redact(`page error: ${details.message}`));
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
