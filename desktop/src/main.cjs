@@ -137,16 +137,18 @@ const beginBrowserSignIn = () => {
     if (outcome.outcome === 'ticket') {
       if (!mainWindow) return;
       focusMainWindow();
-      void mainWindow.loadURL(`${APP_ORIGIN}/desktop-sign-in/complete#ticket=${encodeURIComponent(outcome.ticket)}`);
+      void mainWindow.loadURL(`${APP_ORIGIN}/desktop-sign-in/complete#ticket=${encodeURIComponent(outcome.ticket)}`)
+        // The error can carry the URL with the ticket, so only the fact is logged.
+        .catch(() => log('could not load the sign-in completion page'));
       return;
     }
     // Cancelled, timed out or failed: the page may still show a spinner, so reload it to a usable sign-in page.
     if (mainWindow) mainWindow.webContents.reload();
     if (outcome.outcome === 'timeout') {
-      void showMainMessage({ type: 'info', message: 'The sign-in timed out.', detail: 'Start it again from GFC when you are ready.' });
+      void showMainMessage({ type: 'info', message: 'The sign-in timed out.', detail: 'Start it again from GFC when you are ready.' }).catch(() => {});
     }
     if (outcome.outcome === 'failed') {
-      void showMainMessage({ type: 'error', message: 'Could not open your browser.', detail: 'Check your default browser, then try again.' });
+      void showMainMessage({ type: 'error', message: 'Could not open your browser.', detail: 'Check your default browser, then try again.' }).catch(() => {});
     }
   });
 };
@@ -228,6 +230,7 @@ const createWindow = () => {
   };
   mainWindow.on('close', saveWindowState);
   mainWindow.on('closed', () => {
+    browserSignIn?.cancel();
     mainWindow = null;
   });
   void mainWindow.loadURL(`${APP_ORIGIN}/`);

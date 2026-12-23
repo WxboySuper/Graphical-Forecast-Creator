@@ -3,7 +3,7 @@ import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse } from './beta-
 
 const CLERK_SIGN_IN_TOKENS_URL = 'https://api.clerk.com/v1/sign_in_tokens';
 /** The desktop app must redeem the ticket straight away, so it lives for one minute. */
-export const DESKTOP_TICKET_TTL_SECONDS = 60;
+const DESKTOP_TICKET_TTL_SECONDS = 60;
 const CLERK_TIMEOUT_MS = 5_000;
 
 /**

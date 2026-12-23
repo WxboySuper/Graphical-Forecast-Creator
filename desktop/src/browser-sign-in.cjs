@@ -89,7 +89,12 @@ const createBrowserSignInHandoff = ({
       if (done) return reply(res, 410, 'This sign-in has ended. Start it again from GFC.');
       if (req.headers.host !== `${CALLBACK_HOST}:${port}`) return reply(res, 400, 'Bad request.');
       if (req.method !== 'GET') return reply(res, 405, 'Method not allowed.');
-      const url = new URL(req.url, `http://${CALLBACK_HOST}`);
+      let url;
+      try {
+        url = new URL(req.url, `http://${CALLBACK_HOST}`);
+      } catch {
+        return reply(res, 400, 'Bad request.');
+      }
       if (url.pathname !== '/callback') return reply(res, 404, 'Not found.');
       if (!constantTimeEqual(url.searchParams.get('state') ?? '', state)) {
         return reply(res, 400, 'This sign-in link is no longer valid. Start the sign-in again from GFC.');
@@ -141,7 +146,6 @@ const createBrowserSignInHandoff = ({
     cancel: () => {
       if (pending) pending.finish({ outcome: 'cancelled' });
     },
-    isPending: () => pending !== null,
   };
 };
 

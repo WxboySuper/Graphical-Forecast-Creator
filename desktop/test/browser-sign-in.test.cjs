@@ -213,3 +213,11 @@ test('ticket and state validators accept only the expected shapes', () => {
   assert.equal(isValidState('g'.repeat(64)), false);
   assert.equal(isValidState('a'.repeat(63)), false);
 });
+
+test('a malformed request target is refused without crashing the app', async () => {
+  const { attempt, opened } = startHandoff();
+  await waitForOpen(opened);
+  const port = Number(parseOpened(opened).searchParams.get('port'));
+  assert.equal((await request(port, { path: '//[' })).status, 400);
+  attempt.cancel();
+});

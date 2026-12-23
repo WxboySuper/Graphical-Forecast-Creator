@@ -9,7 +9,7 @@ const NETWORK = 'Check your internet connection and try again.';
 const GENERIC = 'Something went wrong while updating. Open Help > Open log folder for details.';
 
 test('a 404 or a missing latest.yml reads as no update on this channel yet', () => {
-  assert.equal(updateErrorMessage({ statusCode: 404, message: 'HttpError: 404 Not Found\nHeaders: {"x-debug": "secret"}' }), NO_UPDATE);
+  assert.equal(updateErrorMessage({ statusCode: 404, message: 'HttpError: 404 latest-linux.yml\nHeaders: {"x-debug": "secret"}' }), NO_UPDATE);
   assert.equal(updateErrorMessage(Object.assign(new Error('Cannot find channel "latest.yml" in the update feed'), {})), NO_UPDATE);
   assert.equal(updateErrorMessage(new Error('HttpError: 404 Not Found https://example.test/latest.yml')), NO_UPDATE);
 });
@@ -33,4 +33,9 @@ test('anything else gets one generic sentence that never includes the raw error'
 test('a missing or non-error value still gets the generic sentence', () => {
   assert.equal(updateErrorMessage(undefined), GENERIC);
   assert.equal(updateErrorMessage('plain text'), GENERIC);
+});
+
+test('a 404 while downloading an update is not reported as being up to date', () => {
+  const error = Object.assign(new Error('HttpError: 404 Not Found https://example.test/GFC-Setup-0.3.0.exe'), { statusCode: 404 });
+  assert.equal(updateErrorMessage(error), GENERIC);
 });

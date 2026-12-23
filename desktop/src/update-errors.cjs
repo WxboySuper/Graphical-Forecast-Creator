@@ -13,7 +13,9 @@ const NETWORK_CODES = new Set(['ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED', 'ETIME
 const updateErrorMessage = (error) => {
   if (!error || typeof error !== 'object' || !(error instanceof Error || 'message' in error)) return GENERIC;
   const message = String(error.message ?? '');
-  if (error.statusCode === 404 || /\b404\b/.test(message) || /Cannot find channel "latest\.yml"/.test(message)) {
+  // Only a missing channel file means "nothing published". A 404 on the installer download is a real failure.
+  const missing = error.statusCode === 404 || /\b404\b|Cannot find channel/.test(message);
+  if (missing && /latest[\w-]*\.yml/.test(message)) {
     return NO_UPDATE;
   }
   if (NETWORK_CODES.has(error.code) || /ERR_INTERNET_DISCONNECTED/.test(message)) return NETWORK;
