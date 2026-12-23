@@ -21,6 +21,7 @@ import { trackEvent } from '../../lib/telemetry';
 import './VerificationMode.css';
 import ConfirmationModal from '../DrawingTools/ConfirmationModal';
 import { handleTablistKeyDown } from '../../utils/tablistKeyboard';
+import { migrateLegacyGeneratedCategorical } from '../../utils/categoricalLegacyMigration';
 
 type VerificationOutlookType = 'categorical' | 'tornado' | 'wind' | 'hail';
 
@@ -51,7 +52,7 @@ export const parseAndValidateForecast = async (file: File) => {
     throw new Error(validationError);
   }
 
-  return resolveNativeFileContent(json).forecastCycle;
+  return migrateLegacyGeneratedCategorical(resolveNativeFileContent(json).forecastCycle);
 };
 
 // Helper function to analyze verification results by comparing storm reports against the forecast outlooks, which takes in the storm reports and the outlook data for the selected day and calculates various metrics such as total reports, reports by type, and hit/miss analysis for each outlook type. It returns a structured result that can be used to display verification summaries in the UI.

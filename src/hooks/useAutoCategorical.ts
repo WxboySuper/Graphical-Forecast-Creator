@@ -126,10 +126,6 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
   const outlooks = useSelector(selectCurrentOutlooks);
   const currentDay = useSelector(selectCurrentDay);
   const autoCategoricalError = useSelector((state: RootState) => state.forecast.autoCategoricalError);
-  // Feature objects this session's derivations committed. Only these may be
-  // removed as stale generated output; generated-marked areas from saved cycles or
-  // copies are not in the set.
-  const sessionDerivedRef = useRef(new WeakSet<object>());
   const processingRef = useRef(false);
   const lastProcessedRef = useRef<string>('');
   const latestHashRef = useRef<string>('');
@@ -152,12 +148,13 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
       return;
     }
 
-    // With nothing to derive from, record the baseline and clean up. This runs
-    // before the unchanged hash check: an empty Day 3 has the same '' signature as
-    // the initial baseline, so a fresh mount would otherwise skip the cleanup.
+    // With nothing to derive from, record the baseline and clear any generated
+    // areas that outlived their source polygons. This runs before the unchanged
+    // hash check: an empty Day 3 has the same '' signature as the initial baseline,
+    // so a fresh mount would otherwise skip the cleanup.
     if (!hasProbabilisticSource(outlooks, currentDay)) {
       lastProcessedRef.current = currentHash;
-      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError, sessionDerivedRef.current);
+      clearStaleGeneratedCategorical(dispatch, outlooks.categorical, autoCategoricalError);
       return;
     }
 
@@ -197,7 +194,6 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
         // Advance the baseline only after a successful derivation so a failure
         // or timeout can be retried on the next effect run.
         lastProcessedRef.current = currentHash;
-        result.features.forEach((feature) => sessionDerivedRef.current.add(feature));
         const categoricalMap = buildCategoricalMap(tstmFeatures, result.features);
         dispatch(applyAutoCategoricalSync({ map: categoricalMap }));
         dispatch(setAutoCategoricalError(null));
