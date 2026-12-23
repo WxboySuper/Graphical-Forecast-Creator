@@ -1,0 +1,45 @@
+.github/workflows/ocr-review.yml
+  s_40ea24a92d8665::t_5f0df52a4092f5 531-552,619
+CHANGELOG.md
+  s_40ea24a92d8665::t_b9d5ea1057d845 42-43
+desktop/src/diagnostics.cjs
+  s_40ea24a92d8665::t_1005ad33f195e1 1-21
+desktop/src/main.cjs
+  s_40ea24a92d8665::t_8c95efc05e82ef 16-17,69-73,218-222,248-265,292-295
+desktop/test/diagnostics.test.cjs
+  s_40ea24a92d8665::t_9b29091f98f6f4 1-31
+package.json
+  s_40ea24a92d8665::t_b2fc8e0776f311 3
+scripts/lib/ocr-review-workflow.test.mjs
+  s_40ea24a92d8665::t_2febe2a8510509 273,284-289,368-369,383-384,477,518-541
+src/components/Beta/BetaAccountLoading.test.tsx
+  s_40ea24a92d8665::t_1e6b61e97377b9 1-20
+src/components/Beta/BetaAccountLoading.tsx
+  s_40ea24a92d8665::t_3a6fcb0da5eb8d 1-30
+src/hooks/autoSaveVersionGuard.test.ts
+  s_40ea24a92d8665::t_4402af6530954e 1-91
+src/hooks/autoSaveVersionGuard.ts
+  s_40ea24a92d8665::t_e603d92a5b2e68 85-114
+src/hooks/useAutoSave.test.tsx
+  s_40ea24a92d8665::t_0ab0eae9bca3c4 10,13,559-845
+src/hooks/useAutoSave.ts
+  s_40ea24a92d8665::t_376cd284becfde 18,458-466,478-479,485-487,552-567,584-586,588,592,594-601
+src/pages/AccountPage.tsx
+  s_40ea24a92d8665::t_0b03975756cad1 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "934406e160bf5d6d3fcd665737faf998b25d8c11",
+  "prompts": {},
+  "sessions": {
+    "s_40ea24a92d8665": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a424-6a05-71b3-a503-49d68317f40e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
