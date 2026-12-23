@@ -278,7 +278,7 @@ const DiscussionStatusBar: React.FC<{ wordCount: number; lastModified?: string }
 // showing a live preview of the compiled discussion text based on the current editor content and metadata.
 const DiscussionPreviewCard: React.FC<{ compiledText: string }> = ({ compiledText }) => (
   <div className="flex-1 overflow-auto p-4">
-    <div className="discussion-preview-card p-4 bg-card rounded-md">
+    <div className="discussion-preview-card p-4 rounded-md">
       <pre className="discussion-preview-text whitespace-pre-wrap font-mono text-sm text-foreground leading-relaxed">
         {compiledText}
       </pre>
