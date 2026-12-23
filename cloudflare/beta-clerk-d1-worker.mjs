@@ -3,6 +3,7 @@ import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
 import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
 import { resolveFlag } from '../server/lib/flags.js';
+import { getSubscriptionPeriodEndUnix } from '../server/billing-stripe-period.js';
 import { BODY_LIMITS, MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
@@ -1073,8 +1074,7 @@ function futureCancelAt(subscription) {
 
 /** When access ends: a scheduled cancel date, else the billing period end (on the item since Stripe API 2025-03-31). */
 function stripePeriodEnd(subscription) {
-  const seconds = futureCancelAt(subscription)
-    ?? Number(subscription?.current_period_end || subscription?.items?.data?.[0]?.current_period_end);
+  const seconds = futureCancelAt(subscription) ?? getSubscriptionPeriodEndUnix(subscription);
   if (!seconds) return null;
   return new Date(seconds * 1000).toISOString();
 }
