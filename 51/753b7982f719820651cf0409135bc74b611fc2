@@ -1,0 +1,23 @@
+src/features/yearInForecasting/shareCard.test.ts
+  s_096e2eef0817f3::t_04705cd22ae2fd 1-44
+src/features/yearInForecasting/shareCard.ts
+  s_096e2eef0817f3::t_04705cd22ae2fd 92-95,97,110
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_096e2eef0817f3::t_04705cd22ae2fd 748,754,756-758,762
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51753b7982f719820651cf0409135bc74b611fc2",
+  "prompts": {},
+  "sessions": {
+    "s_096e2eef0817f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4ebbbd43-8286-4b7e-8d7c-6dc9c7c1e8e4",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
