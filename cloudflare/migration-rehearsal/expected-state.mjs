@@ -27,6 +27,7 @@ export const sha256 = (value) => createHash('sha256').update(value).digest('hex'
 const isObject = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const stringOrNull = (value) => (typeof value === 'string' ? value : null);
 const VOLATILE_ENTITLEMENT_KEYS = ['updatedAt', 'stripeSyncAttemptAt', 'lastStripeEventCreated'];
+const STRIPE_INTERVAL_TO_PLAN = { year: 'annual', month: 'monthly' };
 
 function withoutVolatileKeys(record) {
   if (!isObject(record)) return record;
@@ -75,7 +76,7 @@ export function expectedRefreshedEntitlement(snapshotEntitlement, person) {
     stripeSubscriptionId: intent.subscriptionId,
     cancelAtPeriodEnd: intent.cancelAtPeriodEnd,
     currentPeriodEnd: new Date(intent.currentPeriodEndSeconds * 1000).toISOString(),
-    planInterval: intent.interval === 'year' ? 'annual' : 'monthly',
+    planInterval: (Object.hasOwn(STRIPE_INTERVAL_TO_PLAN, intent.interval) ? STRIPE_INTERVAL_TO_PLAN[intent.interval] : null) ?? base.planInterval,
     effectiveSource: betaOverrideActive ? 'beta_override' : stripeSource,
     pendingStripeSync: false,
     // The Worker stamps lastStripeEventCreated with the refresh attempt time
