@@ -21,7 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
-- **Legacy categorical outlook areas:** Opening a saved cycle or switching to a day with no probabilistic source now keeps legacy auto-generated categorical areas instead of deleting them; generated areas are cleared only when the current session sees that day's source go away.
+- **Legacy categorical outlook areas:** Opening a saved cycle or switching to a day with no probabilistic source now keeps its categorical areas instead of deleting them. They become ordinary areas you can edit or delete. Generated areas are still cleared when you delete the last polygon they came from.
 - **Severe tabs no longer overwrite each other's autosave:** When another tab changes the saved Severe forecast, this tab pauses autosave and asks you to choose: load the other tab's version, or keep this tab's version.
 - **Forecast Grade after a day change:** Changing the day, report date, or "use today" while a grade is still loading now discards that run, so the result always matches the day you selected. Press Grade again to grade the new day.
 - **Forecast Grade map on phones:** The verification map now fills its pane on phones and narrow windows (640px wide and under) instead of showing a blank grey box.
