@@ -1678,30 +1678,32 @@ async function readJsonRecord(db, table, userId) {
   return row ? parseJson(row.data_json) : null;
 }
 
+/** Deletes one queued Stripe customer, which ends its subscriptions; a failure is left queued for the cron. */
+async function cleanUpStripeCustomer(env, ctx, row) {
+  try {
+    await stripeRequest(env, `customers/${encodeURIComponent(row.stripe_customer_id)}`, null, { method: 'DELETE' });
+    await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
+  } catch (error) {
+    if (error?.code === 'resource_missing') {
+      await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
+      return;
+    }
+    console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
+    await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
+    const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
+    const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
+    await env.DB.prepare('UPDATE billing_cleanup_queue SET attempts = attempts + 1, last_error = ?, next_attempt_at = ? WHERE stripe_customer_id = ?')
+      .bind('Stripe customer deletion failed.', nextAttemptAt, row.stripe_customer_id).run();
+  }
+}
+
 async function flushStripeCleanupQueue(env, ctx) {
   if (!env.DB || !env.STRIPE_SECRET_KEY) return;
   const rows = await env.DB.prepare(`SELECT stripe_customer_id, attempts FROM billing_cleanup_queue
     WHERE next_attempt_at <= ? ORDER BY created_at LIMIT 50`).bind(new Date().toISOString()).all();
-  const cleanCustomer = async (row) => {
-    try {
-      await stripeRequest(env, `customers/${encodeURIComponent(row.stripe_customer_id)}`, null, { method: 'DELETE' });
-      await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
-    } catch (error) {
-      if (error?.code === 'resource_missing') {
-        await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
-        return;
-      }
-      console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
-      await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
-      const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
-      const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
-      await env.DB.prepare('UPDATE billing_cleanup_queue SET attempts = attempts + 1, last_error = ?, next_attempt_at = ? WHERE stripe_customer_id = ?')
-        .bind('Stripe customer deletion failed.', nextAttemptAt, row.stripe_customer_id).run();
-    }
-  };
   const pending = rows.results || [];
   for (let offset = 0; offset < pending.length; offset += 5) {
-    await Promise.allSettled(pending.slice(offset, offset + 5).map(cleanCustomer));
+    await Promise.allSettled(pending.slice(offset, offset + 5).map((row) => cleanUpStripeCustomer(env, ctx, row)));
   }
 }
 
@@ -1733,6 +1735,7 @@ async function deleteBetaUserData(userId, env) {
     env.DB.prepare('DELETE FROM users WHERE clerk_id = ?').bind(userId),
   );
   await env.DB.batch(statements);
+  return typeof entitlement?.stripeCustomerId === 'string' ? entitlement.stripeCustomerId : '';
 }
 
 async function handleClerkWebhook(request, env, ctx) {
@@ -1752,16 +1755,20 @@ async function handleClerkUserDeleted(userId, env, ctx) {
   if (typeof userId !== 'string') return json({ received: true });
   clearAuthProfileCache(userId);
   if (!env.DB) return json({ error: 'Beta database is unavailable.' }, 503);
-  try { await deleteBetaUserData(userId, env); }
+  let stripeCustomerId;
+  try { stripeCustomerId = await deleteBetaUserData(userId, env); }
   catch (error) {
     console.error('[beta-worker] Clerk deletion cleanup failed', error instanceof Error ? error.message : 'cleanup failed');
     await reportWorkerError(ctx, env, error, 'clerk-deletion-cleanup-failed');
     return json({ error: 'Clerk account cleanup failed.' }, 500);
   }
-  // Deleting the Stripe customer ends its subscriptions now; the daily cron only retries failures.
-  const cleanup = flushStripeCleanupQueue(env, ctx).catch((error) => reportWorkerError(ctx, env, error, 'stripe-cleanup-failed'));
-  if (ctx?.waitUntil) ctx.waitUntil(cleanup);
-  else await cleanup;
+  // Only this account's customer, so older queued rows cannot push it out. The daily cron retries failures.
+  if (stripeCustomerId && env.STRIPE_SECRET_KEY) {
+    const cleanup = cleanUpStripeCustomer(env, ctx, { stripe_customer_id: stripeCustomerId, attempts: 0 })
+      .catch((error) => reportWorkerError(ctx, env, error, 'stripe-cleanup-failed'));
+    if (ctx?.waitUntil) ctx.waitUntil(cleanup);
+    else await cleanup;
+  }
   return json({ received: true });
 }
 

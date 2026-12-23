@@ -3642,7 +3642,6 @@ test('account deletion ends the Stripe customer right away, not at the next cron
   env.STRIPE_SECRET_KEY = 'sk_test_unit';
   const calls = [];
   const background = [];
-  const originalFetch = globalThis.fetch;
   await withClerkFetch(async () => {
     assert.equal((await call('/api/me/bootstrap', env)).status, 200);
     db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_delete_now' }));
@@ -3662,7 +3661,6 @@ test('account deletion ends the Stripe customer right away, not at the next cron
     assert.equal(response.status, 200, await response.clone().text());
     await Promise.all(background);
   });
-  globalThis.fetch = originalFetch;
   assert.deepEqual(calls, ['DELETE /v1/customers/cus_delete_now']);
 });
 
