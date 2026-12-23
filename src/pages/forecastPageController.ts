@@ -632,7 +632,11 @@ export const useSessionRestore = (
       setRestoredSession(restore.restored);
       // Only a loaded stored autosave makes this tab's editor match the other tab's save. A skipped
       // restore keeps the conflict open, so this tab cannot overwrite that save.
-      if (restore.restoredStoredAutoSave) resolveAutoSaveConflict(getAutoSaveStorageKey(userId, workspaceId));
+      if (restore.restoredStoredAutoSave) {
+        // The restore is not a user edit: the debounce must not write it back and bounce the conflict.
+        markAutoSaveLoadedFromOtherTab(userId, workspaceId);
+        resolveAutoSaveConflict(getAutoSaveStorageKey(userId, workspaceId));
+      }
       markAutoSaveRestored(userId, workspaceId);
     } catch {
       setRestoredSession(false);
