@@ -1,0 +1,21 @@
+src/utils/forecastGeometryValidation.ts
+  s_d3600ff3799ce0::t_6e37a0c5741745 23-34,37-38,42-53,67-70,73-76,78-87,92,94,98-123,137-170,177-178,210-220,231
+src/utils/forecastOutlookValidation.ts
+  s_d3600ff3799ce0::t_41c50106de0a74 28-33,164-165,167-186,188-220,222-225,229,233-234,236-253,259-269,275,279,282,286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb04e010117d9941bf5e4d33c6091718026fd89f",
+  "prompts": {},
+  "sessions": {
+    "s_d3600ff3799ce0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f1044a2ffecemLqaR81EgfVe",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
