@@ -722,6 +722,13 @@ const createRenamedCloudCycleDocument = async (
   };
 };
 
+/** Hosted records win over legacy copies with the same id; legacy records stay visible alongside hosted ones. */
+const mergeVisibleCycleMetadata = (
+  hosted: CloudCycleMetadata[],
+  legacy: CloudCycleMetadata[],
+): CloudCycleMetadata[] => [...hosted, ...legacy]
+  .filter((cycle, index, cycles) => cycles.findIndex((candidate) => candidate.id === cycle.id) === index);
+
 /**
  * Lists all cloud cycles for a user as metadata-only objects.
  * Payload JSON lives in a dedicated subcollection, so this query transfers
@@ -738,10 +745,7 @@ export async function listCloudCycles(
     const snapshot = await getDocs(query(getCloudCyclesCollectionRef(), where('userId', '==', userId)));
     const metadata = readCloudCycleMetadataFromQuery({ snapshot, fallbackUserId: userId });
     const legacyCycles = await readLegacyCloudCycles({ userId });
-    const visibleMetadata = [
-      ...metadata,
-      ...legacyCycles.map(toCloudCycleMetadata),
-    ].filter((cycle, index, cycles) => cycles.findIndex((candidate) => candidate.id === cycle.id) === index);
+    const visibleMetadata = mergeVisibleCycleMetadata(metadata, legacyCycles.map(toCloudCycleMetadata));
 
     if (visibleMetadata.length > 0) {
       // Read-time migration is intentionally absent: retain legacy records in the list even after hosted records exist.
@@ -880,19 +884,13 @@ export const subscribeToCloudCycles = (
       cyclesQuery,
       (querySnapshot) => {
         const metadata = readCloudCycleMetadataFromQuery({ snapshot: querySnapshot, fallbackUserId: userId });
-        if (metadata.length > 0) {
-          onUpdate(sortCloudCycleMetadata(metadata));
-          return;
-        }
-
+        // Merge legacy copies on every snapshot, matching listCloudCycles, so they stay listed once hosted cycles exist.
         readLegacyCloudCycles({ userId })
           .then((legacyCycles) => {
             if (!active) {
               return;
             }
-            if (active) {
-              onUpdate(sortCloudCycleMetadata(legacyCycles.map(toCloudCycleMetadata)));
-            }
+            onUpdate(sortCloudCycleMetadata(mergeVisibleCycleMetadata(metadata, legacyCycles.map(toCloudCycleMetadata))));
           })
           .catch((error: unknown) => {
             if (active) {
