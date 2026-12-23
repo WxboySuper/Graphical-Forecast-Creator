@@ -424,7 +424,7 @@ function saveJsonMap(map, sql, params, table) {
 
 function shouldPreserveJsonRecord(table, sql) {
   const conflict = sql.includes('ON CONFLICT');
-  if (table === 'settings') return conflict;
+  if (table === 'settings') return conflict && sql.includes('json_patch');
   if (table === 'metrics') return conflict;
   return table === 'entitlements' && sql.includes('json_patch');
 }

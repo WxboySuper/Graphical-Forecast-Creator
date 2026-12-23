@@ -396,7 +396,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     assert.match(initialBody.user.migrationWarning, /starts empty/);
     assert.match(initialBody.user.migrationWarning, /different email/);
     const localSettings = await call('/api/user/settings', createEnv(db), {
-      method: 'PUT', body: { settings: { darkMode: true, localOnly: 'keep this' } },
+      method: 'PUT', body: { settings: { darkMode: true, defaultForecasterName: 'keep this' } },
     });
     assert.equal(localSettings.status, 200);
     const afterUpload = await call('/api/me/bootstrap', createEnv(db, {
@@ -407,7 +407,7 @@ test('a user with no initial snapshot match can migrate when the retained snapsh
     assert.equal(migrated.user.migrationStatus, 'complete');
     assert.equal(migrated.user.migrationWarning, null);
     assert.equal(migrated.user.betaAccess, true);
-    assert.deepStrictEqual(migrated.settings, { darkMode: true, localOnly: 'keep this', migratedField: 'from snapshot' });
+    assert.deepStrictEqual(migrated.settings, { darkMode: true, defaultForecasterName: 'keep this', migratedField: 'from snapshot' });
   });
 });
 
@@ -1079,13 +1079,13 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
       method: 'PUT', body: { record: { metadata: { cycleId: '' } } },
     });
     assert.equal(invalid.status, 400);
-    const record = { consentVersion: 1, schemaVersion: 1, metadata: { cycleId: ' cycle-1 ' } };
+    const record = clientWorkflowRecord({ metadata: { cycleId: ' cycle-1 ' } });
     const saved = await call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
     assert.equal(saved.status, 200);
     const wrongAccount = await call('/api/workflow-awareness?userId=another-user', createEnv(db));
     assert.equal(wrongAccount.status, 403);
     const list = await call('/api/workflow-awareness', createEnv(db));
-    assert.deepStrictEqual((await list.json()).records, [{ ...record, metadata: { cycleId: 'cycle-1' } }]);
+    assert.deepStrictEqual((await list.json()).records, [clientWorkflowRecord({ metadata: { cycleId: 'cycle-1' } })]);
     const invalidDelete = await call('/api/workflow-awareness/%2F', createEnv(db), { method: 'DELETE' });
     assert.equal(invalidDelete.status, 400);
     const deleteCycle = await call('/api/workflow-awareness/cycle-1', createEnv(db), { method: 'DELETE' });
@@ -1100,11 +1100,280 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
     const emptyPage = await call('/api/workflow-awareness?page=20', createEnv(db));
     assert.deepStrictEqual(await emptyPage.json(), { records: [], nextPage: null });
     const overQuota = await call('/api/workflow-awareness', createEnv(db), {
-      method: 'PUT', body: { record: { metadata: { cycleId: 'cycle-over-limit' } } },
+      method: 'PUT', body: { record: clientWorkflowRecord({ metadata: { cycleId: 'cycle-over-limit' } }) },
     });
     assert.equal(overQuota.status, 409);
     const updateExisting = await call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
     assert.equal(updateExisting.status, 200);
+  });
+});
+
+function clientWorkflowRecord({ envelope = {}, metadata = {} } = {}) {
+  return {
+    consentVersion: 1,
+    schemaVersion: 1,
+    ...envelope,
+    metadata: {
+      cycleId: 'cycle-1',
+      workflowId: 'workflow-1',
+      cycleDate: '2026-12-22',
+      status: 'in-progress',
+      outlookVersions: [
+        { version: 1, status: 'in-progress', createdAt: '2026-12-22T12:00:00.000Z' },
+        { version: 2, status: 'completed', derivedFrom: 1, createdAt: '2026-12-22T13:00:00.000Z' },
+      ],
+      createdAt: '2026-12-22T12:00:00.000Z',
+      updatedAt: '2026-12-22T13:00:00.000Z',
+      ...metadata,
+    },
+  };
+}
+
+const putWorkflowRecord = (db, record) => call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
+
+test('workflow awareness accepts the client envelope and refuses envelope and metadata keys the Firestore rule rejects', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const saved = await putWorkflowRecord(db, clientWorkflowRecord());
+    assert.equal(saved.status, 200);
+    const refused = [
+      clientWorkflowRecord({ envelope: { consentVersion: 2 }, metadata: { cycleId: 'cycle-refused' } }),
+      clientWorkflowRecord({ envelope: { consentVersion: '1' }, metadata: { cycleId: 'cycle-refused' } }),
+      clientWorkflowRecord({ envelope: { schemaVersion: 2 }, metadata: { cycleId: 'cycle-refused' } }),
+      clientWorkflowRecord({ envelope: { extraTopLevel: true }, metadata: { cycleId: 'cycle-refused' } }),
+      clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused', forecastText: 'private draft' } }),
+      { consentVersion: 1, metadata: clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused' } }).metadata },
+      { schemaVersion: 1, metadata: clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused' } }).metadata },
+    ];
+    const missingWorkflowId = clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused' } });
+    delete missingWorkflowId.metadata.workflowId;
+    refused.push(missingWorkflowId);
+    for (const record of refused) {
+      const response = await putWorkflowRecord(db, record);
+      assert.equal(response.status, 400, JSON.stringify(record));
+    }
+    assert.equal(db.workflowAwareness.size, 1);
+  });
+});
+
+test('workflow awareness accepts every rule status and refuses out-of-enum statuses and malformed outlook versions', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = clientWorkflowRecord({
+      metadata: {
+        cycleId: 'cycle-all-statuses',
+        status: 'completed-with-omissions',
+        outlookVersions: [{ version: 32, status: 'omitted', derivedFrom: 31, createdAt: '2026-12-22T12:00:00.000Z' }],
+      },
+    });
+    assert.equal((await putWorkflowRecord(db, accepted)).status, 200);
+    const withMetadata = (metadata) => clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused', ...metadata } });
+    const createdAt = '2026-12-22T12:00:00.000Z';
+    const version = (overrides) => ({ version: 1, status: 'in-progress', createdAt, ...overrides });
+    const refused = [
+      withMetadata({ status: 'done' }),
+      withMetadata({ status: 'Completed' }),
+      withMetadata({ outlookVersions: 'not-a-list' }),
+      withMetadata({ outlookVersions: Array.from({ length: 33 }, () => version()) }),
+      withMetadata({ outlookVersions: [version({ version: 0 })] }),
+      withMetadata({ outlookVersions: [version({ version: 1.5 })] }),
+      withMetadata({ outlookVersions: [version({ version: 33 })] }),
+      withMetadata({ outlookVersions: [version({ status: 'done' })] }),
+      withMetadata({ outlookVersions: [version({ forecastText: 'private draft' })] }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress' }] }),
+      withMetadata({ outlookVersions: [version({ derivedFrom: 0 })] }),
+      withMetadata({ outlookVersions: [version({ derivedFrom: 33 })] }),
+      withMetadata({ outlookVersions: [null] }),
+    ];
+    for (const record of refused) {
+      const response = await putWorkflowRecord(db, record);
+      assert.equal(response.status, 400, JSON.stringify(record.metadata.status ?? record.metadata.outlookVersions));
+    }
+    assert.equal(db.workflowAwareness.size, 1);
+    assert.equal(db.workflowAwareness.has('user_beta_test:cycle-refused'), false);
+  });
+});
+
+test('workflow awareness accepts maximum string lengths and refuses empty or oversized workflow strings', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const atLimit = clientWorkflowRecord({
+      metadata: {
+        cycleId: 'c'.repeat(128),
+        workflowId: 'w'.repeat(128),
+        cycleDate: 'd'.repeat(32),
+        createdAt: 'a'.repeat(64),
+        updatedAt: 'u'.repeat(64),
+        outlookVersions: [{ version: 1, status: 'in-progress', createdAt: 'o'.repeat(64) }],
+      },
+    });
+    assert.equal((await putWorkflowRecord(db, atLimit)).status, 200);
+    const withMetadata = (metadata) => clientWorkflowRecord({ metadata: { cycleId: 'cycle-refused', ...metadata } });
+    const refused = [
+      withMetadata({ cycleId: 'x'.repeat(129) }),
+      withMetadata({ workflowId: '' }),
+      withMetadata({ workflowId: 'w'.repeat(129) }),
+      withMetadata({ cycleDate: '' }),
+      withMetadata({ cycleDate: 'd'.repeat(33) }),
+      withMetadata({ createdAt: '' }),
+      withMetadata({ createdAt: 'a'.repeat(65) }),
+      withMetadata({ updatedAt: '' }),
+      withMetadata({ updatedAt: 'u'.repeat(65) }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress', createdAt: '' }] }),
+      withMetadata({ outlookVersions: [{ version: 1, status: 'in-progress', createdAt: 'o'.repeat(65) }] }),
+    ];
+    for (const record of refused) {
+      const response = await putWorkflowRecord(db, record);
+      assert.equal(response.status, 400, JSON.stringify(record.metadata).slice(0, 120));
+    }
+    assert.equal(db.workflowAwareness.size, 1);
+    assert.equal(db.workflowAwareness.has('user_beta_test:cycle-refused'), false);
+  });
+});
+
+const putSettings = (db, settings) => call('/api/user/settings', createEnv(db), { method: 'PUT', body: { settings } });
+
+test('user settings refuse keys outside the Firestore settings allowlist and keep the stored document', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true })).status, 200);
+    const refused = [
+      { darkMode: false, localOnly: 'private' },
+      { darkMode: false, forecastText: 'private draft' },
+      { darkMode: false, monitorSettings: { radarSite: 'KTLX' }, extraNested: { deep: true } },
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, { darkMode: true });
+  });
+});
+
+const validGhostOutlooks = { tornado: true, wind: false, hail: false, categorical: true, totalSevere: false, 'day4-8': false };
+
+test('user settings accept valid scalar fields and refuse wrong types, enums and ghost outlook shapes', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = {
+      darkMode: true, baseMapStyle: 'carto-light', stateBorders: false, counties: true,
+      ghostOutlooks: validGhostOutlooks, defaultForecasterName: 'f'.repeat(200), forecastUiVariant: 'tabbed_toolbar',
+    };
+    assert.equal((await putSettings(db, accepted)).status, 200);
+    const refused = [
+      { darkMode: 'yes' },
+      { stateBorders: 1 },
+      { counties: null },
+      { baseMapStyle: 'mapbox' },
+      { baseMapStyle: 'carto-dark' },
+      { defaultForecasterName: 'f'.repeat(201) },
+      { defaultForecasterName: 42 },
+      { forecastUiVariant: 'sidebar' },
+      { ghostOutlooks: { ...validGhostOutlooks, extra: true } },
+      { ghostOutlooks: { tornado: true, wind: false, hail: false, categorical: true, totalSevere: false } },
+      { ghostOutlooks: { ...validGhostOutlooks, wind: 'yes' } },
+      { ghostOutlooks: [true, false] },
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, accepted);
+  });
+});
+
+// Mirrors DEFAULT_MONITOR_SETTINGS in src/monitor/types.ts, plus the mesoscale key the Clerk client sends.
+const clientMonitorSettings = (overrides = {}) => ({
+  radarMode: 'none', radarProduct: 'bref-qcd', radarSite: 'KTLX', radarOpacity: 0.72,
+  satelliteProduct: 'none', satelliteOpacity: 0.68,
+  outlookSource: { kind: 'current', id: 'current' }, outlookType: 'categorical',
+  mapView: { center: [39.8283, -98.5795], zoom: 4 },
+  animationEnabled: false, animationSpeedMs: 400,
+  stormReportsEnabled: true, stormReportsFilterTornado: true, stormReportsFilterWind: true,
+  stormReportsFilterHail: true, stormReportsMatchOutlookType: false,
+  alertsEnabled: true, alertsOpacity: 0.55, alertsShowWatches: true, alertsShowWarnings: true, alertsShowAdvisories: false,
+  referenceLayers: { spcMesoscaleDiscussionEnabled: false },
+  mesoscale: { model: 'hrrr', layers: [{ id: 'mesoscale-layer', opacity: 0.75 }] },
+  ...overrides,
+});
+
+test('user settings accept the monitor settings the Clerk client sends and refuse malformed monitor shapes', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    const accepted = { darkMode: false, monitorSettings: clientMonitorSettings({ radarSite: '' }) };
+    assert.equal((await putSettings(db, accepted)).status, 200);
+    const withMonitor = (overrides) => ({ monitorSettings: clientMonitorSettings(overrides) });
+    const without = (key) => { const monitor = clientMonitorSettings(); delete monitor[key]; return { monitorSettings: monitor }; };
+    const refused = [
+      withMonitor({ extraMonitor: 1 }),
+      without('radarSite'),
+      withMonitor({ radarMode: 'cloud' }),
+      withMonitor({ radarProduct: 'bad' }),
+      withMonitor({ radarSite: 'KTLX1' }),
+      withMonitor({ radarOpacity: 1.5 }),
+      withMonitor({ radarOpacity: '0.5' }),
+      withMonitor({ satelliteProduct: 'goes-x' }),
+      withMonitor({ outlookSource: { kind: 'remote', id: 'x' } }),
+      withMonitor({ outlookSource: { kind: 'current', id: 'x', extra: true } }),
+      withMonitor({ outlookSource: { kind: 'current', id: 'x'.repeat(129) } }),
+      withMonitor({ outlookType: 'totalSevere' }),
+      withMonitor({ mapView: { center: [39.8, -98.5, 0], zoom: 4 } }),
+      withMonitor({ mapView: { center: [39.8, -98.5], zoom: 1 } }),
+      withMonitor({ mapView: { center: [91, -98.5], zoom: 4 } }),
+      withMonitor({ mapView: { center: [39.8, -181], zoom: 4 } }),
+      withMonitor({ animationSpeedMs: 100 }),
+      withMonitor({ animationSpeedMs: 2001 }),
+      withMonitor({ animationSpeedMs: 400.5 }),
+      withMonitor({ stormReportsEnabled: 'yes' }),
+      withMonitor({ alertsOpacity: 2 }),
+      withMonitor({ referenceLayers: { spcMesoscaleDiscussionEnabled: false, extra: true } }),
+      withMonitor({ mesoscale: { model: 'nam', layers: [] } }),
+      withMonitor({ mesoscale: { model: 'hrrr', layers: [{ id: 'a', opacity: 0.5, extra: true }] } }),
+      withMonitor({ mesoscale: { model: 'hrrr', layers: [{ id: 'a', opacity: 2 }] } }),
+    ];
+    for (const settings of refused) {
+      const response = await putSettings(db, settings);
+      assert.equal(response.status, 400, JSON.stringify(settings.monitorSettings).slice(0, 160));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, accepted);
+  });
+});
+
+test('user settings keep a stored legacy carto-dark basemap savable only while unchanged', async () => {
+  const db = new D1Mock();
+  db.settings.set('user_beta_test', JSON.stringify({ darkMode: false, baseMapStyle: 'carto-dark' }));
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 200);
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'osm' })).status, 200);
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+  });
+});
+
+test('user settings refuse a new carto-dark basemap when nothing legacy is stored', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+    db.settings.set('user_beta_test', JSON.stringify({ darkMode: false, baseMapStyle: 'osm' }));
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+  });
+});
+
+test('user settings refuse cloudCycles writes like the Firestore rules, keeping the stored document', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true })).status, 200);
+    const refused = [
+      { darkMode: false, cloudCycles: { arbitrary: 'data' } },
+      { darkMode: false, cloudCycles: null },
+    ];
+    for (const settings of refused) {
+      assert.equal((await putSettings(db, settings)).status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, { darkMode: true });
   });
 });
 

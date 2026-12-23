@@ -271,10 +271,162 @@ async function readAccountRecord(env, table, key, user) {
   return json({ [key]: await readJsonRecord(env.DB, table, user.clerk_id) });
 }
 
+// Mirrors hasValidClientSettingsKeys in firestore.rules (#2283). `cloudCycles` is deliberately absent:
+// the rules refuse it on create and only allow its removal on update, and the PUT replaces the whole
+// document, so a settings save that omits it removes the legacy value. The D1 migration strips it too.
+const CLIENT_SETTINGS_KEYS = [
+  'darkMode', 'baseMapStyle', 'stateBorders', 'counties',
+  'ghostOutlooks', 'defaultForecasterName', 'forecastUiVariant',
+  'monitorSettings', 'createdAt', 'updatedAt',
+];
+
+// Mirrors hasValidClientSettingsFields and isValidGhostOutlooks in firestore.rules (#2283).
+const CLIENT_BASE_MAP_STYLES = ['osm', 'carto-light', 'esri-satellite', 'blank'];
+const CLIENT_FORECAST_UI_VARIANTS = ['integrated', 'workspace_dock', 'floating_panels', 'tabbed_toolbar'];
+const CLIENT_GHOST_OUTLOOK_KEYS = ['tornado', 'wind', 'hail', 'categorical', 'totalSevere', 'day4-8'];
+
+function isValidGhostOutlooks(value) {
+  return isObject(value) && hasExactKeys(value, CLIENT_GHOST_OUTLOOK_KEYS)
+    && CLIENT_GHOST_OUTLOOK_KEYS.every((key) => typeof value[key] === 'boolean');
+}
+
+// Mirrors isValidMonitorSettings in firestore.rules (#2283). The Clerk client also sends the
+// local-only `mesoscale` key after bootstrap (see readRemoteSettings), so it is accepted when well formed.
+const MONITOR_SETTINGS_KEYS = [
+  'radarMode', 'radarProduct', 'radarSite', 'radarOpacity',
+  'satelliteProduct', 'satelliteOpacity', 'outlookSource', 'outlookType',
+  'mapView', 'animationEnabled', 'animationSpeedMs', 'stormReportsEnabled',
+  'stormReportsFilterTornado', 'stormReportsFilterWind', 'stormReportsFilterHail',
+  'stormReportsMatchOutlookType', 'alertsEnabled', 'alertsOpacity',
+  'alertsShowWatches', 'alertsShowWarnings', 'alertsShowAdvisories',
+  'referenceLayers',
+];
+
+const isNumberInRange = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+const isUnitInterval = (value) => isNumberInRange(value, 0, 1);
+
+function isValidMapView(view) {
+  return isObject(view) && hasExactKeys(view, ['center', 'zoom'])
+    && Array.isArray(view.center) && view.center.length === 2
+    && isNumberInRange(view.center[0], -90, 90) && isNumberInRange(view.center[1], -180, 180)
+    && isNumberInRange(view.zoom, 2, 14);
+}
+
+function isValidOutlookSource(source) {
+  return isObject(source) && hasExactKeys(source, ['kind', 'id'])
+    && ['current', 'local-cycle', 'cloud-cycle'].includes(source.kind)
+    && typeof source.id === 'string' && [...source.id].length <= 128;
+}
+
+function isValidMesoscaleSettings(mesoscale) {
+  return isObject(mesoscale) && hasExactKeys(mesoscale, ['model', 'layers'])
+    && ['hrrr', 'rap', 'rrfs'].includes(mesoscale.model)
+    && Array.isArray(mesoscale.layers)
+    && mesoscale.layers.every((layer) => isObject(layer) && hasExactKeys(layer, ['id', 'opacity'])
+      && typeof layer.id === 'string' && layer.id.trim().length > 0 && isUnitInterval(layer.opacity));
+}
+
+const isBoolean = (value) => typeof value === 'boolean';
+
+function isValidRadarSettings(monitor) {
+  return ['none', 'mrms-conus', 'site'].includes(monitor.radarMode)
+    && ['bref-qcd', 'cref-qcd', 'sr-bref', 'sr-bvel'].includes(monitor.radarProduct)
+    && typeof monitor.radarSite === 'string' && [...monitor.radarSite].length <= 4
+    && isUnitInterval(monitor.radarOpacity);
+}
+
+function isValidSatelliteSettings(monitor) {
+  return ['none', 'goes-visible', 'goes-longwave', 'goes-water-vapor', 'goes-shortwave'].includes(monitor.satelliteProduct)
+    && isUnitInterval(monitor.satelliteOpacity);
+}
+
+function isValidOutlookSelection(monitor) {
+  return isValidOutlookSource(monitor.outlookSource)
+    && ['tornado', 'wind', 'hail', 'categorical'].includes(monitor.outlookType)
+    && isValidMapView(monitor.mapView);
+}
+
+function isValidAnimationSettings(monitor) {
+  return isBoolean(monitor.animationEnabled)
+    && Number.isInteger(monitor.animationSpeedMs) && monitor.animationSpeedMs >= 150 && monitor.animationSpeedMs <= 2000;
+}
+
+function isValidStormReportSettings(monitor) {
+  return isBoolean(monitor.stormReportsEnabled)
+    && isBoolean(monitor.stormReportsFilterTornado)
+    && isBoolean(monitor.stormReportsFilterWind)
+    && isBoolean(monitor.stormReportsFilterHail)
+    && isBoolean(monitor.stormReportsMatchOutlookType);
+}
+
+function isValidAlertSettings(monitor) {
+  return isBoolean(monitor.alertsEnabled)
+    && isUnitInterval(monitor.alertsOpacity)
+    && isBoolean(monitor.alertsShowWatches)
+    && isBoolean(monitor.alertsShowWarnings)
+    && isBoolean(monitor.alertsShowAdvisories);
+}
+
+function isValidReferenceLayers(value) {
+  return isObject(value) && hasExactKeys(value, ['spcMesoscaleDiscussionEnabled'])
+    && isBoolean(value.spcMesoscaleDiscussionEnabled);
+}
+
+const MONITOR_SECTION_VALIDATORS = [
+  isValidRadarSettings,
+  isValidSatelliteSettings,
+  isValidOutlookSelection,
+  isValidAnimationSettings,
+  isValidStormReportSettings,
+  isValidAlertSettings,
+  (monitor) => isValidReferenceLayers(monitor.referenceLayers),
+  (monitor) => !Object.hasOwn(monitor, 'mesoscale') || isValidMesoscaleSettings(monitor.mesoscale),
+];
+
+function isValidMonitorSettings(monitor) {
+  return isObject(monitor) && hasExactKeys(monitor, MONITOR_SETTINGS_KEYS, ['mesoscale'])
+    && MONITOR_SECTION_VALIDATORS.every((isValid) => isValid(monitor));
+}
+
+// Mirrors the per-field checks in hasValidClientSettingsFields (#2283). Each key is checked only when present.
+const CLIENT_FIELD_VALIDATORS = {
+  darkMode: isBoolean,
+  stateBorders: isBoolean,
+  counties: isBoolean,
+  ghostOutlooks: isValidGhostOutlooks,
+  defaultForecasterName: (value) => typeof value === 'string' && [...value].length <= 200,
+  forecastUiVariant: (value) => CLIENT_FORECAST_UI_VARIANTS.includes(value),
+  monitorSettings: isValidMonitorSettings,
+};
+
+// `carto-dark` is refused for new writes; firestore.rules keeps it only while the stored value is already carto-dark and unchanged.
+function isValidClientBaseMapStyle(value, allowLegacyBaseMapStyle) {
+  return CLIENT_BASE_MAP_STYLES.includes(value) || (allowLegacyBaseMapStyle && value === 'carto-dark');
+}
+
+function hasValidClientSettingsFields(settings, allowLegacyBaseMapStyle = false) {
+  const hasValidBaseMapStyle = !Object.hasOwn(settings, 'baseMapStyle')
+    || isValidClientBaseMapStyle(settings.baseMapStyle, allowLegacyBaseMapStyle);
+  return hasValidBaseMapStyle && Object.entries(CLIENT_FIELD_VALIDATORS)
+    .every(([key, isValid]) => !Object.hasOwn(settings, key) || isValid(settings[key]));
+}
+
+// Only a save that writes `carto-dark` needs the stored document, so ordinary saves skip the extra read.
+async function allowsLegacyBaseMapStyle(env, user, settings) {
+  if (settings.baseMapStyle !== 'carto-dark') return false;
+  const stored = await readJsonRecord(env.DB, 'user_settings', user.clerk_id);
+  return stored?.baseMapStyle === 'carto-dark';
+}
+
 async function saveUserSettings(request, env, user) {
   const body = await readBody(request);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   if (!isObject(body?.settings)) return json({ error: 'Invalid settings.' }, 400);
+  const allowLegacy = await allowsLegacyBaseMapStyle(env, user, body.settings);
+  if (!Object.keys(body.settings).every((key) => CLIENT_SETTINGS_KEYS.includes(key))
+    || !hasValidClientSettingsFields(body.settings, allowLegacy)) {
+    return json({ error: 'Invalid settings.' }, 400);
+  }
   const dataJson = JSON.stringify(body.settings);
   if (new TextEncoder().encode(dataJson).length > MAX_CYCLE_BYTES) return json({ error: 'Settings are too large.' }, 413);
   await env.DB.prepare(`INSERT INTO user_settings (user_id, data_json, updated_at) VALUES (?, ?, ?)
@@ -498,13 +650,62 @@ async function saveWorkflowAwareness(request, env, user) {
   return persistWorkflowAwareness(env, user.clerk_id, cycleId, dataJson);
 }
 
+// Mirrors isValidWorkflowAwarenessDocument in firestore.rules (#2282).
+const WORKFLOW_RECORD_KEYS = ['consentVersion', 'schemaVersion', 'metadata'];
+const WORKFLOW_METADATA_KEYS = ['cycleId', 'workflowId', 'cycleDate', 'status', 'outlookVersions', 'createdAt', 'updatedAt'];
+
+function hasExactKeys(value, required, optional = []) {
+  return required.every((key) => Object.hasOwn(value, key))
+    && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
+}
+
+const WORKFLOW_CYCLE_STATUSES = ['in-progress', 'completed', 'completed-with-omissions'];
+const WORKFLOW_OUTLOOK_STATUSES = ['in-progress', 'completed', 'skipped', 'omitted'];
+const isIntegerInRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+// Firestore's string.size() counts characters, so measure code points rather than UTF-16 units.
+const isBoundedText = (value, max) => typeof value === 'string' && [...value].length > 0 && [...value].length <= max;
+
+function isValidWorkflowOutlookVersion(version) {
+  return isObject(version) && hasExactKeys(version, ['version', 'status', 'createdAt'], ['derivedFrom'])
+    && isIntegerInRange(version.version, 1, 32)
+    && WORKFLOW_OUTLOOK_STATUSES.includes(version.status)
+    && isBoundedText(version.createdAt, 64)
+    && (!Object.hasOwn(version, 'derivedFrom') || isIntegerInRange(version.derivedFrom, 1, 32));
+}
+
+function isValidWorkflowMetadataFields(metadata) {
+  return isBoundedText(metadata.cycleId, 128)
+    && isBoundedText(metadata.workflowId, 128)
+    && isBoundedText(metadata.cycleDate, 32)
+    && WORKFLOW_CYCLE_STATUSES.includes(metadata.status)
+    && Array.isArray(metadata.outlookVersions) && metadata.outlookVersions.length <= 32
+    && metadata.outlookVersions.every(isValidWorkflowOutlookVersion)
+    && isBoundedText(metadata.createdAt, 64)
+    && isBoundedText(metadata.updatedAt, 64);
+}
+
+function isValidWorkflowRecordEnvelope(record) {
+  return isObject(record) && hasExactKeys(record, WORKFLOW_RECORD_KEYS)
+    && record.consentVersion === 1 && record.schemaVersion === 1
+    && isObject(record.metadata) && hasExactKeys(record.metadata, WORKFLOW_METADATA_KEYS)
+    && isValidWorkflowMetadataFields(record.metadata);
+}
+
+function invalidWorkflowRecord() { return { response: json({ error: 'Invalid workflow record.' }, 400) }; }
+
+function readWorkflowRecordCycleId(body) {
+  const metadata = body?.record?.metadata;
+  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return null;
+  const cycleId = metadata.cycleId.trim();
+  return cycleId && !cycleId.includes('/') ? cycleId : null;
+}
+
 function parseWorkflowAwarenessInput(body) {
   if (body === BODY_TOO_LARGE) return { response: json({ error: 'Request body is too large.' }, 413) };
-  const metadata = body?.record?.metadata;
-  if (!isObject(metadata) || typeof metadata.cycleId !== 'string') return { response: json({ error: 'Invalid workflow record.' }, 400) };
-  const cycleId = metadata.cycleId.trim();
-  if (!cycleId || cycleId.includes('/')) return { response: json({ error: 'Invalid workflow record.' }, 400) };
+  const cycleId = readWorkflowRecordCycleId(body);
+  if (!cycleId) return invalidWorkflowRecord();
   body.record.metadata.cycleId = cycleId;
+  if (!isValidWorkflowRecordEnvelope(body.record)) return invalidWorkflowRecord();
   const dataJson = JSON.stringify(body.record);
   if (new TextEncoder().encode(dataJson).length > MAX_CYCLE_BYTES) return { response: json({ error: 'Workflow record is too large.' }, 413) };
   return { cycleId, dataJson };
