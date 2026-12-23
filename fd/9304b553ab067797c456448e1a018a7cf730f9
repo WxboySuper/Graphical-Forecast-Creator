@@ -1,0 +1,20 @@
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_f678a550654355::t_345d3d21ed00b2 51,55
+  s_f678a550654355::t_ab38d1af166b43 7-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd9304b553ab067797c456448e1a018a7cf730f9",
+  "prompts": {},
+  "sessions": {
+    "s_f678a550654355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1023d2b5-9a88-468c-be6b-7fae4b682a31",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
