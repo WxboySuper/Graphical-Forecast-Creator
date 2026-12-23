@@ -1,0 +1,23 @@
+cloudflare/tstm-betterstack.test.mjs
+  s_67026fec481aea::t_47aa4473ee16a0 559-566,568-569
+cloudflare/tstm-betterstack.mjs
+  s_67026fec481aea::t_423163b3e352c0 386-390
+  s_67026fec481aea::t_1854a413c2df71 335-347
+  s_67026fec481aea::t_6f0407785e592e 334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01bf74816880f6b5f40336554989d36fc9c8c10b",
+  "prompts": {},
+  "sessions": {
+    "s_67026fec481aea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f955c3e1-41a9-4d32-9a74-745562cd433b",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
