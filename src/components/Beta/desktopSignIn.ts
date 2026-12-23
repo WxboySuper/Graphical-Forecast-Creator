@@ -1,0 +1,37 @@
+/**
+ * Helpers for the desktop app's browser sign-in. The desktop app opens /desktop-sign-in with a loopback port and a
+ * random state. After the user confirms, the page sends the one-minute ticket back to that loopback address.
+ */
+
+export interface DesktopSignInRequest {
+  port: number;
+  state: string;
+}
+
+const STATE_PATTERN = /^[0-9a-fA-F]{32,128}$/;
+const PORT_PATTERN = /^\d+$/;
+const TICKET_PATTERN = /^[A-Za-z0-9._~-]{16,2048}$/;
+
+/** Reads the loopback port and state from the query string. Anything else returns null. */
+export const parseDesktopSignInRequest = (search: string): DesktopSignInRequest | null => {
+  const params = new URLSearchParams(search);
+  const rawPort = params.get('port') ?? '';
+  const state = params.get('state') ?? '';
+  if (!PORT_PATTERN.test(rawPort)) return null;
+  const port = Number(rawPort);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
+  if (!STATE_PATTERN.test(state)) return null;
+  return { port, state };
+};
+
+/** Reads the one-time ticket from the completion URL fragment. */
+export const parseTicketFragment = (hash: string): string | null => {
+  const ticket = new URLSearchParams(hash.replace(/^#/, '')).get('ticket') ?? '';
+  return TICKET_PATTERN.test(ticket) ? ticket : null;
+};
+
+/** The loopback address is fixed. The desktop app never gives the page a host to send the ticket to. */
+export const desktopCallbackUrl = ({ port, state, ticket }: DesktopSignInRequest & { ticket: string }): string => {
+  const params = new URLSearchParams({ ticket, state });
+  return `http://127.0.0.1:${port}/callback?${params.toString()}`;
+};
