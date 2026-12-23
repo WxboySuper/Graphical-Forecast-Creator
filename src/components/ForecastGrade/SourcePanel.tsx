@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import type { GradeAccountTier, PackageSourceKind } from '../../types/forecastGrade';
+import { FORECAST_GRADE_FORMULA_VERSION } from '../../utils/verificationV2';
 import { GradeRunFooter, PackageChooser, ReportDatePicker } from './sourcePanelParts';
 
 interface SourcePanelProps {
@@ -61,7 +62,7 @@ const SourcePanel: React.FC<SourcePanelProps> = ({
 
     <div className="fg-metric-strip" aria-label="Verification package status">
       <span><b>PACKAGE</b>{hasForecast ? ' READY' : ' AWAITING INPUT'}</span>
-      <span><b>ENGINE</b> GFC-VER-1</span>
+      <span><b>ENGINE</b> {FORECAST_GRADE_FORMULA_VERSION}</span>
       <span><b>DATE</b> {useToday ? 'TODAY' : reportDate || 'UNSET'}</span>
     </div>
 
