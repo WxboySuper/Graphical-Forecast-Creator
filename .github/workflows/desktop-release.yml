@@ -1,12 +1,22 @@
 name: Desktop | Build and release
 
 # Builds the Electron desktop app for Windows and Linux from a chosen web ref.
-# Desktop versions are separate from web versions. Tags are `desktop-v<version>`.
+# Beta: release-beta.yml calls this after each beta release. The desktop version is the beta
+# version and the installers are attached to that `v<version>` prerelease.
+# Stable: manual runs, with their own version series and `desktop-v<version>` tags.
 # Updates are served from two rolling GitHub releases, one per channel:
 #   desktop-channel-stable and desktop-channel-beta.
-# Manual only for now. Beta builds join the beta release flow once this is proven.
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        description: Beta version to build from tag v<version> and attach to that release
+        type: string
+        required: true
+    secrets:
+      BETA_CLERK_PUBLISHABLE_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       channel:
@@ -29,7 +39,8 @@ on:
         default: false
 
 concurrency:
-  group: desktop-release-${{ inputs.channel }}
+  # A workflow_call run has no channel input and is always beta.
+  group: desktop-release-${{ inputs.channel || 'beta' }}
   cancel-in-progress: false
 
 permissions:
@@ -41,14 +52,25 @@ jobs:
     timeout-minutes: 5
     outputs:
       web_ref: ${{ steps.check.outputs.web_ref }}
+      channel: ${{ steps.check.outputs.channel }}
+      release_tag: ${{ steps.check.outputs.release_tag }}
     steps:
       - name: Check inputs
         id: check
         env:
+          # Both are empty for a workflow_call from release-beta.yml, which has neither input.
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           WEB_REF: ${{ inputs.web_ref }}
         run: |
+          if [ -z "$CHANNEL" ]; then
+            printf '%s' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+' || { echo "A beta version looks like 3.0.0-beta.1"; exit 1; }
+            echo "channel=beta" >> "$GITHUB_OUTPUT"
+            echo "web_ref=main" >> "$GITHUB_OUTPUT"
+            echo "release_tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
           if [ "$CHANNEL" = "beta" ]; then
             printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$' || { echo "A beta version looks like 0.2.0-beta.1"; exit 1; }
           else
@@ -82,6 +104,8 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           path: shell
+          # Empty means the ref this run started from.
+          ref: ${{ needs.validate.outputs.release_tag }}
           persist-credentials: false
 
       # One checkout step per allowed ref, each with a literal ref. No input text reaches a checkout.
@@ -97,7 +121,8 @@ jobs:
         if: needs.validate.outputs.web_ref == 'main'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          ref: main
+          # A release build packages exactly the tagged release, not whatever main is by now.
+          ref: ${{ needs.validate.outputs.release_tag || 'main' }}
           path: web
           persist-credentials: false
 
@@ -174,7 +199,7 @@ jobs:
         working-directory: shell/desktop
         shell: bash
         env:
-          CHANNEL: ${{ inputs.channel }}
+          CHANNEL: ${{ needs.validate.outputs.channel }}
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
           APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
           # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
@@ -195,7 +220,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
-          CHANNEL: ${{ inputs.channel }}
+          CHANNEL: ${{ needs.validate.outputs.channel }}
           DIST_SCRIPT: ${{ matrix.dist }}
         run: |
           pnpm run "$DIST_SCRIPT" \
@@ -214,8 +239,8 @@ jobs:
             shell/desktop/dist/latest*.yml
 
   publish:
-    needs: build
-    if: inputs.publish
+    needs: [validate, build]
+    if: needs.validate.outputs.release_tag != '' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -235,8 +260,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
-          CHANNEL: ${{ inputs.channel }}
-          WEB_REF: ${{ inputs.web_ref }}
+          CHANNEL: ${{ needs.validate.outputs.channel }}
+          WEB_REF: ${{ needs.validate.outputs.web_ref }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
           SHELL_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -246,7 +272,10 @@ jobs:
           PRERELEASE_FLAG="--prerelease"
           NOTES="Desktop ${VERSION} (${CHANNEL} channel). Web app source: ${WEB_REF}. Shell commit: ${SHELL_SHA}."
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if [ -n "$RELEASE_TAG" ]; then
+            # The beta release already has its own notes; only the installers are added to it.
+            gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          elif gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists. Desktop versions are never overwritten; refreshing the channel feed only."
           else
             gh release create "$TAG" --target "$SHELL_SHA" --title "Desktop ${VERSION}" --notes "$NOTES" --latest=false $PRERELEASE_FLAG artifacts/*
@@ -256,6 +285,14 @@ jobs:
             gh release create "$FEED_TAG" --target "$SHELL_SHA" --title "Desktop ${CHANNEL} channel" \
               --notes "Rolling feed the desktop app reads for updates. Download installers from the versioned desktop-v releases." \
               --prerelease --latest=false
+          fi
+          # The beta feed never goes backwards, so a re-run of an older release cannot replace a newer one.
+          if [ "$CHANNEL" = "beta" ] && gh release download "$FEED_TAG" --pattern latest.yml --output feed.yml 2>/dev/null; then
+            CURRENT=$(sed -n 's/^version: *//p' feed.yml | tr -d "'\r")
+            if [ "$CURRENT" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" = "$CURRENT" ]; then
+              echo "::warning::The beta feed already serves ${CURRENT}; leaving it in place."
+              exit 0
+            fi
           fi
           # Upload first so the feed always has valid metadata, then prune files from older versions.
           gh release upload "$FEED_TAG" artifacts/* --clobber
