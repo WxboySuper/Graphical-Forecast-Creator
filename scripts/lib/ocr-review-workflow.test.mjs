@@ -644,6 +644,26 @@ test('a force-pushed finding commit clears a high thread when a flagged line cha
   assert.deepEqual(failures, []);
 });
 
+test('a force-pushed finding commit clears a high thread when only the indentation was fixed', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: 'const a = 1;\n  if (!ok) return;\nconst b = 2;\n' },
+  });
+  assert.deepEqual(failures, []);
+});
+
+test('a force-pushed finding commit with a CRLF head file still blocks unchanged lines', async () => {
+  const { failures } = await runGate({
+    threads: [botThread({ diffHunk: HUNK })],
+    contents: { [`${FILE}@${HEAD}`]: NEW_HEAD_BLOB },
+    commitErrors: { [ORIGIN]: 404 },
+    blobs: { [NEW_HEAD_BLOB]: FLAGGED_TEXT.replace(/\n/g, '\r\n') },
+  });
+  assert.equal(failures.length, 1);
+});
+
 test('a force-pushed finding commit clears a high thread when the flagged file is gone at head', async () => {
   const { failures } = await runGate({
     threads: [botThread({ diffHunk: HUNK })],

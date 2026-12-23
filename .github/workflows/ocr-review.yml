@@ -587,7 +587,7 @@ jobs:
             // they match almost any file. A hunk with no such line is unusable.
             const flaggedLinesOf = (hunk) => String(hunk || '').split('\n')
               .filter((line) => line.startsWith(' ') || line.startsWith('+'))
-              .map((line) => line.slice(1).trim())
+              .map((line) => line.slice(1).trimEnd())
               .filter((line) => line.length > 0);
             // A blob's text, decoded from the git data API, which answers for
             // any file size. Each blob is read once.
@@ -608,7 +608,7 @@ jobs:
                   // head instead of the blobs. A file gone at head is fixed.
                   const headBlob = await blobAt(path, headSha);
                   if (headBlob !== null) {
-                    const headLines = new Set((await textOf(headBlob)).split('\n').map((line) => line.trim()));
+                    const headLines = new Set((await textOf(headBlob)).split('\n').map((line) => line.trimEnd()));
                     // Still blocking only while every flagged line is in head.
                     // Any line that changed means the flagged code was touched.
                     if (flagged.every((line) => headLines.has(line))) unfixed.push(path);
