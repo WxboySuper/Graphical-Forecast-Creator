@@ -1,0 +1,16 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  h_47d0a2826d5f8b 76-86
+src/components/PrivacyPolicy/PrivacyPolicyContentV5.tsx
+  h_47d0a2826d5f8b 8-38,221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7828f9930395f8d8a992847d5a18ba8516d2aabc",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
