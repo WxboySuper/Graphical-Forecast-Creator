@@ -27,6 +27,7 @@ const CLOUD_CYCLES_COLLECTION = 'cloudCycles';
 const PAYLOAD_SUBCOLLECTION = 'payload';
 const PAYLOAD_DOC_ID = 'payload';
 const LEGACY_DELETE_BLOCKED = 'This is an older cloud copy that cannot be deleted on its own while other older copies exist.';
+const LEGACY_DELETE_HIDDEN_BLOCKED = 'This older cloud copy is stored with older entries the library cannot show. Deleting it would remove those too, so nothing was deleted.';
 const LEGACY_RENAME_BLOCKED = 'This is an older cloud copy that cannot be renamed. Load it and save it as a new cycle instead.';
 
 /** Metadata-only Firestore document shape; the forecast payload lives in the `payload` subcollection. */
@@ -637,8 +638,19 @@ const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise
   const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
   if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
 
-  // Check this first so a refused delete leaves every copy in place.
-  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
+  // Check this first so a refused delete leaves every copy in place. Only entries
+  // the library lists count as other copies; unlisted entries are still refused
+  // because the whole field must go, and that would remove them unseen.
+  if (isLegacy) {
+    const otherKeys = Object.keys(legacyStore ?? {}).filter((key) => key !== params.cycleId);
+    const listedOthers = otherKeys.filter((key) => normalizeCloudCycleRecord({
+      cycleId: key,
+      rawRecord: legacyStore?.[key],
+      fallbackUserId: params.userId,
+    }));
+    if (listedOthers.length > 0) return { success: false, error: LEGACY_DELETE_BLOCKED };
+    if (otherKeys.length > 0) return { success: false, error: LEGACY_DELETE_HIDDEN_BLOCKED };
+  }
 
   if (hosted) {
     await deleteDoc(getCloudCyclePayloadDocRef({ cycleId: params.cycleId }));
