@@ -1,0 +1,22 @@
+src/components/ForecastWorkspace/AutoSaveConflictNotice.test.tsx
+  s_360b3aa7c5c428::t_6ffcda12ee884b 43-44,47
+  s_360b3aa7c5c428::t_ecbc26eb293058 15
+  s_360b3aa7c5c428::t_950fbd03d34f4b 132-142
+  s_360b3aa7c5c428::t_c7ae4c99e92e48 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "006fa6887658f0571a104cfe48ff946120d8110b",
+  "prompts": {},
+  "sessions": {
+    "s_360b3aa7c5c428": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c52478a-a835-487d-b160-be0967c4e173",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

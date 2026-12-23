@@ -1,0 +1,19 @@
+docs/operations/v3-cutover-decisions.md
+  s_96dcdcf1b4069f::t_ff32d0074b3479 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bdade4d19583615134616009f67e43ba6a701c71",
+  "prompts": {},
+  "sessions": {
+    "s_96dcdcf1b4069f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5f2b13adffe0EJAZm6VxGnKax",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

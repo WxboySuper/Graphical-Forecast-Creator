@@ -1,0 +1,19 @@
+cloudflare/custom-product-cap.test.mjs
+  s_360b3aa7c5c428::t_a633861e409f11 1-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a506f3587d370ad81b2e424b42fa5a206a07bca2",
+  "prompts": {},
+  "sessions": {
+    "s_360b3aa7c5c428": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c52478a-a835-487d-b160-be0967c4e173",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

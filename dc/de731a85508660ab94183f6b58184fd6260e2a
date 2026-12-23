@@ -1,0 +1,22 @@
+src/pages/ForecastPage.tsx
+  s_360b3aa7c5c428::t_1ecd907d1e3fc0 864
+src/components/ForecastWorkspace/AutoSaveConflictNotice.tsx
+  s_360b3aa7c5c428::t_a3f38157120b32 22-23,27-33
+  s_360b3aa7c5c428::t_f135fceccfc702 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dcde731a85508660ab94183f6b58184fd6260e2a",
+  "prompts": {},
+  "sessions": {
+    "s_360b3aa7c5c428": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c52478a-a835-487d-b160-be0967c4e173",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
