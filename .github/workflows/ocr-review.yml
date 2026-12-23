@@ -249,7 +249,9 @@ jobs:
           pr_number: ${{ steps.pr-refs.outputs.pr_number }}
 
       - name: Record the completed review
-        if: steps.ocr.outcome == 'success'
+        # A finding with no inline thread has nothing to block it later, so
+        # such a run is not recorded and the next push is reviewed again.
+        if: steps.ocr.outcome == 'success' && steps.ocr.outputs.comments_failed == '0' && steps.ocr.outputs.comments_routed == '0'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}

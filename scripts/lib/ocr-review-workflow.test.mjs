@@ -97,7 +97,9 @@ test('the model is not called again once a review has succeeded', () => {
   assert.match(skip.run, /github-actions\[bot\]/);
   assert.match(skip.run, /after_open=true/);
   const record = workflow.jobs['ocr-review'].steps.find((step) => step.name === 'Record the completed review');
-  assert.equal(record.if, "steps.ocr.outcome == 'success'");
+  assert.match(record.if, /steps\.ocr\.outcome == 'success'/);
+  assert.match(record.if, /comments_failed == '0'/);
+  assert.match(record.if, /comments_routed == '0'/);
   assert.match(record.run, /<!-- ocr-reviewed -->/);
 });
 
@@ -434,6 +436,14 @@ test('a resolved high thread still blocks the head when the review does not repo
   // what clears the check.
   const { failures } = await runGate({ threads: [botThread({ resolved: true })], contents: SAME });
   assert.equal(failures.length, 1);
+});
+
+test('a push after the opening review keeps high threads blocking until the file changes', async () => {
+  const after = { skipped: 'true', afterOpen: 'true', outcome: 'skipped' };
+  const unchanged = await runGate({ ...after, threads: [botThread({ resolved: true })], contents: SAME });
+  assert.equal(unchanged.failures.length, 1);
+  const changed = await runGate({ ...after, threads: [botThread()], contents: CHANGED });
+  assert.deepEqual(changed.failures, []);
 });
 
 test('a rerun of the same head keeps an unfixed high thread blocking', async () => {
