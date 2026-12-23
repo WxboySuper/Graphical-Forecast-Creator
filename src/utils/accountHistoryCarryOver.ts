@@ -144,14 +144,22 @@ export const hasUncarriedHistory = (newId: AccountId): boolean => {
   }
 };
 
-/** Copies one key and records it. Returns false when storage refused the write. */
-const carryKey = (key: StorageKey, target: StorageKey, newId: AccountId): boolean => {
+/**
+ * Records one key, then copies it. Recording first means a full storage can never
+ * leave a copy unrecorded, which a retry would add to the totals again.
+ */
+const carryKey = (key: StorageKey, target: StorageKey, newId: AccountId): void => {
+  const doneKey = `${DONE_PREFIX}:${newId}`;
+  const done = readDone(newId);
+  try {
+    localStorage.setItem(doneKey, JSON.stringify([...done, key]));
+  } catch {
+    return;
+  }
   try {
     copyKey(key, target);
-    localStorage.setItem(`${DONE_PREFIX}:${newId}`, JSON.stringify([...readDone(newId), key]));
-    return true;
   } catch {
-    return false;
+    localStorage.setItem(doneKey, JSON.stringify(done));
   }
 };
 

@@ -88,6 +88,22 @@ describe('carrying saved history over to a new account id', () => {
     expect(loadForecastLedger(NEW)).toHaveLength(1);
   });
 
+  test('never adds totals twice when recording the copy fails', () => {
+    put(getCycleHistoryStorageKey(OLD), { cycles: [cycle('c1')], lifetimeCycleStats: { totalCyclesMade: 4, totalForecastsMade: 4 } });
+    put(getCycleHistoryStorageKey(NEW), { cycles: [], lifetimeCycleStats: { totalCyclesMade: 1, totalForecastsMade: 1 } });
+    const write = Storage.prototype.setItem;
+    const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key.startsWith('gfc-history-carried-over')) throw new Error('quota');
+      write.call(this, key, value);
+    });
+    carryOverAccountHistory(OLD, NEW);
+    spy.mockRestore();
+
+    carryOverAccountHistory(OLD, NEW);
+
+    expect(read(getCycleHistoryStorageKey(NEW)).lifetimeCycleStats.totalCyclesMade).toBe(5);
+  });
+
   test('leaves other accounts alone', () => {
     put(getForecastLedgerStorageKey('someoneElse'), [entry('2026-05-01')]);
     carryOverAccountHistory(OLD, NEW);
