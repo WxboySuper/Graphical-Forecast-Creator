@@ -461,6 +461,29 @@ export const runLateDataSync = async ({
  * @param {object} options
  * @param {Array<{id: string}>|null} openMonitorIncidents null when the incident list could not be loaded
  */
+const closeOrphanedMonitorOutageReports = async (api) => {
+  const orphanIds = await listOpenStatusReportIds({
+    token: api.token,
+    statusPageId: api.statusPageId,
+    resourceId: api.resourceId,
+    title: MONITOR_DOWN_TITLE,
+  }, api.fetchImpl);
+  for (const reportId of orphanIds) {
+    try {
+      await createStatusUpdate({
+        token: api.token,
+        statusPageId: api.statusPageId,
+        resourceId: api.resourceId,
+        reportId,
+        message: MONITOR_RECOVERY_MESSAGE,
+        resourceStatus: 'resolved',
+      }, api.fetchImpl);
+    } catch (error) {
+      if (!isTerminalBetterStackStateError(error)) throw error;
+      console.error('[tstm-status] orphaned monitor outage report already closed in Better Stack; skipping', errorLogText(error));
+    }
+  }
+};
 export const runMonitorOutageSync = async ({
   api, state, persist, openMonitorIncidents,
 }) => {
@@ -536,6 +559,8 @@ export const runMonitorOutageSync = async ({
       state.trackedMonitorIncidentId = null;
       await persist();
     });
+  } else if (!activeMonitor && !state.monitorOutageReportId) {
+    await runSyncStep(errors, 'orphaned monitor outage report close', () => closeOrphanedMonitorOutageReports(api));
   } else if (activeMonitor && state.trackedMonitorIncidentId && activeMonitor.id !== state.trackedMonitorIncidentId) {
     state.trackedMonitorIncidentId = activeMonitor.id;
     await persist();
