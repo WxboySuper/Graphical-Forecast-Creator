@@ -127,16 +127,19 @@ const assertRequestTokenProviderIsCurrent = (provider: BetaApiTokenProvider, gen
 export const SESSION_REJECTED_ERROR = 'Your sign-in was not accepted. Sign in again.';
 const REJECTED_COOLDOWN_MS = 60_000;
 let rejectedUntil = 0;
+let rejectionEpoch = 0;
 
 /** Lets the next request reach the Worker again, for a manual retry or a changed sign-in. */
-export const clearBetaSessionRejection = (): void => { rejectedUntil = 0; };
+export const clearBetaSessionRejection = (): void => { rejectedUntil = 0; rejectionEpoch += 1; };
 
 /** Sends a request that carries the session token. After a 401 nothing else is sent for a minute. */
 export const sendBetaRequest = async (path: string, init: RequestInit): Promise<Response> => {
   if (Date.now() < rejectedUntil) throw new Error(SESSION_REJECTED_ERROR);
+  const epoch = rejectionEpoch;
   const response = await fetch(path, init);
   if (response.status !== 401) return response;
-  rejectedUntil = Date.now() + REJECTED_COOLDOWN_MS;
+  // A late answer for an earlier sign-in must not block the new one.
+  if (epoch === rejectionEpoch) rejectedUntil = Date.now() + REJECTED_COOLDOWN_MS;
   throw new Error(SESSION_REJECTED_ERROR);
 };
 

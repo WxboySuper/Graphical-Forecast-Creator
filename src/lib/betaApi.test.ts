@@ -1,4 +1,4 @@
-import { SESSION_REJECTED_ERROR, clearBetaSessionRejection, fetchBetaApi, getBetaApiToken, setBetaApiTokenProvider } from './betaApi';
+import { SESSION_REJECTED_ERROR, sendBetaRequest, clearBetaSessionRejection, fetchBetaApi, getBetaApiToken, setBetaApiTokenProvider } from './betaApi';
 
 describe('beta Worker token provider lifecycle', () => {
   afterEach(() => {
@@ -99,5 +99,18 @@ describe('a session the Worker rejects', () => {
     setBetaApiTokenProvider(async () => 'fresh-token');
     await call();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('ignores a late 401 that belongs to an earlier sign-in', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const fetchMock = jest.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }))
+      .mockResolvedValue({ status: 200, ok: true });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const late = sendBetaRequest('/api/user/entitlement', {}).catch(() => undefined);
+    setBetaApiTokenProvider(async () => 'new-token');
+    answer({ status: 401, ok: false });
+    await late;
+    await expect(fetchBetaApi('/api/me/bootstrap')).resolves.toMatchObject({ status: 200 });
   });
 });
