@@ -1,0 +1,19 @@
+desktop/src/update-errors.cjs
+  s_d966e436e3815b::t_34edc1b9d44909 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9059456b3c761f329a49f856ad09214ddffe5c3",
+  "prompts": {},
+  "sessions": {
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
