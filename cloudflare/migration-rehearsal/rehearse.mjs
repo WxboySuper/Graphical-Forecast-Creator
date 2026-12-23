@@ -41,11 +41,14 @@ export function splitSqlStatements(sql) {
   let current = '';
   let quote = '';
   let triggerDepth = 0;
+  let triggerStatement = false;
+  let bracketIdentifier = false;
   const flush = () => {
     const statement = current.trim();
     if (statement) statements.push(statement);
     current = '';
     triggerDepth = 0;
+    triggerStatement = false;
   };
   for (let i = 0; i < sql.length; i += 1) {
     const char = sql[i];
@@ -55,6 +58,11 @@ export function splitSqlStatements(sql) {
       if (char === quote) {
         if (next === quote) { current += next; i += 1; } else quote = '';
       }
+      continue;
+    }
+    if (bracketIdentifier) {
+      current += char;
+      if (char === ']') bracketIdentifier = false;
       continue;
     }
     if (char === '-' && next === '-') {
@@ -67,6 +75,7 @@ export function splitSqlStatements(sql) {
       current += ' ';
       continue;
     }
+    if (char === '[') { bracketIdentifier = true; current += char; continue; }
     if (char === "'" || char === '"' || char === '`') {
       quote = char;
       current += char;
@@ -78,14 +87,15 @@ export function splitSqlStatements(sql) {
       const word = sql.slice(i, end);
       const upper = word.toUpperCase();
       current += word;
-      if (TRIGGER_START.test(current)) {
+      if (!triggerStatement && TRIGGER_START.test(current)) triggerStatement = true;
+      if (triggerStatement) {
         if (upper === 'BEGIN' || upper === 'CASE') triggerDepth += 1;
         else if (upper === 'END' && triggerDepth > 0) triggerDepth -= 1;
       }
       i = end - 1;
       continue;
     }
-    if (char === ';' && !(TRIGGER_START.test(current) && triggerDepth > 0)) {
+    if (char === ';' && !(triggerStatement && triggerDepth > 0)) {
       flush();
       continue;
     }
@@ -250,7 +260,16 @@ export function signStripePayload(rawBody, secret = STRIPE_WEBHOOK_SECRET, times
   return `t=${timestampSeconds},v1=${signature}`;
 }
 
-async function readAllRows(db, table, orderBy) {
+const ROW_QUERY_ORDER = Object.freeze({
+  users: ['clerk_id'], user_settings: ['user_id'], user_entitlements: ['user_id'], user_metrics: ['user_id'],
+  cloud_cycles: ['user_id, id'], workflow_awareness: ['user_id, cycle_id'], custom_products: ['user_id, slot_id'],
+  billing_cleanup_queue: ['stripe_customer_id'],
+});
+
+export async function readAllRows(db, table, orderBy) {
+  if (!Object.hasOwn(ROW_QUERY_ORDER, table) || !ROW_QUERY_ORDER[table].includes(orderBy)) {
+    throw new Error(`Unsupported rehearsal row query: ${table} ORDER BY ${orderBy}`);
+  }
   const rows = [];
   let offset = 0;
   while (true) {
@@ -635,6 +654,7 @@ async function runQuotaProbes({ env, people, privateKey }) {
     return person;
   };
   const token = (person) => createRehearsalToken(person.clerkId, privateKey, `probe-${person.clerkId}`);
+  // Tighten to [409] once #1910 is resolved.
   const allowedStatuses = [200, 409];
   const addProbe = (name, status, schemaExpectation) => probes.push({
     name,
@@ -642,7 +662,7 @@ async function runQuotaProbes({ env, people, privateKey }) {
     allowedStatuses,
     pass: allowedStatuses.includes(status),
     documentedStatus: 409,
-    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409)',
+    documentedExpectation: 'docs/research/beta-clerk-auth-migration.md says additional creates stay blocked until the account is below quota (409); see #1910',
     schemaExpectation,
     divergentFromDocumented: status !== 409,
   });
@@ -682,7 +702,10 @@ async function runQuotaProbes({ env, people, privateKey }) {
   response = await worker.fetch(new Request(`${ORIGIN}/api/workflow-awareness`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${token(workflowPerson)}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ record: { metadata: { cycleId: 'probe-workflow-cycle' }, note: 'probe' } }),
+    body: JSON.stringify({ record: { consentVersion: 1, schemaVersion: 1, metadata: {
+      cycleId: 'probe-workflow-cycle', workflowId: 'probe-workflow', cycleDate: '2026-12-14', status: 'completed',
+      outlookVersions: [], createdAt: '2026-12-14T00:00:00.000Z', updatedAt: '2026-12-14T00:00:00.000Z',
+    } } }),
   }), env);
   addProbe(
     'create a new workflow record on an account with 200 migrated records (new-account limit is 200)',
@@ -772,7 +795,7 @@ export async function runRehearsal({ seed = 20261214, limit = 0 } = {}) {
     }
 
     for (const person of people.filter((entry) => entry.afterMigration === 'delete-account' && entry.httpStatus === 200)) {
-      await __test.deleteBetaUserData(person.clerkId, env);
+      await __test.handleClerkUserDeleted(person.clerkId, env);
       deletedClerkIds.add(person.clerkId);
     }
 

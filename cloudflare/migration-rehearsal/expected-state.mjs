@@ -75,7 +75,8 @@ export function expectedRefreshedEntitlement(snapshotEntitlement, person) {
     stripeSubscriptionId: intent.subscriptionId,
     cancelAtPeriodEnd: intent.cancelAtPeriodEnd,
     currentPeriodEnd: new Date(intent.currentPeriodEndSeconds * 1000).toISOString(),
-    planInterval: intent.interval === 'year' ? 'annual' : 'monthly',
+    planInterval: intent.interval === 'year' ? 'annual'
+      : intent.interval === 'month' ? 'monthly' : base.planInterval,
     effectiveSource: betaOverrideActive ? 'beta_override' : stripeSource,
     pendingStripeSync: false,
     // The Worker stamps lastStripeEventCreated with the refresh attempt time

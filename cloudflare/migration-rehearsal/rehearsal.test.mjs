@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import worker from '../beta-clerk-d1-worker.mjs';
 import {
   createLocalD1, createRehearsalKeys, createRehearsalToken, createRehearsalEnv,
-  installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllTables,
+  installExternalStubs, callBootstrap, postStripeEvent, entitlementFor, readAllRows, readAllTables,
   verifyPerson, splitSqlStatements, parseArgs, STALE_PROCESSING_CLAIM_AGE_MS,
 } from './rehearse.mjs';
 import {
   buildSnapshotManifest, exactPayload, generateSyntheticPeople, simulateExporterExport, emailHash, buildProbeProduct,
 } from './synthetic-users.mjs';
-import { actualChecksums } from './expected-state.mjs';
+import { actualChecksums, expectedRefreshedEntitlement } from './expected-state.mjs';
 
 const ORIGIN = 'https://beta.gfcweather.com';
 
@@ -163,6 +163,42 @@ test('SQL splitter keeps trigger bodies, CASE blocks, quotes, and comments toget
   assert.match(statements[1], /CREATE TRIGGER[\s\S]*CASE[\s\S]*END$/i);
   assert.match(statements[2], /quoted;column/);
   assert.doesNotMatch(statements[2], /trailing/);
+});
+
+test('SQL splitter supports bracket identifiers and keeps unterminated quoted tails intact', () => {
+  assert.deepEqual(splitSqlStatements('CREATE TABLE [odd;name] ([key] TEXT); SELECT [key] FROM [odd;name];'), [
+    'CREATE TABLE [odd;name] ([key] TEXT)', 'SELECT [key] FROM [odd;name]',
+  ]);
+  assert.deepEqual(splitSqlStatements("SELECT 'unterminated; tail;"), ["SELECT 'unterminated; tail;"]);
+});
+
+test('readAllRows rejects unapproved SQL identifiers before preparing a query', async () => {
+  let prepared = false;
+  const db = { prepare() { prepared = true; throw new Error('should not prepare'); } };
+  await assert.rejects(readAllRows(db, 'users; DROP TABLE users', 'clerk_id'), /Unsupported rehearsal row query/);
+  await assert.rejects(readAllRows(db, 'users', 'clerk_id DESC'), /Unsupported rehearsal row query/);
+  assert.equal(prepared, false);
+});
+
+test('refreshed entitlement preserves snapshot interval for unknown Stripe interval', () => {
+  const person = makePerson({
+    clerkId: 'user_interval', email: 'interval@example.invalid', legacyUid: 'legacy_interval',
+    stripeIntent: { ...premiumIntent('user_interval'), interval: 'week' },
+  });
+  const expected = expectedRefreshedEntitlement({ planInterval: 'annual' }, person);
+  assert.equal(expected.planInterval, 'annual');
+});
+
+test('synthetic byte counts are computed only when requested', () => {
+  const person = generateSyntheticPeople(1234)[0];
+  assert.equal(Object.getOwnPropertyDescriptor(person, 'rawBytes')?.get instanceof Function, true);
+  const before = person.rawBytes;
+  assert.equal(before, Buffer.byteLength(JSON.stringify(person.raw ?? {}), 'utf8'));
+  const snapshots = simulateExporterExport([person]);
+  if (snapshots.size) {
+    assert.equal(Object.getOwnPropertyDescriptor(person, 'snapshotBytes')?.get instanceof Function, true);
+    assert.equal(person.snapshotBytes, Buffer.byteLength(JSON.stringify(person.snapshot), 'utf8'));
+  }
 });
 
 test('CLI argument parsing validates integer seed and limit values', () => {
