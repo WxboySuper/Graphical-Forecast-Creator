@@ -530,12 +530,15 @@ const restoreAvailableSession = (
   currentSession: { forecastCycle: ReturnType<typeof selectForecastCycle>; discussionDraftsByScope: RootState['forecast']['discussionDraftsByScope']; onCloudCycleLoaded?: (cloudCycle: { id: string; label: string }) => void },
   userId?: string | null,
   workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
-) => {
+): { restored: boolean; restoredStoredAutoSave: boolean } => {
   // Older builds keyed pending cloud handoffs without a workspace. Adopt them
   // before reading this workspace's slot so a pending load survives the trip.
   migrateLegacyCloudSessionStorage({ userId, workspaceId });
-  return restoreCloudSession({ dispatch, addToast, onCloudCycleLoaded: currentSession.onCloudCycleLoaded, userId, workspaceId })
-    || restoreLocalSession({ dispatch, addToast, currentSession, userId, workspaceId });
+  if (restoreCloudSession({ dispatch, addToast, onCloudCycleLoaded: currentSession.onCloudCycleLoaded, userId, workspaceId })) {
+    return { restored: true, restoredStoredAutoSave: false };
+  }
+  const restoredStoredAutoSave = restoreLocalSession({ dispatch, addToast, currentSession, userId, workspaceId });
+  return { restored: restoredStoredAutoSave, restoredStoredAutoSave };
 };
 
 /**
@@ -621,11 +624,19 @@ export const useSessionRestore = (
         return;
       }
       appliedRestoreKeyRef.current = restoreKey;
-      setRestoredSession(restoreAvailableSession(dispatch, addToast, {
+      const restore = restoreAvailableSession(dispatch, addToast, {
         forecastCycle: forecastCycleRef.current,
         discussionDraftsByScope: initialDraftsRef.current,
         onCloudCycleLoaded: onCloudCycleLoadedRef.current,
-      }, userId, workspaceId));
+      }, userId, workspaceId);
+      setRestoredSession(restore.restored);
+      // Only a loaded stored autosave makes this tab's editor match the other tab's save. A skipped
+      // restore keeps the conflict open, so this tab cannot overwrite that save.
+      if (restore.restoredStoredAutoSave) {
+        // The restore is not a user edit: the debounce must not write it back and bounce the conflict.
+        markAutoSaveLoadedFromOtherTab(userId, workspaceId);
+        resolveAutoSaveConflict(getAutoSaveStorageKey(userId, workspaceId));
+      }
       markAutoSaveRestored(userId, workspaceId);
     } catch {
       setRestoredSession(false);

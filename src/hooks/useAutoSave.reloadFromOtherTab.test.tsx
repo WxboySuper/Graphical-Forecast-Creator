@@ -8,7 +8,7 @@ import { Provider } from 'react-redux';
 import { act, render } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView } from '../store/forecastSlice';
-import { reloadAutoSaveFromOtherTab } from '../pages/forecastPageController';
+import { reloadAutoSaveFromOtherTab, useSessionRestore } from '../pages/forecastPageController';
 import { serializeForecastWorkspace } from '../utils/forecastWorkspacePersistenceAdapter';
 import { getAutoSaveStorageKey, isAutoSaveConflicted, markAutoSaveRestored, useAutoSave } from './useAutoSave';
 import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
@@ -131,5 +131,39 @@ describe('accepting the other tab version (issue #2334)', () => {
     expect(localStorage.getItem(KEY)).not.toBe(loadedValue);
     expect(localStorage.getItem(KEY)).toContain('"zoom":11');
     expect(isAutoSaveConflicted(KEY)).toBe(false);
+  });
+
+  test('restoring the other tab version after a remount does not rewrite storage (issue #2306)', () => {
+    const loadedValue = otherTabPayload(9);
+    const Restorer = () => {
+      const { forecastCycle, discussionDraftsByScope, currentMapView, workflowMetadata } = store.getState().forecast;
+      useSessionRestore(store.dispatch as never, jest.fn(), {
+        forecastCycle, discussionDraftsByScope, currentMapView, workflowMetadata,
+      }, null, 'severe');
+      return null;
+    };
+    const tree = (restore: boolean) => (
+      <Provider store={store}>
+        <Harness />
+        {restore ? <Restorer /> : null}
+      </Provider>
+    );
+    const view = render(tree(false));
+    markAutoSaveRestored(undefined, 'severe');
+    editZoom(6);
+    advanceDebounce();
+    act(() => {
+      localStorage.setItem(KEY, loadedValue);
+      window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: loadedValue }));
+    });
+    editZoom(7);
+    advanceDebounce();
+    expect(isAutoSaveConflicted(KEY)).toBe(true);
+
+    view.rerender(tree(true));
+    expect(isAutoSaveConflicted(KEY)).toBe(false);
+    advanceDebounce();
+
+    expect(localStorage.getItem(KEY)).toBe(loadedValue);
   });
 });

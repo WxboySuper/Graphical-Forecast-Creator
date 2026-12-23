@@ -563,3 +563,81 @@ describe('reloadAutoSaveFromOtherTab', () => {
     expect(isAutoSaveConflicted(key)).toBe(true);
   });
 });
+
+describe('useSessionRestore and an open cross-tab conflict', () => {
+  const key = getAutoSaveStorageKey(null, 'severe');
+  const otherTabValue = () => JSON.stringify(serializeForecastWorkspace(
+    'severe',
+    createForecastCycle(),
+    { center: [39.8, -98.5], zoom: 9 },
+  ));
+
+  /** Leaves this tab on its own saved version, then has the other tab save over it. */
+  const openConflictFromOtherTab = (value: string) => {
+    localStorage.setItem(key, JSON.stringify({ marker: 'this-tab' }));
+    rememberAutoSaveVersion(key);
+    localStorage.setItem(key, value);
+    observeAutoSaveStorage(key);
+    expect(isAutoSaveConflicted(key)).toBe(true);
+  };
+
+  beforeEach(() => {
+    resetAutoSaveVersionGuard();
+  });
+
+  afterEach(() => {
+    resetAutoSaveVersionGuard();
+    localStorage.clear();
+  });
+
+  test('clears the conflict when the editor restores the stored autosave after a remount', () => {
+    const storedValue = otherTabValue();
+    openConflictFromOtherTab(storedValue);
+    const dispatch = jest.fn();
+
+    const { unmount } = renderHook(() => useSessionRestore(
+      dispatch,
+      jest.fn(),
+      {
+        forecastCycle: createForecastCycle(),
+        discussionDraftsByScope: {},
+        currentMapView: { center: [0, 0] as [number, number], zoom: 4 },
+        workflowMetadata: undefined,
+      },
+      null,
+      'severe',
+    ));
+
+    const types = dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
+    expect(types).toContain('forecast/restoreForecastCycle');
+    expect(isAutoSaveConflicted(key)).toBe(false);
+    expect(localStorage.getItem(key)).toBe(storedValue);
+    unmount();
+  });
+
+  test('keeps the conflict and the other tab save when the restore is skipped', () => {
+    const storedValue = otherTabValue();
+    openConflictFromOtherTab(storedValue);
+    const dispatch = jest.fn();
+
+    const { unmount } = renderHook(() => useSessionRestore(
+      dispatch,
+      jest.fn(),
+      {
+        forecastCycle: createForecastCycle(),
+        // In-memory discussion drafts make the editor skip the stored restore.
+        discussionDraftsByScope: { 'severe:day1': { text: 'live draft' } } as never,
+        currentMapView: { center: [0, 0] as [number, number], zoom: 4 },
+        workflowMetadata: undefined,
+      },
+      null,
+      'severe',
+    ));
+
+    const types = dispatch.mock.calls.map(([action]) => (action as { type: string }).type);
+    expect(types).not.toContain('forecast/restoreForecastCycle');
+    expect(isAutoSaveConflicted(key)).toBe(true);
+    expect(localStorage.getItem(key)).toBe(storedValue);
+    unmount();
+  });
+});
