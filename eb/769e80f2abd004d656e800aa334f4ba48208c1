@@ -1,0 +1,21 @@
+desktop/src/updater.cjs
+  s_d966e436e3815b::t_201309661ac2c1 67-68
+  s_d966e436e3815b::t_fb9e2d2f238d6d 6
+  s_d966e436e3815b::t_03f8b0a34814c9 45,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb769e80f2abd004d656e800aa334f4ba48208c1",
+  "prompts": {},
+  "sessions": {
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
