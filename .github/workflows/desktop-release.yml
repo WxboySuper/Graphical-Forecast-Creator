@@ -287,7 +287,10 @@ jobs:
               --prerelease --latest=false
           fi
           # The beta feed never goes backwards, so a re-run of an older release cannot replace a newer one.
-          if [ "$CHANNEL" = "beta" ] && gh release download "$FEED_TAG" --pattern latest.yml --output feed.yml 2>/dev/null; then
+          # A failed read stops the run (set -e) instead of skipping the check.
+          FEED_ASSETS=$(gh release view "$FEED_TAG" --json assets --jq '.assets[].name')
+          if [ "$CHANNEL" = "beta" ] && grep -qx latest.yml <<<"$FEED_ASSETS"; then
+            gh release download "$FEED_TAG" --pattern latest.yml --output feed.yml
             CURRENT=$(sed -n 's/^version: *//p' feed.yml | tr -d "'\r")
             if [ "$CURRENT" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" = "$CURRENT" ]; then
               echo "::warning::The beta feed already serves ${CURRENT}; leaving it in place."
