@@ -2031,6 +2031,13 @@ button.winter-timeline__link:hover {
     align-items: flex-start;
     padding-top: 116px;
   }
+
+  /* Cap the card to the map area so a short phone map scrolls the card, keeping its buttons reachable. */
+  .winter-stage .winter-empty-card,
+  .winter-bottom__map .winter-empty-card {
+    max-height: 100%;
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 640px) {
