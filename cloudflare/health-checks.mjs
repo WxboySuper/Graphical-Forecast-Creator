@@ -323,12 +323,13 @@ const visibleHtml = (html) => {
     }
     if (html[cursor] !== '<') { cursor += 1; continue; }
     const end = tagEndIndex(html, cursor);
+    if (html[cursor + 1] === '/') { cursor = end; continue; }
     const name = tagName(html.slice(cursor, end));
     if (!RAW_TEXT_TAGS.has(name)) { cursor = end; continue; }
     output += html.slice(keptStart, end);
     const close = findRawClose(html, end, name);
     if (!close) return output;
-    if (name === 'title') output += html.slice(end, close.start).replace(START_TAG_PATTERN, '');
+    if (name === 'title') output += html.slice(end, close.start).replaceAll('<', ' ');
     else output += ' '.repeat(close.start - end);
     output += html.slice(close.start, close.end);
     cursor = close.end;
@@ -395,11 +396,11 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks every referenced bundle loads, fetching sequentially so asset markup cannot fan out unbounded.
+ * Checks up to the first 16 referenced bundles, fetching sequentially.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
- * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
+ * @returns {Promise<boolean>} True when every probed bundle loads as JavaScript. Bundles after the first 16 are not probed.
  */
 const bundlesAreAvailable = async (assets, bundles) => {
   for (const scriptUrl of bundles.slice(0, MAX_BUNDLE_PROBES)) {
