@@ -73,7 +73,8 @@ async function deliver(env, record) {
     // Building or sending the payload failed; the row is stored and is marked failed below.
   }
   try {
-    await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = ? WHERE id = ?').bind(result.status, result.threadId, record.id).run();
+    // COALESCE keeps a thread already recorded by a status update instead of overwriting or clearing it.
+    await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = COALESCE(discord_thread_id, ?) WHERE id = ?').bind(result.status, result.threadId, record.id).run();
   } catch {
     // A failed status update must not surface as an unhandled rejection.
   }
@@ -122,13 +123,18 @@ async function rememberThread(env, id, threadId) {
 
 async function deliverStatusUpdate(env, id, status) {
   try {
-    const item = await env.FEEDBACK_DB.prepare('SELECT id, category, message, build_target, discord_thread_id FROM feedback WHERE id = ?').bind(id).first();
+    const item = await env.FEEDBACK_DB.prepare('SELECT id, category, message, build_target, discord_thread_id, discord_status FROM feedback WHERE id = ?').bind(id).first();
     const target = item && updateTarget(env, item);
     if (!target) return 'skipped';
     const payload = statusUpdatePayload(item, status);
     const response = await post(env, target.url, payload, target.threadId);
     if (response.ok) return 'sent';
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
+    // The original delivery is still pending and will create and record the thread; do not start a competing one.
+    if (!target.threadId && item.discord_status === 'pending') {
+      const plain = await post(env, target.url, payload);
+      return plain.ok ? 'sent' : 'failed';
+    }
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
     if (!retry.ok) {

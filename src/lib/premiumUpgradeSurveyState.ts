@@ -45,6 +45,8 @@ export const consumePremiumUpgradeSurveyPreviewParam = (): boolean => {
   }
 };
 
+export const getPremiumUpgradeSurveyStatusKey = (userId: string): string => `${STATUS_PREFIX}${userId}`;
+
 export const PREMIUM_UPGRADE_SURVEY_GRACE_MS = 5 * 60 * 1000;
 
 /** True when dismiss/submit state can be stored for this browser session. */
@@ -63,7 +65,7 @@ export const canPersistPremiumUpgradeSurveyStatus = (): boolean => {
 export const getPremiumUpgradeSurveyStatus = (userId: string | undefined): PremiumUpgradeSurveyStatus | null => {
   if (!userId || !canPersistPremiumUpgradeSurveyStatus()) return null;
   try {
-    const stored = localStorage.getItem(`${STATUS_PREFIX}${userId}`);
+    const stored = localStorage.getItem(getPremiumUpgradeSurveyStatusKey(userId));
     if (stored === 'dismissed' || stored === 'submitted') return stored;
   } catch {
     return null;
@@ -77,7 +79,7 @@ export const setPremiumUpgradeSurveyStatus = (
   status: Exclude<PremiumUpgradeSurveyStatus, 'pending'>,
 ): void => {
   try {
-    localStorage.setItem(`${STATUS_PREFIX}${userId}`, status);
+    localStorage.setItem(getPremiumUpgradeSurveyStatusKey(userId), status);
   } catch {
     /* storage unavailable */
   }
