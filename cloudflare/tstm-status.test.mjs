@@ -1357,5 +1357,6 @@ test('a failed state write while adopting an open report leaves that report open
   fake.reports.push({ id: 'report-old', title: 'Auto-TSTM guidance is running late', resolved: false });
   const { bucket } = crashingBucket({});
   await assert.rejects(() => runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.posts.reports, 0);
   assert.equal(fake.reports[0].resolved, false);
 });

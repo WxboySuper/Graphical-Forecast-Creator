@@ -544,6 +544,11 @@ test('open-item lookups reject a row without an id', async () => {
   await assert.rejects(() => listOpenInternalIncidentIds({ token: 't', summary: 'T' }, fetchImpl), /without an id/);
 });
 
+test('open-item lookups reject a row with a blank id', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ data: [{ id: ' ', attributes: { title: 'T' } }] }), { status: 200 });
+  await assert.rejects(() => listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), /without an id/);
+});
+
 test('listOpenStatusReportIds skips a report that belongs to another resource', async () => {
   const report = (id, resource) => ({
     id, attributes: { title: 'T', aggregate_state: 'degraded', affected_resources: [{ status_page_resource_id: resource }] },

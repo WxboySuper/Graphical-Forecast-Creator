@@ -346,7 +346,7 @@ const listUnresolvedRows = async ({
     const { body, text } = await readResponseBody(response);
     if (!response.ok) throw apiError(`${label} failed`, response.status, body, { text, secrets: [token] });
     if (!Array.isArray(body?.data)) throw apiError(`${label} had invalid data`, response.status, body, { text, secrets: [token] });
-    if (body.data.some((row) => row?.id === undefined || row.id === null)) {
+    if (body.data.some((row) => String(row?.id ?? '').trim() === '')) {
       throw apiError(`${label} had a row without an id`, response.status, body, { text, secrets: [token] });
     }
     rows.push(...body.data);
