@@ -1,0 +1,22 @@
+cloudflare/beta-desktop-sign-in.mjs
+  h_47d0a2826d5f8b 24-28,39-40
+src/components/Beta/DesktopSignInCompletePage.test.tsx
+  h_47d0a2826d5f8b 69-75
+src/components/Beta/DesktopSignInCompletePage.tsx
+  h_47d0a2826d5f8b 15-16,34,56,64-69
+src/components/Beta/DesktopSignInPage.tsx
+  h_47d0a2826d5f8b 11,26-27,63-97
+src/components/Beta/desktopSignIn.ts
+  h_47d0a2826d5f8b 15-21,27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78354068f9fdf742836b98ae464b095c02066e66",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
