@@ -15,6 +15,7 @@ import {
   rememberAutoSaveVersion,
   reopenAutoSaveConflict,
   resolveAutoSaveConflict,
+  runAutoSaveKeyLocked,
   writeAutoSaveValue,
 } from './autoSaveVersionGuard';
 export {
@@ -454,10 +455,15 @@ const consumeFirstRender = (
 const commitScheduledAutoSave = ({ generation, pending, refs }: ScheduledAutoSaveCommit): void => {
   const { saveGenerationRef, pendingAutoSaveRef, saveTimeoutRef } = refs;
   saveTimeoutRef.current = null;
-  if (generation !== saveGenerationRef.current) return;
-  if (pendingAutoSaveRef.current !== pending) return;
-  pendingAutoSaveRef.current = null;
-  persistAutoSave(pending);
+  const isCurrent = () => generation === saveGenerationRef.current && pendingAutoSaveRef.current === pending;
+  if (!isCurrent()) return;
+  // Stay pending until the key lock is granted, so a pagehide flush can still write it synchronously.
+  // Re-check on grant: a newer edit, scope change or pagehide flush may have superseded it meanwhile.
+  runAutoSaveKeyLocked(getAutoSaveStorageKey(pending.userId, pending.workspaceId), () => {
+    if (!isCurrent()) return;
+    pendingAutoSaveRef.current = null;
+    persistAutoSave(pending);
+  });
 };
 
 /** Clears a scheduled debounce, flushing it when the storage scope already moved on. */
