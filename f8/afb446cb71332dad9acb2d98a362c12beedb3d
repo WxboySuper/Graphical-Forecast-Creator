@@ -1,0 +1,24 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  h_47d0a2826d5f8b 31-40,176-181,186-193
+.github/workflows/release-stable.yml
+  h_47d0a2826d5f8b 266-270
+scripts/release-stable-auth-backend.test.mjs
+  h_47d0a2826d5f8b 123,128,132-134
+src/components/PrivacyPolicy/PrivacyPolicyContentV5.tsx
+  h_47d0a2826d5f8b 3,8-11,14-16,43,70,195,203-206,224-225,241-242
+src/components/PrivacyPolicy/PrivacyPolicyModal.test.tsx
+  h_47d0a2826d5f8b 6,220-233
+src/components/PrivacyPolicy/privacyPolicyConfig.ts
+  h_47d0a2826d5f8b 10-14,89-99,118-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8afb446cb71332dad9acb2d98a362c12beedb3d",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
