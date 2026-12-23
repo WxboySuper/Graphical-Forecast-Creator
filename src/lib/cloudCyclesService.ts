@@ -722,6 +722,13 @@ const createRenamedCloudCycleDocument = async (
   };
 };
 
+/** Hosted records win over legacy copies with the same id; legacy records stay visible alongside hosted ones. */
+const mergeVisibleCycleMetadata = (
+  hosted: CloudCycleMetadata[],
+  legacy: CloudCycleMetadata[],
+): CloudCycleMetadata[] => [...hosted, ...legacy]
+  .filter((cycle, index, cycles) => cycles.findIndex((candidate) => candidate.id === cycle.id) === index);
+
 /**
  * Lists all cloud cycles for a user as metadata-only objects.
  * Payload JSON lives in a dedicated subcollection, so this query transfers
@@ -738,10 +745,7 @@ export async function listCloudCycles(
     const snapshot = await getDocs(query(getCloudCyclesCollectionRef(), where('userId', '==', userId)));
     const metadata = readCloudCycleMetadataFromQuery({ snapshot, fallbackUserId: userId });
     const legacyCycles = await readLegacyCloudCycles({ userId });
-    const visibleMetadata = [
-      ...metadata,
-      ...legacyCycles.map(toCloudCycleMetadata),
-    ].filter((cycle, index, cycles) => cycles.findIndex((candidate) => candidate.id === cycle.id) === index);
+    const visibleMetadata = mergeVisibleCycleMetadata(metadata, legacyCycles.map(toCloudCycleMetadata));
 
     if (visibleMetadata.length > 0) {
       // Read-time migration is intentionally absent: retain legacy records in the list even after hosted records exist.
@@ -874,30 +878,33 @@ export const subscribeToCloudCycles = (
     return () => { active = false; globalThis.clearInterval(timer); if (retryTimer !== undefined) globalThis.clearTimeout(retryTimer); };
   }
   let active = true;
+  let latestSnapshot = 0;
+  let legacyRead = false;
   try {
     const cyclesQuery = query(getCloudCyclesCollectionRef(), where('userId', '==', userId));
     const unsubscribe = onSnapshot(
       cyclesQuery,
       (querySnapshot) => {
         const metadata = readCloudCycleMetadataFromQuery({ snapshot: querySnapshot, fallbackUserId: userId });
-        if (metadata.length > 0) {
-          onUpdate(sortCloudCycleMetadata(metadata));
-          return;
-        }
-
+        // Merge legacy copies on every snapshot, matching listCloudCycles, so they stay listed once hosted cycles exist.
+        // A slow legacy read for an earlier snapshot must not overwrite a newer list.
+        const sequence = ++latestSnapshot;
+        // The first visit must not sit on "Loading" behind the legacy read. Later snapshots wait for a fresh read,
+        // because a cached legacy list could bring back a copy deleted since.
+        if (!legacyRead && metadata.length > 0) onUpdate(sortCloudCycleMetadata(metadata));
         readLegacyCloudCycles({ userId })
           .then((legacyCycles) => {
-            if (!active) {
+            if (!active || sequence !== latestSnapshot) {
               return;
             }
-            if (active) {
-              onUpdate(sortCloudCycleMetadata(legacyCycles.map(toCloudCycleMetadata)));
-            }
+            legacyRead = true;
+            onUpdate(sortCloudCycleMetadata(mergeVisibleCycleMetadata(metadata, legacyCycles.map(toCloudCycleMetadata))));
           })
           .catch((error: unknown) => {
-            if (active) {
-              onError?.(error instanceof Error ? error : new Error('Unable to load legacy cloud cycles.'));
+            if (!active || sequence !== latestSnapshot) {
+              return;
             }
+            onError?.(error instanceof Error ? error : new Error('Unable to load legacy cloud cycles.'));
           });
       },
       (error) => {

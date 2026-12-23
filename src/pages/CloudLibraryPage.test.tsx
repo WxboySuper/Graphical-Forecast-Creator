@@ -97,7 +97,15 @@ describe("CloudLibraryPage", () => {
     mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
     renderPage();
     expect(screen.queryByText(/signing in restores access/i)).toBeNull();
-    expect(screen.getByText(/saving to the cloud needs Premium/i)).toBeTruthy();
+    expect(screen.getByText(/cloud saves need premium/i)).toBeTruthy();
+  });
+
+  it("labels a signed-in free user's access consistently with the expired-premium state", () => {
+    mockUseAuth.mockReturnValue({ user: { uid: "user-1" } });
+    renderPage();
+    expect(screen.queryByText("Locked")).toBeNull();
+    expect(screen.getAllByText("Read-only").length).toBeGreaterThan(0);
+    expect(screen.getByText("Readable")).toBeTruthy();
   });
 
   it("shows an expired-premium notice when entitlement lapsed from Stripe", () => {

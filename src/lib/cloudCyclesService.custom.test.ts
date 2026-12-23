@@ -133,3 +133,62 @@ test('subscription checks the legacy store when the initial collection is empty'
   stop();
   expect(unsubscribe).toHaveBeenCalled();
 });
+
+test('realtime updates keep legacy cycles visible once a hosted cycle exists', async () => {
+  const onUpdate = jest.fn();
+  const onError = jest.fn();
+  const payload = {
+    version: '1.0.0', type: 'forecast-cycle', timestamp: '2026-07-17T00:00:00.000Z',
+    forecastCycle: { currentDay: 1, cycleDate: '2026-07-17', days: {} },
+  } as GFCForecastSaveData;
+  (getDoc as jest.Mock).mockResolvedValue({ data: () => ({ cloudCycles: { legacy: {
+    id: 'legacy', userId: 'user-1', label: 'Legacy', cycleDate: '2026-07-17',
+    createdAt: '2026-07-17T00:00:00.000Z', updatedAt: '2026-07-17T00:00:00.000Z', payload,
+  } } }) });
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => {
+    void next({ docs: [{ id: 'hosted', data: () => ({ id: 'hosted', userId: 'user-1', label: 'Hosted', cycleDate: '2026-07-18' }) }] });
+    return jest.fn();
+  });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  const lastIds = onUpdate.mock.calls.at(-1)?.[0].map((cycle: { id: string }) => cycle.id).sort();
+  expect(lastIds).toEqual(['hosted', 'legacy']);
+  expect(onError).not.toHaveBeenCalled();
+  stop();
+});
+
+test('hosted updates do not wait for the legacy read', () => {
+  const onUpdate = jest.fn();
+  (getDoc as jest.Mock).mockReturnValue(new Promise(() => undefined));
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => {
+    next({ docs: [{ id: 'hosted', data: () => ({ id: 'hosted', userId: 'user-1', label: 'Hosted', cycleDate: '2026-07-18' }) }] });
+    return jest.fn();
+  });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError: jest.fn() });
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  stop();
+});
+
+
+test('a slow legacy read for an older snapshot does not overwrite the newer list', async () => {
+  const onUpdate = jest.fn();
+  const reads: Array<(value: unknown) => void> = [];
+  (getDoc as jest.Mock).mockImplementation(() => new Promise((resolve) => { reads.push(resolve); }));
+  let emit: (value: unknown) => void = () => undefined;
+  (onSnapshot as jest.Mock).mockImplementation((_query, next) => { emit = next; return jest.fn(); });
+  const hosted = (id: string) => ({ docs: [{ id, data: () => ({ id, userId: 'user-1', label: id, cycleDate: '2026-07-18' }) }] });
+
+  const stop = subscribeToCloudCycles({ userId: 'user-1', onUpdate, onError: jest.fn() });
+  emit(hosted('older'));
+  emit(hosted('newer'));
+  reads[1]({ data: () => ({ cloudCycles: {} }) });
+  reads[0]({ data: () => ({ cloudCycles: {} }) });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+  expect(onUpdate.mock.calls.at(-1)?.[0].map((cycle: { id: string }) => cycle.id)).toEqual(['newer']);
+  stop();
+});
