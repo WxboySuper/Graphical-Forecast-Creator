@@ -179,6 +179,7 @@ export function validateForecastImport(data: unknown): ImportValidationResult {
     forecastCycle?: unknown;
     outlooks?: unknown;
     forecast?: unknown;
+    format?: unknown;
     workspaceId?: unknown;
   };
 
@@ -197,7 +198,7 @@ export function validateForecastImport(data: unknown): ImportValidationResult {
   }
 
   // The JSON file Winter exports has its own format marker and no envelope.
-  if (data.format === WINTER_EXPORT_FORMAT) return fail(WINTER_FILE_IMPORT_MESSAGE);
+  if (candidate.format === WINTER_EXPORT_FORMAT) return fail(WINTER_FILE_IMPORT_MESSAGE);
 
   // Workflow package wrapper: validate the embedded forecast payload.
   if (isWorkflowWrapper(candidate)) {
