@@ -3500,3 +3500,16 @@ test('a disabled Auto-TSTM deployment answers 404 before the read limiter, so it
   assert.deepEqual(keys, []);
   assert.deepEqual(bucket.reads, []);
 });
+
+test('cloud cycle saves refuse with 400 a payload over the 750kb cap inside an accepted request body', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const payloadJson = `{"pad":"${'x'.repeat(750_000)}"}`;
+  const body = { id: 'cycle-big-payload', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-big-payload' }), payloadJson };
+  assert.ok(JSON.stringify(body).length <= 819_200);
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body });
+    assert.equal(response.status, 400, await response.clone().text());
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-big-payload'), false);
+  });
+});

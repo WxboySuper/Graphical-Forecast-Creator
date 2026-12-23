@@ -14,7 +14,7 @@ test('body caps match the VPS express.json limits for billing, metrics events an
   assert.equal(BODY_LIMITS.cloudCycleSave, 819200);
 });
 
-for (const [name, limit] of Object.entries({ billing: 8192, metricsEvent: 2048 })) {
+for (const [name, limit] of Object.entries(BODY_LIMITS)) {
   test(`a ${name} body exactly at its cap is read, and one byte over is refused`, async () => {
     const atLimit = new Request('https://beta.gfcweather.com/api/x', { method: 'POST', body: new Uint8Array(limit) });
     assert.equal((await readLimitedBody(atLimit, limit)).byteLength, limit);
