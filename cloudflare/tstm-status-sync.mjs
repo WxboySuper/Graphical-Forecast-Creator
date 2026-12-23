@@ -211,15 +211,15 @@ const throwSyncErrors = (errors, message) => {
  *
  * @param {object} api
  * @param {{title: string, message: string, resourceStatus: 'degraded'|'downtime'}} report
- * @returns {Promise<string>}
+ * @returns {Promise<{id: string, created: boolean}>} `created` is false for an adopted item
  */
 const reuseOrCreateStatusReport = async (api, { title, message, resourceStatus }) => {
-  const openIds = await listOpenStatusReportIds({ token: api.token, statusPageId: api.statusPageId, title }, api.fetchImpl);
+  const openIds = await listOpenStatusReportIds({ token: api.token, statusPageId: api.statusPageId, resourceId: api.resourceId, title }, api.fetchImpl);
   if (openIds.length > 0) {
     if (openIds.length > 1) console.error(`[tstm-status] ${openIds.length} open reports share one title; reusing the first`);
-    return openIds[0];
+    return { id: openIds[0], created: false };
   }
-  return createStatusReport({
+  const id = await createStatusReport({
     token: api.token,
     statusPageId: api.statusPageId,
     resourceId: api.resourceId,
@@ -227,6 +227,7 @@ const reuseOrCreateStatusReport = async (api, { title, message, resourceStatus }
     message,
     resourceStatus,
   }, api.fetchImpl);
+  return { id, created: true };
 };
 
 /**
@@ -235,20 +236,21 @@ const reuseOrCreateStatusReport = async (api, { title, message, resourceStatus }
  *
  * @param {object} api
  * @param {{summary: string, description: string}} incident
- * @returns {Promise<string>}
+ * @returns {Promise<{id: string, created: boolean}>} `created` is false for an adopted item
  */
 const reuseOrCreateInternalIncident = async (api, { summary, description }) => {
   const openIds = await listOpenInternalIncidentIds({ token: api.token, summary }, api.fetchImpl);
   if (openIds.length > 0) {
     if (openIds.length > 1) console.error(`[tstm-status] ${openIds.length} open internal incidents share one summary; reusing the first`);
-    return openIds[0];
+    return { id: openIds[0], created: false };
   }
-  return createInternalIncident({
+  const id = await createInternalIncident({
     token: api.token,
     requesterEmail: api.requesterEmail,
     summary,
     description,
   }, api.fetchImpl);
+  return { id, created: true };
 };
 
 /**
@@ -284,7 +286,7 @@ export const runLateDataSync = async ({
 
   if (lateOnly && !state.lateDegradedReportId && !monitorOutageLive) {
     await runSyncStep(errors, 'late degraded report create', async () => {
-      const reportId = await reuseOrCreateStatusReport(api, {
+      const { id: reportId, created } = await reuseOrCreateStatusReport(api, {
         title: LATE_DEGRADED_TITLE,
         message: LATE_DEGRADED_MESSAGE,
         resourceStatus: 'degraded',
@@ -294,6 +296,7 @@ export const runLateDataSync = async ({
         () => { state.lateDegradedReportId = reportId; },
         () => { state.lateDegradedReportId = null; },
         async () => {
+          if (!created) return;
           try {
             await createStatusUpdate({
               token: api.token,
@@ -313,7 +316,7 @@ export const runLateDataSync = async ({
 
   if (isLate && !state.lateInternalIncidentId) {
     await runSyncStep(errors, 'late internal incident create', async () => {
-      const incidentId = await reuseOrCreateInternalIncident(api, {
+      const { id: incidentId, created } = await reuseOrCreateInternalIncident(api, {
         summary: INTERNAL_LATE_SUMMARY,
         description: `${INTERNAL_LATE_DESCRIPTION} Failures: ${classification.lateFailures.join(', ')}.`,
       });
@@ -322,6 +325,7 @@ export const runLateDataSync = async ({
         () => { state.lateInternalIncidentId = incidentId; },
         () => { state.lateInternalIncidentId = null; },
         async () => {
+          if (!created) return;
           await resolveInternalIncident({
             token: api.token,
             incidentId,
@@ -388,7 +392,7 @@ export const runMonitorOutageSync = async ({
 
   if (activeMonitor && !state.monitorOutageReportId) {
     await runSyncStep(errors, 'monitor downtime report create', async () => {
-      const reportId = await reuseOrCreateStatusReport(api, {
+      const { id: reportId, created } = await reuseOrCreateStatusReport(api, {
         title: MONITOR_DOWN_TITLE,
         message: MONITOR_DOWN_MESSAGE,
         resourceStatus: 'downtime',
@@ -405,6 +409,7 @@ export const runMonitorOutageSync = async ({
           state.trackedMonitorIncidentId = null;
         },
         async () => {
+          if (!created) return;
           try {
             await createStatusUpdate({
               token: api.token,

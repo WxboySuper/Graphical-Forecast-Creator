@@ -1351,3 +1351,11 @@ test('an unreadable open-report list fails closed: no report is created while th
   assert.equal(fake.posts.reports, 0);
   assert.equal((await loadOpsState(bucket)).lateDegradedReportId, null);
 });
+
+test('a failed state write while adopting an open report leaves that report open', async () => {
+  const fake = fakeBetterStack();
+  fake.reports.push({ id: 'report-old', title: 'Auto-TSTM guidance is running late', resolved: false });
+  const { bucket } = crashingBucket({});
+  await assert.rejects(() => runTstmStatusSync({ env: baseEnv(bucket), now: NOW, entries: reuseLateEntries, fetchImpl: fake.fetchImpl }));
+  assert.equal(fake.reports[0].resolved, false);
+});

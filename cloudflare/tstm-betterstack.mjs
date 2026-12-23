@@ -9,6 +9,7 @@ export const BETTERSTACK_REQUEST_TIMEOUT_MS = 8_000;
 const INCIDENTS_ORIGIN = 'https://incidents.betterstack.com';
 const INCIDENTS_PER_PAGE = 50;
 const INCIDENTS_MAX_PAGES = 20;
+const STATUS_REPORTS_PER_PAGE = 250;
 const ERROR_BODY_MAX_LENGTH = 300;
 const MIN_REDACT_SECRET_LENGTH = 6;
 
@@ -337,7 +338,7 @@ export const listOpenMonitorIncidents = async ({
  * @returns {Promise<Array<{id?: unknown, attributes?: {title?: unknown, aggregate_state?: unknown, name?: unknown, cause?: unknown}}>>}
  */
 const listUnresolvedRows = async ({
-  token, label, buildUrl, fetchImpl, newestFirst = false,
+  token, label, buildUrl, fetchImpl, perPage = INCIDENTS_PER_PAGE,
 }) => {
   const rows = [];
   for (let page = 1; page <= INCIDENTS_MAX_PAGES; page += 1) {
@@ -345,16 +346,25 @@ const listUnresolvedRows = async ({
     const { body, text } = await readResponseBody(response);
     if (!response.ok) throw apiError(`${label} failed`, response.status, body, { text, secrets: [token] });
     if (!Array.isArray(body?.data)) throw apiError(`${label} had invalid data`, response.status, body, { text, secrets: [token] });
+    if (body.data.some((row) => row?.id === undefined || row.id === null)) {
+      throw apiError(`${label} had a row without an id`, response.status, body, { text, secrets: [token] });
+    }
     rows.push(...body.data);
     const { hasNext, explicit } = incidentListHasNextPage(body, body.data);
-    const more = explicit ? hasNext : body.data.length >= INCIDENTS_PER_PAGE;
+    const more = explicit ? hasNext : body.data.length >= perPage;
     if (!more || body.data.length === 0) return rows;
-    // A newest-first history can stop at the cap: anything still open is recent.
-    if (page === INCIDENTS_MAX_PAGES && !newestFirst) {
+    if (page === INCIDENTS_MAX_PAGES) {
       throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: INCIDENTS_MAX_PAGES }, { secrets: [token] });
     }
   }
   return rows;
+};
+
+/** A report that lists no resources is kept; one that lists only other resources is not ours. */
+const coversResource = (row, resourceId) => {
+  const affected = row.attributes?.affected_resources;
+  if (!resourceId || !Array.isArray(affected) || affected.length === 0) return true;
+  return affected.some((item) => String(item?.status_page_resource_id) === String(resourceId));
 };
 
 /**
@@ -371,22 +381,25 @@ const listUnresolvedRows = async ({
  * @param {typeof globalThis.fetch} [fetchImpl]
  * @returns {Promise<string[]>}
  */
-export const listOpenStatusReportIds = async ({ token, statusPageId, title }, fetchImpl = fetch) => {
+export const listOpenStatusReportIds = async ({
+  token, statusPageId, resourceId, title,
+}, fetchImpl = fetch) => {
   const rows = await listUnresolvedRows({
     token,
     label: 'Better Stack status report list',
     fetchImpl,
-    newestFirst: true,
+    perPage: STATUS_REPORTS_PER_PAGE,
     buildUrl: (page) => {
       const url = new URL(`${INCIDENTS_ORIGIN}/api/v4/status-pages/${encodeURIComponent(statusPageId)}/status-reports`);
       url.searchParams.set('sort', '-starts_at');
-      url.searchParams.set('per_page', String(INCIDENTS_PER_PAGE));
+      url.searchParams.set('per_page', String(STATUS_REPORTS_PER_PAGE));
       url.searchParams.set('page', String(page));
       return url.toString();
     },
   });
   return rows
-    .filter((row) => row?.id != null && row.attributes?.title === title && row.attributes?.aggregate_state !== 'resolved')
+    .filter((row) => row.attributes?.title === title && row.attributes?.aggregate_state !== 'resolved')
+    .filter((row) => coversResource(row, resourceId))
     .map((row) => String(row.id));
 };
 
@@ -416,7 +429,7 @@ export const listOpenInternalIncidentIds = async ({ token, summary }, fetchImpl 
     },
   });
   return rows
-    .filter((row) => row?.id != null && [row.attributes?.name, row.attributes?.cause].includes(summary))
+    .filter((row) => [row.attributes?.name, row.attributes?.cause].includes(summary))
     .map((row) => String(row.id));
 };
 

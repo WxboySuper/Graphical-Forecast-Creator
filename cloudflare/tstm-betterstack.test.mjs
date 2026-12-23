@@ -530,23 +530,32 @@ test('listOpenStatusReportIds asks for open reports and keeps only unresolved ma
   assert.equal(url.searchParams.get('sort'), '-starts_at');
 });
 
-test('listOpenStatusReportIds stops at the page cap on a long history instead of failing', async () => {
-  let calls = 0;
-  const fetchImpl = async () => {
-    calls += 1;
-    return new Response(JSON.stringify({
-      data: [{ id: `r-${calls}`, attributes: { title: 'T', aggregate_state: 'resolved' } }],
-      pagination: { next: 'more' },
-    }), { status: 200 });
-  };
-  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), []);
-  assert.equal(calls, 20);
+test('listOpenStatusReportIds fails closed when history runs past the page cap', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: [{ id: 'r-1', attributes: { title: 'T', aggregate_state: 'resolved' } }],
+    pagination: { next: 'more' },
+  }), { status: 200 });
+  await assert.rejects(() => listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), /exceeded page cap/);
+});
+
+test('open-item lookups reject a row without an id', async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ data: [{ attributes: { title: 'T', name: 'T' } }] }), { status: 200 });
+  await assert.rejects(() => listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', title: 'T' }, fetchImpl), /without an id/);
+  await assert.rejects(() => listOpenInternalIncidentIds({ token: 't', summary: 'T' }, fetchImpl), /without an id/);
+});
+
+test('listOpenStatusReportIds skips a report that belongs to another resource', async () => {
+  const report = (id, resource) => ({
+    id, attributes: { title: 'T', aggregate_state: 'degraded', affected_resources: [{ status_page_resource_id: resource }] },
+  });
+  const fetchImpl = async () => new Response(JSON.stringify({ data: [report('r-1', 'other'), report('r-2', 'mine')] }), { status: 200 });
+  assert.deepEqual(await listOpenStatusReportIds({ token: 't', statusPageId: 'sp-1', resourceId: 'mine', title: 'T' }, fetchImpl), ['r-2']);
 });
 
 test('listOpenStatusReportIds follows explicit pagination before deciding a title is absent', async () => {
   const pages = [
-    { data: [{ id: 'r-1', attributes: { title: 'T', resolved: false } }], pagination: { next_page: 2 } },
-    { data: [{ id: 'r-4', attributes: { title: 'T', resolved: false } }], pagination: { next_page: null } },
+    { data: [{ id: 'r-1', attributes: { title: 'T', aggregate_state: 'degraded' } }], pagination: { next_page: 2 } },
+    { data: [{ id: 'r-4', attributes: { title: 'T', aggregate_state: 'degraded' } }], pagination: { next_page: null } },
   ];
   let calls = 0;
   const fetchImpl = async () => new Response(JSON.stringify(pages[calls++]), { status: 200 });
