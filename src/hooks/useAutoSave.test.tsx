@@ -7,7 +7,7 @@ import { Provider } from 'react-redux';
 import { act, render, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import forecastReducer, { setMapView, setCycleDate, setForecastWorkspace, updateDiscussionDraft } from '../store/forecastSlice';
-import { clearAutoSave, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
+import { clearAutoSave, isAutoSaveConflicted, markAutoSaveRestored, getAutoSaveStorageKey, migrateLegacyAutoSave, migrateWorkspaceAutoSaves, pickNewestAutoSaveValue, selectPreferredAutoSaveValue, useAutoSave } from './useAutoSave';
 import * as forecastWorkspacePersistenceAdapter from '../utils/forecastWorkspacePersistenceAdapter';
 import { serializeForecast } from '../utils/fileUtils';
 import { resetAutoSaveVersionGuard } from './autoSaveVersionGuard';
@@ -555,5 +555,112 @@ describe('useAutoSave', () => {
       forecast: { zoom: 6 },
     }));
     expect(localStorage.getItem('forecastData:custom')).toBeNull();
+  });
+
+  describe('cross-tab key lock', () => {
+    const KEY = 'forecastData';
+    const LOCK_NAME = `gfc-autosave:${KEY}`;
+    const base = JSON.stringify({ base: true });
+    const savedEdit = JSON.stringify({ schemaVersion: 1, workspaceId: 'severe', forecast: { serialized: true } });
+
+    /** Lets queued lock grants and their awaited callbacks run to completion. */
+    const flushLockQueue = async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    };
+
+    /** Minimal Web Locks stand-in: one holder per name, FIFO waiters, grants in request order. */
+    const installFakeLockManager = () => {
+      const held = new Set<string>();
+      const waiting = new Map<string, (() => void)[]>();
+      const request = (name: string, callback: () => unknown): Promise<unknown> => new Promise((resolve, reject) => {
+        const run = () => {
+          held.add(name);
+          Promise.resolve()
+            .then(callback)
+            .then(resolve, reject)
+            .finally(() => {
+              held.delete(name);
+              waiting.get(name)?.shift()?.();
+            });
+        };
+        if (held.has(name)) {
+          waiting.set(name, [...(waiting.get(name) ?? []), run]);
+        } else {
+          run();
+        }
+      });
+      Object.defineProperty(window.navigator, 'locks', { value: { request }, configurable: true });
+      return {
+        /** Holds the lock as another tab would, until the returned function is called. */
+        hold(name: string): () => void {
+          let release!: () => void;
+          const gate = new Promise<void>((resolve) => { release = resolve; });
+          void request(name, () => gate);
+          return release;
+        },
+      };
+    };
+
+    const renderSevere = () => {
+      const store = createStore();
+      render(
+        <Provider store={store}>
+          <Harness />
+        </Provider>,
+      );
+      return store;
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(window.navigator, 'locks');
+    });
+
+    test('defers a debounced autosave write until the autosave key lock is granted', async () => {
+      const lockManager = installFakeLockManager();
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      const store = renderSevere();
+
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      // Another tab holds the key lock, so this tab must not write yet.
+      expect(localStorage.getItem(KEY)).toBe(base);
+
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(savedEdit);
+    });
+
+    test('re-checks the stored version once the lock is granted, so another tab save is not overwritten', async () => {
+      const lockManager = installFakeLockManager();
+      const otherTab = JSON.stringify({ otherTab: true });
+      localStorage.setItem(KEY, base);
+      markAutoSaveRestored();
+      const store = renderSevere();
+
+      const release = lockManager.hold(LOCK_NAME);
+      act(() => {
+        store.dispatch(setMapView({ center: [35, -97], zoom: 6 }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      // The other tab writes while it holds the lock, after this tab's debounce fired.
+      localStorage.setItem(KEY, otherTab);
+
+      await act(async () => {
+        release();
+        await flushLockQueue();
+      });
+      expect(localStorage.getItem(KEY)).toBe(otherTab);
+      expect(isAutoSaveConflicted(KEY)).toBe(true);
+    });
   });
 });
