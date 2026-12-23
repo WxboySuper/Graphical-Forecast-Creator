@@ -70,6 +70,49 @@ const chargeCoordinates = (geometry: Geometry, budget: CoordinateBudget): void =
   walkCoordinates((geometry as { coordinates?: unknown }).coordinates, budget);
 };
 
+/** Validates one polygon's linear rings for minimum length and closure. */
+function validatePolygonRings(coordinates: unknown): ImportValidationResult | null {
+  if (!Array.isArray(coordinates)) {
+    return fail('Forecast geometry polygon coordinates are invalid.');
+  }
+  for (const ring of coordinates) {
+    if (!Array.isArray(ring)) {
+      return fail('Forecast geometry contains an invalid polygon ring.');
+    }
+    if (ring.length < 4) {
+      return fail('Forecast geometry contains a polygon ring with fewer than 4 positions.');
+    }
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (
+      !Array.isArray(first)
+      || !Array.isArray(last)
+      || first.length < 2
+      || last.length < 2
+      || first[0] !== last[0]
+      || first[1] !== last[1]
+    ) {
+      return fail('Forecast geometry contains an unclosed polygon ring.');
+    }
+  }
+  return null;
+}
+
+/** Validates a Polygon or MultiPolygon coordinate structure. */
+function validatePolygonGeometry(type: string, coordinates: unknown): ImportValidationResult | null {
+  if (type === 'Polygon') {
+    return validatePolygonRings(coordinates);
+  }
+  if (!Array.isArray(coordinates)) {
+    return fail('Forecast geometry MultiPolygon coordinates are invalid.');
+  }
+  for (const polygon of coordinates) {
+    const result = validatePolygonRings(polygon);
+    if (result) return result;
+  }
+  return null;
+}
+
 /** Validates the child geometries of a GeometryCollection. */
 function validateGeometryCollection(geometries: unknown): ImportValidationResult | null {
   if (!Array.isArray(geometries) || geometries.length > MAX_ARRAY_ITEMS) {
@@ -108,6 +151,9 @@ function inspectGeometry(
     return fail(`Forecast geometry "${geometry.type}" is missing coordinates.`);
   }
 
+  if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
+    return validatePolygonGeometry(geometry.type, geometry.coordinates);
+  }
   return null;
 }
 

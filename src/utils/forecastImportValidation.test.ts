@@ -169,7 +169,7 @@ describe('validateForecastImport', () => {
   it('rejects coordinate counts over the geometry budget', () => {
     const ring: number[][] = [];
     for (let i = 0; i < 90000; i++) {
-      ring.push([i, i]);
+      ring.push([0, 0]);
     }
     const save = withTornado([['30%', [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring, ring, ring, ring, ring, ring, ring] }, properties: {} }]]]);
     const result = validateForecastImport(save);
