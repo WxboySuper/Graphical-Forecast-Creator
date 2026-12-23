@@ -88,4 +88,5 @@ export const selectCurrentVersionNumber = (state: RootState) => {
 
 /** Selects the editor-visible auto-categorical derivation error, or null. */
 export const selectAutoCategoricalError = (state: RootState): string | null =>
-  state.forecast.autoCategoricalError;
+  // Only the day the error describes shows it; other days keep their own healthy view.
+  state.forecast.autoCategoricalErrorDay === state.forecast.forecastCycle.currentDay ? state.forecast.autoCategoricalError : null;

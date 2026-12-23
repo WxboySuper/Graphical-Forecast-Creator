@@ -98,6 +98,7 @@ const baseForecastState: ForecastState = {
   completionValidation: { lastResult: null, showCompletionModal: false, omittedDays: {} },
   outlookVersionSnapshots: [],
   autoCategoricalError: null,
+  autoCategoricalErrorDay: null,
   lastTrimResult: null,
 };
 
