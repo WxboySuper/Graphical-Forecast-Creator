@@ -100,4 +100,14 @@ describe('ReportTable', () => {
     expect(rows[2]).toHaveAttribute('data-selected', 'true');
     expect(onSelectSpy).toHaveBeenCalledTimes(3);
   });
+
+  it('shows a dash in the magnitude cell when the report magnitude is empty', () => {
+    const reports: StormReport[] = [{ ...sampleReports[0], id: 'tor-3', magnitude: '' }];
+    render(<ReportTable reports={reports} product="tornado" selectedId={null} open onSelect={jest.fn()} />);
+
+    const toggle = screen.getByRole('button', { name: 'tornado, Norman, OK' });
+    // eslint-disable-next-line testing-library/no-node-access -- the magnitude cell has no accessible name
+    const magnitudeCell = toggle.closest('tr')?.querySelectorAll('td')[2];
+    expect(magnitudeCell).toHaveTextContent(/^—$/);
+  });
 });

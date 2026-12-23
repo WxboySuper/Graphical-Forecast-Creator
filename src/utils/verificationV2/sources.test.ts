@@ -98,6 +98,18 @@ describe('source loaders', () => {
       expect(global.fetch).toHaveBeenCalledWith('https://www.spc.noaa.gov/climo/reports/240506_rpts_filtered.csv');
     });
 
+    test('shows a failed report feed error once, without nested parentheses', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Server Error',
+        text: () => Promise.resolve(''),
+      }) as unknown as typeof global.fetch;
+      await expect(loadReportsForDate(null)).rejects.toMatchObject({
+        message: "Storm reports could not be loaded: Failed to load today's storm reports (HTTP 500).",
+      });
+    });
+
     test('routes null to today\'s SPC reports feed', async () => {
       mockFetch(emptyFilteredFeed);
       const reports = await loadReportsForDate(null);
@@ -227,13 +239,29 @@ describe('source loaders', () => {
     };
 
     const validPayload = serializeForecast(
-      { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+      {
+        days: {
+          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600' , createdAt: '2026-03-11T12:00:00Z', lastModified: '2026-03-11T12:00:00Z'}, data: {} },
+        },
+        currentDay: 1,
+        cycleDate: '2026-05-01',
+      },
       { center: [0, 0], zoom: 0 }
     );
 
     test('returns a ForecastCycle for a valid uploaded file', async () => {
       const cycle = await loadForecastFromFile(fileFor(validPayload));
       expect(cycle.cycleDate).toBe('2026-05-01');
+    });
+
+    test('rejects a package with no forecast days', async () => {
+      const emptyPayload = serializeForecast(
+        { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+        { center: [0, 0], zoom: 0 }
+      );
+      await expect(loadForecastFromFile(fileFor(emptyPayload))).rejects.toThrow(
+        'That forecast package has no forecast days.'
+      );
     });
 
     test('throws SourceLoadError for malformed file data', async () => {
@@ -247,7 +275,13 @@ describe('source loaders', () => {
 
   describe('loadForecastFromCloud', () => {
     const cloudPayload = serializeForecast(
-      { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+      {
+        days: {
+          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600', createdAt: '2026-03-11T12:00:00Z', lastModified: '2026-03-11T12:00:00Z' }, data: {} },
+        },
+        currentDay: 1,
+        cycleDate: '2026-05-01',
+      },
       { center: [0, 0], zoom: 0 }
     );
 
@@ -286,6 +320,21 @@ describe('source loaders', () => {
       await expect(
         loadForecastFromCloud({ userId: 'user-1', cycleId: 'missing' })
       ).rejects.toBeInstanceOf(SourceLoadError);
+    });
+
+    test('rejects a cloud cycle with no forecast days', async () => {
+      const emptyPayload = serializeForecast(
+        { days: {}, currentDay: 1, cycleDate: '2026-05-01' },
+        { center: [0, 0], zoom: 0 }
+      );
+      mockedLoadCloudCycle.mockResolvedValue({
+        success: true,
+        data: cloudCycle({ payload: emptyPayload }),
+      } as CloudOperationResult<CloudCycle>);
+
+      await expect(
+        loadForecastFromCloud({ userId: 'user-1', cycleId: 'cycle-1' })
+      ).rejects.toThrow('That cloud cycle has no forecast days.');
     });
   });
 });
