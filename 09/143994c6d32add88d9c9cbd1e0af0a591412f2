@@ -1,0 +1,25 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_7c4ee714fbd530::t_42258e3927d08a 1903
+src/pages/AccountBillingCard.test.tsx
+  s_7c4ee714fbd530::t_6d3b9ea28e8543 104-118
+src/pages/AccountBillingCard.tsx
+  s_7c4ee714fbd530::t_c8fa36946a7c72 138-141
+src/pages/accountPageUtils.ts
+  s_7c4ee714fbd530::t_563af5b7bf58ed 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09143994c6d32add88d9c9cbd1e0af0a591412f2",
+  "prompts": {},
+  "sessions": {
+    "s_7c4ee714fbd530": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "413df02f-24b8-45c0-a050-33c48f1b9675",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
