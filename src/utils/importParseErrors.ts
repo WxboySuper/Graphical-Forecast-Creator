@@ -21,3 +21,13 @@ export const plainImportError = (message: string, cause: unknown): ImportReadErr
   console.error(`[import] ${message}`, cause);
   return new ImportReadError(message);
 };
+
+/** Runs archive expansion or parsing, keeping size-limit messages and hiding everything else. */
+export const readPlainly = async <T>(message: string, work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('too large')) throw error;
+    throw plainImportError(message, error);
+  }
+};

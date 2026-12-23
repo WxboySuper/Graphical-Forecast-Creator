@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { INVALID_KMZ_IMPORT_MESSAGE, plainImportError } from '../importParseErrors';
+import { INVALID_KMZ_IMPORT_MESSAGE, plainImportError, readPlainly } from '../importParseErrors';
 import type { ForecastCycle, DayType } from '../../types/outlooks';
 import { parseKmlDocument } from './parseKml';
 import { forecastCycleFromKmlPlacemarks } from './forecastCycleFromKml';
@@ -76,7 +76,8 @@ const readKmzPayload = async (file: File, bytes?: Uint8Array): Promise<string> =
   } catch (error) {
     throw plainImportError(INVALID_KMZ_IMPORT_MESSAGE, error);
   }
-  return expandKmlEntry(findKmlEntry(zip));
+  const entry = findKmlEntry(zip);
+  return readPlainly(INVALID_KMZ_IMPORT_MESSAGE, () => expandKmlEntry(entry));
 };
 
 /** Reads plain-text KML or the KML payload from a KMZ file. */

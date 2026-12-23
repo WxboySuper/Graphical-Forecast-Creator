@@ -23,7 +23,7 @@ import { buildWorkflowExportPackage, isWorkflowExportPackage, type WorkflowExpor
 import { declaresWorkspaceEnvelope, isWorkspaceSaveEnvelope, getForecastDataFromWorkspacePayload, createForecastWorkspaceSave } from './forecastWorkspaceEnvelope';
 import { flag } from '../config/flags';
 import { MAX_IMPORT_BYTES, validateForecastImport, validateImportFileBytes } from './forecastImportValidation';
-import { INVALID_JSON_IMPORT_MESSAGE, INVALID_PACKAGE_IMPORT_MESSAGE, plainImportError } from './importParseErrors';
+import { INVALID_JSON_IMPORT_MESSAGE, INVALID_PACKAGE_IMPORT_MESSAGE, plainImportError, readPlainly } from './importParseErrors';
 
 export { MAX_IMPORT_BYTES } from './forecastImportValidation';
 
@@ -131,25 +131,20 @@ const toCanonicalJson = (value: unknown): string => {
   return JSON.stringify(value) ?? 'null';
 };
 
+/** Expands and parses one package entry, keeping parser text out of the user-facing message. */
+const readPackageEntry = (entry: JSZip.JSZipObject): Promise<unknown> =>
+  readPlainly(INVALID_PACKAGE_IMPORT_MESSAGE, async () => JSON.parse(await expandPackageEntry(entry)) as unknown);
+
 /** Checks that the optional copy of the forecast agrees with the package manifest. */
 const assertPackageFallbackMatches = async (manifest: unknown, zip: JSZip): Promise<void> => {
   const fallbackEntry = zip.file('forecast_cycle.json');
   if (!fallbackEntry) return;
 
-  const fallback = JSON.parse(await expandPackageEntry(fallbackEntry)) as unknown;
+  const fallback = await readPackageEntry(fallbackEntry);
   const manifestForecast = (manifest as { forecast?: unknown } | null)?.forecast;
   if (manifestForecast === undefined) return;
   if (toCanonicalJson(manifestForecast) !== toCanonicalJson(fallback)) {
     throw new Error('workflow_package.json does not match forecast_cycle.json.');
-  }
-};
-
-/** Parses the package manifest, keeping the raw parser text out of the user-facing message. */
-const parsePackageManifest = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch (error) {
-    throw plainImportError(INVALID_PACKAGE_IMPORT_MESSAGE, error);
   }
 };
 
@@ -166,7 +161,7 @@ const readForecastPackage = async (file: File, bytes?: Uint8Array): Promise<unkn
     throw new Error('Package is missing workflow_package.json.');
   }
 
-  const manifest = await parsePackageManifest(await expandPackageEntry(manifestEntry));
+  const manifest = await readPackageEntry(manifestEntry);
   await assertPackageFallbackMatches(manifest, zip);
   return manifest;
 };
