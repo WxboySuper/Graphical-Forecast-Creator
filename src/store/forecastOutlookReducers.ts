@@ -15,6 +15,8 @@ import type {
   Probability,
 } from '../types/outlooks';
 import type { ForecastState } from './forecastSlice';
+import { getOutlookConstraints } from '../utils/outlookConstraints';
+import { isOutlookTypeExposed } from '../config/productExposureSelectors';
 
 interface PendingFeatureUpdate {
   outlookType: OutlookType;
@@ -86,6 +88,22 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
       );
     }
     state.forecastCycle.currentDay = newDay;
+    // The active outlook type can only draw on days that allow it. A type the
+    // new day rejects (for example Tornado on day 4) would silently drop the next
+    // polygon, so reset it to the day's first allowed type that this build exposes, with its default probability.
+    const allowedTypes = getOutlookConstraints(newDay).outlookTypes as readonly OutlookType[];
+    const activeType = state.drawingState.activeOutlookType;
+    if (allowedTypes.length > 0 && !allowedTypes.includes(activeType)) {
+      const nextType = allowedTypes.find((type) => isOutlookTypeExposed(type)) ?? allowedTypes[0];
+      state.drawingState.activeOutlookType = nextType;
+      const defaultProbability = DEFAULT_PROBABILITIES[nextType];
+      if (defaultProbability) {
+        state.drawingState.activeProbability = defaultProbability;
+        // Significance comes from the probability string, as in setActiveProbability.
+        // A carried-over '#' flag would otherwise mark the next polygon significant.
+        state.drawingState.isSignificant = typeof defaultProbability === 'string' && defaultProbability.includes('#');
+      }
+    }
     state.isSaved = false;
   },
 
@@ -120,7 +138,13 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     state.isSaved = false;
   },
 
-  addFeature: (state: ForecastState, action: PayloadAction<{ feature: Feature; day?: DayType }>) => {
+  addFeature: (state: ForecastState, action: PayloadAction<{
+    feature: Feature;
+    day?: DayType;
+    // Significance captured when the polygon was drawn. A trim can finish after
+    // the drawing state changed, so this wins over the current drawing state.
+    isSignificant?: boolean;
+  }>) => {
     const feature = action.payload.feature;
     const outlookType = deps.computeOutlookType(feature, state);
     const dayData = state.forecastCycle.days[action.payload.day ?? state.forecastCycle.currentDay];
@@ -140,7 +164,12 @@ export const createForecastOutlookReducers = (deps: ForecastOutlookReducerDeps) 
     const existingFeatures = outlookMap.get(probability) || [];
     outlookMap.set(probability, [
       ...existingFeatures,
-      deps.buildFeatureWithProps(feature, outlookType, probability, state.drawingState.isSignificant),
+      deps.buildFeatureWithProps(
+        feature,
+        outlookType,
+        probability,
+        action.payload.isSignificant ?? state.drawingState.isSignificant,
+      ),
     ]);
     deps.invalidateCompletionAcknowledgement(state);
     state.isSaved = false;

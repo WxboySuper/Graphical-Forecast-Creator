@@ -1277,6 +1277,32 @@ describe('forecastSlice undo/redo', () => {
     });
 
     describe('startFromPreviousCycle', () => {
+      it('keeps a Day 3 generated area rolled onto Day 1 as ordinary content', () => {
+        let state = reducer(undefined, setForecastDay(3));
+        state = reducer(state, applyAutoCategoricalSync({
+          map: new Map([['MRGL', [{
+            type: 'Feature',
+            id: 'rolled-day3',
+            geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]] },
+            properties: { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' },
+          }]]]),
+        }));
+        state = reducer(state, markAsSaved());
+        state = reducer(state, saveCurrentCycle({ label: 'Day 3 Cycle' }));
+
+        state = reducer(state, startFromPreviousCycle({
+          sourceCycleId: state.savedCycles[0].id,
+          newCycleDate: '2026-07-06',
+          sourceDay: 3,
+          targetDay: 1,
+        }));
+
+        // Day 1 has no totalSevere source to regenerate this area, so it must not stay auto-generated.
+        const rolled = state.forecastCycle.days[1]?.data.categorical?.get('MRGL')?.[0];
+        expect(rolled?.id).toBe('rolled-day3');
+        expect(rolled?.properties?.derivedFrom).not.toBe('auto-generated');
+      });
+
       it('creates a new cycle derived from a previous cycle', () => {
         // Create and save a cycle with workflow metadata
         let state = reducer(undefined, startBlankCycle({ 
