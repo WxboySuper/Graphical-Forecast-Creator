@@ -64,12 +64,14 @@ test('health check without a request runs uncached instead of throwing', async (
  *
  * @param {string} html The app shell HTML returned for the root request.
  * @param {string|null} failingPath The asset path that returns 404, or null when every asset loads.
+ * @param {{requests?: string[]}} options Optional request recording for assertions.
  * @returns {object} A Worker env with an `ASSETS` binding for the shell.
  */
-const assetsEnv = (html, failingPath) => ({
+const assetsEnv = (html, failingPath, { requests } = {}) => ({
   ASSETS: {
     fetch: (request) => {
       const { pathname } = new URL(request.url);
+      requests?.push(pathname);
       if (pathname === '/') return Promise.resolve(new Response(html, { headers: { 'content-type': 'text/html' } }));
       if (pathname === failingPath) return Promise.resolve(new Response('missing', { status: 404 }));
       return Promise.resolve(new Response('window.app = true', { headers: { 'content-type': 'application/javascript' } }));
@@ -93,6 +95,28 @@ test('every referenced first-party bundle must load, not only the first', async 
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/first.js"></script><script src="/assets/second.js"></script>';
   await assertBundleHealth(html, '/assets/second.js');
+});
+
+test('stray raw-text end tags do not hide later bundle references', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div></script>'
+    + '<script src="/assets/app.js"></script>';
+  const requests = [];
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null, { requests }),
+  ), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('title markup is masked while title text remains visible', async () => {
+  const html = '<title>Graphical Forecast Creator <script src="/assets/ghost.js">x</script></title>'
+    + '<div id="root"></div><script src="/assets/app.js"></script>';
+  const requests = [];
+  assert.deepEqual(await inspectAppAssets(
+    new Request('https://service.example/api/app-health'),
+    assetsEnv(html, null, { requests }),
+  ), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
 });
 
 test('a broken module-preload bundle fails health even when the entry script loads', async () => {
@@ -267,4 +291,72 @@ test('commented-out bundles are not fetched', async () => {
   } } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
   assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('an unclosed comment hides the rest of the document', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><!-- <script src="/assets/ghost.js"></script>';
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), assetsEnv(html, null)), ['app.bundle_missing']);
+});
+
+test('whitespace and root-document modulepreload references are ignored', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div><script src="/assets/app.js"></script>'
+    + '<link rel="modulepreload" href="   "><link rel="modulepreload" href="/">';
+  const requests = [];
+  const env = assetsEnv(html, null, { requests });
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env, { assetPrefix: '/' }), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('HTML reads stop and cancel after the size limit', async () => {
+  let cancelled = false;
+  const env = { ASSETS: { fetch: async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); }, cancel() { cancelled = true; } }), { headers: { 'content-type': 'text/html' } }) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+});
+
+test('bundle probes stop at the documented cap', async () => {
+  const refs = Array.from({ length: 30 }, (_, i) => `<script src="/assets/${i}.js"></script>`).join('');
+  const requests = [];
+  const env = assetsEnv(`<title>Graphical Forecast Creator</title><div id="root"></div>${refs}`, null, { requests });
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', ...Array.from({ length: 16 }, (_, i) => `/assets/${i}.js`)]);
+});
+
+test('quoted tag attributes do not start raw text elements', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root" data-x="<script>"></div>'
+    + '<script src="/assets/app.js"></script>';
+  const requests = [];
+  const env = assetsEnv(html, null, { requests });
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('an unclosed raw text element hides the remaining document', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script>const text = "</style>";</script><style>body { color: red; }'
+    + '<script src="/assets/ghost.js"></script>';
+  const requests = [];
+  const env = assetsEnv(html, null, { requests });
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.bundle_missing']);
+  assert.deepEqual(requests, ['/']);
+});
+
+test('markup and comment markers in raw text elements are ignored', async () => {
+  const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+    + '<script>"<!--"; "<script src=\'/assets/ghost.js\'>";</script>'
+    + '<textarea><div id="fake"></div></textarea><script src="/assets/app.js"></script>';
+  const requests = [];
+  const env = assetsEnv(html, null, { requests });
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
+  assert.deepEqual(requests, ['/', '/assets/app.js']);
+});
+
+test('a mismatched closing tag inside a script does not swallow the real closing tag', async () => {
+  const html = `<html><head><title>Graphical Forecast Creator</title></head><body><div id="root"></div><script>"</b>x/"</script><script src="/assets/app.js"></script></body></html>`;
+  assert.deepEqual(await inspectAppAssets(new Request('https://example.test/health'), { ASSETS: assetsEnv(html).ASSETS }), []);
+});
+
+test('an unmatched quote after "</" inside a script does not hide the rest of the page', async () => {
+  const html = `<html><head><title>Graphical Forecast Creator</title></head><body><script>const a = "</";</script><div id="root"></div><script src="/assets/app.js"></script></body></html>`;
+  assert.deepEqual(await inspectAppAssets(new Request('https://example.test/health'), { ASSETS: assetsEnv(html).ASSETS }), []);
 });

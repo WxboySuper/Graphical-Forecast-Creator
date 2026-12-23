@@ -157,6 +157,9 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
   }
 }, `${component}:${writeSql}`);
 
+const MAX_HTML_BYTES = 1024 * 1024;
+const MAX_BUNDLE_PROBES = 16;
+
 /**
  * Loads the app root and returns its HTML only when the asset binding serves it correctly.
  *
@@ -167,7 +170,24 @@ export const d1ProbeHealth = (request, database, component, writeSql) => edgeCac
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl));
-    if (response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html')) return await response.text();
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html') || !response.body) {
+      response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_HTML_BYTES) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder().decode(bytes);
   } catch { /* A failed asset fetch is reported as a health component. */ }
   return null;
 };
@@ -253,34 +273,79 @@ const bundleUrlFor = (source, rootUrl, assetPrefix) => {
   } catch { return null; }
 };
 
+const RAW_TEXT_TAGS = new Set(['script', 'style', 'textarea', 'title', 'noscript']);
+
+const tagEndIndex = (html, start) => {
+  let quote = '';
+  for (let index = start + 1; index < html.length; index += 1) {
+    const character = html[index];
+    if (quote) {
+      if (character === quote) quote = '';
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === '>') return index + 1;
+  }
+  return html.length;
+};
+
+const tagName = (tag) => tag.match(/^<\s*\/?\s*([a-z][\w:-]*)\b/i)?.[1]?.toLowerCase() ?? '';
+
+// Raw text ends only at its own closing tag; any other "</" inside it, quoted or not, is plain text.
+const findRawClose = (html, start, name) => {
+  const closing = new RegExp(`</${name}\\s*>`, 'gi');
+  closing.lastIndex = start;
+  const match = closing.exec(html);
+  return match ? { start: match.index, end: closing.lastIndex } : null;
+};
+
 /**
- * Removes HTML comments repeatedly until no comment opener remains.
- *
- * Repeating matters because stripping one comment can join surrounding text into a new opener.
- * An opener with no closer stops the loop with the markup unchanged from that pass.
+ * Hides comments and raw text bodies while keeping visible markup and title text.
  *
  * @param {string} html The fetched root HTML.
- * @returns {string} The markup with every complete HTML comment removed.
+ * Raw text is masked with same-length spaces so it cannot join nearby markup into a tag. Title text stays
+ * for product markers, with its < characters blanked so it cannot open tags.
+ *
+ * @returns {string} HTML with comments dropped and raw text masked.
  */
-const stripHtmlComments = (html) => {
-  let markup = html;
-  while (markup.includes('<!--')) {
-    const stripped = markup.replace(/<!--[\s\S]*?-->/g, '');
-    if (stripped === markup) break;
-    markup = stripped;
+const visibleHtml = (html) => {
+  let output = '';
+  let cursor = 0;
+  let keptStart = 0;
+  while (cursor < html.length) {
+    if (html.startsWith('<!--', cursor)) {
+      output += html.slice(keptStart, cursor);
+      const close = html.indexOf('-->', cursor + 4);
+      if (close === -1) return output;
+      cursor = close + 3;
+      keptStart = cursor;
+      continue;
+    }
+    if (html[cursor] !== '<') { cursor += 1; continue; }
+    const end = tagEndIndex(html, cursor);
+    if (html[cursor + 1] === '/') { cursor = end; continue; }
+    const name = tagName(html.slice(cursor, end));
+    if (!RAW_TEXT_TAGS.has(name)) { cursor = end; continue; }
+    output += html.slice(keptStart, end);
+    const close = findRawClose(html, end, name);
+    if (!close) return output;
+    if (name === 'title') output += html.slice(end, close.start).replaceAll('<', ' ');
+    else output += ' '.repeat(close.start - end);
+    output += html.slice(close.start, close.end);
+    cursor = close.end;
+    keptStart = cursor;
   }
-  return markup;
+  return output + html.slice(keptStart);
 };
 
 const bundleSourceOf = (tag) => {
   if (/^<script\b/i.test(tag)) return attributeValue(tag, 'src') || null;
   if (!/^<link\b/i.test(tag)) return null;
   const rel = attributeValue(tag, 'rel').toLowerCase().split(/\s+/);
-  return rel.includes('modulepreload') ? attributeValue(tag, 'href') || null : null;
+  const href = attributeValue(tag, 'href').trim();
+  return rel.includes('modulepreload') && href ? href : null;
 };
 
 /**
- * Selects bundles from HTML after comments have been stripped.
+ * Selects bundles from visible HTML after comments and raw-text bodies have been hidden.
  *
  * @param {string} html The visible app HTML.
  * @param {URL} rootUrl The same-origin root URL references resolve against.
@@ -294,7 +359,7 @@ const findAppBundles = (html, rootUrl, assetPrefix) => {
     const source = bundleSourceOf(match[0]);
     if (source === null) continue;
     const bundleUrl = bundleUrlFor(source, rootUrl, assetPrefix);
-    if (!bundleUrl || seen.has(bundleUrl.href)) continue;
+    if (!bundleUrl || bundleUrl.pathname === '/' || seen.has(bundleUrl.href)) continue;
     seen.add(bundleUrl.href);
     bundles.push(bundleUrl);
   }
@@ -329,14 +394,14 @@ const rootUrlFor = (request) => {
 };
 
 /**
- * Checks every referenced bundle loads, fetching sequentially so asset markup cannot fan out unbounded.
+ * Checks up to `MAX_BUNDLE_PROBES` referenced bundles, fetching sequentially.
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
- * @returns {Promise<boolean>} True when every bundle loads as JavaScript.
+ * @returns {Promise<boolean>} True when every probed bundle loads as JavaScript. Bundles after `MAX_BUNDLE_PROBES` are not probed.
  */
 const bundlesAreAvailable = async (assets, bundles) => {
-  for (const scriptUrl of bundles) {
+  for (const scriptUrl of bundles.slice(0, MAX_BUNDLE_PROBES)) {
     if (!await bundleIsAvailable(assets, scriptUrl)) return false;
   }
   return true;
@@ -359,7 +424,7 @@ const normalizeShellOptions = (options) => {
 };
 
 /**
- * Checks app or marketing HTML markers and confirms that every referenced first-party script and module-preload bundle loads.
+ * Checks app or marketing HTML markers and confirms that up to `MAX_BUNDLE_PROBES` referenced first-party script and module-preload bundles load.
  *
  * @param {Request} request The incoming health request.
  * @param {object} env The Worker environment holding the assets binding.
@@ -379,9 +444,9 @@ export async function inspectAppAssets(request, env, options) {
     const { requireRoot, marker, rootId, assetPrefix } = normalizeShellOptions(options);
     const html = await fetchHtml(assets, rootUrl);
     if (html === null) return ['app.html_unavailable'];
-    const visibleHtml = stripHtmlComments(html);
-    const failing = appHtmlFailures(visibleHtml, { marker, requireRoot, rootId });
-    const bundles = findAppBundles(visibleHtml, rootUrl, assetPrefix);
+    const parsedHtml = visibleHtml(html);
+    const failing = appHtmlFailures(parsedHtml, { marker, requireRoot, rootId });
+    const bundles = findAppBundles(parsedHtml, rootUrl, assetPrefix);
     if (bundles.length === 0) return [...failing, 'app.bundle_missing'];
     if (!await bundlesAreAvailable(assets, bundles)) failing.push('app.bundle_unavailable');
     return failing;
