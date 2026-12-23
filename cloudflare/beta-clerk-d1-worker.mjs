@@ -3,7 +3,7 @@ import { createUserEnsurer, emailSnapshotKey } from './beta-user-migration.mjs';
 import { isValidCloudCyclePayload } from '../server/cloud-cycle-payload.js';
 import { LEGACY_CLOUD_CYCLE_WORKSPACE, getCloudCycleQuota, getCloudCycleWorkspace } from '../server/cloud-cycle-quota.js';
 import { resolveFlag } from '../server/lib/flags.js';
-import { MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
+import { BODY_LIMITS, MAX_CYCLE_BYTES, decodePathId, isObject, json, mapStripeInterval, parseJson, readBearer, readLimitedBody, timingSafeStringEqual, verifyStripeSignature } from './beta-worker-utils.mjs';
 import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
@@ -95,8 +95,8 @@ async function refreshMigratedStripeEntitlement(env, userId) {
 const ensureUser = createUserEnsurer(refreshMigratedStripeEntitlement);
 
 const BODY_TOO_LARGE = Symbol('body-too-large');
-const readBody = async (request) => {
-  const bytes = await readLimitedBody(request, MAX_CYCLE_BYTES);
+const readBody = async (request, limit = MAX_CYCLE_BYTES) => {
+  const bytes = await readLimitedBody(request, limit);
   if (bytes === null) return BODY_TOO_LARGE;
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { return null; }
 };
@@ -146,7 +146,7 @@ async function handleAuthenticatedApi(context) {
 async function handleAccountBootstrapAndBilling({ request, env, path, user }) {
   if (path === '/api/me/bootstrap' && request.method === 'GET') return bootstrapAccount(env, user);
   if (path === '/api/billing/checkout' && request.method === 'POST') return startBillingCheckout(request, env, user);
-  if (path === '/api/billing/portal' && request.method === 'POST') return openBillingPortal(env, user);
+  if (path === '/api/billing/portal' && request.method === 'POST') return openBillingPortal(request, env, user);
   if (path === '/api/beta/claim' && request.method === 'POST') return claimBetaAccess(request, env, user);
   return null;
 }
@@ -195,7 +195,7 @@ async function startBillingCheckout(request, env, user) {
   }
   const stripeUnavailable = getStripeUnavailableError(env);
   if (stripeUnavailable) return stripeUnavailable;
-  const body = await readBody(request);
+  const body = await readBody(request, BODY_LIMITS.billing);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   const plan = body?.plan;
   const price = getCheckoutPrice(plan, env);
@@ -220,7 +220,9 @@ function buildCheckoutParams({ env, user, plan, price, entitlement }) {
   };
 }
 
-async function openBillingPortal(env, user) {
+async function openBillingPortal(request, env, user) {
+  const body = await readBody(request, BODY_LIMITS.billing);
+  if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   if (!env.STRIPE_SECRET_KEY) return json({ error: 'Billing is not available on this deployment.' }, 503);
   if (!env.PUBLIC_ORIGIN) return json({ error: 'Billing is not configured.' }, 503);
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id);
@@ -439,7 +441,7 @@ async function saveUserSettings(request, env, user) {
 }
 
 async function recordProductMetric(request, env, user) {
-  const body = await readBody(request);
+  const body = await readBody(request, BODY_LIMITS.metricsEvent);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
   const metric = parseProductMetric(body);
   if (metric.error) return metric.error;
@@ -579,7 +581,7 @@ async function saveCloudCycle(request, env, user) {
   if (await isRateLimited(env, RATE_LIMIT_BINDINGS.cloudCycleSave, user.clerk_id)) {
     return rateLimitedResponse('Too many cloud cycle saves right now. Please wait a moment and try again.');
   }
-  const input = parseCloudCycleInput(await readBody(request), user.clerk_id);
+  const input = parseCloudCycleInput(await readBody(request, BODY_LIMITS.cloudCycleSave), user.clerk_id);
   if (input.response) return input.response;
   const accessError = await requirePremiumCloudStorage(env, user);
   if (accessError) return accessError;

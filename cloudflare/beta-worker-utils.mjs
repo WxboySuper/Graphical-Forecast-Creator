@@ -5,6 +5,13 @@ const parseJson = (value) => {
 // Keep byte limits in JavaScript in one place; mirror this value in D1 CHECKs.
 const MAX_CYCLE_BYTES = 750_000;
 
+// Per-route JSON body caps, matching the VPS express.json limits (8kb, 2kb, 800kb with 1024 bytes per kb).
+export const BODY_LIMITS = Object.freeze({
+  billing: 8 * 1024,
+  metricsEvent: 2 * 1024,
+  cloudCycleSave: 800 * 1024,
+});
+
 const json = (body, status = 200, headers = {}) => Response.json(body, {
   status, headers: { 'Cache-Control': 'no-store', ...headers },
 });

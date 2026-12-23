@@ -3363,6 +3363,16 @@ test('billing portal past the portal limit answers 429 before any D1 or Stripe w
   assert.deepEqual(keys, ['203.0.113.7']);
 });
 
+test('metrics events over the 2kb VPS body cap answer 413 before any D1 write', async () => {
+  const db = new D1Mock();
+  const oversized = { event: 'cycle_saved', installationId: 'x'.repeat(2100) };
+  await withClerkFetch(async () => {
+    const response = await call('/api/metrics/event', createEnv(db), { method: 'POST', body: oversized });
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: 'Request body is too large.' });
+  });
+});
+
 test('the Stripe webhook past its per-IP limit answers 429 before reading the body', async () => {
   const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_test', BILLING_WEBHOOK_RATE_LIMIT: refusingLimiter([]) };
   const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', { method: 'POST', body: '{}' }), env);
