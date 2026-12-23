@@ -195,10 +195,9 @@ test('synthetic byte counts are computed only when requested', () => {
   const before = person.rawBytes;
   assert.equal(before, Buffer.byteLength(JSON.stringify(person.raw ?? {}), 'utf8'));
   const snapshots = simulateExporterExport([person]);
-  if (snapshots.size) {
-    assert.equal(Object.getOwnPropertyDescriptor(person, 'snapshotBytes')?.get instanceof Function, true);
-    assert.equal(person.snapshotBytes, Buffer.byteLength(JSON.stringify(person.snapshot), 'utf8'));
-  }
+  assert.ok(snapshots.size > 0, 'expected the synthetic person to produce a snapshot');
+  assert.equal(Object.getOwnPropertyDescriptor(person, 'snapshotBytes')?.get instanceof Function, true);
+  assert.equal(person.snapshotBytes, Buffer.byteLength(JSON.stringify(person.snapshot), 'utf8'));
 });
 
 test('CLI argument parsing validates integer seed and limit values', () => {
