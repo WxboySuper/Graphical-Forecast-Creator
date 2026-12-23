@@ -3380,6 +3380,82 @@ test('the Stripe webhook past its per-IP limit answers 429 before reading the bo
   assert.equal(response.headers.get('Retry-After'), '60');
 });
 
+// A JSON body of exactly `bytes` bytes once serialized, padded with a field the route ignores.
+const bodyOfBytes = (base, bytes) => ({ ...base, pad: 'x'.repeat(bytes - JSON.stringify({ ...base, pad: '' }).length) });
+
+test('billing checkout accepts a body of exactly its 8kb cap and refuses one byte more before any Stripe call', async () => {
+  const env = { ...createEnv(), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  const atCap = bodyOfBytes({ plan: 'monthly' }, 8192);
+  const overCap = bodyOfBytes({ plan: 'monthly' }, 8193);
+  assert.equal(JSON.stringify(atCap).length, 8192);
+  assert.equal(JSON.stringify(overCap).length, 8193);
+  const stripeUrls = [];
+  await withClerkFetch(async () => {
+    const accepted = await call('/api/billing/checkout', env, { method: 'POST', body: atCap });
+    assert.equal(accepted.status, 200, await accepted.clone().text());
+    const refused = await call('/api/billing/checkout', env, { method: 'POST', body: overCap });
+    assert.equal(refused.status, 413);
+    assert.deepStrictEqual(await refused.json(), { error: 'Request body is too large.' });
+    assert.equal(stripeUrls.length, 1);
+  }, (url) => {
+    stripeUrls.push(url);
+    return Response.json({ url: 'https://checkout.stripe.test/session' });
+  });
+});
+
+test('billing portal accepts a body of exactly its 8kb cap and refuses one byte more before any Stripe call', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true, stripeCustomerId: 'cus_beta' }));
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test' };
+  const atCap = bodyOfBytes({ returnUrl: 'https://beta.gfcweather.com/account' }, 8192);
+  const overCap = bodyOfBytes({ returnUrl: 'https://beta.gfcweather.com/account' }, 8193);
+  assert.equal(JSON.stringify(atCap).length, 8192);
+  assert.equal(JSON.stringify(overCap).length, 8193);
+  const stripeUrls = [];
+  await withClerkFetch(async () => {
+    const accepted = await call('/api/billing/portal', env, { method: 'POST', body: atCap });
+    assert.equal(accepted.status, 200, await accepted.clone().text());
+    const refused = await call('/api/billing/portal', env, { method: 'POST', body: overCap });
+    assert.equal(refused.status, 413);
+    assert.deepStrictEqual(await refused.json(), { error: 'Request body is too large.' });
+    assert.equal(stripeUrls.length, 1);
+  }, (url) => {
+    stripeUrls.push(url);
+    return Response.json({ url: 'https://billing.stripe.test/portal' });
+  });
+});
+
+test('cloud cycle saves accept a wrapped request over the 750kb payload cap, up to the 800kb VPS body cap', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  // The payload stays within the 750,000-byte D1 trigger. The wrapped request is larger than that and within 819,200.
+  const payloadJson = `{"pad":"${'x'.repeat(749_790)}"}`;
+  const body = { id: 'cycle-wrapped', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-wrapped' }), payloadJson };
+  const wrappedBytes = JSON.stringify(body).length;
+  assert.ok(new TextEncoder().encode(payloadJson).length <= 750_000);
+  assert.ok(wrappedBytes > 750_000 && wrappedBytes <= 819_200, `wrapped request is ${wrappedBytes} bytes`);
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', env, { method: 'POST', body });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-wrapped'), true);
+  });
+});
+
+test('cloud cycle saves refuse a request over the 800kb VPS body cap before any D1 write', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const payloadJson = `{"pad":"${'x'.repeat(819_200)}"}`;
+  const body = { id: 'cycle-over-cap', label: 'Morning', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'cycle-over-cap' }), payloadJson };
+  assert.ok(JSON.stringify(body).length > 819_200);
+  await withClerkFetch(async () => {
+    const response = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body });
+    assert.equal(response.status, 413);
+    assert.deepStrictEqual(await response.json(), { error: 'Request body is too large.' });
+    assert.equal(db.cloudCycles.has('user_beta_test:cycle-over-cap'), false);
+  });
+});
+
 test('HEAD on Auto-TSTM reads is refused once the read budget is spent, before any R2 read', async () => {
   const bucket = tstmBucketWith({ 'tstm/v1/day1/full.json': storedTstm() });
   const keys = [];
