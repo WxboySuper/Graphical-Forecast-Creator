@@ -1,0 +1,23 @@
+src/utils/fileUtils.ts
+  s_8c8204abf34a4a::t_00ce57cc411b0c 26,134-137,143,164
+src/utils/forecastTransfer/kmlImportUtils.ts
+  s_8c8204abf34a4a::t_2b73ec659aadba 2,79-80
+src/utils/importParseErrors.ts
+  s_8c8204abf34a4a::t_6ae5cfebdebbae 24-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "695835ca660e2f241e7afe03e1464b6eef43a2cd",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
