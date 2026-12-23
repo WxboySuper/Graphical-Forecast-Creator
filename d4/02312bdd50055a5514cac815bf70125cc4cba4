@@ -1,0 +1,36 @@
+cloudflare/feedback/discord.mjs
+  s_837cd9df1e4374::t_b9b7cf3e3b74a4 80,130,138-139
+  s_837cd9df1e4374::t_44346fda21b40d 137
+src/components/PremiumUpgradeSurvey/usePremiumUpgradeSurvey.ts
+  s_837cd9df1e4374::t_0b314de6a3e9b9 1,80-83
+cloudflare/feedback-worker.test.mjs
+  s_837cd9df1e4374::t_b72f53d5e96172 945-950,953-977,1012
+  s_837cd9df1e4374::t_164e16a6276de1 1006,1009
+  s_837cd9df1e4374::t_41ba7ba9691def 951-952,997-1005,1007-1008,1010-1011
+  s_837cd9df1e4374::t_1bf02e51602f48 988
+  s_a5846dfd4803bb::t_6c81dceeb47a5c 1013
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d402312bdd50055a5514cac815bf70125cc4cba4",
+  "prompts": {},
+  "sessions": {
+    "s_837cd9df1e4374": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a427-5836-7081-877c-de52887fe217",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_a5846dfd4803bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a424-69eb-7e13-bef4-6e9c76f835b0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
