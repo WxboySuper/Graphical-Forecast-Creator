@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AuthBackendUser } from '../../auth/AuthBackend';
 import {
@@ -75,8 +75,11 @@ export function usePremiumUpgradeSurvey({
   const sendingUserRef = useRef<string | null>(null);
   const submitGenerationRef = useRef(0);
   const currentUserIdRef = useRef(userId);
-  currentUserIdRef.current = userId;
   const [statusEpoch, setStatusEpoch] = useState(0);
+
+  useLayoutEffect(() => {
+    currentUserIdRef.current = userId;
+  }, [userId]);
 
   useEffect(() => {
     submitGenerationRef.current += 1;

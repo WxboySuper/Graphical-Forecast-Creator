@@ -77,7 +77,7 @@ async function deliver(env, record) {
     await env.FEEDBACK_DB.prepare('UPDATE feedback SET discord_status = ?, discord_thread_id = COALESCE(discord_thread_id, ?) WHERE id = ?').bind(result.status, result.threadId, record.id).run();
     if (result.threadId) {
       const current = await env.FEEDBACK_DB.prepare('SELECT status FROM feedback WHERE id = ?').bind(record.id).first();
-      if (current?.status && current.status !== record.status) await deliverStatusUpdate(env, record.id, current.status);
+      if (current?.status && current.status !== (record.status ?? 'new')) await deliverStatusUpdate(env, record.id, current.status);
     }
   } catch {
     // A failed status update must not surface as an unhandled rejection.
@@ -127,15 +127,16 @@ async function rememberThread(env, id, threadId) {
 
 async function deliverStatusUpdate(env, id, status) {
   try {
-    const item = await env.FEEDBACK_DB.prepare('SELECT id, category, message, build_target, discord_thread_id, discord_status FROM feedback WHERE id = ?').bind(id).first();
+    const item = await env.FEEDBACK_DB.prepare('SELECT id, created_at, category, message, build_target, discord_thread_id, discord_status FROM feedback WHERE id = ?').bind(id).first();
     const target = item && updateTarget(env, item);
     if (!target) return 'skipped';
     const payload = statusUpdatePayload(item, status);
     const response = await post(env, target.url, payload, target.threadId);
     if (response.ok) return 'sent';
     if (!(await needsNewThread(response, target.threadId))) return 'failed';
-    // The original delivery is still pending and will create and record the thread; do not start a competing one.
-    if (!target.threadId && item.discord_status === 'pending' && target.url === env.FEEDBACK_DISCORD_WEBHOOK_URL) return 'failed';
+    // Give a recent original delivery time to create its thread before starting a replacement.
+    const deliveryIsRecent = Number.isFinite(item.created_at) && Date.now() - item.created_at < 30_000;
+    if (!target.threadId && item.discord_status === 'pending' && deliveryIsRecent && target.url === env.FEEDBACK_DISCORD_WEBHOOK_URL) return 'failed';
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
     if (!retry.ok) {
