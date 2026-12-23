@@ -365,6 +365,9 @@ const hasMorePages = (body, pageHasNewRows) => {
 export const listUnresolvedRows = async ({
   token, label, buildUrl, fetchImpl, maxPages, truncateAtMaxPages = false,
 }) => {
+  if (!Number.isInteger(maxPages) || maxPages < 1) {
+    throw new RangeError(`${label}: maxPages must be a positive integer`);
+  }
   const rows = [];
   const seenIds = new Set();
   for (let page = 1; page <= maxPages; page += 1) {
@@ -386,7 +389,7 @@ export const listUnresolvedRows = async ({
     if (!hasMorePages(body, pageHasNewRows)) return rows;
   }
   if (truncateAtMaxPages) {
-    console.warn(`[tstm-betterstack] ${label} scan truncated at ${maxPages} pages; older rows were not read`);
+    console.warn(`[tstm-status] ${label} scan truncated at ${maxPages} pages; older rows were not read`);
     return rows;
   }
   throw apiError(`${label} exceeded page cap`, 200, { truncated: true, pages: maxPages }, { secrets: [token] });
