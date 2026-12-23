@@ -1,4 +1,4 @@
-import { fetchBetaApi, getBetaApiToken, setBetaApiTokenProvider } from './betaApi';
+import { SESSION_REJECTED_ERROR, sendBetaRequest, clearBetaSessionRejection, fetchBetaApi, getBetaApiToken, setBetaApiTokenProvider } from './betaApi';
 
 describe('beta Worker token provider lifecycle', () => {
   afterEach(() => {
@@ -66,5 +66,51 @@ describe('beta Worker token provider lifecycle', () => {
   it('preserves Clerk token provider errors for callers', async () => {
     const providerError = new Error('Clerk session expired.');
     await expect(getBetaApiToken(jest.fn().mockRejectedValue(providerError))).rejects.toBe(providerError);
+  });
+});
+
+describe('a session the Worker rejects', () => {
+  beforeEach(() => setBetaApiTokenProvider(null));
+  afterEach(() => { jest.useRealTimers(); setBetaApiTokenProvider(null); });
+
+  const rejectAll = () => {
+    const fetchMock = jest.fn().mockResolvedValue({ status: 401, ok: false });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    setBetaApiTokenProvider(async () => 'rejected-token');
+    return fetchMock;
+  };
+
+  it('stops calling the Worker after a 401 instead of retrying', async () => {
+    const fetchMock = rejectAll();
+    await expect(fetchBetaApi('/api/me/bootstrap')).rejects.toThrow(SESSION_REJECTED_ERROR);
+    await expect(fetchBetaApi('/api/user/metrics')).rejects.toThrow(SESSION_REJECTED_ERROR);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a minute, a manual retry or a new sign-in', async () => {
+    jest.useFakeTimers();
+    const fetchMock = rejectAll();
+    const call = () => fetchBetaApi('/api/me/bootstrap').catch(() => undefined);
+    await call();
+    jest.advanceTimersByTime(60_001);
+    await call();
+    clearBetaSessionRejection();
+    await call();
+    setBetaApiTokenProvider(async () => 'fresh-token');
+    await call();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('ignores a late 401 that belongs to an earlier sign-in', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const fetchMock = jest.fn()
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }))
+      .mockResolvedValue({ status: 200, ok: true });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const late = sendBetaRequest('/api/user/entitlement', {}).catch(() => undefined);
+    setBetaApiTokenProvider(async () => 'new-token');
+    answer({ status: 401, ok: false });
+    await late;
+    await expect(fetchBetaApi('/api/me/bootstrap')).resolves.toMatchObject({ status: 200 });
   });
 });
