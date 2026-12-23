@@ -134,7 +134,7 @@ export const PrivacyPolicyContentV5: React.FC = () => (
     <p>
       If you are signed in, we also store limited progress metrics tied to your account so we can show you your own
       activity inside GFC. This may include values such as active-day streak, total active days, forecast saves, cloud
-      saves, discussions written, and verification sessions run. These account metrics are visible only to you inside
+      saves, discussions written, and verification sessions run. Your individual account metrics are visible only to you inside
       your account view. To avoid counting the same device twice for the same account, the hosted app keeps a random
       device identifier in your browser&apos;s local storage. When you are signed in, our server stores short daily
       de-duplication records for your account to count active devices (up to five per day). They contain your account

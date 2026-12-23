@@ -23,6 +23,9 @@ export const GENERIC_YEAR_DATA = {
   },
 } as const;
 
+/** Forecasts this calendar year needed before the personal recap replaces the generic one. */
+export const PERSONAL_RECAP_MIN_FORECASTS = 3;
+
 export const GENERIC_SCENES = ['cover', 'tornadoes', 'biggest-days', 'other-reports', 'community', 'nudge'] as const;
 export type GenericSceneId = (typeof GENERIC_SCENES)[number];
 
@@ -35,4 +38,4 @@ export const GENERIC_SCENE_TITLES: Record<GenericSceneId, string> = {
   nudge: 'Your year starts here',
 };
 
-export const GENERIC_REPORT_SOURCE = `Source: ${GENERIC_YEAR_DATA.source}, through Dec 19, 2026. Preliminary reports, not confirmed tornado counts.`;
+export const GENERIC_REPORT_SOURCE = `Source: ${GENERIC_YEAR_DATA.source}, through ${GENERIC_YEAR_DATA.throughDate}. Preliminary reports, not confirmed tornado counts.`;
