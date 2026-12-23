@@ -1,9 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render as baseRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { loadExperienceFonts } from './fonts';
 import { GENERIC_SCENE_TITLES, GENERIC_SCENES } from './genericData';
 import { GenericYearView } from './GenericYearView';
 import { isGenericYearPreviewEnabled } from './reviewTools';
 
+jest.mock('./fonts', () => ({ loadExperienceFonts: jest.fn(() => Promise.resolve()) }));
+
+const render = (ui: ReactElement) => baseRender(<MemoryRouter>{ui}</MemoryRouter>);
+
 describe('generic year preview', () => {
+  test('loads the recap fonts on mount', () => {
+    render(<GenericYearView />);
+    expect(loadExperienceFonts).toHaveBeenCalled();
+  });
+
+  test('honours forced reduced motion', () => {
+    render(<GenericYearView motionForced />);
+    expect(screen.getByTestId('yif-generic')).toHaveAttribute('data-motion', 'reduce');
+  });
+
   test('keeps the six generic scenes in the requested order', () => {
     expect(GENERIC_SCENES.map((scene) => GENERIC_SCENE_TITLES[scene])).toEqual([
       '2026 in weather',
