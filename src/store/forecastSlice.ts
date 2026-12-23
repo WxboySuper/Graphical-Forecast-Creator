@@ -319,13 +319,12 @@ const copyCompatibleOutlooks = (
   targetDay: DayType
 ) => {
   const copyRules = COPY_FEATURE_RULES[getDayBucket(sourceDay)][getDayBucket(targetDay)];
-  const crossesGroups = getDayBucket(sourceDay) !== getDayBucket(targetDay);
 
   copyRules.forEach(({ sourceType, targetType }) => {
     const clonedMap = cloneEntries(sourceData[sourceType]);
     if (clonedMap) {
-      // Same as forecastRollover: generated areas copied to another group become manual content.
-      targetData[targetType] = targetType === 'categorical' && crossesGroups
+      // Same as forecastRollover: every generated categorical copy becomes manual content.
+      targetData[targetType] = targetType === 'categorical'
         ? markCopiedCategorical(clonedMap)
         : clonedMap;
     }
