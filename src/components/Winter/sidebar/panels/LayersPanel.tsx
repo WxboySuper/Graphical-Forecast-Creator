@@ -164,6 +164,12 @@ const applyLayerEdit = (previous: WinterForecastDoc, layer: WinterLayer, existin
 const layerNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 const sameLayerName = (a: string, b: string): boolean => layerNameKey(a) === layerNameKey(b);
 
+const unusedLayerName = (base: string, layers: WinterLayer[]): string => {
+  let name = base;
+  for (let suffix = 2; layers.some((layer) => sameLayerName(layer.name, name)); suffix += 1) name = `${base} ${suffix}`;
+  return name;
+};
+
 const duplicateLayerNameMessage = (name: string): string =>
   `A layer named "${name.trim()}" already exists. Choose a different name.`;
 
@@ -437,6 +443,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({ doc, updateDoc, onSele
       return;
     }
     const layer = buildLayerFromForm(layerForm, existing);
+    // An unnamed new layer gets a numbered default, so a name the forecaster never typed cannot block it.
+    if (!existing && !layerForm.name.trim()) layer.name = unusedLayerName(layer.name, doc.layers);
     const clash = doc.layers.some((item) => item.id !== layer.id && sameLayerName(item.name, layer.name));
     if (clash) {
       // Keep the form open with the typed values so the forecaster can pick another name.

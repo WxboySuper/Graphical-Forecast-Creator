@@ -302,6 +302,18 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.getAllByText('Snow B', { selector: '.winter-layer__name' }).length).toBe(1);
   });
 
+  it('numbers the default name of unnamed layers instead of refusing them', () => {
+    renderWorkspace();
+    loadSample();
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: /Add layer/ }));
+      const form = screen.getByRole('form', { name: 'Add layer' });
+      fireEvent.click(within(form).getByRole('button', { name: 'Add layer' }));
+    }
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Snow layer 2', { selector: '.winter-layer__name' }).length).toBe(1);
+  });
+
   it('edits probability values on a probabilistic layer', () => {
     renderWorkspace();
     loadSample();
