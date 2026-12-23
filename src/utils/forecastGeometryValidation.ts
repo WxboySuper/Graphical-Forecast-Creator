@@ -18,6 +18,8 @@ const SUPPORTED_GEOMETRY_TYPES = new Set<string>([
   'GeometryCollection',
 ]);
 
+const OUTLOOK_GEOMETRY_TYPES = new Set<string>(['Polygon', 'MultiPolygon']);
+
 /** Returns true when a numeric coordinate position is non-finite (NaN or Infinity). */
 const isNonFinitePosition = (item: unknown): boolean =>
   typeof item === 'number' && !Number.isFinite(item);
@@ -81,13 +83,20 @@ function validateGeometryCollection(geometries: unknown): ImportValidationResult
 }
 
 /** Validates one geometry's shape, descending into collection children. */
-function inspectGeometry(value: unknown): ImportValidationResult | null {
+function inspectGeometry(
+  value: unknown,
+  allowedTypes?: ReadonlySet<string>,
+): ImportValidationResult | null {
   if (!isPlainObject(value)) {
     return fail('Forecast geometry is not a valid object.');
   }
 
   const geometry = value as { type?: unknown; coordinates?: unknown; geometries?: unknown };
-  if (typeof geometry.type !== 'string' || !SUPPORTED_GEOMETRY_TYPES.has(geometry.type)) {
+  if (
+    typeof geometry.type !== 'string'
+    || !SUPPORTED_GEOMETRY_TYPES.has(geometry.type)
+    || (allowedTypes !== undefined && !allowedTypes.has(geometry.type))
+  ) {
     return fail(`Forecast geometry uses unsupported type "${String(geometry.type)}".`);
   }
 
@@ -103,8 +112,11 @@ function inspectGeometry(value: unknown): ImportValidationResult | null {
 }
 
 /** Validates one GeoJSON geometry object against supported types and coordinate bounds. */
-export function validateGeometry(value: unknown): ImportValidationResult | null {
-  const shapeResult = inspectGeometry(value);
+export function validateGeometry(
+  value: unknown,
+  allowedTypes?: ReadonlySet<string>,
+): ImportValidationResult | null {
+  const shapeResult = inspectGeometry(value, allowedTypes);
   if (shapeResult) return shapeResult;
 
   const budget: CoordinateBudget = { remaining: MAX_COORDINATE_POSITIONS, hasNonFinite: false };
@@ -131,7 +143,7 @@ export const validateFeature = (value: unknown): ImportValidationResult | null =
     return fail('Forecast geometry entry is missing "type": "Feature".');
   }
 
-  const geometryResult = validateGeometry(feature.geometry);
+  const geometryResult = validateGeometry(feature.geometry, OUTLOOK_GEOMETRY_TYPES);
   if (geometryResult) return geometryResult;
 
   const properties = feature.properties;
