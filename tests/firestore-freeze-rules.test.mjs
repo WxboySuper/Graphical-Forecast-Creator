@@ -47,7 +47,8 @@ const RULE_TOKEN = /\bmatch\s+(\S+)\s*\{|\ballow\s+([a-z, ]+?)\s*:\s*([^;]+?)\s*
 const openMatch = (state, matchPath) => {
   state.depth += 1;
   state.stack.push({ path: matchPath, depth: state.depth });
-  state.matchPaths.push(matchPath);
+  // Record the whole parent chain so that re-nesting a block counts as a difference.
+  state.matchPaths.push(state.stack.map((block) => block.path).join(' > '));
 };
 
 const recordAllow = (state, [, , ops, condition]) => {
@@ -80,11 +81,12 @@ const parseRules = (source) => {
 
 const readRules = async (file) => parseRules(await readFile(file, 'utf8'));
 
-describe('firestore freeze rules', async () => {
-  const currentSource = await readFile(CURRENT_RULES, 'utf8');
-  const current = parseRules(currentSource);
-  const freeze = await readRules(FREEZE_RULES);
+// Read before describe(): an async suite callback would register its tests late.
+const currentSource = await readFile(CURRENT_RULES, 'utf8');
+const current = parseRules(currentSource);
+const freeze = await readRules(FREEZE_RULES);
 
+describe('firestore freeze rules', () => {
   test('the helper comparison covers every helper, including those inside the database match', () => {
     assert.match(current.helpers, /function isOwner\(userId\)/);
     assert.match(current.helpers, /function isValidCloudCycle\(data, cycleId\)/);
