@@ -69,6 +69,18 @@ export const getBillingSupportCopy = (
   return null;
 };
 
+/** Returns the notice for a premium plan that is set to end, with the date access ends when known. */
+export const getCancellationCopy = (
+  premiumActive: boolean,
+  cancelAtPeriodEnd: boolean,
+  currentPeriodEnd: Date | null,
+): string | null => {
+  if (!premiumActive || !cancelAtPeriodEnd) return null;
+  if (!currentPeriodEnd) return "Cancellation is scheduled. Premium stays active until the end of this billing period.";
+  const endDate = currentPeriodEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return `Cancels on ${endDate}. Premium stays active until then.`;
+};
+
 /** Returns the pricing-button variant for the current entitlement state. */
 export const getPricingButtonVariant = (premiumActive: boolean): "outline" | "default" =>
   premiumActive ? "outline" : "default";
