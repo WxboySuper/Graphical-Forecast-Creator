@@ -1,0 +1,31 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_8f27c26e6edba7::t_4b224dca39fa0a 168-169
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_8f27c26e6edba7::t_37786ccc4f661f 452
+src/auth/ClerkAuthContextProvider.rejected.test.tsx
+  s_8f27c26e6edba7::t_e84bd3a7899b44 41-53
+src/auth/ClerkAuthContextProvider.tsx
+  s_8f27c26e6edba7::t_2530dad428444c 32,291-296,321
+src/utils/accountHistoryCarryOver.test.ts
+  s_8f27c26e6edba7::t_fe80b60841ca31 1-85
+src/utils/accountHistoryCarryOver.ts
+  s_8f27c26e6edba7::t_a3a0adcbc4e1f4 1-98
+src/utils/cycleHistoryPersistence.ts
+  s_8f27c26e6edba7::t_12ffd8eef57b49 22,355-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d96020607d7ccacb2bb6c18fc8e23592343442b",
+  "prompts": {},
+  "sessions": {
+    "s_8f27c26e6edba7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a4a1-40ac-7d11-ae4a-5f8bc99cdbfa",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
