@@ -1340,6 +1340,41 @@ test('user settings accept the monitor settings the Clerk client sends and refus
   });
 });
 
+test('user settings keep a stored legacy carto-dark basemap savable only while unchanged', async () => {
+  const db = new D1Mock();
+  db.settings.set('user_beta_test', JSON.stringify({ darkMode: false, baseMapStyle: 'carto-dark' }));
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 200);
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'osm' })).status, 200);
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+  });
+});
+
+test('user settings refuse a new carto-dark basemap when nothing legacy is stored', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+    db.settings.set('user_beta_test', JSON.stringify({ darkMode: false, baseMapStyle: 'osm' }));
+    assert.equal((await putSettings(db, { darkMode: true, baseMapStyle: 'carto-dark' })).status, 400);
+  });
+});
+
+test('user settings refuse cloudCycles writes like the Firestore rules, keeping the stored document', async () => {
+  const db = new D1Mock();
+  await withClerkFetch(async () => {
+    assert.equal((await putSettings(db, { darkMode: true })).status, 200);
+    const refused = [
+      { darkMode: false, cloudCycles: { arbitrary: 'data' } },
+      { darkMode: false, cloudCycles: null },
+    ];
+    for (const settings of refused) {
+      assert.equal((await putSettings(db, settings)).status, 400, JSON.stringify(settings));
+    }
+    const read = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await read.json()).settings, { darkMode: true });
+  });
+});
+
 test('custom products validate IDs and support account-scoped CRUD with version checks', async () => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
