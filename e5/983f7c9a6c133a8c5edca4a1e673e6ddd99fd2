@@ -1,0 +1,29 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  s_9e72ae39f83a97::t_fbb875b1c71786 111-116
+scripts/release-stable-auth-backend.test.mjs
+  s_634c4bc18ea746::t_16d0ce73cc75cc 226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5983f7c9a6c133a8c5edca4a1e673e6ddd99fd2",
+  "prompts": {},
+  "sessions": {
+    "s_634c4bc18ea746": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d12e0d92-7023-46bf-af2c-850c547f606a",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
