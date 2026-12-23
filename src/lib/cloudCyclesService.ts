@@ -6,7 +6,7 @@
  * rename/delete/list/subscribe primitives. UI hooks own permission and status
  * policy; this service owns transport and record-shape boundaries.
  */
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { auth, db } from './firebase';
 import { CloudCycleMetadata, CloudCycle, CloudOperationResult } from '../types/cloudCycles';
@@ -23,6 +23,8 @@ const LEGACY_USER_SETTINGS_COLLECTION = 'userSettings';
 const CLOUD_CYCLES_COLLECTION = 'cloudCycles';
 const PAYLOAD_SUBCOLLECTION = 'payload';
 const PAYLOAD_DOC_ID = 'payload';
+const LEGACY_DELETE_BLOCKED = 'This is an older cloud copy that cannot be deleted on its own while other older copies exist.';
+const LEGACY_RENAME_BLOCKED = 'This is an older cloud copy that cannot be renamed. Load it and save it as a new cycle instead.';
 
 /** Metadata-only Firestore document shape; the forecast payload lives in the `payload` subcollection. */
 interface CloudCycleDocument extends CloudCycleMetadata {
@@ -187,7 +189,15 @@ const getCloudCyclePayloadDocRef = (cycleId: string) =>
   doc(collection(getCloudCyclesCollectionRef(), cycleId, PAYLOAD_SUBCOLLECTION), PAYLOAD_DOC_ID);
 
 /** Reads the latest Firestore snapshot for one cloud cycle document. */
-const getCloudCycleDocSnapshot = (cycleId: string) => getDoc(getCloudCycleDocRef(cycleId));
+// The read rule checks the stored owner, so Firestore denies (not "absent") a missing document.
+const getCloudCycleDocSnapshot = async (cycleId: string) => {
+  try {
+    return await getDoc(getCloudCycleDocRef(cycleId));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'permission-denied') return null;
+    throw error;
+  }
+};
 
 /** Returns the legacy user-settings document where pre-Phase 4 cloud cycles were stored. */
 const getLegacyUserSettingsRef = (userId: string) => {
@@ -352,35 +362,27 @@ const readCloudCycleMetadataFromQuery = ({ snapshot, fallbackUserId }: ReadCloud
     )
     .filter((cycle): cycle is CloudCycleMetadata => Boolean(cycle));
 
+/** Reads the raw legacy cycle map, which older clients stored as an object or a JSON string. */
+const readLegacyStore = async (userId: string): Promise<Record<string, unknown> | null> => {
+  const snapshot = await getDoc(getLegacyUserSettingsRef(userId));
+  const rawValue = (snapshot.data() as LegacyUserSettingsDocument | undefined)?.cloudCycles;
+  if (typeof rawValue !== 'string') return isPlainObject(rawValue) ? rawValue : null;
+  try {
+    const parsed = JSON.parse(rawValue) as unknown;
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const hasLegacyEntry = (store: Record<string, unknown> | null, cycleId: string): boolean =>
+  Boolean(store) && Object.prototype.hasOwnProperty.call(store, cycleId);
+
 /** Reads older cloud-cycle data from the legacy user-settings document if present. */
 const readLegacyCloudCycles = async (userId: string): Promise<CloudCycle[]> => {
   try {
-    const snapshot = await getDoc(getLegacyUserSettingsRef(userId));
-    const legacyData = snapshot.data() as LegacyUserSettingsDocument | undefined;
-    const rawValue = legacyData?.cloudCycles;
-
-    if (!rawValue) {
-      return [];
-    }
-
-    const rawStore = typeof rawValue === 'string'
-      ? (() => {
-          try {
-            const parsed = JSON.parse(rawValue) as unknown;
-            return isPlainObject(parsed) ? parsed : null;
-          } catch {
-            return null;
-          }
-        })()
-      : isPlainObject(rawValue)
-        ? rawValue
-        : null;
-
-    if (!rawStore) {
-      return [];
-    }
-
-    return Object.entries(rawStore)
+    const rawStore = await readLegacyStore(userId);
+    return Object.entries(rawStore ?? {})
       .map(([cycleId, rawRecord]) => normalizeCloudCycleRecord({ cycleId, rawRecord, fallbackUserId: userId }))
       .filter((cycle): cycle is CloudCycle => Boolean(cycle));
   } catch (error) {
@@ -415,7 +417,7 @@ const readCloudCyclePayload = async (cycleId: string): Promise<ForecastWorkspace
 /** Fetches one cloud cycle by id, including legacy fallback and migration support. */
 const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
   const docSnapshot = await getCloudCycleDocSnapshot(cycleId);
-  if (docSnapshot.exists()) {
+  if (docSnapshot?.exists()) {
     const payload = await readCloudCyclePayload(cycleId);
     const cycle = normalizeCloudCycleRecord({
       cycleId: docSnapshot.id,
@@ -436,7 +438,7 @@ const fetchCloudCycleById = async ({ userId, cycleId }: UserCycleLookupParams): 
 /** Returns an existing cloud cycle only when it belongs to the current signed-in user. */
 const getOwnedCloudCycle = async ({ userId, cycleId }: UserCycleLookupParams): Promise<CloudCycle | null> => {
   const existingSnapshot = await getCloudCycleDocSnapshot(cycleId);
-  if (!existingSnapshot.exists()) {
+  if (!existingSnapshot?.exists()) {
     return null;
   }
 
@@ -523,20 +525,35 @@ export const loadCloudCycle = async (
   }
 };
 
+/**
+ * Deletes the hosted copy and any legacy copy. Security rules only let a client
+ * remove the whole legacy field, so one of several legacy copies cannot go.
+ */
+const deleteFirestoreCloudCycle = async (params: UserCycleLookupParams): Promise<CloudOperationResult> => {
+  const hosted = await getOwnedCloudCycle(params);
+  const legacyStore = await readLegacyStore(params.userId);
+  const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
+  if (!hosted && !isLegacy) return { success: false, error: 'Cloud cycle not found' };
+
+  // Check this first so a refused delete leaves every copy in place.
+  if (isLegacy && Object.keys(legacyStore ?? {}).length > 1) return { success: false, error: LEGACY_DELETE_BLOCKED };
+
+  if (hosted) {
+    await deleteDoc(getCloudCyclePayloadDocRef(params.cycleId));
+    await deleteDoc(getCloudCycleDocRef(params.cycleId));
+  }
+  if (!isLegacy) return { success: true };
+
+  await updateDoc(getLegacyUserSettingsRef(params.userId), { cloudCycles: deleteField() });
+  return { success: true };
+};
+
 /** Deletes a cloud cycle only when it belongs to the requested user. */
 export const deleteCloudCycle = async (
   params: UserCycleLookupParams
 ): Promise<CloudOperationResult> => {
   try {
-    const existingCycle = await getOwnedCloudCycle(params);
-    if (!existingCycle) {
-      return { success: true };
-    }
-
-    await deleteDoc(getCloudCyclePayloadDocRef(params.cycleId));
-    await deleteDoc(getCloudCycleDocRef(params.cycleId));
-
-    return { success: true };
+    return await deleteFirestoreCloudCycle(params);
   } catch (error) {
     console.error('Error deleting cloud cycle:', error);
     return {
@@ -553,9 +570,11 @@ export const renameCloudCycle = async (
   try {
     const existing = await getOwnedCloudCycle(params);
     if (!existing) {
+      const legacyStore = await readLegacyStore(params.userId);
+      const isLegacy = hasLegacyEntry(legacyStore, params.cycleId);
       return {
         success: false,
-        error: 'Cloud cycle not found',
+        error: isLegacy ? LEGACY_RENAME_BLOCKED : 'Cloud cycle not found',
       };
     }
 
