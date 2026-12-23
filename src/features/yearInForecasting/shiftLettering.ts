@@ -34,7 +34,7 @@ const RAW_LETTERS: ReadonlyArray<RawLetter> = [
   {
     char: 'I',
     width: 44,
-    path: 'M10 0 H34 L44 10 V110 L34 120 H10 L0 110 V10 Z',
+    path: 'M8 0 H36 L44 8 V22 H33 V98 H44 V112 L36 120 H8 L0 112 V98 H11 V22 H0 V8 Z',
   },
   {
     char: 'F',
