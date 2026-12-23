@@ -152,9 +152,20 @@ jobs:
           pnpm dlx wrangler@$WRANGLER_VERSION d1 migrations apply gfc-production --remote --config $CONFIG
 
       - name: Deploy the production Clerk+D1 Worker
+        env:
+          # The Worker validates /api/sentry-tunnel envelopes itself, so it holds the browser DSN.
+          SENTRY_BROWSER_DSN: ${{ secrets.VITE_SENTRY_DSN }}
         run: |
           set -euo pipefail
-          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.production.clerk-d1.generated.jsonc
+          SECRETS_ARGS=()
+          if [ -n "$SENTRY_BROWSER_DSN" ]; then
+            SECRETS_FILE="$RUNNER_TEMP/worker-secrets.json"
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ SENTRY_BROWSER_DSN: process.env.SENTRY_BROWSER_DSN }), { mode: 0o600 })' "$SECRETS_FILE"
+            SECRETS_ARGS=(--secrets-file "$SECRETS_FILE")
+          else
+            echo "::warning::VITE_SENTRY_DSN is not set; the production Worker's Sentry tunnel is left unchanged."
+          fi
+          pnpm dlx wrangler@$WRANGLER_VERSION deploy --config cloudflare/wrangler.production.clerk-d1.generated.jsonc "${SECRETS_ARGS[@]}"
 
       # The same live checks the firebase production deploy runs (deploy-main-to-vps.yml). A failure fails this job,
       # so publish_clerk_d1 never publishes a release whose site does not serve the released version.
