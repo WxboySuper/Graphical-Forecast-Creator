@@ -170,7 +170,10 @@ const MAX_BUNDLE_PROBES = 16;
 const fetchHtml = async (assets, rootUrl) => {
   try {
     const response = await assets.fetch(new Request(rootUrl));
-    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html') || !response.body) return null;
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html') || !response.body) {
+      response.body?.cancel().catch(() => {});
+      return null;
+    }
     const reader = response.body.getReader();
     const chunks = [];
     let size = 0;
@@ -294,7 +297,7 @@ const findRawClose = (html, start, name) => {
       const tag = html.slice(candidate, end);
       const closeName = tagName(tag);
       if (closeName === name && /^<\/\s*[\w:-]+\s*>$/i.test(tag)) return { start: candidate, end };
-      candidate = end;
+      candidate = html.indexOf('<', end);
       continue;
     }
     candidate = html.indexOf('<', candidate + 1);
@@ -306,9 +309,11 @@ const findRawClose = (html, start, name) => {
  * Hides comments and raw text bodies while keeping visible markup and title text.
  *
  * @param {string} html The fetched root HTML.
- * @returns {string} HTML with comments and hidden raw text removed from inspection.
+ * Raw text is masked with same-length spaces so it cannot join nearby markup into a tag. Title text stays
+ * for product markers, with its < characters blanked so it cannot open tags.
+ *
+ * @returns {string} HTML with comments dropped and raw text masked.
  */
-// Keep raw-text masking the same length so hidden content cannot join nearby markup into a tag. Title text stays visible for product markers, while its < characters cannot open tags.
 const visibleHtml = (html) => {
   let output = '';
   let cursor = 0;
@@ -401,7 +406,7 @@ const rootUrlFor = (request) => {
  *
  * @param {object} assets The Workers static assets binding.
  * @param {URL[]} bundles The distinct first-party bundle URLs referenced by the page.
- * @returns {Promise<boolean>} True when every probed bundle loads as JavaScript. Bundles after the first 16 are not probed.
+ * @returns {Promise<boolean>} True when every probed bundle loads as JavaScript. Bundles after `MAX_BUNDLE_PROBES` are not probed.
  */
 const bundlesAreAvailable = async (assets, bundles) => {
   for (const scriptUrl of bundles.slice(0, MAX_BUNDLE_PROBES)) {
@@ -427,7 +432,7 @@ const normalizeShellOptions = (options) => {
 };
 
 /**
- * Checks app or marketing HTML markers and confirms that every referenced first-party script and module-preload bundle loads.
+ * Checks app or marketing HTML markers and confirms that up to `MAX_BUNDLE_PROBES` referenced first-party script and module-preload bundles load.
  *
  * @param {Request} request The incoming health request.
  * @param {object} env The Worker environment holding the assets binding.

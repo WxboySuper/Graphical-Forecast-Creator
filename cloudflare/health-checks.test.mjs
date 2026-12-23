@@ -350,3 +350,8 @@ test('markup and comment markers in raw text elements are ignored', async () => 
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), []);
   assert.deepEqual(requests, ['/', '/assets/app.js']);
 });
+
+test('a mismatched closing tag inside a script does not swallow the real closing tag', async () => {
+  const html = `<html><head><title>Graphical Forecast Creator</title></head><body><div id="root"></div><script>"</b>x/"</script><script src="/assets/app.js"></script></body></html>`;
+  assert.deepEqual(await inspectAppAssets(new Request('https://example.test/health'), { ASSETS: assetsEnv(html).ASSETS }), []);
+});
