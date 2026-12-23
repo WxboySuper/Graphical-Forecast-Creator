@@ -23,14 +23,21 @@ export interface DerivationController {
 const DERIVATION_TIMEOUT_MS = 15_000;
 
 /**
- * Consecutive startup failures tolerated before the worker stays stopped. A worker
+ * Consecutive startup failures tolerated before the worker is stopped. A worker
  * that errors before ever answering is replaced at most this many times, so a
  * script that cannot load (for example an HTML response for a missing asset)
  * cannot refetch itself forever. One successful response resets the count.
- * Once the limit is hit the worker stays stopped for the rest of the session on
- * purpose; recovery with backoff is tracked in #2159.
  */
 const MAX_CONSECUTIVE_WORKER_FAILURES = 3;
+
+/**
+ * Time a stopped worker waits before a user-triggered derive may start a fresh
+ * one with a new restart budget. Transient failures (a dropped asset fetch, a
+ * briefly unavailable browser resource) recover without a page reload, while the
+ * cooldown keeps a persistent failure from restarting in a tight loop: each
+ * cooldown window allows at most one budget of restarts.
+ */
+const WORKER_RETRY_COOLDOWN_MS = 30_000;
 
 /** Minimal worker surface the controller depends on (injectable for tests). */
 interface WorkerLike {
@@ -77,6 +84,20 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
   const pending = new Map<number, { resolve: (r: DerivationResult) => void }>();
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   let consecutiveFailures = 0;
+  /** Set when the worker is stopped; a derive after the cooldown may start a fresh one. */
+  let stoppedAt: number | null = null;
+  let disposed = false;
+
+  const startWorker = (): void => {
+    try {
+      const replacement = workerFactory();
+      worker = replacement;
+      attachWorkerHandlers(replacement);
+    } catch {
+      worker = null;
+      stoppedAt = Date.now();
+    }
+  };
 
   const replaceWorker = (failure: string, allowReplacement = true): void => {
     const failedWorker = worker;
@@ -89,16 +110,24 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
     timers.clear();
 
     if (!allowReplacement) {
+      stoppedAt = Date.now();
       return;
     }
 
-    try {
-      const replacement = workerFactory();
-      worker = replacement;
-      attachWorkerHandlers(replacement);
-    } catch {
-      worker = null;
+    startWorker();
+  };
+
+  /** Starts a fresh worker with a new restart budget once the cooldown has passed. */
+  const recoverWorkerIfCooledDown = (): void => {
+    if (worker || disposed || stoppedAt === null) {
+      return;
     }
+    if (Date.now() - stoppedAt < WORKER_RETRY_COOLDOWN_MS) {
+      return;
+    }
+    stoppedAt = null;
+    consecutiveFailures = 0;
+    startWorker();
   };
 
   const attachWorkerHandlers = (nextWorker: WorkerLike): void => {
@@ -132,6 +161,7 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
   return {
     derive: (requestId, day, outlooks) =>
       new Promise<DerivationResult>((resolve) => {
+        recoverWorkerIfCooledDown();
         const activeWorker = worker;
         if (!activeWorker) {
           resolve({ ok: false, error: 'Auto-categorical worker unavailable.' });
@@ -153,6 +183,7 @@ export const createDerivationController = (workerFactory: WorkerFactory = () => 
         activeWorker.postMessage({ requestId, day, outlooks });
       }),
     dispose: () => {
+      disposed = true;
       pending.forEach(({ resolve }) => resolve({ ok: false, error: 'Auto-categorical worker disposed.' }));
       pending.clear();
       timers.forEach((timer) => clearTimeout(timer));
