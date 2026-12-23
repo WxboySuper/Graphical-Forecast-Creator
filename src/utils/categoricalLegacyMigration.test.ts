@@ -13,6 +13,8 @@ const polygon = (id: string, properties: Record<string, unknown>): Feature<Polyg
   properties,
 });
 
+const area = (id: string, derivedFrom?: string) =>
+  polygon(id, { outlookType: 'categorical', probability: 'MRGL', ...(derivedFrom ? { derivedFrom } : {}) });
 const generated = (id: string) => polygon(id, { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'auto-generated' });
 const tornadoSource = () => polygon('source', { outlookType: 'tornado', probability: '30%' });
 
@@ -32,16 +34,13 @@ describe('hasProbabilisticSource', () => {
 describe('migrateLegacyGeneratedOutlook', () => {
   test('drops the generated marker on a day with no probabilistic source and keeps other provenance', () => {
     const data: OutlookData = {
-      categorical: new Map([['MRGL', [generated('gen'), polygon('copied', { outlookType: 'categorical', probability: 'MRGL', derivedFrom: 'copied' }), polygon('manual', { outlookType: 'categorical', probability: 'MRGL' })]]]),
+      categorical: new Map([['MRGL', [area('gen', 'auto-generated'), area('copied', 'copied'), area('manual')]]]),
     };
 
-    const migrated = migrateLegacyGeneratedOutlook(data, 3);
+    const migrated = migrateLegacyGeneratedOutlook(data, 3).categorical?.get('MRGL') ?? [];
 
-    const [gen, copied, manual] = migrated.categorical?.get('MRGL') ?? [];
-    expect(gen?.id).toBe('gen');
-    expect(gen?.properties?.derivedFrom).toBeUndefined();
-    expect(copied?.properties?.derivedFrom).toBe('copied');
-    expect(manual?.properties?.derivedFrom).toBeUndefined();
+    expect(migrated.map((feature) => feature.id)).toEqual(['gen', 'copied', 'manual']);
+    expect(migrated.map((feature) => feature.properties?.derivedFrom)).toEqual([undefined, 'copied', undefined]);
   });
 
   test('keeps the marker on a day that has a probabilistic source, so derivation can still own it', () => {
