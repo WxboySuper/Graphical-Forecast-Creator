@@ -377,6 +377,7 @@ export const WinterSidebarWorkspace: React.FC<WinterSidebarWorkspaceProps> = ({ 
               onSelectArea={handleSelectArea}
               onAreaDrawn={handleAreaDrawn}
               onAreaModified={handleAreaModified}
+              onDrawRejected={(reason) => notify(reason, 'warning')}
               onMapReady={setMap}
             />
           </Suspense>
