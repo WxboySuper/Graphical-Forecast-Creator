@@ -21,6 +21,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Forecast Grade wording:** The package strip shows the current formula version, SPC report-feed errors read once, missing tornado magnitudes show a dash, "Reports evaluated" counts only evaluated products, and a package with no forecast days is rejected on import.
 - **Forecast Grade package load during a restore:** Loading a new package while a restored grade card is still loading no longer shows that card's DAT error or late storm reports against the new package.
 - **Day switch in emergency mode:** Switching to Day 1 or 2 from a day that allows only other types now selects Categorical when every Day 1/2 hazard is hidden, instead of a hidden Tornado outlook.
 - On narrow phones, Severe now shows all eight day buttons and the next-day arrow without clipping Days 4 and 8.
