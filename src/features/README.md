@@ -7,3 +7,6 @@ feature implementation.
 Keep product logic below the boundary and access policy above it. Server-backed
 features need both client exposure policy and server capability validation.
 Update the corresponding disabled-side-effect and target-matrix tests.
+
+[`yearInForecasting/`](./yearInForecasting/README.md) is a self-contained recap page gated by the
+local-only `yearInForecasting` dev flag at `/year-in-forecasting`.

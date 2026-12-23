@@ -13,6 +13,12 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Added
+
+- **Year in Forecasting recap:** A signed-in recap of your forecasting year behind a feature flag, with a sign-in prompt for signed-out visitors, story and post share cards, and both voices. It stays hidden until release.
+
+- **Year in Forecasting data:** The report can build its calendar-year totals and monthly focus from retained local forecast and grade history. Signed-out accounts receive no personal history.
+
 #### Fixed
 
 - **Autosave conflict recovery:** Loading another tab's saved version now refreshes the editor fields and clears the cloud forecast selection from this tab so the workspace matches the version that was loaded.
