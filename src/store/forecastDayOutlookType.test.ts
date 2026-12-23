@@ -7,6 +7,7 @@ import type { Feature, Polygon } from 'geojson';
 import reducer, { addFeature, setActiveOutlookType, setActiveProbability, setForecastDay, toggleSignificant } from './forecastSlice';
 import { getOutlookConstraints } from '../utils/outlookConstraints';
 import * as exposure from '../config/productExposureSelectors';
+import * as flags from '../config/flags';
 import type { DayType } from '../types/outlooks';
 
 const square = (offset: number): Feature<Polygon> => ({
@@ -85,7 +86,8 @@ describe('day switch keeps the active outlook type valid', () => {
   });
 
   test('switching from Day 3 to Day 1 in emergency mode falls back to categorical, not a hidden type', () => {
-    const spy = jest.spyOn(exposure, 'isOutlookTypeExposed').mockReturnValue(false);
+    // Emergency mode: every outlook flag is off, so the exposure helpers see no exposed hazard.
+    const spy = jest.spyOn(flags, 'flag').mockReturnValue(false);
     let state = reducer(undefined, setForecastDay(3));
     state = reducer(state, setActiveOutlookType('totalSevere'));
     state = reducer(state, setForecastDay(1));
