@@ -1,0 +1,19 @@
+cloudflare/site-worker.test.mjs
+  s_680184841770d8::t_c118835b0e7946 633-645
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a8bcf3066a20612157aae908a49ff6c083acfd6a",
+  "prompts": {},
+  "sessions": {
+    "s_680184841770d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e10ea150-d18d-41dd-821c-34dda539f25e",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
