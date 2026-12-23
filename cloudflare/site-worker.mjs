@@ -4,6 +4,8 @@ import { edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAp
 import { serveGuardedAsset } from './asset-guard.mjs';
 
 const API_PREFIX = '/api';
+// Keep production origin health probes bounded.
+const PRODUCTION_API_TIMEOUT_MS = 5000;
 
 /** Matches the API mount itself and all paths beneath it. */
 const isApiPath = (pathname) => pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);
@@ -34,7 +36,7 @@ const productionApiHealth = (request, requestUrl, env) => edgeCachedHealth(reque
     const probeUrl = new URL(requestUrl);
     probeUrl.search = '';
     probeUrl.hash = '';
-    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+    const probeRequest = new Request(probeUrl.toString(), { method: 'GET', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(PRODUCTION_API_TIMEOUT_MS) });
     const response = await proxySiteApi(probeRequest, probeUrl, env);
     if (!response.ok) return healthJson(false, ['production.api']);
     const payload = await response.json().catch(() => null);

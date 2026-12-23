@@ -278,6 +278,17 @@ test('commented-out markers and mount elements do not satisfy the shell check', 
   assert.deepEqual(failing, ['app.html_marker', 'app.root_mount']);
 });
 
+test('all supported HTML comment endings hide commented-out bundles', async () => {
+  for (const ending of ['-->', '--!>', '<!-->', '<!--->']) {
+    const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
+      + `<script src="/assets/app.js"></script><!-- <script src="/assets/ghost.js"></script>${ending}`;
+    const requests = [];
+    const env = assetsEnv(html, null, { requests });
+    assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), [], ending);
+    assert.deepEqual(requests, ['/', '/assets/app.js'], ending);
+  }
+});
+
 test('commented-out bundles are not fetched', async () => {
   const html = '<title>Graphical Forecast Creator</title><div id="root"></div>'
     + '<script src="/assets/app.js"></script><!-- <script src="/assets/ghost.js"></script> -->';
@@ -312,6 +323,23 @@ test('HTML reads stop and cancel after the size limit', async () => {
   const env = { ASSETS: { fetch: async () => new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); }, cancel() { cancelled = true; } }), { headers: { 'content-type': 'text/html' } }) } };
   assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
   assert.equal(cancelled, true);
+});
+
+test('HTML reader is cancelled when a read rejects', async () => {
+  let cancelled = false;
+  let released = false;
+  const env = { ASSETS: { fetch: async () => ({
+    ok: true,
+    headers: new Headers({ 'content-type': 'text/html' }),
+    body: { getReader: () => ({
+      read: async () => { throw new Error('stream failed'); },
+      cancel: async () => { cancelled = true; },
+      releaseLock: () => { released = true; },
+    }) },
+  }) } };
+  assert.deepEqual(await inspectAppAssets(new Request('https://service.example/api/app-health'), env), ['app.html_unavailable']);
+  assert.equal(cancelled, true);
+  assert.equal(released, true);
 });
 
 test('bundle probes stop at the documented cap', async () => {
