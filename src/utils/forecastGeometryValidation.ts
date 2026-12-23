@@ -20,12 +20,12 @@ const SUPPORTED_GEOMETRY_TYPES = new Set<string>([
 
 const OUTLOOK_GEOMETRY_TYPES = new Set<string>(['Polygon', 'MultiPolygon']);
 
-/** Returns true when a numeric coordinate position is non-finite (NaN or Infinity). */
-const isNonFinitePosition = (item: unknown): boolean =>
-  typeof item === 'number' && !Number.isFinite(item);
-
-/** Returns true when any item in a coordinate leaf is non-finite. */
-const leafHasNonFinite = (leaf: unknown[]): boolean => leaf.some(isNonFinitePosition);
+/** Returns true when a coordinate position is finite but outside longitude/latitude bounds. */
+const isOutOfRangePosition = (leaf: unknown[]): boolean => {
+  const [longitude, latitude] = leaf;
+  return (typeof longitude === 'number' && Number.isFinite(longitude) && Math.abs(longitude) > 180)
+    || (typeof latitude === 'number' && Number.isFinite(latitude) && Math.abs(latitude) > 90);
+};
 
 /** Returns true for a non-null, non-array object. */
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -39,6 +39,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 interface CoordinateBudget {
   remaining: number;
   hasNonFinite: boolean;
+  hasInvalidPosition: boolean;
+  hasOutOfRange: boolean;
 }
 
 /** Recursively walks a nested coordinate tree, charging positions against a shared budget. */
@@ -51,8 +53,18 @@ const walkCoordinates = (value: unknown, budget: CoordinateBudget): void => {
     return;
   }
 
-  if (!budget.hasNonFinite && leafHasNonFinite(value)) {
-    budget.hasNonFinite = true;
+  if (value.length < 2) {
+    budget.hasInvalidPosition = true;
+  }
+  for (const item of value) {
+    if (typeof item !== 'number') {
+      budget.hasInvalidPosition = true;
+    } else if (!Number.isFinite(item)) {
+      budget.hasNonFinite = true;
+    }
+  }
+  if (!budget.hasOutOfRange && isOutOfRangePosition(value)) {
+    budget.hasOutOfRange = true;
   }
   budget.remaining -= value.length;
 };
@@ -165,14 +177,25 @@ export function validateGeometry(
   const shapeResult = inspectGeometry(value, allowedTypes);
   if (shapeResult) return shapeResult;
 
-  const budget: CoordinateBudget = { remaining: MAX_COORDINATE_POSITIONS, hasNonFinite: false };
+  const budget: CoordinateBudget = {
+    remaining: MAX_COORDINATE_POSITIONS,
+    hasNonFinite: false,
+    hasInvalidPosition: false,
+    hasOutOfRange: false,
+  };
   chargeCoordinates(value as Geometry, budget);
 
-  if (budget.remaining <= 0) {
-    return fail('Forecast geometry contains too many coordinates.');
-  }
   if (budget.hasNonFinite) {
     return fail('Forecast geometry contains a non-finite coordinate.');
+  }
+  if (budget.hasInvalidPosition) {
+    return fail('Forecast geometry contains an invalid coordinate position.');
+  }
+  if (budget.hasOutOfRange) {
+    return fail('Forecast geometry contains an out-of-range coordinate.');
+  }
+  if (budget.remaining <= 0) {
+    return fail('Forecast geometry contains too many coordinates.');
   }
   return null;
 }
