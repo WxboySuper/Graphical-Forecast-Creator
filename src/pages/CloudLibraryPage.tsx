@@ -134,7 +134,7 @@ const getUtilityCardCopy = (premiumActive: boolean, isExpiredPremium: boolean): 
     return 'Your previously saved cycles remain available to open, export, and delete.';
   }
 
-  return 'Your saved cycles remain available to open. Saving to the cloud needs Premium.';
+  return 'Your saved cycles remain available to open. Cloud saves need Premium.';
 };
 
 /** Support actions rendered in the right-side cloud utility card. */
@@ -166,7 +166,7 @@ const CloudLibraryUtilityCard: React.FC<{
     />
     <CardContent className="cloud-library-support-content">
       <div className="cloud-library-support-grid">
-        <CloudLibraryStat label="Mode" value={premiumActive ? 'Full access' : isExpiredPremium ? 'Read-only' : 'Locked'} />
+        <CloudLibraryStat label="Mode" value={premiumActive ? 'Full access' : 'Read-only'} />
         <CloudLibraryStat label="Library" value={premiumActive ? 'Writable' : 'Readable'} />
       </div>
       <p className="cloud-library-support-copy">{getUtilityCardCopy(premiumActive, isExpiredPremium)}</p>
