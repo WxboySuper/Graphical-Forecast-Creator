@@ -899,7 +899,7 @@ test('the D1 schema and Worker quota constants agree in SQLite', async () => {
     }
     for (const [constant, limit] of [['MAX_CUSTOM_PRODUCTS', 20], ['MAX_USER_RECORDS', 200], ['MAX_WORKFLOW_RECORDS', 200], ['MAX_PRODUCT_METRIC_DAILY_EVENTS', MAX_PRODUCT_METRIC_DAILY_EVENTS]]) {
       assert.match(workerSource, new RegExp(`const ${constant} = ${limit};`));
-      assert.ok(`${schema}${customProductQuotaMigration}`.includes(`>= ${limit}`), `${constant} SQL quota should remain ${limit}`);
+      assert.match(`${schema}${customProductQuotaMigration}`, new RegExp(`>= ${limit}\\b`), `${constant} SQL quota should remain ${limit}`);
     }
     assert.doesNotThrow(() => sqlite.prepare(`SELECT (SELECT 1 FROM users LIMIT 1) AS users,
       (SELECT 1 FROM user_settings LIMIT 1) AS settings, (SELECT 1 FROM user_entitlements LIMIT 1) AS entitlements,
