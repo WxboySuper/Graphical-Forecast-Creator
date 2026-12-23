@@ -12,7 +12,7 @@ import { serializeForecast } from '../../utils/fileUtils';
 import { trackEvent } from '../../lib/telemetry/events';
 import { reloadAutoSaveFromOtherTab } from '../../pages/forecastPageController';
 import { resetAutoSaveVersionGuard } from '../../hooks/autoSaveVersionGuard';
-import { AutoSaveConflictNotice } from './AutoSaveConflictNotice';
+import { AutoSaveConflictNotice, type AutoSaveConflictNoticeProps } from './AutoSaveConflictNotice';
 
 jest.mock('../../utils/fileUtils', () => ({
   serializeForecast: jest.fn(),
@@ -40,9 +40,11 @@ describe('AutoSaveConflictNotice', () => {
   let store: ReturnType<typeof createStore>;
   const addToast = jest.fn();
 
+  let pageProps: Partial<AutoSaveConflictNoticeProps> = {};
+
   const Harness = () => {
     useAutoSave(undefined, 'severe');
-    return <AutoSaveConflictNotice userId={undefined} workspaceId="severe" addToast={addToast} />;
+    return <AutoSaveConflictNotice userId={undefined} workspaceId="severe" addToast={addToast} {...pageProps} />;
   };
 
   beforeEach(() => {
@@ -55,6 +57,7 @@ describe('AutoSaveConflictNotice', () => {
       return true;
     });
     addToast.mockClear();
+    pageProps = {};
     (serializeForecast as jest.Mock).mockReset().mockImplementation(
       (_cycle: unknown, mapView: { zoom: number }) => ({ zoom: mapView.zoom }),
     );
@@ -124,6 +127,17 @@ describe('AutoSaveConflictNotice', () => {
     }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('autosave_conflict_resolved', 'severe:load_other');
+  });
+
+  test("Load other tab's version tells the page the editor was replaced, so discussion text resets", () => {
+    const onDiscussionReplaced = jest.fn();
+    pageProps = { onDiscussionReplaced };
+    mountTab();
+    causeConflict();
+
+    fireEvent.click(screen.getByRole('button', { name: "Load other tab's version" }));
+
+    expect(onDiscussionReplaced).toHaveBeenCalledTimes(1);
   });
 
   test("Load other tab's version keeps the notice when the other version cannot be read", () => {
