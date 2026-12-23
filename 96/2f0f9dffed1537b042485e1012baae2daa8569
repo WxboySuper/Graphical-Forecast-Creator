@@ -1,0 +1,28 @@
+src/pages/DiscussionPage.test.tsx
+  s_8c8204abf34a4a::t_cb103beda468c0 137-147
+src/pages/DiscussionPage.css.test.ts
+  s_8c8204abf34a4a::t_1b0c1dd46d2404 1-14
+src/utils/importErrorMessages.test.ts
+  s_8c8204abf34a4a::t_3b82bdc1be0953 1-11,24-35,37-42,44-57
+  s_8c8204abf34a4a::t_c744a125f39408 36
+  s_8c8204abf34a4a::t_33b7e2ca0521e4 43
+  s_8c8204abf34a4a::t_bc666b739affa9 12-23
+src/utils/forecastImportValidation.test.ts
+  s_8c8204abf34a4a::t_57c2cad3187d1f 308-315
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "962f0f9dffed1537b042485e1012baae2daa8569",
+  "prompts": {},
+  "sessions": {
+    "s_8c8204abf34a4a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "142cf7fb-7b5e-480b-89e4-a5aeb090f5ef",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
