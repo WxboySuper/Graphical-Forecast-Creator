@@ -1,0 +1,19 @@
+src/utils/categoricalLegacyMigration.test.ts
+  s_6c42910a56d4c1::t_ed34d6eda51b5e 79-81,91,99-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78db98d2fd77e9881d1ccef6815c7e7c08c52ec3",
+  "prompts": {},
+  "sessions": {
+    "s_6c42910a56d4c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16221843-f8a4-4282-9ada-9472fcbbb20f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
