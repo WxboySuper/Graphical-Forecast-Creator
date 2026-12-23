@@ -760,6 +760,7 @@ const useForecastPageWorkspace = ({
     handleTransferError,
     autoTstmTools: <AutoTstmWorkspaceTools autoTstm={autoTstm} />,
     tstmPreviewFeatures: autoTstm.previewFeatures,
+    clearCurrent,
   };
 };
 
@@ -833,6 +834,7 @@ const ForecastPageContent: React.FC<{ workspaceId: ForecastWorkspaceId }> = ({ w
     handleTransferError,
     autoTstmTools,
     tstmPreviewFeatures,
+    clearCurrent,
   } = useForecastPageWorkspace({
     dispatch,
     addToast,
