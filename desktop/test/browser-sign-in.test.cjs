@@ -22,6 +22,11 @@ const startHandoff = (options = {}) => {
   return { handoff, attempt, opened, logs };
 };
 
+/** The browser is opened after the loopback server is listening, so wait for it. */
+const waitForOpen = async (opened) => {
+  for (let index = 0; index < 400 && opened.length === 0; index += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+};
+
 const parseOpened = (opened) => {
   assert.equal(opened.length, 1);
   return new URL(opened[0]);
@@ -45,7 +50,7 @@ const isClosed = (port) => request(port, { path: '/callback' }).then(() => false
 
 test('opens the app sign-in page on the loopback port with a 32-byte hex state', async () => {
   const { handoff, attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   assert.equal(url.origin, BETA);
   assert.equal(url.pathname, '/desktop-sign-in');
@@ -59,7 +64,7 @@ test('opens the app sign-in page on the loopback port with a 32-byte hex state',
 
 test('a matching callback resolves with the ticket, answers with the return page, and closes the server', async () => {
   const { attempt, opened, logs } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -74,7 +79,7 @@ test('a matching callback resolves with the ticket, answers with the return page
 
 test('a callback with the wrong state is refused and leaves the attempt waiting', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -85,7 +90,7 @@ test('a callback with the wrong state is refused and leaves the attempt waiting'
 
 test('a callback with a forged Host header is refused and does not consume the attempt', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -97,7 +102,7 @@ test('a callback with a forged Host header is refused and does not consume the a
 
 test('only GET /callback is answered: other methods and paths are refused', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -109,7 +114,7 @@ test('only GET /callback is answered: other methods and paths are refused', asyn
 
 test('an implausible ticket is refused', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -121,7 +126,7 @@ test('an implausible ticket is refused', async () => {
 
 test('the server is single use: a second callback after success cannot connect', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   const port = Number(url.searchParams.get('port'));
   const state = url.searchParams.get('state');
@@ -132,7 +137,7 @@ test('the server is single use: a second callback after success cannot connect',
 
 test('a new sign-in replaces the pending one, which resolves as replaced and closes its port', async () => {
   const { handoff, attempt: first, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const firstPort = Number(parseOpened(opened).searchParams.get('port'));
   const second = handoff.start();
   assert.deepEqual(await first.result, { outcome: 'replaced' });
@@ -143,7 +148,7 @@ test('a new sign-in replaces the pending one, which resolves as replaced and clo
 
 test('cancel closes the server and resolves as cancelled', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const port = Number(parseOpened(opened).searchParams.get('port'));
   attempt.cancel();
   assert.deepEqual(await attempt.result, { outcome: 'cancelled' });
@@ -152,7 +157,7 @@ test('cancel closes the server and resolves as cancelled', async () => {
 
 test('cancel on an attempt that already finished does nothing', async () => {
   const { attempt, opened } = startHandoff();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitForOpen(opened);
   const url = parseOpened(opened);
   await request(Number(url.searchParams.get('port')), { path: callbackPath(url.searchParams.get('state')) });
   assert.deepEqual(await attempt.result, { outcome: 'ticket', ticket: TICKET });
@@ -162,6 +167,7 @@ test('cancel on an attempt that already finished does nothing', async () => {
 
 test('an attempt times out after its window, closes the server, and resolves as timeout', async () => {
   const { attempt, opened } = startHandoff({ timeoutMs: 30 });
+  await waitForOpen(opened);
   const port = Number(parseOpened(opened).searchParams.get('port'));
   assert.deepEqual(await attempt.result, { outcome: 'timeout' });
   assert.equal(await isClosed(port), true);
@@ -181,7 +187,7 @@ test('the default state is random per attempt', async () => {
   const states = new Set();
   for (let index = 0; index < 3; index += 1) {
     const { attempt, opened } = startHandoff();
-    await new Promise((resolve) => setImmediate(resolve));
+    await waitForOpen(opened);
     states.add(parseOpened(opened).searchParams.get('state'));
     attempt.cancel();
     await attempt.result;
