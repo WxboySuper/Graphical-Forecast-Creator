@@ -241,7 +241,7 @@ describe('source loaders', () => {
     const validPayload = serializeForecast(
       {
         days: {
-          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600' }, data: {} },
+          1: { day: 1, metadata: { issueDate: '2026-05-01', validDate: '2026-05-01', issuanceTime: '0600' , createdAt: '2026-03-11T12:00:00Z', lastModified: '2026-03-11T12:00:00Z'}, data: {} },
         },
         currentDay: 1,
         cycleDate: '2026-05-01',

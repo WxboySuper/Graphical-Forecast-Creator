@@ -2,7 +2,6 @@
  * SourcePanel tests. Verify the package strip reports the same formula version
  * as the rest of the Forecast Grade page instead of a hard-coded engine label.
  */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { FORECAST_GRADE_FORMULA_VERSION } from '../../utils/verificationV2';
 import SourcePanel from './SourcePanel';

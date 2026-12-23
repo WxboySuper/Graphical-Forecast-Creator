@@ -2,7 +2,6 @@
  * GradeHeadline tests. Verify the summary counts only the reports that were
  * evaluated by products that have forecast geometry.
  */
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { FORECAST_GRADE_FORMULA_VERSION, type PackageGrade, type ProductGrade } from '../../utils/verificationV2';
 import GradeHeadline from './GradeHeadline';
