@@ -1,0 +1,19 @@
+src/store/forecastRollover.ts
+  s_f3f5710dadde57::t_e70ed821d0be96 14,55,85-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa9e28046dc733256308e79b9607b3483474e3f7",
+  "prompts": {},
+  "sessions": {
+    "s_f3f5710dadde57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a878e2bb-ae82-401c-b557-c42aeb8889c8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
