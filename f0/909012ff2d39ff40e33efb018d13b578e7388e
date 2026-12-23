@@ -1,0 +1,21 @@
+cloudflare/migration-rehearsal/expected-state.mjs
+  s_836306e42da8c8::t_44e199c8db0720 30,79
+cloudflare/migration-rehearsal/rehearsal.test.mjs
+  s_836306e42da8c8::t_cf5109cef3d560 198-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0909012ff2d39ff40e33efb018d13b578e7388e",
+  "prompts": {},
+  "sessions": {
+    "s_836306e42da8c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a416-e57d-7953-bfb3-edeaacd2edb6",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
