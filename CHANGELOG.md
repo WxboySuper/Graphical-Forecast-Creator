@@ -17,6 +17,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Legacy cloud copy deletion:** Deleting an older cloud copy now removes it from the Cloud Library list immediately instead of leaving it displayed after the delete succeeds.
 - **Hidden legacy copy refusal:** When an older cloud copy cannot be deleted because hidden stored entries would also be removed, the error now explains that reason instead of blaming other listed copies.
+- **Cross-tab autosave conflict:** Loading the other tab's saved forecast version no longer writes it back and triggers another conflict in the source tab, while edits made afterward still autosave normally.
 - **Deleting older cloud copies:** Cloud Library no longer says an older cloud copy was deleted when it was not. A lone older copy is now removed; otherwise you see why it cannot be deleted or renamed.
 - **Autosave conflict recovery:** Loading another tab's saved version now refreshes the editor fields and clears the cloud forecast selection from this tab so the workspace matches the version that was loaded.
 - **Discussion drafts:** After loading the other tab's autosaved version, the discussion editor resets to that version's text instead of retaining this tab's unsaved drafts.

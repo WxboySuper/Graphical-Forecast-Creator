@@ -35,6 +35,11 @@ interface AutoSaveClearedDetail {
 
 /** Storage keys whose saved draft is already back in the editor. */
 const restoredScopes = new Set<string>();
+/**
+ * Storage keys whose editor state was just replaced by the other tab's saved version. The next
+ * snapshot is that load, not a user edit, so the debounce must not write it back (issue #2334).
+ */
+const loadedFromOtherTabScopes = new Set<string>();
 
 interface AutoSaveScope {
   userId?: string | null;
@@ -146,6 +151,17 @@ export const markAutoSaveRestored = (
   const key = getAutoSaveStorageKey(userId, workspaceId);
   restoredScopes.add(key);
   rememberAutoSaveVersion(key);
+};
+
+/**
+ * Records that the editor now holds the other tab's saved version for this scope. The debounce
+ * treats the resulting snapshot as its baseline, so accepting that version does not rewrite it.
+ */
+export const markAutoSaveLoadedFromOtherTab = (
+  userId?: string | null,
+  workspaceId: ForecastWorkspaceId = DEFAULT_FORECAST_WORKSPACE,
+): void => {
+  loadedFromOtherTabScopes.add(getAutoSaveStorageKey(userId, workspaceId));
 };
 
 /** Scope of a keep request, plus whether the hook managed to save this tab's version. */
@@ -499,6 +515,9 @@ const cancelPendingAutoSaveOnClear = (
   refs.lastScheduledSnapshotRef.current = refs.latestSnapshotRef.current;
 };
 
+/** Consumes a load-from-other-tab marker for this scope; returns whether it was set. */
+const consumeLoadedFromOtherTab = (storageKey: string): boolean => loadedFromOtherTabScopes.delete(storageKey);
+
 /** Debounces forecast edits into the current anonymous or account-scoped autosave. */
 const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, cycleGeneration, userId, workspaceId, refs }: DebouncedAutoSaveParams): void => {
   const {
@@ -513,7 +532,14 @@ const useDebouncedAutoSaveEffect = ({ forecastCycle, mapView, workflowMetadata, 
   useEffect(() => {
     const snapshot: ForecastSnapshot = { forecastCycle, mapView, workflowMetadata, cycleGeneration };
     latestSnapshotRef.current = snapshot;
-    if (consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot)) return;
+    // Consume the marker on every run so a stale one cannot swallow a later real edit.
+    const loadedFromOtherTab = consumeLoadedFromOtherTab(getAutoSaveStorageKey(userId, workspaceId));
+    // The first render and the other tab's loaded version are both baselines, not edits.
+    const firstRender = consumeFirstRender(isFirstRenderRef, lastScheduledSnapshotRef, snapshot);
+    if (firstRender || loadedFromOtherTab) {
+      lastScheduledSnapshotRef.current = snapshot;
+      return;
+    }
 
     const effectScope: AutoSaveScope = { userId, workspaceId };
     const pendingAutoSave = createPendingAutoSave(effectScope, snapshot);
