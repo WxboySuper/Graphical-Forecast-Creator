@@ -101,4 +101,19 @@ describe('AccountBillingCard cancellation', () => {
     expect(screen.getByText('active')).toBeInTheDocument();
     expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
   });
+
+  it('shows no end date while beta access keeps Premium on', () => {
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: new Date('2027-01-22T00:00:00Z'),
+      effectiveSource: 'beta_override',
+      premiumActive: true,
+      openCheckout: jest.fn(),
+    });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
+  });
 });

@@ -1900,6 +1900,7 @@ test('Stripe cancel_at in the past does not mark an active subscription as cance
   assert.equal(response.status, 200, await response.clone().text());
   const entitlement = JSON.parse(db.entitlements.get('user_invoice'));
   assert.equal(entitlement.cancelAtPeriodEnd, false);
+  assert.equal(entitlement.currentPeriodEnd, new Date((now + 10 * 24 * 60 * 60) * 1000).toISOString());
 });
 
 test('Stripe webhook rejects malformed JSON even when its signature is valid', async () => {

@@ -135,7 +135,10 @@ export const AccountBillingCard: React.FC = () => {
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
   const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
-  const cancellationCopy = getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
+  // Beta access does not end with a Stripe subscription, so no end date applies to it.
+  const cancellationCopy = effectiveSource === 'beta_override'
+    ? null
+    : getCancellationCopy(premiumActive, cancelAtPeriodEnd, currentPeriodEnd);
   const displayBillingStatus = cancellationCopy ? 'canceled' : billingStatus;
 
   /** Opens the Stripe billing portal and surfaces failures in the card. */
