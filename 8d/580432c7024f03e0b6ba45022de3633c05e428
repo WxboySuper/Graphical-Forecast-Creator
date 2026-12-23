@@ -1,0 +1,21 @@
+src/store/forecastRollover.ts
+  s_6c42910a56d4c1::t_bbf4e3a0a5f77f 53-54,84-86
+src/store/forecastSlice.ts
+  s_6c42910a56d4c1::t_bbf4e3a0a5f77f 326-327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8d580432c7024f03e0b6ba45022de3633c05e428",
+  "prompts": {},
+  "sessions": {
+    "s_6c42910a56d4c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16221843-f8a4-4282-9ada-9472fcbbb20f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
