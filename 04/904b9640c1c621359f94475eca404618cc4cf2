@@ -1,0 +1,19 @@
+src/hooks/__tests__/useAutoCategorical.test.ts
+  s_960d87863346dd::t_53f15d93916fa0 741-824
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04904b9640c1c621359f94475eca404618cc4cf2",
+  "prompts": {},
+  "sessions": {
+    "s_960d87863346dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd495cf6-7f88-4a74-a69d-961342b9256a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
