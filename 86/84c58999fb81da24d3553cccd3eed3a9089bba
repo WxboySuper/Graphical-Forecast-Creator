@@ -1,0 +1,23 @@
+src/pages/AccountBillingCard.test.tsx
+  s_7c4ee714fbd530::t_9b9676eb16d3da 69,83
+src/pages/AccountBillingCard.tsx
+  s_7c4ee714fbd530::t_829d71a8825839 142
+cloudflare/beta-clerk-d1-worker.mjs
+  s_7c4ee714fbd530::t_2da7055536c45f 6,1073,1079
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8684c58999fb81da24d3553cccd3eed3a9089bba",
+  "prompts": {},
+  "sessions": {
+    "s_7c4ee714fbd530": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "413df02f-24b8-45c0-a050-33c48f1b9675",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
