@@ -264,7 +264,7 @@ test('the beta wrangler config routes asset paths through the Worker', async () 
   assert.ok(config.assets.run_worker_first.includes('/assets/*'));
 });
 
-test('a missing beta app asset returns 404 instead of the SPA shell, passing non-2xx errors through', async () => {
+test('a missing beta app asset returns 404 instead of the SPA shell, keeping non-2xx errors but never caching them as immutable', async () => {
   const missing = await worker.fetch(new Request('https://beta.gfcweather.com/assets/ForecastGradeDashboard-old.css'), {
     ASSETS: { fetch: () => Promise.resolve(new Response('<!doctype html><html></html>', { headers: { 'content-type': 'text/html' } })) },
   });
