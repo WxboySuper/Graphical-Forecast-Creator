@@ -196,7 +196,8 @@ const createWindow = () => {
     child.webContents.on('will-redirect', guard);
   });
   const guardMainNavigation = (event, url) => {
-    if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+    // Redirects also fire for iframes (Google One Tap), which must not open the browser on their own.
+    if (event.isMainFrame !== false && shouldHandOffToBrowser(APP_ORIGIN, url)) {
       event.preventDefault();
       beginBrowserSignIn();
       return;
