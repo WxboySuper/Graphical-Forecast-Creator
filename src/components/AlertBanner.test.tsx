@@ -13,6 +13,27 @@ const renderBanner = () =>
     </MemoryRouter>,
   );
 
+class MockResizeObserver {
+  static instance: MockResizeObserver | null = null;
+  callback: ResizeObserverCallback;
+  disconnected = false;
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+    MockResizeObserver.instance = this;
+  }
+
+  observe() {}
+
+  disconnect() {
+    this.disconnected = true;
+  }
+
+  trigger() {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+
 describe('AlertBanner', () => {
   const mockBannerFetch = (config: unknown, ok = true) => {
     (global.fetch as jest.Mock).mockResolvedValue({
@@ -221,5 +242,29 @@ describe('AlertBanner', () => {
     fireEvent.click(screen.getByLabelText('Dismiss alert'));
     expect(height()).toBe('0px');
     rect.mockRestore();
+  });
+
+  test('updates its published height on resize and disconnects on unmount', async () => {
+    mockBannerFetch({ enabled: true, message: 'Wrap me', type: 'info', dismissible: true });
+    let bannerHeight = 44;
+    const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ height: bannerHeight }) as DOMRect,
+    );
+    (global as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
+      MockResizeObserver as unknown as typeof ResizeObserver;
+
+    const view = renderBanner();
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue('--alert-banner-height')).toBe('44px'));
+
+    const observer = MockResizeObserver.instance;
+    expect(observer).not.toBeNull();
+    bannerHeight = 72;
+    act(() => observer?.trigger());
+    expect(document.documentElement.style.getPropertyValue('--alert-banner-height')).toBe('72px');
+
+    view.unmount();
+    expect(observer?.disconnected).toBe(true);
+    rect.mockRestore();
+    delete (global as unknown as { ResizeObserver?: unknown }).ResizeObserver;
   });
 });
