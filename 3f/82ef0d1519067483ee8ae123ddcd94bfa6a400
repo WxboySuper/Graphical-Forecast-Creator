@@ -1,0 +1,23 @@
+.gitignore
+  s_9e72ae39f83a97::t_d93b7af0f860a1 93-94
+docs/agents/release-ops.md
+  s_9e72ae39f83a97::t_015ff368c96ff2 101
+.github/workflows/deploy-production-clerk-d1.yml
+  s_9e72ae39f83a97::t_644071bbb32ab7 159-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f82ef0d1519067483ee8ae123ddcd94bfa6a400",
+  "prompts": {},
+  "sessions": {
+    "s_9e72ae39f83a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b7838c-c9f3-434b-8fd2-6e488c1f6d55",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
