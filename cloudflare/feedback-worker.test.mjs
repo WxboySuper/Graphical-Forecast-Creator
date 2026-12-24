@@ -65,6 +65,12 @@ class FakeD1 {
     } },
   ];
   runHandlers = [
+    { matches: (sql) => sql.startsWith('UPDATE feedback SET announced_status = ?'), run: (db, args) => {
+      const row = db.rows.find((item) => item.id === args[1]);
+      if (!row || (row.announced_status && row.announced_status === args[2])) return { meta: { changes: 0 } };
+      row.announced_status = args[0];
+      return { meta: { changes: 1 } };
+    } },
     { matches: (sql) => sql === 'DELETE FROM feedback WHERE 0', run: () => ({ meta: { changes: 0 } }) },
     { matches: (sql) => sql === 'DELETE FROM feedback WHERE id = ?', run: (db, args) => {
       const index = db.rows.findIndex((row) => row.id === args[0]);
@@ -1037,6 +1043,37 @@ test('a stale pending delivery with no thread can create a thread for a status u
   await Promise.all(waits);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].body.thread_name, 'Update: bug fb-stale');
+});
+
+test('a status update between delivery completion and catch-up is announced once', async () => {
+  const calls = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum' } });
+  db.rows = [{ id: 'fb-atomic', created_at: env.NOW(), category: 'bug', message: 'race', build_target: 'production', status: 'new', discord_status: 'pending', discord_thread_id: null, announced_status: null }];
+  let patched = false;
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (sql) => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('SET discord_status = ?')) return { bind(...args) { const bound = statement.bind(...args); return { run: async () => {
+      const result = await bound.run();
+      if (!patched) { patched = true; db.rows[0].status = 'handled'; const { notifyStatusUpdate } = await import('./feedback/discord.mjs'); await notifyStatusUpdate(env, null, 'fb-atomic', 'handled'); }
+      return result;
+    } }; } };
+    return statement;
+  };
+  env.FETCH = async (_url, init) => { calls.push(JSON.parse(init.body)); return Response.json({ id: '9', channel_id: '999999999999999999' }); };
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-atomic', category: 'bug', message: 'race', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.filter((body) => /marked \*\*Handled\*\*/.test(body.content)).length, 1);
+});
+
+test('a failed original delivery still posts the held status update to the channel', async () => {
+  const calls = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/channel' } });
+  db.rows = [{ id: 'fb-fail', created_at: env.NOW(), category: 'bug', message: 'lost?', build_target: 'production', status: 'handled', discord_status: 'pending', discord_thread_id: null, announced_status: null }];
+  env.FETCH = async (_url, init) => { const body = JSON.parse(init.body); calls.push(body); return body.content === 'Feedback fb-fail' ? new Response('', { status: 500 }) : Response.json({ id: '10' }); };
+  const { notifyDiscord } = await import('./feedback/discord.mjs');
+  await notifyDiscord(env, null, { id: 'fb-fail', category: 'bug', message: 'lost?', page: '/', app_version: '2.0.0', build_target: 'production' });
+  assert.equal(calls.filter((body) => /marked \*\*Handled\*\*/.test(body.content)).length, 1);
 });
 
 test('a failed pre-read never blocks the stored status change', async () => {
