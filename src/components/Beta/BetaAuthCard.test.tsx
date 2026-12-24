@@ -172,6 +172,21 @@ describe('BetaAuthCard', () => {
     expect(new URLSearchParams(window.location.search).has('clerkSignUp')).toBe(true);
   });
 
+  test('leaves out Google One Tap in the desktop app, which cannot run it', () => {
+    (useAuth as jest.Mock).mockReturnValue({ authProvider: 'clerk', status: 'signed_out', error: null });
+    const web = render(<BetaAuthCard title="T" description="D" allowSignUp />);
+    expect(screen.getByTestId('clerk-google-one-tap')).toBeInTheDocument();
+    web.unmount();
+
+    window.gfcDesktop = {} as Window['gfcDesktop'];
+    try {
+      render(<BetaAuthCard title="T" description="D" allowSignUp />);
+      expect(screen.queryByTestId('clerk-google-one-tap')).not.toBeInTheDocument();
+    } finally {
+      delete window.gfcDesktop;
+    }
+  });
+
   test('hides the account switch and password note on a sign-in-only Clerk gate', () => {
     (useAuth as jest.Mock).mockReturnValue({ authProvider: 'clerk', status: 'signed_out', error: null });
     render(<BetaAuthCard title="T" description="D" />);

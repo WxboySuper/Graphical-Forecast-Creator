@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { CloudUpload, KeyRound, Settings2, UserCheck } from 'lucide-react';
 import { GoogleOneTap, SignIn, SignUp } from '../../auth/clerkUiAdapter';
+import { isDesktopApp } from '../../desktop/desktopBridge';
 import './ClerkAuthLayout.css';
 
 export type ClerkAuthMode = 'sign_in' | 'sign_up';
@@ -156,7 +157,7 @@ const ClerkAuthLayout: React.FC<ClerkAuthLayoutProps> = ({
     <section className="gfc-auth" aria-labelledby="gfc-auth-title">
       <AuthHeading title={title} description={description} />
       <div className="gfc-auth__panel">
-        {allowSignUp ? <GoogleOneTap signInForceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} /> : null}
+        {allowSignUp && !isDesktopApp() ? <GoogleOneTap signInForceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} /> : null}
         {allowSignUp ? <ModeSwitch mode={mode} isBusy={isBusy} routingInProgress={routingInProgress} onSelectMode={onSelectMode} /> : null}
         {routingInProgress ? (
           <div className="gfc-auth__notice">
