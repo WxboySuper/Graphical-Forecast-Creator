@@ -66,8 +66,8 @@ describe('openLayersMapStyles', () => {
 
     expect(result.baseGroup).toBeTruthy();
     expect(result.referenceGroup).toBeTruthy();
-    expect(applyMock).toHaveBeenNthCalledWith(1, result.baseGroup, styleSet.baseStyle);
-    expect(applyMock).toHaveBeenNthCalledWith(2, result.referenceGroup, styleSet.overlayStyle);
+    expect(applyMock).toHaveBeenNthCalledWith(1, result.baseGroup, styleSet.baseStyle, { webfonts: false });
+    expect(applyMock).toHaveBeenNthCalledWith(2, result.referenceGroup, styleSet.overlayStyle, { webfonts: false });
   });
 
   test('rejects when either style application fails', async () => {

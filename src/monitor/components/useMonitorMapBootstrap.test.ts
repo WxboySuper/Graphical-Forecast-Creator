@@ -2,9 +2,11 @@
  * Unit tests for useMonitorMapBootstrap: verifies the OpenLayers map is created
  * with keyboardEventTarget bound to the viewport element.
  */
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import type { RefObject } from 'react';
 import OLMap from 'ol/Map';
+import { apply } from 'ol-mapbox-style';
+import { getOpenFreeMapStyleSet } from '../../lib/openFreeMap';
 import { useMonitorMapBootstrap } from './useMonitorMapBootstrap';
 import { useMonitorMapRefs } from './monitorMapRefs';
 
@@ -56,5 +58,25 @@ describe('useMonitorMapBootstrap', () => {
     const mapOptions = jest.mocked(OLMap).mock.calls[0]?.[0];
     expect(mapOptions?.target).toBe(target);
     expect(mapOptions?.keyboardEventTarget).toBe(target);
+  });
+
+  it('loads the reference style without remote web fonts', async () => {
+    jest.mocked(getOpenFreeMapStyleSet).mockResolvedValueOnce({ overlayStyle: 'overlay.json' } as never);
+
+    renderHook(() => {
+      const refs = useMonitorMapRefs();
+      useMonitorMapBootstrap({
+        mapView: { center: [38.5, -96], zoom: 4 },
+        darkMode: false,
+        radarOpacity: 0.7,
+        satelliteOpacity: 0.7,
+        alertsOpacity: 1,
+        mapElementRef: { current: document.createElement('div') },
+        refs,
+        onSelectAlert: jest.fn(),
+      });
+    });
+
+    await waitFor(() => expect(apply).toHaveBeenCalledWith(expect.anything(), 'overlay.json', { webfonts: false }));
   });
 });

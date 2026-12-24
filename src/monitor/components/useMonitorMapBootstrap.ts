@@ -14,6 +14,7 @@ import VectorLayer from 'ol/layer/Vector';
 import TileWMS from 'ol/source/TileWMS';
 import { fromLonLat, toLonLat } from 'ol/proj';
 import { apply } from 'ol-mapbox-style';
+import { MAP_STYLE_OPTIONS } from '../../components/Map/openLayersMapStyles';
 import { buildNwsAlertStyle } from '../nwsAlerts';
 import { parseNwsAlertFromOlProperties, type NwsAlertDetails } from '../nwsAlertDetails';
 import { hideOverlay } from '../../components/Map/openLayersMapStyles';
@@ -227,7 +228,7 @@ const loadVectorReferenceStyle = (refs: MonitorMapRefs): void => {
   getOpenFreeMapStyleSet('osm')
     .then(({ overlayStyle }) => {
       const nextReferenceGroup = new LayerGroup();
-      return apply(nextReferenceGroup, overlayStyle).then(() => nextReferenceGroup);
+      return apply(nextReferenceGroup, overlayStyle, MAP_STYLE_OPTIONS).then(() => nextReferenceGroup);
     })
     .then((nextReferenceGroup) => {
       if (refs.vectorStyleRequestRef.current !== requestId || !refs.vectorReferenceGroupRef.current) return;

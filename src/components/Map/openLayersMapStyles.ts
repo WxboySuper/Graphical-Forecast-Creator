@@ -31,6 +31,9 @@ type EditableOutlookType =
   | "totalSevere"
   | "day4-8";
 
+/** Map labels use local fonts: ol-mapbox-style would otherwise request jsDelivr stylesheets, which the CSP blocks. */
+export const MAP_STYLE_OPTIONS = { webfonts: false } as const;
+
 /** Loads the two OpenFreeMap layer groups used by both forecast and verification maps. */
 export const loadOpenFreeMapLayerGroups = async (
   styleSet: OpenFreeMapStyleSet,
@@ -39,8 +42,8 @@ export const loadOpenFreeMapLayerGroups = async (
   const baseGroup = new LayerGroup();
   const referenceGroup = new LayerGroup();
   await Promise.all([
-    apply(baseGroup, styleSet.baseStyle),
-    apply(referenceGroup, styleSet.overlayStyle),
+    apply(baseGroup, styleSet.baseStyle, MAP_STYLE_OPTIONS),
+    apply(referenceGroup, styleSet.overlayStyle, MAP_STYLE_OPTIONS),
   ]);
   return { baseGroup, referenceGroup };
 };
