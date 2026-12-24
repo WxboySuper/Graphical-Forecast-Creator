@@ -1,0 +1,14 @@
+.github/workflows/desktop-mac.yml
+  h_47d0a2826d5f8b 25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "619013d1fb556a6cda7d07975a86fe26877857a8",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
