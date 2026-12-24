@@ -59,6 +59,9 @@ const log = (message) => {
   }
 };
 
+// macOS only installs updates for signed apps, and the test builds are not signed with a developer certificate.
+const CAN_SELF_UPDATE = process.platform !== 'darwin';
+
 let mainWindow = null;
 
 /** Answers a page or asset request for the app origin from disk, or with a 404 when the file is missing. */
@@ -185,6 +188,8 @@ const createWindow = () => {
     // The navbar draws the title bar. The window keeps only its caption buttons, in the overlay colours.
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...titleBarOverlayFor('light') },
+    // Centres the macOS window buttons in the 48px navbar. Other systems ignore it.
+    trafficLightPosition: { x: 16, y: 16 },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -250,6 +255,19 @@ const createWindow = () => {
   // The first argument carries level and message; the positional ones after it are deprecated.
   mainWindow.webContents.on('console-message', (details) => {
     if (details.level === 'error') log(redact(`page error: ${details.message}`));
+  });
+  // The page blocks closing while a forecast has unsaved changes. Electron shows nothing for that by itself,
+  // so without this question the close button would seem to do nothing.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    const response = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      buttons: ['Stay', 'Leave without saving'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'You have unsaved changes.',
+      detail: 'If you leave now, the changes since your last save can be lost.',
+    });
+    if (response === 1) event.preventDefault();
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
@@ -326,15 +344,15 @@ const buildMoreMenu = () =>
     onResetSignIn: CLERK_BUILD
       ? () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`)))
       : undefined,
-    onCheckUpdates: () => void checkForUpdates({ manual: true }),
-    onSetChannel: setChannel,
+    onCheckUpdates: CAN_SELF_UPDATE ? () => void checkForUpdates({ manual: true }) : undefined,
+    onSetChannel: CAN_SELF_UPDATE ? setChannel : undefined,
     onReportProblem: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose'),
     onOpenLogs: () => void shell.showItemInFolder(logFile()),
   }));
 
 /** Installs the hidden menu that holds the keyboard accelerators. Its menu bar is never shown. */
 const installAppMenu = () => {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate({ onCommand: sendCommand })));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate({ onCommand: sendCommand, platform: process.platform })));
 };
 
 const toCoordinate = (value) => (Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
@@ -379,7 +397,7 @@ if (!app.requestSingleInstanceLock()) {
     installAppMenu();
     registerBridgeHandlers();
     createWindow();
-    initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
+    if (CAN_SELF_UPDATE) initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
   });
 
   app.on('window-all-closed', () => {
