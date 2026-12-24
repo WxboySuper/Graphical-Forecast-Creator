@@ -1,0 +1,25 @@
+src/hooks/useAutoCategorical.ts
+  s_ca87cb3fda4c41::t_365c0db512d8de 114-121,204-208
+src/hooks/useCloudSync.ts
+  s_ca87cb3fda4c41::t_c53242a3c89d66 196-225,257-261,300,351-353
+src/pages/ForecastPage.test.tsx
+  s_ca87cb3fda4c41::t_6e9fa180279c3f 94
+src/pages/ForecastPage.tsx
+  s_ca87cb3fda4c41::t_ba48980450b2ab 525,537,546,548,650,664
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "77c63d8ed9ff25febec723b813206a1fd1d701d0",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
