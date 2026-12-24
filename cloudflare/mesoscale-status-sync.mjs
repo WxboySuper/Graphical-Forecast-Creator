@@ -75,26 +75,31 @@ const closeReports = async (api, openIds, message, fetchImpl) => {
       await createStatusUpdate({ ...api, reportId, message, resourceStatus: 'resolved' }, fetchImpl);
     } catch (error) {
       if (!isTerminalBetterStackStateError(error)) throw error;
+      console.warn('[mesoscale-status] report already closed in Better Stack; skipping', reportId);
     }
   }
 };
 
-const syncInternalIncident = async (api, mesoscaleState, fetchImpl) => {
-  if (mesoscaleState === 'outage') return;
-  const { token, requesterEmail } = api;
-  const summary = MESOSCALE_INTERNAL_SUMMARY;
-  const openIds = await listOpenInternalIncidentIds({ token, summary }, fetchImpl);
-  if (mesoscaleState === 'late') {
-    if (!openIds.length) {
-      await createInternalIncident({
-        token, requesterEmail, summary, description: 'A mesoscale model is past its stale limit. See the mesoscale /status endpoint.',
-      }, fetchImpl);
-    }
-    return;
-  }
+const openIncidentIfMissing = async (api, openIds, summary, fetchImpl) => {
+  if (openIds.length) return;
+  await createInternalIncident({
+    ...api, summary, description: 'A mesoscale model is past its stale limit. See the mesoscale /status endpoint.',
+  }, fetchImpl);
+};
+
+const resolveIncidents = async ({ token, requesterEmail }, openIds, fetchImpl) => {
   for (const incidentId of openIds) {
     await resolveInternalIncident({ token, incidentId, resolvedBy: requesterEmail }, fetchImpl);
   }
+};
+
+/** Incidents are shared by the whole Better Stack team, so the summary names this page's resource. */
+const syncInternalIncident = async (api, mesoscaleState, fetchImpl) => {
+  if (mesoscaleState === 'outage') return;
+  const summary = `${MESOSCALE_INTERNAL_SUMMARY} (resource ${api.resourceId})`;
+  const openIds = await listOpenInternalIncidentIds({ token: api.token, summary }, fetchImpl);
+  if (mesoscaleState === 'late') await openIncidentIfMissing(api, openIds, summary, fetchImpl);
+  else await resolveIncidents(api, openIds, fetchImpl);
 };
 
 /** The Better Stack settings, or null when any of them or the service binding is missing. */

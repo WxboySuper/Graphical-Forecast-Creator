@@ -23,7 +23,7 @@ const fakeBetterStack = ({ open = false } = {}) => {
     if (pathname.endsWith('/status-reports')) {
       return Response.json({ data: open ? [{ id: '5', attributes: { title: MESOSCALE_LATE_TITLE, aggregate_state: 'degraded', affected_resources: [{ status_page_resource_id: '77' }] } }] : [] });
     }
-    return Response.json({ data: open ? [{ id: '6', attributes: { name: MESOSCALE_INTERNAL_SUMMARY, status: 'Started' } }] : [] });
+    return Response.json({ data: open ? [{ id: '6', attributes: { name: `${MESOSCALE_INTERNAL_SUMMARY} (resource 77)`, status: 'Started' } }] : [] });
   };
   return { writes, fetchImpl };
 };
