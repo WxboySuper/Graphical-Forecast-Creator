@@ -67,8 +67,14 @@ class FakeD1 {
   runHandlers = [
     { matches: (sql) => sql.startsWith('UPDATE feedback SET announced_status = ?'), run: (db, args) => {
       const row = db.rows.find((item) => item.id === args[1]);
-      if (!row || (row.announced_status && row.announced_status === args[2])) return { meta: { changes: 0 } };
+      if (!row || row.status !== args[2] || row.announced_status === args[3]) return { meta: { changes: 0 } };
       row.announced_status = args[0];
+      return { meta: { changes: 1 } };
+    } },
+    { matches: (sql) => sql.startsWith('UPDATE feedback SET announced_status = NULL'), run: (db, args) => {
+      const row = db.rows.find((item) => item.id === args[0]);
+      if (row?.announced_status !== args[1]) return { meta: { changes: 0 } };
+      row.announced_status = null;
       return { meta: { changes: 1 } };
     } },
     { matches: (sql) => sql === 'DELETE FROM feedback WHERE 0', run: () => ({ meta: { changes: 0 } }) },
@@ -1074,6 +1080,47 @@ test('a failed original delivery still posts the held status update to the chann
   const { notifyDiscord } = await import('./feedback/discord.mjs');
   await notifyDiscord(env, null, { id: 'fb-fail', category: 'bug', message: 'lost?', page: '/', app_version: '2.0.0', build_target: 'production' });
   assert.equal(calls.filter((body) => /marked \*\*Handled\*\*/.test(body.content)).length, 1);
+});
+
+const announceRow = (overrides) => ({ id: 'fb-claim', created_at: 0, category: 'bug', message: 'm', build_target: 'production', status: 'handled', discord_status: 'sent', discord_thread_id: null, announced_status: null, ...overrides });
+
+const announce = async (env, status) => {
+  const { notifyStatusUpdate } = await import('./feedback/discord.mjs');
+  await notifyStatusUpdate(env, null, 'fb-claim', status);
+};
+
+test('a superseded status is never announced', async () => {
+  const calls = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/channel', FETCH: async () => { calls.push(1); return Response.json({ id: '1' }); } } });
+  db.rows = [announceRow({ status: 'handled', announced_status: 'handled' })];
+  await announce(env, 'read');
+  assert.equal(calls.length, 0);
+});
+
+test('a failed announcement releases its claim so the same status can be sent again', async () => {
+  let failing = true;
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/channel', FETCH: async () => (failing ? new Response('', { status: 500 }) : Response.json({ id: '1' })) } });
+  db.rows = [announceRow()];
+  await announce(env, 'handled');
+  assert.equal(db.rows[0].announced_status, null);
+  failing = false;
+  await announce(env, 'handled');
+  assert.equal(db.rows[0].announced_status, 'handled');
+});
+
+test('a held status is sent when the original delivery finishes while Discord is still answering', async () => {
+  const bodies = [];
+  const { db, env } = harness({ env: { FEEDBACK_DISCORD_WEBHOOK_URL: 'https://discord.example/forum' } });
+  db.rows = [announceRow({ created_at: env.NOW(), discord_status: 'pending' })];
+  env.FETCH = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    if (bodies.length > 1) return Response.json({ id: '2', channel_id: '999999999999999999' });
+    Object.assign(db.rows[0], { discord_status: 'sent', discord_thread_id: '888888888888888888' });
+    return Response.json({ code: 220001, message: 'thread_name is required' }, { status: 400 });
+  };
+  await announce(env, 'handled');
+  assert.equal(db.rows[0].announced_status, 'handled');
+  assert.equal(bodies.length, 2);
 });
 
 test('a failed pre-read never blocks the stored status change', async () => {

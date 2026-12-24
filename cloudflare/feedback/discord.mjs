@@ -79,7 +79,7 @@ async function deliver(env, record) {
     if (updateTarget(env, record)?.url === env.FEEDBACK_DISCORD_WEBHOOK_URL) {
       const current = await env.FEEDBACK_DB.prepare('SELECT status, discord_thread_id FROM feedback WHERE id = ?').bind(record.id).first();
       // Inserted rows start as 'new'. A different stored thread means a status update already announced itself there.
-      if (current?.status && current.status !== 'new' && (!result.threadId || current.discord_thread_id === result.threadId)) await deliverStatusUpdate(env, record.id, current.status, { channelFallback: true });
+      if (current?.status && current.status !== 'new' && (!result.threadId || current.discord_thread_id === result.threadId)) await deliverStatusUpdate(env, record.id, current.status, { afterDelivery: true });
     }
   } catch {
     // A failed status update must not surface as an unhandled rejection.
@@ -129,9 +129,9 @@ async function rememberThread(env, id, threadId) {
 
 const PENDING_DELIVERY_GRACE_MS = 30_000;
 
-async function deliverStatusUpdate(env, id, status, { channelFallback = false } = {}) {
+async function deliverStatusUpdate(env, id, status, { afterDelivery = false } = {}) {
   try {
-    const claim = await env.FEEDBACK_DB.prepare('UPDATE feedback SET announced_status = ? WHERE id = ? AND (announced_status IS NULL OR announced_status <> ?)').bind(status, id, status).run();
+    const claim = await env.FEEDBACK_DB.prepare('UPDATE feedback SET announced_status = ? WHERE id = ? AND status = ? AND (announced_status IS NULL OR announced_status <> ?)').bind(status, id, status, status).run();
     if (!claim.meta?.changes) return 'skipped';
     const item = await env.FEEDBACK_DB.prepare('SELECT id, created_at, category, message, build_target, discord_thread_id, discord_status FROM feedback WHERE id = ?').bind(id).first();
     const target = item && updateTarget(env, item);
@@ -139,14 +139,15 @@ async function deliverStatusUpdate(env, id, status, { channelFallback = false } 
     const payload = statusUpdatePayload(item, status);
     const response = await post(env, target.url, payload, target.threadId);
     if (response.ok) return 'sent';
-    if (channelFallback && target.url === env.FEEDBACK_DISCORD_WEBHOOK_URL) {
-      const plain = await post(env, target.url, payload);
-      if (plain.ok) return 'sent';
-    }
     if (!(await needsNewThread(response, target.threadId))) { await releaseStatusClaim(env, id, status); return 'failed'; }
     // Give a recent original delivery time to create its thread before starting a replacement.
     const deliveryIsRecent = Number.isFinite(item.created_at) && (env.NOW?.() ?? Date.now()) - item.created_at < PENDING_DELIVERY_GRACE_MS;
-    if (!target.threadId && item.discord_status === 'pending' && deliveryIsRecent && target.url === env.FEEDBACK_DISCORD_WEBHOOK_URL && !channelFallback) { await releaseStatusClaim(env, id, status); return 'failed'; }
+    if (!target.threadId && item.discord_status === 'pending' && deliveryIsRecent && target.url === env.FEEDBACK_DISCORD_WEBHOOK_URL && !afterDelivery) {
+      await releaseStatusClaim(env, id, status);
+      // The delivery may have finished while Discord was answering; its catch-up skipped our claim, so send it now.
+      const latest = await env.FEEDBACK_DB.prepare('SELECT discord_status FROM feedback WHERE id = ?').bind(id).first();
+      return latest && latest.discord_status !== 'pending' ? deliverStatusUpdate(env, id, status) : 'failed';
+    }
     // Start a fresh forum thread: the post was threadless on a forum, or the stored thread is gone.
     const retry = await post(env, target.url, { ...payload, thread_name: truncate(`Update: ${item.category} ${item.id}`, 100) });
     if (!retry.ok) {
