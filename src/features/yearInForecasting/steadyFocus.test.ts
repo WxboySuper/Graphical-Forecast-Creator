@@ -17,6 +17,7 @@ describe.each(['playful', 'discussion'] as const)('steady focus, %s voice', (voi
 
   test('never describes a move or a gap', () => {
     const text = [
+      copy.cover.lede,
       copy.journey.heading,
       copy.journey.caption,
       copy.split.heading,
@@ -26,7 +27,7 @@ describe.each(['playful', 'discussion'] as const)('steady focus, %s voice', (voi
       copy.split.layerTopTag,
       buildShareCardModel(steady, derived).blurb,
     ].join(' ');
-    expect(text).not.toMatch(/about 0|0 miles|0-mile|big gap|scenic|climbed|brought it back|farthest|getting started/i);
+    expect(text).not.toMatch(/about 0|0 miles|0-mile|big gap|scenic|climbed|brought it back|farthest|getting started|would not sit still/i);
     expect(text).toMatch(/stayed/i);
   });
 });

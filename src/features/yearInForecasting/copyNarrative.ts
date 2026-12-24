@@ -13,9 +13,9 @@ import {
 import type { CopyContext, StatCopy, Voice, YearCopy } from './copyTypes';
 
 /** Discussion-voice cover lede for a year with or without a focus trail. */
-const coverDiscussionLede = ({ hasTrail, year }: { hasTrail: boolean; year: number }): string =>
+const coverDiscussionLede = ({ hasTrail, steady, year }: { hasTrail: boolean; steady: boolean; year: number }): string =>
   hasTrail
-    ? `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and a focus that would not sit still. Three numbers stay off the board until the next panel.`
+    ? `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and ${steady ? 'a focus that held its ground' : 'a focus that would not sit still'}. Three numbers stay off the board until the next panel.`
     : `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and the start of a record. Three numbers stay off the board until the next panel.`;
 
 /** Playful cover lede for a year with or without a focus trail. */
@@ -38,7 +38,7 @@ export const buildCoverCopy = ({ voice, data, derived }: CopyContext): YearCopy[
     eyebrow: discussion ? '.SYNOPSIS...' : 'Year in Forecasting',
     year: String(data.year),
     title: 'A year in forecasting',
-    lede: discussion ? coverDiscussionLede({ hasTrail, year: data.year }) : coverPlayfulLede({ hasTrail }),
+    lede: discussion ? coverDiscussionLede({ hasTrail, steady: isSteadyFocus(derived.shift), year: data.year }) : coverPlayfulLede({ hasTrail }),
     teaseLabel: discussion ? 'Held back until the next panel' : 'Waiting behind the map',
     teases: COVER_TEASES,
     cta: discussion ? 'Begin' : 'Start',
