@@ -1,6 +1,6 @@
 /** Feedback lines shown after the busiest-month and top-hazard guesses are locked in. */
 import type { HazardSlice, PeakMonthSummary } from './derive';
-import { MONTH_NAMES, capitalize, joinWithAnd, plural } from './format';
+import { MONTH_NAMES, capitalize, joinWithAnd, nameMonths, plural } from './format';
 import type { Voice } from './copyTypes';
 
 export interface RhythmFeedbackOptions {
@@ -26,15 +26,6 @@ const playfulRhythmPrefix = ({ guessedMonth, busiestMonths }: GuessPair): string
   return busiestMonths.includes(guessedMonth) ? 'Called it. ' : 'Good try. ';
 };
 
-/** Longer ties are counted instead of listing every month. */
-const MAX_NAMED_MONTHS = 3;
-
-/** "March and May", or "5 months" for a long tie. */
-const tiedMonthNames = ({ leaders }: { leaders: PeakMonthSummary['leaders'] }): string =>
-  leaders.length > MAX_NAMED_MONTHS
-    ? `${leaders.length} months`
-    : joinWithAnd(leaders.map((leader) => MONTH_NAMES[leader.month]));
-
 /** The guessable set: every month sharing the highest count. */
 const busiestMonthsOf = ({ peak }: { peak: PeakMonthSummary }): number[] => peak.leaders.map((leader) => leader.month);
 
@@ -42,7 +33,7 @@ const busiestMonthsOf = ({ peak }: { peak: PeakMonthSummary }): number[] => peak
 const playfulRhythmSummary = ({ peak }: { peak: PeakMonthSummary }): string => {
   const { peak: busiest, runnerUp, leaders } = peak;
   if (leaders.length > 1) {
-    return `${tiedMonthNames({ leaders })} tied with ${plural({ count: busiest.count, singular: 'forecast' })} each.`;
+    return `${nameMonths({ months: leaders })} tied with ${plural({ count: busiest.count, singular: 'forecast' })} each.`;
   }
   const next = runnerUp ? `, with ${MONTH_NAMES[runnerUp.month]} next on ${runnerUp.count}` : '';
   return `${MONTH_NAMES[busiest.month]} took it with ${plural({ count: busiest.count, singular: 'forecast' })}${next}.`;
@@ -63,7 +54,7 @@ const playfulRhythmFeedback = ({ peak, guessedMonth }: { peak: PeakMonthSummary;
 const discussionRhythmSummary = ({ peak }: { peak: PeakMonthSummary }): string => {
   const { peak: busiest, runnerUp, leaders } = peak;
   if (leaders.length > 1) {
-    return `${tiedMonthNames({ leaders })} shared the lead with ${plural({ count: busiest.count, singular: 'outlook' })} each.`;
+    return `${nameMonths({ months: leaders })} shared the lead with ${plural({ count: busiest.count, singular: 'outlook' })} each.`;
   }
   const ahead = runnerUp ? `, ahead of ${MONTH_NAMES[runnerUp.month]} with ${runnerUp.count}` : '';
   return `${MONTH_NAMES[busiest.month]} led the year with ${plural({ count: busiest.count, singular: 'outlook' })}${ahead}.`;

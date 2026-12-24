@@ -121,6 +121,9 @@ const STEADY_FOCUS_MILES = 25;
 export const isSteadyFocus = (shift: ShiftSummary | null): boolean =>
   shift !== null && shift.miles < STEADY_FOCUS_MILES;
 
+/** True when the last centre landed meaningfully closer to the start than the farthest one did. */
+export const cameBack = (shift: ShiftSummary): boolean => shift.miles - shift.closingMiles >= STEADY_FOCUS_MILES;
+
 /**
  * The year's biggest move between monthly focus centres: the first stop with a centre, and
  * whichever later stop sits farthest from it. Also measures how close the last centre landed

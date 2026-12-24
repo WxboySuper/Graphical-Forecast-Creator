@@ -1,6 +1,6 @@
 /** Copy for the story scenes: cover, the year in numbers, monthly rhythm, the focus journey, and the shift. */
 import type { FocusStop, ShiftSummary } from './derive';
-import { isSteadyFocus } from './derive';
+import { cameBack, isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import {
   MONTH_NAMES,
@@ -241,23 +241,20 @@ const emptySplitCopy = (): YearCopy['split'] => ({
   stat: '',
 });
 
-/** True when the farthest centre is also the last one, so the year never came back. */
-const endsFarthest = ({ shift }: { shift: ShiftSummary }): boolean => shift.closingTo.month === shift.to.month;
-
 /** Discussion-voice body explaining the two layers and gap. */
 const splitDiscussionBody = ({ shift }: { shift: ShiftSummary }): string =>
   `The top layer holds the ${MONTH_NAMES[shift.to.month]} centre near ${formatLat(shift.to)}; the bottom holds ${MONTH_NAMES[shift.from.month]} near ${formatLat(shift.from)}. Slide them apart: the gap is about ${formatMiles({ miles: shift.miles })} miles${
-    endsFarthest({ shift })
-      ? `. ${MONTH_NAMES[shift.to.month]} is also the latest centre on record.`
-      : `, and by ${MONTH_NAMES[shift.closingTo.month]} the centre was back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}.`
+    cameBack(shift)
+      ? `, and by ${MONTH_NAMES[shift.closingTo.month]} the centre was back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}.`
+      : '. The latest centre on record is still about that far out.'
   }`;
 
 /** Playful body explaining the two layers and gap. */
 const splitPlayfulBody = ({ shift }: { shift: ShiftSummary }): string =>
   `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they look like one world. Pull the layers apart: ${MONTH_NAMES[shift.to.month]} was looking about ${formatMiles({ miles: shift.miles })} miles from where ${MONTH_NAMES[shift.from.month]} started.${
-    endsFarthest({ shift })
-      ? ' And that is where the trail ends.'
-      : ` By ${MONTH_NAMES[shift.closingTo.month]} you were back within roughly ${formatMiles({ miles: shift.closingMiles })} miles.`
+    cameBack(shift)
+      ? ` By ${MONTH_NAMES[shift.closingTo.month]} you were back within roughly ${formatMiles({ miles: shift.closingMiles })} miles.`
+      : ' And that is about where the trail ends.'
   }`;
 
 /** Layer names, coordinates, connector, and stat derived from the shift. */
@@ -269,9 +266,9 @@ const shiftLayerLabels = ({ shift }: { shift: ShiftSummary }) => ({
   layerBottomCoord: formatLat(shift.from),
   layerBottomTag: 'Start of the year',
   connector: `about ${formatMiles({ miles: shift.miles })} miles apart`,
-  stat: endsFarthest({ shift })
-    ? `${MONTH_NAMES[shift.to.month]}: the latest centre, and the farthest from ${MONTH_NAMES[shift.from.month]}`
-    : `By ${MONTH_NAMES[shift.closingTo.month]}: back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}`,
+  stat: cameBack(shift)
+    ? `By ${MONTH_NAMES[shift.closingTo.month]}: back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}`
+    : `${MONTH_NAMES[shift.closingTo.month]}: still about ${formatMiles({ miles: shift.closingMiles })} miles from ${MONTH_NAMES[shift.from.month]}`,
 });
 
 /** Discussion-voice copy for the SHIFT split scene. */

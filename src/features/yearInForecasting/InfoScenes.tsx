@@ -6,7 +6,7 @@ import { useState, type CSSProperties } from 'react';
 import { describeFocusSpan, type YearCopy } from './copy';
 import type { BestGradedDay } from './fixtures';
 import { FORECASTER_TYPE_RULES } from './forecasterType';
-import { MONTH_NAMES, MONTH_SHORT } from './format';
+import { MONTH_NAMES, MONTH_SHORT, MAX_NAMED_MONTHS, nameMonths } from './format';
 import { useCountUp, useSceneReveal } from './sceneHooks';
 import type { SceneProps } from './sceneTypes';
 import ShiftWordmark from './ShiftWordmark';
@@ -226,8 +226,8 @@ export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, a
   const [rulesOpen, setRulesOpen] = useState(false);
   const { type } = derived;
   const leaders = derived.peak?.leaders ?? [];
-  const busiestName =
-    leaders.length > 2 ? `${leaders.length} months tied` : leaders.map((leader) => MONTH_NAMES[leader.month]).join(' & ');
+  const tiedTag = leaders.length > MAX_NAMED_MONTHS ? ' tied' : '';
+  const busiestName = `${nameMonths({ months: leaders })}${tiedTag}`;
   const busiest = derived.peak
     ? `${busiestName} · ${derived.peak.peak.count}`
     : 'None yet';

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { buildCopy, buildRhythmFeedback, type Voice } from './copy';
 import type { YearInForecastingData } from './fixtures';
 import { RhythmScene } from './GuessScenes';
+import { TitleScene } from './InfoScenes';
 import { deriveYear } from './model';
 import { buildShareCardModel } from './shareCardModel';
 
@@ -31,7 +32,7 @@ describe('a year whose farthest centre is also its last', () => {
 
   test.each(VOICES)('%s split copy does not claim a return', (voice) => {
     const { split } = copyOf(voice, data);
-    expect(`${split.body} ${split.stat}`).not.toMatch(/back|690 miles.*690 miles/);
+    expect(`${split.body} ${split.stat}`).not.toContain('back');
     expect(split.stat).toContain('April');
   });
 
@@ -98,4 +99,34 @@ describe('tied busiest months', () => {
 test.each(VOICES)('%s steady connector label has no word too long for a phone', (voice) => {
   const { connector } = copyOf(voice, yearOf([[2, 2, 35, -97], [3, 2, 35, -97]])).split;
   expect(Math.max(...connector.split(' ').map((word) => word.length))).toBeLessThanOrEqual(6);
+});
+
+describe('a year that stays at its farthest centre into a later month', () => {
+  const data = yearOf([[2, 1, 30, -97], [3, 1, 40, -97], [4, 1, 40, -97]]);
+
+  test.each(VOICES)('%s split copy does not claim a return', (voice) => {
+    const { split } = copyOf(voice, data);
+    expect(`${split.body} ${split.stat}`).not.toContain('back');
+    expect(split.stat).toContain('May: still about 690 miles from March');
+  });
+
+  test('share card blurb does not claim a return', () => {
+    expect(buildShareCardModel(data, deriveYear(data)).blurb).not.toContain('came back');
+  });
+});
+
+test.each([
+  [2, 'March and April'],
+  [3, 'March, April and May'],
+  [4, '4 months tied'],
+])('title scene and rhythm feedback name a %i-way tie the same way', (size, names) => {
+  const data = yearOf(Array.from({ length: size }, (_, index): Month => [index + 2, 2]));
+  const derived = deriveYear(data);
+  render(
+    <TitleScene data={data} derived={derived} copy={copyOf('playful', data)} voice="playful" reducedMotion active />,
+  );
+  expect(screen.getByText(`${names} · 2`)).toBeInTheDocument();
+  expect(buildRhythmFeedback({ voice: 'playful', peak: derived.peak!, guessedMonth: null })).toContain(
+    names.replace(' tied', ''),
+  );
 });

@@ -1,7 +1,7 @@
 /** The data a share card shows, derived once from the fixture and derivations. */
 import type { CardFormat } from './copyTypes';
 import type { FocusStop, HazardSlice, ShiftSummary } from './derive';
-import { isSteadyFocus } from './derive';
+import { cameBack, isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import { MONTH_NAMES, formatMiles, plural } from './format';
 import type { DerivedYear } from './model';
@@ -30,8 +30,7 @@ export interface ShareCardModel {
 /** Summary line for a year with a focus shift. */
 const shiftBlurb = ({ shift }: { shift: ShiftSummary }): string => {
   const moved = `Focus moved about ${formatMiles({ miles: shift.miles })} miles between the ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} centres`;
-  // When the farthest centre is also the last one, nothing came back.
-  if (shift.closingTo.month === shift.to.month) return `${moved}.`;
+  if (!cameBack(shift)) return `${moved}.`;
   return `${moved}, then came back within ${formatMiles({ miles: shift.closingMiles })} miles.`;
 };
 
