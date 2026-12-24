@@ -1,0 +1,22 @@
+docs/operations/v3-account-secret-inventory.md
+  s_9a1ca899aabb13::t_27f4c23778574d 21,26,29-30,34
+  s_9a1ca899aabb13::t_a2f77f1a1ecc1f 1-6,8,12,14-20,22-25,27-28,31-33,35-53
+  s_9a1ca899aabb13::t_6caab7abededc0 7,9-11,13
+  s_9a1ca899aabb13::t_774bdd3e0b4b8e 54-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bec6ba07d5c0efb57b134da1dce9b738478b625",
+  "prompts": {},
+  "sessions": {
+    "s_9a1ca899aabb13": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aa2d-291c-7c11-bff8-b47dfc03eeb0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
