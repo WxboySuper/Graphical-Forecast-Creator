@@ -100,14 +100,15 @@ const runPastDebounce = async () => {
 
 const openSavedCycle = () => {
   const store = createStore();
-  render(
+  const page = () => (
     <MemoryRouter>
       <Provider store={store}>
         <ForecastPage />
       </Provider>
     </MemoryRouter>
   );
-  return store;
+  const view = render(page());
+  return { store, rerender: () => view.rerender(page()) };
 };
 
 describe('opening a saved cloud cycle', () => {
@@ -134,7 +135,7 @@ describe('opening a saved cloud cycle', () => {
   });
 
   it('saves an edit made right after loading', async () => {
-    const store = openSavedCycle();
+    const { store } = openSavedCycle();
 
     act(() => {
       store.dispatch(tornado('added', -90));
@@ -147,12 +148,16 @@ describe('opening a saved cloud cycle', () => {
 
   it('saves an edit made before Premium access resolves', async () => {
     mockEntitlement.premiumActive = false;
-    const store = openSavedCycle();
+    const { store, rerender } = openSavedCycle();
 
-    mockEntitlement.premiumActive = true;
     act(() => {
       store.dispatch(tornado('added', -90));
     });
+    await runPastDebounce();
+    expect(saveCloudCycle).not.toHaveBeenCalled();
+
+    mockEntitlement.premiumActive = true;
+    rerender();
     await runPastDebounce();
 
     expect(lastSavedPayload()).toContain('added');

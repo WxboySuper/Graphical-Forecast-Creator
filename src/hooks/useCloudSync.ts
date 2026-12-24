@@ -209,18 +209,30 @@ function useLoadedCloudSyncMarker({
   currentHash: string;
   setLastSyncedState: (state: LastSyncedState) => void;
 }) {
-  const loadedCloudIdRef = useRef<string | null>(null);
+  // State, not a ref: each mark must run the effect even if the selection and
+  // content are unchanged, or a later edit would be taken as the baseline.
+  const [loadedCloudId, setLoadedCloudId] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadedCloudId = loadedCloudIdRef.current;
     if (loadedCloudId === null || currentCloudId === null) return;
-    loadedCloudIdRef.current = null;
+    setLoadedCloudId(null);
     if (currentCloudId === loadedCloudId) setLastSyncedState({ cloudId: currentCloudId, hash: currentHash });
-  }, [currentCloudId, currentHash, setLastSyncedState]);
+  }, [loadedCloudId, currentCloudId, currentHash, setLastSyncedState]);
 
-  return useCallback((cloudId: string) => {
-    loadedCloudIdRef.current = cloudId;
-  }, []);
+  return setLoadedCloudId;
+}
+
+/** Combines the markers for content that was just saved and content that was just loaded. */
+function useCloudSyncMarkers(input: {
+  canSync: boolean;
+  currentCloud: CloudSyncInput['currentCloud'];
+  currentHash: string;
+  setLastSyncedState: (state: LastSyncedState) => void;
+}) {
+  return {
+    markCurrentStateSynced: useDeferredCloudSyncMarker(input),
+    markLoadedCloudSynced: useLoadedCloudSyncMarker({ ...input, currentCloudId: input.currentCloud?.id ?? null }),
+  };
 }
 
 /** Owns debounced cloud-sync execution and exposes explicit sync controls. */
@@ -248,14 +260,9 @@ const useCloudSyncOperations = ({
   const syncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncGenerationRef = useSyncRequestGeneration(canSync, currentCloud?.id ?? null);
   const [lastSyncedState, setLastSyncedState] = useState<LastSyncedState>(null);
-  const markCurrentStateSynced = useDeferredCloudSyncMarker({
+  const { markCurrentStateSynced, markLoadedCloudSynced } = useCloudSyncMarkers({
     canSync,
     currentCloud,
-    currentHash,
-    setLastSyncedState: (state) => setLastSyncedState(state),
-  });
-  const markLoadedCloudSynced = useLoadedCloudSyncMarker({
-    currentCloudId: currentCloud?.id ?? null,
     currentHash,
     setLastSyncedState,
   });

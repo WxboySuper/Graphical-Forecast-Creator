@@ -277,6 +277,31 @@ describe('useCloudSync', () => {
     expect(result.current.isSynced).toBe(false);
   });
 
+  it('spends a load marker at once, so a later edit still saves', async () => {
+    let currentMapView = mapView;
+    mockUseSelector.mockImplementation((selector: (state: RootState) => unknown) => selector({
+      forecast: { forecastCycle, currentMapView, workflowMetadata },
+    } as unknown as RootState));
+    mockSerializeForecast.mockImplementation((_forecastCycle, mapViewInput) => ({
+      ...payload,
+      mapView: mapViewInput,
+    } as never));
+    const { result, rerender } = renderSyncById();
+
+    act(() => {
+      result.current.markLoadedCloudSynced('cloud-1');
+    });
+    expect(result.current.isSynced).toBe(true);
+
+    currentMapView = { center: [3, 4], zoom: 6 };
+    rerender({ id: 'cloud-1' });
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expect(saveCycle).toHaveBeenCalledTimes(1);
+  });
+
   it('drops a deferred marker when the cloud selection is cleared', () => {
     const { result, rerender } = renderSyncBySelection(undefined);
 
