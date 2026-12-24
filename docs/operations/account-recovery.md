@@ -8,7 +8,7 @@ The Worker links saved data to a Clerk account by the account's **verified prima
 
 ## User notice (wording approved 2026-12-23, not sent; sending needs the maintainer's approval)
 
-Proposed channel, not yet confirmed: email plus in-app banner. Use the title as the email subject.
+Channels (maintainer's decision, 2026-12-24): the maintainer posts a Discord notice, and the app shows a banner. Email is undecided: do not send any.
 
 > **Sign in again for GFC 3.0**
 >
@@ -19,11 +19,20 @@ Proposed channel, not yet confirmed: email plus in-app banner. Use the title as 
 >
 > Can't get into your old email, or something's missing? Contact contact@gfcweather.com and we'll help.
 
-### In-app banner (short form, not yet approved)
+### In-app banner (short form wording not yet explicitly approved)
 
 `Sign in again for GFC 3.0: use the same email as before. Your account data is safe.`
 
-Do not put it in `public/alert-banner.json` until the maintainer approves showing it.
+The banner is ready in `deploy/signin-notice-banner.json` and is off. When the maintainer approves showing it (cutover):
+
+1. Set the GitHub repository variable `PRODUCTION_SIGNIN_BANNER` to `true` before the `clerk-d1` stable release deploys.
+2. To take it down, delete the variable and redeploy.
+
+Leave `public/alert-banner.json` disabled. This switch covers only the `clerk-d1` production deploy.
+
+### Email to all account holders
+
+Checked 2026-12-24: the repository and its GitHub secrets have no email sending service, mailing list or bulk send script. Sign-in and payment emails from Clerk or Stripe are automatic and are not a way to send this notice. Emailing everyone would need a new sending service (with sender setup on gfcweather.com) and the account address list, which stays outside the repository.
 
 ## Support cases
 

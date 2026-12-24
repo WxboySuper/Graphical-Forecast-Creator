@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "id": "v3-signin-notice",
+  "message": "Sign in again for GFC 3.0: use the same email as before. Your account data is safe.",
+  "type": "info",
+  "dismissible": true
+}
