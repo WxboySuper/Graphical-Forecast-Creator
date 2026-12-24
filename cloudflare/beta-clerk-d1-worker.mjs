@@ -11,6 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
@@ -141,6 +142,7 @@ async function handleAuthenticatedApi(context) {
     handleCustomProductRoutes,
     handleUserRecordRoutes,
     handleDesktopSignInRoutes,
+    handleShareLinkRoutes,
   ];
   for (const handler of handlers) {
     const response = await handler(context);
@@ -1621,6 +1623,9 @@ async function handleApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   const publicResponse = await handlePublicApi(request, env, path, ctx);
   if (publicResponse) return publicResponse;
+  // Before the write freeze and sign-in: a shared link stays readable, and an off feature answers 404.
+  const shareResponse = await handlePublicShareLinkRequest(request, env, path);
+  if (shareResponse) return shareResponse;
   if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
   const identity = await authenticate(request, env);
   if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
@@ -1731,6 +1736,7 @@ async function deleteBetaUserData(userId, env) {
     env.DB.prepare('DELETE FROM workflow_awareness WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM custom_products WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_records WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_entitlements WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_metrics WHERE user_id = ?').bind(userId),
