@@ -1,0 +1,20 @@
+.github/workflows/desktop-mac.yml
+  h_47d0a2826d5f8b 64,102
+CHANGELOG.md
+  h_47d0a2826d5f8b 15
+desktop/scripts/smoke-mac.mjs
+  h_47d0a2826d5f8b 67-68
+desktop/src/main.cjs
+  h_47d0a2826d5f8b 258-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0fb9f3325e49e2eb8428a978009bb29cf1b89bec",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
