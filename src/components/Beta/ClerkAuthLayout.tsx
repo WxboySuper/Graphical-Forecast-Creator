@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { CloudUpload, KeyRound, Settings2, UserCheck } from 'lucide-react';
 import { GoogleOneTap, SignIn, SignUp } from '../../auth/clerkUiAdapter';
+import { isDesktopApp } from '../../desktop/desktopBridge';
 import './ClerkAuthLayout.css';
 
 export type ClerkAuthMode = 'sign_in' | 'sign_up';
@@ -146,6 +147,11 @@ const AuthDetails: React.FC<{ allowSignUp: boolean }> = ({ allowSignUp }) => (
   </div>
 );
 
+/** Google One Tap cannot run inside the desktop app, which signs in through the system browser. */
+const WebOneTap: React.FC<{ redirectUrl?: string }> = ({ redirectUrl }) => (
+  isDesktopApp() ? null : <GoogleOneTap signInForceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} />
+);
+
 /** Two-column sign-in page built around Clerk's card. */
 const ClerkAuthLayout: React.FC<ClerkAuthLayoutProps> = ({
   title, description, allowSignUp, mode, isBusy, routingInProgress, verificationInProgress,
@@ -156,7 +162,7 @@ const ClerkAuthLayout: React.FC<ClerkAuthLayoutProps> = ({
     <section className="gfc-auth" aria-labelledby="gfc-auth-title">
       <AuthHeading title={title} description={description} />
       <div className="gfc-auth__panel">
-        {allowSignUp ? <GoogleOneTap signInForceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} /> : null}
+        {allowSignUp ? <WebOneTap redirectUrl={redirectUrl} /> : null}
         {allowSignUp ? <ModeSwitch mode={mode} isBusy={isBusy} routingInProgress={routingInProgress} onSelectMode={onSelectMode} /> : null}
         {routingInProgress ? (
           <div className="gfc-auth__notice">
