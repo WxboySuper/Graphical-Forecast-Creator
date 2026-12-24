@@ -95,6 +95,8 @@
     "test:firestore-rules": "pnpm exec firebase emulators:exec --only firestore --project gfc-rules-test \"node --test tests/firestore.rules.test.mjs\"",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:testmode": "playwright test --config playwright.testmode.config.ts",
+    "testmode:setup": "node scripts/v3-testmode/setup.mjs",
     "flags": "node scripts/flags.mjs",
     "branches:report": "cross-env DRY_RUN=1 node scripts/generate-stale-branch-report.mjs",
     "prebuild": "pnpm run css:build",
