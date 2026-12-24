@@ -34,7 +34,10 @@ const isNullBodyStatus = (status) => status === 204 || status === 205 || status 
 const hasValidStatusText = (statusText) => /^[\t\x20-\x7e\x80-\xff]*$/.test(statusText);
 
 // Matches the app host policy. No includeSubDomains or preload until every subdomain is confirmed HTTPS-only.
-export const MARKETING_HSTS = 'max-age=31536000';
+const MARKETING_HSTS = 'max-age=31536000';
+
+export const marketingRedirect = (location) =>
+  new Response(null, { status: 308, headers: { Location: location, 'Strict-Transport-Security': MARKETING_HSTS } });
 
 export const secureMarketingResponse = (response, url) => {
   const headers = new Headers(response.headers);

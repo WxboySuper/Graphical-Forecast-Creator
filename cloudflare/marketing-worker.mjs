@@ -1,7 +1,7 @@
 import { proxyMarketingApi } from './marketing-worker-api.mjs';
 import { isApiPath, isLegacyPath } from './marketing-worker-paths.mjs';
 import { parseAppOrigin } from './marketing-worker-origin.mjs';
-import { MARKETING_HSTS, secureMarketingResponse } from './marketing-worker-response.mjs';
+import { marketingRedirect, secureMarketingResponse } from './marketing-worker-response.mjs';
 import { serviceUnavailable } from './site-worker-response.mjs';
 import { isHostname } from './site-worker-hosts.mjs';
 import { edgeCachedHealth, headResponse, healthGetRequest, healthJson, inspectAppAssets } from './health-checks.mjs';
@@ -19,7 +19,7 @@ const redirect = (url, hostname) => {
   target.username = '';
   target.password = '';
   target.hash = '';
-  return new Response(null, { status: 308, headers: { Location: target.href, 'Strict-Transport-Security': MARKETING_HSTS } });
+  return marketingRedirect(target.href);
 };
 
 const hostMatches = (url, host) => url.hostname.toLowerCase() === host.toLowerCase();
