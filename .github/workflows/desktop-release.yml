@@ -31,12 +31,16 @@ on:
       web_ref:
         description: Web app ref to package. The stable channel only accepts a stable line.
         type: choice
-        options: [stable/2.x, main]
+        options: [stable/2.x, stable/3.x, main]
         default: main
       publish:
         description: Publish the release and update the channel feed. Off builds artifacts only.
         type: boolean
         default: false
+      confirm_v3_stable:
+        description: Publishing stable/3.x to the stable channel moves 2.x users to v3. Type move-stable-to-v3 to confirm.
+        type: string
+        default: ''
 
 concurrency:
   # A workflow_call run has no channel input and is always beta.
@@ -62,6 +66,8 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           WEB_REF: ${{ inputs.web_ref }}
+          PUBLISH: ${{ inputs.publish }}
+          CONFIRM_V3_STABLE: ${{ inputs.confirm_v3_stable }}
         run: |
           if [ -z "$CHANNEL" ]; then
             printf '%s' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+' || { echo "A beta version looks like 3.0.0-beta.1"; exit 1; }
@@ -79,6 +85,12 @@ jobs:
           # Map the choice to a literal so no caller-controlled text reaches a checkout.
           case "$WEB_REF" in
             stable/2.x) echo "web_ref=stable/2.x" >> "$GITHUB_OUTPUT" ;;
+            stable/3.x)
+              # Every installed 2.x app updates from the stable feed, so moving it to v3 must be deliberate.
+              if [ "$CHANNEL" = "stable" ] && [ "$PUBLISH" = "true" ] && [ "$CONFIRM_V3_STABLE" != "move-stable-to-v3" ]; then
+                echo "Publishing stable/3.x to the stable channel needs confirm_v3_stable set to move-stable-to-v3"; exit 1
+              fi
+              echo "web_ref=stable/3.x" >> "$GITHUB_OUTPUT" ;;
             main)
               [ "$CHANNEL" = "beta" ] || { echo "The stable channel packages a stable line, not main"; exit 1; }
               echo "web_ref=main" >> "$GITHUB_OUTPUT" ;;
@@ -117,6 +129,14 @@ jobs:
           path: web
           persist-credentials: false
 
+      - name: Checkout web app (stable/3.x)
+        if: needs.validate.outputs.web_ref == 'stable/3.x'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: stable/3.x
+          path: web
+          persist-credentials: false
+
       - name: Checkout web app (main)
         if: needs.validate.outputs.web_ref == 'main'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -142,28 +162,35 @@ jobs:
         env:
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
         run: |
-          # The stable line is the Firebase production app. main is the Clerk beta app.
+          # main is the Clerk beta app. stable/2.x is the Firebase production app, stable/3.x the Clerk one.
           if [ "$WEB_REF" = "main" ]; then
             echo "build_target=beta" >> "$GITHUB_OUTPUT"
             echo "app_origin=https://beta.gfcweather.com" >> "$GITHUB_OUTPUT"
+            echo "auth_backend=clerk-d1" >> "$GITHUB_OUTPUT"
           else
             echo "build_target=production" >> "$GITHUB_OUTPUT"
             echo "app_origin=https://app.gfcweather.com" >> "$GITHUB_OUTPUT"
+            if [ "$WEB_REF" = "stable/3.x" ]; then
+              echo "auth_backend=clerk-d1" >> "$GITHUB_OUTPUT"
+            else
+              echo "auth_backend=firebase" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Require the sign-in settings
         shell: bash
         env:
           BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          AUTH_BACKEND: ${{ steps.target.outputs.auth_backend }}
           FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+          CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.auth_backend == 'clerk-d1' && (steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || steps.target.outputs.build_target == 'production' && secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY) || '' }}
         run: |
           # A missing value would build an app with sign-in silently turned off.
-          if [ "$BUILD_TARGET" = "beta" ]; then
-            [ -n "$CLERK_PUBLISHABLE_KEY" ] || { echo "::error::BETA_CLERK_PUBLISHABLE_KEY is required for a beta build."; exit 1; }
+          if [ "$AUTH_BACKEND" = "clerk-d1" ]; then
+            [ -n "$CLERK_PUBLISHABLE_KEY" ] || { echo "::error::The ${BUILD_TARGET^^}_CLERK_PUBLISHABLE_KEY secret is required."; exit 1; }
           else
             for name in FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN FIREBASE_PROJECT_ID FIREBASE_APP_ID; do
               [ -n "${!name}" ] || { echo "::error::The VITE_${name} secret is required for a production build."; exit 1; }
@@ -182,7 +209,8 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
+          VITE_PRODUCTION_AUTH_BACKEND: ${{ steps.target.outputs.build_target == 'production' && steps.target.outputs.auth_backend || '' }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.auth_backend == 'clerk-d1' && (steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || steps.target.outputs.build_target == 'production' && secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY) || '' }}
         run: |
           pnpm install --frozen-lockfile
           pnpm run build
@@ -202,9 +230,10 @@ jobs:
           CHANNEL: ${{ needs.validate.outputs.channel }}
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
           APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
+          AUTH_BACKEND: ${{ steps.target.outputs.auth_backend }}
           # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
           AUTH_HOSTS: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || '' }}
+          CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.auth_backend == 'clerk-d1' && (steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || steps.target.outputs.build_target == 'production' && secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY) || '' }}
         run: |
           if [ -n "$CLERK_PUBLISHABLE_KEY" ]; then
             # A Clerk publishable key is pk_<mode>_ plus the base64 of its frontend host and a trailing $.
@@ -213,7 +242,7 @@ jobs:
             AUTH_HOSTS="${AUTH_HOSTS},${CLERK_HOST}"
           fi
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
-          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS"
+          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS" "$AUTH_BACKEND"
 
       - name: Build the installer
         working-directory: shell/desktop

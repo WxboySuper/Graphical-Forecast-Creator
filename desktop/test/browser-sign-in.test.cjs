@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const { createBrowserSignInHandoff, isValidTicket, isValidState, shouldHandOffToBrowser } = require('../src/browser-sign-in.cjs');
+const { createBrowserSignInHandoff, isValidTicket, isValidState, shouldHandOffToBrowser, usesClerkSignIn } = require('../src/browser-sign-in.cjs');
 
 const BETA = 'https://beta.gfcweather.com';
 const TICKET = 'ticket_0123456789abcdef_test-ticket.value';
@@ -195,13 +195,21 @@ test('the default state is random per attempt', async () => {
   assert.equal(states.size, 3);
 });
 
-test('shouldHandOffToBrowser only sends Google sign-in on the beta origin to the browser', () => {
-  assert.equal(shouldHandOffToBrowser(BETA, 'https://accounts.google.com/o/oauth2/v2/auth?client_id=x'), true);
-  assert.equal(shouldHandOffToBrowser('https://app.gfcweather.com', 'https://accounts.google.com/o/oauth2/v2/auth'), false);
-  assert.equal(shouldHandOffToBrowser(BETA, 'http://accounts.google.com/'), false);
-  assert.equal(shouldHandOffToBrowser(BETA, 'https://accounts.google.com.evil.example/'), false);
-  assert.equal(shouldHandOffToBrowser(BETA, 'https://appleid.apple.com/auth'), false);
-  assert.equal(shouldHandOffToBrowser(BETA, 'not a url'), false);
+test('shouldHandOffToBrowser only sends Google sign-in from a Clerk build to the browser', () => {
+  assert.equal(shouldHandOffToBrowser(true, 'https://accounts.google.com/o/oauth2/v2/auth?client_id=x'), true);
+  assert.equal(shouldHandOffToBrowser(false, 'https://accounts.google.com/o/oauth2/v2/auth'), false);
+  assert.equal(shouldHandOffToBrowser(true, 'http://accounts.google.com/'), false);
+  assert.equal(shouldHandOffToBrowser(true, 'https://accounts.google.com.evil.example/'), false);
+  assert.equal(shouldHandOffToBrowser(true, 'https://appleid.apple.com/auth'), false);
+  assert.equal(shouldHandOffToBrowser(true, 'not a url'), false);
+});
+
+test('usesClerkSignIn covers beta and Clerk production builds, not Firebase 2.x builds', () => {
+  assert.equal(usesClerkSignIn({ clerk: true }, 'https://app.gfcweather.com'), true);
+  assert.equal(usesClerkSignIn({}, BETA), true);
+  assert.equal(usesClerkSignIn({}, 'https://app.gfcweather.com'), false);
+  assert.equal(usesClerkSignIn({ clerk: 'true' }, 'https://app.gfcweather.com'), false);
+  assert.equal(usesClerkSignIn(null, 'https://app.gfcweather.com'), false);
 });
 
 test('ticket and state validators accept only the expected shapes', () => {

@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const http = require('node:http');
 
-/** Only the beta app hands Google sign-in to the default browser. Production keeps its in-app sign-in. */
+/** The beta app's origin. Beta builds are always Clerk builds. */
 const BETA_APP_ORIGIN = 'https://beta.gfcweather.com';
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const STATE_BYTES = 32;
@@ -33,8 +33,14 @@ const isGoogleSignInUrl = (value) => {
   }
 };
 
+/**
+ * True for a build whose web app signs in with Clerk: beta, and v3 production. Those have the /desktop-sign-in page and
+ * keep the session in cookies. The 2.x production app signs in with Firebase, inside the app.
+ */
+const usesClerkSignIn = (buildInfo, appOrigin) => buildInfo?.clerk === true || appOrigin === BETA_APP_ORIGIN;
+
 /** True when a navigation or popup to Google should leave the app and continue in the default browser. */
-const shouldHandOffToBrowser = (appOrigin, value) => appOrigin === BETA_APP_ORIGIN && isGoogleSignInUrl(value);
+const shouldHandOffToBrowser = (clerkBuild, value) => clerkBuild && isGoogleSignInUrl(value);
 
 const constantTimeEqual = (presented, expected) => {
   const a = Buffer.from(presented);
@@ -155,4 +161,5 @@ module.exports = {
   isValidState,
   isValidTicket,
   shouldHandOffToBrowser,
+  usesClerkSignIn,
 };

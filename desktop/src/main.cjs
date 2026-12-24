@@ -23,7 +23,7 @@ const {
   isTrustedAppFrame,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
-const { BETA_APP_ORIGIN, createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { createBrowserSignInHandoff, shouldHandOffToBrowser, usesClerkSignIn } = require('./browser-sign-in.cjs');
 const { isSignInTraffic, redact } = require('./diagnostics.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
@@ -45,6 +45,7 @@ const buildInfo = readBuildInfo();
 // The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
 const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
 const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
+const CLERK_BUILD = usesClerkSignIn(buildInfo, APP_ORIGIN);
 const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
 const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -194,7 +195,7 @@ const createWindow = () => {
   });
   mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+    if (shouldHandOffToBrowser(CLERK_BUILD, url)) {
       beginBrowserSignIn();
       return { action: 'deny' };
     }
@@ -221,7 +222,7 @@ const createWindow = () => {
     // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const guard = (event, url) => {
-      if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+      if (shouldHandOffToBrowser(CLERK_BUILD, url)) {
         event.preventDefault();
         child.close();
         beginBrowserSignIn();
@@ -234,7 +235,7 @@ const createWindow = () => {
   });
   const guardMainNavigation = (event, url) => {
     // Redirects also fire for iframes (Google One Tap), which must not open the browser on their own.
-    if (event.isMainFrame !== false && shouldHandOffToBrowser(APP_ORIGIN, url)) {
+    if (event.isMainFrame !== false && shouldHandOffToBrowser(CLERK_BUILD, url)) {
       event.preventDefault();
       beginBrowserSignIn();
       return;
@@ -321,8 +322,8 @@ const buildMoreMenu = () =>
     version: app.getVersion(),
     channel: currentChannel,
     onCommand: sendCommand,
-    // Only Clerk (beta) keeps its session in cookies; Firebase builds would stay signed in.
-    onResetSignIn: APP_ORIGIN === BETA_APP_ORIGIN
+    // Only Clerk keeps its session in cookies; Firebase builds would stay signed in.
+    onResetSignIn: CLERK_BUILD
       ? () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`)))
       : undefined,
     onCheckUpdates: () => void checkForUpdates({ manual: true }),
