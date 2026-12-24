@@ -109,6 +109,13 @@ test('returns a no-store 503 when the assets binding rejects', async () => {
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('sends HSTS without includeSubDomains or preload on pages and redirects', async () => {
+  for (const requestUrl of ['https://gfcweather.com/', 'http://gfcweather.com/pricing', 'https://www.gfcweather.com/pricing', 'https://gfcweather.com/forecast']) {
+    const response = await worker.fetch(new Request(requestUrl), env());
+    assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000', requestUrl);
+  }
+});
+
 test('rejects malformed marketing host configuration', async () => {
   for (const host of ['gfcweather.com:443', 'user@gfcweather.com', 'gfcweather.com/path', 'https://gfcweather.com']) {
     const response = await worker.fetch(new Request('https://gfcweather.com/'), env({ CANONICAL_HOST: host }));

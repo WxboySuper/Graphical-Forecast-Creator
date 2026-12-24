@@ -33,8 +33,12 @@ export const MARKETING_CSP = [
 const isNullBodyStatus = (status) => status === 204 || status === 205 || status === 304;
 const hasValidStatusText = (statusText) => /^[\t\x20-\x7e\x80-\xff]*$/.test(statusText);
 
+// Matches the app host policy. No includeSubDomains or preload until every subdomain is confirmed HTTPS-only.
+export const MARKETING_HSTS = 'max-age=31536000';
+
 export const secureMarketingResponse = (response, url) => {
   const headers = new Headers(response.headers);
+  headers.set('Strict-Transport-Security', MARKETING_HSTS);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Content-Security-Policy', MARKETING_CSP);
