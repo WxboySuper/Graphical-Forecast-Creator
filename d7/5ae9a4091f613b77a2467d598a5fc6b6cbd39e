@@ -1,0 +1,19 @@
+docs/operations/cutover-runbook.md
+  s_910227fa21f4ed::t_31ed21f2c3daf1 7,111,121-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d75ae9a4091f613b77a2467d598a5fc6b6cbd39e",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

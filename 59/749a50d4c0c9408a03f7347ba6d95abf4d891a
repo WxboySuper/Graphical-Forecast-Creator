@@ -1,0 +1,21 @@
+server/write-freeze.test.js
+  s_1e23cbf8176ce9::t_28e7aefca3b977 1-104
+tests/firestore-freeze-rules.test.mjs
+  s_1e23cbf8176ce9::t_3d06e4d910eabe 1-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "59749a50d4c0c9408a03f7347ba6d95abf4d891a",
+  "prompts": {},
+  "sessions": {
+    "s_1e23cbf8176ce9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e92d11bb-c92f-4af0-a809-037f8de73b8a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
