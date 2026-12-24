@@ -460,7 +460,8 @@
 .app-navbar--desktop .app-navbar__inner {
   height: 47px;
   /* Window buttons sit on the left on macOS and on the right elsewhere. */
-  padding-left: max(12px, env(titlebar-area-x, 0px));
+  /* A border, so the bar keeps its own padding where there is nothing to clear. */
+  border-left: env(titlebar-area-x, 0px) solid transparent;
   padding-right: calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px));
 }
 
