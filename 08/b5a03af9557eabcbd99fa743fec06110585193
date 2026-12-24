@@ -1,0 +1,18 @@
+src/hooks/useCloudSync.test.ts
+  h_47d0a2826d5f8b 280-304
+src/hooks/useCloudSync.ts
+  h_47d0a2826d5f8b 212-214,218,220,222-235,263
+src/pages/ForecastPage.cloudLoad.test.tsx
+  h_47d0a2826d5f8b 103,110-111,138,151,157-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08b5a03af9557eabcbd99fa743fec06110585193",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
