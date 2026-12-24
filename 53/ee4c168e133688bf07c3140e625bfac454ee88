@@ -1,0 +1,18 @@
+desktop/scripts/smoke-mac.mjs
+  h_47d0a2826d5f8b 28-29,31-33,37,39-40,45-57,62,68-72
+desktop/src/main.cjs
+  h_47d0a2826d5f8b 334
+src/components/Layout/Navbar.css
+  h_47d0a2826d5f8b 465
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53ee4c168e133688bf07c3140e625bfac454ee88",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
