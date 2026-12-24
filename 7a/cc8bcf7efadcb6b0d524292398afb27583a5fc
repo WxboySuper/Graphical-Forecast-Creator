@@ -1,0 +1,14 @@
+e2e/v3-phone.spec.ts
+  h_47d0a2826d5f8b 5-6,12-24,32-35,44,55-64,68,70-72,81-84,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7acc8bcf7efadcb6b0d524292398afb27583a5fc",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
