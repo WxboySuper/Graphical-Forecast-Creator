@@ -55,11 +55,12 @@ for (const tier of ['free', 'premium'] as const) {
 /** Counts polygons the map is actually showing, not what is in storage. */
 /* eslint-disable @typescript-eslint/no-explicit-any -- OpenLayers objects read inside the browser */
 const shownPolygons = (page: Page): Promise<number> => page.evaluate(() => {
-  const map = (window as any).__gfcE2eFindForecastMap?.();
+  const find = (window as any).__gfcE2eFindForecastMap;
+  const map = find && find();
   if (!map) return -1;
-  const features: any[] = map.getLayers().getArray().flatMap((layer: any) => layer.getSource?.()?.getFeatures?.() ?? []);
-  const types = features.map((feature) => String(feature.getGeometry?.()?.getType?.()));
-  return types.filter((type) => type.endsWith('Polygon')).length;
+  const sources: any[] = map.getLayers().getArray().map((layer: any) => Object(layer.getSource && layer.getSource()));
+  const features: any[] = sources.filter((source) => source.getFeatures).flatMap((source) => source.getFeatures());
+  return features.filter((feature) => /Polygon$/.test(feature.getGeometry().getType())).length;
 });
 
 for (const tier of ['free', 'premium'] as const) {
