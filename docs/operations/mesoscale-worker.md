@@ -179,3 +179,12 @@ For local offline development, set `VITE_MESOSCALE_FIXTURES=true` with the local
 build target. The client then reads the checked-in provider fixtures and uses
 the transparent 8 by 8 `/mesoscale-fixtures-tile.png` placeholder for raster tiles. Fixture mode is ignored for
 beta, staging, and production builds.
+
+## Late data on the status page
+
+`/health` answers 200 with `"stale": true` and the late model names when data is only past its stale limit.
+Missing, unreadable, or incomplete data is still a named 503, which the Better Stack monitor shows as downtime.
+
+The `gfc-beta` Worker reads `/health` through its `MESOSCALE` service binding on the Auto-TSTM status schedule.
+Late data opens a degraded report on the "Mesoscale data" status page resource and an internal email incident;
+both close when the data is fresh. It reuses the Auto-TSTM Better Stack secrets.

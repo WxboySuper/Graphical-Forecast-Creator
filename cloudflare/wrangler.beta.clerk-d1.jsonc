@@ -40,6 +40,8 @@
       "bucket_name": "gfc-tstm"
     }
   ],
+  // Read by the mesoscale status sync (mesoscale-status-sync.mjs).
+  "services": [{ "binding": "MESOSCALE", "service": "gfc-mesoscale" }],
   // VPS limits, enforced per Cloudflare location (see beta-worker-rate-limit.mjs). Each namespace is its own counter set.
   "ratelimits": [
     { "name": "SENTRY_TUNNEL_RATE_LIMIT", "namespace_id": "2101", "simple": { "limit": 120, "period": 60 } },

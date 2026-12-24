@@ -15,6 +15,7 @@ import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimit
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import { runMesoscaleStatusSync } from './mesoscale-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsResponse } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
 import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
@@ -1931,12 +1932,22 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
   }
 }
 
+/** Mirrors late mesoscale data onto the status page. A failure is reported and never stops the other jobs. */
+async function runMesoscaleStatusSyncTask(env, ctx) {
+  try {
+    await runMesoscaleStatusSync({ env });
+  } catch (error) {
+    await reportScheduledFailure(ctx, env, 'mesoscale-status-sync-failed', '[beta-worker] mesoscale status sync failed', error);
+  }
+}
+
 /** Handles the bearer-authenticated publish trigger for the Auto-TSTM status sync. Fails closed when unset. */
 async function handleTstmStatusSyncTrigger(request, env, ctx) {
   if (request.method !== 'POST') return json({ ok: false }, 405, { Allow: 'POST' });
   const secret = String(env?.OPS_HEARTBEAT_SECRET || '').trim();
   const presented = readBearer(request).trim();
   if (!secret || !(await timingSafeStringEqual(presented, secret))) return json({ ok: false }, 403);
+  await runMesoscaleStatusSyncTask(env, ctx);
   const result = await runTstmStatusSyncTask(env, ctx, 'triggered');
   if (result.failed) return json({ ok: false }, 500);
   return result.ran ? json({ ok: true }) : json({ ok: true, skipped: true });
@@ -1967,6 +1978,7 @@ export default {
     }
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
+      await runMesoscaleStatusSyncTask(env, ctx);
       await runTstmStatusSyncTask(env, ctx, 'scheduled');
       return;
     }
