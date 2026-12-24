@@ -51,11 +51,15 @@ export function parseArgs(argv) {
 const authorizedOrigins = (config) => String(config.vars?.CLERK_AUTHORIZED_PARTIES ?? '')
   .split(',').map((party) => party.trim().replace(/\/+$/, ''));
 
+function assertTestConfig(config) {
+  if (config?.name !== WORKER_NAME) throw new Error(`Refusing wrangler config: its name must be ${WORKER_NAME}.`);
+  if (config.env) throw new Error('Refusing wrangler config with named environments.');
+}
+
 /** Refuses any Worker name, or wrangler config, other than gfc-v3-test. */
 export function assertTarget(config, workerArg = WORKER_NAME, origin) {
   if (workerArg !== WORKER_NAME) throw new Error(`Refusing worker "${workerArg}": only ${WORKER_NAME} is allowed.`);
-  if (config?.name !== WORKER_NAME) throw new Error(`Refusing wrangler config: its name must be ${WORKER_NAME}.`);
-  if (config.env) throw new Error('Refusing wrangler config with named environments.');
+  assertTestConfig(config);
   if (!authorizedOrigins(config).includes(origin)) throw new Error('CLERK_AUTHORIZED_PARTIES in the config does not include the test URL.');
 }
 
