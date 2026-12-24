@@ -1,0 +1,33 @@
+e2e/testmode/auth-cloud.spec.ts
+  s_910227fa21f4ed::t_adca47daa60dd5 65
+e2e/testmode/fixtures.ts
+  s_ca87cb3fda4c41::t_6b6fb2adcfa1dc 40,58-60,150,155,174-179,181,185-191
+e2e/testmode/stripe.spec.ts
+  s_ca87cb3fda4c41::t_42632381de380f 11,20,54,68,85
+scripts/v3-testmode/setup.mjs
+  s_ca87cb3fda4c41::t_cc1e6903229e34 12,38-44,46-48,51-53,55-56,59-67,70-74,78-81,86-92,98-105,148,155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c973426cd428ccdecfb0e1183fc363be4ba43441",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
