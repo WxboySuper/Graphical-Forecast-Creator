@@ -1,0 +1,21 @@
+docs/agents/reference.md
+  s_ca87cb3fda4c41::t_e0f6648bbd887e 58
+src/utils/historyRetention.ts
+  s_ca87cb3fda4c41::t_233d1cf0101fbe 4-5,9-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "090d2c32ad4113898f5902dd305b0baeb70ded13",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
