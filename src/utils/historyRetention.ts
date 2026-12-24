@@ -6,6 +6,7 @@
  */
 export const HISTORY_RETENTION_DAYS = 396;
 
+// Matches the fixed recap year. A later recap has to move or add its own year here.
 const KEPT_HISTORY_YEAR = 2026;
 
 /** True when an ISO timestamp is from the kept year or inside the retention window. Unreadable timestamps are not. */

@@ -121,8 +121,11 @@ describe('backfill and re-saves', () => {
   });
 
   test('drops entries saved before the retention window', () => {
+    // Pinned so 500 days ago never lands in the kept year, 2026.
+    jest.useFakeTimers().setSystemTime(new Date('2029-06-01T12:00:00.000Z'));
     backfillForecastLedger('u1', [makeCycle('a', { timestamp: recently(500) })]);
     expect(loadForecastLedger('u1')).toEqual([]);
+    jest.useRealTimers();
   });
 
   test('removes the entry when the latest save clears every outlook, on record and on backfill', () => {
