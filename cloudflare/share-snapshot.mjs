@@ -38,7 +38,13 @@ const position = (value) => {
   return [longitude, latitude];
 };
 
-const ring = (value) => { ensure(list(value).length >= 4); return value.map(position); };
+const ring = (value) => {
+  ensure(list(value).length >= 4);
+  const positions = value.map(position);
+  const [first, last] = [positions[0], positions[positions.length - 1]];
+  ensure(first[0] === last[0] && first[1] === last[1]);
+  return positions;
+};
 const polygon = (value) => { ensure(list(value).length > 0); return value.map(ring); };
 
 const geometry = (value) => {
@@ -129,7 +135,7 @@ const chosenDisplayName = (value = '') => {
 const forecastSnapshot = (value, displayName) => {
   record(value, ['schemaVersion', 'workspaceId', 'cycleDate', 'days']);
   ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && value.workspaceId === 'severe');
-  ensure(/^\d{4}-\d{2}-\d{2}$/.test(value.cycleDate));
+  ensure(typeof value.cycleDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.cycleDate));
   ensure(list(value.days).length >= 1 && value.days.length <= 8);
   const days = value.days.map((item) => forecastDay(item, displayName)).sort((left, right) => left.day - right.day);
   ensure(new Set(days.map((item) => item.day)).size === days.length);
