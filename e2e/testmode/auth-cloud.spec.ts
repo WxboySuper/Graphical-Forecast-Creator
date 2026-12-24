@@ -62,8 +62,7 @@ test('premium account: saves, loads and deletes; a lapsed account can still load
   const account = await signUp(page);
   created.userIds.push(account.id);
   await ensureAccountRow(page, account);
-  const { clockId, subscription } = await subscribeOnTestClock(account);
-  created.clockIds.push(clockId);
+  const { subscription } = await subscribeOnTestClock(account, created.clockIds);
   await expectEntitlement(page, { premiumActive: true, effectiveSource: 'stripe' });
 
   const labels = [`e2e save ${Date.now()}`, `e2e lapsed ${Date.now()}`];

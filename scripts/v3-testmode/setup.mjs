@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs as parseNodeArgs } from 'node:util';
 import { parseJsonc } from '../../cloudflare/jsonc-test-helper.mjs';
 import {
   CONFIG_VAR, WORKER_NAME, createStripeClient, deriveJwtKey, loadTestEnv, redact,
@@ -34,60 +35,74 @@ export const SECRET_NAMES = [
   'STRIPE_WEBHOOK_SECRET', ...PRICES.map((price) => price.secret),
 ];
 
+const OPTIONS = {
+  apply: { type: 'boolean', default: false },
+  'dry-run': { type: 'boolean', default: false },
+  worker: { type: 'string' },
+  config: { type: 'string' },
+};
+
 export function parseArgs(argv) {
-  const options = { apply: false };
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === '--apply') options.apply = true;
-    else if (arg === '--dry-run') continue;
-    else if (arg === '--worker' || arg === '--config') {
-      const value = argv[++index];
-      if (!value) throw new Error(`${arg} needs a value.`);
-      options[arg.slice(2)] = value;
-    } else throw new Error(`Unknown argument ${arg}.`);
-  }
-  if (argv.includes('--dry-run') && options.apply) throw new Error('Use either --apply or --dry-run.');
-  return options;
+  const { values } = parseNodeArgs({ args: argv, options: OPTIONS });
+  if (values.apply && values['dry-run']) throw new Error('Use either --apply or --dry-run.');
+  return values;
 }
 
+const authorizedOrigins = (config) => String(config.vars?.CLERK_AUTHORIZED_PARTIES ?? '')
+  .split(',').map((party) => party.trim().replace(/\/+$/, ''));
+
 /** Refuses any Worker name, or wrangler config, other than gfc-v3-test. */
-export function assertTarget(config, workerArg, origin) {
-  if (workerArg !== undefined && workerArg !== WORKER_NAME) throw new Error(`Refusing worker "${workerArg}": only ${WORKER_NAME} is allowed.`);
+export function assertTarget(config, workerArg = WORKER_NAME, origin) {
+  if (workerArg !== WORKER_NAME) throw new Error(`Refusing worker "${workerArg}": only ${WORKER_NAME} is allowed.`);
   if (config?.name !== WORKER_NAME) throw new Error(`Refusing wrangler config: its name must be ${WORKER_NAME}.`);
   if (config.env) throw new Error('Refusing wrangler config with named environments.');
-  const parties = String(config.vars?.CLERK_AUTHORIZED_PARTIES ?? '').split(',').map((party) => party.trim().replace(/\/+$/, ''));
-  if (!parties.includes(origin)) throw new Error('CLERK_AUTHORIZED_PARTIES in the config does not include the test URL.');
+  if (!authorizedOrigins(config).includes(origin)) throw new Error('CLERK_AUTHORIZED_PARTIES in the config does not include the test URL.');
 }
+
+const termsOf = (price) => [price.unit_amount, price.currency, price.recurring?.interval].join(' ');
+
+function assertSameTerms(price, { lookupKey, amount, interval }) {
+  if (termsOf(price) !== [amount, 'usd', interval].join(' ')) {
+    throw new Error(`The existing test price ${lookupKey} has different terms. Archive it in the test dashboard and rerun.`);
+  }
+}
+
+const createPrice = (stripe, { lookupKey, amount, interval }) => stripe('POST', 'prices', {
+  currency: 'usd', unit_amount: amount, recurring: { interval }, lookup_key: lookupKey,
+  product_data: { name: `GFC Premium (v3 test, ${interval}ly)` },
+});
 
 async function ensurePrices(stripe) {
   const existing = await stripe('GET', 'prices', { lookup_keys: PRICES.map((price) => price.lookupKey), active: true });
   const ids = {};
-  for (const { secret, lookupKey, amount, interval } of PRICES) {
-    const found = existing.data.find((price) => price.lookup_key === lookupKey);
-    if (found && (found.unit_amount !== amount || found.currency !== 'usd' || found.recurring?.interval !== interval)) {
-      throw new Error(`The existing test price ${lookupKey} has different terms. Archive it in the test dashboard and rerun.`);
-    }
-    const price = found ?? await stripe('POST', 'prices', {
-      currency: 'usd', unit_amount: amount, recurring: { interval }, lookup_key: lookupKey,
-      product_data: { name: `GFC Premium (v3 test, ${interval}ly)` },
-    });
-    ids[secret] = price.id;
+  for (const wanted of PRICES) {
+    const found = existing.data.find((price) => price.lookup_key === wanted.lookupKey);
+    if (found) assertSameTerms(found, wanted);
+    ids[wanted.secret] = (found ?? await createPrice(stripe, wanted)).id;
   }
   return ids;
 }
 
-/** Stripe shows a signing secret only at creation, so our own endpoint is replaced on each run. */
-async function replaceWebhook(stripe, origin) {
+const deleteWebhook = (stripe, id) => stripe('DELETE', `webhook_endpoints/${encodeURIComponent(id)}`);
+
+/**
+ * Stripe shows a signing secret only at creation, so our own endpoint is replaced on each run.
+ * The old one is removed only after the new secret is saved; a failed save removes the new one.
+ */
+async function replaceWebhook(stripe, origin, saveSecret) {
   const url = `${origin}/api/billing/webhook`;
   const { data } = await stripe('GET', 'webhook_endpoints', { limit: 100 });
-  for (const endpoint of data.filter((item) => item.url === url)) {
-    await stripe('DELETE', `webhook_endpoints/${encodeURIComponent(endpoint.id)}`);
-  }
   const created = await stripe('POST', 'webhook_endpoints', {
     url, enabled_events: WEBHOOK_EVENTS, description: `${WORKER_NAME} automated test runs`,
   });
-  if (!created.secret) throw new Error('Stripe did not return a webhook signing secret.');
-  return created.secret;
+  try {
+    if (!created.secret) throw new Error('Stripe did not return a webhook signing secret.');
+    await saveSecret(created.secret);
+  } catch (error) {
+    await deleteWebhook(stripe, created.id);
+    throw error;
+  }
+  for (const endpoint of data.filter((item) => item.url === url)) await deleteWebhook(stripe, endpoint.id);
 }
 
 /** Sends secrets to wrangler on stdin so they never appear in arguments or files. */
@@ -130,15 +145,14 @@ export async function runSetup(argv, env = process.env, deps = {}) {
   // Derive first: a wrong Clerk key pair then fails before anything is created.
   const jwtKey = await (deps.deriveJwtKey ?? deriveJwtKey)(loaded.keys);
   const prices = await ensurePrices(stripe);
-  const webhookSecret = await replaceWebhook(stripe, loaded.origin);
-  await (deps.putSecrets ?? putSecrets)({
+  await replaceWebhook(stripe, loaded.origin, (webhookSecret) => (deps.putSecrets ?? putSecrets)({
     CLERK_JWT_KEY: jwtKey,
     CLERK_SECRET_KEY: loaded.keys.CLERK_SECRET_KEY,
     PUBLIC_ORIGIN: loaded.origin,
     STRIPE_SECRET_KEY: loaded.keys.STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET: webhookSecret,
     ...prices,
-  }, resolve(configPath));
+  }, resolve(configPath)));
   log(`Set ${SECRET_NAMES.length} secrets on ${WORKER_NAME}.`);
   return { applied: true };
 }

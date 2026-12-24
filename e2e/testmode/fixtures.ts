@@ -37,6 +37,7 @@ export async function preparePage(page: Page): Promise<void> {
     url.searchParams.set('__clerk_testing_token', token);
     await route.continue({ url: url.toString() });
   });
+  // The test copy is a beta build (privacy version 6) whatever this runner's VITE_BUILD_TARGET says.
   await page.addInitScript(() => {
     localStorage.setItem('gfc-tos-accepted', '4');
     localStorage.setItem('gfc-privacy-policy-accepted', '6');
@@ -54,8 +55,9 @@ async function openAuthCard(page: Page, mode: 'Sign in' | 'Create account'): Pro
   const { origin, keys } = requireEnv();
   await page.goto(`${origin}/account`);
   await page.getByRole('group', { name: 'Choose account action' }).getByRole('button', { name: mode }).click();
-  const builtKey = await page.evaluate(() => (window as ClerkWindow).Clerk?.publishableKey);
-  expect(builtKey === keys.CLERK_PUBLISHABLE_KEY, 'the deployed app must be built with the same publishable key').toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as ClerkWindow).Clerk?.publishableKey ?? ''), {
+    message: 'the deployed app must be built with the same publishable key',
+  }).toBe(keys.CLERK_PUBLISHABLE_KEY);
 }
 
 /** Enters the fixed code whenever Clerk asks for one (sign-up, or a new-device check), until signed in. */
@@ -145,11 +147,12 @@ export async function setDefaultCard(customer: string, testMethod: string): Prom
  * Subscribes the account on a new test clock. The metadata is what the Worker uses to map
  * events to a user, matching what its own Checkout sessions put on a subscription.
  */
-export async function subscribeOnTestClock(account: Account) {
+export async function subscribeOnTestClock(account: Account, clockIds: string[]) {
   const stripe = stripeApi();
   const prices = await stripe('GET', 'prices', { lookup_keys: ['gfc_v3_test_monthly'], active: true });
   expect(prices.data.length, 'run the setup script first').toBe(1);
   const clock = await stripe('POST', 'test_helpers/test_clocks', { frozen_time: Math.floor(Date.now() / 1000), name: 'gfc-v3-test e2e' });
+  clockIds.push(clock.id); // Recorded at once, so a later failure still cleans it (and its customer) up.
   const customer = await stripe('POST', 'customers', { email: account.email, test_clock: clock.id, metadata: { clerkId: account.id } });
   await setDefaultCard(customer.id, 'pm_card_visa');
   const subscription = await stripe('POST', 'subscriptions', {
@@ -168,16 +171,24 @@ export async function advanceClock(clockId: string, to: number): Promise<void> {
 /** A day past the period end, so the renewal invoice has been finalized and charged. */
 export const afterPeriod = (end: number) => end + DAY;
 
+/** Checkout customers are found by the account's email, so one is removed even if the spec failed early. */
+async function deleteCustomers(stripe: ReturnType<typeof stripeApi>, email: string): Promise<void> {
+  const { data } = await stripe('GET', 'customers', { email, limit: 10 });
+  for (const customer of data) await stripe('DELETE', `customers/${customer.id}`);
+}
+
 /** Best-effort removal of everything a spec created; deleting a clock also deletes its customers. */
-export async function cleanUp(created: { userIds?: string[]; clockIds?: string[]; customerIds?: string[] }): Promise<void> {
+export async function cleanUp(created: { userIds?: string[]; clockIds?: string[]; emails?: string[] }): Promise<void> {
   if (!testEnv.ready) return;
   const stripe = stripeApi();
   const clerk = clerkApi();
-  const results = await Promise.allSettled([
-    ...(created.clockIds ?? []).map((id) => stripe('DELETE', `test_helpers/test_clocks/${id}`)),
-    ...(created.customerIds ?? []).map((id) => stripe('DELETE', `customers/${id}`)),
-    ...(created.userIds ?? []).map((id) => clerk('DELETE', `users/${id}`)),
-  ]);
+  const results = [
+    ...await Promise.allSettled((created.clockIds ?? []).map((id) => stripe('DELETE', `test_helpers/test_clocks/${id}`))),
+    ...await Promise.allSettled([
+      ...(created.emails ?? []).map((email) => deleteCustomers(stripe, email)),
+      ...(created.userIds ?? []).map((id) => clerk('DELETE', `users/${id}`)),
+    ]),
+  ];
   const failed = results.filter((result) => result.status === 'rejected').length;
   if (failed) console.warn(`${failed} test objects could not be removed; delete them in the test dashboards.`);
 }

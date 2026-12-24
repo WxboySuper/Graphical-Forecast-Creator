@@ -93,7 +93,7 @@ describe('API helpers', () => {
   it('derives a PEM and rejects a key pair from two instances', async () => {
     const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'ins_1', use: 'sig' };
-    const serve = (ownKid) => async (url) => jsonResponse({ keys: [url.startsWith('https://api.clerk.com') ? { ...jwk, kid: ownKid } : jwk] });
+    const serve = (ownKid) => async (url) => jsonResponse({ keys: [new URL(url).hostname === 'api.clerk.com' ? { ...jwk, kid: ownKid } : jwk] });
     assert.equal(await deriveJwtKey(KEYS, serve('ins_1')), publicKey.export({ type: 'spki', format: 'pem' }));
     await assert.rejects(deriveJwtKey(KEYS, serve('ins_2')), /different Clerk instances/);
   });
@@ -109,7 +109,7 @@ function fakeStripe(prices = []) {
     if (method === 'GET' && path === 'webhook_endpoints') {
       return { data: [{ id: 'we_old', url: `${ORIGIN}/api/billing/webhook` }, { id: 'we_other', url: 'https://other.test/hook' }] };
     }
-    if (method === 'POST' && path === 'webhook_endpoints') return { secret: 'whsec_new' };
+    if (method === 'POST' && path === 'webhook_endpoints') return { id: 'we_new', secret: 'whsec_new' };
     return {};
   };
   return { stripe, calls };
@@ -123,7 +123,7 @@ describe('setup', () => {
     assert.equal(parseArgs(['--apply']).apply, true);
     assert.throws(() => parseArgs(['--apply', '--dry-run']));
     assert.throws(() => parseArgs(['--prod']), /Unknown/);
-    assert.throws(() => parseArgs(['--worker']), /needs a value/);
+    assert.throws(() => parseArgs(['--worker']), /argument missing/);
   });
 
   it('makes no calls and prints no secrets or URL in a dry run', async () => {
@@ -151,6 +151,13 @@ describe('setup', () => {
     assert.equal(secrets.PUBLIC_ORIGIN, ORIGIN);
     assert.deepEqual(calls.filter((call) => call.method === 'DELETE').map((call) => call.path), ['webhook_endpoints/we_old']);
     assert.deepEqual(calls.find((call) => call.method === 'POST' && call.path === 'webhook_endpoints').params.enabled_events, WEBHOOK_EVENTS);
+  });
+
+  it('keeps the old webhook and removes the new one when saving secrets fails', async () => {
+    const { stripe, calls } = fakeStripe();
+    const putSecrets = async () => { throw new Error('wrangler failed'); };
+    await assert.rejects(runSetup(['--apply'], testEnv(), { stripe, putSecrets, log: () => {}, deriveJwtKey: async () => 'PEM' }), /wrangler failed/);
+    assert.deepEqual(calls.filter((call) => call.method === 'DELETE').map((call) => call.path), ['webhook_endpoints/we_new']);
   });
 
   it('reuses matching prices and refuses changed terms', async () => {

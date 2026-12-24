@@ -8,7 +8,7 @@ import {
   readEntitlement, signUp, skipReason, stripeApi, subscribeOnTestClock, testEnv, setDefaultCard,
 } from './fixtures';
 
-const created = { userIds: [] as string[], clockIds: [] as string[], customerIds: [] as string[] };
+const created = { userIds: [] as string[], clockIds: [] as string[], emails: [] as string[] };
 
 test.skip(!testEnv.ready, skipReason);
 test.beforeEach(async ({ page }) => preparePage(page));
@@ -17,6 +17,7 @@ test.afterAll(async () => cleanUp(created));
 async function newAccount(page: Page) {
   const account = await signUp(page);
   created.userIds.push(account.id);
+  created.emails.push(account.email);
   await ensureAccountRow(page, account);
   return account;
 }
@@ -50,7 +51,7 @@ test('Checkout with a test card grants premium through the webhook, and cancelli
   await expectEntitlement(page, { premiumActive: true, effectiveSource: 'stripe', billingStatus: 'active', planInterval: 'monthly' });
 
   const { stripeCustomerId, stripeSubscriptionId } = await readEntitlement(page);
-  created.customerIds.push(stripeCustomerId);
+  expect(stripeCustomerId).toBeTruthy();
   const subscription = await stripeApi()('GET', `subscriptions/${stripeSubscriptionId}`);
   expect(subscription.metadata.clerkId).toBe(account.id);
 
@@ -64,8 +65,7 @@ test('Checkout with a test card grants premium through the webhook, and cancelli
 
 test('test clock: renewal keeps premium, then a failed payment removes it', async ({ page }) => {
   const account = await newAccount(page);
-  const { clockId, customerId, subscription } = await subscribeOnTestClock(account);
-  created.clockIds.push(clockId);
+  const { clockId, customerId, subscription } = await subscribeOnTestClock(account, created.clockIds);
   await expectEntitlement(page, { premiumActive: true, billingStatus: 'active' });
   const firstEnd = periodEnd(subscription);
 
@@ -82,8 +82,7 @@ test('test clock: renewal keeps premium, then a failed payment removes it', asyn
 
 test('test clock: cancel at period end keeps premium until the period closes', async ({ page }) => {
   const account = await newAccount(page);
-  const { clockId, subscription } = await subscribeOnTestClock(account);
-  created.clockIds.push(clockId);
+  const { clockId, subscription } = await subscribeOnTestClock(account, created.clockIds);
   await expectEntitlement(page, { premiumActive: true });
 
   await stripeApi()('POST', `subscriptions/${subscription.id}`, { cancel_at_period_end: true });
