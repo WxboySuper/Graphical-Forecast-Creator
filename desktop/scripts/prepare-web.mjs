@@ -42,5 +42,5 @@ const infoFile = path.join(root, 'build-info.json');
 fs.rmSync(infoFile, { force: true });
 fs.rmSync(target, { recursive: true, force: true });
 fs.cpSync(source, target, { recursive: true });
-fs.writeFileSync(infoFile, `${JSON.stringify({ channel, webRef, webVersion, appOrigin: origin.origin, authHosts })}\n`);
+fs.writeFileSync(infoFile, `${JSON.stringify({ channel, webRef, webVersion, appOrigin: origin.origin, authHosts, clerk: Boolean(process.env.CLERK_PUBLISHABLE_KEY) })}\n`);
 console.log(`Prepared ${target} for the ${channel} channel from ${webRef}.`);
