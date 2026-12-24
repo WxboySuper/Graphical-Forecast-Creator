@@ -13,6 +13,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
+import { guardCloudWrite } from '../lib/legacyCutover';
 import { setDarkMode } from '../store/themeSlice';
 import { applyOverlaySettings } from '../store/overlaysSlice';
 import type { OverlaysState } from '../store/overlaysSlice';
@@ -391,14 +392,14 @@ const executeDebouncedHostedSettingsWrite = (
     execution.targetSettings,
   );
 
-  setDoc(
+  guardCloudWrite(setDoc(
     execution.settingsRef,
     {
       ...toRemoteUserSettingsDocument(execution.targetSettings),
       updatedAt: serverTimestamp(),
     },
     { merge: true },
-  )
+  ))
     .then(() => {
       completeHostedSettingsWriteSuccess(execution);
     })
@@ -643,11 +644,11 @@ export const seedOrApplySettings = async (opts: {
 
   if (completeRemoteSettings && settingsSnapshot.exists()) {
     if (!remoteSettings) {
-      await setDoc(
+      await guardCloudWrite(setDoc(
         settingsRef,
         getRemoteSeedPayload(completeRemoteSettings),
         { merge: true },
-      );
+      ));
       if (!isActive()) {
         return;
       }
@@ -656,11 +657,11 @@ export const seedOrApplySettings = async (opts: {
     return;
   }
 
-  await setDoc(
+  await guardCloudWrite(setDoc(
     settingsRef,
     getRemoteSeedPayload(localSettings, { includeCreatedAt: !settingsSnapshot.exists() }),
     { merge: true },
-  );
+  ));
 
   if (!isActive()) {
     return;
@@ -734,13 +735,13 @@ export const syncProfileDocument = async (
   const profileSnapshot = await getDoc(profileRef);
   const needsCreatedAt =
     !profileSnapshot.exists() || profileSnapshot.data()?.createdAt === undefined;
-  await setDoc(
+  await guardCloudWrite(setDoc(
     profileRef,
     {
       ...createPayload(user, { includeCreatedAt: needsCreatedAt }),
     },
     { merge: true },
-  );
+  ));
 };
 
 /** Runs the initial hosted profile/settings sync before the live subscription takes over. */

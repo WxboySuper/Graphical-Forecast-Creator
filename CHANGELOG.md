@@ -15,6 +15,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Please-update prompt for the v3 cutover:** When the server says writes are frozen for the move to v3, or a cloud write is refused after v3 is published, this version asks you to reload GFC. Ordinary server and network errors do not show the prompt.
+- **Server write freeze:** The API can refuse new writes with a clear message while account data moves to v3. It is off unless the operator switches it on.
 - **Legacy cloud copy deletion:** Deleting an older cloud copy now removes it from the Cloud Library list immediately instead of leaving it displayed after the delete succeeds.
 - **Hidden legacy copy refusal:** When an older cloud copy cannot be deleted because hidden stored entries would also be removed, the error now explains that reason instead of blaming other listed copies.
 - **Cross-tab autosave conflict:** Loading the other tab's saved forecast version no longer writes it back and triggers another conflict in the source tab, while edits made afterward still autosave normally.

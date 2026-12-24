@@ -16,6 +16,7 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { guardCloudWrite } from './legacyCutover';
 import {
   WORKFLOW_AWARENESS_CONSENT_VERSION,
   WORKFLOW_AWARENESS_SCHEMA_VERSION,
@@ -199,7 +200,7 @@ export const saveWorkflowAwareness = async ({
 }): Promise<void> => {
   if (!isCurrentAwarenessConsent(consent)) return;
   if (!isValidWorkflowAwarenessMetadata(metadata)) throw new Error('Invalid workflow awareness metadata');
-  await setDoc(getAwarenessDoc(userId, metadata.cycleId), toRecord(metadata));
+  await guardCloudWrite(setDoc(getAwarenessDoc(userId, metadata.cycleId), toRecord(metadata)));
 };
 
 /** Reads only the current user's nested awareness records and removes malformed records from that same path. */
@@ -222,12 +223,12 @@ export const listWorkflowAwareness = async ({
 /** Deletes every awareness record for the current user; never touches full cloud-cycle documents. */
 export const deleteWorkflowAwareness = async (userId: string): Promise<void> => {
   const snapshot = await getDocs(query(getAwarenessCollection(userId)));
-  await Promise.all(snapshot.docs.map((entry) => removeDoc(getAwarenessDoc(userId, entry.id))));
+  await Promise.all(snapshot.docs.map((entry) => guardCloudWrite(removeDoc(getAwarenessDoc(userId, entry.id)))));
 };
 
 /** Deletes one cycle-scoped awareness record for the current user. */
 export const deleteOneWorkflowAwareness = async (userId: string, cycleId: string): Promise<void> => {
-  await deleteDoc(getAwarenessDoc(userId, cycleId));
+  await guardCloudWrite(deleteDoc(getAwarenessDoc(userId, cycleId)));
 };
 
 /** Exposes the exact fields used by the dashboard rules handoff for tests and review tooling. */
