@@ -1,0 +1,16 @@
+src/features/yearInForecasting/copyNarrative.ts
+  h_47d0a2826d5f8b 16,18,41
+src/features/yearInForecasting/steadyFocus.test.ts
+  h_47d0a2826d5f8b 20,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f2ec5426df7a1a4beedd9286b171c32ccf9fa99",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
