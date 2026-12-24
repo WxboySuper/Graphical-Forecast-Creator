@@ -1,0 +1,31 @@
+docs/operations/production-snapshot-upload.md
+  s_ca87cb3fda4c41::t_702aa804215fd3 57-58,60,74-77
+scripts/upload-production-snapshot.mjs
+  s_ca87cb3fda4c41::t_732e933a24a962 24-25,61,68,70-71,83-84,86,89-90,92-93,95-101,105,155-170,176,186-189,191-192,196,210-214,216-220,245
+scripts/upload-production-snapshot.test.mjs
+  s_910227fa21f4ed::t_930aa3491f7dc6 9,115-117,119-120,142,150,152-161,163-164,166-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a19108d38d4dd24c909cfd6a072dc42b799a4e6f",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
