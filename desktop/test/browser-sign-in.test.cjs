@@ -209,6 +209,7 @@ test('usesClerkSignIn covers beta and Clerk production builds, not Firebase 2.x 
   assert.equal(usesClerkSignIn({}, BETA), true);
   assert.equal(usesClerkSignIn({}, 'https://app.gfcweather.com'), false);
   assert.equal(usesClerkSignIn({ clerk: 'true' }, 'https://app.gfcweather.com'), false);
+  assert.equal(usesClerkSignIn(null, 'https://app.gfcweather.com'), false);
 });
 
 test('ticket and state validators accept only the expected shapes', () => {
