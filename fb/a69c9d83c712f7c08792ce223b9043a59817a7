@@ -1,0 +1,14 @@
+scripts/check-bundle-budget.mjs
+  h_47d0a2826d5f8b 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fba69c9d83c712f7c08792ce223b9043a59817a7",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

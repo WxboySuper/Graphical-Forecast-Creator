@@ -1,0 +1,18 @@
+src/components/Map/openLayersMapStyles.test.ts
+  h_47d0a2826d5f8b 69-70
+src/components/Map/openLayersMapStyles.ts
+  h_47d0a2826d5f8b 34-36,45-46
+src/monitor/components/useMonitorMapBootstrap.ts
+  h_47d0a2826d5f8b 17,231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "864bf2efa6619af50b7ae827ceef401a0f6d2b39",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
