@@ -1,0 +1,110 @@
+name: Desktop macOS test build
+
+# Unsigned test builds of the beta desktop app for macOS. Nothing here publishes a release or an update feed.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-mac.yml
+      - desktop/**
+
+concurrency:
+  group: desktop-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+
+      - name: Build the beta web app
+        env:
+          VITE_BUILD_TARGET: beta
+          VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          [ -n "$VITE_CLERK_PUBLISHABLE_KEY" ] || { echo "::error::The BETA_CLERK_PUBLISHABLE_KEY secret is required."; exit 1; }
+          pnpm install --frozen-lockfile
+          pnpm run build
+
+      - name: Test and package the desktop shell
+        working-directory: desktop
+        env:
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.BETA_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          CLERK_HOST=$(node -p "Buffer.from(process.env.CLERK_PUBLISHABLE_KEY.split('_').slice(2).join('_'),'base64').toString('utf8').replace(/[$\r\n]/g,'')")
+          VERSION=$(node -p "require('../package.json').version")
+          node scripts/prepare-web.mjs ../build beta "$GITHUB_SHA" "$VERSION" https://beta.gfcweather.com "$CLERK_HOST"
+          pnpm run dist:mac -c.extraMetadata.version="$VERSION"
+
+      - name: Start the built app
+        working-directory: desktop
+        run: |
+          codesign --verify --deep --strict dist/mac-universal/*.app
+          node scripts/smoke-mac.mjs dist/mac-universal/*.app dist/smoke-arm64.png
+
+      - name: Upload the build
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-mac
+          if-no-files-found: warn
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.png
+
+  intel:
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.x'
+
+      - name: Download the build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-mac
+          path: ${{ runner.temp }}/mac
+
+      - name: Start the app on Intel
+        run: |
+          hdiutil attach "$RUNNER_TEMP"/mac/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/vol"
+          cp -R "$RUNNER_TEMP"/vol/*.app "$RUNNER_TEMP/GFC.app"
+          node desktop/scripts/smoke-mac.mjs "$RUNNER_TEMP/GFC.app" "$RUNNER_TEMP/smoke-intel.png"
+
+      - name: Upload the Intel screenshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-mac-intel
+          if-no-files-found: warn
+          path: ${{ runner.temp }}/smoke-intel.png

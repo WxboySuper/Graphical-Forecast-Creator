@@ -459,7 +459,9 @@
 
 .app-navbar--desktop .app-navbar__inner {
   height: 47px;
-  padding-right: calc(100vw - env(titlebar-area-width, 100vw));
+  /* Window buttons sit on the left on macOS and on the right elsewhere. */
+  padding-left: max(12px, env(titlebar-area-x, 0px));
+  padding-right: calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px));
 }
 
 .app-navbar--desktop :is(a, button, input, select, textarea, label) {

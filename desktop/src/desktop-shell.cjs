@@ -50,13 +50,15 @@ const isTrustedAppFrame = (frame, mainFrame, appOrigin) => {
 };
 
 /** Menu bar template with the accelerators. The menu bar is hidden, but its accelerators still work. */
-const buildAppMenuTemplate = ({ onCommand }) => [
+const buildAppMenuTemplate = ({ onCommand, platform }) => [
+  // macOS puts the first menu under the app's name, so it gets the standard one (About, Hide, Quit).
+  ...(platform === 'darwin' ? [{ role: 'appMenu' }] : []),
   {
     label: 'File',
     submenu: [
       { label: 'Open Forecast…', accelerator: 'CmdOrCtrl+O', click: () => onCommand('import') },
       { type: 'separator' },
-      { role: 'quit' },
+      { role: platform === 'darwin' ? 'close' : 'quit' },
     ],
   },
   { role: 'editMenu' },
@@ -66,16 +68,19 @@ const buildAppMenuTemplate = ({ onCommand }) => [
 /** The "more" menu shown from the navbar. Web-only actions go back to the page as commands. */
 const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, onCommand, onCheckUpdates, onSetChannel, onReportProblem, onOpenLogs, onResetSignIn }) => [
   { label: `Version ${version} (${channel})`, enabled: false },
-  { label: 'Check for updates', click: () => onCheckUpdates() },
-  {
-    label: 'Update channel',
-    submenu: Object.entries(channels).map(([id, label]) => ({
-      label,
-      type: 'radio',
-      checked: channel === id,
-      click: () => onSetChannel(id),
-    })),
-  },
+  // Left out where the app cannot update itself.
+  ...(onCheckUpdates ? [
+    { label: 'Check for updates', click: () => onCheckUpdates() },
+    {
+      label: 'Update channel',
+      submenu: Object.entries(channels).map(([id, label]) => ({
+        label,
+        type: 'radio',
+        checked: channel === id,
+        click: () => onSetChannel(id),
+      })),
+    },
+  ] : []),
   { type: 'separator' },
   { label: 'Documentation', click: () => onCommand('documentation') },
   { label: 'Send feedback', click: () => onCommand('feedback') },

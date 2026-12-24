@@ -28,6 +28,16 @@ nsis:
   oneClick: true
   perMachine: false
   deleteAppDataOnUninstall: false
+mac:
+  target:
+    - target: dmg
+      arch: [universal]
+  icon: build/icon.png
+  category: public.app-category.weather
+  # Test builds: ad-hoc signed, not notarized. Testers allow it once in System Settings.
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: GFC-${version}-mac.${ext}
 linux:
   target:
     - target: AppImage
