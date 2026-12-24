@@ -1,0 +1,39 @@
+e2e/testmode/auth-cloud.spec.ts
+  s_910227fa21f4ed::t_7db503da25986e 1-97
+e2e/testmode/fixtures.ts
+  s_ca87cb3fda4c41::t_b412fe67d66134 1-183
+e2e/testmode/stripe.spec.ts
+  s_ca87cb3fda4c41::t_7d363a8883e4e1 1-94
+package.json
+  s_ca87cb3fda4c41::t_30774c284191b1 98-99
+playwright.config.ts
+  s_ca87cb3fda4c41::t_7085b8cbd82b38 8-9
+scripts/v3-testmode/README.md
+  s_ca87cb3fda4c41::t_f208369ed39fd5 1-38
+scripts/v3-testmode/setup.mjs
+  s_ca87cb3fda4c41::t_f988279f5d892d 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7bd2e0bc310f64500679dd2f12d0fcdc4c2c5514",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
