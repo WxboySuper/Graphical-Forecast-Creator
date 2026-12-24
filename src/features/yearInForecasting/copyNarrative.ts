@@ -1,5 +1,6 @@
 /** Copy for the story scenes: cover, the year in numbers, monthly rhythm, the focus journey, and the shift. */
 import type { FocusStop, ShiftSummary } from './derive';
+import { isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import {
   MONTH_NAMES,
@@ -12,9 +13,9 @@ import {
 import type { CopyContext, StatCopy, Voice, YearCopy } from './copyTypes';
 
 /** Discussion-voice cover lede for a year with or without a focus trail. */
-const coverDiscussionLede = ({ hasTrail, year }: { hasTrail: boolean; year: number }): string =>
+const coverDiscussionLede = ({ hasTrail, steady, year }: { hasTrail: boolean; steady: boolean; year: number }): string =>
   hasTrail
-    ? `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and a focus that would not sit still. Three numbers stay off the board until the next panel.`
+    ? `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and ${steady ? 'a focus that held its ground' : 'a focus that would not sit still'}. Three numbers stay off the board until the next panel.`
     : `Area forecast discussion for ${year}. Outlooks drawn, forecast days covered, and the start of a record. Three numbers stay off the board until the next panel.`;
 
 /** Playful cover lede for a year with or without a focus trail. */
@@ -37,7 +38,7 @@ export const buildCoverCopy = ({ voice, data, derived }: CopyContext): YearCopy[
     eyebrow: discussion ? '.SYNOPSIS...' : 'Year in Forecasting',
     year: String(data.year),
     title: 'A year in forecasting',
-    lede: discussion ? coverDiscussionLede({ hasTrail, year: data.year }) : coverPlayfulLede({ hasTrail }),
+    lede: discussion ? coverDiscussionLede({ hasTrail, steady: isSteadyFocus(derived.shift), year: data.year }) : coverPlayfulLede({ hasTrail }),
     teaseLabel: discussion ? 'Held back until the next panel' : 'Waiting behind the map',
     teases: COVER_TEASES,
     cta: discussion ? 'Begin' : 'Start',
@@ -207,9 +208,16 @@ const playfulJourneyCopy = ({ caption }: { caption: string }): YearCopy['journey
 /** Focus journey copy for the selected voice. */
 export const buildJourneyCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['journey'] => {
   const caption = journeyCaptionFor({ voice, derived });
-  return voice === 'discussion'
-    ? discussionJourneyCopy({ caption, stops: derived.stops })
-    : playfulJourneyCopy({ caption });
+  const copy =
+    voice === 'discussion'
+      ? discussionJourneyCopy({ caption, stops: derived.stops })
+      : playfulJourneyCopy({ caption });
+  if (!isSteadyFocus(derived.shift)) return copy;
+  return {
+    ...copy,
+    heading: 'Your focus stayed put',
+    caption: `Every monthly centre stayed near ${formatLat(derived.stops[0])}. One patch of map, all year.`,
+  };
 };
 
 /** Blank split copy used when there is no shift to show. */
@@ -266,9 +274,22 @@ const playfulSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split']
   footnote: 'Measured between the coarse monthly centres, so it is a rough distance. A very rough distance with a very nice arc.',
 });
 
+/** Split copy for a year whose focus never moved far enough to call it a shift. */
+const steadySplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split'] => ({
+  ...shiftLayerLabels({ shift }),
+  eyebrow: 'The shift',
+  heading: 'Same map. Same spot.',
+  body: `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they line up. Your monthly focus stayed in the same area all year.`,
+  footnote: 'Measured between the coarse monthly centres, so small moves do not show.',
+  layerTopTag: 'Same area',
+  connector: 'stayed together',
+  stat: `By ${MONTH_NAMES[shift.closingTo.month]}: still in the same area as ${MONTH_NAMES[shift.from.month]}`,
+});
+
 /** SHIFT split copy for the selected voice. */
 export const buildSplitCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['split'] => {
   const { shift } = derived;
   if (!shift) return emptySplitCopy();
+  if (isSteadyFocus(shift)) return steadySplitCopy({ shift });
   return voice === 'discussion' ? discussionSplitCopy({ shift }) : playfulSplitCopy({ shift });
 };

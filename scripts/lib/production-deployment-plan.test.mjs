@@ -46,6 +46,7 @@ test('production plan records the source, selected Worker reason, D1 migrations,
     '0003_feedback_inbox_status.sql',
     '0004_feedback_discord_thread.sql',
     '0005_premium_upgrade_survey_category.sql',
+    '0006_feedback_announced_status.sql',
   ]);
   assert.equal(plan.vps.action, 'live');
   assert.deepEqual(verifyProductionDeploymentPlan(verificationFor(plan, { workerFrontendsEnabled: true, marketingAvailable: true })), ['gfc-feedback']);

@@ -2,12 +2,13 @@
  * Data source seam for the Year in Forecasting recap.
  *
  * Production reads the signed-in account's retained history through `useYearInForecastingData`
- * for the current calendar year and maps its `loading`, `signed-out`, `empty`, and `ready` states to the
+ * for the recap's own year (2026, also after New Year) and maps its `loading`, `signed-out`, `empty`, and `ready` states to the
  * page gates. Development builds keep the dense/sparse sample fixtures selectable for review.
  */
 import { useYearInForecastingData } from './data/useYearInForecastingData';
 import { YEAR_IN_FORECASTING_FIXTURES, type DataSetId, type YearInForecastingData } from './fixtures';
 import { isFixtureDataEnabled } from './reviewTools';
+import { GENERIC_YEAR_DATA } from './genericData';
 
 export interface YearRecapDataRequest {
   userId: string;
@@ -22,12 +23,10 @@ export type YearRecapDataState =
   | { status: 'error'; data: null; error: string }
   | { status: 'ready'; data: YearInForecastingData; error: null };
 
-const currentCalendarYear = (): number => new Date().getFullYear();
-
 /** Resolves the recap data for the signed-in account and requested calendar year. */
 export const useYearRecapData = ({
   dataSet,
-  year = currentCalendarYear(),
+  year = GENERIC_YEAR_DATA.year,
 }: YearRecapDataRequest): YearRecapDataState => {
   const source = useYearInForecastingData(year);
 

@@ -112,6 +112,13 @@ export const getFocusSpan = (stops: ReadonlyArray<FocusStop>): FocusSpan | null 
   };
 };
 
+/** Moves shorter than this are noise between coarse centres, not a shift worth narrating. */
+const STEADY_FOCUS_MILES = 25;
+
+/** True when no monthly centre ever got meaningfully far from where the year began. */
+export const isSteadyFocus = (shift: ShiftSummary | null): boolean =>
+  shift !== null && shift.miles < STEADY_FOCUS_MILES;
+
 /**
  * The year's biggest move between monthly focus centres: the first stop with a centre, and
  * whichever later stop sits farthest from it. Also measures how close the last centre landed

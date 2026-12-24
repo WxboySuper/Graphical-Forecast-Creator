@@ -37,7 +37,8 @@ describe('useYearRecapData', () => {
     expect(result.current).toEqual({ status: 'loading', data: null, error: null });
   });
 
-  test('uses the real account hook with the current calendar year in production', () => {
+  test('keeps reading the 2026 recap year after New Year', () => {
+    jest.useFakeTimers({ now: new Date('2027-01-05T12:00:00') });
     const data = YEAR_IN_FORECASTING_FIXTURES.dense;
     mockedData.mockReturnValue({ status: 'ready', data });
 
@@ -45,8 +46,9 @@ describe('useYearRecapData', () => {
       useYearRecapData({ userId: 'user-1', dataSet: 'sparse' }),
     );
 
-    expect(mockedData).toHaveBeenCalledWith(new Date().getFullYear());
+    expect(mockedData).toHaveBeenCalledWith(2026);
     expect(result.current).toEqual({ status: 'ready', data, error: null });
+    jest.useRealTimers();
   });
 
   test('passes an explicit year through to the account hook', () => {
