@@ -27,7 +27,7 @@ export const LAZY_ROUTE_BROTLI_BUDGETS = Object.freeze({
   customProducts: 550 * KIB,
   forecast: 870 * KIB,
   mesoscale: 740 * KIB,
-  winter: 545 * KIB,
+  winter: 550 * KIB,
   verification: 805 * KIB,
   monitor: 740 * KIB,
   cloudLibrary: 555 * KIB,

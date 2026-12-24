@@ -136,6 +136,12 @@ jobs:
           [ -n "$HOST" ] || { echo "::error::No route hostname in the production config." >&2; exit 1; }
           PUBLIC_URL="https://$HOST" pnpm run build
 
+      # The v3 sign-in notice stays hidden until the maintainer sets the repository variable
+      # PRODUCTION_SIGNIN_BANNER to true. Remove the variable and redeploy to take the banner down.
+      - name: Show the sign-in notice banner
+        if: vars.PRODUCTION_SIGNIN_BANNER == 'true'
+        run: cp deploy/signin-notice-banner.json build/alert-banner.json
+
       - name: Publish Sentry source maps
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

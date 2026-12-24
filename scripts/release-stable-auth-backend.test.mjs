@@ -266,3 +266,15 @@ test('the production Clerk+D1 deploy publishes source maps before the Worker dep
   assert.ok(deploy > verify);
   assert.match(stepNamed(deployJob, 'Publish Sentry source maps').run, /publish-sentry-sourcemaps\.mjs/);
 });
+
+test('the sign-in notice banner is off by default and only the repository variable turns it on', () => {
+  const step = stepNamed(deployJob, 'Show the sign-in notice banner');
+  assert.equal(step.if, "vars.PRODUCTION_SIGNIN_BANNER == 'true'");
+  assert.equal(step.run, 'cp deploy/signin-notice-banner.json build/alert-banner.json');
+  const names = stepNames(deployJob);
+  assert.ok(names.indexOf(step.name) > names.indexOf('Build the production frontend'));
+  assert.ok(names.indexOf(step.name) < names.indexOf('Deploy the production Clerk+D1 Worker'));
+  const read = (file) => JSON.parse(readFileSync(path.join(repoRoot, file), 'utf8'));
+  assert.equal(read('public/alert-banner.json').enabled, false);
+  assert.equal(read('deploy/signin-notice-banner.json').enabled, true);
+});
