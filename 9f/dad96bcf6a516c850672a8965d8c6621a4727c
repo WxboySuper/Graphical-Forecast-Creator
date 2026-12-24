@@ -1,0 +1,20 @@
+.github/workflows/deploy-production-clerk-d1.yml
+  h_47d0a2826d5f8b 139-144
+deploy/signin-notice-banner.json
+  h_47d0a2826d5f8b 1-7
+docs/operations/account-recovery.md
+  h_47d0a2826d5f8b 11,22,26-35
+scripts/release-stable-auth-backend.test.mjs
+  h_47d0a2826d5f8b 269-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9fdad96bcf6a516c850672a8965d8c6621a4727c",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
