@@ -522,6 +522,7 @@ const useCloudForecastActions = ({
   forecastCycle,
   markAsCurrent,
   markCurrentStateSynced,
+  markLoadedCloudSynced,
   saveCycle,
   userId,
   workflowMetadata,
@@ -533,6 +534,7 @@ const useCloudForecastActions = ({
   forecastCycle: ReturnType<typeof selectForecastCycle>;
   markAsCurrent: UseCloudCyclesResult['markAsCurrent'];
   markCurrentStateSynced: (cloudId?: string) => void;
+  markLoadedCloudSynced: (cloudId: string) => void;
   saveCycle: UseCloudCyclesResult['saveCycle'];
   userId: string | undefined;
   workflowMetadata?: import('../types/workflow').CycleMetadata;
@@ -541,9 +543,9 @@ const useCloudForecastActions = ({
   const handleCloudCycleLoaded = useCallback(
     (cloudCycle: { id: string; label: string }) => {
       markAsCurrent(cloudCycle.id, cloudCycle.label);
-      markCurrentStateSynced();
+      markLoadedCloudSynced(cloudCycle.id);
     },
-    [markAsCurrent, markCurrentStateSynced]
+    [markAsCurrent, markLoadedCloudSynced]
   );
 
   const handleSaveToCloud = useCallback(
@@ -645,7 +647,7 @@ const useForecastPageWorkspace = ({
   const cloudCycles = useCloudCycles();
   const { currentCloud, saveCycle, markAsCurrent, clearCurrent } = cloudCycles;
   const cloudSync = useCloudSync(cloudCycles, workspaceId);
-  const { markCurrentStateSynced } = cloudSync;
+  const { markCurrentStateSynced, markLoadedCloudSynced } = cloudSync;
   const isExpiredPremium = !premiumActive && effectiveSource === 'stripe';
 
   useAutoCategorical();
@@ -659,6 +661,7 @@ const useForecastPageWorkspace = ({
     forecastCycle,
     markAsCurrent,
     markCurrentStateSynced,
+    markLoadedCloudSynced,
     saveCycle,
     userId: user?.uid,
     workflowMetadata,

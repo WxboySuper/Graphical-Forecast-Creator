@@ -193,6 +193,36 @@ function useDeferredCloudSyncMarker({
   return markCurrentStateSynced;
 }
 
+/**
+ * Takes the content of a just-loaded cycle as its sync baseline, so opening a
+ * cycle does not save it back. The loading caller's closure is older than the
+ * restored content, so the baseline is read on the first render that selects the
+ * cycle. It does not depend on entitlement: edits made before Premium resolves
+ * still differ from the baseline and save.
+ */
+function useLoadedCloudSyncMarker({
+  currentCloudId,
+  currentHash,
+  setLastSyncedState,
+}: {
+  currentCloudId: string | null;
+  currentHash: string;
+  setLastSyncedState: (state: LastSyncedState) => void;
+}) {
+  const loadedCloudIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const loadedCloudId = loadedCloudIdRef.current;
+    if (loadedCloudId === null || currentCloudId === null) return;
+    loadedCloudIdRef.current = null;
+    if (currentCloudId === loadedCloudId) setLastSyncedState({ cloudId: currentCloudId, hash: currentHash });
+  }, [currentCloudId, currentHash, setLastSyncedState]);
+
+  return useCallback((cloudId: string) => {
+    loadedCloudIdRef.current = cloudId;
+  }, []);
+}
+
 /** Owns debounced cloud-sync execution and exposes explicit sync controls. */
 const useCloudSyncOperations = ({
   canSync,
@@ -223,6 +253,11 @@ const useCloudSyncOperations = ({
     currentCloud,
     currentHash,
     setLastSyncedState: (state) => setLastSyncedState(state),
+  });
+  const markLoadedCloudSynced = useLoadedCloudSyncMarker({
+    currentCloudId: currentCloud?.id ?? null,
+    currentHash,
+    setLastSyncedState,
   });
 
   const performSync = useCallback(async () => {
@@ -262,6 +297,7 @@ const useCloudSyncOperations = ({
     isSynced: isSelectedCloudSynced(currentCloud, lastSyncedState, currentHash),
     syncNow,
     markCurrentStateSynced,
+    markLoadedCloudSynced,
   };
 };
 
@@ -312,8 +348,9 @@ export const useCloudSync = (
   const workflowMetadata = useSelector((state: RootState) => state.forecast.workflowMetadata);
   const canSync = Boolean(currentCloud) && premiumActive;
   const serializedPayload = useMemo(
-    () => canSync ? serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata) : null,
-    [canSync, forecastCycle, mapView, workflowMetadata, workspaceId]
+    // Serialized for any selected cycle so a loaded baseline exists before Premium resolves.
+    () => currentCloud ? serializeForecastWorkspace(workspaceId, forecastCycle, mapView, workflowMetadata) : null,
+    [currentCloud, forecastCycle, mapView, workflowMetadata, workspaceId]
   );
   const currentHash = useMemo(() => buildCloudSyncHash(serializedPayload), [serializedPayload]);
   const operations = useCloudSyncOperations({
