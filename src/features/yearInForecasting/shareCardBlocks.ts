@@ -1,6 +1,7 @@
 /** The offset-press blocks that make up the SHIFT 2026 share card, from header to footer. */
 import { GFC_BRAND, HAZARD_COLORS, YIF_COLORS } from './brand';
 import type { HazardSlice, ShiftSummary } from './derive';
+import { isSteadyFocus } from './derive';
 import { MONTH_SHORT, formatMiles } from './format';
 import type { BaseMapPaths } from './mapProjection';
 import {
@@ -278,15 +279,17 @@ const paintFaultLabel = ({
   midX,
   midY,
   miles,
+  steady,
   compact,
 }: {
   ctx: Ctx;
   midX: number;
   midY: number;
   miles: number;
+  steady: boolean;
   compact: boolean;
 }): void => {
-  const label = `ABOUT ${formatMiles({ miles })} MI APART`;
+  const label = steady ? 'SAME AREA' : `ABOUT ${formatMiles({ miles })} MI APART`;
   const size = compact ? 11.5 : 14;
   const style = { size, weight: 600, family: 'mono', tracking: 1.2, color: YIF_COLORS.ink } as const;
   const textWidth = measureText(ctx, { text: label, x: 0, y: 0, ...style });
@@ -335,6 +338,7 @@ const drawShiftTiles = ({ ctx, model, width, top, compact, map }: BlockWithMap):
     midX: margin + tileW + gap / 2,
     midY: tileY + tileH / 2,
     miles: shift.miles,
+    steady: isSteadyFocus(shift),
     compact,
   });
   return tileY + tileH + offset;

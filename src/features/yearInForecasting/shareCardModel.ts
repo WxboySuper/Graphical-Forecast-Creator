@@ -1,6 +1,7 @@
 /** The data a share card shows, derived once from the fixture and derivations. */
 import type { CardFormat } from './copyTypes';
 import type { FocusStop, HazardSlice, ShiftSummary } from './derive';
+import { isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import { MONTH_NAMES, formatMiles, plural } from './format';
 import type { DerivedYear } from './model';
@@ -32,6 +33,7 @@ const shiftBlurb = ({ shift }: { shift: ShiftSummary }): string =>
 
 /** Summary line for any year, shifting or not. */
 const cardBlurb = ({ data, derived }: { data: YearInForecastingData; derived: DerivedYear }): string => {
+  if (isSteadyFocus(derived.shift)) return 'Focus stayed in the same area all year.';
   if (derived.shift) return shiftBlurb({ shift: derived.shift });
   return `${plural({ count: data.forecastCount, singular: 'forecast' })} across ${plural({ count: derived.activeMonths, singular: 'month' })}. A record just getting started.`;
 };
