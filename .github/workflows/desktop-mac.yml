@@ -61,6 +61,7 @@ jobs:
           pnpm run dist:mac -c.extraMetadata.version="$VERSION"
 
       - name: Start the built app
+        timeout-minutes: 5
         working-directory: desktop
         run: |
           codesign --verify --deep --strict dist/mac-universal/*.app
@@ -98,6 +99,7 @@ jobs:
           path: ${{ runner.temp }}/mac
 
       - name: Start the app on Intel
+        timeout-minutes: 5
         run: |
           hdiutil attach "$RUNNER_TEMP"/mac/*.dmg -nobrowse -mountpoint "$RUNNER_TEMP/vol"
           cp -R "$RUNNER_TEMP"/vol/*.app "$RUNNER_TEMP/GFC.app"

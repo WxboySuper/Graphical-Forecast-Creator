@@ -64,7 +64,8 @@ try {
 } finally {
   const log = path.join(os.homedir(), 'Library', 'Application Support', 'Graphical Forecast Creator', 'desktop.log');
   if (fs.existsSync(log)) console.log(`--- desktop.log\n${fs.readFileSync(log, 'utf8')}`);
-  app.kill();
+  // Not a polite quit: unsaved page state could keep the app open and stall the run.
+  app.kill('SIGKILL');
   try {
     console.log(execFileSync('lipo', ['-archs', binary]).toString());
   } catch (error) {

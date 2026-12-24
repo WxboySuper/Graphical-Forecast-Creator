@@ -255,6 +255,19 @@ const createWindow = () => {
   mainWindow.webContents.on('console-message', (details) => {
     if (details.level === 'error') log(redact(`page error: ${details.message}`));
   });
+  // The page blocks closing while a forecast has unsaved changes. Electron shows nothing for that by itself,
+  // so without this question the close button would seem to do nothing.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    const response = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      buttons: ['Stay', 'Leave without saving'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'You have unsaved changes.',
+      detail: 'If you leave now, the changes since your last save can be lost.',
+    });
+    if (response === 1) event.preventDefault();
+  });
   mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
   // Windows reports isMaximized() as false while minimized, so follow the events instead.
