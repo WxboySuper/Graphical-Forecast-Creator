@@ -29,4 +29,6 @@ node scripts/prepare-web.mjs ../build beta local-dev 3.0.0 https://app.gfcweathe
 pnpm start
 ```
 
+For a Clerk+D1 production build, the last two `prepare-web` arguments are the auth hosts and the backend, `"<Clerk frontend host>" clerk-d1`. Without `clerk-d1` the shell treats the build as Firebase.
+
 Installers: `pnpm run dist:win` or `pnpm run dist:linux` (Linux builds need Linux). Output goes to `desktop/dist/`. Updates only run in installed builds.

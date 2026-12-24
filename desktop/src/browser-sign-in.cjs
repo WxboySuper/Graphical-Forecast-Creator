@@ -37,7 +37,7 @@ const isGoogleSignInUrl = (value) => {
  * True for a build whose web app signs in with Clerk: beta, and v3 production. Those have the /desktop-sign-in page and
  * keep the session in cookies. The 2.x production app signs in with Firebase, inside the app.
  */
-const usesClerkSignIn = (buildInfo, appOrigin) => buildInfo.clerk === true || appOrigin === BETA_APP_ORIGIN;
+const usesClerkSignIn = (buildInfo, appOrigin) => buildInfo?.clerk === true || appOrigin === BETA_APP_ORIGIN;
 
 /** True when a navigation or popup to Google should leave the app and continue in the default browser. */
 const shouldHandOffToBrowser = (clerkBuild, value) => clerkBuild && isGoogleSignInUrl(value);

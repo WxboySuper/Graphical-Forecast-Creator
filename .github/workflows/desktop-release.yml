@@ -37,6 +37,10 @@ on:
         description: Publish the release and update the channel feed. Off builds artifacts only.
         type: boolean
         default: false
+      confirm_v3_stable:
+        description: Publishing stable/3.x to the stable channel moves 2.x users to v3. Type move-stable-to-v3 to confirm.
+        type: string
+        default: ''
 
 concurrency:
   # A workflow_call run has no channel input and is always beta.
@@ -62,6 +66,8 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           WEB_REF: ${{ inputs.web_ref }}
+          PUBLISH: ${{ inputs.publish }}
+          CONFIRM_V3_STABLE: ${{ inputs.confirm_v3_stable }}
         run: |
           if [ -z "$CHANNEL" ]; then
             printf '%s' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+' || { echo "A beta version looks like 3.0.0-beta.1"; exit 1; }
@@ -79,7 +85,12 @@ jobs:
           # Map the choice to a literal so no caller-controlled text reaches a checkout.
           case "$WEB_REF" in
             stable/2.x) echo "web_ref=stable/2.x" >> "$GITHUB_OUTPUT" ;;
-            stable/3.x) echo "web_ref=stable/3.x" >> "$GITHUB_OUTPUT" ;;
+            stable/3.x)
+              # Every installed 2.x app updates from the stable feed, so moving it to v3 must be deliberate.
+              if [ "$CHANNEL" = "stable" ] && [ "$PUBLISH" = "true" ] && [ "$CONFIRM_V3_STABLE" != "move-stable-to-v3" ]; then
+                echo "Publishing stable/3.x to the stable channel needs confirm_v3_stable set to move-stable-to-v3"; exit 1
+              fi
+              echo "web_ref=stable/3.x" >> "$GITHUB_OUTPUT" ;;
             main)
               [ "$CHANNEL" = "beta" ] || { echo "The stable channel packages a stable line, not main"; exit 1; }
               echo "web_ref=main" >> "$GITHUB_OUTPUT" ;;
@@ -219,6 +230,7 @@ jobs:
           CHANNEL: ${{ needs.validate.outputs.channel }}
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
           APP_ORIGIN: ${{ steps.target.outputs.app_origin }}
+          AUTH_BACKEND: ${{ steps.target.outputs.auth_backend }}
           # The Firebase auth domain is public client config. It lets sign-in popups reach that one host.
           AUTH_HOSTS: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           CLERK_PUBLISHABLE_KEY: ${{ steps.target.outputs.auth_backend == 'clerk-d1' && (steps.target.outputs.build_target == 'beta' && secrets.BETA_CLERK_PUBLISHABLE_KEY || steps.target.outputs.build_target == 'production' && secrets.PRODUCTION_CLERK_PUBLISHABLE_KEY) || '' }}
@@ -230,7 +242,7 @@ jobs:
             AUTH_HOSTS="${AUTH_HOSTS},${CLERK_HOST}"
           fi
           WEB_VERSION=$(node -p "require('../../web/package.json').version")
-          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS"
+          node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS" "$AUTH_BACKEND"
 
       - name: Build the installer
         working-directory: shell/desktop
