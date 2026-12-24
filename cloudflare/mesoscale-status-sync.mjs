@@ -36,17 +36,28 @@ const readMesoscaleState = async (service) => {
   return body.stale ? 'late' : 'fresh';
 };
 
+const RESOURCES_ORIGIN = 'https://uptime.betterstack.com/';
+
+const readResourcePage = async (url, token, fetchImpl) => {
+  const response = await betterStackFetch(fetchImpl, url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error(`Better Stack resource list failed: HTTP ${response.status}`);
+  return response.json();
+};
+
+/** The next page link, only when it stays on the API origin that may receive the token. */
+const nextPageUrl = (body) => {
+  const next = body?.pagination?.next;
+  return String(next).startsWith(RESOURCES_ORIGIN) ? next : null;
+};
+
 /** Finds the status page resource id by its public name, so no extra deployment setting is needed. */
 const findResourceId = async ({ token, statusPageId }, fetchImpl) => {
-  let url = `https://uptime.betterstack.com/api/v2/status-pages/${encodeURIComponent(statusPageId)}/resources`;
+  let url = `${RESOURCES_ORIGIN}api/v2/status-pages/${encodeURIComponent(statusPageId)}/resources`;
   for (let page = 0; url && page < RESOURCE_PAGE_LIMIT; page += 1) {
-    const response = await betterStackFetch(fetchImpl, url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error(`Better Stack resource list failed: HTTP ${response.status}`);
-    const body = await response.json();
-    const match = (body?.data ?? []).find((row) => row?.attributes?.public_name === MESOSCALE_RESOURCE_NAME);
+    const body = await readResourcePage(url, token, fetchImpl);
+    const match = body.data.find((row) => row.attributes?.public_name === MESOSCALE_RESOURCE_NAME);
     if (match) return String(match.id);
-    const next = body?.pagination?.next;
-    url = typeof next === 'string' && next.startsWith('https://uptime.betterstack.com/') ? next : null;
+    url = nextPageUrl(body);
   }
   throw new Error(`Better Stack status page has no resource named "${MESOSCALE_RESOURCE_NAME}"`);
 };
@@ -86,6 +97,21 @@ const syncInternalIncident = async (api, mesoscaleState, fetchImpl) => {
   }
 };
 
+/** The Better Stack settings, or null when any of them or the service binding is missing. */
+const readSyncConfig = (env) => {
+  const values = [env?.BETTERSTACK_API_TOKEN, env?.BETTERSTACK_STATUS_PAGE_ID, env?.BETTERSTACK_REQUESTER_EMAIL];
+  if (!env?.MESOSCALE || !values.every(Boolean)) return null;
+  const [token, statusPageId, requesterEmail] = values;
+  return { token, statusPageId, requesterEmail };
+};
+
+const syncPublicReport = async (api, mesoscaleState, fetchImpl) => {
+  const openIds = await listOpenStatusReportIds({ ...api, title: MESOSCALE_LATE_TITLE }, fetchImpl);
+  if (mesoscaleState === 'late') return openReportIfMissing(api, openIds, fetchImpl);
+  const message = mesoscaleState === 'fresh' ? MESOSCALE_RECOVERY_MESSAGE : MESOSCALE_SUPERSEDED_MESSAGE;
+  return closeReports(api, openIds, message, fetchImpl);
+};
+
 /**
  * @param {object} options
  * @param {object} options.env Needs the MESOSCALE service binding and the Better Stack secrets.
@@ -93,22 +119,14 @@ const syncInternalIncident = async (api, mesoscaleState, fetchImpl) => {
  * @returns {Promise<string>} The state acted on, or `skipped`.
  */
 export const runMesoscaleStatusSync = async ({ env, fetchImpl = fetch }) => {
-  const token = env?.BETTERSTACK_API_TOKEN;
-  const statusPageId = env?.BETTERSTACK_STATUS_PAGE_ID;
-  const requesterEmail = env?.BETTERSTACK_REQUESTER_EMAIL;
-  if (!env?.MESOSCALE || !token || !statusPageId || !requesterEmail) return 'skipped';
+  const config = readSyncConfig(env);
+  if (!config) return 'skipped';
 
   const mesoscaleState = await readMesoscaleState(env.MESOSCALE);
   if (mesoscaleState === 'unknown') return 'skipped';
 
-  const resourceId = await findResourceId({ token, statusPageId }, fetchImpl);
-  const api = { token, statusPageId, resourceId, requesterEmail };
-  const openIds = await listOpenStatusReportIds({ ...api, title: MESOSCALE_LATE_TITLE }, fetchImpl);
-  if (mesoscaleState === 'late') await openReportIfMissing(api, openIds, fetchImpl);
-  else {
-    const message = mesoscaleState === 'fresh' ? MESOSCALE_RECOVERY_MESSAGE : MESOSCALE_SUPERSEDED_MESSAGE;
-    await closeReports(api, openIds, message, fetchImpl);
-  }
+  const api = { ...config, resourceId: await findResourceId(config, fetchImpl) };
+  await syncPublicReport(api, mesoscaleState, fetchImpl);
   await syncInternalIncident(api, mesoscaleState, fetchImpl);
   return mesoscaleState;
 };
