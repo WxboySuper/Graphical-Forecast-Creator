@@ -61,7 +61,7 @@ export const loadGradeCards = (scope: string | null): GradeCard[] => {
       return [];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as GradeCard[]) : [];
+    return Array.isArray(parsed) ? (parsed as GradeCard[]).filter((card) => Boolean(card?.id)) : [];
   } catch {
     return [];
   }

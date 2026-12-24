@@ -58,6 +58,13 @@ describe('account scope', () => {
   });
 });
 
+describe('damaged grade history', () => {
+  test('skips entries that are not cards', () => {
+    localStorage.setItem('gfc-forecast-grade-cards-v1:user:damaged', JSON.stringify([null, 3, { id: 'ok' }]));
+    expect(loadGradeCards('user:damaged')).toEqual([{ id: 'ok' }]);
+  });
+});
+
 describe('grade history persistence', () => {
   test('prepends new runs and never rewrites earlier history', () => {
     recordGradeResult({ scope, card: sampleCard({ id: 'a', grade: 70 }) });
