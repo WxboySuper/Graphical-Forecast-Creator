@@ -1,0 +1,33 @@
+desktop/src/browser-sign-in.cjs
+  s_d966e436e3815b::t_fed3b753fa9a3e 40
+.github/workflows/desktop-release.yml
+  s_ca87cb3fda4c41::t_fda6031955320f 40-43,69-70,88-93,233,245
+desktop/scripts/prepare-web.mjs
+  s_ca87cb3fda4c41::t_28e01c1cf22614 1,7,9,17-21,50
+docs/agents/release-ops.md
+  s_ca87cb3fda4c41::t_b6f740ccbe2d34 113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "67f3a9d8687c1ce04d9b93c7bc55a663c4462206",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_d966e436e3815b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "72930939-fd62-48f8-8894-03017105f0b7",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

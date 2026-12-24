@@ -1,0 +1,18 @@
+desktop/test/browser-sign-in.test.cjs
+  h_47d0a2826d5f8b 212
+desktop/test/prepare-web.test.cjs
+  h_47d0a2826d5f8b 1-39
+scripts/lib/desktop-release-workflow.test.mjs
+  h_47d0a2826d5f8b 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c8c989f9089858862d61c33ac88b2eddbdaf3723",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
