@@ -1,0 +1,21 @@
+docs/operations/production-snapshot-upload.md
+  s_910227fa21f4ed::t_ae1ec8bb01e415 1-85
+scripts/upload-production-snapshot.test.mjs
+  s_910227fa21f4ed::t_57583d76bfa7b2 1-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0cee09232f9b80ed369fa3078300965cb4a0aabb",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
