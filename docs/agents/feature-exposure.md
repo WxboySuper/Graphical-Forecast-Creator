@@ -53,6 +53,7 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 - Owner routes (signed in, no premium): `POST` and `GET /api/share-links`, `DELETE /api/share-links/{id}`. Public read: `GET /api/shares/{id}`, `noindex`, the same 404 for expired, revoked and unknown links.
 - Limits: 7 days, 3 active per account (409 `cap_reached`), 750,000 bytes per stored snapshot, 10 creations/min per user, 120 reads/min per client. `cloudflare/share-snapshot.mjs` is the snapshot schema.
 - Storage: D1 table `share_links` (migration `0009`). Expired rows are deleted on the owner's next creation; there is no scheduled purge yet.
+- Viewer: `/share/{id}` (`src/features/shareLinks/`), registered only when the flag is on. It reads the public route without a session, never writes to the forecast store, and is `noindex` (page meta and `public/_headers`). The app's first-visit agreement gate applies to it. `share_link_opened` and `share_link_unavailable` are consent-gated, so they undercount viewers.
 
 ## Auto-TSTM (only current server-backed capability)
 

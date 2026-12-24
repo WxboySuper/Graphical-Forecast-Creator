@@ -26,6 +26,11 @@ jest.mock('../features/yearInForecasting/YearInForecastingPage', () => ({
   default: () => <div>Year in forecasting page</div>,
 }));
 
+jest.mock('../features/shareLinks/SharedForecastPage', () => ({
+  __esModule: true,
+  default: () => <div>Shared forecast page</div>,
+}));
+
 describe('buildFeatureGatedRoutes', () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -52,7 +57,7 @@ describe('buildFeatureGatedRoutes', () => {
   test('registers exposed gated routes and lazy-loads their modules', async () => {
     withFlag('tropicalWorkspace', true, 'local');
 
-    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting']);
+    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting', '/share/:shareId']);
 
     render(
       <MemoryRouter initialEntries={['/tropical']}>
@@ -76,5 +81,19 @@ describe('buildFeatureGatedRoutes', () => {
     );
 
     expect(await screen.findByText('Year in forecasting page')).toBeInTheDocument();
+  });
+
+  test('registers the shared forecast viewer on local only', async () => {
+    for (const target of ['beta', 'staging', 'production'] as const) {
+      expect(getExposedGatedRoutePaths(target)).not.toContain('/share/:shareId');
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/share/abc']}>
+        <Routes>{buildFeatureGatedRoutes('local')}</Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Shared forecast page')).toBeInTheDocument();
   });
 });
