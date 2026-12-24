@@ -4,7 +4,7 @@ This is the ordered runbook for the v3 switch-over (issues #1909 and #1924, cove
 
 > **The switch-over needs the release owner's explicit OK.** Nothing in this document authorizes a production action. Do not freeze, deploy, move a domain, change Stripe, Clerk, DNS or Firebase, export real data, or send a user notice without it.
 
-See also the [write freeze runbook](cutover-write-freeze.md), [release workflow](release-workflow.md), [cutover decisions](v3-cutover-decisions.md) and [account and secret names](v3-account-secret-inventory.md). There is no separate staging rehearsal (decided 2026-12-22): beta is the rehearsal, and the cutover needs a working rollback. A local rehearsal with synthetic data is in [`cloudflare/migration-rehearsal/`](../../cloudflare/migration-rehearsal/README.md).
+See also the [write freeze runbook](cutover-write-freeze.md), [release workflow](release-workflow.md), [cutover decisions](v3-cutover-decisions.md) and the account and secret inventory (`docs/operations/v3-account-secret-inventory.md`, added separately under #1926). There is no separate staging rehearsal (decided 2026-12-22): beta is the rehearsal, and the cutover needs a working rollback. A local rehearsal with synthetic data is in [`cloudflare/migration-rehearsal/`](../../cloudflare/migration-rehearsal/README.md).
 
 Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-go** until resolved.
 
@@ -108,14 +108,19 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 
 **Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
 
-**After D1 takes real writes:** Firestore is no longer the source of truth and there is no return. Freeze the Worker if needed, then fix forward:
+**After D1 takes real writes:** Firestore is no longer the source of truth and there is no return. Fix forward. Freeze the Worker first if needed, and resume writes only after the repair is checked:
 
 ```bash
 wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
-wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
 
 - **Code fault:** roll the Worker back, keeping D1: `wrangler rollback --config cloudflare/wrangler.production.clerk-d1.generated.jsonc`. The first deploy has no earlier version to roll back to, so fix forward.
 - **Data fault:** restore from the verified backup with `wrangler d1 execute gfc-production --remote --file <backup.sql>` only with the release owner's approval of the data loss and replay consequences. Loading a full export over an existing database is **UNVERIFIED** and likely needs an empty database first.
 
 **The rollback has not been tested** (**UNVERIFIED**). Test the Worker rollback and a D1 restore into a scratch database before the window.
+
+**Resume writes** only after the repair is done and checked:
+
+```bash
+wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
+```
