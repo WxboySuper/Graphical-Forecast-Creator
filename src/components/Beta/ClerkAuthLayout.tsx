@@ -148,7 +148,7 @@ const AuthDetails: React.FC<{ allowSignUp: boolean }> = ({ allowSignUp }) => (
 );
 
 /** Google One Tap cannot run inside the desktop app, which signs in through the system browser. */
-const WebOneTap: React.FC<{ redirectUrl: string }> = ({ redirectUrl }) => (
+const WebOneTap: React.FC<{ redirectUrl?: string }> = ({ redirectUrl }) => (
   isDesktopApp() ? null : <GoogleOneTap signInForceRedirectUrl={redirectUrl} signUpForceRedirectUrl={redirectUrl} />
 );
 
