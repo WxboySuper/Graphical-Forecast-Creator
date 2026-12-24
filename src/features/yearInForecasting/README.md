@@ -35,7 +35,7 @@ for its chunk.
 | Hosted sign-in disabled in this build | `disabled` | Existing "accounts are off" gate |
 
 `PERSONAL_RECAP_MIN_FORECASTS` (3) in `YearInForecastingPage.tsx` sets the personal-recap threshold.
-The check counts saved forecasts (`forecastCount`) for the current calendar year only.
+The check counts saved forecasts (`forecastCount`) for the recap year (2026) only.
 
 ## SHIFT idea (2026)
 
@@ -155,7 +155,7 @@ Review and Skip to my card.
 ## Data rules
 
 - `useYearRecapData.ts` is the single data-source seam. Production calls
-  `useYearInForecastingData(year)` (year defaults to the current calendar year) and maps its
+  `useYearInForecastingData(year)` (year is the recap year, 2026, also after New Year) and maps its
   `signed-out`, `empty`, and `ready` states to the page's existing gates. Development builds guard
   the dense/sparse fixtures in `fixtures.ts` and the `?data=` setting with
   `isFixtureDataEnabled()` (`__GFC_DEV_MODE__`), so fixture selection never ships as a user-visible

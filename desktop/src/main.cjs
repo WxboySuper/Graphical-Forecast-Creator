@@ -11,6 +11,7 @@ const {
   readChannel,
   resolveAppFile,
   restoreAppOrigin,
+  restoreAppReferrer,
   shouldServeLocally,
   writeChannel,
 } = require('./shared.cjs');
@@ -77,6 +78,7 @@ const handleHttpsRequest = (request) => {
   const url = new URL(request.url);
   if (url.origin === APP_ORIGIN && request.method === 'GET' && shouldServeLocally(url.pathname)) return serveLocalFile(url);
   restoreAppOrigin(request, APP_ORIGIN, AUTH_HOSTS);
+  restoreAppReferrer(request, APP_ORIGIN);
   return net.fetch(request, { bypassCustomProtocolHandlers: true }).then((response) => {
     if (response.status >= 400 && isSignInTraffic(url, APP_ORIGIN, AUTH_HOSTS)) log(redact(`sign-in request ${response.status} ${url.origin}${url.pathname}`));
     return response;

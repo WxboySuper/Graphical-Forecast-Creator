@@ -65,6 +65,11 @@
   padding: 0;
 }
 
+/* The app's dark theme recolours headings; the recap stays on light paper, so headings keep its ink. */
+.dark-mode .yif :where(h1, h2, h3, h4) {
+  color: inherit;
+}
+
 .yif button {
   font-family: inherit;
   border: 0;
