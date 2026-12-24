@@ -1,0 +1,16 @@
+src/components/Beta/BetaAuthCard.test.tsx
+  h_47d0a2826d5f8b 175-189
+src/components/Beta/ClerkAuthLayout.tsx
+  h_47d0a2826d5f8b 8,160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e77a36abf3ec71b327c83b344f1290ea7da3de3",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
