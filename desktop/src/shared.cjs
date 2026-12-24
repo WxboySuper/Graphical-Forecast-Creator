@@ -74,6 +74,23 @@ const restoreAppOrigin = (request, appOrigin, authHosts) => {
   if (from === appOrigin && authHosts.includes(host) && !request.headers.has('origin')) request.headers.set('origin', appOrigin);
 };
 
+/**
+ * The protocol handler also drops the Referer header, and OpenStreetMap refuses map tiles without one. Restore it
+ * for the app's own page, trimmed to the origin for other sites as the web app's referrer policy does.
+ */
+const restoreAppReferrer = (request, appOrigin) => {
+  let target;
+  let from;
+  try {
+    target = new URL(request.url);
+    from = new URL(request.referrer);
+  } catch {
+    return;
+  }
+  if (target.protocol !== 'https:' || from.origin !== appOrigin || request.headers.has('referer')) return;
+  request.headers.set('referer', target.origin === appOrigin ? from.href : `${appOrigin}/`);
+};
+
 /** True for sign-in pages the app may open or navigate to. `extraHosts` are exact hosts recorded at build time. */
 const isPopupAllowed = (value, extraHosts = []) => {
   let url;
@@ -106,6 +123,7 @@ module.exports = {
   isPopupAllowed,
   normalizeAppOrigin,
   restoreAppOrigin,
+  restoreAppReferrer,
   shouldServeLocally,
   feedUrlForChannel,
   normalizeChannel,
