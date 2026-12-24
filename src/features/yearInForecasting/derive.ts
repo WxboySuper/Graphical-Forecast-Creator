@@ -53,6 +53,8 @@ export interface ConvectiveWindow {
 
 export interface PeakMonthSummary {
   peak: MonthCount;
+  /** Every month tied for the highest count, in calendar order. */
+  leaders: MonthCount[];
   runnerUp: MonthCount | null;
   quietMonths: number;
   activeMonths: number;
@@ -166,6 +168,7 @@ export const getPeakMonth = (data: YearInForecastingData): PeakMonthSummary | nu
   const runnerUp = sorted.find((entry) => entry.month !== peak.month && entry.count > 0) ?? null;
   return {
     peak,
+    leaders: sorted.filter((entry) => entry.count === peak.count),
     runnerUp,
     quietMonths: counts.filter((entry) => entry.count === 0).length,
     activeMonths: counts.filter((entry) => entry.count > 0).length,

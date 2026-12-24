@@ -137,6 +137,7 @@ describe('month, hazard, and convective-season derivations', () => {
   test('dense peak month is May with April as runner-up and no empty months', () => {
     expect(getPeakMonth(dense)).toEqual({
       peak: { month: 4, count: 9 },
+      leaders: [{ month: 4, count: 9 }],
       runnerUp: { month: 3, count: 8 },
       quietMonths: 0,
       activeMonths: 12,
@@ -146,6 +147,7 @@ describe('month, hazard, and convective-season derivations', () => {
   test('sparse peak month is May with March second and ten empty months', () => {
     expect(getPeakMonth(sparse)).toEqual({
       peak: { month: 4, count: 2 },
+      leaders: [{ month: 4, count: 2 }],
       runnerUp: { month: 2, count: 1 },
       quietMonths: 10,
       activeMonths: 2,

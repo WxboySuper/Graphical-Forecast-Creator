@@ -225,8 +225,11 @@ export const TitleScene: React.FC<SceneProps> = ({ data, derived, copy, voice, a
   const revealed = useSceneReveal({ active, reducedMotion, delayMs: 160 });
   const [rulesOpen, setRulesOpen] = useState(false);
   const { type } = derived;
+  const leaders = derived.peak?.leaders ?? [];
+  const busiestName =
+    leaders.length > 2 ? `${leaders.length} months tied` : leaders.map((leader) => MONTH_NAMES[leader.month]).join(' & ');
   const busiest = derived.peak
-    ? `${MONTH_NAMES[derived.peak.peak.month]} · ${derived.peak.peak.count}`
+    ? `${busiestName} · ${derived.peak.peak.count}`
     : 'None yet';
   const inputs = [
     { label: copy.title.inputLabels.forecasts, value: String(data.forecastCount) },
