@@ -1,0 +1,18 @@
+cloudflare/marketing-worker-response.mjs
+  h_47d0a2826d5f8b 36-38,41
+cloudflare/marketing-worker.mjs
+  h_47d0a2826d5f8b 4,22
+cloudflare/marketing-worker.test.mjs
+  h_47d0a2826d5f8b 112-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c50c7991bfb4420162324a3b5a0e1c6e4eb79d25",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
