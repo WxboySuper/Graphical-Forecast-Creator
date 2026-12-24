@@ -1,0 +1,55 @@
+src/lib/cloudCyclesService.ts
+  s_8eb02a320e4c26::t_659ef5efee3891 21,107-111
+  s_ca87cb3fda4c41::t_f3b8ced439e4ff 559-560,564,605
+CHANGELOG.md
+  s_8eb02a320e4c26::t_f3a3b0922a40c0 18-19
+src/lib/legacyCutover.ts
+  s_8eb02a320e4c26::t_659ef5efee3891 1-15
+  s_2d1911ae655829::t_b9cdacf9e4a9cf 16-59
+src/lib/legacyCutover.test.ts
+  s_8eb02a320e4c26::t_53d1f4ec332370 1-11
+  s_8eb02a320e4c26::t_e59a77dac7d6f0 12-14
+  s_2d1911ae655829::t_4df55ab7a6bd98 15-64
+src/auth/AuthProvider.tsx
+  s_ca87cb3fda4c41::t_17e2250701ddce 34,190,259,266
+src/auth/hostedSettingsSync.ts
+  s_ca87cb3fda4c41::t_0385be3cfae934 16,395,402,647,651,660,664,738,744
+src/billing/EntitlementProvider.tsx
+  s_ca87cb3fda4c41::t_b359b020d60400 12,401-404
+src/lib/firestoreCustomProductsRepository.ts
+  s_ca87cb3fda4c41::t_34315b2541cf1c 25,70,75,115,121
+src/lib/workflowAwarenessService.ts
+  s_ca87cb3fda4c41::t_6dc70bc94d253e 19,203,226,231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2160b8e93bb3a316bed8ab92f57c7a3f757bc821",
+  "prompts": {},
+  "sessions": {
+    "s_2d1911ae655829": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aa16-a9a5-77e1-924e-94a134f225f3",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_8eb02a320e4c26": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aa16-c18d-7ff1-8962-96cddd9e1d4a",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

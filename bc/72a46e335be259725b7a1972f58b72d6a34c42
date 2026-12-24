@@ -1,0 +1,19 @@
+scripts/v3-testmode/setup.mjs
+  s_ca87cb3fda4c41::t_9bade0820cf3bd 54-58,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc72a46e335be259725b7a1972f58b72d6a34c42",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
