@@ -25,7 +25,7 @@ The beta and production Clerk+D1 Workers share this code:
 - `cloudflare/beta-desktop-sign-in.mjs`: `CLERK_SECRET_KEY`.
 - `cloudflare/beta-clerk-d1-worker.mjs`: `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL_STANDARD`.
 
-The Wrangler configs do not declare these values.
+The Wrangler configs declare `PUBLIC_ORIGIN` under `vars`, but not the other values listed above.
 
 ### Which Worker secrets the workflows upload
 
@@ -56,10 +56,10 @@ Bindings and vars are declared in the `cloudflare/wrangler*.jsonc` files.
 
 ## VPS server environment
 
-`.github/workflows/deploy-main-to-vps.yml` writes `/opt/gfc-analytics/config/.env` (production) and `/opt/gfc-staging-analytics/config/.env` (staging). `server/load-env.js` loads it, and `CONFIG_PATH` can point at another file.
+`.github/workflows/deploy-main-to-vps.yml` writes `/opt/gfc-analytics/config/.env` (production) and `/opt/gfc-staging-analytics/config/.env` (staging). The deploy copies it into the server release directory, where `server/load-env.js` loads it. `CONFIG_PATH` selects the release manifest, not the `.env` file.
 
 - Written or expected by the deploy: `PORT`, `LOG_DIR`, `APP_BASE_URL`, `SERVER_TARGET`, `ADMIN_UID_ALLOWLIST`, `METRICS_HASH_SALT`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL_STANDARD`, `STRIPE_PRICE_ANNUAL_PROMO`, `STRIPE_PROMO_START`, `STRIPE_PROMO_END`, `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `SENTRY_DSN`, `SENTRY_BROWSER_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `PRODUCTION_WORKER_SHARED_SECRET` (production).
-- Also read by server code: `BETA_WORKER_SHARED_SECRET`, `SENTRY_TRACES_SAMPLE_RATE`, `EMERGENCY_DISABLED_CAPABILITIES`, `GFC_WRITE_FREEZE`, `TSTM_GENERATION_ENABLED`, `TSTM_INGESTION_ENABLED`, `TSTM_INGESTION_INTERVAL_MS`, `TSTM_GENERATION_TIMEOUT_MS`, `TSTM_CACHE_DIR`, `HERBIE_DIR`, `PYTHON`, `PYTHON_BIN`.
+- Also read by server code: `BETA_WORKER_SHARED_SECRET`, `SENTRY_TRACES_SAMPLE_RATE`, `EMERGENCY_DISABLED_CAPABILITIES`, `GFC_WRITE_FREEZE`, `TSTM_GENERATION_ENABLED`, `TSTM_INGESTION_ENABLED`, `TSTM_INGESTION_INTERVAL_MS`, `TSTM_GENERATION_TIMEOUT_MS`, `TSTM_CACHE_DIR`, `HERBIE_DIR`, `PYTHON`, `PYTHON_BIN`, `CONFIG_PATH`.
 
 The deploy rewrites the file, so a `GFC_WRITE_FREEZE` added by hand does not survive a VPS deploy.
 
