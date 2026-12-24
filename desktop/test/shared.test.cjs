@@ -12,6 +12,7 @@ const {
   normalizeAppOrigin,
   normalizeChannel,
   readChannel,
+  restoreAppReferrer,
   resolveAppFile,
   shouldServeLocally,
   writeChannel,
@@ -107,4 +108,29 @@ test('the app page keeps its Origin on Clerk requests, so session tokens carry t
   assert.equal(send('https://clerk.gfcweather.com/v1/client', 'https://evil.example/'), null);
   assert.equal(send('https://clerk.gfcweather.com/v1/client', ''), null);
   assert.equal(send('https://example.com/', `${app}/account`), null);
+});
+
+const request = (url, referrer, headers = {}) => ({ url, referrer, headers: new Headers(headers) });
+
+test('requests from the app page keep their Referer, which OpenStreetMap tiles require', () => {
+  const app = 'https://beta.gfcweather.com';
+  const tile = request('https://tile.openstreetmap.org/4/3/5.png', `${app}/monitor?private=1`);
+  restoreAppReferrer(tile, app);
+  assert.equal(tile.headers.get('referer'), `${app}/`);
+
+  const own = request(`${app}/api/thing`, `${app}/monitor`);
+  restoreAppReferrer(own, app);
+  assert.equal(own.headers.get('referer'), `${app}/monitor`);
+});
+
+test('no Referer is added for other pages, insecure targets or requests without one', () => {
+  const app = 'https://beta.gfcweather.com';
+  for (const value of [
+    request('https://tile.openstreetmap.org/1.png', 'https://accounts.google.com/'),
+    request('https://tile.openstreetmap.org/1.png', ''),
+    request('http://tile.openstreetmap.org/1.png', `${app}/`),
+  ]) {
+    restoreAppReferrer(value, app);
+    assert.equal(value.headers.get('referer'), null);
+  }
 });
