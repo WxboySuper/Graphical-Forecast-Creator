@@ -469,6 +469,17 @@
   -webkit-app-region: no-drag;
 }
 
+/* The window buttons take room from the bar, so the long name meets the tabs sooner. */
+@media (max-width: 1180px) {
+  .app-navbar--desktop .app-navbar__brandName--full {
+    display: none;
+  }
+
+  .app-navbar--desktop .app-navbar__brandName--short {
+    display: block;
+  }
+}
+
 /* Dialogs, menus and drawers sit over the bar, so the bar must not drag under them. */
 body:has([role='dialog'], [role='menu'], [aria-modal='true']) .app-navbar--desktop {
   -webkit-app-region: no-drag;
