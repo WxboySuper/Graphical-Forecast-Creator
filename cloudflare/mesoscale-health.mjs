@@ -115,20 +115,35 @@ const statusFailures = (response, payload) => {
 };
 
 /**
- * Reuses the public status response and converts each incomplete or stale model into a named 503 failure.
+ * True when every failure is a model that has data with a known age that is simply too old.
+ *
+ * @param {object|null} payload The parsed status payload.
+ * @param {string[]} failing The named failures.
+ * @returns {boolean} False when anything is missing, unreadable, or incomplete.
+ */
+const isLateOnly = (payload, failing) => failing.every((name) => name.endsWith('.stale'))
+  && payload.models.every((model) => Number.isFinite(model?.ageMinutes));
+
+/**
+ * Reuses the public status response. Incomplete or unreadable models are a named 503 failure; data that is
+ * only late stays 200 with a stale marker, so monitors show it as degraded rather than down.
  *
  * @param {Request} request The incoming health request.
  * @param {object} env The Worker environment.
  * @param {number} now Current time in milliseconds.
  * @param {Function} statusResponse The existing public status handler.
- * @returns {Promise<Response>} 200 when every model is complete and fresh, otherwise a named 503.
+ * @returns {Promise<Response>} 200 (marked when a model is late) or a named 503.
  */
 export async function mesoscaleHealthResponse(request, env, now, statusResponse) {
   const response = await readStatus(request, env, now, statusResponse);
   let payload = null;
   try { payload = response ? await response.json() : null; } catch { /* The health response reports invalid status data. */ }
   const failing = statusFailures(response, payload);
-  return healthJson(failing.length === 0, failing);
+  if (failing.length === 0 || !isLateOnly(payload, failing)) return healthJson(failing.length === 0, failing);
+  return Response.json(
+    { ok: true, stale: true, degraded: failing },
+    { headers: { 'Cache-Control': 'public, max-age=5', 'X-Content-Type-Options': 'nosniff' } },
+  );
 }
 
 /**

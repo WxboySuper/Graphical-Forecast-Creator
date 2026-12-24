@@ -803,3 +803,19 @@ serialTest('HEAD returns headers without a body, and unsupported methods return 
   assert.equal(rejected.headers.get('Allow'), 'GET, HEAD, OPTIONS');
 });
 });
+
+test('mesoscale health marks late-only data as 200 and keeps real failures down', async () => {
+  const fresh = { modelId: 'rap', health: 'complete', stale: false, ageMinutes: 1 };
+  const probe = async (model) => mesoscaleHealthResponse(
+    new Request('https://mesoscale.example.test/health'), {}, Date.now(),
+    async () => Response.json({ models: [model, fresh] }),
+  );
+  const late = { modelId: 'hrrr', health: 'complete', stale: true, ageMinutes: 200 };
+
+  const stale = await probe(late);
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), { ok: true, stale: true, degraded: ['mesoscale.hrrr.stale'] });
+  assert.equal((await probe({ ...late, ageMinutes: null })).status, 503);
+  assert.equal((await probe({ ...late, health: 'partial' })).status, 503);
+  assert.deepEqual(await (await probe(fresh)).json(), { ok: true });
+});

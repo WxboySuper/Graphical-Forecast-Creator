@@ -15,6 +15,7 @@ import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimit
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
 import { readBetterStackConfig, runTrackedOpsStateTeardown } from './tstm-status-sync.mjs';
+import { runMesoscaleStatusSync } from './mesoscale-status-sync.mjs';
 import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsResponse } from './tstm-worker.mjs';
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
 import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
@@ -1827,7 +1828,7 @@ const TSTM_STATUS_SYNC_LOCK_NAME = 'betterstack-status-sync';
 const TSTM_STATUS_SYNC_LOCK_LEASE_MS = 5 * 60 * 1000;
 
 /** Acquires the cross-instance D1 lease that serializes cron and publish-triggered status syncs. */
-async function acquireTstmStatusSyncLock(env) {
+async function acquireTstmStatusSyncLock(env, lockName) {
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') throw new Error('TSTM status sync lease requires the D1 binding');
   const owner = crypto.randomUUID();
@@ -1836,31 +1837,31 @@ async function acquireTstmStatusSyncLock(env) {
     `INSERT INTO tstm_status_sync_locks (lock_name, owner, expires_at) VALUES (?, ?, ?)
      ON CONFLICT(lock_name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
      WHERE expires_at <= ?`,
-  ).bind(TSTM_STATUS_SYNC_LOCK_NAME, owner, now + TSTM_STATUS_SYNC_LOCK_LEASE_MS, now).run();
+  ).bind(lockName, owner, now + TSTM_STATUS_SYNC_LOCK_LEASE_MS, now).run();
   return result?.meta?.changes === 1 ? owner : null;
 }
 
-async function releaseTstmStatusSyncLock(env, owner) {
+async function releaseTstmStatusSyncLock(env, owner, lockName) {
   await env.DB.prepare('DELETE FROM tstm_status_sync_locks WHERE lock_name = ? AND owner = ?')
-    .bind(TSTM_STATUS_SYNC_LOCK_NAME, owner)
+    .bind(lockName, owner)
     .run();
 }
 
 /** Releases the lease, logging rather than failing the run when D1 refuses. */
-async function releaseTstmStatusSyncLockSafely(env, owner, label) {
+async function releaseTstmStatusSyncLockSafely(env, owner, label, lockName = TSTM_STATUS_SYNC_LOCK_NAME) {
   try {
-    await releaseTstmStatusSyncLock(env, owner);
+    await releaseTstmStatusSyncLock(env, owner, lockName);
   } catch (error) {
     console.error(`[beta-worker] ${label} status sync lease release failed`, formatErrorForLog(error));
   }
 }
 
 /** Takes the status sync lease if it can. `busy` means another run holds it. */
-async function claimTstmStatusSyncLease(env, label) {
+async function claimTstmStatusSyncLease(env, label, lockName = TSTM_STATUS_SYNC_LOCK_NAME) {
   // Unconfigured deployments have nothing to sync and must not touch D1.
   if (!readBetterStackConfig(env)) return { owner: null, busy: false };
   try {
-    const owner = await acquireTstmStatusSyncLock(env);
+    const owner = await acquireTstmStatusSyncLock(env, lockName);
     return { owner, busy: !owner };
   } catch (error) {
     // The lease only prevents duplicates; a D1 problem must not stop status reporting.
@@ -1931,12 +1932,28 @@ async function runTstmStatusSyncTask(env, ctx, sourcePrefix) {
   }
 }
 
+/** Mirrors late mesoscale data onto the status page. A failure is reported and never stops the other jobs. */
+async function runMesoscaleStatusSyncTask(env, ctx) {
+  const lockName = 'mesoscale-status-sync';
+  // The lease stops an overlapping cron and publish trigger from opening duplicate notices.
+  const lease = await claimTstmStatusSyncLease(env, 'mesoscale', lockName);
+  if (lease.busy) return;
+  try {
+    await runMesoscaleStatusSync({ env });
+  } catch (error) {
+    await reportScheduledFailure(ctx, env, 'mesoscale-status-sync-failed', '[beta-worker] mesoscale status sync failed', error);
+  } finally {
+    if (lease.owner) await releaseTstmStatusSyncLockSafely(env, lease.owner, 'mesoscale', lockName);
+  }
+}
+
 /** Handles the bearer-authenticated publish trigger for the Auto-TSTM status sync. Fails closed when unset. */
 async function handleTstmStatusSyncTrigger(request, env, ctx) {
   if (request.method !== 'POST') return json({ ok: false }, 405, { Allow: 'POST' });
   const secret = String(env?.OPS_HEARTBEAT_SECRET || '').trim();
   const presented = readBearer(request).trim();
   if (!secret || !(await timingSafeStringEqual(presented, secret))) return json({ ok: false }, 403);
+  await runMesoscaleStatusSyncTask(env, ctx);
   const result = await runTstmStatusSyncTask(env, ctx, 'triggered');
   if (result.failed) return json({ ok: false }, 500);
   return result.ran ? json({ ok: true }) : json({ ok: true, skipped: true });
@@ -1967,6 +1984,7 @@ export default {
     }
     const cron = controller?.cron;
     if (cron === TSTM_STATUS_SYNC_CRON) {
+      await runMesoscaleStatusSyncTask(env, ctx);
       await runTstmStatusSyncTask(env, ctx, 'scheduled');
       return;
     }
