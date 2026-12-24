@@ -1,0 +1,19 @@
+src/features/yearInForecasting/edgeCases.test.tsx
+  s_910227fa21f4ed::t_0409704e8e7e3a 6,35,103-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0783ddc6fa777f421a5c654782e7a676d518f526",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

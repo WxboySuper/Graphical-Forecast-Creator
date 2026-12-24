@@ -1,0 +1,19 @@
+src/utils/historyRetention.test.ts
+  s_910227fa21f4ed::t_c6ccca312da487 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99851fbba47ab71f0de31885dd67438c999bf2bc",
+  "prompts": {},
+  "sessions": {
+    "s_910227fa21f4ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a917e696f035cf72d",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

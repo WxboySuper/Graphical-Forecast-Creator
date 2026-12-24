@@ -1,0 +1,43 @@
+cloudflare/telemetry/events.mjs
+  s_ca87cb3fda4c41::t_18b8e3519e0908 14
+docs/agents/feature-exposure.md
+  s_ca87cb3fda4c41::t_3ce5eeb49b1628 56
+public/_headers
+  s_ca87cb3fda4c41::t_8f61c606190496 9-12
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_ca87cb3fda4c41::t_24c528c60aaff8 29,45,147-148
+src/components/Map/translucentOutlookStyle.ts
+  s_ca87cb3fda4c41::t_ba57ee68de5a36 1-41
+src/features/shareLinks/SharedForecastMap.tsx
+  s_ca87cb3fda4c41::t_35975382f29ea8 1-101
+src/features/shareLinks/SharedForecastPage.css
+  s_ca87cb3fda4c41::t_22cb7c3dbe56af 1-20
+src/features/shareLinks/SharedForecastPage.test.tsx
+  s_ca87cb3fda4c41::t_4b200399d27c26 1-116
+src/features/shareLinks/SharedForecastPage.tsx
+  s_ca87cb3fda4c41::t_5e2cdc78c47f7e 1-140
+src/features/shareLinks/shareApi.ts
+  s_ca87cb3fda4c41::t_da308f08dfd963 1-48
+src/lib/telemetry/events.ts
+  s_ca87cb3fda4c41::t_05171f861ea91a 13
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_ca87cb3fda4c41::t_d9ff0567c65988 29-33,60,85-99
+src/routing/buildFeatureGatedRoutes.tsx
+  s_ca87cb3fda4c41::t_9e0e97ba4fdb68 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2594e1e2e2932dd1b95f064dab9f9dc82dc7b2e5",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
