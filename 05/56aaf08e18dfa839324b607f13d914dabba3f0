@@ -1,0 +1,19 @@
+src/features/yearInForecasting/data/migratedAccount.test.tsx
+  s_e9be7f5add8250::t_ed0996e0b5a160 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0556aaf08e18dfa839324b607f13d914dabba3f0",
+  "prompts": {},
+  "sessions": {
+    "s_e9be7f5add8250": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aa16-aa19-7080-955b-adeeca51b291",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
