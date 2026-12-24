@@ -331,7 +331,7 @@ const buildMoreMenu = () =>
       ? () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`)))
       : undefined,
     onCheckUpdates: CAN_SELF_UPDATE ? () => void checkForUpdates({ manual: true }) : undefined,
-    onSetChannel: setChannel,
+    onSetChannel: CAN_SELF_UPDATE ? setChannel : undefined,
     onReportProblem: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose'),
     onOpenLogs: () => void shell.showItemInFolder(logFile()),
   }));

@@ -25,28 +25,49 @@ try {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
   let id = 0;
-  const send = (method, params = {}) => new Promise((resolve) => {
+  // A crash closes the socket and a hung page never answers. Both must fail the run instead of stalling it.
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
     const requestId = (id += 1);
+    const fail = (reason) => reject(new Error(`${method}: ${reason}`));
+    const timer = setTimeout(() => fail('no answer'), 30_000);
+    socket.addEventListener('close', () => fail('the app closed the connection'), { once: true });
     const listen = (event) => {
       const message = JSON.parse(event.data);
       if (message.id !== requestId) return;
+      clearTimeout(timer);
       socket.removeEventListener('message', listen);
-      resolve(message.result);
+      if (message.error) fail(message.error.message);
+      else resolve(message.result);
     };
     socket.addEventListener('message', listen);
     socket.send(JSON.stringify({ id: requestId, method, params }));
   });
-  const { result } = await send('Runtime.evaluate', { expression: 'JSON.stringify([location.href, document.body.innerText])', returnByValue: true });
-  const [url, text] = JSON.parse(result.value);
+  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+
+  // Accept the agreements a fresh install shows, so the check reaches the workspace behind them.
+  let ready = false;
+  for (let i = 0; i < 6 && !ready; i += 1) {
+    await evaluate(`document.querySelectorAll('input[type=checkbox]:not(:checked)').forEach((box) => box.click())`);
+    await sleep(1000);
+    await evaluate(`[...document.querySelectorAll('button:not(:disabled)')].find((b) => /accept|agree/i.test(b.textContent))?.click()`);
+    await sleep(5000);
+    ready = await evaluate(`Boolean(document.querySelector('.app-navbar--desktop'))`);
+  }
+  await sleep(10_000);
+  const [url, text] = JSON.parse(await evaluate('JSON.stringify([location.href, document.body.innerText])'));
   const { data } = await send('Page.captureScreenshot');
   fs.writeFileSync(shot, Buffer.from(data, 'base64'));
   socket.close();
   console.log(`Page ${url}\n${text.slice(0, 1500)}`);
-  if (text.trim().length < 40) throw new Error('The page is blank.');
+  if (!ready) throw new Error('The app navbar never appeared.');
   if (app.exitCode !== null) throw new Error(`The app exited with code ${app.exitCode}.`);
 } finally {
   const log = path.join(os.homedir(), 'Library', 'Application Support', 'Graphical Forecast Creator', 'desktop.log');
   if (fs.existsSync(log)) console.log(`--- desktop.log\n${fs.readFileSync(log, 'utf8')}`);
-  console.log(execFileSync('lipo', ['-archs', binary]).toString());
   app.kill();
+  try {
+    console.log(execFileSync('lipo', ['-archs', binary]).toString());
+  } catch (error) {
+    console.log(`lipo failed: ${error.message}`);
+  }
 }
