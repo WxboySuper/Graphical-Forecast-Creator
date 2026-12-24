@@ -53,14 +53,13 @@ for (const tier of ['free', 'premium'] as const) {
 }
 
 /** Counts polygons the map is actually showing, not what is in storage. */
+/* eslint-disable @typescript-eslint/no-explicit-any -- OpenLayers objects read inside the browser */
 const shownPolygons = (page: Page): Promise<number> => page.evaluate(() => {
-  type Source = { getFeatures?: () => Array<{ getGeometry?: () => { getType?: () => string } | undefined }> };
-  type Map = { getLayers: () => { getArray: () => Array<{ getSource?: () => Source | null }> } };
-  const map = (window as unknown as { __gfcE2eFindForecastMap?: () => Map | null }).__gfcE2eFindForecastMap?.();
+  const map = (window as any).__gfcE2eFindForecastMap?.();
   if (!map) return -1;
-  return map.getLayers().getArray()
-    .flatMap((layer) => layer.getSource?.()?.getFeatures?.() ?? [])
-    .filter((feature) => feature.getGeometry?.()?.getType?.()?.endsWith('Polygon')).length;
+  const features: any[] = map.getLayers().getArray().flatMap((layer: any) => layer.getSource?.()?.getFeatures?.() ?? []);
+  const types = features.map((feature) => String(feature.getGeometry?.()?.getType?.()));
+  return types.filter((type) => type.endsWith('Polygon')).length;
 });
 
 for (const tier of ['free', 'premium'] as const) {
