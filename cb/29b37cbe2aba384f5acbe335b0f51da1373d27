@@ -1,0 +1,30 @@
+.github/workflows/desktop-mac.yml
+  h_47d0a2826d5f8b 1-110
+CHANGELOG.md
+  h_47d0a2826d5f8b 14
+desktop/electron-builder.yml
+  h_47d0a2826d5f8b 31-40
+desktop/package.json
+  h_47d0a2826d5f8b 15
+desktop/scripts/smoke-mac.mjs
+  h_47d0a2826d5f8b 1-52
+desktop/src/desktop-shell.cjs
+  h_47d0a2826d5f8b 53-55,61,71-83
+desktop/src/main.cjs
+  h_47d0a2826d5f8b 61-63,190-191,333,341,386
+desktop/test/desktop-shell.test.cjs
+  h_47d0a2826d5f8b 142-158
+src/components/Layout/Navbar.css
+  h_47d0a2826d5f8b 462-464
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb29b37cbe2aba384f5acbe335b0f51da1373d27",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
