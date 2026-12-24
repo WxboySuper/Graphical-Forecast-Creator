@@ -21,6 +21,8 @@ import { countSnapshotRecords, isValidUserSnapshot } from './verify-beta-snapsho
 export const PRODUCTION_SNAPSHOT_BUCKET = 'gfc-production-firestore-migration-snapshot';
 const MANIFEST_KEY = 'manifest.json';
 const FULL_SNAPSHOT_KEY = 'full-snapshot.jsonl';
+// Holds the export sha256 of whatever this script has started to upload. The Worker does not read it.
+export const MARKER_KEY = 'upload-export.sha256';
 // Wrangler's `r2 object put` limit.
 const MAX_OBJECT_BYTES = 300 * 1024 * 1024;
 const CONCURRENCY = 4;
@@ -56,41 +58,51 @@ const checkUserObject = async (object, emailHash) => {
   catch { fail('A per-user file has identity fields the Worker would refuse.'); }
 };
 
-/** Verifies the export directory on disk and returns its objects, counts and digests. */
-export const inspectSnapshot = async (directory, projectId) => {
-  const manifestObject = await describeObject(directory, MANIFEST_KEY);
-  const manifest = await parseJsonFile(manifestObject.file, 'manifest.json is not valid JSON.');
+const checkManifest = (manifest, projectId) => {
   if (!isValidSnapshotManifest(manifest, projectId)) {
     fail('manifest.json is incomplete, has skipped or failed accounts, or is for a different Firebase project.');
   }
   if (manifest.includeEmailCount !== undefined) {
     fail('This export was filtered with --include-emails. Production needs an export of every account.');
   }
+};
 
-  const hashes = manifest.userSnapshotEmailHashes;
+/** Requires by-email to hold exactly the listed accounts, each one acceptable to the Worker. */
+const inspectUsers = async (directory, hashes) => {
   const fileNames = await fs.readdir(path.join(directory, 'by-email')).catch(() => fail('The by-email directory is missing.'));
   const expectedNames = new Set(hashes.map((hash) => `${hash}.json`));
   if (fileNames.length !== expectedNames.size || !fileNames.every((name) => expectedNames.has(name))) {
     fail(`by-email holds ${fileNames.length} files; manifest.json lists ${expectedNames.size} accounts and the names must match.`);
   }
-
   const users = [];
   for (const hash of [...hashes].sort()) {
     const object = await describeObject(directory, `by-email/${hash}.json`);
     await checkUserObject(object, hash);
     users.push(object);
   }
+  return users;
+};
 
+const inspectFullSnapshot = async (directory, expectedDocuments) => {
   const full = await describeObject(directory, FULL_SNAPSHOT_KEY);
   const documents = await countSnapshotRecords(full.file).catch(() => fail('full-snapshot.jsonl has a line that is not valid JSON.'));
-  if (documents !== manifest.fullSnapshotCount) {
-    fail(`full-snapshot.jsonl has ${documents} documents; manifest.json expects ${manifest.fullSnapshotCount}.`);
+  if (documents !== expectedDocuments) {
+    fail(`full-snapshot.jsonl has ${documents} documents; manifest.json expects ${expectedDocuments}.`);
   }
+  return full;
+};
 
+/** Verifies the export directory on disk and returns its objects, counts and digests. */
+export const inspectSnapshot = async (directory, projectId) => {
+  const manifestObject = await describeObject(directory, MANIFEST_KEY);
+  const manifest = await parseJsonFile(manifestObject.file, 'manifest.json is not valid JSON.');
+  checkManifest(manifest, projectId);
+  const users = await inspectUsers(directory, manifest.userSnapshotEmailHashes);
+  const full = await inspectFullSnapshot(directory, manifest.fullSnapshotCount);
   const data = [full, ...users];
   const digest = createHash('sha256');
   for (const object of [...data, manifestObject]) digest.update(`${object.sha256}  ${object.key}\n`);
-  return { data, manifest: manifestObject, users: users.length, documents, fullSha256: full.sha256, sha256: digest.digest('hex') };
+  return { data, manifest: manifestObject, users: users.length, documents: manifest.fullSnapshotCount, fullSha256: full.sha256, sha256: digest.digest('hex') };
 };
 
 /** Runs Wrangler's R2 object commands. Its output is read only to recognise a missing key, never printed. */
@@ -140,11 +152,28 @@ const putAndVerify = async (store, object, nextPath) => {
   await fs.rm(copy);
 };
 
+/** The export sha256 recorded in the bucket, or null when this script has nothing there. */
+const readMarker = async (store, nextPath) => {
+  const copy = nextPath();
+  return await store.get(MARKER_KEY, copy) ? fs.readFile(copy, 'utf8') : null;
+};
+
+/** Records which export is being uploaded before any user data goes up, and refuses to mix two exports. */
+const claimBucket = async (snapshot, store, nextPath) => {
+  const marker = await readMarker(store, nextPath);
+  if (marker === snapshot.sha256) return;
+  if (marker !== null) fail('The bucket holds part of a different export. Nothing was uploaded. Undo that export first.');
+  const file = nextPath();
+  await fs.writeFile(file, snapshot.sha256, { mode: 0o600 });
+  await putAndVerify(store, { key: MARKER_KEY, file, sha256: await sha256File(file) }, nextPath);
+};
+
 /** Uploads data first and manifest.json last, reading every object back. */
 export const uploadSnapshot = async (snapshot, store) => withDownloads(async (nextPath) => {
   if (await store.get(MANIFEST_KEY, nextPath())) {
     fail('The bucket already has a manifest.json. Nothing was uploaded. See the undo step in the runbook.');
   }
+  await claimBucket(snapshot, store, nextPath);
   await inGroups(snapshot.data, (object) => putAndVerify(store, object, nextPath));
   try {
     await putAndVerify(store, snapshot.manifest, nextPath);
@@ -154,14 +183,17 @@ export const uploadSnapshot = async (snapshot, store) => withDownloads(async (ne
   }
 });
 
-/** Removes this export's objects, manifest.json first so imports stop before any data disappears. */
+/**
+ * Removes this export's objects: manifest.json first so imports stop before any data disappears, and the marker
+ * last so an interrupted delete can be rerun.
+ */
 export const deleteSnapshot = async (snapshot, store) => withDownloads(async (nextPath) => {
-  const remote = nextPath();
-  if (await store.get(MANIFEST_KEY, remote) && await sha256File(remote) !== snapshot.manifest.sha256) {
-    fail('The manifest.json in the bucket belongs to a different export. Nothing was deleted.');
+  if (await readMarker(store, nextPath) !== snapshot.sha256) {
+    fail('The bucket does not record this export as the one uploaded. Nothing was deleted.');
   }
   await store.remove(MANIFEST_KEY);
   await inGroups(snapshot.data, (object) => store.remove(object.key));
+  await store.remove(MARKER_KEY);
 });
 
 const OPTIONS = {
@@ -175,12 +207,17 @@ const OPTIONS = {
 const USAGE = 'Usage: upload-production-snapshot.mjs --snapshot <export-directory> --project <firebase-project-id> '
   + '[--upload | --delete] [--expected-sha256 <digest> --wrangler <wrangler.js>]';
 
+const parseOptions = (argv) => {
+  try { return parseArgs({ args: argv, options: OPTIONS }).values; }
+  catch { return fail(USAGE); }
+};
+
 const readOptions = (argv) => {
-  let values;
-  try { ({ values } = parseArgs({ args: argv, options: OPTIONS })); }
-  catch { fail(USAGE); }
-  if (!values.snapshot || !values.project || (values.upload && values.delete)) fail(USAGE);
-  if ((values.upload || values.delete) && (!values['expected-sha256'] || !values.wrangler)) {
+  const values = parseOptions(argv);
+  if ([values.snapshot, values.project].includes(undefined)) fail(USAGE);
+  const actions = [values.upload, values.delete].filter(Boolean).length;
+  if (actions > 1) fail(USAGE);
+  if (actions === 1 && [values['expected-sha256'], values.wrangler].includes(undefined)) {
     fail('--upload and --delete need --expected-sha256 (from the dry run) and --wrangler.');
   }
   return values;
@@ -205,7 +242,7 @@ export const main = async (argv, { log = console.log, createStore = createWrangl
     const store = createStore({ wrangler: path.resolve(options.wrangler), bucket: PRODUCTION_SNAPSHOT_BUCKET, cwd: path.dirname(nextPath()) });
     if (options.upload) {
       await uploadSnapshot(snapshot, store);
-      log(`Uploaded and verified ${snapshot.data.length + 1} objects in ${PRODUCTION_SNAPSHOT_BUCKET}.`);
+      log(`Uploaded and verified ${snapshot.data.length + 1} export objects in ${PRODUCTION_SNAPSHOT_BUCKET}.`);
     } else {
       await deleteSnapshot(snapshot, store);
       log(`Deleted this export's ${snapshot.data.length + 1} object keys from ${PRODUCTION_SNAPSHOT_BUCKET}.`);

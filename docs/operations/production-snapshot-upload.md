@@ -54,9 +54,10 @@ node $wrangler whoami
 node scripts/upload-production-snapshot.mjs --snapshot C:\private\gfc-production-snapshot --project <production Firebase project id> --upload --wrangler $wrangler --expected-sha256 <Export sha256 from step 2>
 ```
 
-The script refuses to start if the bucket already has a `manifest.json`. It uploads the data, downloads every
+The script refuses to start if the bucket already has a `manifest.json` or part of a different export. It records
+the export sha256 in `upload-export.sha256`, uploads the data, downloads every
 object again and compares its sha256, and only then publishes `manifest.json`. Success is the line
-`Uploaded and verified N objects`, where N is the account count plus 2. Each object takes two Wrangler calls, so
+`Uploaded and verified N export objects`, where N is the account count plus 2. Each object takes two Wrangler calls, so
 allow time inside the freeze window.
 
 ## Abort and undo
@@ -70,9 +71,10 @@ is safe. If you stopped while `manifest.json` itself was being checked, run the 
 node scripts/upload-production-snapshot.mjs --snapshot C:\private\gfc-production-snapshot --project <production Firebase project id> --delete --wrangler $wrangler --expected-sha256 <Export sha256 from step 2>
 ```
 
-It deletes `manifest.json` first, then this export's objects, and leaves everything else in the bucket (such as
-`d1-backups/`). It refuses if the bucket's manifest is from another export, so keep the local directory until
-cutover is done. Wrangler cannot list a bucket, so without that directory the objects have to be removed from the
+It deletes `manifest.json` first, then this export's objects, then `upload-export.sha256`, and leaves everything
+else in the bucket (such as `d1-backups/`). It refuses unless `upload-export.sha256` matches this export. To
+replace an upload, including a half-finished one, undo it with its own directory before uploading a new export, so
+keep each uploaded directory until then. Wrangler cannot list a bucket, so without that directory the objects have to be removed from the
 Cloudflare dashboard.
 
 After real sign-ins start, do not delete or replace the snapshot: a user who has not migrated yet would get an

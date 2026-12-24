@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { parseJsonc } from '../cloudflare/jsonc-test-helper.mjs';
 import {
-  createWranglerStore, inspectSnapshot, main, PRODUCTION_SNAPSHOT_BUCKET, SnapshotError,
+  createWranglerStore, inspectSnapshot, main, MARKER_KEY, PRODUCTION_SNAPSHOT_BUCKET, SnapshotError,
 } from './upload-production-snapshot.mjs';
 
 // Synthetic accounts only. No test here contacts Cloudflare: the bucket is an in-memory map.
@@ -112,10 +112,12 @@ test('upload publishes manifest.json last, after every other object is read back
   const directory = await writeExport(t);
   const bucket = fakeBucket();
   const output = await run(directory, await changeFlags(directory, '--upload'), bucket);
-  assert.equal(bucket.objects.size, 4);
+  assert.equal(bucket.objects.size, 5);
+  // The export is recorded before any user data goes up.
+  assert.equal(bucket.calls.find((call) => call.startsWith('put ')), `put ${MARKER_KEY}`);
   assert.deepEqual(bucket.calls.slice(-2), ['put manifest.json', 'get manifest.json']);
-  assert.equal(bucket.calls.filter((call) => call.startsWith('get ')).length, 5);
-  assert.match(output, /Uploaded and verified 4 objects/);
+  assert.equal(bucket.calls.filter((call) => call.startsWith('get ')).length, 7);
+  assert.match(output, /Uploaded and verified 4 export objects/);
   assertNoUserData(output);
 });
 
@@ -137,7 +139,7 @@ test('a read-back mismatch leaves no manifest.json behind', async (t) => {
   }
 });
 
-test('--delete removes manifest.json first and only for the matching export', async (t) => {
+test('--delete removes manifest.json first, the marker last, and leaves other keys', async (t) => {
   const directory = await writeExport(t);
   const bucket = fakeBucket();
   await run(directory, await changeFlags(directory, '--upload'), bucket);
@@ -145,12 +147,26 @@ test('--delete removes manifest.json first and only for the matching export', as
   bucket.calls.length = 0;
   await run(directory, await changeFlags(directory, '--delete'), bucket);
   assert.equal(bucket.calls[1], 'remove manifest.json');
+  assert.equal(bucket.calls.at(-1), `remove ${MARKER_KEY}`);
   assert.deepEqual([...bucket.objects.keys()], ['d1-backups/keep.sql']);
+});
 
-  bucket.objects.set('manifest.json', 'another export');
+test('another export with an identical manifest.json can neither be deleted nor mixed in', async (t) => {
+  const older = await writeExport(t);
+  const newer = await writeExport(t, { users: { [EMAILS[0]]: { userSettings: { theme: 'dark' } } } });
+  const bucket = fakeBucket();
+  await run(newer, await changeFlags(newer, '--upload'), bucket);
+  const before = [...bucket.objects.keys()];
+  await assert.rejects(run(older, await changeFlags(older, '--delete'), bucket), /Nothing was deleted/);
+  assert.deepEqual([...bucket.objects.keys()], before);
+
+  // An upload that stopped before manifest.json still blocks a different export, and the same one can resume.
+  bucket.objects.delete('manifest.json');
   bucket.calls.length = 0;
-  await assert.rejects(run(directory, await changeFlags(directory, '--delete'), bucket), /different export/);
-  assert.deepEqual(bucket.calls, ['get manifest.json']);
+  await assert.rejects(run(older, await changeFlags(older, '--upload'), bucket), /different export/);
+  assert.ok(!bucket.calls.some((call) => call.startsWith('put ')));
+  await run(newer, await changeFlags(newer, '--upload'), bucket);
+  assert.ok(bucket.objects.has('manifest.json'));
 });
 
 test('Wrangler output, which echoes object keys, is never passed through', async (t) => {
