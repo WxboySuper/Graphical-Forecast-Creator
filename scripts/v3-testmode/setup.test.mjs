@@ -96,6 +96,10 @@ describe('API helpers', () => {
     const serve = (ownKid) => async (url) => jsonResponse({ keys: [new URL(url).hostname === 'api.clerk.com' ? { ...jwk, kid: ownKid } : jwk] });
     assert.equal(await deriveJwtKey(KEYS, serve('ins_1')), publicKey.export({ type: 'spki', format: 'pem' }));
     await assert.rejects(deriveJwtKey(KEYS, serve('ins_2')), /different Clerk instances/);
+
+    const other = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ format: 'jwk' });
+    const two = async () => jsonResponse({ keys: [{ ...other, kid: 'ins_1:jwk_2', use: 'sig' }, jwk] });
+    assert.equal(await deriveJwtKey(KEYS, two), publicKey.export({ type: 'spki', format: 'pem' }));
   });
 });
 

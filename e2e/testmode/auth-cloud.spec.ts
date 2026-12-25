@@ -11,7 +11,12 @@ import {
 const created = { userIds: [] as string[], clockIds: [] as string[] };
 
 test.skip(!testEnv.ready, skipReason);
-test.beforeEach(async ({ page }) => preparePage(page));
+test.beforeEach(async ({ page }) => {
+  await preparePage(page);
+  // Premium accounts get a survey popup at unpredictable moments; put it off whenever it covers the page.
+  const notNow = page.getByRole('button', { name: 'Not now' });
+  await page.addLocatorHandler(notNow, async () => notNow.click());
+});
 test.afterAll(async () => cleanUp(created));
 
 const open = (page: Page, path: string) => page.goto(`${testEnv.ready ? testEnv.origin : ''}${path}`);
