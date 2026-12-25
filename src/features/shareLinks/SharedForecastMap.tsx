@@ -7,6 +7,8 @@ import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
 import LayerGroup from 'ol/layer/Group';
 import VectorSource from 'ol/source/Vector';
+import type OSM from 'ol/source/OSM';
+import type XYZ from 'ol/source/XYZ';
 import GeoJSON from 'ol/format/GeoJSON';
 import { fromLonLat } from 'ol/proj';
 import AccessibleMapViewport from '../../components/Map/AccessibleMapViewport';
@@ -57,14 +59,16 @@ const SharedForecastMap: React.FC<{ day: SharedForecastDay; outlookType?: Outloo
     if (!targetRef.current) return undefined;
     const vectorBaseGroup = new LayerGroup();
     const vectorReferenceGroup = new LayerGroup();
-    const tile = new TileLayer({});
-    const labels = new TileLayer({});
+    const tile = new TileLayer<OSM | XYZ>({});
+    const labels = new TileLayer<OSM | XYZ>({});
     const requestRef = { current: 0 };
     const map = new OLMap(createAccessibleMapConfig({
       target: targetRef.current,
       zoomOnlyControls: true,
       layers: [
+        tile,
         vectorBaseGroup,
+        labels,
         new VectorLayer({ source: sourceRef.current }),
         vectorReferenceGroup,
       ],
