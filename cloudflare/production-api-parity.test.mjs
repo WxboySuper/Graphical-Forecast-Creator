@@ -151,44 +151,45 @@ test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate name
   assert.equal(new Set(namespaces).size, namespaces.length, 'every limiter binding has its own namespace');
 });
 
-test('the route inventory names every shared route and keeps backend-only routes explicit', () => {
+test('the route inventory matches every registered method and path on both backends', () => {
   const shared = [
     'GET /api/health', 'POST /api/sentry-tunnel', 'GET /api/billing/config',
     'POST /api/billing/webhook', 'POST /api/billing/checkout', 'POST /api/billing/portal',
-    'GET /api/capabilities/status', 'POST /api/cloud-cycles', 'GET /api/cloud-cycles',
-    'GET /api/admin/metrics', 'POST /api/metrics/event', 'GET /api/tstm/latest',
-    'GET /api/tstm/status',
+    'GET /api/capabilities/status', 'POST /api/cloud-cycles', 'GET /api/tstm/latest',
+    'GET /api/tstm/status', 'GET /api/admin/metrics', 'POST /api/metrics/event',
   ];
+  const vpsOnly = ['POST /api/account/delete'];
   const workerOnly = [
     'GET /api/me/bootstrap', 'GET /api/user/settings', 'PUT /api/user/settings',
     'GET /api/user/entitlement', 'GET /api/user/metrics', 'POST /api/beta/claim',
     'GET /api/workflow-awareness', 'PUT /api/workflow-awareness', 'DELETE /api/workflow-awareness',
-    'GET /api/custom-products', 'POST /api/custom-products', 'PATCH /api/custom-products',
-    'DELETE /api/custom-products',
-    'POST /api/webhooks/clerk', 'POST /api/internal/tstm-status-sync', 'GET /api/app-health',
-    'GET /api/tstm/health', 'POST /api/desktop/sign-in-ticket',
+    'GET /api/custom-products', 'POST /api/custom-products', 'PATCH /api/custom-products/:id',
+    'DELETE /api/custom-products/:id', 'POST /api/webhooks/clerk', 'POST /api/internal/tstm-status-sync',
+    'GET /api/app-health', 'GET /api/tstm/health', 'POST /api/desktop/sign-in-ticket',
+    'GET /api/cloud-cycles', 'GET /api/cloud-cycles/:id', 'PATCH /api/cloud-cycles/:id',
+    'DELETE /api/cloud-cycles/:id', 'GET /api/user-records/:type', 'PUT /api/user-records/:type',
+    'GET /api/user-records/:type/:id', 'DELETE /api/user-records/:type/:id',
   ];
-  const vpsOnly = ['POST /api/account/delete'];
-  const workerRoutes = [...worker.api.matchAll(/'((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^']+)'\s*:/g)].map((match) => match[1]);
-  const vpsRoutes = [
-    ...vps.analytics.matchAll(/app\.get\('(\/api\/[^']+)'/g),
-  ].map((match) => `GET ${match[1]}`);
-  assert.ok(workerRoutes.includes('GET /api/health'));
-  for (const route of shared) assert.ok(worker.api.includes(route.split(' ')[1]), `Worker route ${route}`);
-  for (const route of workerOnly) {
-    const paths = route.split(' ')[1].split('|');
-    const present = paths.length > 1
-      ? paths.every((path) => worker.api.includes(path.replace('/api/', '')))
-      : worker.api.includes(paths[0]);
-    assert.ok(present, `Worker-only route inventory: ${route}`);
+  const workerRoutes = new Set([...worker.api.matchAll(/'((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^']+)'\s*:/g)].map((m) => m[1]));
+  const addIfRoute = (path, method) => workerRoutes.add(`${method} ${path}`);
+  for (const [, path, method] of worker.api.matchAll(/(?:path|url\.pathname) === '(\/api\/[^']+)' && request\.method === '(GET|POST|PUT|PATCH|DELETE)'/g)) addIfRoute(path, method);
+  if (worker.api.includes("url.pathname === '/api/internal/tstm-status-sync'")) addIfRoute('/api/internal/tstm-status-sync', 'POST');
+  for (const [, path] of worker.api.matchAll(/const TSTM_ROUTES = new Set\(\[([^\]]+)\]\)/g).flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => [null, x[1]]))) addIfRoute(path, 'GET');
+  for (const method of ['GET', 'PATCH', 'DELETE']) addIfRoute('/api/cloud-cycles/:id', method);
+  for (const method of ['PATCH', 'DELETE']) addIfRoute('/api/custom-products/:id', method);
+  for (const method of ['GET', 'PUT']) addIfRoute('/api/user-records/:type', method);
+  for (const method of ['GET', 'DELETE']) addIfRoute('/api/user-records/:type/:id', method);
+  const vpsFiles = ['../server/analytics-app.js', '../server/sentry-tunnel.js', '../server/billingRoutes.js', '../server/capabilities.js', '../server/cloud-cycles.js', '../server/metricsRoutes.js', '../server/tstm.js', '../server/account-lifecycle.js'];
+  const vpsRoutes = new Set();
+  for (const file of vpsFiles) {
+    const text = source(file);
+    for (const [, method, path] of text.matchAll(/(?:app\.)?(get|post|put|patch|delete)\(\s*'(\/api\/[^']+)'/gi)) vpsRoutes.add(`${method.toUpperCase()} ${path}`);
   }
-  assert.ok(worker.api.includes('forecasts|discussions|verifications'), 'Worker-only user-record collection and item paths');
-  assert.ok(worker.api.includes('GET: readUserRecord, DELETE: deleteUserRecord') && worker.api.includes('GET: listUserRecords, PUT: saveUserRecord'), 'Worker-only user-record methods: GET/PUT collection, GET/DELETE item');
-  for (const route of vpsOnly) assert.ok(source('../server/account-lifecycle.js').includes(route.split(' ')[1]), `VPS-only route inventory: ${route}`);
-  assert.ok(vpsRoutes.includes('GET /api/health'));
-  assert.equal(new Set([...shared, ...workerOnly, ...vpsOnly]).size, shared.length + workerOnly.length + vpsOnly.length);
+  const expectedVps = new Set([...shared, ...vpsOnly]);
+  const expectedWorker = new Set([...shared, ...workerOnly]);
+  assert.deepEqual([...vpsRoutes].sort(), [...expectedVps].sort(), 'VPS registered route inventory');
+  assert.deepEqual([...workerRoutes].sort(), [...expectedWorker].sort(), 'Worker registered route inventory');
 });
-
 // A fake binding with the same contract as Workers Rate Limiting: one counter per key, refusing past `max`.
 const countingLimiter = (max, keys) => {
   const counts = new Map();

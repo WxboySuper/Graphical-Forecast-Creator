@@ -132,7 +132,7 @@ The current route inventory is pinned in `cloudflare/production-api-parity.test.
 | Capabilities | `GET /api/capabilities/status` | Same | Route inventory | Worker and VPS limits/config outcomes need route-level paired tests |
 | Cloud cycles | collection POST; Firestore direct item operations | collection GET/POST and item operations | Save rate limit; separate suites cover handlers | No common paired behavior suite for CRUD/auth/quota outcomes |
 | Metrics | event and admin read | Same | Admin/event route inventory | Dedupe/counting equivalence is not established; rate limit behavior is not paired |
-| TSTM | latest/status; ingestion routes | latest/status plus Worker health and status sync | Route inventory | TSTM worker health/status sync have no VPS counterpart; paired response checks incomplete |
+| TSTM | latest/status; scheduled ingestion job | latest/status plus Worker health and status sync | Route inventory | TSTM worker health/status sync have no VPS counterpart; paired response checks incomplete |
 | Account deletion | `POST /api/account/delete` | Clerk `user.deleted` webhook cleanup, no matching API route | None | Different lifecycle contracts; no direct route parity is possible |
 | User/account, workflow, custom products, user records, Clerk webhook, desktop ticket | No equivalent VPS API route | Worker routes | Worker suites only | Forecast/discussion/verification records are explicitly marked future opt-in in the D1 migration; whether to activate them remains unanswered |
 
