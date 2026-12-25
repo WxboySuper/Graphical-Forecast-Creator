@@ -23,7 +23,7 @@ const {
   isTrustedAppFrame,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
-const { BETA_APP_ORIGIN, createBrowserSignInHandoff, shouldHandOffToBrowser } = require('./browser-sign-in.cjs');
+const { createBrowserSignInHandoff, shouldHandOffToBrowser, usesClerkSignIn } = require('./browser-sign-in.cjs');
 const { isSignInTraffic, redact } = require('./diagnostics.cjs');
 const { MIN_SIZE, readState, restoreState, writeState } = require('./window-state.cjs');
 const { checkForUpdates, initUpdater, stopUpdater, switchChannel } = require('./updater.cjs');
@@ -45,6 +45,7 @@ const buildInfo = readBuildInfo();
 // The app is served from disk but keeps its real origin, so Firebase and Clerk sign-in work unchanged.
 const APP_ORIGIN = normalizeAppOrigin(buildInfo.appOrigin);
 const AUTH_HOSTS = Array.isArray(buildInfo.authHosts) ? buildInfo.authHosts.filter((host) => typeof host === 'string') : [];
+const CLERK_BUILD = usesClerkSignIn(buildInfo, APP_ORIGIN);
 const isSignInUrl = (value) => isPopupAllowed(value, AUTH_HOSTS);
 const settingsFile = () => path.join(app.getPath('userData'), 'desktop-settings.json');
 const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -57,6 +58,9 @@ const log = (message) => {
     // Logging must never break the app.
   }
 };
+
+// macOS only installs updates for signed apps, and the test builds are not signed with a developer certificate.
+const CAN_SELF_UPDATE = process.platform !== 'darwin';
 
 let mainWindow = null;
 
@@ -184,6 +188,8 @@ const createWindow = () => {
     // The navbar draws the title bar. The window keeps only its caption buttons, in the overlay colours.
     titleBarStyle: 'hidden',
     titleBarOverlay: { ...titleBarOverlayFor('light') },
+    // Centres the macOS window buttons in the 48px navbar. Other systems ignore it.
+    trafficLightPosition: { x: 16, y: 16 },
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -194,7 +200,7 @@ const createWindow = () => {
   });
   mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+    if (shouldHandOffToBrowser(CLERK_BUILD, url)) {
       beginBrowserSignIn();
       return { action: 'deny' };
     }
@@ -221,7 +227,7 @@ const createWindow = () => {
     // A sign-in popup keeps its opener, so it may not open more windows or wander off the sign-in hosts.
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const guard = (event, url) => {
-      if (shouldHandOffToBrowser(APP_ORIGIN, url)) {
+      if (shouldHandOffToBrowser(CLERK_BUILD, url)) {
         event.preventDefault();
         child.close();
         beginBrowserSignIn();
@@ -234,7 +240,7 @@ const createWindow = () => {
   });
   const guardMainNavigation = (event, url) => {
     // Redirects also fire for iframes (Google One Tap), which must not open the browser on their own.
-    if (event.isMainFrame !== false && shouldHandOffToBrowser(APP_ORIGIN, url)) {
+    if (event.isMainFrame !== false && shouldHandOffToBrowser(CLERK_BUILD, url)) {
       event.preventDefault();
       beginBrowserSignIn();
       return;
@@ -249,6 +255,19 @@ const createWindow = () => {
   // The first argument carries level and message; the positional ones after it are deprecated.
   mainWindow.webContents.on('console-message', (details) => {
     if (details.level === 'error') log(redact(`page error: ${details.message}`));
+  });
+  // The page blocks closing while a forecast has unsaved changes. Electron shows nothing for that by itself,
+  // so without this question the close button would seem to do nothing.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    const response = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      buttons: ['Stay', 'Leave without saving'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'You have unsaved changes.',
+      detail: 'If you leave now, the changes since your last save can be lost.',
+    });
+    if (response === 1) event.preventDefault();
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
   if (saved.maximized) mainWindow.maximize();
@@ -321,19 +340,19 @@ const buildMoreMenu = () =>
     version: app.getVersion(),
     channel: currentChannel,
     onCommand: sendCommand,
-    // Only Clerk (beta) keeps its session in cookies; Firebase builds would stay signed in.
-    onResetSignIn: APP_ORIGIN === BETA_APP_ORIGIN
+    // Only Clerk keeps its session in cookies; Firebase builds would stay signed in.
+    onResetSignIn: CLERK_BUILD
       ? () => void resetSignIn().catch((error) => log(redact(`sign-in reset failed: ${error && error.message}`)))
       : undefined,
-    onCheckUpdates: () => void checkForUpdates({ manual: true }),
-    onSetChannel: setChannel,
+    onCheckUpdates: CAN_SELF_UPDATE ? () => void checkForUpdates({ manual: true }) : undefined,
+    onSetChannel: CAN_SELF_UPDATE ? setChannel : undefined,
     onReportProblem: () => openExternalIfSafe('https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/new/choose'),
     onOpenLogs: () => void shell.showItemInFolder(logFile()),
   }));
 
 /** Installs the hidden menu that holds the keyboard accelerators. Its menu bar is never shown. */
 const installAppMenu = () => {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate({ onCommand: sendCommand })));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenuTemplate({ onCommand: sendCommand, platform: process.platform })));
 };
 
 const toCoordinate = (value) => (Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
@@ -378,7 +397,7 @@ if (!app.requestSingleInstanceLock()) {
     installAppMenu();
     registerBridgeHandlers();
     createWindow();
-    initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
+    if (CAN_SELF_UPDATE) initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
   });
 
   app.on('window-all-closed', () => {

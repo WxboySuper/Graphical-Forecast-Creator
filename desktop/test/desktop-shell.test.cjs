@@ -139,3 +139,20 @@ test('title bar height matches the web navbar', () => {
   const constants = fs.readFileSync(path.join(__dirname, '../../src/lib/uiConstants.ts'), 'utf8');
   assert.equal(TITLE_BAR_HEIGHT, Number(constants.match(/DESKTOP_NAVBAR_HEIGHT_PX = (\d+)/)[1]));
 });
+
+test('macOS gets an app menu first, and the File menu closes the window instead of quitting', () => {
+  const template = buildAppMenuTemplate({ onCommand: () => {}, platform: 'darwin' });
+  assert.equal(template[0].role, 'appMenu');
+  const file = template.find((item) => item.label === 'File');
+  assert.ok(file.submenu.some((item) => item.role === 'close'));
+  assert.equal(file.submenu.some((item) => item.role === 'quit'), false);
+  assert.equal(buildAppMenuTemplate({ onCommand: () => {}, platform: 'win32' })[0].label, 'File');
+});
+
+test('a build that cannot update itself has no update items', () => {
+  const template = buildMoreMenuTemplate({ version: '3.0.0', channel: 'beta', onCommand: () => {}, onReportProblem: () => {}, onOpenLogs: () => {} });
+  const labels = template.map((item) => item.label);
+  assert.equal(labels.includes('Check for updates'), false);
+  assert.equal(labels.includes('Update channel'), false);
+  assert.equal(labels[0], 'Version 3.0.0 (beta)');
+});
