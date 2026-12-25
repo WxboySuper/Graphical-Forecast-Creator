@@ -1,4 +1,3 @@
-import type { Feature } from 'geojson';
 import type { DayType, ForecastCycle, OutlookDay } from '../../types/outlooks';
 import { getDiscussionForGrouping, getDiscussionGroupingForDay } from '../../utils/discussionGrouping';
 
@@ -14,8 +13,9 @@ function publicDiscussion(cycle: ForecastCycle, day: OutlookDay) {
 /** Strip draft metadata and feature properties before sending the selected outlooks. */
 function publicDay(cycle: ForecastCycle, item: OutlookDay) {
   const { validDate, issueDate, issuanceTime, lowProbabilityOutlooks, outlookOpacities } = item.metadata;
-  const outlooks = Object.fromEntries(Object.entries<Map<string, Feature[]> | undefined>(item.data).map(([type, map]) => [
-    type, Array.from(map ?? []).map(([label, features]) => [
+  const fields = ['tornado', 'wind', 'hail', 'categorical', 'totalSevere', 'day4-8'] as const;
+  const outlooks = Object.fromEntries(fields.filter(type => item.data[type]).map(type => [
+    type, Array.from(item.data[type] ?? []).map(([label, features]) => [
       label, features.map(({ geometry, properties }) => ({
         type: 'Feature', geometry, properties: { isSignificant: properties?.isSignificant === true },
       })),
