@@ -67,19 +67,32 @@ const localCardDate = (card: GradeCard): string | null => {
 };
 
 const wholePercentages = (counts: Record<HazardKey, number>, total: number): Record<HazardKey, number> => {
-  const shares = HAZARDS.map((hazard) => {
-    const exact = (counts[hazard] / total) * 100;
-    return { hazard, value: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  // Hazards with the same count move together, so equal counts never show different shares.
+  const groups = Array.from(new Set(HAZARDS.map((hazard) => counts[hazard]))).map((count) => {
+    const exact = (count / total) * 100;
+    return {
+      hazards: HAZARDS.filter((hazard) => counts[hazard] === count),
+      count,
+      value: Math.floor(exact),
+      remainder: exact - Math.floor(exact),
+    };
   });
-  let remaining = 100 - shares.reduce((sum, share) => sum + share.value, 0);
-  shares.slice().sort((a, b) => b.remainder - a.remainder || HAZARDS.indexOf(a.hazard) - HAZARDS.indexOf(b.hazard))
-    .slice(0, remaining)
-    .forEach(({ hazard }) => {
-      const share = shares.find((item) => item.hazard === hazard);
-      if (share) share.value += 1;
-      remaining -= 1;
+  let remaining = 100 - groups.reduce((sum, group) => sum + group.value * group.hazards.length, 0);
+  // A group too large for what is left stays down, and no smaller count may pass it. The total can then read 99.
+  let ceiling = Number.POSITIVE_INFINITY;
+  [...groups]
+    .sort((a, b) => b.remainder - a.remainder || b.count - a.count)
+    .forEach((group) => {
+      if (group.hazards.length <= remaining && group.value + 1 <= ceiling) {
+        remaining -= group.hazards.length;
+        group.value += 1;
+      } else if (group.remainder > 0) {
+        ceiling = Math.min(ceiling, group.value);
+      }
     });
-  return Object.fromEntries(shares.map(({ hazard, value }) => [hazard, value])) as Record<HazardKey, number>;
+  return Object.fromEntries(
+    groups.flatMap((group) => group.hazards.map((hazard) => [hazard, group.value])),
+  ) as Record<HazardKey, number>;
 };
 
 const centerOf = (points: LedgerPoint[]): LonLat | null => points.length
