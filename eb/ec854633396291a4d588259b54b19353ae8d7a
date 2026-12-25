@@ -1,0 +1,21 @@
+docs/operations/cutover-runbook.md
+  s_0cd2f443c77df1::t_3a7b3af8cfa23e 171-193,196-197,200
+docs/operations/v3-account-secret-inventory.md
+  s_0cd2f443c77df1::t_666d3f98434f51 7,11-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebec854633396291a4d588259b54b19353ae8d7a",
+  "prompts": {},
+  "sessions": {
+    "s_0cd2f443c77df1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-907e-76b0-a7ba-2718612ab26b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
