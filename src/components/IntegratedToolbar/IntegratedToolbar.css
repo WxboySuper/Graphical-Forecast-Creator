@@ -119,6 +119,16 @@
   }
 }
 
+@media (min-width: 641px) and (max-width: 1350px) {
+  .tabbed-integrated-toolbar__section {
+    --tabbed-toolbar-section-label-width: 4rem;
+  }
+
+  .tabbed-integrated-toolbar__row > div {
+    gap: 0.5rem;
+  }
+}
+
 .tabbed-integrated-toolbar__action-group {
   background: transparent;
   border: 0;
