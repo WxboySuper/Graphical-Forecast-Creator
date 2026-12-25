@@ -1,6 +1,6 @@
 /** Copy for the story scenes: cover, the year in numbers, monthly rhythm, the focus journey, and the shift. */
 import type { FocusStop, ShiftSummary } from './derive';
-import { isSteadyFocus } from './derive';
+import { cameBack, isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import {
   MONTH_NAMES,
@@ -147,6 +147,9 @@ const journeyDiscussionCaption = ({ stops, north, latSpan }: JourneyCaptionInput
     north.month === start.month
       ? `${MONTH_NAMES[north.month]} was already the northernmost centre at ${formatLat(north)}.`
       : `The focus centre reached ${formatLat(north)} by ${MONTH_NAMES[north.month]}.`;
+  if (north.month === end.month && north.month !== start.month) {
+    return `${MONTH_NAMES[start.month]} opened near ${formatLat(start)}, ${formatLon(start)}. It finished at its northernmost, near ${formatLat(end)}, ${formatLon(end)} in ${MONTH_NAMES[end.month]}, a ${formatDegrees({ value: latSpan })} latitude range.`;
+  }
   return `${MONTH_NAMES[start.month]} opened near ${formatLat(start)}, ${formatLon(start)}. ${northLine} It finished near ${formatLat(end)}, ${formatLon(end)} in ${MONTH_NAMES[end.month]}, a ${formatDegrees({ value: latSpan })} latitude range.`;
 };
 
@@ -154,11 +157,13 @@ const journeyDiscussionCaption = ({ stops, north, latSpan }: JourneyCaptionInput
 const journeyPlayfulCaption = ({ stops, north }: JourneyStops): string => {
   const start = stops[0];
   const end = stops[stops.length - 1];
-  const climb =
-    north.month === start.month
-      ? `${MONTH_NAMES[start.month]} was already the northernmost stop at ${formatLat(north)}`
-      : `${MONTH_NAMES[start.month]} sat near ${formatLat(start)}. By ${MONTH_NAMES[north.month]} your focus had climbed to ${formatLat(north)}`;
-  return `${climb}, and ${MONTH_NAMES[end.month]} brought it back to ${formatLat(end)}. Not lost. Just covering ground.`;
+  const signOff = 'Not lost. Just covering ground.';
+  if (north.month === start.month) {
+    return `${MONTH_NAMES[start.month]} was already the northernmost stop at ${formatLat(north)}, and ${MONTH_NAMES[end.month]} finished at ${formatLat(end)}. ${signOff}`;
+  }
+  const climb = `${MONTH_NAMES[start.month]} sat near ${formatLat(start)}. By ${MONTH_NAMES[north.month]} your focus had climbed to ${formatLat(north)}`;
+  if (north.month === end.month) return `${climb}, and that is where it finished. ${signOff}`;
+  return `${climb}, and ${MONTH_NAMES[end.month]} brought it back to ${formatLat(end)}. ${signOff}`;
 };
 
 /** Picks the journey caption, or empty text when there are too few centres. */
@@ -238,11 +243,19 @@ const emptySplitCopy = (): YearCopy['split'] => ({
 
 /** Discussion-voice body explaining the two layers and gap. */
 const splitDiscussionBody = ({ shift }: { shift: ShiftSummary }): string =>
-  `The top layer holds the ${MONTH_NAMES[shift.to.month]} centre near ${formatLat(shift.to)}; the bottom holds ${MONTH_NAMES[shift.from.month]} near ${formatLat(shift.from)}. Slide them apart: the gap is about ${formatMiles({ miles: shift.miles })} miles, and by ${MONTH_NAMES[shift.closingTo.month]} the centre was back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}.`;
+  `The top layer holds the ${MONTH_NAMES[shift.to.month]} centre near ${formatLat(shift.to)}; the bottom holds ${MONTH_NAMES[shift.from.month]} near ${formatLat(shift.from)}. Slide them apart: the gap is about ${formatMiles({ miles: shift.miles })} miles${
+    cameBack(shift)
+      ? `, and by ${MONTH_NAMES[shift.closingTo.month]} the centre was back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}.`
+      : '. The latest centre on record is still about that far out.'
+  }`;
 
 /** Playful body explaining the two layers and gap. */
 const splitPlayfulBody = ({ shift }: { shift: ShiftSummary }): string =>
-  `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they look like one world. Pull the layers apart: ${MONTH_NAMES[shift.to.month]} was looking about ${formatMiles({ miles: shift.miles })} miles from where ${MONTH_NAMES[shift.from.month]} started. By ${MONTH_NAMES[shift.closingTo.month]} you were back within roughly ${formatMiles({ miles: shift.closingMiles })} miles.`;
+  `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they look like one world. Pull the layers apart: ${MONTH_NAMES[shift.to.month]} was looking about ${formatMiles({ miles: shift.miles })} miles from where ${MONTH_NAMES[shift.from.month]} started.${
+    cameBack(shift)
+      ? ` By ${MONTH_NAMES[shift.closingTo.month]} you were back within roughly ${formatMiles({ miles: shift.closingMiles })} miles.`
+      : ' And that is about where the trail ends.'
+  }`;
 
 /** Layer names, coordinates, connector, and stat derived from the shift. */
 const shiftLayerLabels = ({ shift }: { shift: ShiftSummary }) => ({
@@ -253,7 +266,9 @@ const shiftLayerLabels = ({ shift }: { shift: ShiftSummary }) => ({
   layerBottomCoord: formatLat(shift.from),
   layerBottomTag: 'Start of the year',
   connector: `about ${formatMiles({ miles: shift.miles })} miles apart`,
-  stat: `By ${MONTH_NAMES[shift.closingTo.month]}: back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}`,
+  stat: cameBack(shift)
+    ? `By ${MONTH_NAMES[shift.closingTo.month]}: back within about ${formatMiles({ miles: shift.closingMiles })} miles of ${MONTH_NAMES[shift.from.month]}`
+    : `${MONTH_NAMES[shift.closingTo.month]}: still about ${formatMiles({ miles: shift.closingMiles })} miles from ${MONTH_NAMES[shift.from.month]}`,
 });
 
 /** Discussion-voice copy for the SHIFT split scene. */
@@ -275,14 +290,14 @@ const playfulSplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split']
 });
 
 /** Split copy for a year whose focus never moved far enough to call it a shift. */
-const steadySplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split'] => ({
+const steadySplitCopy = ({ voice, shift }: { voice: Voice; shift: ShiftSummary }): YearCopy['split'] => ({
   ...shiftLayerLabels({ shift }),
-  eyebrow: 'The shift',
+  eyebrow: voice === 'discussion' ? '.SHIFT...' : 'The shift',
   heading: 'Same map. Same spot.',
   body: `Stack ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} on the same map and they line up. Your monthly focus stayed in the same area all year.`,
   footnote: 'Measured between the coarse monthly centres, so small moves do not show.',
   layerTopTag: 'Same area',
-  connector: 'stayed together',
+  connector: 'same spot',
   stat: `By ${MONTH_NAMES[shift.closingTo.month]}: still in the same area as ${MONTH_NAMES[shift.from.month]}`,
 });
 
@@ -290,6 +305,6 @@ const steadySplitCopy = ({ shift }: { shift: ShiftSummary }): YearCopy['split'] 
 export const buildSplitCopy = ({ voice, derived }: { voice: Voice; derived: CopyContext['derived'] }): YearCopy['split'] => {
   const { shift } = derived;
   if (!shift) return emptySplitCopy();
-  if (isSteadyFocus(shift)) return steadySplitCopy({ shift });
+  if (isSteadyFocus(shift)) return steadySplitCopy({ voice, shift });
   return voice === 'discussion' ? discussionSplitCopy({ shift }) : playfulSplitCopy({ shift });
 };

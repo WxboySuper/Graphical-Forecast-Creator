@@ -70,3 +70,12 @@ export const joinWithAnd = (parts: ReadonlyArray<string>): string => {
   const head = parts.slice(0, -1).join(', ');
   return parts.length === 2 ? `${parts[0]} and ${parts[1]}` : `${head} and ${parts[parts.length - 1]}`;
 };
+
+/** Longer ties are counted instead of listing every month. */
+export const MAX_NAMED_MONTHS = 3;
+
+/** "March and May", or "5 months" for a long tie. */
+export const nameMonths = ({ months }: { months: ReadonlyArray<{ month: number }> }): string =>
+  months.length > MAX_NAMED_MONTHS
+    ? `${months.length} months`
+    : joinWithAnd(months.map((entry) => MONTH_NAMES[entry.month]));
