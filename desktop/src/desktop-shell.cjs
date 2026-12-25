@@ -96,6 +96,9 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
 /** Without a title, Electron heads the Save dialog with the download's blob: or data: URL. */
 const nameSaveDialog = (item) => item.setSaveDialogOptions({ title: 'Save As' });
 
+/** Register the download handler on the session used by the window. */
+const registerDownloadHandling = (session) => session.on('will-download', (_event, item) => nameSaveDialog(item));
+
 module.exports = {
   CHANNEL_LABELS,
   DESKTOP_COMMANDS,
@@ -106,6 +109,7 @@ module.exports = {
   isDesktopCommand,
   isTrustedAppFrame,
   nameSaveDialog,
+  registerDownloadHandling,
   normalizeTitleBarTheme,
   titleBarOverlayFor,
 };

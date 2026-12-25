@@ -165,7 +165,12 @@ test('Save dialogs get a title, so Electron does not show the download URL, and 
   assert.deepEqual(calls, [{ title: 'Save As' }]);
 });
 
-test('the app names the Save dialog of every download', () => {
-  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.cjs'), 'utf8');
-  assert.match(main, /session\.defaultSession\.on\('will-download', \(_event, item\) => nameSaveDialog\(item\)\)/);
+test('download handling registers on the session and names each Save dialog', () => {
+  const { registerDownloadHandling } = require('../src/desktop-shell.cjs');
+  let listener;
+  const session = { on: (event, callback) => { assert.equal(event, 'will-download'); listener = callback; } };
+  registerDownloadHandling(session);
+  const calls = [];
+  listener({}, { setSaveDialogOptions: (options) => calls.push(options) });
+  assert.deepEqual(calls, [{ title: 'Save As' }]);
 });
