@@ -1,0 +1,51 @@
+cloudflare/beta-worker-rate-limit.mjs
+  s_e16790fce1f2d6::t_6a320273c6aecf 23
+cloudflare/share-links.mjs
+  s_e16790fce1f2d6::t_cca86009d0542c 19,27,43,59-73,138,159
+  s_e16790fce1f2d6::t_6a320273c6aecf 139-143,152-158
+cloudflare/share-links.test.mjs
+  s_550b7fe1d9c3ca::t_46a6f5d7859feb 60,123-125,291-337,367-374
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_550b7fe1d9c3ca::t_aa3da02bdbff43 58-59
+cloudflare/beta-clerk-d1-worker.mjs
+  s_e16790fce1f2d6::t_f0fd69d56f945b 1740
+  s_e16790fce1f2d6::t_81ff22b85f6a5d 2002-2005
+src/features/shareLinks/SharedForecastPage.tsx
+  s_e16790fce1f2d6::t_e8701e765ea582 16,28,64
+  s_e16790fce1f2d6::t_56dd5426f73f6f 23-27,29-32,46-49
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_550b7fe1d9c3ca::t_aa3da02bdbff43 71-72
+cloudflare/production-api-parity.test.mjs
+  s_550b7fe1d9c3ca::t_0b38fcb8c7eeac 142
+cloudflare/migrations/0010_share_link_reports.sql
+  s_e16790fce1f2d6::t_29dedad3b359e3 1-10
+cloudflare/beta-worker-test-mock.mjs
+  s_550b7fe1d9c3ca::t_0b38fcb8c7eeac 687
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_550b7fe1d9c3ca::t_b64e8469a0dc12 3296-3298
+  s_550b7fe1d9c3ca::t_86808fbe2de14e 3262,3284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dccb77fd98b055b7f7c6d6f5e5503d5bc60a9ff6",
+  "prompts": {},
+  "sessions": {
+    "s_550b7fe1d9c3ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af8b-1ed8-7932-b9a3-4680fb6ae187",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_e16790fce1f2d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-7fb2-7161-90b4-55c609b6b27f",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
