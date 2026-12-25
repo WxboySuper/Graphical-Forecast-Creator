@@ -12,7 +12,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 1. **Approve.** The release owner sets the window and approves the run.
 2. **Fill in the incident gates** below.
-3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)).
+3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)). Desktop is excluded from the v3 freeze and release gates. It remains Desktop Beta only; no stable 3.x desktop build will be published.
 4. **Set the hostname.** Replace `SET_PRODUCTION_CLERK_D1_HOSTNAME` in `cloudflare/wrangler.production.clerk-d1.jsonc` with `app.gfcweather.com`. It appears three times: the route pattern, `PUBLIC_ORIGIN` and `CORS_ALLOWED_ORIGINS`. Make the change on `main` and on `stable/3.x`. `scripts/resolve-production-auth-backend.mjs` refuses `clerk-d1` while the placeholder remains.
 5. **D1.** Create or confirm the `gfc-production` database and the `PRODUCTION_D1_DATABASE_ID` secret. `scripts/prepare-production-clerk-d1-config.mjs` injects the id into `cloudflare/wrangler.production.clerk-d1.generated.jsonc`. It does not set the hostname.
 6. **R2.** Confirm the `gfc-production-firestore-migration-snapshot` and `gfc-production-tstm` buckets exist.
@@ -50,6 +50,27 @@ Check the manifest against the full snapshot:
 ```bash
 EXPECTED_BETA_FIREBASE_PROJECT_ID=<project-id> node scripts/verify-beta-snapshot-manifest.mjs manifest <manifest.json> <full-snapshot.jsonl> <hashes-out>
 ```
+
+Compare entitlement counts before the switch and again after the D1 import using local JSONL exports only:
+
+```bash
+node scripts/check-entitlement-sync.mjs <firestore-entitlements.jsonl> <d1-entitlements.jsonl>
+```
+
+Create the Firestore input from the snapshot with `jq` (the snapshot records use `path` and `data` fields):
+
+```bash
+jq -c 'select(.path | startswith("userEntitlements/")) | .data' <full-snapshot.jsonl> > <firestore-entitlements.jsonl>
+```
+
+For D1, load the SQL backup into a disposable local SQLite file, then export only `data_json` from the entitlement table. Do not use a remote D1 command for this count:
+
+```bash
+sqlite3 <local-d1-copy.db> < <d1-backup.sql>
+sqlite3 -json <local-d1-copy.db> 'SELECT data_json FROM user_entitlements ORDER BY user_id;' | jq -c '.[] | .data_json | fromjson' > <d1-entitlements.jsonl>
+```
+
+Each line must be one entitlement object, or a D1 row with `data_json` containing that object. The check reads both files and prints only total and `premiumActive` counts. Keep the exports outside the repository. Run it before the switch against the Firestore export and the current D1 state, then after the switch against fresh exports. It is a count comparison, not proof that individual accounts match; investigate any count difference using the approved private release process.
 
 ### 3. Upload the snapshot and verify it
 
@@ -100,7 +121,7 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 | Alert owner and backup | Alert the release owner. No backup owner. |
 | Where errors are watched | Sentry. Create the alert rules listed below by hand before the window. Worker error events and frontend errors can be inspected in Sentry. |
 | Error rate and latency thresholds | Abort if more than 2% of requests fail, or p95 request latency exceeds 3 seconds, for 10 minutes. The Clerk+D1 Worker sends one low-cardinality Sentry transaction per `/api` request with status class and duration. Sampling is 100%, so these Worker measurements represent the full API request population at the cost of one Sentry transaction per request. Frontend tracing remains sampled at 10%. |
-| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Migration exceptions are reported. Handled sign-in failures, Stripe delivery failures, and paid-account entitlement mismatches require Sentry events before these gates can be monitored there. Check Clerk and Stripe dashboards and account state directly. |
+| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Unmapped migration exceptions are reported. Snapshot configuration, identity, quota, data, and linked-email refusals can return before Sentry reporting; inspect migration responses directly and treat any 4xx/5xx migration response as a failed migration. Handled sign-in failures, Stripe delivery failures, and paid-account entitlement mismatches require Sentry events before these gates can be monitored there. Check Clerk and Stripe dashboards and account state directly. |
 | Log retention and privacy handling | Use Sentry's default retention. Do not put emails or tokens in logs or events. The Worker reporter scrubs exception text and excludes request/user data. |
 | Soak period and rollback triggers | Soak for 72 hours. Freeze writes immediately on data loss, wrong-account data, or broken billing. |
 
@@ -157,3 +178,5 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 ```bash
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
+
+

@@ -2284,10 +2284,11 @@ const parseSentryEnvelope = (body) => {
 
 /** Asserts one captured envelope carries the source tag and none of the given strings. Returns the payload. */
 const assertSentryReport = (calls, source, secrets = []) => {
-  assert.equal(calls.length, 1);
-  const { payload } = parseSentryEnvelope(calls[0].init.body);
+  const errorCalls = calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+  assert.equal(errorCalls.length, 1);
+  const { payload } = parseSentryEnvelope(errorCalls[0].init.body);
   assert.equal(payload.tags.source, source);
-  const bodyText = String(calls[0].init.body);
+  const bodyText = String(errorCalls[0].init.body);
   for (const secret of secrets) assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
   return payload;
 };
@@ -2463,13 +2464,18 @@ const settingsFailureEnv = (message) => {
 test('beta Worker request failures reach Sentry scrubbed and still return the generic 500', async () => {
   const env = settingsFailureEnv('settings read failed for user_beta_test test@example.com cus_123456');
   const recorder = recordSentryPosts(clerkProfileFallbackFetch);
+  const logs = [];
+  const originalError = console.error;
+  console.error = (...values) => logs.push(values.join(' '));
   let response;
   try {
     response = await call('/api/me/bootstrap', env);
-  } finally { recorder.restore(); }
+  } finally { recorder.restore(); console.error = originalError; }
   assert.equal(response.status, 500);
   assert.deepStrictEqual(await response.json(), { error: 'The beta API request failed.' });
   assertSentryReport(recorder.calls, 'request-failed', ['user_beta_test', 'test@example.com', 'cus_123456']);
+  assert.equal(logs.length, 1);
+  assert.ok(!/user_beta_test|test@example\.com|cus_123456/.test(logs.join(' ')), 'console output must not include account identifiers or email addresses');
 });
 
 test('beta Worker request failures are reported via waitUntil when a context is available', async () => {
@@ -2484,7 +2490,7 @@ test('beta Worker request failures are reported via waitUntil when a context is 
     }), env, ctx);
   } finally { recorder.restore(); }
   assert.equal(response.status, 500);
-  assert.equal(pendingDeliveries.length, 1);
+  assert.equal(pendingDeliveries.length, 2, 'error and request measurement are registered with waitUntil');
   await Promise.all(pendingDeliveries);
   assertSentryReport(recorder.calls, 'request-failed');
 });
@@ -2530,9 +2536,22 @@ test('Stripe cleanup queue failures reach Sentry without the customer id and sti
     }
     return Promise.resolve(new Response(null, { status: 404 }));
   });
+  const originalError = console.error;
+  const errorLogs = [];
+  console.error = (...args) => errorLogs.push(args);
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
-  } finally { recorder.restore(); }
+  } finally {
+    recorder.restore();
+    console.error = originalError;
+  }
+  assert.equal(errorLogs.length, 1);
+  assert.match(errorLogs[0][0], /Stripe deletion will retry/);
+  assert.equal(typeof errorLogs[0][1], 'string');
+  assert.ok(errorLogs[0][1].length > 0, 'log must include the scrubbed error detail');
+  for (const secret of ['cus_123456', 'test@example.com']) {
+    assert.ok(!errorLogs.flat().join(' ').includes(secret), `log must not contain ${secret}`);
+  }
   assert.equal(recorder.calls.length, 1);
   const { payload } = parseSentryEnvelope(recorder.calls[0].init.body);
   assert.deepStrictEqual(payload.tags, { service: 'gfc-beta-worker', source: 'stripe-cleanup-failed', code: 'api_error' });
@@ -3756,3 +3775,4 @@ test('desktop sign-in ticket treats a Clerk reply without a token as a failure',
     assert.equal(response.status, 502);
   });
 });
+
