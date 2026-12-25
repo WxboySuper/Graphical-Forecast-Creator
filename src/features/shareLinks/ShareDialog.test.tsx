@@ -13,7 +13,10 @@ jest.mock('../../lib/telemetry', () => ({ trackEvent: jest.fn() }));
 const day = { metadata: { validDate: 'today', issueDate: 'today', issuanceTime: '0600' }, data: { wind: new Map() } };
 const cycle = { cycleDate: '2026-05-01', currentDay: 1, days: {
   1: { ...day, day: 1 },
-  2: { ...day, day: 2, discussion: { mode: 'diy', diyContent: 'Wind', forecasterName: 'private', lastModified: 'private' } },
+  2: { ...day, day: 2, discussion: {
+    mode: 'diy', diyContent: 'Wind', forecasterName: 'private', lastModified: 'private',
+    validStart: '2026-05-02T12:00:00Z', validEnd: '2026-05-03T12:00:00Z',
+   } },
 } } as unknown as ForecastCycle;
 const link = { id: 'example', days: [2], cycleDate: cycle.cycleDate, expiresAt: '2026-05-08' };
 const reply = (body: unknown, status = 200) =>
@@ -57,7 +60,7 @@ it('creates only selected days, copies the public URL and revokes', async () => 
   const [path, init] = (fetchBetaApi as jest.Mock).mock.calls[1];
   expect(path).toBe('/api/share-links');
   expect(init.method).toBe('POST');
-  expect(JSON.parse(init.body).snapshot.days).toMatchObject([{ day: 2, discussion: { diyContent: 'Wind' } }]);
+  expect(JSON.parse(init.body).snapshot.days).toMatchObject([{ day: 2, discussion: { diyContent: 'Wind', validStart: '2026-05-02T12:00:00Z', validEnd: '2026-05-03T12:00:00Z' } }]);
   expect(init.body).not.toContain('private');
   fireEvent.click(screen.getByText('Revoke'));
   await waitFor(() => expect(screen.queryByText('Copy link')).toBeNull());
@@ -96,8 +99,8 @@ it('explains invalid display names before submitting', async () => {
 
 it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async () => {
   const grouped = { ...cycle, currentDay: 5, days: {
-    4: { ...day, day: 4, discussion: cycle.days[2]?.discussion },
-    5: { ...day, day: 5 },
+    4: { ...day, data: { 'day4-8': new Map() }, day: 4, discussion: cycle.days[2]?.discussion },
+    5: { ...day, data: { 'day4-8': new Map() }, day: 5 },
   } } as ForecastCycle;
   reply({ limit: 3, links: [] });
   reply({ link });
@@ -109,5 +112,5 @@ it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async
   fireEvent.click(create);
   await screen.findByText('Copy link');
   const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
-  expect(body.snapshot.days).toMatchObject([{ day: 5, discussion: { diyContent: 'Wind' } }]);
+  expect(body.snapshot.days).toMatchObject([{ day: 5, discussion: { diyContent: 'Wind', validStart: '2026-05-02T12:00:00Z', validEnd: '2026-05-03T12:00:00Z' } }]);
 });
