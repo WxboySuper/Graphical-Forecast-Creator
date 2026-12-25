@@ -49,7 +49,11 @@ type ClerkWindow = Window & {
   Clerk?: { publishableKey?: string; user?: { id: string } | null; session?: { getToken(): Promise<string> } | null; signOut(): Promise<void> };
 };
 
-const signedInId = (page: Page) => page.evaluate(() => (window as ClerkWindow).Clerk?.user?.id ?? null).catch(() => null);
+const signedInId = (page: Page) => page.evaluate(() => (window as ClerkWindow).Clerk?.user?.id ?? null).catch((error: Error) => {
+  // Sign-out and sign-in redirect the page; only that is expected here.
+  if (error.message.includes('Execution context was destroyed')) return null;
+  throw error;
+});
 
 async function openAuthCard(page: Page, mode: 'Sign in' | 'Create account'): Promise<void> {
   const { origin, keys } = requireEnv();
@@ -90,7 +94,9 @@ export async function signUp(page: Page): Promise<Account> {
   if (await legal.isVisible()) await legal.check();
   await submitClerkForm(page);
   await finishVerification(page);
-  return { ...credentials, id: (await signedInId(page)) as string };
+  let id: string | null = null;
+  await expect.poll(async () => (id = await signedInId(page))).not.toBeNull();
+  return { ...credentials, id: id as unknown as string };
 }
 
 export async function signIn(page: Page, account: Account): Promise<void> {
