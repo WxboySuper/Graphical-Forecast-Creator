@@ -2338,6 +2338,19 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.equal('request' in payload, false);
 });
 
+test('paid entitlement loss reporting sends a fixed private-data-free Sentry event and never throws', async () => {
+  const recorder = recordSentryPosts();
+  try {
+    await __test.reportPaidEntitlementLoss(null, { SENTRY_DSN: BETA_SENTRY_DSN }, 'stripe-entitlement-webhook-write-failed');
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally { recorder.restore(); }
+  const payload = assertSentryReport(recorder.calls, 'stripe-entitlement-webhook-write-failed', [
+    'user_beta_test', 'test@example.com', 'cus_123', 'sub_123',
+  ]);
+  assert.deepStrictEqual(payload.fingerprint, ['gfc-beta-worker', 'billing', 'paid-entitlement-missing']);
+  assert.match(payload.exception.values[0].value, /Active Stripe subscription/);
+});
+
 test('Stripe webhook failures report stable fingerprints without private identifiers', async () => {
   const recorder = recordSentryPosts();
   const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_private', SENTRY_DSN: BETA_SENTRY_DSN };

@@ -86,14 +86,18 @@ async function refreshMigratedStripeEntitlement(env, userId) {
   await env.DB.prepare(`INSERT INTO user_entitlements (user_id, data_json, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
     .bind(userId, JSON.stringify(attempted), attemptedAt).run();
+  let stripeShowsActive = false;
   try {
     const subscription = await findMigratedStripeSubscription(env, entitlement);
+    stripeShowsActive = hasActiveStripeStatus(stripeStatus(subscription, 'inactive'));
     const updated = buildMigratedStripeEntitlement({ entitlement, attempted, userId, subscription, attemptedAt });
     await env.DB.prepare(`INSERT INTO user_entitlements (user_id, data_json, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
       .bind(userId, JSON.stringify(updated), attemptedAt).run();
+    if (stripeShowsActive && !updated.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-refresh-non-premium');
   } catch (error) {
     console.warn('[beta-worker] migrated Stripe entitlement sync will retry', formatErrorForLog(error));
+    if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-refresh-failed');
   }
 }
 
@@ -1141,6 +1145,7 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
       .bind(`stripe:${event.id}:${metricType === 'upgrades' ? 'upgrade' : 'cancellation'}`, entitlement.updatedAt.slice(0, 10), event.id, metricType, ownerId, ownerId, event.id));
   }
   await saveStripeEntitlementBatch(db, statements, event.id, metricType);
+  return entitlement;
 }
 
 /** Routes invoice events to the invoice handler and all other events to subscription handling. */
@@ -1355,7 +1360,7 @@ async function processStripeInvoiceEvent(event, object, env) {
   if (identity.owner) {
     // A null subscription means it is gone at Stripe; the write then records
     // the inactive fallback instead of acking with stale premium preserved.
-    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB, env });
     return null;
   }
   console.warn('[beta-worker] Stripe invoice event has no known or deleted billing account; returning 503 for retry');
@@ -1379,7 +1384,7 @@ async function processStripeSubscriptionEvent(event, object, env) {
   if (await cleanupDeletedCheckoutIfNeeded({ isCheckout, session: object, subscription, identity, env })) return null;
   if (lookupError) throw lookupError;
   if (identity.owner) {
-    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB, env });
     return null;
   }
   return handleStripeOwnerNotFound(identity, env);
@@ -1470,9 +1475,16 @@ const readStripeSubscription = (event, object, env, isCheckout) => {
   return stripeRequest(env, `subscriptions/${encodeURIComponent(object.subscription)}`, null, { method: 'GET' });
 };
 
-async function updateStripeEntitlementForOwner({ event, owner, subscription, object, db }) {
+async function updateStripeEntitlementForOwner({ event, owner, subscription, object, db, env }) {
   const prior = await readJsonRecord(db, 'user_entitlements', owner.clerk_id) || {};
-  await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
+  const stripeShowsActive = hasActiveStripeStatus(stripeStatus(subscription, 'inactive'));
+  try {
+    const entitlement = await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
+    if (stripeShowsActive && !entitlement?.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-non-premium');
+  } catch (error) {
+    if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-write-failed');
+    throw error;
+  }
 }
 
 async function handleStripeOwnerNotFound(identity, env) {
@@ -1827,6 +1839,11 @@ function reportWorkerError(ctx, env, error, source, fingerprint) {
   }
 }
 
+function reportPaidEntitlementLoss(ctx, env, source) {
+  return reportWorkerError(ctx, env, new Error('Active Stripe subscription did not result in premium entitlement.'), source,
+    ['gfc-beta-worker', 'billing', 'paid-entitlement-missing']);
+}
+
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
 async function reportScheduledFailure(ctx, env, source, message, error) {
   console.error(message, formatErrorForLog(error));
@@ -2044,4 +2061,4 @@ export default {
   },
 };
 
-export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };
+export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, reportPaidEntitlementLoss, clearAuthCache: () => clearAuthProfileCache() };
