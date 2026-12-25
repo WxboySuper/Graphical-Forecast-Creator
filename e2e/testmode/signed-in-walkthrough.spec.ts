@@ -12,7 +12,11 @@ test('signed-in account settings, workflow awareness and custom products', async
   created.userIds.push(account.id);
   await ensureAccountRow(page, account);
 
-  const settings = await api(page, '/api/user/settings');
+  let settings = await api(page, '/api/user/settings');
+  await expect.poll(async () => {
+    settings = await api(page, '/api/user/settings');
+    return settings.body?.settings ?? null;
+  }, { timeout: 30_000 }).not.toBeNull();
   expect(settings.status).toBe(200);
   expect((await api(page, '/api/user/settings', 'PUT', settings.body ?? {})).status).toBe(200);
 
