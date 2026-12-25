@@ -1,0 +1,19 @@
+.github/workflows/deploy-main-to-vps.yml
+  s_c336634486abff::t_78228b9b9541f4 80-81,103-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f08ff50cbdcc1eca9fd8d9e5b5e5d6f8f6cc141",
+  "prompts": {},
+  "sessions": {
+    "s_c336634486abff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9899508b-c753-47e1-9d35-239bcbb31eb6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
