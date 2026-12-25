@@ -93,7 +93,7 @@ async function refreshMigratedStripeEntitlement(env, userId) {
       ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
       .bind(userId, JSON.stringify(updated), attemptedAt).run();
   } catch (error) {
-    console.warn('[beta-worker] migrated Stripe entitlement sync will retry', error instanceof Error ? error.message : 'Stripe lookup failed');
+    console.warn('[beta-worker] migrated Stripe entitlement sync will retry', formatErrorForLog(error));
   }
 }
 
@@ -1643,7 +1643,7 @@ async function ensureUserForRequest(identity, env, ctx) {
 async function migrationErrorResponse(error, env, ctx) {
   const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
   if (mapped) return mapped;
-  console.error('[beta-worker] migration failed', error);
+  console.error('[beta-worker] migration failed', formatErrorForLog(error));
   await reportWorkerError(ctx, env, error, 'migration-failed');
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
 }
@@ -1696,7 +1696,7 @@ async function cleanUpStripeCustomer(env, ctx, row) {
       await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
       return;
     }
-    console.error('[beta-worker] Stripe deletion will retry', row.stripe_customer_id);
+    console.error('[beta-worker] Stripe deletion will retry');
     await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
     const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
     const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
@@ -1815,7 +1815,7 @@ async function reportScheduledFailure(ctx, env, source, message, error) {
 }
 
 async function workerErrorResponse(error, env, ctx) {
-  console.error('[beta-worker] request failed', error);
+  console.error('[beta-worker] request failed', formatErrorForLog(error));
   await reportWorkerError(ctx, env, error, 'request-failed');
   return authenticationError(error) || snapshotQuotaError(error) || requestTimeoutError(error) || json({ error: 'The beta API request failed.' }, 500);
 }

@@ -153,6 +153,15 @@ test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate name
   assert.equal(new Set(namespaces).size, namespaces.length, 'every limiter binding has its own namespace');
 });
 
+test('production Clerk+D1 config exposes sampled Worker logs and traces like beta', () => {
+  const beta = parseJsonc(source('./wrangler.beta.clerk-d1.jsonc')).observability;
+  const production = parseJsonc(source('./wrangler.production.clerk-d1.jsonc')).observability;
+  assert.deepEqual(production, beta);
+  assert.equal(production.enabled, true);
+  assert.equal(production.logs.invocation_logs, true);
+  assert.equal(production.traces.enabled, true);
+});
+
 /** Every method and path the Worker source registers. */
 const collectWorkerRoutes = () => {
   const routes = new Set([...worker.api.matchAll(/'((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^']+)'\s*:/g)].map((m) => m[1]));
