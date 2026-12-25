@@ -2495,6 +2495,41 @@ test('beta Worker request failures are reported via waitUntil when a context is 
   assertSentryReport(recorder.calls, 'request-failed');
 });
 
+test('beta Worker request measurements report response status and duration without identifiers', async () => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => pendingDeliveries.push(promise) };
+  try {
+    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env, ctx);
+    assert.equal(response.status, 200);
+    await Promise.all(pendingDeliveries);
+  } finally { recorder.restore(); }
+  const measurements = recorder.calls.map((call) => parseSentryEnvelope(call.init.body)).find(({ item }) => item.type === 'transaction');
+  assert.ok(measurements, 'request transaction is sent');
+  assert.equal(measurements.payload.measurements['http.response.status_code'].value, 200);
+  assert.equal(measurements.payload.measurements['http.server.duration'].unit, 'millisecond');
+  assert.ok(Number.isFinite(measurements.payload.measurements['http.server.duration'].value));
+  assert.ok(measurements.payload.measurements['http.server.duration'].value >= 0);
+  assert.doesNotMatch(String(recorder.calls[0].init.body), /test@example\.com|user_beta_test|cus_123456|sub_[A-Za-z0-9]+/);
+});
+
+test('beta Worker Sentry reporting errors do not change the API response', async () => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('Sentry unavailable'); };
+  const pendingDeliveries = [];
+  try {
+    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env, {
+      waitUntil: (promise) => pendingDeliveries.push(promise),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).billingEnabled, true);
+    await Promise.all(pendingDeliveries);
+    assert.equal(response.status, 200);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('beta Worker request failures still report and respond when waitUntil throws', async () => {
   const env = settingsFailureEnv('settings read failed');
   const recorder = recordSentryPosts(clerkProfileFallbackFetch);
@@ -3775,4 +3810,3 @@ test('desktop sign-in ticket treats a Clerk reply without a token as a failure',
     assert.equal(response.status, 502);
   });
 });
-
