@@ -104,6 +104,21 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 | Log retention and privacy handling | **OWNER TO DECIDE** (the config samples all logs and traces) |
 | Soak period and rollback triggers | **OWNER TO DECIDE** |
 
+### Read-only error checks
+
+These checks use Cloudflare's existing dashboards and do not create a dashboard, saved view, alert, or database object. The production Worker config enables invocation logs and traces. To inspect Worker errors, open **Workers & Pages**, select `gfc-production-clerk-d1`, then open **Observability** and filter the time range and level to errors. Open an invocation to inspect its exception and trace. The application also sends scrubbed request and migration failures to the configured Sentry project. This does not set an alert threshold or retention period.
+
+To inspect D1 failures, open **Storage & databases**, select `gfc-production`, and use its **Metrics** and **Query** views to check failed-query counts and recent query errors for the same time range. Run only read-only SQL in Query. For example, this checks that the expected tables exist without reading account rows:
+
+```sql
+SELECT name
+FROM sqlite_master
+WHERE type = 'table'
+ORDER BY name;
+```
+
+Cloudflare dashboard labels can change. If the account UI does not expose query errors or history, use the D1 database's metrics view and the Worker invocation trace to identify the failing query path. Do not paste query parameters, request bodies, emails, tokens, or account identifiers into the cutover log. These instructions do not decide who watches, how long logs are retained, or what error rate triggers action; those gates remain **OWNER TO DECIDE**.
+
 ## Abort and rollback
 
 **Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
