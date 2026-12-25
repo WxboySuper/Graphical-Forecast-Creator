@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_eb0aaf841bc60b::t_88fe43f603ad2f 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0861fcb16f1e1d56c9f92b717315fa2cb298a29",
+  "prompts": {},
+  "sessions": {
+    "s_eb0aaf841bc60b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af84-f99c-72b0-a36e-2da3bd88a19e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
