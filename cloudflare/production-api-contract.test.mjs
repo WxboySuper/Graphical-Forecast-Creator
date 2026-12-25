@@ -17,19 +17,24 @@ const billing = {
 
 function firestore() {
   const rows = new Map();
+  const matchingRows = (name, field, operator, value) => [...rows].filter(([key, data]) =>
+    key.split('/').length === 2 && key.startsWith(name + '/')
+      && (!field || (operator === '==' && data[field] === value)));
+  const count = value => ({ get: () => ({ data: () => ({ count: value }) }) });
   const snapshot = key => ({ id: key.split('/').at(-1), exists: rows.has(key), data: () => rows.get(key) });
   const collection = name => ({
-    count: () => ({ get: () => ({ data: () => ({ count: 0 }) }) }),
-    aggregate: () => ({ get: () => ({ data: () => ({ payloadBytes: 0 }) }) }),
+    count: () => count(matchingRows(name).length),
+    aggregate: () => ({ get: () => ({ data: () => ({
+      payloadBytes: matchingRows(name).reduce((sum, [, data]) => sum + Number(data.payloadBytes || 0), 0),
+    }) }) }),
     doc: id => {
       const key = name + '/' + id;
       return { key, get: () => snapshot(key), collection: child => collection(key + '/' + child) };
     },
     where: (field, operator, value) => ({
-      count: () => ({ get: () => ({ data: () => ({ count: 0 }) }) }),
+      count: () => count(matchingRows(name, field, operator, value).length),
       select: () => ({ limit: count => ({
-        docs: [...rows].filter(([key, data]) => key.split('/').length === 2 && key.startsWith(name + '/')
-          && operator === '==' && data[field] === value).slice(0, count).map(([key]) => snapshot(key)),
+        docs: matchingRows(name, field, operator, value).slice(0, count).map(([key]) => snapshot(key)),
       }) }),
     }),
   });
@@ -44,9 +49,15 @@ function firestore() {
 
 async function expressServer(t, db) {
   // Load the registrars only after replacing external clients in this isolated test process.
-  const originalEnv = process.env;
-  t.after(() => { process.env = originalEnv; });
-  process.env = { SERVER_TARGET: 'beta', SENTRY_BROWSER_DSN: 'https://abc@o123.ingest.sentry.io/123', ...billing };
+  const fixtureEnv = { SERVER_TARGET: 'beta', SENTRY_BROWSER_DSN: 'https://abc@o123.ingest.sentry.io/123', ...billing };
+  const savedEnv = Object.fromEntries(Object.keys(fixtureEnv).map(key => [key, process.env[key]]));
+  Object.assign(process.env, fixtureEnv);
+  t.after(() => {
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
   const admin = require('./firebase-admin');
   t.mock.method(admin, 'hasFirebaseAdminConfig', () => true);
   t.mock.method(admin, 'getAdminDb', () => db);

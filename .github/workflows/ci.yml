@@ -333,6 +333,10 @@ jobs:
             echo "Skipping server tests: no test script in server/package.json on this branch."
           fi
 
+      - name: Install analytics server dependencies for HTTP contract tests
+        working-directory: server
+        run: npm ci
+
       # The HTTP contracts also load Express from server/node_modules.
       - name: Run Cloudflare Worker tests
         run: pnpm run test:cloudflare
