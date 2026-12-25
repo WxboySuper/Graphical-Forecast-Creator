@@ -10,7 +10,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
-import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
@@ -1981,7 +1981,11 @@ export default {
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
       return serveGuardedAsset(request, env, url.pathname);
     }
-    return handleBetaApiRequest(request, env, url, ctx);
+    const started = performance.now();
+    const response = await handleBetaApiRequest(request, env, url, ctx);
+    const durationMs = Math.round((performance.now() - started) * 100) / 100;
+    ctx?.waitUntil?.(captureBetaWorkerRequest(env, response.status, durationMs));
+    return response;
   },
   async scheduled(controller, env, ctx) {
     if (isWriteFreezeEnabled(env)) {

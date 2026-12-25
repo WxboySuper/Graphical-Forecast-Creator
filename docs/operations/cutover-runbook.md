@@ -99,8 +99,8 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 | --- | --- |
 | Alert owner and backup | Alert the release owner. No backup owner. |
 | Where errors are watched | Sentry. Create the alert rules listed below by hand before the window. Worker error events and frontend errors can be inspected in Sentry. |
-| Error rate and latency thresholds | Abort if more than 2% of requests fail, or p95 request latency exceeds 3 seconds, for 10 minutes. Sentry does not currently receive a complete Worker request count, status code, or duration metric, so these thresholds cannot be measured there today. Frontend tracing samples 10% of transactions and cannot establish a full-app request failure rate. |
-| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Migration exceptions are reported. Handled sign-in failures and Stripe delivery outcomes are not consistently reported as Sentry events, and Sentry cannot verify premium entitlement against paid accounts. Check Clerk and Stripe dashboards and account state directly; these gates cannot be measured in Sentry today. |
+| Error rate and latency thresholds | Abort if more than 2% of requests fail, or p95 request latency exceeds 3 seconds, for 10 minutes. The Clerk+D1 Worker sends one low-cardinality Sentry transaction per `/api` request with status class and duration. Sampling is 100%, so these Worker measurements represent the full API request population at the cost of one Sentry transaction per request. Frontend tracing remains sampled at 10%. |
+| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Migration exceptions are reported. Handled sign-in failures, Stripe delivery failures, and paid-account entitlement mismatches require Sentry events before these gates can be monitored there. Check Clerk and Stripe dashboards and account state directly. |
 | Log retention and privacy handling | Use Sentry's default retention. Do not put emails or tokens in logs or events. The Worker reporter scrubs exception text and excludes request/user data. |
 | Soak period and rollback triggers | Soak for 72 hours. Freeze writes immediately on data loss, wrong-account data, or broken billing. |
 
@@ -108,8 +108,10 @@ Create these Sentry alert rules by hand. This runbook does not claim they alread
 
 - Alert the release owner on new Worker or frontend error events. Set the notification target in Sentry.
 - Alert on frontend transaction failure rate and p95 latency if the available sampled transactions support those measurements. These are sampled frontend transactions, not a complete request population.
+- Create a metric alert for `count_if(status_class, "5xx") / count()` above `0.02` for 10 minutes, filtered to `service:gfc-beta-worker` and the Worker API transaction. Use the transaction measurement/tag data sent by the Worker.
+- Create a metric alert for p95 `http.server.duration` above `3000` milliseconds for 10 minutes, filtered to `service:gfc-beta-worker` and the Worker API transaction.
 
-Sentry does not currently measure the 2% all-request failure threshold, Worker p95 latency, paid-account entitlement mismatches, handled sign-in failures, or consecutive failed Stripe deliveries. Use Cloudflare, Clerk, Stripe, and direct account checks for those gates. Do not treat the Sentry alert rules above as substitutes.
+Paid-account entitlement mismatches, handled sign-in failures, and consecutive failed Stripe deliveries are not yet measured by Sentry. Use Cloudflare, Clerk, Stripe, and direct account checks for those gates. Do not treat the Sentry alert rules above as substitutes.
 ## Abort and rollback
 
 **Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
