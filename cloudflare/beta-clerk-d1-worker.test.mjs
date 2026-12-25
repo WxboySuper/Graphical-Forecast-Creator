@@ -2376,6 +2376,41 @@ test('Stripe webhook failures report stable fingerprints without private identif
   }
 });
 
+test('rejected presented tokens and early account migration refusals report stable scrubbed events', async () => {
+  const recorder = recordSentryPosts();
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const pending = [];
+  const ctx = { waitUntil: (promise) => pending.push(promise) };
+  try {
+    const signedOut = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap'), env, ctx);
+    assert.equal(signedOut.status, 401);
+    await Promise.all(pending.splice(0));
+    assert.equal(recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event').length, 0, 'plain signed-out requests are not reported');
+
+    const rejected = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: 'Bearer invalid_private_token' },
+    }), env, ctx);
+    assert.equal(rejected.status, 401);
+    await Promise.all(pending.splice(0));
+    assert.equal(recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event').length, 1);
+    const rejectedPayload = assertSentryReport(recorder.calls, 'sign-in-token-rejected', ['invalid_private_token']);
+    assert.deepStrictEqual(rejectedPayload.fingerprint, ['gfc-beta-worker', 'sign-in', 'token-rejected']);
+
+    const db = new D1Mock();
+    db.users.set('other_private_user', { clerk_id: 'other_private_user', email: 'test@example.com', legacy_uid: 'legacy_private_uid' });
+    const refusalEnv = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+    const refusal = await withClerkFetch(() => worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken('session_private')}` },
+    }), refusalEnv, ctx));
+    assert.equal(refusal.status, 409);
+    await Promise.all(pending.splice(0));
+    const events = recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+    assert.equal(events.length, 2);
+    const refusalPayload = assertSentryReport(events.slice(1), 'migration-refused', ['test@example.com', 'legacy_private_uid', 'user_beta_test', 'other_private_user']);
+    assert.deepStrictEqual(refusalPayload.fingerprint, ['gfc-beta-worker', 'account-migration', 'email-already-linked']);
+  } finally { recorder.restore(); }
+});
+
 test('the beta Worker Sentry reporter falls back to the browser DSN, drops identifier codes, and fails safely', async () => {
   const reporterError = new Error('browser dsn path failed');
   reporterError.code = 'cus_123456';

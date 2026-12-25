@@ -1632,7 +1632,12 @@ async function handleApi(request, env, ctx) {
   if (shareResponse) return shareResponse;
   if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
   const identity = await authenticate(request, env);
-  if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
+  if (!identity) {
+    if (readBearer(request)) {
+      void reportWorkerError(ctx, env, new Error('Presented Clerk token was invalid or unverifiable.'), 'sign-in-token-rejected', ['gfc-beta-worker', 'sign-in', 'token-rejected']);
+    }
+    return json({ error: 'A verified Clerk session is required.' }, 401);
+  }
 
   const user = await ensureUserForRequest(identity, env, ctx);
   if (user instanceof Response) return user;
@@ -1646,10 +1651,24 @@ async function ensureUserForRequest(identity, env, ctx) {
 
 async function migrationErrorResponse(error, env, ctx) {
   const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
-  if (mapped) return mapped;
+  if (mapped) {
+    void reportWorkerError(ctx, env, error, 'migration-refused', migrationFingerprint(error));
+    return mapped;
+  }
   console.error('[beta-worker] migration failed', formatErrorForLog(error));
-  await reportWorkerError(ctx, env, error, 'migration-failed');
+  void reportWorkerError(ctx, env, error, 'migration-failed', ['gfc-beta-worker', 'account-migration', 'failed']);
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
+}
+
+function migrationFingerprint(error) {
+  const message = error?.message || '';
+  if (error?.code === 'SNAPSHOT_CONFIG_MISSING') return ['gfc-beta-worker', 'account-migration', 'snapshot-config-missing'];
+  if (message === 'EMAIL_ALREADY_LINKED') return ['gfc-beta-worker', 'account-migration', 'email-already-linked'];
+  if (message === 'SNAPSHOT_IDENTITY_MISMATCH') return ['gfc-beta-worker', 'account-migration', 'identity-mismatch'];
+  if (message === 'LEGACY_UID_ALREADY_LINKED') return ['gfc-beta-worker', 'account-migration', 'legacy-uid-already-linked'];
+  if (message === 'SNAPSHOT_MIGRATION_CONFLICT') return ['gfc-beta-worker', 'account-migration', 'conflict'];
+  if (/^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(message)) return ['gfc-beta-worker', 'account-migration', 'quota-exceeded'];
+  return ['gfc-beta-worker', 'account-migration', 'snapshot-data-refused'];
 }
 
 function snapshotConfigurationError(error) {
