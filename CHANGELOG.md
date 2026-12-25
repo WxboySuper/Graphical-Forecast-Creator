@@ -9,6 +9,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
+- **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
+- **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Desktop for macOS:** A test build of the desktop app now runs on Apple Silicon and Intel Macs. It does not update itself yet.
