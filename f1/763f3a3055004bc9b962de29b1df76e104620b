@@ -1,0 +1,23 @@
+.github/workflows/desktop-release.yml
+  s_74184e13ce62c9::t_6f74337ce19457 116
+marketing/src/scripts/downloads.js
+  s_74184e13ce62c9::t_6f74337ce19457 19-26,37,42
+scripts/marketing/capture-download-screenshots.mjs
+  s_74184e13ce62c9::t_1154152e96cc33 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f1763f3a3055004bc9b962de29b1df76e104620b",
+  "prompts": {},
+  "sessions": {
+    "s_74184e13ce62c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4d-759e-7740-a3b3-8bf9b775e380",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
