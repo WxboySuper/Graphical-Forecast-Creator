@@ -97,13 +97,19 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 
 | Gate | Value |
 | --- | --- |
-| Alert owner and backup | **OWNER TO DECIDE** |
-| Where errors are watched | Sentry and Cloudflare Workers observability (enabled in the config). Dashboard or saved view for Worker and D1: **OWNER TO DECIDE** |
-| Error rate and latency thresholds | **OWNER TO DECIDE** |
-| Failed sign-in, migration and webhook thresholds | **OWNER TO DECIDE** |
-| Log retention and privacy handling | **OWNER TO DECIDE** (the config samples all logs and traces) |
-| Soak period and rollback triggers | **OWNER TO DECIDE** |
+| Alert owner and backup | Alert the release owner. No backup owner. |
+| Where errors are watched | Sentry. Create the alert rules listed below by hand before the window. Worker error events and frontend errors can be inspected in Sentry. |
+| Error rate and latency thresholds | Abort if more than 2% of requests fail, or p95 request latency exceeds 3 seconds, for 10 minutes. Sentry does not currently receive a complete Worker request count, status code, or duration metric, so these thresholds cannot be measured there today. Frontend tracing samples 10% of transactions and cannot establish a full-app request failure rate. |
+| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Migration exceptions are reported. Handled sign-in failures and Stripe delivery outcomes are not consistently reported as Sentry events, and Sentry cannot verify premium entitlement against paid accounts. Check Clerk and Stripe dashboards and account state directly; these gates cannot be measured in Sentry today. |
+| Log retention and privacy handling | Use Sentry's default retention. Do not put emails or tokens in logs or events. The Worker reporter scrubs exception text and excludes request/user data. |
+| Soak period and rollback triggers | Soak for 72 hours. Freeze writes immediately on data loss, wrong-account data, or broken billing. |
 
+Create these Sentry alert rules by hand. This runbook does not claim they already exist:
+
+- Alert the release owner on new Worker or frontend error events. Set the notification target in Sentry.
+- Alert on frontend transaction failure rate and p95 latency if the available sampled transactions support those measurements. These are sampled frontend transactions, not a complete request population.
+
+Sentry does not currently measure the 2% all-request failure threshold, Worker p95 latency, paid-account entitlement mismatches, handled sign-in failures, or consecutive failed Stripe deliveries. Use Cloudflare, Clerk, Stripe, and direct account checks for those gates. Do not treat the Sentry alert rules above as substitutes.
 ## Abort and rollback
 
 **Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
