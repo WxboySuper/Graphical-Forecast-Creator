@@ -31,6 +31,7 @@ import type { OverlaysState } from '../store/overlaysSlice';
 import { auth, db, googleAuthProvider, isHostedAuthEnabled, requireAuth, requireDb } from '../lib/firebase';
 import { readLocalTestAccount } from '../lib/localTestAccount';
 import { queueProductMetric } from '../utils/productMetrics';
+import { guardCloudWrite, noteRejectedApiResponse } from '../lib/legacyCutover';
 import { DEFAULT_MONITOR_SETTINGS, type MonitorSettings } from '../monitor/types';
 import {
   DEFAULT_FORECAST_UI_VARIANT,
@@ -186,6 +187,7 @@ export const deleteHostedAccount = async (
     });
     if (!response.ok) {
       const body = await safeParseJson<{ error?: string }>(response);
+      noteRejectedApiResponse(response.status, body);
       throw new Error(body?.error || 'Unable to delete your account right now.');
     }
   } finally {
@@ -254,14 +256,14 @@ const writeHostedSettingsDocument = async (
   settingsRef: ReturnType<typeof doc>,
   nextSettings: UserSettingsDocument,
 ): Promise<void> => {
-  await setDoc(
+  await guardCloudWrite(setDoc(
     settingsRef,
     {
       ...toRemoteUserSettingsDocument(nextSettings),
       updatedAt: serverTimestamp(),
     },
     { merge: true },
-  );
+  ));
 };
 
 /** Builds a full settings snapshot from local UI state when hosted sync has no baseline yet. */
