@@ -1,0 +1,29 @@
+src/components/Map/translucentOutlookStyle.ts
+  s_ca87cb3fda4c41::t_6ac40e0212d66e 10-11,21-29,31-32,34,36,38-42,44
+src/features/shareLinks/SharedForecastMap.test.tsx
+  s_ca87cb3fda4c41::t_1f0e50cdccb2c9 1-71
+src/features/shareLinks/SharedForecastMap.tsx
+  s_ca87cb3fda4c41::t_074787a8bcbf22 30
+src/features/shareLinks/SharedForecastPage.css
+  s_ca87cb3fda4c41::t_7ad3df26c3b36d 7,10
+src/features/shareLinks/SharedForecastPage.tsx
+  s_ca87cb3fda4c41::t_9511d14138aab8 53-62,64,70-71,73,96-102,120
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_ca87cb3fda4c41::t_13e62c91079f0f 71-75,77,81,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92e9fdd6462466f6f3f2f2290e5ca109680d3a2d",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
