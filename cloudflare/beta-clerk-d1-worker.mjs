@@ -86,6 +86,10 @@ async function refreshMigratedStripeEntitlement(env, userId) {
   await env.DB.prepare(`INSERT INTO user_entitlements (user_id, data_json, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
     .bind(userId, JSON.stringify(attempted), attemptedAt).run();
+  await refreshMigratedStripeEntitlementFromStripe(env, userId, entitlement, attempted, attemptedAt);
+}
+
+async function refreshMigratedStripeEntitlementFromStripe(env, userId, entitlement, attempted, attemptedAt) {
   let stripeShowsActive = false;
   try {
     const subscription = await findMigratedStripeSubscription(env, entitlement);
@@ -1631,6 +1635,22 @@ async function handlePublicApi(request, env, path, ctx) {
 async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const earlyResponse = await handlePreAuthApi(request, env, path, ctx);
+  if (earlyResponse) return earlyResponse;
+  const identity = await authenticate(request, env);
+  if (!identity) {
+    if (readBearer(request)) {
+      void reportWorkerError(ctx, env, new Error('Presented Clerk token was invalid or unverifiable.'), 'sign-in-token-rejected', ['gfc-beta-worker', 'sign-in', 'token-rejected']);
+    }
+    return json({ error: 'A verified Clerk session is required.' }, 401);
+  }
+
+  const user = await ensureUserForRequest(identity, env, ctx);
+  if (user instanceof Response) return user;
+  return handleAuthenticatedApi({ request, env, url, path, user });
+}
+
+async function handlePreAuthApi(request, env, path, ctx) {
   // Auto-TSTM orders its capability gate before its read limit, as server/tstm.js does (see handleTstmRequest).
   if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx, path);
   // Other per-IP limits run first, before auth and any D1 or Stripe work, as the VPS limiters do.
@@ -1643,17 +1663,7 @@ async function handleApi(request, env, ctx) {
   const shareResponse = await handlePublicShareLinkRequest(request, env, path);
   if (shareResponse) return shareResponse;
   if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
-  const identity = await authenticate(request, env);
-  if (!identity) {
-    if (readBearer(request)) {
-      void reportWorkerError(ctx, env, new Error('Presented Clerk token was invalid or unverifiable.'), 'sign-in-token-rejected', ['gfc-beta-worker', 'sign-in', 'token-rejected']);
-    }
-    return json({ error: 'A verified Clerk session is required.' }, 401);
-  }
-
-  const user = await ensureUserForRequest(identity, env, ctx);
-  if (user instanceof Response) return user;
-  return handleAuthenticatedApi({ request, env, url, path, user });
+  return null;
 }
 
 async function ensureUserForRequest(identity, env, ctx) {
@@ -1674,13 +1684,17 @@ async function migrationErrorResponse(error, env, ctx) {
 
 function migrationFingerprint(error) {
   const message = error?.message || '';
-  if (error?.code === 'SNAPSHOT_CONFIG_MISSING') return ['gfc-beta-worker', 'account-migration', 'snapshot-config-missing'];
-  if (message === 'EMAIL_ALREADY_LINKED') return ['gfc-beta-worker', 'account-migration', 'email-already-linked'];
-  if (message === 'SNAPSHOT_IDENTITY_MISMATCH') return ['gfc-beta-worker', 'account-migration', 'identity-mismatch'];
-  if (message === 'LEGACY_UID_ALREADY_LINKED') return ['gfc-beta-worker', 'account-migration', 'legacy-uid-already-linked'];
-  if (message === 'SNAPSHOT_MIGRATION_CONFLICT') return ['gfc-beta-worker', 'account-migration', 'conflict'];
-  if (/^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(message)) return ['gfc-beta-worker', 'account-migration', 'quota-exceeded'];
-  return ['gfc-beta-worker', 'account-migration', 'snapshot-data-refused'];
+  const fixedFingerprints = {
+    EMAIL_ALREADY_LINKED: 'email-already-linked',
+    SNAPSHOT_IDENTITY_MISMATCH: 'identity-mismatch',
+    LEGACY_UID_ALREADY_LINKED: 'legacy-uid-already-linked',
+    SNAPSHOT_MIGRATION_CONFLICT: 'conflict',
+  };
+  const reason = error?.code === 'SNAPSHOT_CONFIG_MISSING'
+    ? 'snapshot-config-missing'
+    : fixedFingerprints[message]
+      || (/^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(message) ? 'quota-exceeded' : 'snapshot-data-refused');
+  return ['gfc-beta-worker', 'account-migration', reason];
 }
 
 function snapshotConfigurationError(error) {
