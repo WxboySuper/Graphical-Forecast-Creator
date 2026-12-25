@@ -423,7 +423,7 @@ describe('WinterSidebarWorkspace', () => {
     );
     expect(trackEvent).toHaveBeenCalledWith('forecast_exported', 'jpeg');
     expect(trackEvent).toHaveBeenCalledWith('winter_exported', 'jpeg');
-    expect(addToast).toHaveBeenCalledWith('Forecast exported successfully!', 'success');
+    expect(addToast).toHaveBeenCalledWith('Export ready. Your download has started.', 'info');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Export Forecast Image' })).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument());
     expect(within(screen.getByTestId('winter-map-export-root')).getByRole('button', { name: 'Show legend' })).toHaveAttribute('aria-expanded', 'false');

@@ -107,7 +107,7 @@ describe('useExportMap', () => {
       })
     );
     expect(mockDownloadDataUrl).toHaveBeenCalledWith('data:image/jpeg;base64,abc', 'forecast-outlook-2026-04-22 15:49.jpg');
-    expect(addToast).toHaveBeenCalledWith('Export download started. Choose a save location to finish.', 'info');
+    expect(addToast).toHaveBeenCalledWith('Export ready. Your download has started.', 'info');
     expect(trackEvent).toHaveBeenCalledWith('forecast_exported', 'jpeg');
     expect(result.current.isExporting).toBe(false);
     expect(result.current.isModalOpen).toBe(false);

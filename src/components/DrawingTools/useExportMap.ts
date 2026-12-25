@@ -77,7 +77,7 @@ async function performExport(
     downloadDataUrl(dataUrl, filename);
     trackEvent('forecast_exported', 'jpeg');
     options.onExported?.();
-    addToast('Export download started. Choose a save location to finish.', 'info');
+    addToast('Export ready. Your download has started.', 'info');
   } catch (err) {
     addToast('Failed to export the map. Please try again.', 'error');
     throw err;
