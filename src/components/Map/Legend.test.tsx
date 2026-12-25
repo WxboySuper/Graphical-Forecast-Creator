@@ -146,11 +146,11 @@ describe('Legend', () => {
       <Legend activeOutlookType="tornado" />
       <Legend activeOutlookType="tornado" />
     </Provider>);
-    const swatches = Array.from(container.querySelectorAll('.legend-hatch-color'));
+    const swatches = Array.from(container.querySelectorAll('.legend-hatch-color')) as HTMLElement[];
     expect(swatches).toHaveLength(6);
-    expect(swatches[0].querySelectorAll('line')).toHaveLength(15);
-    expect(swatches[1].querySelectorAll('line')).toHaveLength(5);
-    expect(swatches[2].querySelectorAll('line')).toHaveLength(10);
+    expect(swatches[0].style.backgroundImage).toContain('data:image/svg+xml');
+    expect(swatches[0].style.backgroundImage).not.toBe(swatches[1].style.backgroundImage);
+    expect(swatches[1].style.backgroundImage).not.toBe(swatches[2].style.backgroundImage);
   });
 
   it('keeps the report legend opt-in for maps that display storm reports', () => {

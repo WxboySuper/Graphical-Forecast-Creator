@@ -105,28 +105,16 @@ const Legend: React.FC<LegendProps> = React.memo(({
             return (
               <div key={prob} className="legend-item" role="listitem">
                 {isCig ? (
-                  <svg
+                  <div
                     className="legend-color legend-hatch-color"
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
                     role="img"
                     aria-label={`Legend for ${label}`}
-                    style={{ border: darkMode ? '1px solid rgba(255,255,255,0.55)' : '1px solid rgba(0,0,0,0.4)' }}
-                  >
-                    <rect width="24" height="24" fill={darkMode ? '#3a3a3a' : '#d9d9d9'} />
-                    {prob === 'CIG1'
-                      ? [0, 1, 2, 3, 4].flatMap((row) => [0, 1, 2].map((segment) => {
-                          const x = row * 10 + segment * 8 - 16;
-                          return <line key={`${row}-${segment}`} x1={x} y1="0" x2={x + 4} y2="4" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2" />;
-                        }))
-                      : [-20, -10, 0, 10, 20].flatMap((offset) => (
-                          <React.Fragment key={offset}>
-                            <line x1={offset} y1="0" x2={offset + 24} y2="24" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2" />
-                            {prob === 'CIG3' && <line x1={offset} y1="24" x2={offset + 24} y2="0" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2" />}
-                          </React.Fragment>
-                        ))}
-                  </svg>
+                    style={{
+                      border: darkMode ? '1px solid rgba(255,255,255,0.55)' : '1px solid rgba(0,0,0,0.4)',
+                      backgroundColor: darkMode ? '#3a3a3a' : '#d9d9d9',
+                      backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="${darkMode ? '#3a3a3a' : '#d9d9d9'}"/><g fill="none" stroke="${darkMode ? '#f5f5f5' : '#111'}" stroke-width="1.2">${(prob === 'CIG1' ? [-20, -10, 0, 10, 20].flatMap((offset) => [0, 8, 16, 24].map((y) => `<path d="M${offset + y} ${y}l4 4"/>`)) : [-20, -10, 0, 10, 20].flatMap((offset) => [`<path d="M${offset} 0l24 24"/>`, ...(prob === 'CIG3' ? [`<path d="M${offset} 24l24-24"/>`] : [])])).join('')}</g></svg>`) }")`,
+                    }}
+                  />
                 ) : (
                   <div
                     className="legend-color"
