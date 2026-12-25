@@ -1,0 +1,45 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_3277e4efafc787::t_8d2763de5ff051 2493,2539-2541,2544-2554,3778
+  s_3277e4efafc787::t_1394c8cd8d7843 2287-2289,2291
+  s_3277e4efafc787::t_5e2802dc391110 2467-2469,2473,2477-2478
+docs/operations/cutover-runbook.md
+  s_3277e4efafc787::t_8d2763de5ff051 124,181-182
+  s_3277e4efafc787::t_9b7e7235adb029 15,54-74
+cloudflare/beta-clerk-d1-worker.mjs
+  s_3277e4efafc787::t_160eb3e2b97c73 1987-1992
+  s_3277e4efafc787::t_5ce3b9fd74a8b5 96,1646,1699,1818
+.github/workflows/desktop-release.yml
+  s_3277e4efafc787::t_f5fb734a474b83 6,34,146,154
+cloudflare/production-api-parity.test.mjs
+  s_3277e4efafc787::t_21b2de95b5ac48 156-164
+docs/agents/reference.md
+  s_3277e4efafc787::t_d9ee3fd7593746 3-17
+docs/agents/release-ops.md
+  s_3277e4efafc787::t_1f1743fef55674 109,111,113
+docs/operations/v3-cutover-decisions.md
+  s_3277e4efafc787::t_708f76add8f902 9
+e2e/testmode/signed-in-walkthrough.spec.ts
+  s_3277e4efafc787::t_60765344594473 1-27
+scripts/check-entitlement-sync.mjs
+  s_3277e4efafc787::t_30179dbe686e6e 1-67
+scripts/check-entitlement-sync.test.mjs
+  s_3277e4efafc787::t_707a2f13b5ede6 1-16
+scripts/lib/desktop-release-workflow.test.mjs
+  s_3277e4efafc787::t_72ec95a8273cea 29-33,36-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be659fbae5eb91ff89e171cb8b5270a9d1ae3eea",
+  "prompts": {},
+  "sessions": {
+    "s_3277e4efafc787": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af65-e45d-7d93-a0d5-cdec7a1d02c7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
