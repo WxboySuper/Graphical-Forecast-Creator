@@ -2284,10 +2284,11 @@ const parseSentryEnvelope = (body) => {
 
 /** Asserts one captured envelope carries the source tag and none of the given strings. Returns the payload. */
 const assertSentryReport = (calls, source, secrets = []) => {
-  assert.equal(calls.length, 1);
-  const { payload } = parseSentryEnvelope(calls[0].init.body);
+  const errorCalls = calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+  assert.equal(errorCalls.length, 1);
+  const { payload } = parseSentryEnvelope(errorCalls[0].init.body);
   assert.equal(payload.tags.source, source);
-  const bodyText = String(calls[0].init.body);
+  const bodyText = String(errorCalls[0].init.body);
   for (const secret of secrets) assert.ok(!bodyText.includes(secret), `envelope must not contain ${secret}`);
   return payload;
 };
@@ -2335,6 +2336,92 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   }
   assert.equal('user' in payload, false);
   assert.equal('request' in payload, false);
+});
+
+test('paid entitlement loss reporting sends a fixed private-data-free Sentry event and never throws', async () => {
+  const recorder = recordSentryPosts();
+  try {
+    await __test.reportPaidEntitlementLoss(null, { SENTRY_DSN: BETA_SENTRY_DSN }, 'stripe-entitlement-webhook-write-failed');
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally { recorder.restore(); }
+  const payload = assertSentryReport(recorder.calls, 'stripe-entitlement-webhook-write-failed', [
+    'user_beta_test', 'test@example.com', 'cus_123', 'sub_123',
+  ]);
+  assert.deepStrictEqual(payload.fingerprint, ['gfc-beta-worker', 'billing', 'paid-entitlement-missing']);
+  assert.match(payload.exception.values[0].value, /Active Stripe subscription/);
+});
+
+test('Stripe webhook failures report stable fingerprints without private identifiers', async () => {
+  const recorder = recordSentryPosts();
+  const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_private', SENTRY_DSN: BETA_SENTRY_DSN };
+  try {
+    const badSignature = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': 't=1,v1=invalid' },
+      body: JSON.stringify({ id: 'evt_private', email: 'private@example.com', customer: 'cus_private', subscription: 'sub_private' }),
+    }), env);
+    assert.equal(badSignature.status, 400);
+
+    const db = new D1Mock();
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      if (String(sql).includes('FROM users')) return { first: async () => { throw new Error('failed for private@example.com cus_private sub_private user_private'); } };
+      return originalPrepare(sql);
+    };
+    const processingEnv = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_private', SENTRY_DSN: BETA_SENTRY_DSN };
+    const event = { id: 'evt_private', type: 'customer.subscription.updated', data: { object: { id: 'sub_private', customer: 'cus_private', status: 'active', metadata: { clerkId: 'user_private' } } } };
+    const raw = JSON.stringify(event);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', processingEnv.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    const failed = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+    }), processingEnv);
+    assert.equal(failed.status, 500);
+  } finally { recorder.restore(); }
+  const events = recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+  assert.equal(events.length, 2);
+  const invalid = parseSentryEnvelope(events[0].init.body).payload;
+  assert.deepStrictEqual(invalid.fingerprint, ['gfc-beta-worker', 'stripe-webhook', 'invalid-signature']);
+  const processing = parseSentryEnvelope(events[1].init.body).payload;
+  assert.deepStrictEqual(processing.fingerprint, ['gfc-beta-worker', 'stripe-webhook', 'processing-failed']);
+  const eventText = events.map((call) => String(call.init.body)).join('\n');
+  for (const privateValue of ['private@example.com', 'cus_private', 'sub_private', 'user_private', 'evt_private', 'whsec_private']) {
+    assert.ok(!eventText.includes(privateValue), `Sentry event must not include ${privateValue}`);
+  }
+});
+
+test('rejected presented tokens and early account migration refusals report stable scrubbed events', async () => {
+  const recorder = recordSentryPosts();
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const pending = [];
+  const ctx = { waitUntil: (promise) => pending.push(promise) };
+  try {
+    const signedOut = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap'), env, ctx);
+    assert.equal(signedOut.status, 401);
+    await Promise.all(pending.splice(0));
+    assert.equal(recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event').length, 0, 'plain signed-out requests are not reported');
+
+    const rejected = await worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: 'Bearer invalid_private_token' },
+    }), env, ctx);
+    assert.equal(rejected.status, 401);
+    await Promise.all(pending.splice(0));
+    assert.equal(recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event').length, 1);
+    const rejectedPayload = assertSentryReport(recorder.calls, 'sign-in-token-rejected', ['invalid_private_token']);
+    assert.deepStrictEqual(rejectedPayload.fingerprint, ['gfc-beta-worker', 'sign-in', 'token-rejected']);
+
+    const db = new D1Mock();
+    db.users.set('other_private_user', { clerk_id: 'other_private_user', email: 'test@example.com', legacy_uid: 'legacy_private_uid' });
+    const refusalEnv = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
+    const refusal = await withClerkFetch(() => worker.fetch(new Request('https://beta.gfcweather.com/api/me/bootstrap', {
+      headers: { Authorization: `Bearer ${createToken('session_private')}` },
+    }), refusalEnv, ctx));
+    assert.equal(refusal.status, 409);
+    await Promise.all(pending.splice(0));
+    const events = recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+    assert.equal(events.length, 2);
+    const refusalPayload = assertSentryReport(events.slice(1), 'migration-refused', ['test@example.com', 'legacy_private_uid', 'user_beta_test', 'other_private_user']);
+    assert.deepStrictEqual(refusalPayload.fingerprint, ['gfc-beta-worker', 'account-migration', 'email-already-linked']);
+  } finally { recorder.restore(); }
 });
 
 test('the beta Worker Sentry reporter falls back to the browser DSN, drops identifier codes, and fails safely', async () => {
@@ -2489,9 +2576,44 @@ test('beta Worker request failures are reported via waitUntil when a context is 
     }), env, ctx);
   } finally { recorder.restore(); }
   assert.equal(response.status, 500);
-  assert.equal(pendingDeliveries.length, 1);
+  assert.equal(pendingDeliveries.length, 2, 'error and request measurement are registered with waitUntil');
   await Promise.all(pendingDeliveries);
   assertSentryReport(recorder.calls, 'request-failed');
+});
+
+test('beta Worker request measurements report response status and duration without identifiers', async () => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => pendingDeliveries.push(promise) };
+  try {
+    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env, ctx);
+    assert.equal(response.status, 200);
+    await Promise.all(pendingDeliveries);
+  } finally { recorder.restore(); }
+  const measurements = recorder.calls.map((call) => parseSentryEnvelope(call.init.body)).find(({ item }) => item.type === 'transaction');
+  assert.ok(measurements, 'request transaction is sent');
+  assert.equal(measurements.payload.measurements['http.response.status_code'].value, 200);
+  assert.equal(measurements.payload.measurements['http.server.duration'].unit, 'millisecond');
+  assert.ok(Number.isFinite(measurements.payload.measurements['http.server.duration'].value));
+  assert.ok(measurements.payload.measurements['http.server.duration'].value >= 0);
+  assert.doesNotMatch(String(recorder.calls[0].init.body), /test@example\.com|user_beta_test|cus_123456|sub_[A-Za-z0-9]+/);
+});
+
+test('beta Worker Sentry reporting errors do not change the API response', async () => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('Sentry unavailable'); };
+  const pendingDeliveries = [];
+  try {
+    const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env, {
+      waitUntil: (promise) => pendingDeliveries.push(promise),
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).billingEnabled, true);
+    await Promise.all(pendingDeliveries);
+    assert.equal(response.status, 200);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test('beta Worker request failures still report and respond when waitUntil throws', async () => {
