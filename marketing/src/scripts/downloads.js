@@ -1,15 +1,22 @@
 const RELEASES_URL = 'https://api.github.com/repos/WxboySuper/Graphical-Forecast-Creator/releases?per_page=100';
 const RELEASES_PAGE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/releases';
 
+const isEligibleRelease = (release) => !release.draft && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(release.tag_name);
+
+const ASSET_MATCHERS = {
+  windows: (name) => name.endsWith('.exe') && !name.endsWith('.blockmap'),
+  linux: (name) => name.endsWith('.appimage'),
+  macos: (name) => name.endsWith('.dmg'),
+};
+
 export function selectDesktopAssets(releases) {
   const result = { windows: null, linux: null, macos: null };
   for (const release of releases) {
-    if (release.draft || !/^v\d+\.\d+\.\d+-beta\.\d+$/.test(release.tag_name)) continue;
-    for (const asset of release.assets ?? []) {
-      const name = asset.name.toLowerCase();
-      if (!result.windows && name.endsWith('.exe') && !name.endsWith('.blockmap')) result.windows = asset.browser_download_url;
-      if (!result.linux && name.endsWith('.appimage')) result.linux = asset.browser_download_url;
-      if (!result.macos && name.endsWith('.dmg')) result.macos = asset.browser_download_url;
+    if (!isEligibleRelease(release)) continue;
+    for (const [platform, matches] of Object.entries(ASSET_MATCHERS)) {
+      if (result[platform]) continue;
+      const asset = release.assets?.find(({ name }) => matches(name.toLowerCase()));
+      if (asset) result[platform] = asset.browser_download_url;
     }
     if (Object.values(result).every(Boolean)) break;
   }
