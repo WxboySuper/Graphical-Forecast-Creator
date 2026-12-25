@@ -20,6 +20,10 @@ jest.mock('../../components/Map/openLayersMapStyles', () => ({
   ...jest.requireActual('../../components/Map/openLayersMapStyles'),
   createTileSource: jest.fn(),
 }));
+jest.mock('../../components/Map/openLayersBasemap', () => ({
+  beginOpenFreeMapBasemapRequest: jest.fn(() => 1),
+  loadOpenFreeMapBasemap: jest.fn(),
+}));
 jest.mock('../../components/Map/accessibleMapConfig', () => ({ createAccessibleMapConfig: (options: unknown) => options }));
 jest.mock('../../components/Map/Legend', () => ({ __esModule: true, default: () => null }));
 
@@ -42,6 +46,14 @@ describe('SharedForecastMap', () => {
 
     expect(drawn()).toHaveLength(1);
     expect(mockView.fit).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses the OpenFreeMap vector basemap below forecast polygons', async () => {
+    const { loadOpenFreeMapBasemap } = await import('../../components/Map/openLayersBasemap');
+    render(<SharedForecastMap day={day()} outlookType="tornado" />);
+
+    expect(loadOpenFreeMapBasemap).toHaveBeenCalledWith(expect.objectContaining({ style: 'osm' }));
+    expect(jest.mocked(require('../../components/Map/openLayersMapStyles').createTileSource)).not.toHaveBeenCalled();
   });
 
   test("applies the forecaster's outlook opacity to the fill", () => {

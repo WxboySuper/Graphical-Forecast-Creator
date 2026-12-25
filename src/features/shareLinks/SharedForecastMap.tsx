@@ -5,12 +5,13 @@ import OLMap from 'ol/Map';
 import View from 'ol/View';
 import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
+import LayerGroup from 'ol/layer/Group';
 import VectorSource from 'ol/source/Vector';
 import GeoJSON from 'ol/format/GeoJSON';
 import { fromLonLat } from 'ol/proj';
 import AccessibleMapViewport from '../../components/Map/AccessibleMapViewport';
 import { createAccessibleMapConfig } from '../../components/Map/accessibleMapConfig';
-import { createTileSource } from '../../components/Map/openLayersMapStyles';
+import { beginOpenFreeMapBasemapRequest, loadOpenFreeMapBasemap } from '../../components/Map/openLayersBasemap';
 import { readRenderableFeatures } from '../../components/Map/openLayersRenderableGeometry';
 import { buildTranslucentOutlookStyle } from '../../components/Map/translucentOutlookStyle';
 import Legend from '../../components/Map/Legend';
@@ -54,15 +55,23 @@ const SharedForecastMap: React.FC<{ day: SharedForecastDay; outlookType?: Outloo
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
+    const vectorBaseGroup = new LayerGroup();
+    const vectorReferenceGroup = new LayerGroup();
+    const tile = new TileLayer({});
+    const labels = new TileLayer({});
+    const requestRef = { current: 0 };
     const map = new OLMap(createAccessibleMapConfig({
       target: targetRef.current,
       zoomOnlyControls: true,
       layers: [
-        new TileLayer({ source: createTileSource('osm') }),
+        vectorBaseGroup,
         new VectorLayer({ source: sourceRef.current }),
+        vectorReferenceGroup,
       ],
       view: new View({ center: fromLonLat(CONTINENTAL_US), zoom: 4 }),
     }));
+    const requestId = beginOpenFreeMapBasemapRequest(requestRef);
+    loadOpenFreeMapBasemap({ style: 'osm', tile, labels, vectorBaseGroup, vectorReferenceGroup, requestRef, requestId, logPrefix: 'shared-forecast-map' });
     mapRef.current = map;
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.updateSize());
     observer?.observe(targetRef.current);
