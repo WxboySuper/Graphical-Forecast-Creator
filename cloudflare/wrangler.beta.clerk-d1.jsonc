@@ -53,9 +53,13 @@
     { "name": "CAPABILITIES_STATUS_RATE_LIMIT", "namespace_id": "2107", "simple": { "limit": 120, "period": 60 } },
     { "name": "TSTM_READ_RATE_LIMIT", "namespace_id": "2108", "simple": { "limit": 120, "period": 60 } },
     { "name": "BILLING_WEBHOOK_RATE_LIMIT", "namespace_id": "2109", "simple": { "limit": 100, "period": 60 } },
-    { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2110", "simple": { "limit": 10, "period": 60 } }
+    { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2110", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SHARE_LINK_CREATE_RATE_LIMIT", "namespace_id": "2111", "simple": { "limit": 10, "period": 60 } },
+    { "name": "SHARE_LINK_READ_RATE_LIMIT", "namespace_id": "2112", "simple": { "limit": 120, "period": 60 } }
   ],
   "vars": {
+    // Selects the server/flags.json values this Worker uses. Unset reads as production.
+    "GFC_FLAG_TARGET": "beta",
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com",
     "TSTM_GENERATION_ENABLED": "true",
     "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",
