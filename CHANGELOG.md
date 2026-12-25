@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
+
 #### Added
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
@@ -706,3 +710,4 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - Initial project setup with React, TypeScript, and Redux Toolkit.
 - Basic Leaflet map integration.
 - Basic layer toggling.
+

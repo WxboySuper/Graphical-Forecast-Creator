@@ -77,7 +77,7 @@ async function performExport(
     downloadDataUrl(dataUrl, filename);
     trackEvent('forecast_exported', 'jpeg');
     options.onExported?.();
-    addToast('Forecast exported successfully!', 'success');
+    addToast('Export download started. Choose a save location to finish.', 'info');
   } catch (err) {
     addToast('Failed to export the map. Please try again.', 'error');
     throw err;
@@ -172,3 +172,4 @@ export const useExportMap = ({
 
   return { isExporting, isModalOpen, initiateExport, confirmExport, cancelExport };
 };
+
