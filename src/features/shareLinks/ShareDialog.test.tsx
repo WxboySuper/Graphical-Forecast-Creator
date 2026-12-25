@@ -1,3 +1,4 @@
+import { getWorkflowTemplateById } from '../../components/ForecastWorkflow/workflowTemplates';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fetchBetaApi } from '../../auth/clerkAuthBackend';
 import { flag } from '../../config/flags';
@@ -43,7 +44,7 @@ it('hides sharing when disabled, signed out or outside Severe', () => {
 it('creates only selected days, copies the public URL and revokes', async () => {
   const writeText = jest.fn();
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-  reply({ links: [] });
+  reply({ limit: 3, links: [] });
   reply({ link }, 201);
   reply({ revoked: true });
   const create = await open();
@@ -65,11 +66,48 @@ it('creates only selected days, copies the public URL and revokes', async () => 
 });
 
 it('refreshes after a concurrent cap refusal and offers revocation', async () => {
-  reply({ links: [] });
+  reply({ limit: 3, links: [] });
   reply({ code: 'cap_reached' }, 409);
-  reply({ links: [1, 2, 3].map(id => ({ ...link, id: String(id) })) });
+  reply({ limit: 3, links: [1, 2, 3].map(id => ({ ...link, id: String(id) })) });
   fireEvent.click(await open());
   expect(await screen.findByText(/Revoke one/)).toBeInTheDocument();
   expect(screen.getAllByText('Revoke')).toHaveLength(3);
   expect(trackEvent).toHaveBeenCalledWith('share_link_cap_reached');
+});
+
+it('uses the limit from the owner API', async () => {
+  reply({ limit: 2, links: [link, { ...link, id: 'another' }] });
+  render(<ShareDialog cycle={cycle} workspace="severe" uid="owner" />);
+  fireEvent.click(screen.getByText('Share'));
+  await screen.findByText('Active links (2/2)');
+  expect(screen.queryByText('Create link')).toBeNull();
+});
+
+it('explains invalid display names before submitting', async () => {
+  reply({ limit: 3, links: [] });
+  const create = await open();
+  const name = screen.getByLabelText(/Public display name/);
+  fireEvent.change(name, { target: { value: '@handle' } });
+  expect(create).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent(/@/);
+  fireEvent.change(name, { target: { value: 'Forecaster' } });
+  expect(create).toBeEnabled();
+});
+
+it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async () => {
+  const grouped = { ...cycle, currentDay: 5, days: {
+    4: { ...day, day: 4, discussion: cycle.days[2]?.discussion },
+    5: { ...day, day: 5 },
+  } } as ForecastCycle;
+  reply({ limit: 3, links: [] });
+  reply({ link });
+  const props = { template: getWorkflowTemplateById('severe-day4-8') };
+  render(<ShareDialog cycle={grouped} workspace="severe" uid="owner" {...props} />);
+  fireEvent.click(screen.getByText('Share'));
+  const create = await screen.findByText('Create link');
+  await waitFor(() => expect(create).toBeEnabled());
+  fireEvent.click(create);
+  await screen.findByText('Copy link');
+  const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
+  expect(body.snapshot.days).toMatchObject([{ day: 5, discussion: { diyContent: 'Wind' } }]);
 });
