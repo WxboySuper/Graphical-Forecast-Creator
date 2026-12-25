@@ -1510,7 +1510,7 @@ async function readStripeWebhookEvent(request, env) {
 
 async function parseVerifiedStripeEvent(raw, signature, secret) {
   const verified = await verifyStripeSignature(raw, signature, secret);
-  if (!verified) return { response: json({ error: 'Invalid Stripe signature.' }, 400) };
+  if (!verified) return { response: json({ error: 'Invalid Stripe signature.' }, 400), badSignature: true };
   const event = parseStripeEvent(raw);
   if (!isValidStripeEvent(event)) {
     return { response: json({ error: 'Invalid webhook payload.' }, 400) };
@@ -1529,8 +1529,11 @@ const parseStripeEvent = (raw) => {
   try { return JSON.parse(raw); } catch { return null; }
 };
 
-async function handleStripeWebhook(request, env) {
+async function handleStripeWebhook(request, env, ctx) {
   const parsed = await readStripeWebhookEvent(request, env);
+  if (parsed.badSignature) {
+    await reportWorkerError(ctx, env, new Error('Invalid Stripe webhook signature.'), 'stripe-webhook-signature-invalid', ['gfc-beta-worker', 'stripe-webhook', 'invalid-signature']);
+  }
   if (parsed.response) return parsed.response;
   const { event, object } = parsed;
   if (isUnconfiguredCheckoutSubscription(event, object, env)) {
@@ -1549,8 +1552,9 @@ async function handleStripeWebhook(request, env) {
       .bind('completed', new Date().toISOString(), event.id).run();
     return json({ received: true });
   } catch (error) {
-    await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run();
-    throw error;
+    await reportWorkerError(ctx, env, error, 'stripe-webhook-processing-failed', ['gfc-beta-worker', 'stripe-webhook', 'processing-failed']);
+    try { await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run(); } catch { /* keep the original processing failure response */ }
+    return json({ error: 'The beta API request failed.' }, 500);
   }
 }
 
@@ -1598,7 +1602,7 @@ const PUBLIC_API_ROUTES = {
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
-  'POST /api/billing/webhook': ({ request, env }) => handleStripeWebhook(request, env),
+  'POST /api/billing/webhook': ({ request, env, ctx }) => handleStripeWebhook(request, env, ctx),
 };
 
 function getBillingConfig(env) {
@@ -1785,9 +1789,9 @@ async function handleClerkUserDeleted(userId, env, ctx) {
 }
 
 /** Sends a failure to Sentry via waitUntil when a Worker context is available and fire-and-forget otherwise, so the response never waits on Sentry. Never throws. */
-function reportWorkerError(ctx, env, error, source) {
+function reportWorkerError(ctx, env, error, source, fingerprint) {
   try {
-    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source)).catch(() => false);
+    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source, fingerprint)).catch(() => false);
     if (ctx && typeof ctx.waitUntil === 'function') {
       try {
         ctx.waitUntil(delivery);

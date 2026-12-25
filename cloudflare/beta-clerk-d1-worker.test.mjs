@@ -2338,6 +2338,44 @@ test('the beta Worker Sentry reporter posts a scrubbed envelope and sends no req
   assert.equal('request' in payload, false);
 });
 
+test('Stripe webhook failures report stable fingerprints without private identifiers', async () => {
+  const recorder = recordSentryPosts();
+  const env = { ...createEnv(), STRIPE_WEBHOOK_SECRET: 'whsec_private', SENTRY_DSN: BETA_SENTRY_DSN };
+  try {
+    const badSignature = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': 't=1,v1=invalid' },
+      body: JSON.stringify({ id: 'evt_private', email: 'private@example.com', customer: 'cus_private', subscription: 'sub_private' }),
+    }), env);
+    assert.equal(badSignature.status, 400);
+
+    const db = new D1Mock();
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (sql) => {
+      if (String(sql).includes('FROM users')) return { first: async () => { throw new Error('failed for private@example.com cus_private sub_private user_private'); } };
+      return originalPrepare(sql);
+    };
+    const processingEnv = { ...createEnv(db), STRIPE_WEBHOOK_SECRET: 'whsec_private', SENTRY_DSN: BETA_SENTRY_DSN };
+    const event = { id: 'evt_private', type: 'customer.subscription.updated', data: { object: { id: 'sub_private', customer: 'cus_private', status: 'active', metadata: { clerkId: 'user_private' } } } };
+    const raw = JSON.stringify(event);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', processingEnv.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    const failed = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/webhook', {
+      method: 'POST', headers: { 'Stripe-Signature': `t=${timestamp},v1=${signature}` }, body: raw,
+    }), processingEnv);
+    assert.equal(failed.status, 500);
+  } finally { recorder.restore(); }
+  const events = recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).item.type === 'event');
+  assert.equal(events.length, 2);
+  const invalid = parseSentryEnvelope(events[0].init.body).payload;
+  assert.deepStrictEqual(invalid.fingerprint, ['gfc-beta-worker', 'stripe-webhook', 'invalid-signature']);
+  const processing = parseSentryEnvelope(events[1].init.body).payload;
+  assert.deepStrictEqual(processing.fingerprint, ['gfc-beta-worker', 'stripe-webhook', 'processing-failed']);
+  const eventText = events.map((call) => String(call.init.body)).join('\n');
+  for (const privateValue of ['private@example.com', 'cus_private', 'sub_private', 'user_private', 'evt_private', 'whsec_private']) {
+    assert.ok(!eventText.includes(privateValue), `Sentry event must not include ${privateValue}`);
+  }
+});
+
 test('the beta Worker Sentry reporter falls back to the browser DSN, drops identifier codes, and fails safely', async () => {
   const reporterError = new Error('browser dsn path failed');
   reporterError.code = 'cus_123456';

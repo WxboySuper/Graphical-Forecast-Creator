@@ -119,7 +119,7 @@ function trimmedEnvValue(env, key, maxLength) {
 }
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
-function buildSentryEvent(env, error, source, eventId) {
+function buildSentryEvent(env, error, source, eventId, fingerprint) {
   const message = formatSentryMessage(error) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
@@ -130,6 +130,7 @@ function buildSentryEvent(env, error, source, eventId) {
     timestamp: Date.now() / 1000,
     platform: 'other',
     level: 'error',
+    ...(Array.isArray(fingerprint) ? { fingerprint } : {}),
     environment,
     ...(release ? { release } : {}),
     logger: SENTRY_CLIENT_NAME,
@@ -155,13 +156,13 @@ function getSentryServerTarget(env) {
  * No request body, headers, cookies, emails, or user identifiers are included.
  * Returns false when Sentry is unconfigured or delivery fails. Never throws.
  */
-export async function captureBetaWorkerError(env, error, source) {
+export async function captureBetaWorkerError(env, error, source, fingerprint) {
   try {
     const configured = getSentryServerTarget(env);
     if (!configured) return false;
     const { target } = configured;
     const eventId = crypto.randomUUID().replace(/-/g, '');
-    const payload = JSON.stringify(buildSentryEvent(env, error, source, eventId));
+    const payload = JSON.stringify(buildSentryEvent(env, error, source, eventId, fingerprint));
     const sanitizedDsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
     const header = JSON.stringify({
       event_id: eventId, dsn: sanitizedDsn, sent_at: new Date().toISOString(),
