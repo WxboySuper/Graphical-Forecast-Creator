@@ -3121,11 +3121,13 @@
 
   .yif-split__connector-label {
     width: 34px;
+    box-sizing: border-box;
     padding: 3px 2px;
     font-size: 7.5px;
     letter-spacing: 0.02em;
     line-height: 1.15;
     white-space: normal;
+    overflow-wrap: anywhere;
     text-align: center;
     writing-mode: horizontal-tb;
     transform: none;
