@@ -70,6 +70,7 @@ node server/export-firestore-beta-snapshot.mjs --output <private-directory-outsi
 - The `--output` directory must not exist yet. The script creates it with owner-only permissions.
 - The output contains personal data. Keep it outside the repo, restrict access, and never commit it.
 - Record the export's `full-snapshot.jsonl` line count and SHA-256 in the private release log.
+- Upload and verify it with [production-snapshot-upload.md](production-snapshot-upload.md).
 
 ## Verification
 
