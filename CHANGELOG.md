@@ -9,6 +9,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Desktop beta downloads:** The homepage now links to the newest available Windows, Linux, and unsigned macOS beta installers.
+
 <!-- Next-major work goes here. -->
 
 ### Stable v2.x hotfixes
@@ -36,10 +38,6 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Monitor NWS alert rendering:** Skip malformed or unsupported NWS alert geometries instead of crashing, so the remaining active alerts still display on the map.
 - **Error reports:** A file that fails to load because your connection dropped is no longer reported as an app error. Failures while GFC's server is reachable are still reported.
 - **Cloud Library notice:** Signed-in free users now see that saved cycles remain available to open while saving to the cloud requires Premium.
-
-#### Added
-
-- **Desktop beta downloads:** The homepage now links to the newest available Windows, Linux, and unsigned macOS beta installers.
 
 <!-- Add stable-line changes here. -->
 

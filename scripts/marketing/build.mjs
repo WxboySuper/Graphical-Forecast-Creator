@@ -114,8 +114,10 @@ const pageAssetTags = (meta, globals) => {
   const isHome = meta.script === 'home';
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
+  const downloads = meta.path === '/' ? globals.scripts.downloads : '';
+  if (meta.path === '/' && !downloads) throw new Error('Homepage downloads need marketing/src/scripts/downloads.js');
   return {
-    pageScript: script ? `<script src="${script}" defer></script>${meta.path === '/' ? `<script type="module" src="${globals.scripts.downloads}"></script>` : ''}` : '',
+    pageScript: [script ? `<script src="${script}" defer></script>` : '', downloads ? `<script type="module" src="${downloads}"></script>` : ''].join(''),
     bodyAttributes: isHome
       ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
       : '',

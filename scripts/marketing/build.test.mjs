@@ -253,6 +253,16 @@ describe('marketing site build', () => {
     assert.match(read('index.html'), /href="\/assets\/h\/site\.[0-9a-f]{10}\.css"/);
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);
     assert.match(read('index.html'), /<script type="module" src="\/assets\/h\/downloads\.[0-9a-f]{10}\.js"><\/script>/);
+    assert.doesNotMatch(read('pricing/index.html'), /downloads\./);
+  });
+
+  it('renders clean middle-dot download labels and repository release links', () => {
+    const home = read('index.html');
+    assert.ok(home.includes('Windows · Beta'));
+    assert.ok(home.includes('Linux · Beta'));
+    assert.ok(home.includes('macOS · Beta · Unsigned'));
+    assert.doesNotMatch(home, /Â·/);
+    assert.equal((home.match(/href="https:\/\/github\.com\/[^"/]+\/[^"/]+\/releases"/g) ?? []).length, 3);
   });
 
   it('renders the homepage search copy, social tags, and section keyword lines', () => {
