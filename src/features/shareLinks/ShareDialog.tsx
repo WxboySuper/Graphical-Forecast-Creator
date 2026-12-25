@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { fetchBetaApi } from '../../auth/clerkAuthBackend';
+import { trackEvent } from '../../lib/telemetry';
+import { Button } from '../../components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
+import { flag } from '../../config/flags';
+import type { DayType, ForecastCycle } from '../../types/outlooks';
+import { shareSnapshot } from './shareSnapshot';
+
+interface LinkInfo { id: string; days: number[]; cycleDate: string; expiresAt: string }
+interface Props { cycle: ForecastCycle; workspace: string; uid?: string }
+const endpoint = '/api/share-links';
+const limit = 3;
+const urlFor = (link: LinkInfo) => window.location.origin + '/share/' + link.id;
+
+/** Read only the current session's active links. */
+async function listLinks(): Promise<LinkInfo[]> {
+  const response = await fetchBetaApi(endpoint);
+  if (!response.ok) throw new Error();
+  return (await response.json()).links;
+}
+
+/** Keep cap decisions on the server when another tab changes the list. */
+async function createLink(body: string, links: LinkInfo[]) {
+  const response = await fetchBetaApi(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  const result = await response.json();
+  if (response.status === 409 && result.code === 'cap_reached') {
+    trackEvent('share_link_cap_reached');
+    return listLinks();
+  }
+  if (!response.ok) throw new Error(result.error);
+  trackEvent('share_link_created');
+  return [result.link, ...links];
+}
+
+/** A link that expired in another tab can also disappear from this list. */
+async function revokeLink(link: LinkInfo, links: LinkInfo[]) {
+  const response = await fetchBetaApi(endpoint + '/' + encodeURIComponent(link.id), { method: 'DELETE' });
+  if (response.ok) trackEvent('share_link_revoked');
+  else if (response.status !== 404) throw new Error();
+  return links.filter(item => item.id !== link.id);
+}
+
+/** Fetch on each opening, discarding stale list responses on close. */
+function useLinks() {
+  const [links, setLinks] = useState<LinkInfo[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    let active = true;
+    listLinks().then(items => {
+      if (active) setLinks(items);
+    }).catch(() => {
+      if (active) setMessage('Could not load links. Close and reopen to retry.');
+    }).finally(() => {
+      if (active) setBusy(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function update(action: () => Promise<LinkInfo[]>) {
+    setBusy(true);
+    setMessage('');
+    try {
+      setLinks(await action());
+    } catch (error) {
+      setMessage((error instanceof Error && error.message) || 'Could not update links. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { links, busy, message, update };
+}
+
+/** Keep the URL selectable when clipboard permission is unavailable. */
+function LinkRow({ link, busy, revoke }: { link: LinkInfo; busy: boolean; revoke: () => void }) {
+  const [feedback, setFeedback] = useState('');
+  const url = urlFor(link);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setFeedback('Copied');
+    } catch {
+      setFeedback('Select the link above to copy it manually.');
+    }
+  }
+  return <div className="grid gap-2 rounded-md border p-3 text-sm">
+    <strong>{link.cycleDate} · Days {link.days.join(', ')}</strong>
+    <span>Expires {new Date(link.expiresAt).toLocaleString()}</span>
+    <input aria-label="Share URL" className="w-full min-w-0 bg-background text-xs" readOnly value={url} onFocus={e => e.target.select()} />
+    <div className="flex gap-2">
+      <Button size="sm" variant="outline" onClick={copy}>Copy link</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={revoke}>Revoke</Button>
+    </div>
+    {feedback && <span role="status">{feedback}</span>}
+  </div>;
+}
+
+/** The current day starts checked. Other days require explicit selection. */
+function ShareForm({ cycle }: Pick<Props, 'cycle'>) {
+  const [selected, setSelected] = useState<DayType[]>([cycle.currentDay]);
+  const [displayName, setName] = useState('');
+  const { links, busy, message, update } = useLinks();
+  const full = links.length >= limit;
+  const create = () => update(() => createLink(JSON.stringify({ displayName, snapshot: shareSnapshot(cycle, selected) }), links));
+  return <>
+    <DialogHeader>
+      <DialogTitle>Share Severe forecast</DialogTitle>
+      <DialogDescription>Anyone with the link can view these maps and discussions for 7 days. Later edits stay private.</DialogDescription>
+    </DialogHeader>
+    <fieldset className="flex flex-wrap gap-2 text-sm">
+      <legend className="mb-2 font-medium">Forecast days</legend>
+      {Object.values(cycle.days).map(({ day }) => <label key={day} className="flex items-center gap-2 rounded-md border p-2">
+        <input type="checkbox" checked={selected.includes(day)}
+          onChange={e => setSelected(e.target.checked ? [...selected, day] : selected.filter(d => d !== day))} />
+        Day {day}
+      </label>)}
+    </fieldset>
+    <label className="grid gap-2 text-sm">Public display name (optional)
+      <input className="rounded-md border bg-background p-2" maxLength={80} placeholder="A GFC forecaster"
+        value={displayName} onChange={e => setName(e.target.value)} />
+    </label>
+    {full ? <p role="status">You have 3 active links. Revoke one to create another.</p> :
+      <Button disabled={busy || !selected.length} onClick={create}>Create link</Button>}
+    {message && <p role="alert">{message}</p>}
+    <h3 className="font-semibold">Active links ({links.length}/{limit})</h3>
+    {links.map(link => <LinkRow key={link.id} link={link} busy={busy} revoke={() => update(() => revokeLink(link, links))} />)}
+  </>;
+}
+
+/** Free for signed-in Severe forecasters. Reset the dialog on account changes. */
+export function ShareDialog({ cycle, workspace, uid }: Props) {
+  if (!flag('shareLinks') || workspace !== 'severe' || !uid) return null;
+  return <Dialog key={uid}>
+    <DialogTrigger asChild><Button size="sm" variant="outline">Share</Button></DialogTrigger>
+    <DialogContent><ShareForm cycle={cycle} /></DialogContent>
+  </Dialog>;
+}

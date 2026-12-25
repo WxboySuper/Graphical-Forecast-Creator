@@ -60,6 +60,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { useCloudCycles, type UseCloudCyclesResult } from '../hooks/useCloudCycles';
 import { useCloudSync } from '../hooks/useCloudSync';
+import { ShareDialog } from '../features/shareLinks/ShareDialog';
 import { CloudToolbarButton } from '../components/CloudCycleManager/CloudToolbarButton';
 import { countForecastMetrics } from '../utils/forecastMetrics';
 import { hasAnyModifierKey, isTypingTarget, keyboardShortcutKey } from '../utils/keyboardShortcutKey';
@@ -718,14 +719,17 @@ const useForecastPageWorkspace = ({
     onExportComplete: handleExportComplete,
     workspaceId,
     restoreReady: restoreComplete,
-    cloudTools: renderCloudToolbar({
-      premiumActive,
-      isExpiredPremium,
-      forecastCycle,
-      currentCloud,
-      onSaveToCloud: handleSaveToCloud,
-      onOpenCloudLibrary: () => navigate('/cloud'),
-    }),
+    cloudTools: <>
+      <ShareDialog cycle={forecastCycle} workspace={workspaceId} uid={user?.uid} />
+      {renderCloudToolbar({
+        premiumActive,
+        isExpiredPremium,
+        forecastCycle,
+        currentCloud,
+        onSaveToCloud: handleSaveToCloud,
+        onOpenCloudLibrary: () => navigate('/cloud'),
+    })}
+    </>,
   });
 
   useKeyboardShortcuts({
