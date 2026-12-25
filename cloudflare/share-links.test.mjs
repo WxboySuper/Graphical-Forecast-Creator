@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { __test } from './beta-clerk-d1-worker.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
-import { MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
+import { handlePublicShareLinkRequest, MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -371,4 +371,27 @@ test('deleting an account removes reports filed by that account', async () => {
   env.DB.sqlite.prepare('INSERT INTO share_link_reports (share_link_id, reporter_user_id, reason, created_at) VALUES (?, ?, ?, ?)').run(id, USER, 'spam', new Date().toISOString());
   await __test.deleteBetaUserData(USER, env);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports WHERE reporter_user_id = ?').get(USER).count, 0);
+});
+
+test('a write freeze blocks reports but allows public reads', async () => {
+  const env = await createEnv();
+  const id = await createId(env);
+  env.GFC_WRITE_FREEZE = 'true';
+  const path = `/api/shares/${id}`;
+  assert.equal((await call(env, path, { user: null })).status, 200);
+  const response = await call(env, path + '/report', { method: 'POST', user: null, body: { reason: 'spam' } });
+  assert.equal(response.status, 503);
+  const request = new Request(ORIGIN + path + '/report', { method: 'POST', body: JSON.stringify({ reason: 'spam' }) });
+  const direct = await handlePublicShareLinkRequest(request, env, path + '/report');
+  assert.equal(direct.status, 503);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports').get().count, 0);
+});
+
+test('report reasons allow 1000 Unicode code points', async () => {
+  const env = await createEnv();
+  const id = await createId(env);
+  const send = (reason) => call(env, `/api/shares/${id}/report`, { method: 'POST', user: null, body: { reason } });
+  const reason = String.fromCodePoint(0x1f327).repeat(1000);
+  assert.equal((await send(reason)).status, 202);
+  assert.equal((await send(reason + 'x')).status, 400);
 });
