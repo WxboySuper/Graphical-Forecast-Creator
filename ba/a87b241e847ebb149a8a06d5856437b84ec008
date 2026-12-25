@@ -1,0 +1,21 @@
+cloudflare/production-api-contract.test.mjs
+  s_f513521eb3a786::t_5d9b2755186ad4 20-23,26-29,35,37,52-60
+.github/workflows/ci.yml
+  s_f513521eb3a786::t_5d9b2755186ad4 336-339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "baa87b241e847ebb149a8a06d5856437b84ec008",
+  "prompts": {},
+  "sessions": {
+    "s_f513521eb3a786": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af92-e8ce-7b92-92e4-1d79f3e0696c",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
