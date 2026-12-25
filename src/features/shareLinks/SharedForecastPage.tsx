@@ -13,14 +13,40 @@ const OUTLOOK_LABELS: ReadonlyArray<readonly [OutlookType, string]> = [
   ['totalSevere', 'Total severe'], ['day4-8', 'Day 4–8'],
 ];
 
-const ForecastView: React.FC<{ share: SharedForecast }> = ({ share }) => {
+function ReportLink({ shareId }: { shareId: string }) {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+
+  async function report() {
+    setStatus('sending');
+    try {
+      const response = await fetch(`/api/shares/${encodeURIComponent(shareId)}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Inappropriate or abusive shared forecast' }),
+      });
+      setStatus(response.ok ? 'sent' : 'failed');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <section aria-label="Report this link">
+      {status === 'sent' ? <p role="status">Report received. Thank you.</p> : (
+        <button type="button" disabled={status === 'sending'} onClick={report}>Report link</button>
+      )}
+      {status === 'failed' && <p role="alert">Could not send the report. Please try again.</p>}
+    </section>
+  );
+}
+
+const ForecastView: React.FC<{ share: SharedForecast; shareId: string }> = ({ share, shareId }) => {
   const { days, cycleDate } = share.snapshot;
   const [dayNumber, setDayNumber] = useState(days[0].day);
   const [chosenType, setChosenType] = useState<OutlookType>();
   const day = days.find((item) => item.day === dayNumber) ?? days[0];
   const types = OUTLOOK_LABELS.filter(([type]) => day.outlooks[type]?.length || day.lowProbabilityOutlooks?.includes(type));
   const outlookType = types.some(([type]) => type === chosenType) ? chosenType : types[0]?.[0];
-
   return (
     <>
       <header className="shared-forecast__header">
@@ -33,6 +59,7 @@ const ForecastView: React.FC<{ share: SharedForecast }> = ({ share }) => {
       <OutlookNotice day={day} outlookType={outlookType} />
       <SharedForecastMap day={day} outlookType={outlookType} />
       <Discussion discussion={day.discussion} />
+      <ReportLink key={shareId} shareId={shareId} />
     </>
   );
 };
@@ -47,7 +74,7 @@ const SharedForecastPage: React.FC = () => {
       {result === null ? <SharedForecastState status="loading" retry={retry} /> : null}
       {result?.status === 'unavailable' ? <SharedForecastState status="unavailable" retry={retry} /> : null}
       {result?.status === 'error' ? <SharedForecastState status="error" retry={retry} /> : null}
-      {result?.status === 'ready' ? <ForecastView key={shareId} share={result.share} /> : null}
+      {result?.status === 'ready' ? <ForecastView key={shareId} share={result.share} shareId={shareId} /> : null}
     </div>
   );
 };

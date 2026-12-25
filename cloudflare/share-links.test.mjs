@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { __test } from './beta-clerk-d1-worker.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
-import { MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
+import { purgeExpiredShareLinks, handlePublicShareLinkRequest, MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -57,6 +57,7 @@ const createEnv = async (overrides = {}) => ({
   CLERK_SECRET_KEY: 'sk_test_worker',
   SHARE_LINK_CREATE_RATE_LIMIT: { limit: async () => ({ success: true }) },
   SHARE_LINK_READ_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  SHARE_LINK_REPORT_RATE_LIMIT: { limit: async () => ({ success: true }) },
   FIRESTORE_SNAPSHOT: { get: async () => null, delete: async () => {} },
   ...overrides,
 });
@@ -119,6 +120,9 @@ test('both Worker configs name their flag target and declare the share rate limi
     assert.equal(config.vars.GFC_FLAG_TARGET, target);
     assert.equal(config.ratelimits.find((entry) => entry.name === 'SHARE_LINK_CREATE_RATE_LIMIT').simple.limit, 10);
     assert.equal(config.ratelimits.find((entry) => entry.name === 'SHARE_LINK_READ_RATE_LIMIT').simple.limit, 120);
+    const reportLimit = config.ratelimits.find((entry) => entry.name === 'SHARE_LINK_REPORT_RATE_LIMIT');
+    assert.equal(reportLimit.simple.limit, 5);
+    assert.equal(reportLimit.simple.period, 60);
   }
 });
 
@@ -284,6 +288,53 @@ test('expired, revoked, unknown and malformed links look the same', async () => 
   assert.match(answers[0], /^404 noindex/);
 });
 
+test('a report is accepted and stored with its fixed reason', async () => {
+  const env = await createEnv();
+  const id = await createId(env);
+  const response = await call(env, `/api/shares/${id}/report`, { method: 'POST', user: null, body: { reason: 'Inappropriate or abusive shared forecast' } });
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { reported: true });
+  assert.equal(env.DB.sqlite.prepare('SELECT reason FROM share_link_reports WHERE share_link_id = ?').get(id).reason, 'Inappropriate or abusive shared forecast');
+});
+
+test('reports are rate limited', async () => {
+  const env = await createEnv({ SHARE_LINK_REPORT_RATE_LIMIT: { limit: async () => ({ success: false }) } });
+  const id = await createId(env);
+  assert.equal((await call(env, `/api/shares/${id}/report`, { method: 'POST', user: null, body: { reason: 'spam' } })).status, 429);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports').get().count, 0);
+});
+
+test('report route answers 404 when shareLinks is off', async () => {
+  const env = await createEnv({ GFC_FLAG_TARGET: 'production' });
+  const response = await call(env, `/api/shares/${'A'.repeat(22)}/report`, { method: 'POST', user: null, body: { reason: 'spam' } });
+  assert.equal(response.status, 404);
+});
+
+test('only an admin can disable a link, and disabled links look unknown', async () => {
+  const env = await createEnv({ ADMIN_CLERK_ID_ALLOWLIST: 'admin_user' });
+  const id = await createId(env);
+  assert.equal((await call(env, '/api/admin/share-links/disable', { method: 'POST', body: { id } })).status, 403);
+  assert.equal((await readShare(env, id)).status, 200);
+  assert.equal((await call(env, '/api/admin/share-links/disable', { method: 'POST', user: 'admin_user', body: { id } })).status, 200);
+  const disabled = await readShare(env, id);
+  const unknown = await readShare(env, 'Z'.repeat(22));
+  assert.equal(disabled.status, unknown.status);
+  assert.equal(await disabled.text(), await unknown.text());
+});
+
+test('purging expired links also removes their reports and keeps live links', async () => {
+  const env = await createEnv();
+  const expired = await createId(env);
+  const live = await createId(env);
+  for (const id of [expired, live]) env.DB.sqlite.prepare('INSERT INTO share_link_reports (share_link_id, reason, created_at) VALUES (?, ?, ?)').run(id, 'spam', new Date().toISOString());
+  expire(env, expired);
+  await purgeExpiredShareLinks(env.DB);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_links WHERE id = ?').get(expired).count, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports WHERE share_link_id = ?').get(expired).count, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_links WHERE id = ?').get(live).count, 1);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports WHERE share_link_id = ?').get(live).count, 1);
+});
+
 test('creation is rate limited per user and reads per client address', async () => {
   const keys = [];
   const refuse = { limit: async ({ key }) => { keys.push(key); return { success: false }; } };
@@ -312,4 +363,35 @@ test('deleting an account deletes its links, even while the feature is off', asy
   env.GFC_FLAG_TARGET = 'local';
   assert.equal((await readShare(env, mine)).status, 404);
   assert.equal((await readShare(env, theirs)).status, 200);
+});
+
+test('deleting an account removes reports filed by that account', async () => {
+  const env = await createEnv();
+  const id = await createId(env, shareBody(), { user: OTHER });
+  env.DB.sqlite.prepare('INSERT INTO share_link_reports (share_link_id, reporter_user_id, reason, created_at) VALUES (?, ?, ?, ?)').run(id, USER, 'spam', new Date().toISOString());
+  await __test.deleteBetaUserData(USER, env);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports WHERE reporter_user_id = ?').get(USER).count, 0);
+});
+
+test('a write freeze blocks reports but allows public reads', async () => {
+  const env = await createEnv();
+  const id = await createId(env);
+  env.GFC_WRITE_FREEZE = 'true';
+  const path = `/api/shares/${id}`;
+  assert.equal((await call(env, path, { user: null })).status, 200);
+  const response = await call(env, path + '/report', { method: 'POST', user: null, body: { reason: 'spam' } });
+  assert.equal(response.status, 503);
+  const request = new Request(ORIGIN + path + '/report', { method: 'POST', body: JSON.stringify({ reason: 'spam' }) });
+  const direct = await handlePublicShareLinkRequest(request, env, path + '/report');
+  assert.equal(direct.status, 503);
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports').get().count, 0);
+});
+
+test('report reasons allow 1000 Unicode code points', async () => {
+  const env = await createEnv();
+  const id = await createId(env);
+  const send = (reason) => call(env, `/api/shares/${id}/report`, { method: 'POST', user: null, body: { reason } });
+  const reason = String.fromCodePoint(0x1f327).repeat(1000);
+  assert.equal((await send(reason)).status, 202);
+  assert.equal((await send(reason + 'x')).status, 400);
 });

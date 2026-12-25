@@ -20,6 +20,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   desktopSignInTicket: 'DESKTOP_SIGN_IN_TICKET_RATE_LIMIT',
   shareLinkCreate: 'SHARE_LINK_CREATE_RATE_LIMIT',
   shareLinkRead: 'SHARE_LINK_READ_RATE_LIMIT',
+  shareLinkReport: 'SHARE_LINK_REPORT_RATE_LIMIT',
 });
 
 /**
