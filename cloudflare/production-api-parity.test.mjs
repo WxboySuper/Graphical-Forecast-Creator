@@ -151,6 +151,44 @@ test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate name
   assert.equal(new Set(namespaces).size, namespaces.length, 'every limiter binding has its own namespace');
 });
 
+test('the route inventory names every shared route and keeps backend-only routes explicit', () => {
+  const shared = [
+    'GET /api/health', 'POST /api/sentry-tunnel', 'GET /api/billing/config',
+    'POST /api/billing/webhook', 'POST /api/billing/checkout', 'POST /api/billing/portal',
+    'GET /api/capabilities/status', 'POST /api/cloud-cycles', 'GET /api/cloud-cycles',
+    'GET /api/admin/metrics', 'POST /api/metrics/event', 'GET /api/tstm/latest',
+    'GET /api/tstm/status',
+  ];
+  const workerOnly = [
+    'GET /api/me/bootstrap', 'GET /api/user/settings', 'PUT /api/user/settings',
+    'GET /api/user/entitlement', 'GET /api/user/metrics', 'POST /api/beta/claim',
+    'GET /api/workflow-awareness', 'PUT /api/workflow-awareness', 'DELETE /api/workflow-awareness',
+    'GET /api/custom-products', 'POST /api/custom-products', 'PATCH /api/custom-products',
+    'DELETE /api/custom-products',
+    'POST /api/webhooks/clerk', 'POST /api/internal/tstm-status-sync', 'GET /api/app-health',
+    'GET /api/tstm/health', 'POST /api/desktop/sign-in-ticket',
+  ];
+  const vpsOnly = ['POST /api/account/delete'];
+  const workerRoutes = [...worker.api.matchAll(/'((?:GET|POST|PUT|PATCH|DELETE) \/api\/[^']+)'\s*:/g)].map((match) => match[1]);
+  const vpsRoutes = [
+    ...vps.analytics.matchAll(/app\.get\('(\/api\/[^']+)'/g),
+  ].map((match) => `GET ${match[1]}`);
+  assert.ok(workerRoutes.includes('GET /api/health'));
+  for (const route of shared) assert.ok(worker.api.includes(route.split(' ')[1]), `Worker route ${route}`);
+  for (const route of workerOnly) {
+    const paths = route.split(' ')[1].split('|');
+    const present = paths.length > 1
+      ? paths.every((path) => worker.api.includes(path.replace('/api/', '')))
+      : worker.api.includes(paths[0]);
+    assert.ok(present, `Worker-only route inventory: ${route}`);
+  }
+  assert.ok(worker.api.includes('forecasts|discussions|verifications'), 'Worker-only user-record collection and item paths');
+  assert.ok(worker.api.includes('GET: readUserRecord, DELETE: deleteUserRecord') && worker.api.includes('GET: listUserRecords, PUT: saveUserRecord'), 'Worker-only user-record methods: GET/PUT collection, GET/DELETE item');
+  for (const route of vpsOnly) assert.ok(source('../server/account-lifecycle.js').includes(route.split(' ')[1]), `VPS-only route inventory: ${route}`);
+  assert.ok(vpsRoutes.includes('GET /api/health'));
+  assert.equal(new Set([...shared, ...workerOnly, ...vpsOnly]).size, shared.length + workerOnly.length + vpsOnly.length);
+});
+
 // A fake binding with the same contract as Workers Rate Limiting: one counter per key, refusing past `max`.
 const countingLimiter = (max, keys) => {
   const counts = new Map();
