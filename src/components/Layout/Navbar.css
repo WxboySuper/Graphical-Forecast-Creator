@@ -459,11 +459,25 @@
 
 .app-navbar--desktop .app-navbar__inner {
   height: 47px;
-  padding-right: calc(100vw - env(titlebar-area-width, 100vw));
+  /* Window buttons sit on the left on macOS and on the right elsewhere. */
+  /* A border, so the bar keeps its own padding where there is nothing to clear. */
+  border-left: env(titlebar-area-x, 0px) solid transparent;
+  padding-right: max(12px, calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px)));
 }
 
 .app-navbar--desktop :is(a, button, input, select, textarea, label) {
   -webkit-app-region: no-drag;
+}
+
+/* The window buttons take room from the bar, so the long name meets the tabs sooner. */
+@media (max-width: 1180px) {
+  .app-navbar--desktop .app-navbar__brandName--full {
+    display: none;
+  }
+
+  .app-navbar--desktop .app-navbar__brandName--short {
+    display: block;
+  }
 }
 
 /* Dialogs, menus and drawers sit over the bar, so the bar must not drag under them. */
