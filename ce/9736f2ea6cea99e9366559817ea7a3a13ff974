@@ -1,0 +1,19 @@
+e2e/testmode/fixtures.ts
+  s_819e008770f285::t_a891a1b5b04a51 52-56,97-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ce9736f2ea6cea99e9366559817ea7a3a13ff974",
+  "prompts": {},
+  "sessions": {
+    "s_819e008770f285": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab14-cd2a-7f83-81d7-03ade2366f44",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
