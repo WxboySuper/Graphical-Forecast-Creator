@@ -35,7 +35,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 Follow the order and checks in [cutover-write-freeze.md](cutover-write-freeze.md): freeze the production **and** staging VPS APIs (`GFC_WRITE_FREEZE=true`), deploy the Firestore freeze rules, then wait for in-flight writes. `pnpm run test:firestore-freeze` and `npm test --prefix server` must have passed on the release commit.
 
-**No-go** if any old writer still accepts writes. **OWNER TO DECIDE** before this step how Stripe events refused during the freeze reach D1 (see step 6).
+**No-go** if any old writer still accepts writes. Stripe events refused during the freeze reach D1 by retry and resend (decided Dec 25, see step 6).
 
 ### 2. Export
 
@@ -104,7 +104,7 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Let Stripe retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
+After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Drain (decided Dec 25): let Stripe's retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
 
 ### 7. Finish the client transition
 
