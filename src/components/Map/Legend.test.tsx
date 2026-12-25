@@ -142,11 +142,11 @@ describe('Legend', () => {
     const store = createMockStore({
       forecast: { drawingState: { activeOutlookType: 'tornado' }, uiVariant: 'standard' },
     });
-    const { container } = render(<Provider store={store}>
+    render(<Provider store={store}>
       <Legend activeOutlookType="tornado" />
       <Legend activeOutlookType="tornado" />
     </Provider>);
-    const swatches = Array.from(container.querySelectorAll('.legend-hatch-color')) as HTMLElement[];
+    const swatches = screen.getAllByRole('img', { name: /Legend for CIG[123]/i }) as HTMLElement[];
     expect(swatches).toHaveLength(6);
     expect(swatches[0].style.backgroundImage).toContain('data:image/svg+xml');
     expect(swatches[0].style.backgroundImage).not.toBe(swatches[1].style.backgroundImage);
