@@ -1,0 +1,25 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_72100d8fcda47d::t_d1fd897e5e5b4d 2466-2468,2472,2476-2477
+cloudflare/beta-clerk-d1-worker.mjs
+  s_72100d8fcda47d::t_00559528e106db 96,1646,1699,1818
+docs/operations/cutover-runbook.md
+  s_72100d8fcda47d::t_0df64cf64ff868 107-121
+cloudflare/production-api-parity.test.mjs
+  s_72100d8fcda47d::t_1aade4809fb940 156-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25ca8391580921a8ecc2c6e64e4a952d388beccc",
+  "prompts": {},
+  "sessions": {
+    "s_72100d8fcda47d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af45-a617-7a80-9faa-3f676d9e6100",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

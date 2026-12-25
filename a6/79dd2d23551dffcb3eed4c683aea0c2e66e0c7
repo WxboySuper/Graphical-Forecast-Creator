@@ -1,0 +1,23 @@
+scripts/marketing/capture-download-screenshots.mjs
+  s_fee433ec752d81::t_fe4abfe0c66149 2-3,5,7-12,15-25,27-39
+  s_fee433ec752d81::t_3cbf2917f4cb0e 1,13-14,26
+  s_fee433ec752d81::t_58aec71d602eae 6
+marketing/src/scripts/downloads.js
+  s_fee433ec752d81::t_3d6854997c6c6b 7-9,14-30,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a679dd2d23551dffcb3eed4c683aea0c2e66e0c7",
+  "prompts": {},
+  "sessions": {
+    "s_fee433ec752d81": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af52-2fbe-7dc2-8885-3819e7b0486d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

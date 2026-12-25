@@ -1,0 +1,28 @@
+scripts/marketing/build.mjs
+  s_9c9a42c8b16a10::t_4bb00a3a14a11b 112-113,118,121-130
+  s_28df74d0dd919e::t_866c16abec38a5 131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9a0f6e862c3020fc82f4328094978f2f9509fe70",
+  "prompts": {},
+  "sessions": {
+    "s_28df74d0dd919e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af52-2fc5-76f2-8244-1adf84840b29",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_9c9a42c8b16a10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af6a-7e88-7370-9ec1-54a5cc6bd0a1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

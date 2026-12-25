@@ -1,0 +1,30 @@
+docs/agents/release-ops.md
+  s_687c8839b79628::t_2e4003ba179f88 125-147
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_687c8839b79628::t_f530fa1311bfc5 4,11,13
+cloudflare/production-api-contract.test.mjs
+  s_687c8839b79628::t_74d331f5e17013 1-19,21-36,38-46,50-60,64-83,85,87-91,93-173,175-204,206-215
+  s_687c8839b79628::t_e0db52f287c554 20,37,47-49,61-63,84,86,92,174,205
+cloudflare/beta-api-fixtures.mjs
+  s_687c8839b79628::t_f530fa1311bfc5 1-109
+.github/workflows/ci.yml
+  s_687c8839b79628::t_2e4003ba179f88 336-339
+cloudflare/beta-clerk-d1-worker.mjs
+  s_687c8839b79628::t_042b938ecdfd01 1605
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ffeaaac44d914db07dd306d5f1d135e21d1888a3",
+  "prompts": {},
+  "sessions": {
+    "s_687c8839b79628": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-382c-74e2-9379-21b3ccc6a3ba",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

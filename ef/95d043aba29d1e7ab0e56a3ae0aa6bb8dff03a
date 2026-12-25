@@ -1,0 +1,28 @@
+docs/agents/release-ops.md
+  s_570fb770151e86::t_c3bc722cfba428 111
+  s_570fb770151e86::t_05bc2221484bfa 109,113
+docs/operations/cutover-runbook.md
+  s_570fb770151e86::t_05bc2221484bfa 15
+docs/operations/v3-cutover-decisions.md
+  s_570fb770151e86::t_05bc2221484bfa 9
+scripts/lib/desktop-release-workflow.test.mjs
+  s_570fb770151e86::t_05bc2221484bfa 29-33,36-37
+.github/workflows/desktop-release.yml
+  s_570fb770151e86::t_54f5066a6aed70 6,34,146,154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef95d043aba29d1e7ab0e56a3ae0aa6bb8dff03a",
+  "prompts": {},
+  "sessions": {
+    "s_570fb770151e86": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4c-5489-72c1-8503-afdf548a6576",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

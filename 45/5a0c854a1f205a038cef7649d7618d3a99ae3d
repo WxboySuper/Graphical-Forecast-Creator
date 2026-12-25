@@ -1,0 +1,37 @@
+.github/workflows/desktop-release.yml
+  s_0fe7cce7bb0462::t_bcad127da2aebc 112-114,272
+  s_0fe7cce7bb0462::t_fb35806a0dd6c9 117-118
+marketing/src/pages/index.html
+  s_0fe7cce7bb0462::t_953d1930dcefc1 121-130
+scripts/marketing/build.mjs
+  s_0fe7cce7bb0462::t_7043bf4c90ff86 118
+scripts/marketing/build.test.mjs
+  s_0fe7cce7bb0462::t_66a1e95621800f 9,14-30
+cloudflare/marketing-worker.test.mjs
+  s_0fe7cce7bb0462::t_61e9baef01ccc6 229
+CHANGELOG.md
+  s_0fe7cce7bb0462::t_b1caa2a5406088 12-13
+marketing/src/scripts/downloads.js
+  s_0fe7cce7bb0462::t_0e9bc4c42c3475 1-32,34-35
+  s_0fe7cce7bb0462::t_e5547ce058e027 33
+cloudflare/marketing-worker-response.mjs
+  s_0fe7cce7bb0462::t_627a40fa89a2e3 29
+marketing/src/styles/20-pages.css
+  s_0fe7cce7bb0462::t_c141baa0cdd37f 112-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "455a0c854a1f205a038cef7649d7618d3a99ae3d",
+  "prompts": {},
+  "sessions": {
+    "s_0fe7cce7bb0462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af44-289c-7650-aa09-bc5a5bb04950",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

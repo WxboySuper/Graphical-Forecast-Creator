@@ -1,0 +1,45 @@
+.github/workflows/desktop-release.yml
+  s_2af64a77d64c2a::t_585b250ea46264 101-103,105,107-108,250
+CHANGELOG.md
+  s_687c8839b79628::t_e9a126888b2202 13-14
+cloudflare/marketing-worker-response.mjs
+  s_2af64a77d64c2a::t_53b21ddf925e3f 29
+cloudflare/marketing-worker.test.mjs
+  s_2af64a77d64c2a::t_49b93dec2d1d78 229
+marketing/src/pages/index.html
+  s_2af64a77d64c2a::t_f78a98cb4a7cfa 121-130
+marketing/src/scripts/downloads.js
+  s_2af64a77d64c2a::t_e9dac697d3b62a 1-55
+marketing/src/styles/20-pages.css
+  s_2af64a77d64c2a::t_e7795bfb773f8b 112-116
+scripts/marketing/build.mjs
+  s_2af64a77d64c2a::t_233eb2d67e08f9 118
+scripts/marketing/build.test.mjs
+  s_2af64a77d64c2a::t_86ed6e870a3589 9,14-30
+scripts/marketing/capture-download-screenshots.mjs
+  s_2af64a77d64c2a::t_2ee84076d655c7 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "841fadc66f126ca99b2569755304237e671f0d3d",
+  "prompts": {},
+  "sessions": {
+    "s_2af64a77d64c2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-935c-7483-b797-9741d7613f16",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_687c8839b79628": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-382c-74e2-9379-21b3ccc6a3ba",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

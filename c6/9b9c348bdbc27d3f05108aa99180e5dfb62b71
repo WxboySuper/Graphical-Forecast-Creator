@@ -1,0 +1,23 @@
+src/components/DrawingTools/useExportMap.test.tsx
+  s_fc95317d37f519::t_19157e3e723895 110,191
+CHANGELOG.md
+  s_fc95317d37f519::t_1d5565f46f00a3 10-13,713
+src/components/DrawingTools/useExportMap.ts
+  s_fc95317d37f519::t_ba496286917729 80,175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c69b9c348bdbc27d3f05108aa99180e5dfb62b71",
+  "prompts": {},
+  "sessions": {
+    "s_fc95317d37f519": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aeca-5082-7561-bcb7-6ce37aed16d2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

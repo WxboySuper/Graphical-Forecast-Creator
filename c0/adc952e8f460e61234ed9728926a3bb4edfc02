@@ -1,0 +1,23 @@
+cloudflare/beta-worker-observability.mjs
+  s_c3354180109d11::t_9bdbe6bd07a5ed 185-201
+cloudflare/beta-clerk-d1-worker.mjs
+  s_c3354180109d11::t_6faf82e3b82ea9 13,1984-1988
+docs/operations/cutover-runbook.md
+  s_c3354180109d11::t_3aed466283d5a7 102-103,111-112,114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0adc952e8f460e61234ed9728926a3bb4edfc02",
+  "prompts": {},
+  "sessions": {
+    "s_c3354180109d11": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af5c-022e-7760-8f58-a6ade54db7cb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

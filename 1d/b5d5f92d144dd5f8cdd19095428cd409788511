@@ -1,0 +1,23 @@
+scripts/check-entitlement-sync.mjs
+  s_e0dd7976820c6c::t_5b1ebc7ed4aa91 8-9,11,20-30,32-36
+docs/operations/cutover-runbook.md
+  s_e0dd7976820c6c::t_bf3dac93c30412 60-72
+scripts/check-entitlement-sync.test.mjs
+  s_e0dd7976820c6c::t_0104c6cfa0acdc 13-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1db5d5f92d144dd5f8cdd19095428cd409788511",
+  "prompts": {},
+  "sessions": {
+    "s_e0dd7976820c6c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4f-8715-7a51-be27-c8cd55443433",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
