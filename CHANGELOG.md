@@ -9,11 +9,14 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-- **Desktop beta downloads:** The homepage now links to the newest available Windows, Linux, and unsigned macOS beta installers.
 
 <!-- Next-major work goes here. -->
 
 ### Stable v2.x hotfixes
+
+#### Added
+
+- **Desktop beta downloads:** The homepage now links to the newest available Windows, Linux, and unsigned macOS beta installers.
 
 #### Fixed
 
