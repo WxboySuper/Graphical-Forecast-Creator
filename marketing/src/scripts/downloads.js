@@ -11,15 +11,12 @@ const ASSET_MATCHERS = {
 
 export function selectDesktopAssets(releases) {
   const result = { windows: null, linux: null, macos: null };
-  for (const release of releases) {
-    if (!isEligibleRelease(release)) continue;
-    for (const [platform, matches] of Object.entries(ASSET_MATCHERS)) {
-      if (result[platform]) continue;
+  releases.filter(isEligibleRelease).forEach((release) => {
+    Object.entries(ASSET_MATCHERS).forEach(([platform, matches]) => {
       const asset = release.assets?.find(({ name }) => matches(name.toLowerCase()));
-      if (asset) result[platform] = asset.browser_download_url;
-    }
-    if (Object.values(result).every(Boolean)) break;
-  }
+      result[platform] ??= asset?.browser_download_url ?? null;
+    });
+  });
   return result;
 }
 
@@ -37,7 +34,7 @@ export async function loadDownloads(fetcher = fetch) {
   return selectDesktopAssets(await response.json());
 }
 
-function renderDownloads(links) {
+export function renderDownloads(links) {
   document.querySelectorAll('[data-download-platform]').forEach((link) => {
     const url = links[link.dataset.downloadPlatform];
     if (url) { link.href = url; link.classList.remove('download-disabled'); link.removeAttribute('aria-disabled'); }
@@ -45,6 +42,8 @@ function renderDownloads(links) {
   });
 }
 
-if (typeof document !== 'undefined') loadDownloads().then(renderDownloads).catch(() => {
+export function renderReleaseFallbacks() {
   document.querySelectorAll('[data-download-platform]').forEach(setReleaseFallback);
-});
+}
+
+if (typeof document !== 'undefined') loadDownloads().then(renderDownloads).catch(renderReleaseFallbacks);
