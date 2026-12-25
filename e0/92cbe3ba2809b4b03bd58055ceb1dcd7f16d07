@@ -1,0 +1,22 @@
+docs/agents/release-ops.md
+  s_3842deeee5b784::t_b4a251d3612aed 135
+cloudflare/production-api-parity.test.mjs
+  s_3842deeee5b784::t_465df7e1ae7a5c 176
+  s_3842deeee5b784::t_b4a251d3612aed 154,158-159,161,166-171,173-175,177-186,188-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e092cbe3ba2809b4b03bd58055ceb1dcd7f16d07",
+  "prompts": {},
+  "sessions": {
+    "s_3842deeee5b784": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab4a-6227-7a12-9e02-a09e6553fe4c",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
