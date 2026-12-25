@@ -1,0 +1,19 @@
+e2e/testmode/signed-in-walkthrough.spec.ts
+  s_4ab2434d7bfaf3::t_c75ae9a2832ba8 15-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "87736857a7ffce668e307bd065f5b432ded7f2f6",
+  "prompts": {},
+  "sessions": {
+    "s_4ab2434d7bfaf3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4f-87f9-7e03-915e-625098c605da",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
