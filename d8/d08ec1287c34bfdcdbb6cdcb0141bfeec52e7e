@@ -1,0 +1,19 @@
+src/components/Map/Legend.test.tsx
+  s_819e008770f285::t_11f876e9098043 145,149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d8d08ec1287c34bfdcdbb6cdcb0141bfeec52e7e",
+  "prompts": {},
+  "sessions": {
+    "s_819e008770f285": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab14-cd2a-7f83-81d7-03ade2366f44",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
