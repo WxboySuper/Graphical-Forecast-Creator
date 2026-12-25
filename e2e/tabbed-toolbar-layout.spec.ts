@@ -8,9 +8,11 @@ import {
 
 const LAYOUT_TOLERANCE_PX = 1;
 
-const FORECAST_URL = '/forecast?localBetaBypass=true&forecastUi=tabbed_toolbar&localTestAccount=free';
+const FORECAST_URL = '/forecast/severe?localBetaBypass=true&forecastUi=tabbed_toolbar&localTestAccount=free';
 
 const VIEWPORTS = [
+  { width: 1100, height: 800, label: '1100x800' },
+  { width: 1300, height: 800, label: '1300x800' },
   { width: 1024, height: 800, label: '1024x800' },
   { width: 1280, height: 800, label: '1280x800' },
   { width: 1440, height: 900, label: '1440x900' },
@@ -148,6 +150,31 @@ test('Severe workspace fits 1440x900 without page vertical scroll or Draw/Layers
     expect(rowMetrics.scrollWidth).toBeLessThanOrEqual(rowMetrics.clientWidth + LAYOUT_TOLERANCE_PX);
   }
 });
+
+for (const width of [1100, 1300, 1440] as const) {
+  test(`Severe drawing toolbar fits at ${width}px and keeps every control visible`, async ({ page }) => {
+    await openTabbedForecast(page, { width, height: 900 });
+    await page.getByRole('tab', { name: 'Draw', exact: true }).click();
+    const row = page.locator('.tabbed-integrated-toolbar__panel[data-state="active"] .tabbed-integrated-toolbar__row');
+    await expect(row).toBeVisible();
+    const metrics = await row.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      controls: Array.from(element.querySelectorAll('button')).filter((button) => {
+        const style = getComputedStyle(button);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      }).map((button) => ({
+        name: button.getAttribute('aria-label') || button.textContent?.trim() || 'unnamed',
+        right: button.getBoundingClientRect().right,
+      })),
+    }));
+    if (width >= 1300) {
+      expect(metrics.scrollWidth, `${width}px drawing row overflows`).toBeLessThanOrEqual(metrics.clientWidth + LAYOUT_TOLERANCE_PX);
+      expect(metrics.controls.every((control) => control.right <= width + LAYOUT_TOLERANCE_PX), JSON.stringify(metrics.controls)).toBe(true);
+    }
+    await page.screenshot({ path: `test-results/severe-toolbar-${width}.png`, fullPage: false });
+  });
+}
 
 test('Days panel keeps all eight day buttons and the next-day arrow inside a 390px phone viewport', async ({ page }) => {
   const phoneViewport = { width: 390, height: 844 };
