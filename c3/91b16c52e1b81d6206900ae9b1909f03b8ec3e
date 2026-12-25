@@ -1,0 +1,20 @@
+e2e/testmode/desktop-fixtures.ts
+  s_d4697527131d9e::t_9521551365fbab 14-15,21-35
+  s_d4697527131d9e::t_b88c0c62b7a438 3,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c391b16c52e1b81d6206900ae9b1909f03b8ec3e",
+  "prompts": {},
+  "sessions": {
+    "s_d4697527131d9e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aed0-e739-7fa0-a03d-1b17b1f49c1b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
