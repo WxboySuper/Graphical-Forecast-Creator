@@ -12,7 +12,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 1. **Approve.** The release owner sets the window and approves the run.
 2. **Fill in the incident gates** below.
-3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)).
+3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)). Desktop is excluded from the v3 freeze and release gates. It remains Desktop Beta only; no stable 3.x desktop build will be published.
 4. **Set the hostname.** Replace `SET_PRODUCTION_CLERK_D1_HOSTNAME` in `cloudflare/wrangler.production.clerk-d1.jsonc` with `app.gfcweather.com`. It appears three times: the route pattern, `PUBLIC_ORIGIN` and `CORS_ALLOWED_ORIGINS`. Make the change on `main` and on `stable/3.x`. `scripts/resolve-production-auth-backend.mjs` refuses `clerk-d1` while the placeholder remains.
 5. **D1.** Create or confirm the `gfc-production` database and the `PRODUCTION_D1_DATABASE_ID` secret. `scripts/prepare-production-clerk-d1-config.mjs` injects the id into `cloudflare/wrangler.production.clerk-d1.generated.jsonc`. It does not set the hostname.
 6. **R2.** Confirm the `gfc-production-firestore-migration-snapshot` and `gfc-production-tstm` buckets exist.
