@@ -50,19 +50,27 @@ const useSharedForecast = (id: string) => {
   return { result, retry: useCallback(() => setAttempt((value) => value + 1), []) };
 };
 
+/** Returns the text to show: the free-form body, or the guided sections that were filled in. */
+const discussionText = (discussion: SharedForecastDay['discussion']) => {
+  if (discussion?.mode === 'diy') return { freeText: discussion.diyContent?.trim() ?? '', sections: [] };
+  const guided = discussion?.guidedContent;
+  return {
+    freeText: '',
+    sections: GUIDED_HEADINGS.flatMap(([field, heading]) => (guided?.[field]?.trim() ? [{ heading, body: guided[field] }] : [])),
+  };
+};
+
 const Discussion: React.FC<{ discussion: SharedForecastDay['discussion'] }> = ({ discussion }) => {
-  const guided = discussion?.mode === 'guided' ? discussion.guidedContent : undefined;
-  const sections = GUIDED_HEADINGS.filter(([field]) => guided?.[field]?.trim());
-  const freeText = discussion?.mode === 'diy' ? discussion.diyContent?.trim() : '';
+  const { freeText, sections } = discussionText(discussion);
 
   return (
     <section className="shared-forecast__discussion" aria-labelledby="shared-discussion">
       <h2 id="shared-discussion">Discussion</h2>
       {freeText ? <p>{freeText}</p> : null}
-      {sections.map(([field, heading]) => (
-        <div key={field}>
+      {sections.map(({ heading, body }) => (
+        <div key={heading}>
           <h3>{heading}</h3>
-          <p>{guided?.[field]}</p>
+          <p>{body}</p>
         </div>
       ))}
       {freeText || sections.length ? null : <p>No discussion was shared for this day.</p>}
@@ -85,6 +93,13 @@ const Choices = <T extends string | number>({ label, options, selected, onSelect
   </div>
 );
 
+/** Explains a selection that has nothing to draw. */
+const OutlookNotice: React.FC<{ day: SharedForecastDay; outlookType: OutlookType | undefined }> = ({ day, outlookType }) => {
+  if (!outlookType) return <p role="status">No outlook areas were shared for this day.</p>;
+  if (day.outlooks[outlookType]?.length) return null;
+  return <p role="status">The forecaster marked this hazard as below the lowest outlook threshold.</p>;
+};
+
 const ForecastView: React.FC<{ share: SharedForecast }> = ({ share }) => {
   const { days, cycleDate } = share.snapshot;
   const [dayNumber, setDayNumber] = useState(days[0].day);
@@ -102,10 +117,7 @@ const ForecastView: React.FC<{ share: SharedForecast }> = ({ share }) => {
       </header>
       <Choices label="Forecast day" options={days.map((item) => [item.day, `Day ${item.day}`] as const)} selected={day.day} onSelect={setDayNumber} />
       <Choices label="Outlook" options={types} selected={outlookType} onSelect={setChosenType} />
-      {outlookType && !day.outlooks[outlookType]?.length ? (
-        <p role="status">The forecaster marked this hazard as below the lowest outlook threshold.</p>
-      ) : null}
-      {types.length ? null : <p role="status">No outlook areas were shared for this day.</p>}
+      <OutlookNotice day={day} outlookType={outlookType} />
       <SharedForecastMap day={day} outlookType={outlookType} />
       <Discussion discussion={day.discussion} />
     </>

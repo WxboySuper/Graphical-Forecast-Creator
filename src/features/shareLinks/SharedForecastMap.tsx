@@ -27,7 +27,7 @@ const readOutlook = (day: SharedForecastDay, outlookType: OutlookType) => {
   return (day.outlooks[outlookType] ?? []).flatMap(([probability, features]) =>
     features.flatMap((feature) => {
       const parsed = readRenderableFeatures(() => format.readFeature(feature, { dataProjection: 'EPSG:4326', featureProjection: 'EPSG:3857' })) ?? [];
-      parsed.forEach((item) => item.setStyle(buildTranslucentOutlookStyle({ outlookType, probability })));
+      parsed.forEach((item) => item.setStyle(buildTranslucentOutlookStyle({ outlookType, probability, outlookOpacity: day.outlookOpacities?.[outlookType] })));
       return parsed;
     }));
 };

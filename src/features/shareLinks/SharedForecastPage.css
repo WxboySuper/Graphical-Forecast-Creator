@@ -4,10 +4,10 @@
 .shared-forecast h2 { font-size: 1.15rem; font-weight: 700; }
 .shared-forecast h3 { margin-top: .75rem; font-weight: 700; }
 .shared-forecast p { overflow-wrap: anywhere; }
-.shared-forecast__meta { color: var(--muted-foreground); font-size: .85rem; }
+.shared-forecast__meta { color: var(--text-secondary); font-size: .85rem; }
 .shared-forecast__choices { display: flex; flex-wrap: wrap; gap: .4rem; }
 .shared-forecast__choices:empty { display: none; }
-.shared-forecast__map { position: relative; height: min(62vh, 640px); min-height: 360px; flex: 0 0 auto; overflow: hidden; border: 1px solid var(--border); border-radius: .75rem; isolation: isolate; }
+.shared-forecast__map { position: relative; height: min(62vh, 640px); min-height: 360px; flex: 0 0 auto; overflow: hidden; border: 1px solid var(--border-color); border-radius: .75rem; isolation: isolate; }
 .shared-forecast__viewport { position: absolute; inset: 0; }
 .shared-forecast__legend-toggle { display: none; position: absolute; top: .5rem; right: .5rem; z-index: 1001; }
 .shared-forecast__map .map-legend { max-height: calc(100% - 64px); overflow: auto; }

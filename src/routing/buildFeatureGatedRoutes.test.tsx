@@ -68,32 +68,21 @@ describe('buildFeatureGatedRoutes', () => {
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
   });
 
-  test('registers the year in forecasting route on local only', async () => {
-    expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
+  test.each([
+    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page'],
+    ['/share/:shareId', '/share/abc', 'Shared forecast page'],
+  ])('registers %s on local only', async (path, visit, pageText) => {
+    expect(getExposedGatedRoutePaths('local')).toContain(path);
     for (const target of ['beta', 'staging', 'production'] as const) {
-      expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
+      expect(getExposedGatedRoutePaths(target)).not.toContain(path);
     }
 
     render(
-      <MemoryRouter initialEntries={['/year-in-forecasting']}>
+      <MemoryRouter initialEntries={[visit]}>
         <Routes>{buildFeatureGatedRoutes('local')}</Routes>
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('Year in forecasting page')).toBeInTheDocument();
-  });
-
-  test('registers the shared forecast viewer on local only', async () => {
-    for (const target of ['beta', 'staging', 'production'] as const) {
-      expect(getExposedGatedRoutePaths(target)).not.toContain('/share/:shareId');
-    }
-
-    render(
-      <MemoryRouter initialEntries={['/share/abc']}>
-        <Routes>{buildFeatureGatedRoutes('local')}</Routes>
-      </MemoryRouter>
-    );
-
-    expect(await screen.findByText('Shared forecast page')).toBeInTheDocument();
+    expect(await screen.findByText(pageText)).toBeInTheDocument();
   });
 });
