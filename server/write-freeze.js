@@ -31,9 +31,16 @@ const freezeBody = (req) => {
   return 'Writes are frozen for the Clerk+D1 cutover. Reads still work; retry the request after the freeze ends.';
 };
 
+/** True for requests the freeze never refuses: reads and exempt paths. */
+const isAllowedDuringFreeze = (req) => READ_METHODS.has(req.method) || EXEMPT_PATHS.has(req.path);
+
 /** Builds the Express middleware. Pass enabled: false (the default) for a pure pass-through. */
 const createWriteFreezeMiddleware = ({ enabled = false } = {}) => (req, res, next) => {
-  if (!enabled || READ_METHODS.has(req.method) || EXEMPT_PATHS.has(req.path)) {
+  if (!enabled) {
+    next();
+    return;
+  }
+  if (isAllowedDuringFreeze(req)) {
     next();
     return;
   }

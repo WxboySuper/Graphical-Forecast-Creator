@@ -216,7 +216,7 @@ export const listWorkflowAwareness = async ({
   const { valid, malformedIds } = readSnapshotRecords(snapshot);
   // A malformed record must not hide valid recommendations if its cleanup is
   // temporarily unavailable; the next refresh will retry the deletion.
-  await Promise.allSettled(malformedIds.map((cycleId) => deleteDoc(getAwarenessDoc(userId, cycleId))));
+  await Promise.allSettled(malformedIds.map((cycleId) => guardCloudWrite(deleteDoc(getAwarenessDoc(userId, cycleId)))));
   return valid;
 };
 

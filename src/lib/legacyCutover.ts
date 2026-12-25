@@ -17,15 +17,27 @@ const promptForClientReload = (): void => {
   if (window.confirm('GFC has been updated, reload the page?')) window.location.reload();
 };
 
-/**
- * The freeze check runs before auth, so an empty POST writes nothing and tells
- * whether writes are frozen. Once the old API is gone, version.json shows v3.
- */
-const hasCutOver = async (): Promise<boolean> => {
+const CHECK_TIMEOUT_MS = 5000;
+/** A "not cut over" answer is reused this long, so failing saves do not keep probing the API. */
+const RECHECK_AFTER_MS = 60_000;
+let nextCheckAt = 0;
+
+const timeoutSignal = (): AbortSignal | undefined => AbortSignal.timeout?.(CHECK_TIMEOUT_MS);
+
+/** The freeze check runs before auth, so an empty POST writes nothing and tells whether writes are frozen. */
+const isFrozen = async (): Promise<boolean> => {
   try {
-    const probe = await fetch('/api/cloud-cycles', { method: 'POST' });
-    if (isWriteFreeze(probe.status, await probe.json().catch(() => null))) return true;
-    const build = await fetch('/version.json', { cache: 'no-store' });
+    const probe = await fetch('/api/cloud-cycles', { method: 'POST', signal: timeoutSignal() });
+    return isWriteFreeze(probe.status, await probe.json());
+  } catch {
+    return false;
+  }
+};
+
+/** Covers the time after the old API is gone: the published build is then v3. */
+const isV3Published = async (): Promise<boolean> => {
+  try {
+    const build = await fetch('/version.json', { cache: 'no-store', signal: timeoutSignal() });
     const { version } = await build.json() as { version?: string };
     return Number.parseInt(version ?? '', 10) >= 3;
   } catch {
@@ -35,9 +47,13 @@ const hasCutOver = async (): Promise<boolean> => {
 
 /** Confirms a cutover after a failure that does not say so itself. Concurrent failures share one check. */
 const checkForCutover = (): Promise<void> => {
-  pendingCheck ??= hasCutOver()
-    .then((cutOver) => { if (cutOver) promptForClientReload(); })
-    .finally(() => { pendingCheck = null; });
+  if (pendingCheck) return pendingCheck;
+  if (Date.now() < nextCheckAt) return Promise.resolve();
+
+  pendingCheck = (async () => {
+    if (await isFrozen() || await isV3Published()) promptForClientReload();
+    else nextCheckAt = Date.now() + RECHECK_AFTER_MS;
+  })().finally(() => { pendingCheck = null; });
   return pendingCheck;
 };
 

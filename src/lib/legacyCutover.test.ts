@@ -55,6 +55,25 @@ describe('legacy cutover prompt', () => {
     expect(confirm).toHaveBeenCalledTimes(times);
   });
 
+  test('still reads version.json when the probe fails', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/version.json') return reply(200, { version: '3.0.0' });
+      throw new TypeError('probe failed');
+    });
+    cutover.noteRejectedApiResponse(401, {});
+    await flush();
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not probe again right after a negative check', async () => {
+    fetchMock.mockResolvedValue(reply(200, { version: '2.6.0' }));
+    cutover.noteRejectedApiResponse(401, {});
+    await flush();
+    cutover.noteRejectedApiResponse(401, {});
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   test('does not prompt for a normal rules refusal or an offline probe', async () => {
     fetchMock.mockRejectedValue(new TypeError('offline'));
     await expect(cutover.guardCloudWrite(Promise.reject(denied))).rejects.toBe(denied);
