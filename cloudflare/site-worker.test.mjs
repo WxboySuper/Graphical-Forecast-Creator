@@ -232,6 +232,7 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
     const allowed = directive(name).split(/\s+/);
     for (const source of sources) assert.ok(allowed.includes(source), `${name} should allow ${source}`);
   }
+  assert.match(headers, /\/share\/\*\s+X-Robots-Tag: noindex, nofollow/);
   assert.match(headers, /\/version\.json\s+Cache-Control: no-store/);
   assert.match(headers, /\/alert-banner\.json\s+Cache-Control: no-store/);
   const nginx = readFileSync(new URL('../server/nginx-legacy-redirect.conf', import.meta.url), 'utf8');

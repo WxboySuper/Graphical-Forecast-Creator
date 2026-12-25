@@ -11,6 +11,7 @@ export const ALLOWED_EVENTS = Object.freeze([
   'autosave_conflict_shown', 'autosave_conflict_resolved',
   'year_in_forecasting_opened', 'year_in_forecasting_last_scene_reached', 'year_in_forecasting_guess',
   'year_in_forecasting_voice_switched', 'year_in_forecasting_card_downloaded',
+  'share_link_opened', 'share_link_unavailable',
 ]);
 
 export const validDetail = (value) => typeof value === 'string' && value.length <= 80 && /^[A-Za-z0-9 _:./-]*$/.test(value);
