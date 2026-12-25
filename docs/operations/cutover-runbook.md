@@ -57,6 +57,19 @@ Compare entitlement counts before the switch and again after the D1 import using
 node scripts/check-entitlement-sync.mjs <firestore-entitlements.jsonl> <d1-entitlements.jsonl>
 ```
 
+Create the Firestore input from the snapshot with `jq` (the snapshot records use `path` and `data` fields):
+
+```bash
+jq -c 'select(.path | startswith("userEntitlements/")) | .data' <full-snapshot.jsonl> > <firestore-entitlements.jsonl>
+```
+
+For D1, load the SQL backup into a disposable local SQLite file, then export only `data_json` from the entitlement table. Do not use a remote D1 command for this count:
+
+```bash
+sqlite3 <local-d1-copy.db> < <d1-backup.sql>
+sqlite3 -json <local-d1-copy.db> 'SELECT data_json FROM user_entitlements ORDER BY user_id;' | jq -c '.[] | .data_json | fromjson' > <d1-entitlements.jsonl>
+```
+
 Each line must be one entitlement object, or a D1 row with `data_json` containing that object. The check reads both files and prints only total and `premiumActive` counts. Keep the exports outside the repository. Run it before the switch against the Firestore export and the current D1 state, then after the switch against fresh exports. It is a count comparison, not proof that individual accounts match; investigate any count difference using the approved private release process.
 
 ### 3. Upload the snapshot and verify it

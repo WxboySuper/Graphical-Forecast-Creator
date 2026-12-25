@@ -5,9 +5,10 @@ import { pathToFileURL } from 'node:url';
 const usage = 'Usage: node scripts/check-entitlement-sync.mjs <firestore-export.jsonl> <d1-export.jsonl>';
 
 function parseLines(text, label) {
-  return text.split(/\r?\n/).filter((line) => line.trim()).map((line, index) => {
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    if (!line.trim()) return [];
     try {
-      return JSON.parse(line);
+      return [JSON.parse(line)];
     } catch {
       throw new Error(`${label}: invalid JSON on line ${index + 1}`);
     }
@@ -16,13 +17,23 @@ function parseLines(text, label) {
 
 function entitlementPayload(row, label) {
   let payload = row?.data_json ?? row?.data ?? row;
-  if (typeof payload === 'string') {
-    try { payload = JSON.parse(payload); } catch { throw new Error(`${label}: data_json must contain valid JSON`); }
+  if (typeof payload === 'string') return parseEntitlementJson(payload, label);
+  if (isEntitlementObject(payload)) return payload;
+  throw new Error(`${label}: each row must contain an entitlement object`);
+}
+
+function parseEntitlementJson(payload, label) {
+  try {
+    const parsed = JSON.parse(payload);
+    if (isEntitlementObject(parsed)) return parsed;
+  } catch {
+    throw new Error(`${label}: data_json must contain valid JSON`);
   }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    throw new Error(`${label}: each row must contain an entitlement object`);
-  }
-  return payload;
+  throw new Error(`${label}: each row must contain an entitlement object`);
+}
+
+function isEntitlementObject(payload) {
+  return payload !== null && typeof payload === 'object' && !Array.isArray(payload);
 }
 
 function summarize(rows, label) {

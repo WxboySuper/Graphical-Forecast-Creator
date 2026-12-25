@@ -10,3 +10,7 @@ test('counts total and premium entitlement rows without exposing row data', () =
 test('rejects malformed export lines with a line number', () => {
   assert.throws(() => parseLines('{}\nnope', 'fixture'), /line 2/);
 });
+
+test('keeps source line numbers when blank lines precede malformed JSON', () => {
+  assert.throws(() => parseLines('\nnope', 'fixture'), /line 2/);
+});
