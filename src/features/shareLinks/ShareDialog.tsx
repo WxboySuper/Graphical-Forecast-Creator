@@ -85,7 +85,7 @@ function LinkRow({ link, busy, revoke }: { link: LinkInfo; busy: boolean; revoke
     }
   }
   return <div className="grid gap-2 rounded-md border p-3 text-sm">
-    <strong>{link.cycleDate} · Days {link.days.join(', ')}</strong>
+    <strong>{link.cycleDate} &middot; {link.days.length === 1 ? 'Day' : 'Days'} {link.days.join(', ')}</strong>
     <span>Expires {new Date(link.expiresAt).toLocaleString()}</span>
     <input aria-label="Share URL" className="w-full min-w-0 bg-background text-xs" readOnly value={url} onFocus={e => e.target.select()} />
     <div className="flex gap-2">
