@@ -1,0 +1,49 @@
+e2e/testmode/auth-cloud.spec.ts
+  s_9abfb7987395ee::t_1c9f9bfc704e46 14-19
+e2e/testmode/fixtures.ts
+  s_819e008770f285::t_3498d006bacb64 52,56
+e2e/testmode/stripe.spec.ts
+  s_6f97b81228f847::t_1a39d1eb5f5070 27-35,37,39-46
+scripts/v3-testmode/lib.mjs
+  s_c16ea2692e0cf9::t_7c72a7ad9c3e1f 153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dbe8783719fa0d1f7fcce0923caf1de2dd8dcf82",
+  "prompts": {},
+  "sessions": {
+    "s_6f97b81228f847": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab2e-ad75-78a3-8507-43c9f30e67d0",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_819e008770f285": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab14-cd2a-7f83-81d7-03ade2366f44",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_9abfb7987395ee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab2b-8394-7400-9a33-2aadb872d19b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c16ea2692e0cf9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab03-dd62-7ef0-910f-ac95ea15381e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
