@@ -109,20 +109,25 @@ const pageOutputPath = (routePath) => {
   return path.posix.join(routePath.slice(1), 'index.html');
 };
 
-/** Builds the script tag and lazy map asset URLs that a page's front matter asks for. */
-const pageAssetTags = (meta, globals) => {
-  const isHome = meta.script === 'home';
+/** Builds script tags from a page's front matter. */
+const pageScriptTags = (meta, globals) => {
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
   const downloads = meta.path === '/' ? globals.scripts.downloads : '';
   if (meta.path === '/' && !downloads) throw new Error('Homepage downloads need marketing/src/scripts/downloads.js');
-  return {
-    pageScript: [script ? `<script src="${script}" defer></script>` : '', downloads ? `<script type="module" src="${downloads}"></script>` : ''].join(''),
-    bodyAttributes: isHome
-      ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
-      : '',
-  };
+  return [script && `<script src="${script}" defer></script>`, downloads && `<script type="module" src="${downloads}"></script>`].filter(Boolean).join('');
 };
+
+/** Builds lazy map asset URLs for the homepage only. */
+const pageMapAttributes = (meta, globals) => meta.script === 'home'
+  ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
+  : '';
+
+/** Builds the script tag and lazy map asset URLs that a page's front matter asks for. */
+const pageAssetTags = (meta, globals) => ({
+  pageScript: pageScriptTags(meta, globals),
+  bodyAttributes: pageMapAttributes(meta, globals),
+});
 
 const hasParentSegment = (value) => value.split(/[\\/]/).includes('..');
 
