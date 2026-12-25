@@ -70,6 +70,21 @@ describe('useCloudSync', () => {
     } as unknown as RootState));
   };
 
+  /** Makes the map view editable; the returned function changes it before the next render. */
+  const mockMovableMapView = () => {
+    let currentMapView = mapView;
+    mockUseSelector.mockImplementation((selector: (state: RootState) => unknown) => selector({
+      forecast: { forecastCycle, currentMapView, workflowMetadata },
+    } as unknown as RootState));
+    mockSerializeForecast.mockImplementation((_forecastCycle, mapViewInput) => ({
+      ...payload,
+      mapView: mapViewInput,
+    } as never));
+    return () => {
+      currentMapView = { center: [3, 4], zoom: 6 };
+    };
+  };
+
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
@@ -234,6 +249,18 @@ describe('useCloudSync', () => {
     expect(result.current.isSynced).toBe(true);
   });
 
+  it('spends a load marker at once, so a later edit is not taken as loaded', () => {
+    const moveMap = mockMovableMapView();
+    const { result, rerender } = renderSyncById();
+
+    act(() => result.current.markLoadedCloudSynced('cloud-1'));
+    expect(result.current.isSynced).toBe(true);
+
+    moveMap();
+    rerender({ id: 'cloud-1' });
+    expect(result.current.isSynced).toBe(false);
+  });
+
   it('defers a loaded-cycle sync marker until that cycle is selected', () => {
     const { result, rerender } = renderSyncById();
 
@@ -248,18 +275,7 @@ describe('useCloudSync', () => {
   });
 
   it('does not mark later content as synced when a deferred marker activates', () => {
-    let currentMapView = mapView;
-    mockUseSelector.mockImplementation((selector: (state: RootState) => unknown) => selector({
-      forecast: {
-        forecastCycle,
-        currentMapView,
-        workflowMetadata,
-      },
-    } as unknown as RootState));
-    mockSerializeForecast.mockImplementation((_forecastCycle, mapViewInput) => ({
-      ...payload,
-      mapView: mapViewInput,
-    } as never));
+    const moveMap = mockMovableMapView();
 
     const { result, rerender } = renderSyncById();
 
@@ -268,7 +284,7 @@ describe('useCloudSync', () => {
     });
     expect(result.current.isSynced).toBe(false);
 
-    currentMapView = { center: [3, 4], zoom: 6 };
+    moveMap();
     rerender({ id: 'cloud-1' });
     expect(result.current.isSynced).toBe(false);
 
