@@ -1,0 +1,19 @@
+src/hooks/useCloudSync.test.ts
+  s_ca87cb3fda4c41::t_4de213ec24b88b 73-87,252-263,278,287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ecf7ce3ec0d2c90e77ae4c6fb0052896bb5ebfd1",
+  "prompts": {},
+  "sessions": {
+    "s_ca87cb3fda4c41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a7ef78e5b4206ad5b",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
