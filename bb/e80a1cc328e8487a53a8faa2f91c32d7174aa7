@@ -1,0 +1,24 @@
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_db1c812c333de8::t_d3c77187882379 122-131
+CHANGELOG.md
+  s_db1c812c333de8::t_65a7cdfd9876ef 45
+e2e/tabbed-toolbar-layout.spec.ts
+  s_db1c812c333de8::t_23ddf26cb6460e 11,14-15,154-170,176-178
+  s_db1c812c333de8::t_3866aaa1f52f1c 171-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bbe80a1cc328e8487a53a8faa2f91c32d7174aa7",
+  "prompts": {},
+  "sessions": {
+    "s_db1c812c333de8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab03-dd89-7140-89a2-8338b1bac7e1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

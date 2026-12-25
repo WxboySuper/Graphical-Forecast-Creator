@@ -1,0 +1,93 @@
+e2e/testmode/stripe.spec.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-93
+CHANGELOG.md
+  s_08b54e16521eae::t_4ee78cfbb73c9a 46
+e2e/testmode/fixtures.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-194
+cloudflare/marketing-worker.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 4,22
+src/features/yearInForecasting/format.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 73-81
+src/pages/ForecastPage.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 525,537,546,548,650,664
+package.json
+  s_08b54e16521eae::t_4ee78cfbb73c9a 98-99
+cloudflare/marketing-worker-response.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 36-41,44
+scripts/v3-testmode/lib.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-159
+scripts/v3-testmode/lib.d.mts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-22
+playwright.config.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 8-9
+src/features/yearInForecasting/copyFeedback.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 3,20,24,26,29-31,34-37,48,55-58,64,66,73,75
+src/features/yearInForecasting/InfoScenes.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 9,228-230,232
+src/hooks/useAutoCategorical.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 114-121,204-208
+src/hooks/useCloudSync.test.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 73-87,252-263,278,287
+src/features/yearInForecasting/edgeCases.test.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-132
+src/features/yearInForecasting/GuessScenes.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 26,40,43,60-61,109,159,181,315
+src/pages/ForecastPage.test.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 94
+src/features/yearInForecasting/derive.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 56-57,124-126,174
+docs/operations/production-snapshot-upload.md
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-87
+src/features/yearInForecasting/data/buildYearData.test.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 93-112
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 781,838,896
+src/pages/ForecastPage.cloudLoad.test.tsx
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-165
+scripts/upload-production-snapshot.test.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-195
+scripts/v3-testmode/setup.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-169
+src/features/yearInForecasting/copyNarrative.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 3,150-152,160-166,246-250,254-258,269-271,293,295,300,308
+e2e/testmode/auth-cloud.spec.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-96
+scripts/v3-testmode/setup.test.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-189
+docs/operations/cutover-write-freeze.md
+  s_08b54e16521eae::t_4ee78cfbb73c9a 73
+scripts/upload-production-snapshot.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-259
+scripts/v3-testmode/README.md
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-38
+src/hooks/useCloudSync.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 196-237,263,267,307,358-360
+src/features/yearInForecasting/data/buildYearData.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 70-78,80-91,93-95
+cloudflare/beta-user-migration.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 521
+cloudflare/marketing-worker.test.mjs
+  s_08b54e16521eae::t_4ee78cfbb73c9a 112-118
+playwright.testmode.config.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 1-24
+src/features/yearInForecasting/derive.test.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 140,150
+src/features/yearInForecasting/shareCardModel.ts
+  s_08b54e16521eae::t_4ee78cfbb73c9a 4,25,31-35,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90d8b5ab873692f0ce4e232da1737f02997889ad",
+  "prompts": {},
+  "sessions": {
+    "s_08b54e16521eae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab12-00ec-77b3-bbd9-80b1f6182402",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
