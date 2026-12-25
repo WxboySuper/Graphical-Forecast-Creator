@@ -87,7 +87,7 @@ for (const width of [1280, 320]) {
     expect(overlayBounds.footer.bottom).toBeLessThanOrEqual(overlayBounds.warning.top - 12);
     const downloadReady = page.waitForEvent('download');
     const successToastReady = expect(
-      page.getByText('Forecast exported successfully!', { exact: true }),
+      page.getByText('Export ready. Your download has started.', { exact: true }),
     ).toBeVisible({ timeout: 60000 });
     await page.getByRole('dialog', { name: 'Export Forecast Image' }).getByRole('button', { name: 'Export', exact: true }).click();
     const [download] = await Promise.all([downloadReady, successToastReady]);

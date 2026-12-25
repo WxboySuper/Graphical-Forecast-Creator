@@ -46,6 +46,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
+- **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
 - **Severe drawing toolbar:** The bottom drawing controls now fit without horizontal scrolling at 1300px-wide windows.
 - **Saved cloud cycles:** Opening a saved cloud cycle without making edits no longer triggers an automatic re-save, so its updated date stays unchanged.
 - **Mesoscale status page:** Late mesoscale model data now shows as degraded on the status page instead of as downtime.
