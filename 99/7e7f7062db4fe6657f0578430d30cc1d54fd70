@@ -1,0 +1,35 @@
+cloudflare/telemetry/events.mjs
+  s_edfae1eaec7f4b::t_10896356af88c1 14
+src/features/shareLinks/ShareDialog.tsx
+  s_edfae1eaec7f4b::t_075f92a9054387 1-138
+src/features/shareLinks/shareSnapshot.ts
+  s_edfae1eaec7f4b::t_9fbf7985c229ce 1-33
+src/lib/telemetry/events.ts
+  s_edfae1eaec7f4b::t_4f2873495fcce4 13
+src/pages/ForecastPage.tsx
+  s_687c8839b79628::t_a0be77d1dc79ee 63,722-732
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "997e7f7062db4fe6657f0578430d30cc1d54fd70",
+  "prompts": {},
+  "sessions": {
+    "s_687c8839b79628": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-382c-74e2-9379-21b3ccc6a3ba",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_edfae1eaec7f4b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-7d36-7523-b6cc-18781c65da29",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
