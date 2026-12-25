@@ -51,6 +51,14 @@ Check the manifest against the full snapshot:
 EXPECTED_BETA_FIREBASE_PROJECT_ID=<project-id> node scripts/verify-beta-snapshot-manifest.mjs manifest <manifest.json> <full-snapshot.jsonl> <hashes-out>
 ```
 
+Compare entitlement counts before the switch and again after the D1 import using local JSONL exports only:
+
+```bash
+node scripts/check-entitlement-sync.mjs <firestore-entitlements.jsonl> <d1-entitlements.jsonl>
+```
+
+Each line must be one entitlement object, or a D1 row with `data_json` containing that object. The check reads both files and prints only total and `premiumActive` counts. Keep the exports outside the repository. Run it before the switch against the Firestore export and the current D1 state, then after the switch against fresh exports. It is a count comparison, not proof that individual accounts match; investigate any count difference using the approved private release process.
+
 ### 3. Upload the snapshot and verify it
 
 **PENDING:** the production snapshot upload script and its instructions are being built under #1913 and are not in the repository yet. Use that reviewed procedure to put the snapshot into `gfc-production-firestore-migration-snapshot`. **No-go** until it is merged and tested.
@@ -83,7 +91,7 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Suggested drain (**OWNER TO DECIDE**): let Stripe's retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
+After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Let Stripe retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
 
 ### 7. Finish the client transition
 
