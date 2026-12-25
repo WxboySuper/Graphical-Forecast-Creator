@@ -1,0 +1,19 @@
+docs/operations/cutover-runbook.md
+  s_c0fd1513dbe917::t_00f976a9a025b1 30,120-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "193e9477f47de28493e5aa1fccbba95d81ce3018",
+  "prompts": {},
+  "sessions": {
+    "s_c0fd1513dbe917": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab07-604f-7d32-b117-1e1c2aa140db",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
