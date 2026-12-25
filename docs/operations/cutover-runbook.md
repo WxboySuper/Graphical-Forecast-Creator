@@ -118,28 +118,23 @@ Stripe ids move with the account, but the premium flag does not: the v3 Worker r
 
 | Gate | Value |
 | --- | --- |
-| Alert owner and backup | **OWNER TO DECIDE** |
-| Where errors are watched | Sentry and Cloudflare Workers observability (enabled in the config). Dashboard or saved view for Worker and D1: **OWNER TO DECIDE** |
-| Error rate and latency thresholds | **OWNER TO DECIDE** |
-| Failed sign-in, migration and webhook thresholds | **OWNER TO DECIDE** |
-| Log retention and privacy handling | **OWNER TO DECIDE** (the config samples all logs and traces) |
-| Soak period and rollback triggers | **OWNER TO DECIDE** |
+| Alert owner and backup | Alert the release owner. No backup owner. |
+| Where errors are watched | Sentry. Create the alert rules listed below by hand before the window. Worker error events and frontend errors can be inspected in Sentry. |
+| Error rate and latency thresholds | Abort if more than 2% of requests fail, or p95 request latency exceeds 3 seconds, for 10 minutes. The Clerk+D1 Worker attempts one low-cardinality Sentry transaction for every `/api` response, including webhook and internal API routes. Each transaction contains the fixed name `Worker API request`, numeric status and duration measurements, and a status-class tag. Sampling is 100%; delivery is best effort and Sentry must ingest the transactions for these thresholds to work. Frontend tracing remains sampled at 10%. |
+| Failed sign-in, migration and webhook thresholds | Abort for any paid account without premium, any failed account migration, or 3 failed Stripe deliveries in a row. Migration refusals and unexpected migration failures attempt Sentry error events. Refusals include snapshot configuration, linked-email, identity, quota and data errors. A response status alone does not identify a migration, because transactions omit the request path. Check migration responses directly and treat any failed migration response as a failed migration. Sentry records invalid presented Clerk tokens, Stripe webhook signature or processing errors, and paid-entitlement mismatches when those paths report them. It cannot verify all sign-ins or compare every paid account with its entitlement. Check Clerk and Stripe dashboards and account state directly. |
+| Log retention and privacy handling | Use Sentry's default retention. Error events contain a scrubbed exception type and message, source tag, optional safe error code, and configured environment and release. Transactions contain only the fixed name, status class, status and duration. The Worker sends no request path, headers, body, cookie, email, token, user id, Stripe customer id, subscription id or other account id. Reporting is best effort and must not delay or change an API response. |
+| Soak period and rollback triggers | Soak for 72 hours. Freeze writes immediately on data loss, wrong-account data, or broken billing. |
 
-### Read-only error checks
+Create these Sentry alert rules by hand. This runbook does not claim they already exist:
 
-These checks use Cloudflare's existing dashboards and do not create a dashboard, saved view, alert, or database object. The production Worker config enables invocation logs and traces. To inspect Worker errors, open **Workers & Pages**, select `gfc-production-clerk-d1`, then open **Observability** and filter the time range and level to errors. Open an invocation to inspect its exception and trace. The application also sends scrubbed request and migration failures to the configured Sentry project. This does not set an alert threshold or retention period.
+- Create an issue alert for new Worker error events and frontend errors. Set the release owner's notification target in Sentry.
+- Create an issue alert for Worker error events tagged `service:gfc-beta-worker` and `source:migration-refused` or `source:migration-failed`. These cover reported refusal and failure classes, but cannot identify which account failed.
+- Create an issue alert for Worker events tagged `service:gfc-beta-worker` with any of these `source` values: `stripe-webhook-signature-invalid`, `stripe-webhook-processing-failed`, `stripe-entitlement-refresh-non-premium`, `stripe-entitlement-refresh-failed`, `stripe-entitlement-webhook-non-premium` or `stripe-entitlement-webhook-write-failed`.
+- Create a metric alert for the Worker API transaction's 5xx rate above `0.02` for 10 minutes, filtered to `service:gfc-beta-worker` and `transaction:Worker API request`. Use the `status_class` tag and count all Worker API transactions as the denominator.
+- Create a metric alert for p95 `http.server.duration` above `3000` milliseconds for 10 minutes, filtered to `service:gfc-beta-worker` and `transaction:Worker API request`.
+- Create frontend failure-rate and p95 latency alerts only if the available sampled frontend transactions support them. They represent the sampled frontend transactions, not all app requests.
 
-To inspect D1 failures, open **Storage & databases**, select `gfc-production`, and use its **Metrics** and **Query** views to check failed-query counts and recent query errors for the same time range. Run only read-only SQL in Query. For example, this checks that the expected tables exist without reading account rows:
-
-```sql
-SELECT name
-FROM sqlite_master
-WHERE type = 'table'
-ORDER BY name;
-```
-
-Cloudflare dashboard labels can change. If the account UI does not expose query errors or history, use the D1 database's metrics view and the Worker invocation trace to identify the failing query path. Do not paste query parameters, request bodies, emails, tokens, or account identifiers into the cutover log. These instructions do not decide who watches, how long logs are retained, or what error rate triggers action; those gates remain **OWNER TO DECIDE**.
-
+Sentry cannot count consecutive failed Stripe deliveries, prove that every migration response was observed, or measure overall paid-account entitlement correctness. Its Worker error events are best effort. Use Stripe delivery history, direct migration response checks, Clerk sign-in data and paid-account checks for those gates. The Sentry alerts above do not replace those checks.
 ## Abort and rollback
 
 **Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
@@ -185,3 +180,5 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 ```bash
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
+
+

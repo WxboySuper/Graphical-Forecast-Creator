@@ -10,7 +10,7 @@ import { readAdminMetrics } from './beta-admin-metrics.mjs';
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
-import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
 import { handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
@@ -86,14 +86,22 @@ async function refreshMigratedStripeEntitlement(env, userId) {
   await env.DB.prepare(`INSERT INTO user_entitlements (user_id, data_json, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
     .bind(userId, JSON.stringify(attempted), attemptedAt).run();
+  await refreshMigratedStripeEntitlementFromStripe(env, userId, entitlement, attempted, attemptedAt);
+}
+
+async function refreshMigratedStripeEntitlementFromStripe(env, userId, entitlement, attempted, attemptedAt) {
+  let stripeShowsActive = false;
   try {
     const subscription = await findMigratedStripeSubscription(env, entitlement);
+    stripeShowsActive = hasActiveStripeStatus(stripeStatus(subscription, 'inactive'));
     const updated = buildMigratedStripeEntitlement({ entitlement, attempted, userId, subscription, attemptedAt });
     await env.DB.prepare(`INSERT INTO user_entitlements (user_id, data_json, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`)
       .bind(userId, JSON.stringify(updated), attemptedAt).run();
+    if (stripeShowsActive && !updated.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-refresh-non-premium');
   } catch (error) {
     console.warn('[beta-worker] migrated Stripe entitlement sync will retry', formatErrorForLog(error));
+    if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-refresh-failed');
   }
 }
 
@@ -1141,6 +1149,7 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
       .bind(`stripe:${event.id}:${metricType === 'upgrades' ? 'upgrade' : 'cancellation'}`, entitlement.updatedAt.slice(0, 10), event.id, metricType, ownerId, ownerId, event.id));
   }
   await saveStripeEntitlementBatch(db, statements, event.id, metricType);
+  return entitlement;
 }
 
 /** Routes invoice events to the invoice handler and all other events to subscription handling. */
@@ -1355,7 +1364,7 @@ async function processStripeInvoiceEvent(event, object, env) {
   if (identity.owner) {
     // A null subscription means it is gone at Stripe; the write then records
     // the inactive fallback instead of acking with stale premium preserved.
-    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB });
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object: invoice, db: env.DB, env });
     return null;
   }
   console.warn('[beta-worker] Stripe invoice event has no known or deleted billing account; returning 503 for retry');
@@ -1379,7 +1388,7 @@ async function processStripeSubscriptionEvent(event, object, env) {
   if (await cleanupDeletedCheckoutIfNeeded({ isCheckout, session: object, subscription, identity, env })) return null;
   if (lookupError) throw lookupError;
   if (identity.owner) {
-    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB });
+    await updateStripeEntitlementForOwner({ event, owner: identity.owner, subscription, object, db: env.DB, env });
     return null;
   }
   return handleStripeOwnerNotFound(identity, env);
@@ -1470,9 +1479,16 @@ const readStripeSubscription = (event, object, env, isCheckout) => {
   return stripeRequest(env, `subscriptions/${encodeURIComponent(object.subscription)}`, null, { method: 'GET' });
 };
 
-async function updateStripeEntitlementForOwner({ event, owner, subscription, object, db }) {
+async function updateStripeEntitlementForOwner({ event, owner, subscription, object, db, env }) {
   const prior = await readJsonRecord(db, 'user_entitlements', owner.clerk_id) || {};
-  await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
+  const stripeShowsActive = hasActiveStripeStatus(stripeStatus(subscription, 'inactive'));
+  try {
+    const entitlement = await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
+    if (stripeShowsActive && !entitlement?.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-non-premium');
+  } catch (error) {
+    if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-write-failed');
+    throw error;
+  }
 }
 
 async function handleStripeOwnerNotFound(identity, env) {
@@ -1510,7 +1526,7 @@ async function readStripeWebhookEvent(request, env) {
 
 async function parseVerifiedStripeEvent(raw, signature, secret) {
   const verified = await verifyStripeSignature(raw, signature, secret);
-  if (!verified) return { response: json({ error: 'Invalid Stripe signature.' }, 400) };
+  if (!verified) return { response: json({ error: 'Invalid Stripe signature.' }, 400), badSignature: true };
   const event = parseStripeEvent(raw);
   if (!isValidStripeEvent(event)) {
     return { response: json({ error: 'Invalid webhook payload.' }, 400) };
@@ -1529,8 +1545,11 @@ const parseStripeEvent = (raw) => {
   try { return JSON.parse(raw); } catch { return null; }
 };
 
-async function handleStripeWebhook(request, env) {
+async function handleStripeWebhook(request, env, ctx) {
   const parsed = await readStripeWebhookEvent(request, env);
+  if (parsed.badSignature) {
+    await reportWorkerError(ctx, env, new Error('Invalid Stripe webhook signature.'), 'stripe-webhook-signature-invalid', ['gfc-beta-worker', 'stripe-webhook', 'invalid-signature']);
+  }
   if (parsed.response) return parsed.response;
   const { event, object } = parsed;
   if (isUnconfiguredCheckoutSubscription(event, object, env)) {
@@ -1549,8 +1568,9 @@ async function handleStripeWebhook(request, env) {
       .bind('completed', new Date().toISOString(), event.id).run();
     return json({ received: true });
   } catch (error) {
-    await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run();
-    throw error;
+    await reportWorkerError(ctx, env, error, 'stripe-webhook-processing-failed', ['gfc-beta-worker', 'stripe-webhook', 'processing-failed']);
+    try { await env.DB.prepare('DELETE FROM stripe_events WHERE event_id = ?').bind(event.id).run(); } catch { /* keep the original processing failure response */ }
+    return json({ error: 'The beta API request failed.' }, 500);
   }
 }
 
@@ -1598,7 +1618,7 @@ const PUBLIC_API_ROUTES = {
   'GET /api/billing/config': ({ env }) => getBillingConfig(env),
   'GET /api/capabilities/status': ({ env }) => getCapabilityStatus(env),
   'POST /api/sentry-tunnel': ({ request, env }) => handleSentryTunnel(request, env),
-  'POST /api/billing/webhook': ({ request, env }) => handleStripeWebhook(request, env),
+  'POST /api/billing/webhook': ({ request, env, ctx }) => handleStripeWebhook(request, env, ctx),
 };
 
 function getBillingConfig(env) {
@@ -1615,6 +1635,22 @@ async function handlePublicApi(request, env, path, ctx) {
 async function handleApi(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const earlyResponse = await handlePreAuthApi(request, env, path, ctx);
+  if (earlyResponse) return earlyResponse;
+  const identity = await authenticate(request, env);
+  if (!identity) {
+    if (readBearer(request)) {
+      void reportWorkerError(ctx, env, new Error('Presented Clerk token was invalid or unverifiable.'), 'sign-in-token-rejected', ['gfc-beta-worker', 'sign-in', 'token-rejected']);
+    }
+    return json({ error: 'A verified Clerk session is required.' }, 401);
+  }
+
+  const user = await ensureUserForRequest(identity, env, ctx);
+  if (user instanceof Response) return user;
+  return handleAuthenticatedApi({ request, env, url, path, user });
+}
+
+async function handlePreAuthApi(request, env, path, ctx) {
   // Auto-TSTM orders its capability gate before its read limit, as server/tstm.js does (see handleTstmRequest).
   if (TSTM_ROUTES.has(path)) return handleTstmRequest(request, env, ctx, path);
   // Other per-IP limits run first, before auth and any D1 or Stripe work, as the VPS limiters do.
@@ -1627,12 +1663,7 @@ async function handleApi(request, env, ctx) {
   const shareResponse = await handlePublicShareLinkRequest(request, env, path);
   if (shareResponse) return shareResponse;
   if (isWriteFreezeEnabled(env)) return writeFreezeResponse();
-  const identity = await authenticate(request, env);
-  if (!identity) return json({ error: 'A verified Clerk session is required.' }, 401);
-
-  const user = await ensureUserForRequest(identity, env, ctx);
-  if (user instanceof Response) return user;
-  return handleAuthenticatedApi({ request, env, url, path, user });
+  return null;
 }
 
 async function ensureUserForRequest(identity, env, ctx) {
@@ -1642,10 +1673,28 @@ async function ensureUserForRequest(identity, env, ctx) {
 
 async function migrationErrorResponse(error, env, ctx) {
   const mapped = snapshotConfigurationError(error) || linkedEmailError(error) || snapshotIdentityError(error) || snapshotQuotaError(error) || snapshotDataError(error);
-  if (mapped) return mapped;
+  if (mapped) {
+    void reportWorkerError(ctx, env, error, 'migration-refused', migrationFingerprint(error));
+    return mapped;
+  }
   console.error('[beta-worker] migration failed', formatErrorForLog(error));
-  await reportWorkerError(ctx, env, error, 'migration-failed');
+  void reportWorkerError(ctx, env, error, 'migration-failed', ['gfc-beta-worker', 'account-migration', 'failed']);
   return json({ error: 'Account data could not be migrated. Please retry later.' }, 503);
+}
+
+function migrationFingerprint(error) {
+  const message = error?.message || '';
+  const fixedFingerprints = {
+    EMAIL_ALREADY_LINKED: 'email-already-linked',
+    SNAPSHOT_IDENTITY_MISMATCH: 'identity-mismatch',
+    LEGACY_UID_ALREADY_LINKED: 'legacy-uid-already-linked',
+    SNAPSHOT_MIGRATION_CONFLICT: 'conflict',
+  };
+  const reason = error?.code === 'SNAPSHOT_CONFIG_MISSING'
+    ? 'snapshot-config-missing'
+    : fixedFingerprints[message]
+      || (/^SNAPSHOT_(CYCLE|WORKFLOW|PRODUCT)_QUOTA_EXCEEDED$|^SNAPSHOT_MIGRATION_TOO_LARGE$/.test(message) ? 'quota-exceeded' : 'snapshot-data-refused');
+  return ['gfc-beta-worker', 'account-migration', reason];
 }
 
 function snapshotConfigurationError(error) {
@@ -1785,9 +1834,9 @@ async function handleClerkUserDeleted(userId, env, ctx) {
 }
 
 /** Sends a failure to Sentry via waitUntil when a Worker context is available and fire-and-forget otherwise, so the response never waits on Sentry. Never throws. */
-function reportWorkerError(ctx, env, error, source) {
+function reportWorkerError(ctx, env, error, source, fingerprint) {
   try {
-    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source)).catch(() => false);
+    const delivery = Promise.resolve(captureBetaWorkerError(env, error, source, fingerprint)).catch(() => false);
     if (ctx && typeof ctx.waitUntil === 'function') {
       try {
         ctx.waitUntil(delivery);
@@ -1802,6 +1851,11 @@ function reportWorkerError(ctx, env, error, source) {
   } catch {
     return Promise.resolve(false);
   }
+}
+
+function reportPaidEntitlementLoss(ctx, env, source) {
+  return reportWorkerError(ctx, env, new Error('Active Stripe subscription did not result in premium entitlement.'), source,
+    ['gfc-beta-worker', 'billing', 'paid-entitlement-missing']);
 }
 
 /** Logs a scrubbed scheduled failure and reports it without letting reporting reject the handler. */
@@ -1981,7 +2035,16 @@ export default {
     if (!(url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`))) {
       return serveGuardedAsset(request, env, url.pathname);
     }
-    return handleBetaApiRequest(request, env, url, ctx);
+    const started = performance.now();
+    const response = await handleBetaApiRequest(request, env, url, ctx);
+    const durationMs = Math.round((performance.now() - started) * 100) / 100;
+    try {
+      const reporting = Promise.resolve(captureBetaWorkerRequest(env, response.status, durationMs)).catch(() => false);
+      if (typeof ctx?.waitUntil === 'function') {
+        try { ctx.waitUntil(reporting); } catch { reporting.catch(() => {}); }
+      } else reporting.catch(() => {});
+    } catch { /* telemetry must never affect the API response */ }
+    return response;
   },
   async scheduled(controller, env, ctx) {
     if (isWriteFreezeEnabled(env)) {
@@ -2012,4 +2075,4 @@ export default {
   },
 };
 
-export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };
+export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, reportPaidEntitlementLoss, clearAuthCache: () => clearAuthProfileCache() };
