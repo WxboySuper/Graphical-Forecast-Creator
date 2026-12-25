@@ -84,6 +84,8 @@ describe('grade history persistence', () => {
   });
 
   test('drops cards past the window, but never below the latest limit', () => {
+    // Pinned so 500 days ago never lands in the kept year, 2026.
+    jest.useFakeTimers().setSystemTime(new Date('2029-06-01T12:00:00.000Z'));
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
     const stored = Array.from({ length: GRADE_HISTORY_LIMIT + 2 }, (_, index) =>
       sampleCard({ id: `old-${index}`, createdAt: daysAgo(500) }));
@@ -95,6 +97,7 @@ describe('grade history persistence', () => {
     const ids = loadGradeCards(scope).map((card) => card.id);
     expect(ids).toHaveLength(GRADE_HISTORY_LIMIT + 1);
     expect(ids).toContain('last-year');
+    jest.useRealTimers();
     expect(ids).not.toContain('old-26');
   });
 
