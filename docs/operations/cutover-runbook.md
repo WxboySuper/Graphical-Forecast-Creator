@@ -27,7 +27,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 9. **Old routing. OWNER TO DECIDE.**
    - `gfc-production` owns `app.gfcweather.com` today, and Cloudflare allows one Worker per custom domain. It has to be detached before the new Worker can take the hostname. The exact steps and the resulting gap are **UNVERIFIED**.
    - `gfc-marketing` forwards apex `/api/*` to `gfc-production` through its `APP_WORKER` binding (`cloudflare/wrangler.marketing.jsonc`). That path would still reach the old proxy after the switch.
-   - A later run of `deploy-main-to-vps.yml` would redeploy `gfc-production` on `app.gfcweather.com` and rewrite the VPS `.env`, which removes the freeze. Do not run it, and decide how to block it.
+   - A later run of `deploy-main-to-vps.yml` redeploys `gfc-production` on `app.gfcweather.com` and replaces both VPS API env files with generated values. That would remove `GFC_WRITE_FREEZE`. Do not run it during the freeze. **OWNER TO DECIDE** how to block or guard this deploy before the window.
 
 ## Go/no-go sequence
 
@@ -117,7 +117,32 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 - **Code fault:** roll the Worker back, keeping D1: `wrangler rollback --config cloudflare/wrangler.production.clerk-d1.generated.jsonc`. The first deploy has no earlier version to roll back to, so fix forward.
 - **Data fault:** restore from the verified backup with `wrangler d1 execute gfc-production --remote --file <backup.sql>` only with the release owner's approval of the data loss and replay consequences. Loading a full export over an existing database is **UNVERIFIED** and likely needs an empty database first.
 
-**The rollback has not been tested** (**UNVERIFIED**). Test the Worker rollback and a D1 restore into a scratch database before the window.
+**The rollback has not been exercised against a live production Worker or database.** Before the window, the release owner must approve a rehearsal using a non-production Worker and a scratch D1 database. Never use production credentials or user data for this rehearsal.
+
+### Worker rollback rehearsal
+
+1. Deploy two harmless revisions to a non-production Worker, each with a distinct version marker. Confirm the second revision is active.
+2. Roll back using the same Wrangler version and config format intended for cutover:
+
+   ```bash
+   wrangler rollback --config <non-production-worker-config>
+   ```
+
+3. Confirm the first marker is active and the Worker health check passes. Record the Worker name, Wrangler version, command output, and check result in the private rehearsal log. If the installed Wrangler CLI does not support this command/config combination, record the supported dashboard or CLI procedure and rehearse that instead.
+
+### D1 restore rehearsal
+
+1. Create a disposable scratch D1 database and apply the production migrations to it. Use generated rows only.
+2. Export a backup from that scratch database and verify the file is non-empty. Keep the backup outside the repository.
+3. Introduce a generated sentinel row, then restore into a fresh scratch database with the production schema:
+
+   ```bash
+   wrangler d1 execute <scratch-database> --remote --file <backup.sql>
+   ```
+
+4. Query the restored database and compare the expected table counts and sentinel values. Record the database name, backup hash, command output, and query results in the private rehearsal log. This proves the command path only; it does not establish a safe overwrite procedure for a database with newer writes.
+
+**OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
 **Resume writes** only after the repair is done and checked:
 
