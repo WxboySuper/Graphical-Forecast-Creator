@@ -4,18 +4,18 @@ Issue #1926. This file records names only, never values. It was built from the c
 
 ## Accounts, owners and recovery
 
-The owner column, rotation steps and recovery steps must be filled in by the release owner. Nothing in the repository proves them. #1926 cannot close while any cell says UNVERIFIED.
+The release owner confirmed on Dec 25 that all listed accounts are theirs alone. Rotation steps and recovery steps are still to be filled in and checked. #1926 cannot close while any cell says UNVERIFIED.
 
 | System | Resources named in the repo | Owner | Rotation | Recovery and restore access |
 | --- | --- | --- | --- | --- |
-| Cloudflare Workers | `gfc-beta`, `gfc-production`, `gfc-production-clerk-d1`, `gfc-marketing`, `gfc-telemetry`, `gfc-feedback`, `gfc-mesoscale`, `gfc-mesoscale-scheduler`, `gfc-tstm` | UNVERIFIED | UNVERIFIED (API token) | UNVERIFIED |
-| Cloudflare DNS | `gfcweather.com`, `www`, `app`, `beta`, `feedback`, `telemetry` subdomains; `gfc.weatherboysuper.com` and `staging-gfc.weatherboysuper.com` (VPS; DNS provider UNVERIFIED) | UNVERIFIED | Not applicable | UNVERIFIED |
-| Cloudflare D1 and R2 backups | D1 `gfc-beta`, `gfc-production`, `gfc-feedback`, `gfc-telemetry`; R2 `gfc-beta-firestore-migration-snapshot`, `gfc-production-firestore-migration-snapshot`, `gfc-tstm`, `gfc-production-tstm`, and the mesoscale bucket named by the `R2_BUCKET` secret | UNVERIFIED | UNVERIFIED (R2 access keys) | UNVERIFIED. Restore has not been tested by this document |
-| Clerk | Beta and production instances, API keys, JWT key, webhook signing secret | UNVERIFIED | UNVERIFIED | UNVERIFIED |
-| Stripe | API key, price ids, webhook endpoints and signing secrets | UNVERIFIED | UNVERIFIED | UNVERIFIED |
-| Firebase | Admin service account used for export, web app config, Firestore | UNVERIFIED | UNVERIFIED | UNVERIFIED |
-| VPS | SSH access, `/opt/gfc-analytics/config/.env`, `/opt/gfc-staging-analytics/config/.env` | UNVERIFIED | UNVERIFIED | UNVERIFIED |
-| GitHub, Sentry, Better Stack, Discord | Actions secrets, Sentry project, status page and monitors, webhooks | UNVERIFIED | UNVERIFIED | UNVERIFIED |
+| Cloudflare Workers | `gfc-beta`, `gfc-production`, `gfc-production-clerk-d1`, `gfc-marketing`, `gfc-telemetry`, `gfc-feedback`, `gfc-mesoscale`, `gfc-mesoscale-scheduler`, `gfc-tstm` | Release owner (sole) | UNVERIFIED (API token) | UNVERIFIED |
+| Cloudflare DNS | `gfcweather.com`, `www`, `app`, `beta`, `feedback`, `telemetry` subdomains; `gfc.weatherboysuper.com` and `staging-gfc.weatherboysuper.com` (VPS; DNS provider UNVERIFIED) | Release owner (sole) | Not applicable | UNVERIFIED |
+| Cloudflare D1 and R2 backups | D1 `gfc-beta`, `gfc-production`, `gfc-feedback`, `gfc-telemetry`; R2 `gfc-beta-firestore-migration-snapshot`, `gfc-production-firestore-migration-snapshot`, `gfc-tstm`, `gfc-production-tstm`, and the mesoscale bucket named by the `R2_BUCKET` secret | Release owner (sole) | UNVERIFIED (R2 access keys) | UNVERIFIED. Restore has not been tested by this document |
+| Clerk | Beta and production instances, API keys, JWT key, webhook signing secret | Release owner (sole) | UNVERIFIED | UNVERIFIED |
+| Stripe | API key, price ids, webhook endpoints and signing secrets | Release owner (sole) | UNVERIFIED | UNVERIFIED |
+| Firebase | Admin service account used for export, web app config, Firestore | Release owner (sole) | UNVERIFIED | UNVERIFIED |
+| VPS | SSH access, `/opt/gfc-analytics/config/.env`, `/opt/gfc-staging-analytics/config/.env` | Release owner (sole) | UNVERIFIED | UNVERIFIED |
+| GitHub, Sentry, Better Stack, Discord | Actions secrets, Sentry project, status page and monitors, webhooks | Release owner (sole) | UNVERIFIED | UNVERIFIED |
 
 ## Clerk and Stripe Worker
 

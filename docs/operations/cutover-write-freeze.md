@@ -56,7 +56,7 @@ Only after step 5 passes does the cutover itself start. That work is outside thi
 
 ### ⚠️ Stripe events during the window
 
-Events sent during the freeze are refused, so Stripe keeps them and retries for up to three days. They are not in the final snapshot, and the VPS does not process them while frozen. **The owner must decide before cutover how these events are applied to D1.** Options include replaying them from the Stripe dashboard after the migration, or processing the retries once D1 is live. Keep the window well inside Stripe's retry period.
+Events sent during the freeze are refused, so Stripe keeps them and retries for up to three days. They are not in the final snapshot, and the VPS does not process them while frozen. **Decided by the owner (Dec 25):** after D1 is live, let Stripe retry, then resend the events that are still failed from the Stripe dashboard. Do not resend before D1 is ready. Keep the window well inside Stripe's retry period.
 
 ## Final export
 

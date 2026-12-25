@@ -83,7 +83,7 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Suggested drain (**OWNER TO DECIDE**): let Stripe's retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
+After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Drain (decided Dec 25): let Stripe's retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
 
 ### 7. Finish the client transition
 
