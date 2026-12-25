@@ -1,0 +1,21 @@
+src/lib/cloudCyclesService.ts
+  s_24bd3c024aad60::t_94c6e75faa68e7 21,104-108,574
+CHANGELOG.md
+  s_24bd3c024aad60::t_94c6e75faa68e7 16-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e802f29d0f4bd7a8b7a2a561a0fdc723e8aa883",
+  "prompts": {},
+  "sessions": {
+    "s_24bd3c024aad60": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4c-2a3c-7d71-98ab-8659c6b18fd4",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
