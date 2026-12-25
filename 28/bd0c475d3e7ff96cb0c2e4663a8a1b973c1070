@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_24a5aa70caf376::t_5fa70ea7f48d93 16-21
+deploy/production-release.json
+  s_edfae1eaec7f4b::t_c9804dc41cfec6 2-3
+package.json
+  s_edfae1eaec7f4b::t_e184316347e09c 3
+scripts/lib/changelog.mjs
+  s_24a5aa70caf376::t_dc8eaa780ce03e 74-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "28bd0c475d3e7ff96cb0c2e4663a8a1b973c1070",
+  "prompts": {},
+  "sessions": {
+    "s_24a5aa70caf376": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af96-3a7e-7693-96a3-8e112c53c9ae",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_edfae1eaec7f4b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-7d36-7523-b6cc-18781c65da29",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
