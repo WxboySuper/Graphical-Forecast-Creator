@@ -24,18 +24,26 @@ async function newAccount(page: Page) {
 
 /** Fills Stripe's hosted page. Stripe does not promise these selectors; update them here if the page changes. */
 async function payWithTestCard(page: Page): Promise<void> {
-  const cardChoice = page.getByTestId('card-accordion-item-button');
-  await page.locator('#cardNumber').or(cardChoice).first().waitFor();
-  if (await cardChoice.isVisible()) await cardChoice.click();
-  await page.locator('#cardNumber').fill('4242424242424242');
-  await page.locator('#cardExpiry').fill('12 / 40');
-  await page.locator('#cardCvc').fill('123');
-  await page.locator('#billingName').fill('Test Forecaster');
-  const postalCode = page.locator('#billingPostalCode');
+  const frame = () => page.frames().find((item) => item.url().includes('elements-inner-habanero'));
+  await expect.poll(() => frame()?.getByText('Card', { exact: true }).first().isVisible() ?? false, { timeout: 60_000 }).toBe(true);
+  const form = frame()!;
+  await form.getByText('Card', { exact: true }).first().click({ force: true });
+  await form.locator('#payment-numberInput').fill('4242424242424242');
+  await form.locator('#payment-expiryInput').fill('12 / 40');
+  await form.locator('#payment-cvcInput').fill('123');
+  await form.locator('#payment-nameInput').fill('Test Forecaster');
+  const postalCode = form.locator('#payment-postalCodeInput');
   if (await postalCode.isVisible()) await postalCode.fill('73019');
-  const link = page.locator('#enableStripePass');
+  const link = form.locator('#payment-linkOptInInput');
   if (await link.isVisible()) await link.uncheck();
-  await page.getByTestId('hosted-payment-submit-button').click();
+  // The pay button has moved between the page and the form frame, so look in every frame.
+  await expect.poll(async () => {
+    for (const item of page.frames()) {
+      const pay = item.getByTestId('hosted-payment-submit-button').or(item.getByRole('button', { name: 'Subscribe', exact: true })).first();
+      if (await pay.isVisible().catch(() => false)) { await pay.click(); return true; }
+    }
+    return false;
+  }).toBe(true);
 }
 
 test('Checkout with a test card grants premium through the webhook, and cancelling removes it', async ({ page }) => {

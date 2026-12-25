@@ -150,7 +150,7 @@ export async function deriveJwtKey(keys, fetchImpl = fetch) {
   const host = frontendApiHost(keys.CLERK_PUBLISHABLE_KEY);
   const published = await readJson(await fetchImpl(`https://${host}/.well-known/jwks.json`, { signal: AbortSignal.timeout(30_000) }), 'Clerk JWKS');
   const own = await createClerkClient(keys.CLERK_SECRET_KEY, fetchImpl)('GET', 'jwks');
-  const signing = (published.keys ?? []).filter(isSigningKey);
+  const signing = (published.keys ?? []).filter((key) => isSigningKey(key) && !String(key.kid).includes(':'));
   if (signing.length !== 1) throw new Error(`Expected one RSA signing key in the Clerk JWKS, found ${signing.length}.`);
   if (!(own.keys ?? []).some((key) => key.kid === signing[0].kid)) {
     throw new Error('CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY belong to different Clerk instances.');

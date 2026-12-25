@@ -49,11 +49,11 @@ type ClerkWindow = Window & {
   Clerk?: { publishableKey?: string; user?: { id: string } | null; session?: { getToken(): Promise<string> } | null; signOut(): Promise<void> };
 };
 
-const signedInId = (page: Page) => page.evaluate(() => (window as ClerkWindow).Clerk?.user?.id ?? null);
+const signedInId = (page: Page) => page.evaluate(() => (window as ClerkWindow).Clerk?.user?.id ?? null).catch(() => null);
 
 async function openAuthCard(page: Page, mode: 'Sign in' | 'Create account'): Promise<void> {
   const { origin, keys } = requireEnv();
-  await page.goto(`${origin}/account`);
+  await expect(async () => { await page.goto(`${origin}/account`); }).toPass({ timeout: 30_000 });
   await page.getByRole('group', { name: 'Choose account action' }).getByRole('button', { name: mode }).click();
   await expect.poll(() => page.evaluate(() => (window as ClerkWindow).Clerk?.publishableKey ?? ''), {
     message: 'the deployed app must be built with the same publishable key',
