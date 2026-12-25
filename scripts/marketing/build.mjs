@@ -109,14 +109,23 @@ const pageOutputPath = (routePath) => {
   return path.posix.join(routePath.slice(1), 'index.html');
 };
 
-/** Builds script tags from a page's front matter. */
-const pageScriptTags = (meta, globals) => {
+/** Resolves a page-specific script and rejects unknown front matter values. */
+const pageScript = (meta, globals) => {
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
-  const downloads = meta.path === '/' ? globals.scripts.downloads : '';
-  if (meta.path === '/' && !downloads) throw new Error('Homepage downloads need marketing/src/scripts/downloads.js');
-  return [script && `<script src="${script}" defer></script>`, downloads && `<script type="module" src="${downloads}"></script>`].filter(Boolean).join('');
+  return script && `<script src="${script}" defer></script>`;
 };
+
+/** Resolves the downloads module for the homepage. */
+const homepageDownloadsScript = (meta, globals) => {
+  if (meta.path !== '/') return '';
+  const downloads = globals.scripts.downloads;
+  if (!downloads) throw new Error('Homepage downloads need marketing/src/scripts/downloads.js');
+  return `<script type="module" src="${downloads}"></script>`;
+};
+
+/** Builds script tags from a page's front matter. */
+const pageScriptTags = (meta, globals) => [pageScript(meta, globals), homepageDownloadsScript(meta, globals)].filter(Boolean).join('');
 
 /** Builds lazy map asset URLs for the homepage only. */
 const pageMapAttributes = (meta, globals) => meta.script === 'home'
