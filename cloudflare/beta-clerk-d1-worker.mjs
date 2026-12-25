@@ -1737,6 +1737,7 @@ async function deleteBetaUserData(userId, env) {
     env.DB.prepare('DELETE FROM custom_products WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_records WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM share_link_reports WHERE reporter_user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_entitlements WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_metrics WHERE user_id = ?').bind(userId),
@@ -1997,6 +1998,10 @@ export default {
     if (cron && cron !== STRIPE_CLEANUP_CRON) {
       await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
       return;
+    }
+    if (env.DB) {
+      try { await env.DB.prepare("DELETE FROM share_links WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(); }
+      catch (error) { await reportScheduledFailure(ctx, env, 'scheduled-share-link-purge-failed', '[beta-worker] share link purge failed', error); }
     }
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {

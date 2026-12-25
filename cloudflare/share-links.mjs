@@ -16,6 +16,7 @@ const MAX_REQUEST_BYTES = 800 * 1024;
 const FLAG_TARGETS = new Set(['local', 'beta', 'staging', 'production']);
 const OWNER_ROUTE = /^\/api\/share-links(?:\/([^/]+))?$/;
 const PUBLIC_ROUTE = /^\/api\/shares\/([^/]*)$/;
+const REPORT_ROUTE = /^\/api\/shares\/([^/]+)\/report$/;
 const LINK_ID = /^[A-Za-z0-9_-]{22}$/;
 const NO_INDEX = { 'X-Robots-Tag': 'noindex, nofollow' };
 
@@ -23,7 +24,7 @@ const NO_INDEX = { 'X-Robots-Tag': 'noindex, nofollow' };
 const isShareLinksEnabled = (env) =>
   resolveFlag('shareLinks', FLAG_TARGETS.has(env.GFC_FLAG_TARGET) ? env.GFC_FLAG_TARGET : 'production') === true;
 
-export const isShareLinkPath = (path) => OWNER_ROUTE.test(path) || PUBLIC_ROUTE.test(path);
+export const isShareLinkPath = (path) => OWNER_ROUTE.test(path) || PUBLIC_ROUTE.test(path) || REPORT_ROUTE.test(path) || path === '/api/admin/share-links/disable';
 
 const notFound = () => json({ error: 'Not found.' }, 404);
 // Expired, revoked, unknown and malformed links answer identically.
@@ -39,7 +40,7 @@ async function readPublicShare(request, env, id) {
     return rateLimitedResponse('Too many shared forecast requests right now. Please wait a moment and try again.');
   }
   if (!LINK_ID.test(id)) return unavailable();
-  const row = await env.DB.prepare('SELECT display_name, snapshot_json, created_at, expires_at FROM share_links WHERE id = ? AND expires_at > ?')
+  const row = await env.DB.prepare('SELECT display_name, snapshot_json, created_at, expires_at FROM share_links WHERE id = ? AND disabled_at IS NULL AND expires_at > ?')
     .bind(id, new Date().toISOString()).first();
   if (!row) return unavailable();
   return json({ share: {
@@ -55,6 +56,21 @@ export async function handlePublicShareLinkRequest(request, env, path) {
   if (!isShareLinkPath(path)) return null;
   if (!isShareLinksEnabled(env)) return notFound();
   const publicMatch = PUBLIC_ROUTE.exec(path);
+  const reportMatch = REPORT_ROUTE.exec(path);
+  if (reportMatch && request.method === 'POST') {
+    if (await isRateLimited(env, RATE_LIMIT_BINDINGS.shareLinkReport, clientIpKey(request))) return rateLimitedResponse('Too many reports. Please try again later.');
+    const id = reportMatch[1];
+    if (!LINK_ID.test(id)) return unavailable();
+    const body = await readLimitedBody(request, 1200);
+    let reason = '';
+    try { reason = JSON.parse(new TextDecoder().decode(body ?? new Uint8Array())).reason; } catch { /* invalid below */ }
+    if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) return json({ error: 'Enter a report reason under 1000 characters.' }, 400);
+    const row = await env.DB.prepare('SELECT id FROM share_links WHERE id = ? AND disabled_at IS NULL AND expires_at > ?').bind(id, new Date().toISOString()).first();
+    if (!row) return unavailable();
+    await env.DB.prepare('INSERT INTO share_link_reports (share_link_id, reason, created_at) VALUES (?, ?, ?)').bind(id, reason.trim(), new Date().toISOString()).run();
+    return json({ reported: true }, 202, NO_INDEX);
+  }
+  if (path === '/api/admin/share-links/disable' && request.method === 'POST') return null;
   if (!publicMatch) return null;
   return request.method === 'GET' ? readPublicShare(request, env, publicMatch[1]) : notFound();
 }
@@ -119,6 +135,12 @@ async function revokeShareLink(env, userId, id) {
 
 /** Routes an authenticated owner request. Returns null when the path is not a share link route. */
 export function handleShareLinkRoutes({ request, env, path, user }) {
+  if (!isShareLinksEnabled(env)) return isShareLinkPath(path) ? notFound() : null;
+  if (path === '/api/admin/share-links/disable' && request.method === 'POST') {
+    const allowlist = `${env.ADMIN_CLERK_ID_ALLOWLIST || ''},${env.ADMIN_UID_ALLOWLIST || ''}`.split(',').map((value) => value.trim()).filter(Boolean);
+    if (!allowlist.includes(user.clerk_id) && !(user.legacy_uid && allowlist.includes(user.legacy_uid))) return json({ error: 'Admin access denied.' }, 403);
+    return disableShareLink(request, env);
+  }
   const match = OWNER_ROUTE.exec(path);
   if (!match) return null;
   const [, id] = match;
@@ -126,4 +148,12 @@ export function handleShareLinkRoutes({ request, env, path, user }) {
   if (!id && request.method === 'GET') return listShareLinks(env, user.clerk_id);
   if (id && request.method === 'DELETE') return revokeShareLink(env, user.clerk_id, id);
   return null;
+}
+
+async function disableShareLink(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+  if (typeof body?.id !== 'string' || !LINK_ID.test(body.id)) return json({ error: 'Invalid link ID.' }, 400);
+  const { meta } = await env.DB.prepare('UPDATE share_links SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL').bind(new Date().toISOString(), body.id).run();
+  return meta.changes ? json({ disabled: true }) : unavailable();
 }
