@@ -1,0 +1,26 @@
+marketing/src/pages/index.html
+  s_9c9a42c8b16a10::t_f6e8ac57d5cb06 125-127
+CHANGELOG.md
+  s_9c9a42c8b16a10::t_f6e8ac57d5cb06 12-13
+scripts/marketing/build.mjs
+  s_9c9a42c8b16a10::t_f6e8ac57d5cb06 117-118,120
+scripts/marketing/build.test.mjs
+  s_9c9a42c8b16a10::t_f6e8ac57d5cb06 256-263
+  s_9c9a42c8b16a10::t_3af3e30f63d653 264-265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b891315d9fb98b434189aacff7c9e3825a5d8354",
+  "prompts": {},
+  "sessions": {
+    "s_9c9a42c8b16a10": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af6a-7e88-7370-9ec1-54a5cc6bd0a1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
