@@ -1696,7 +1696,7 @@ async function cleanUpStripeCustomer(env, ctx, row) {
       await env.DB.prepare('DELETE FROM billing_cleanup_queue WHERE stripe_customer_id = ?').bind(row.stripe_customer_id).run();
       return;
     }
-    console.error('[beta-worker] Stripe deletion will retry');
+    console.error('[beta-worker] Stripe deletion will retry', formatErrorForLog(error));
     await reportWorkerError(ctx, env, error, 'stripe-cleanup-failed');
     const retryDelayHours = Math.min(24, 2 ** Math.min(Number(row.attempts) || 0, 5));
     const nextAttemptAt = new Date(Date.now() + retryDelayHours * 60 * 60 * 1000).toISOString();
