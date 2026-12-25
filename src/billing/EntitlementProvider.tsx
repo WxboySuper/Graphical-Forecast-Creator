@@ -9,6 +9,7 @@ import { doc, onSnapshot, type Timestamp } from 'firebase/firestore';
 import { db, requireDb } from '../lib/firebase';
 import { useAuth } from '../auth/AuthProvider';
 import { readLocalTestAccount } from '../lib/localTestAccount';
+import { noteRejectedApiResponse } from '../lib/legacyCutover';
 
 export type EntitlementStatus = 'disabled' | 'loading' | 'free' | 'premium' | 'error';
 export type PlanInterval = 'monthly' | 'annual' | null;
@@ -397,10 +398,10 @@ const fetchBillingAction = async (
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
 
-  return {
-    response,
-    data: await response.json().catch(() => ({})),
-  };
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) noteRejectedApiResponse(response.status, data);
+
+  return { response, data };
 };
 
 /** Creates the billing action callbacks used by the entitlement provider. */

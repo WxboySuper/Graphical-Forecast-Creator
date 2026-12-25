@@ -13,6 +13,11 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Stable v2.x hotfixes
 
+#### Fixed
+
+- **Please-update prompt for the v3 cutover:** When the server says writes are frozen for the move to v3, or a cloud write is refused after v3 is published, this version asks you to reload GFC. Ordinary server and network errors do not show the prompt.
+- **Server write freeze:** The API can refuse new writes with a clear message while account data moves to v3. It is off unless the operator switches it on.
+
 #### Added
 
 <!-- Add stable-line changes here. -->

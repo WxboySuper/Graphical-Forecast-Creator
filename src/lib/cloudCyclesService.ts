@@ -18,6 +18,7 @@ import { boundWorkflowMetadataForPersistence, isValidWorkflowMetadata } from './
 import { SavedCycleStats } from '../store/forecastSlice';
 import { validateForecastData } from '../utils/fileUtils';
 import { DEFAULT_FORECAST_WORKSPACE, resolveStoredWorkspaceId, type ForecastWorkspaceId } from '../config/forecastWorkspaces';
+import { guardCloudWrite, noteRejectedApiResponse } from './legacyCutover';
 
 const LEGACY_USER_SETTINGS_COLLECTION = 'userSettings';
 const CLOUD_CYCLES_COLLECTION = 'cloudCycles';
@@ -100,7 +101,11 @@ const postCloudCycle = async (token: string, body: Record<string, unknown>) => {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  if (!response.ok) return { success: false, error: (await response.json().catch(() => ({}))).error || 'Unable to save cloud cycle' };
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    noteRejectedApiResponse(response.status, payload);
+    return { success: false, error: payload.error || 'Unable to save cloud cycle' };
+  }
   return { success: true };
 };
 
@@ -566,7 +571,7 @@ export const renameCloudCycle = async (
       payloadHash: computePayloadHash(existing.payload),
     };
 
-    await setDoc(getCloudCycleDocRef(params.cycleId), serializeCloudCycleDocument(nextMetadata));
+    await guardCloudWrite(setDoc(getCloudCycleDocRef(params.cycleId), serializeCloudCycleDocument(nextMetadata)));
 
     return { success: true };
   } catch (error) {

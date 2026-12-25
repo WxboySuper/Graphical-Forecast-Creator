@@ -22,6 +22,7 @@ import {
   sortProducts,
 } from './customProductRepositoryModel';
 import { requireDb } from './firebase';
+import { guardCloudWrite } from './legacyCutover';
 
 export const CUSTOM_PRODUCT_DOCUMENT_SLOTS = Array.from(
   { length: CUSTOM_PRODUCT_LIMITS.productsPerAccount },
@@ -66,12 +67,12 @@ const withStoredProduct = async <T>(
   operation: (transaction: Transaction, reference: DocumentReference, current: HostedCustomProduct) => T,
 ): Promise<T> => {
   const { slotId } = await findRecord(userId, expected.id);
-  return runTransaction(requireDb(), async (transaction) => {
+  return guardCloudWrite(runTransaction(requireDb(), async (transaction) => {
     const reference = productRef(userId, slotId);
     const current = requireCurrentProduct((await transaction.get(reference)).data(), userId, expected.id);
     assertExpectedVersion(current, expected);
     return operation(transaction, reference, current);
-  });
+  }));
 };
 
 const writeRevision = (
@@ -111,13 +112,13 @@ export const firestoreCustomProductsRepository: CustomProductsRepository = {
   async create(userId, draft) {
     const slot = findOpenProductSlot(await readOccupiedSlots(userId));
     const product = createHostedProduct({ id: uuidv4(), userId, draft });
-    await runTransaction(requireDb(), async (transaction) => {
+    await guardCloudWrite(runTransaction(requireDb(), async (transaction) => {
       const reference = productRef(userId, slot);
       if ((await transaction.get(reference)).exists()) {
         throw new Error('The selected product slot was claimed. Please try again.');
       }
       transaction.set(reference, product);
-    });
+    }));
     return product;
   },
   update(userId, product, draft) {
