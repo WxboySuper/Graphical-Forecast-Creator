@@ -71,7 +71,9 @@ const legacyReleaseNotes = (changelog, version) => {
 /** @param {string} changelog @param {string} version @returns {string | null} */
 const extractExactVersionSection = (changelog, version) => {
   const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = changelog.match(new RegExp(`^## v${escaped}$`, 'm'));
+  // Release headings are X.Y (## v2.7); package.json keeps the padded form npm requires (2.7.0).
+  const pattern = escaped.replace(/^(\d+\\\.\d+)\\\.0$/, '$1(?:\\.0)?');
+  const match = changelog.match(new RegExp(`^## v${pattern}$`, 'm'));
   if (!match || match.index === undefined) return null;
 
   const heading = match[0];
