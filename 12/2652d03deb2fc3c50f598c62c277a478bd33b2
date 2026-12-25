@@ -1,0 +1,28 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 12-14
+desktop/src/desktop-shell.cjs
+  h_47d0a2826d5f8b 96-98,108
+desktop/src/main.cjs
+  h_47d0a2826d5f8b 24,395
+desktop/test/desktop-shell.test.cjs
+  h_47d0a2826d5f8b 15,160-171
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  h_47d0a2826d5f8b 2-4
+src/components/Map/ForecastMap.css
+  h_47d0a2826d5f8b 286-287
+src/utils/exportUtils.overlayPlacement.test.ts
+  h_47d0a2826d5f8b 1-41
+src/utils/exportUtils.ts
+  h_47d0a2826d5f8b 52-54,63,135,227-238,242-243,245,255-259,262-265,283-284,286,535-537,555
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "122652d03deb2fc3c50f598c62c277a478bd33b2",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
