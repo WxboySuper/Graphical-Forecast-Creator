@@ -1,0 +1,35 @@
+docs/agents/reference.md
+  s_28df74d0dd919e::t_18e5cc3ee7f7ba 3-17
+docs/operations/cutover-write-freeze.md
+  s_28df74d0dd919e::t_f4b9f3ac391fe7 59
+docs/operations/v3-account-secret-inventory.md
+  s_28df74d0dd919e::t_cb95e79ca13082 7,11-18
+e2e/testmode/signed-in-walkthrough.spec.ts
+  s_28df74d0dd919e::t_b376980e4267fe 1-27
+docs/operations/cutover-runbook.md
+  s_5652463a052eee::t_da6163792f4d8f 38,107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ba45bf51b49aa002f1766d260b03da1184cbf9b",
+  "prompts": {},
+  "sessions": {
+    "s_28df74d0dd919e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af52-2fc5-76f2-8244-1adf84840b29",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_5652463a052eee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af45-56ac-7ba2-afba-9575a88344aa",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
