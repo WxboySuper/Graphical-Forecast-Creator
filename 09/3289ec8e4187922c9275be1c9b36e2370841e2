@@ -1,0 +1,19 @@
+cloudflare/production-api-parity.test.mjs
+  s_ae2ae43d11891a::t_5e5bf97fbf5ceb 154-178,198-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "093289ec8e4187922c9275be1c9b36e2370841e2",
+  "prompts": {},
+  "sessions": {
+    "s_ae2ae43d11891a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab05-452c-7871-a0fa-20528e49cd11",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
