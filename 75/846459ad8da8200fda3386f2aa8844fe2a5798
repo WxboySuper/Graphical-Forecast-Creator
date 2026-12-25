@@ -1,0 +1,26 @@
+desktop/src/main.cjs
+  s_08b54e16521eae::t_ce66fd8fb4b67d 395
+  s_08b54e16521eae::t_3067bca63816b7 24
+desktop/src/desktop-shell.cjs
+  s_08b54e16521eae::t_ce66fd8fb4b67d 99-101,112
+desktop/test/desktop-shell.test.cjs
+  s_08b54e16521eae::t_ce66fd8fb4b67d 168-175
+src/components/ForecastGrade/ForecastGradeDashboard.css
+  s_08b54e16521eae::t_ce66fd8fb4b67d 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "75846459ad8da8200fda3386f2aa8844fe2a5798",
+  "prompts": {},
+  "sessions": {
+    "s_08b54e16521eae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab12-00ec-77b3-bbd9-80b1f6182402",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
