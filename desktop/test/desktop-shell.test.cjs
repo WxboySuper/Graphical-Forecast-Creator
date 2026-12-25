@@ -12,6 +12,7 @@ const {
   buildMoreMenuTemplate,
   isDesktopCommand,
   isTrustedAppFrame,
+  nameSaveDialog,
   normalizeTitleBarTheme,
   titleBarOverlayFor,
 } = require('../src/desktop-shell.cjs');
@@ -155,4 +156,16 @@ test('a build that cannot update itself has no update items', () => {
   assert.equal(labels.includes('Check for updates'), false);
   assert.equal(labels.includes('Update channel'), false);
   assert.equal(labels[0], 'Version 3.0.0 (beta)');
+});
+
+test('Save dialogs get a title, so Electron does not show the download URL, and keep the suggested name', () => {
+  const calls = [];
+  nameSaveDialog({ setSaveDialogOptions: (options) => calls.push(options) });
+  // No defaultPath: Electron then keeps the file name the page suggested.
+  assert.deepEqual(calls, [{ title: 'Save As' }]);
+});
+
+test('the app names the Save dialog of every download', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.cjs'), 'utf8');
+  assert.match(main, /session\.defaultSession\.on\('will-download', \(_event, item\) => nameSaveDialog\(item\)\)/);
 });

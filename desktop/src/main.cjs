@@ -21,6 +21,7 @@ const {
   buildMoreMenuTemplate,
   isDesktopCommand,
   isTrustedAppFrame,
+  nameSaveDialog,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
 const { createBrowserSignInHandoff, shouldHandOffToBrowser, usesClerkSignIn } = require('./browser-sign-in.cjs');
@@ -391,6 +392,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
     session.defaultSession.protocol.handle('https', handleHttpsRequest);
+    session.defaultSession.on('will-download', (_event, item) => nameSaveDialog(item));
     const channel = readChannel(settingsFile(), buildInfo.channel);
     currentChannel = channel;
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);

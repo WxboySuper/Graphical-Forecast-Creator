@@ -1,4 +1,7 @@
 .fg-dashboard { --fg-ink:#f4f4f5; --fg-muted:#a1a1aa; --fg-border:rgba(113,113,122,.34); --fg-surface:rgba(24,24,27,.76); --fg-surface-raised:rgba(39,39,42,.72); --fg-cyan:#22d3ee; --fg-amber:#fbbf24; display:flex; flex-direction:column; min-height:100%; gap:1rem; padding:1rem; box-sizing:border-box; overflow:auto; color:var(--fg-ink); background:radial-gradient(circle at 15% -8%,rgba(8,145,178,.18),transparent 31rem),radial-gradient(circle at 92% 100%,rgba(245,158,11,.1),transparent 26rem),#09090b; font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+/* min-height:100% does not resolve inside the app's flex-sized main, so grow to fill it instead. */
+main:has(> .fg-dashboard) { display:flex; flex-direction:column; }
+main > .fg-dashboard { flex:1 0 auto; }
 .fg-topbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; padding:.4rem .3rem .1rem; }
 .fg-topbar h2 { margin:.16rem 0 .28rem; color:#fafafa; font-size:clamp(1.65rem,2.6vw,2.35rem); font-weight:720; letter-spacing:-.045em; line-height:1; }
 .fg-topbar p { margin:0; color:var(--fg-muted); font-size:.82rem; }.fg-topbar a { color:var(--fg-cyan)!important; }
