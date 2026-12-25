@@ -1,0 +1,26 @@
+src/components/Map/Legend.test.tsx
+  s_c16ea2692e0cf9::t_1b310c7ca141fe 141,149-151
+  s_c16ea2692e0cf9::t_937b096c0cd020 142-148,152-153
+src/components/Map/Legend.tsx
+  s_c16ea2692e0cf9::t_9f7eab386b42d1 116-117
+  s_c16ea2692e0cf9::t_54aa2879c5961f 114
+  s_c16ea2692e0cf9::t_637c9abe2983e8 108-109,111,113,115,119
+CHANGELOG.md
+  s_c16ea2692e0cf9::t_df2c6eb3715411 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3abc0fb97e90b1b4c4dd2a4a219dee531862318",
+  "prompts": {},
+  "sessions": {
+    "s_c16ea2692e0cf9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab03-dd62-7ef0-910f-ac95ea15381e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
