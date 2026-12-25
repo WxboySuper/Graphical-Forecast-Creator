@@ -4,22 +4,34 @@ const RELEASES_PAGE = 'https://github.com/WxboySuper/Graphical-Forecast-Creator/
 export function selectDesktopAssets(releases) {
   const result = { windows: null, linux: null, macos: null };
   for (const release of releases) {
-    if (release.draft || !/^v\d+\.\d+\.\d+-beta\.\d+$/.test(release.tag_name)) continue;
-    for (const asset of release.assets ?? []) {
-      const name = asset.name.toLowerCase();
-      if (!result.windows && name.endsWith('.exe') && !name.endsWith('.blockmap')) result.windows = asset.browser_download_url;
-      if (!result.linux && name.endsWith('.appimage')) result.linux = asset.browser_download_url;
-      if (!result.macos && name.endsWith('.dmg')) result.macos = asset.browser_download_url;
-    }
-    if (Object.values(result).every(Boolean)) break;
+    if (!isEligibleBeta(release)) continue;
+    addReleaseAssets(result, release.assets ?? []);
+    if (hasAllPlatforms(result)) break;
   }
   return result;
+}
+
+function isEligibleBeta(release) {
+  return !release.draft && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(release.tag_name);
+}
+
+function addReleaseAssets(result, assets) {
+  for (const asset of assets) {
+    const name = asset.name.toLowerCase();
+    if (!result.windows && name.endsWith('.exe')) result.windows = asset.browser_download_url;
+    if (!result.linux && name.endsWith('.appimage')) result.linux = asset.browser_download_url;
+    if (!result.macos && name.endsWith('.dmg')) result.macos = asset.browser_download_url;
+  }
+}
+
+function hasAllPlatforms(result) {
+  return Object.values(result).every(Boolean);
 }
 
 function setReleaseFallback(link) {
   link.href = RELEASES_PAGE;
   link.textContent = 'View releases';
-  link.setAttribute('aria-label', `View ${link.dataset.downloadPlatform} releases`);
+  link.setAttribute('aria-label', `No ${link.dataset.downloadPlatform} beta installer is available. View all releases.`);
   link.classList.remove('download-disabled');
   link.removeAttribute('aria-disabled');
 }
