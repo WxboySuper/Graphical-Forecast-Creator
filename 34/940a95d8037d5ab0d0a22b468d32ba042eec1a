@@ -1,0 +1,14 @@
+src/features/shareLinks/SharedForecastMap.tsx
+  h_47d0a2826d5f8b 10-11,62-63,69,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "34940a95d8037d5ab0d0a22b468d32ba042eec1a",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

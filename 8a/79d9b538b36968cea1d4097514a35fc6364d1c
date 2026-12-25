@@ -1,0 +1,19 @@
+src/features/shareLinks/SharedForecastViews.tsx
+  s_fc811cd8a10fda::t_5fbb48731748ef 12-15,17,20-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a79d9b538b36968cea1d4097514a35fc6364d1c",
+  "prompts": {},
+  "sessions": {
+    "s_fc811cd8a10fda": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ac3a-90d9-75c2-bcd8-5e611f7777d7",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
