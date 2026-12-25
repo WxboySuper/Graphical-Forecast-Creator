@@ -320,9 +320,6 @@ jobs:
         env:
           CI: true
 
-      - name: Run Cloudflare Worker tests
-        run: pnpm run test:cloudflare
-
       - name: Verify toolbar dates in a US timezone
         run: pnpm run test:toolbar:timezone -- --runInBand
 
@@ -335,6 +332,10 @@ jobs:
           else
             echo "Skipping server tests: no test script in server/package.json on this branch."
           fi
+
+      # The HTTP contracts also load Express from server/node_modules.
+      - name: Run Cloudflare Worker tests
+        run: pnpm run test:cloudflare
 
   weather-tests:
     runs-on: ubuntu-latest
