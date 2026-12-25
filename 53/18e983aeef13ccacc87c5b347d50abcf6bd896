@@ -1,0 +1,27 @@
+e2e/map-image-export.spec.ts
+  s_e2c49ed31c09f2::t_d654b9f2ec68ad 90
+CHANGELOG.md
+  s_e2c49ed31c09f2::t_909aa29c949306 49
+src/components/DrawingTools/useExportMap.test.tsx
+  s_e2c49ed31c09f2::t_909aa29c949306 110
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_e2c49ed31c09f2::t_0fda9b9ed3a895 426
+src/components/DrawingTools/useExportMap.ts
+  s_e2c49ed31c09f2::t_909aa29c949306 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5318e983aeef13ccacc87c5b347d50abcf6bd896",
+  "prompts": {},
+  "sessions": {
+    "s_e2c49ed31c09f2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2aed0-e6c1-79f0-8607-319b79db4beb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
