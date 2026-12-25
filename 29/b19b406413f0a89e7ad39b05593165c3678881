@@ -1,0 +1,19 @@
+src/features/shareLinks/ShareDialog.test.tsx
+  s_edfae1eaec7f4b::t_dea4105a4720a3 16-19,63,102-103,115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29b19b406413f0a89e7ad39b05593165c3678881",
+  "prompts": {},
+  "sessions": {
+    "s_edfae1eaec7f4b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-7d36-7523-b6cc-18781c65da29",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
