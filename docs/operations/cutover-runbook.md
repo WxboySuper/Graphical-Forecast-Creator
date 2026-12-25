@@ -133,14 +133,14 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 ### D1 restore rehearsal
 
 1. Create a disposable scratch D1 database and apply the production migrations to it. Use generated rows only.
-2. Export a backup from that scratch database and verify the file is non-empty. Keep the backup outside the repository.
-3. Introduce a generated sentinel row, then restore into a fresh scratch database with the production schema:
+2. Add a generated sentinel row and record its values. Then export a backup from that scratch database and verify the file is non-empty. Keep the backup outside the repository.
+3. Add a second row after the export (it must not appear after restore), then restore into a fresh, empty scratch database:
 
    ```bash
    wrangler d1 execute <scratch-database> --remote --file <backup.sql>
    ```
 
-4. Query the restored database and compare the expected table counts and sentinel values. Record the database name, backup hash, command output, and query results in the private rehearsal log. This proves the command path only; it does not establish a safe overwrite procedure for a database with newer writes.
+4. Query the restored database and compare the expected table counts, confirm the sentinel values are present and the post-backup row is absent. Record the database name, backup hash, command output, and query results in the private rehearsal log. This proves the command path only; it does not establish a safe overwrite procedure for a database with newer writes.
 
 **OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
