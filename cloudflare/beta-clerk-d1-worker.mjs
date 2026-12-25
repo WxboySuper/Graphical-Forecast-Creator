@@ -11,7 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
-import { handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
+import { purgeExpiredShareLinks, handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
@@ -1999,10 +1999,7 @@ export default {
       await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
       return;
     }
-    if (env.DB) {
-      try { await env.DB.prepare("DELETE FROM share_links WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(); }
-      catch (error) { await reportScheduledFailure(ctx, env, 'scheduled-share-link-purge-failed', '[beta-worker] share link purge failed', error); }
-    }
+    await runShareLinkPurge(env, ctx);
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
       await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
@@ -2018,3 +2015,12 @@ export default {
 };
 
 export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, clearAuthCache: () => clearAuthProfileCache() };
+
+async function runShareLinkPurge(env, ctx) {
+  if (!env.DB) return;
+  try {
+    await purgeExpiredShareLinks(env.DB);
+  } catch (error) {
+    await reportScheduledFailure(ctx, env, 'scheduled-share-link-purge-failed', '[beta-worker] share link purge failed', error);
+  }
+}

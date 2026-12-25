@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { __test } from './beta-clerk-d1-worker.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
-import { handlePublicShareLinkRequest, MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
+import { purgeExpiredShareLinks, handlePublicShareLinkRequest, MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -328,7 +328,7 @@ test('purging expired links also removes their reports and keeps live links', as
   const live = await createId(env);
   for (const id of [expired, live]) env.DB.sqlite.prepare('INSERT INTO share_link_reports (share_link_id, reason, created_at) VALUES (?, ?, ?)').run(id, 'spam', new Date().toISOString());
   expire(env, expired);
-  env.DB.sqlite.prepare("DELETE FROM share_links WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run();
+  await purgeExpiredShareLinks(env.DB);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_links WHERE id = ?').get(expired).count, 0);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_link_reports WHERE share_link_id = ?').get(expired).count, 0);
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_links WHERE id = ?').get(live).count, 1);

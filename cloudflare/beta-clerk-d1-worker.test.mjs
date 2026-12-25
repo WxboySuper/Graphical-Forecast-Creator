@@ -3253,23 +3253,31 @@ test('unknown scheduled cron is reported to Sentry and skips Stripe and retentio
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
 
+function cleanupRecorder() {
+  return {
+    retentionRuns: 0,
+    purgeRuns: 0,
+    prepare(sql) {
+      return { run: async () => {
+        if (sql.startsWith('DELETE FROM share_links')) this.purgeRuns += 1;
+        if (/^DELETE FROM (product_metric_events|stripe_events) /.test(sql)) this.retentionRuns += 1;
+      } };
+    },
+  };
+}
+
 test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
-  let retentionRuns = 0;
-  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const db = cleanupRecorder();
   const env = { ...createEnv(db) };
   delete env.STRIPE_SECRET_KEY;
   await worker.scheduled({}, env);
-  assert.equal(retentionRuns, 3);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
 });
 
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
-  let retentionRuns = 0;
+  const db = cleanupRecorder();
   let bucketReads = 0;
-  const db = {
-    prepare: () => ({
-      run: async () => { retentionRuns += 1; },
-    }),
-  };
   const env = {
     ...createEnv(db),
     TSTM_GENERATION_ENABLED: 'true',
@@ -3281,7 +3289,8 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.ok(config.triggers.crons.includes(STRIPE_CLEANUP_CRON));
   assert.ok(config.triggers.crons.includes(TSTM_STATUS_SYNC_CRON));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
-  assert.equal(retentionRuns, 3);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
   assert.equal(bucketReads, 0);
 });
 
@@ -3293,7 +3302,7 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
-  const eventCalls = (source) => recorder.calls.filter((call) => JSON.parse(String(call.init.body).split('\n')[2]).tags.source === source);
+  const eventCalls = (source) => recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).payload.tags.source === source);
   assertSentryReport(eventCalls('scheduled-share-link-purge-failed'), 'scheduled-share-link-purge-failed', ['user_999', 'test@example.com']);
   assertSentryReport(eventCalls('scheduled-retention-cleanup-failed'), 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });

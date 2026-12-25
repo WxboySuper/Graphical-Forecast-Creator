@@ -13,6 +13,33 @@ const OUTLOOK_LABELS: ReadonlyArray<readonly [OutlookType, string]> = [
   ['totalSevere', 'Total severe'], ['day4-8', 'Day 4–8'],
 ];
 
+function ReportLink({ shareId }: { shareId: string }) {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+
+  async function report() {
+    setStatus('sending');
+    try {
+      const response = await fetch(`/api/shares/${encodeURIComponent(shareId)}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Inappropriate or abusive shared forecast' }),
+      });
+      setStatus(response.ok ? 'sent' : 'failed');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <section aria-label="Report this link">
+      {status === 'sent' ? <p role="status">Report received. Thank you.</p> : (
+        <button type="button" disabled={status === 'sending'} onClick={report}>Report link</button>
+      )}
+      {status === 'failed' && <p role="alert">Could not send the report. Please try again.</p>}
+    </section>
+  );
+}
+
 const ForecastView: React.FC<{ share: SharedForecast; shareId: string }> = ({ share, shareId }) => {
   const { days, cycleDate } = share.snapshot;
   const [dayNumber, setDayNumber] = useState(days[0].day);
@@ -20,17 +47,6 @@ const ForecastView: React.FC<{ share: SharedForecast; shareId: string }> = ({ sh
   const day = days.find((item) => item.day === dayNumber) ?? days[0];
   const types = OUTLOOK_LABELS.filter(([type]) => day.outlooks[type]?.length || day.lowProbabilityOutlooks?.includes(type));
   const outlookType = types.some(([type]) => type === chosenType) ? chosenType : types[0]?.[0];
-  const [reported, setReported] = useState(false);
-  const [reportError, setReportError] = useState('');
-
-  const report = async () => {
-    try {
-      const response = await fetch(`/api/shares/${encodeURIComponent(shareId)}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Inappropriate or abusive shared forecast' }) });
-      if (!response.ok) throw new Error('Report failed');
-      setReported(true);
-    } catch { setReportError('Could not send the report. Please try again.'); }
-  };
-
   return (
     <>
       <header className="shared-forecast__header">
@@ -43,10 +59,7 @@ const ForecastView: React.FC<{ share: SharedForecast; shareId: string }> = ({ sh
       <OutlookNotice day={day} outlookType={outlookType} />
       <SharedForecastMap day={day} outlookType={outlookType} />
       <Discussion discussion={day.discussion} />
-      <section aria-label="Report this link">
-        {reported ? <p role="status">Report received. Thank you.</p> : <button type="button" onClick={report}>Report link</button>}
-        {reportError ? <p role="alert">{reportError}</p> : null}
-      </section>
+      <ReportLink key={shareId} shareId={shareId} />
     </>
   );
 };

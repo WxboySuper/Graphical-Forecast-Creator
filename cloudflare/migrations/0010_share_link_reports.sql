@@ -8,3 +8,4 @@ CREATE TABLE IF NOT EXISTS share_link_reports (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS share_link_reports_created_idx ON share_link_reports(created_at);
+CREATE INDEX IF NOT EXISTS share_link_reports_link_idx ON share_link_reports(share_link_id);
