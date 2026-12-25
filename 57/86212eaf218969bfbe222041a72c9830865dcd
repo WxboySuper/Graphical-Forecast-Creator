@@ -1,0 +1,22 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_d3a0527fb11773::t_2e0baccdf5d468 1699
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_d3a0527fb11773::t_d450cb04f8823d 2538-2540,2543-2548,2551-2553
+  s_d3a0527fb11773::t_f7cb8d14fb869c 2549-2550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5786212eaf218969bfbe222041a72c9830865dcd",
+  "prompts": {},
+  "sessions": {
+    "s_d3a0527fb11773": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af4f-85c8-7072-8abd-0d3ba7c172e7",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
