@@ -35,7 +35,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 Follow the order and checks in [cutover-write-freeze.md](cutover-write-freeze.md): freeze the production **and** staging VPS APIs (`GFC_WRITE_FREEZE=true`), deploy the Firestore freeze rules, then wait for in-flight writes. `pnpm run test:firestore-freeze` and `npm test --prefix server` must have passed on the release commit.
 
-**No-go** if any old writer still accepts writes. **OWNER TO DECIDE** before this step how Stripe events refused during the freeze reach D1 (see step 6).
+**No-go** if any old writer still accepts writes. Stripe events refused during the freeze reach D1 by retry and resend (decided Dec 25, see step 6).
 
 ### 2. Export
 
