@@ -9,12 +9,19 @@ const GUIDED_HEADINGS: ReadonlyArray<readonly [keyof GuidedDiscussionData, strin
   ['regionalBreakdown', 'Regional breakdown'], ['additionalConsiderations', 'Additional considerations'],
 ];
 
-export const Discussion: React.FC<{ discussion: SharedForecastDay['discussion'] }> = ({ discussion }) => {
-  const freeText = discussion?.mode === 'diy' ? discussion.diyContent?.trim() ?? '' : '';
+const freeDiscussionText = (discussion: SharedForecastDay['discussion']): string =>
+  discussion?.mode === 'diy' ? discussion.diyContent?.trim() ?? '' : '';
+
+const guidedSections = (discussion: SharedForecastDay['discussion']) => {
   const guided = discussion?.mode === 'guided' ? discussion.guidedContent : undefined;
-  const sections = GUIDED_HEADINGS.flatMap(([field, heading]) =>
+  return GUIDED_HEADINGS.flatMap(([field, heading]) =>
     guided?.[field]?.trim() ? [{ heading, body: guided[field] }] : [],
   );
+};
+
+export const Discussion: React.FC<{ discussion: SharedForecastDay['discussion'] }> = ({ discussion }) => {
+  const freeText = freeDiscussionText(discussion);
+  const sections = guidedSections(discussion);
 
   return (
     <section className="shared-forecast__discussion" aria-labelledby="shared-discussion">
