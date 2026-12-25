@@ -105,43 +105,16 @@ const Legend: React.FC<LegendProps> = React.memo(({
             return (
               <div key={prob} className="legend-item" role="listitem">
                 {isCig ? (
-                  // Inline SVG swatch so the pattern renders correctly in HTML context
-                  <svg
-                    width="24"
-                    height="24"
-                    aria-label={`Legend for ${label}`}
+                  <div
+                    className="legend-color legend-hatch-color"
                     role="img"
+                    aria-label={`Legend for ${label}`}
                     style={{
-                      flexShrink: 0,
-                      borderRadius: 2,
-                      border: darkMode ? '1px solid rgba(255,255,255,0.55)' : '1px solid rgba(0,0,0,0.4)'
+                      border: darkMode ? '1px solid rgba(255,255,255,0.55)' : '1px solid rgba(0,0,0,0.4)',
+                      backgroundColor: darkMode ? '#3a3a3a' : '#d9d9d9',
+                      backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="${darkMode ? '#3a3a3a' : '#d9d9d9'}"/><g fill="none" stroke="${darkMode ? '#f5f5f5' : '#111'}" stroke-width="1.2">${(prob === 'CIG1' ? [-20, -10, 0, 10, 20].flatMap((offset) => [0, 8, 16, 24].map((y) => `<path d="M${offset + y} ${y}l4 4"/>`)) : [-20, -10, 0, 10, 20].flatMap((offset) => [`<path d="M${offset} 0l24 24"/>`, ...(prob === 'CIG3' ? [`<path d="M${offset} 24l24-24"/>`] : [])])).join('')}</g></svg>`) }")`,
                     }}
-                  >
-                    <defs>
-                      {prob === 'CIG1' && (
-                        <pattern id={`legend-${prob}`} x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse">
-                          {/* Broken diagonal — matches createHatchPattern CIG1 */}
-                          <line x1="0" y1="0" x2="3" y2="3" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2"/>
-                          <line x1="5" y1="5" x2="10" y2="10" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2"/>
-                        </pattern>
-                      )}
-                      {prob === 'CIG2' && (
-                        <pattern id={`legend-${prob}`} x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse">
-                          {/* Solid diagonal */}
-                          <line x1="0" y1="0" x2="10" y2="10" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2"/>
-                        </pattern>
-                      )}
-                      {prob === 'CIG3' && (
-                        <pattern id={`legend-${prob}`} x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse">
-                          {/* Crosshatch */}
-                          <line x1="0" y1="0" x2="10" y2="10" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2"/>
-                          <line x1="0" y1="10" x2="10" y2="0" stroke={darkMode ? '#f5f5f5' : '#111'} strokeWidth="1.2"/>
-                        </pattern>
-                      )}
-                    </defs>
-                    <rect width="24" height="24" fill={darkMode ? '#3a3a3a' : '#d9d9d9'}/>
-                    <rect width="24" height="24" fill={`url(#legend-${prob})`}/>
-                  </svg>
+                  />
                 ) : (
                   <div
                     className="legend-color"
