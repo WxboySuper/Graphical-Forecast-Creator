@@ -96,6 +96,30 @@ function LinkRow({ link, busy, revoke }: { link: LinkInfo; busy: boolean; revoke
   </div>;
 }
 
+/** Show the available forecast days in cycle order. */
+function DayPicker({ cycle, selected, setSelected }: {
+  cycle: ForecastCycle;
+  selected: DayType[];
+  setSelected: (days: DayType[]) => void;
+}) {
+  return <fieldset className="flex flex-wrap gap-2 text-sm">
+      <legend className="mb-2 font-medium">Forecast days</legend>
+      {Object.values(cycle.days).map(({ day }) => <label key={day} className="flex items-center gap-2 rounded-md border p-2">
+        <input type="checkbox" checked={selected.includes(day)}
+          onChange={e => setSelected(e.target.checked ? [...selected, day] : selected.filter(d => d !== day))} />
+        Day {day}
+      </label>)}
+    </fieldset>;
+}
+
+/** Include links from earlier cycles so the owner can free a slot. */
+function ActiveLinks({ links, busy, update }: Pick<ReturnType<typeof useLinks>, 'links' | 'busy' | 'update'>) {
+  return <>
+    <h3 className="font-semibold">Active links ({links.length}/{limit})</h3>
+    {links.map(link => <LinkRow key={link.id} link={link} busy={busy} revoke={() => update(() => revokeLink(link, links))} />)}
+  </>;
+}
+
 /** The current day starts checked. Other days require explicit selection. */
 function ShareForm({ cycle }: Pick<Props, 'cycle'>) {
   const [selected, setSelected] = useState<DayType[]>([cycle.currentDay]);
@@ -108,14 +132,7 @@ function ShareForm({ cycle }: Pick<Props, 'cycle'>) {
       <DialogTitle>Share Severe forecast</DialogTitle>
       <DialogDescription>Anyone with the link can view these maps and discussions for 7 days. Later edits stay private.</DialogDescription>
     </DialogHeader>
-    <fieldset className="flex flex-wrap gap-2 text-sm">
-      <legend className="mb-2 font-medium">Forecast days</legend>
-      {Object.values(cycle.days).map(({ day }) => <label key={day} className="flex items-center gap-2 rounded-md border p-2">
-        <input type="checkbox" checked={selected.includes(day)}
-          onChange={e => setSelected(e.target.checked ? [...selected, day] : selected.filter(d => d !== day))} />
-        Day {day}
-      </label>)}
-    </fieldset>
+    <DayPicker cycle={cycle} selected={selected} setSelected={setSelected} />
     <label className="grid gap-2 text-sm">Public display name (optional)
       <input className="rounded-md border bg-background p-2" maxLength={80} placeholder="A GFC forecaster"
         value={displayName} onChange={e => setName(e.target.value)} />
@@ -123,14 +140,15 @@ function ShareForm({ cycle }: Pick<Props, 'cycle'>) {
     {full ? <p role="status">You have 3 active links. Revoke one to create another.</p> :
       <Button disabled={busy || !selected.length} onClick={create}>Create link</Button>}
     {message && <p role="alert">{message}</p>}
-    <h3 className="font-semibold">Active links ({links.length}/{limit})</h3>
-    {links.map(link => <LinkRow key={link.id} link={link} busy={busy} revoke={() => update(() => revokeLink(link, links))} />)}
+    <ActiveLinks links={links} busy={busy} update={update} />
   </>;
 }
 
 /** Free for signed-in Severe forecasters. Reset the dialog on account changes. */
 export function ShareDialog({ cycle, workspace, uid }: Props) {
-  if (!flag('shareLinks') || workspace !== 'severe' || !uid) return null;
+  if (!flag('shareLinks')) return null;
+  if (workspace !== 'severe') return null;
+  if (!uid) return null;
   return <Dialog key={uid}>
     <DialogTrigger asChild><Button size="sm" variant="outline">Share</Button></DialogTrigger>
     <DialogContent><ShareForm cycle={cycle} /></DialogContent>
