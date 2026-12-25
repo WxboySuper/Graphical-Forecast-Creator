@@ -1,0 +1,19 @@
+marketing/src/scripts/downloads.js
+  s_28df74d0dd919e::t_f0ab0b0d931c6b 4-11,15-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cc04ff42057a44363a09602f8b6b57fbf1f6a56",
+  "prompts": {},
+  "sessions": {
+    "s_28df74d0dd919e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af52-2fc5-76f2-8244-1adf84840b29",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
