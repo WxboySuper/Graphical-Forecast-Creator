@@ -113,6 +113,7 @@ jobs:
             name: macos
             dist: dist:mac
     runs-on: ${{ matrix.os }}
+    if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
     timeout-minutes: 45
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'

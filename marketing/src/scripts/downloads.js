@@ -16,6 +16,14 @@ export function selectDesktopAssets(releases) {
   return result;
 }
 
+function setReleaseFallback(link) {
+  link.href = RELEASES_PAGE;
+  link.textContent = 'View releases';
+  link.setAttribute('aria-label', `View ${link.dataset.downloadPlatform} releases`);
+  link.classList.remove('download-disabled');
+  link.removeAttribute('aria-disabled');
+}
+
 export async function loadDownloads(fetcher = fetch) {
   const response = await fetcher(RELEASES_URL, { headers: { Accept: 'application/vnd.github+json' } });
   if (!response.ok) throw new Error(`GitHub releases returned ${response.status}`);
@@ -26,10 +34,10 @@ function renderDownloads(links) {
   document.querySelectorAll('[data-download-platform]').forEach((link) => {
     const url = links[link.dataset.downloadPlatform];
     if (url) { link.href = url; link.classList.remove('download-disabled'); link.removeAttribute('aria-disabled'); }
-    else { link.href = RELEASES_PAGE; link.classList.add('download-disabled'); link.setAttribute('aria-disabled', 'true'); }
+    else setReleaseFallback(link);
   });
 }
 
 if (typeof document !== 'undefined') loadDownloads().then(renderDownloads).catch(() => {
-  document.querySelectorAll('[data-download-platform]').forEach((link) => { link.href = RELEASES_PAGE; });
+  document.querySelectorAll('[data-download-platform]').forEach(setReleaseFallback);
 });
