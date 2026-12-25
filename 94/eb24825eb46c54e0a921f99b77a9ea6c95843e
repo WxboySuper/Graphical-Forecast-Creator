@@ -1,0 +1,35 @@
+cloudflare/share-link-responses.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 1-7
+cloudflare/share-link-reports.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 1-44
+cloudflare/beta-admin-metrics.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 3
+src/features/shareLinks/SharedForecastPage.tsx
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 16-42,62
+cloudflare/share-links.test.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 9,331
+cloudflare/migrations/0010_share_link_reports.sql
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 11
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 3256-3268,3270,3274-3275,3279,3292-3293,3305
+cloudflare/beta-clerk-d1-worker.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 14,2002,2018-2026
+cloudflare/share-links.mjs
+  s_24a5aa70caf376::t_bb5e6bfbb1b435 8-9,19,27,50,56-60,121-127,129-132,135,138-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "94eb24825eb46c54e0a921f99b77a9ea6c95843e",
+  "prompts": {},
+  "sessions": {
+    "s_24a5aa70caf376": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af96-3a7e-7693-96a3-8e112c53c9ae",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

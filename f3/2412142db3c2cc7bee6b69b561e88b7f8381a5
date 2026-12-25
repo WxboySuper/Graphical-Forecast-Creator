@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_687c8839b79628::t_ab51a0617b717f 12
+cloudflare/beta-clerk-d1-worker.mjs
+  s_687c8839b79628::t_7ae1fea45f0b13 13,89-93,96,101,104,1152,1367,1391,1482,1484-1491,1529,1548,1550-1552,1571-1573,1621,1638-1653,1666,1676-1679,1681,1685-1699,1838,1840,1857-1861,2039-2048,2080
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_687c8839b79628::t_058fc9f75275f5 2287-2289,2291,2341-2426,2579,2584-2618
+cloudflare/beta-worker-observability.mjs
+  s_687c8839b79628::t_06da020a5cfc3c 122,133,159,165,186-202
+docs/operations/cutover-runbook.md
+  s_687c8839b79628::t_07c9ea01a74a5e 121-137,183-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f32412142db3c2cc7bee6b69b561e88b7f8381a5",
+  "prompts": {},
+  "sessions": {
+    "s_687c8839b79628": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af85-382c-74e2-9379-21b3ccc6a3ba",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
