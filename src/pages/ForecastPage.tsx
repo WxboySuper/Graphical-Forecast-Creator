@@ -60,6 +60,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { useCloudCycles, type UseCloudCyclesResult } from '../hooks/useCloudCycles';
 import { useCloudSync } from '../hooks/useCloudSync';
+import { selectHasActiveWorkflow, selectWorkflowTemplate } from '../store/forecastSliceSelectors';
 import { ShareDialog } from '../features/shareLinks/ShareDialog';
 import { CloudToolbarButton } from '../components/CloudCycleManager/CloudToolbarButton';
 import { countForecastMetrics } from '../utils/forecastMetrics';
@@ -641,6 +642,8 @@ const useForecastPageWorkspace = ({
   const canRedo = useSelector(selectCanRedo);
   const emergencyMode = useSelector((state: RootState) => state.forecast.emergencyMode);
   const drawingState = useSelector((state: RootState) => state.forecast.drawingState);
+  const active = useSelector(selectHasActiveWorkflow);
+  const template = useSelector(selectWorkflowTemplate);
   const workflowMetadata = useSelector((state: RootState) => state.forecast.workflowMetadata);
   const { user } = useAuth();
   useMesoscaleAutoSave(user?.uid, workspaceId === 'mesoscale');
@@ -720,7 +723,7 @@ const useForecastPageWorkspace = ({
     workspaceId,
     restoreReady: restoreComplete,
     cloudTools: <>
-      <ShareDialog cycle={forecastCycle} workspace={workspaceId} uid={user?.uid} />
+      <ShareDialog template={active ? template : undefined} cycle={forecastCycle} workspace={workspaceId} uid={user?.uid} />
       {renderCloudToolbar({
         premiumActive,
         isExpiredPremium,

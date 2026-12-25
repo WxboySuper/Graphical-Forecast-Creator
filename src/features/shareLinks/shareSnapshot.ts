@@ -1,5 +1,6 @@
+import type { WorkflowMetadata } from '../../types/workflow';
 import type { DayType, ForecastCycle, OutlookDay } from '../../types/outlooks';
-import { getDiscussionForGrouping, getDiscussionGroupingForDay } from '../../utils/discussionGrouping';
+import { getDiscussionGroupings, getDiscussionForGrouping, getDiscussionGroupingForDay } from '../../utils/discussionGrouping';
 
 /** Only publish the active discussion mode and let the server supply its author. */
 function publicDiscussion(cycle: ForecastCycle, day: OutlookDay) {
@@ -26,8 +27,9 @@ function publicDay(cycle: ForecastCycle, item: OutlookDay) {
 }
 
 /** Build a frozen Severe snapshot from the checked days. */
-export function shareSnapshot(cycle: ForecastCycle, selected: DayType[]) {
+export function shareSnapshot(cycle: ForecastCycle, selected: DayType[], template?: WorkflowMetadata) {
+  const grouped = { ...cycle, discussionGroupings: getDiscussionGroupings(cycle, template) };
   const days = Object.values(cycle.days).filter(item => selected.includes(item.day));
   return { schemaVersion: 1, workspaceId: 'severe', cycleDate: cycle.cycleDate,
-    days: days.map(item => publicDay(cycle, item)) } as const;
+    days: days.map(item => publicDay(grouped, item)) } as const;
 }
