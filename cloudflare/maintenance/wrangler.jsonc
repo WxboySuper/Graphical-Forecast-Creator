@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-maintenance",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-09-29",
+  "workers_dev": false,
+  "services": [{ "binding": "CUTOVER_APP", "service": "gfc-production-clerk-d1" }],
+  "routes": [
+    { "pattern": "app.gfcweather.com", "custom_domain": true },
+    { "pattern": "gfcweather.com", "custom_domain": true },
+    { "pattern": "www.gfcweather.com", "custom_domain": true }
+  ]
+}
+
