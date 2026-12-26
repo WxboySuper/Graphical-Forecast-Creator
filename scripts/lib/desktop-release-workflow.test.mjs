@@ -40,7 +40,7 @@ test('the workflow has no stable/3.x desktop publishing path', () => {
 
 test('unsigned macOS installers are built and published only for beta', () => {
   const buildJob = workflow.split('\n  build:')[1].split('\n  publish:')[0];
-  const stepBlocks = buildJob.split(/(?=      - name: )/).slice(1);
+  const stepBlocks = buildJob.split(/(?= {6}- name: )/).slice(1);
   const betaOnly = /if: .*matrix\.name != 'macos'.*needs\.validate\.outputs\.channel == 'beta'/;
   const installer = stepBlocks.find((step) => step.startsWith('      - name: Build the installer'));
   const upload = stepBlocks.find((step) => step.startsWith('      - name: Upload installer artifacts'));
