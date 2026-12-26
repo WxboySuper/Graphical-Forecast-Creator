@@ -13,6 +13,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 | Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | unverified |
 | Snapshot upload | Full production export passes the script dry run and every uploaded object reads back with matching SHA-256 | open |
 | v2.7 write freeze and prompt | v2.7 is published and deployed before the freeze window | open |
+| Apex `/api/*` forwarding | `gfc-marketing` no longer sends `/api/*` to the old `gfc-production` Worker (change held until cutover) | open |
 | Stripe webhook destination | Dashboard endpoint hostname and signing secret match the intended live backend | unverified |
 
 ## Before the window
@@ -125,7 +126,7 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-Both backends receive Stripe events at `POST /api/billing/webhook`. The live Stripe dashboard endpoint hostname is **UNVERIFIED** and needs a dashboard sign-in. Inspect the endpoint URL and confirm its signing secret belongs to that endpoint. If it is `https://gfcweather.com/api/billing/webhook`, keep it on the apex marketing Worker route, which forwards `/api/*` to the production app Worker. If it is `https://app.gfcweather.com/api/billing/webhook`, keep it on the production app Worker. If it uses another host, verify that host routes to the intended production backend before keeping or changing it. After D1 data is verified, check delivery with a real event and confirm the endpoint secret matches the configured production webhook secret. Let Stripe retries arrive, then resend remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that.
+Both backends receive Stripe events at `POST /api/billing/webhook`. The live Stripe dashboard endpoint hostname is **UNVERIFIED** and needs a dashboard sign-in. Inspect the endpoint URL and confirm its signing secret belongs to that endpoint. If it is `https://gfcweather.com/api/billing/webhook`, **move it to `app.gfcweather.com`**: the marketing Worker's `APP_WORKER` binding in `cloudflare/wrangler.marketing.jsonc` still points at the old `gfc-production` Worker, so apex `/api/*` would reach the stopped VPS after cutover. If it is `https://app.gfcweather.com/api/billing/webhook`, keep it on the production app Worker. If it uses another host, verify that host routes to the intended production backend before keeping or changing it. After D1 data is verified, check delivery with a real event and confirm the endpoint secret matches the configured production webhook secret. Let Stripe retries arrive, then resend remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that.
 
 ### 7. Finish the client transition
 
