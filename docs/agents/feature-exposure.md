@@ -53,3 +53,13 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 - Error `reason`s: `cache_miss`, `cache_stale`, `cache_corrupt` (404), `unavailable` (503). Never leak paths/stderr/stacks.
 - Emergency disable: set `EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED` in the host `.env` and restart pm2. Disable-only. Stop ingestion with `TSTM_INGESTION_ENABLED=false`. Runbook: [emergency-feature-disable](../operations/emergency-feature-disable.md), ops: [auto-tstm-operations](../operations/auto-tstm-operations.md).
 - Beta serving: the `gfc-beta` Worker delegates `/api/tstm/latest` and `/api/tstm/status` to `cloudflare/tstm-worker.mjs` reading the `gfc-tstm` R2 bucket. It reports the capability available only when its `TSTM_GENERATION_ENABLED=true` var and `TSTM_BUCKET` binding are present and the emergency override is off. Set the same emergency var on the `gfc-beta` Worker to disable beta fast.
+
+## Premium trial
+
+`PREMIUM_TRIAL_ENABLED` is a server runtime switch. It defaults off for every target. Billing config advertises it to the signed-in account UI only when enabled. Existing Stripe trial lifecycle events continue to update entitlements if new trial signup is disabled.
+
+The Worker reserves the account and normalized verified email in D1 while Stripe Checkout is open. The legacy server queries the same D1 database through the Cloudflare API. Before enabling legacy trial signup, give the server the matching account and database IDs in `PREMIUM_TRIAL_D1_ACCOUNT_ID` and `PREMIUM_TRIAL_D1_DATABASE_ID`, plus a scoped `PREMIUM_TRIAL_D1_TOKEN`. Clerk accounts linked to a legacy account use the same account key as Firebase. Trial records are consumed only after Stripe reports a trial and survive account deletion.
+
+Stripe must deliver Checkout completion and expiration, subscription lifecycle, and invoice events to the billing backend that owns the account. Active paid accounts apply the trial to their existing subscription. A paused trial keeps its saved products available to read and Premium writes locked. The account page can open a Stripe card setup session to resume billing.
+
+The Worker's existing daily schedule queues the seven-day, three-day, and paused reminders in D1. GFC has no email sender for these reminders. The queue holds the trial ID, milestone, end date, email copy, and link to the account billing page. A delivery integration would need to resolve the current verified recipient.

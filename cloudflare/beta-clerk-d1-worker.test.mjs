@@ -10,7 +10,7 @@ import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { createEnv, createToken, jwtKey, emailHash, snapshotManifest, hostedProduct, clientCycleMetadata, clientWorkflowRecord, withClerkFetch } from './beta-api-fixtures.mjs';
 import { verifyToken } from '@clerk/backend';
-import { sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
+import { sendSignedStripeEvent, withMockFetch, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
@@ -1536,7 +1536,9 @@ test('billing checkout requires a configured public origin and builds a trusted 
     return Response.json({ url: 'https://checkout.stripe.test/session' });
   };
   try {
-    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(new URLSearchParams(bodies[0]).has('payment_method_collection'), false);
+    assert.equal(new URLSearchParams(bodies[0]).has('subscription_data[trial_period_days]'), false);
     assert.equal(response.status, 200);
     assert.deepStrictEqual(await response.json(), { url: 'https://checkout.stripe.test/session' });
     assert.equal(urls.length, 1);
@@ -1547,6 +1549,81 @@ test('billing checkout requires a configured public origin and builds a trusted 
     assert.equal(unconfigured.status, 503);
     assert.equal(urls.length, 1);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('trial Checkout asks Clerk users to verify an unverified email without calling Stripe', async () => {
+  const env = { ...createEnv(), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  await withMockFetch(async () => {
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(response.status, 403);
+    assert.match(await response.text(), /Verify your email/);
+  }, (url) => url.startsWith('https://api.clerk.com/v1/users/') ? Response.json({
+    primary_email_address_id: 'unverified',
+    email_addresses: [{ id: 'unverified', email_address: 'test@example.com', verification: { status: 'unverified' } }],
+  }) : undefined);
+});
+
+test('trial Checkout requires a verified Clerk email and forwards both card choices to Stripe', async () => {
+  for (const [choice, collection] of [['no_card', 'if_required'], ['with_card', 'always']]) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 200, await response.clone().text());
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, null);
+        const trialId = sqlite.prepare('SELECT id FROM premium_trials').get().id;
+        const subscription = {
+          id: 'sub_trial', customer: 'cus_trial', status: 'trialing',
+          trial_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+          metadata: { clerkId: 'user_beta_test', gfcTrial: trialId },
+        };
+        const now = Math.floor(Date.now() / 1000);
+        const event = (suffix, status, created) => ({
+          id: 'evt_trial_' + status, type: 'customer.subscription.' + suffix, created,
+          data: { object: { ...subscription, status } },
+        });
+        env.STRIPE_WEBHOOK_SECRET = 'whsec_trial';
+        assert.equal((await sendSignedStripeEvent(env, event('created', 'trialing', now))).status, 200);
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, 'sub_trial');
+        assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'trialing');
+        assert.equal((await createProduct(env, hostedProduct())).status, 200);
+
+        assert.equal((await sendSignedStripeEvent(env, event('paused', 'paused', now + 1))).status, 200);
+        const paused = JSON.parse(db.entitlements.get('user_beta_test'));
+        assert.equal(paused.billingStatus, 'paused');
+        assert.equal(paused.premiumActive, false);
+        assert.equal(sqlite.prepare('SELECT stage FROM premium_trial_reminders').get().stage, 'paused');
+        assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
+        const listed = await call('/api/custom-products', env);
+        assert.equal(listed.status, 200);
+        assert.match(await listed.text(), /"product-1"/);
+
+        const repeated = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(repeated.status, 409);
+        assert.match(await repeated.text(), /already used/);
+
+      }, (_url, init) => {
+        const params = new URLSearchParams(init.body);
+        assert.equal(params.get('payment_method_collection'), collection);
+        assert.equal(params.get('subscription_data[trial_period_days]'), '30');
+        assert.equal(params.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'pause');
+        return Response.json({ url: 'https://checkout.stripe.test/session' });
+      }));
+    } finally { sqlite.close(); }
+  }
 });
 
 test('admin metrics validates the allowlist window and aggregates the requested window', async () => {

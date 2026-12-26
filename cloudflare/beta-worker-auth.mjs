@@ -91,7 +91,7 @@ function formatDisplayName(profile) {
   return [profile.first_name, profile.last_name].filter((part) => typeof part === 'string' && part).join(' ');
 }
 
-async function fetchClerkProfile(clerkId, env) {
+async function fetchClerkProfile(clerkId, env, explainUnverifiedEmail) {
   const response = await requestClerkProfile(clerkId, env);
   if (isClerkProfileUnavailable(response.status)) {
     const error = new Error('Clerk profile service is temporarily unavailable.');
@@ -104,7 +104,7 @@ async function fetchClerkProfile(clerkId, env) {
   }
   const profile = await response.json();
   const email = readVerifiedPrimaryEmail(profile);
-  if (!email) return null;
+  if (!email) return explainUnverifiedEmail ? { emailVerificationRequired: true } : null;
   return { clerkId, email, displayName: formatDisplayName(profile) };
 }
 
@@ -112,22 +112,22 @@ function isTransientClerkAuthError(error) {
   return error?.code === 'CLERK_PROFILE_UNAVAILABLE' || error?.code === 'CLERK_CONFIG_MISSING';
 }
 
-async function authenticateVerifiedToken(token, env) {
+async function authenticateVerifiedToken(token, env, explainUnverifiedEmail) {
   const verified = await verifyClerkIdentity(token, env);
   if (!verified) return null;
   const cached = readCachedIdentity(verified.cacheKey);
   if (cached) return cached;
-  const identity = await fetchClerkProfile(verified.clerkId, env);
-  if (identity) authProfileCache.set(verified.cacheKey, { identity, expiresAt: Date.now() + AUTH_PROFILE_CACHE_TTL_MS });
+  const identity = await fetchClerkProfile(verified.clerkId, env, explainUnverifiedEmail);
+  if (identity?.clerkId) authProfileCache.set(verified.cacheKey, { identity, expiresAt: Date.now() + AUTH_PROFILE_CACHE_TTL_MS });
   return identity;
 }
 
-export async function authenticate(request, env) {
+export async function authenticate(request, env, { explainUnverifiedEmail = false } = {}) {
   const token = readBearer(request);
   if (!token) return null;
   if (!env.CLERK_JWT_KEY || !env.CLERK_SECRET_KEY) throw clerkConfigError('Clerk verification keys are not configured.');
   try {
-    return await authenticateVerifiedToken(token, env);
+    return await authenticateVerifiedToken(token, env, explainUnverifiedEmail);
   } catch (error) {
     if (isTransientClerkAuthError(error)) throw error;
     console.warn('[beta-worker] Clerk token rejected', error instanceof Error ? error.message : 'verification failed');

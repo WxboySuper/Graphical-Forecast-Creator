@@ -20,6 +20,12 @@ import tstmWorker, { TSTM_STATUS_SYNC_CRON, runTstmStatusSyncFromEnv, tstmCorsRe
 import { isHostedCustomProductsEnabled, isValidCustomProductCreate, isValidCustomProductRevision } from './custom-product-rules.mjs';
 import { hasExactKeys, isBoundedText, isValidWorkflowOutlookVersion } from './firestore-rule-checks.mjs';
 import { isValidCloudCycleDocument } from './cloud-cycle-rules.mjs';
+import trial from '../server/premium-trial.js';
+import trialCheckout from '../server/premium-trial-checkout.js';
+import trialStore from '../server/premium-trial-store.js';
+import { stripeForm, queueTrialReminders } from './premium-trial.mjs';
+
+const { reserveTrial, findTrial, startTrialRecord, releaseTrialCheckout } = trialStore;
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -126,6 +132,7 @@ const createStripeRequestOptions = (env, params, { method = 'POST', idempotencyK
 const createStripeRequestError = (body) => {
   const error = new Error(body?.error?.message || 'Stripe request failed.');
   error.code = body?.error?.code;
+  error.param = body?.error?.param;
   error.stripeType = body?.error?.type;
   return error;
 };
@@ -222,6 +229,9 @@ async function startBillingCheckout(request, env, user) {
   if (!price) return json({ error: 'This billing plan is not available.' }, 400);
   if (!env.PUBLIC_ORIGIN) return json({ error: 'Billing is not configured.' }, 503);
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id) || {};
+  if (trial.trialChoice(env, body?.trial)) {
+    return startTrialCheckout({ env, user, plan, price, entitlement, choice: body.trial });
+  }
   const params = buildCheckoutParams({ env, user, plan, price, entitlement });
   const session = await createCheckoutSession(env, params);
   return checkoutSessionResponse(session);
@@ -240,6 +250,66 @@ function buildCheckoutParams({ env, user, plan, price, entitlement }) {
   };
 }
 
+function trialStripe(env) {
+  const get = (path) => stripeRequest(env, path, null, { method: 'GET' });
+  const post = (path, params, idempotencyKey) => stripeRequest(env, path, stripeForm(params), { idempotencyKey });
+  return {
+    getSubscription: (id) => get(`subscriptions/${encodeURIComponent(id)}`),
+    getInvoice: (id) => get(`invoices/${encodeURIComponent(id)}`),
+    payInvoice: (id, paymentMethod, key) => post(`invoices/${encodeURIComponent(id)}/pay`, { payment_method: paymentMethod }, key),
+    getSetupIntent: (id) => get(`setup_intents/${encodeURIComponent(id)}`),
+    getCheckout: (id) => get(`checkout/sessions/${encodeURIComponent(id)}`),
+    createCheckout: (params, key) => post('checkout/sessions', params, key),
+    updateSubscription: (id, params, key) => post(`subscriptions/${encodeURIComponent(id)}`, params, key),
+    resumeSubscription: (id, key) => post(`subscriptions/${encodeURIComponent(id)}/resume`, {}, key),
+  };
+}
+
+async function startTrialCheckout({ env, user, plan, price, entitlement, choice }) {
+  const response = await fetchClerkUser(user.clerk_id, env);
+  if (!response?.ok) return json({ error: 'Unable to check your verified email right now.' }, 503);
+  const profile = await response.json();
+  const primary = profile.email_addresses?.find((address) => address.id === profile.primary_email_address_id);
+  const email = trial.normalizeTrialEmail(primary?.verification?.status === 'verified' ? primary.email_address : '');
+  if (!email) return json({ error: trial.VERIFY }, 403);
+
+  const accountId = user.legacy_uid ? `firebase:${user.legacy_uid}` : user.clerk_id;
+  const stripe = trialStripe(env);
+  const id = crypto.randomUUID();
+  let record = await findTrial(env.DB, accountId, email);
+  if (!record) {
+    const subscription = entitlement.stripeSubscriptionId && entitlement.billingStatus === 'active'
+      ? await stripe.getSubscription(entitlement.stripeSubscriptionId) : null;
+    const existing = subscription?.status === 'active' ? subscription : null;
+    if (existing && choice === 'with_card') {
+      return json({ error: 'Start the trial on your current subscription. You can update your card in Manage Subscription.' }, 400);
+    }
+    const checkout = {
+      mode: 'subscription', line_items: [{ price, quantity: 1 }],
+      success_url: `${env.PUBLIC_ORIGIN}/account?checkout=success`,
+      cancel_url: `${env.PUBLIC_ORIGIN}/pricing?checkout=cancelled`,
+      customer_email: email, client_reference_id: user.clerk_id,
+      metadata: { clerkId: user.clerk_id, legacyUid: user.legacy_uid || '', plan },
+    };
+    const operation = trialCheckout.createTrialOperation({
+      checkout, choice, id, now: Math.floor(Date.now() / 1000), subscription: existing,
+    });
+    await reserveTrial(env.DB, { id, accountId, email, operation });
+    record = await findTrial(env.DB, accountId, email);
+  }
+  if (!record) return json({ error: 'Try starting your trial again.' }, 409);
+  const result = await trialCheckout.executeTrialOperation({
+    id, accountId, email, choice, stripe,
+    record: {
+      id: record.id, accountId: record.account_id, email: record.verified_email,
+      startedSubscription: record.started_subscription, operation: JSON.parse(record.operation),
+    },
+    consume: (subscription) => startTrialRecord(env.DB, subscription),
+    release: (session) => releaseTrialCheckout(env.DB, session),
+  });
+  return result.error ? json({ error: result.error }, result.status) : json(result);
+}
+
 async function openBillingPortal(request, env, user) {
   const body = await readBody(request, BODY_LIMITS.billing);
   if (body === BODY_TOO_LARGE) return json({ error: 'Request body is too large.' }, 413);
@@ -247,6 +317,18 @@ async function openBillingPortal(request, env, user) {
   if (!env.PUBLIC_ORIGIN) return json({ error: 'Billing is not configured.' }, 503);
   const entitlement = await readJsonRecord(env.DB, 'user_entitlements', user.clerk_id);
   if (!entitlement?.stripeCustomerId) return json({ error: 'No billing account is associated with this user.' }, 400);
+  if (trial.premiumTrialEnabled(env) && body?.trialCard === true) {
+    const stripe = trialStripe(env);
+    const subscription = entitlement.stripeSubscriptionId
+      ? await stripe.getSubscription(entitlement.stripeSubscriptionId) : null;
+    if (!trial.trialEndUnix(subscription) || !['trialing', 'paused'].includes(subscription.status)
+      || subscription.customer !== entitlement.stripeCustomerId) {
+      return json({ error: 'No trial is available for this billing account.' }, 400);
+    }
+    return checkoutSessionResponse(await stripe.createCheckout(
+      trial.trialCardSession(subscription, `${env.PUBLIC_ORIGIN}/account`),
+    ));
+  }
   let portal;
   try { portal = await stripeRequest(env, 'billing_portal/sessions', { customer: entitlement.stripeCustomerId, return_url: `${env.PUBLIC_ORIGIN}/account` }); }
   catch { return json({ error: 'Unable to open the Stripe billing portal.' }, 502); }
@@ -1074,6 +1156,7 @@ function buildStripeEntitlement({ ownerId, prior, subscription, object, event })
     ...prior, uid: ownerId, stripeCustomerId: firstNonEmptyString(subscription?.customer, object?.customer, prior.stripeCustomerId),
     stripeSubscriptionId: getSubscriptionId(subscription, object?.subscription), billingStatus: status,
     premiumActive: betaOverrideActive || active, effectiveSource: resolveEffectiveSource(betaOverrideActive, active),
+    trialEnd: trial.trialEndUnix(subscription) ? new Date(subscription.trial_end * 1000).toISOString() : undefined,
     cancelAtPeriodEnd: hasCancelAtPeriodEnd(subscription), currentPeriodEnd: stripePeriodEnd(subscription),
     planInterval: stripePlanInterval(subscription, prior.planInterval),
     // The webhook already carries authoritative Stripe state, so a migrated
@@ -1151,7 +1234,15 @@ async function writeStripeEntitlement(db, { event, ownerId, prior, subscription,
 }
 
 /** Routes invoice events to the invoice handler and all other events to subscription handling. */
-function processStripeEvent(event, object, env) {
+async function processStripeEvent(event, object, env) {
+  if (event.type === 'checkout.session.expired' && object.metadata?.gfcTrial) {
+    await releaseTrialCheckout(env.DB, object);
+    return null;
+  }
+  if (event.type === 'checkout.session.completed' && object.metadata?.gfcTrialCard) {
+    await trial.applyTrialCard(object, trialStripe(env));
+    return null;
+  }
   if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
     return processStripeInvoiceEvent(event, object, env);
   }
@@ -1382,6 +1473,7 @@ async function processStripeSubscriptionEvent(event, object, env) {
   const isCheckout = isCheckoutSubscriptionEvent(event, object);
   if (!isStripeSubscriptionEvent(event, isCheckout)) return null;
   const { subscription, lookupError } = await readStripeSubscriptionForEvent(event, object, env, isCheckout);
+  await startTrialRecord(env.DB, subscription);
   const identity = await resolveStripeOwner(env.DB, subscription?.metadata || object.metadata || {}, object, subscription);
   if (await cleanupDeletedCheckoutIfNeeded({ isCheckout, session: object, subscription, identity, env })) return null;
   if (lookupError) throw lookupError;
@@ -1483,6 +1575,13 @@ async function updateStripeEntitlementForOwner({ event, owner, subscription, obj
   try {
     const entitlement = await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
     if (stripeShowsActive && !entitlement?.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-non-premium');
+    if (trial.premiumTrialEnabled(env) && env.PUBLIC_ORIGIN && trial.trialEndUnix(subscription)
+      && subscription.status === 'paused') {
+      const current = await readJsonRecord(db, 'user_entitlements', owner.clerk_id);
+      if (current?.billingStatus === 'paused' && current.stripeSubscriptionId === subscription.id) {
+        await trialStore.queuePausedTrialReminder(db, subscription, `${env.PUBLIC_ORIGIN}/account`);
+      }
+    }
   } catch (error) {
     if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-write-failed');
     throw error;
@@ -1622,6 +1721,7 @@ const PUBLIC_API_ROUTES = {
 function getBillingConfig(env) {
   const checkoutEnabled = Boolean(env.PUBLIC_ORIGIN && env.STRIPE_SECRET_KEY && (env.STRIPE_PRICE_MONTHLY || env.STRIPE_PRICE_ANNUAL_STANDARD));
   return json({ billingEnabled: Boolean(env.STRIPE_SECRET_KEY), checkoutEnabled, annualPromoActive: false,
+    ...(trial.premiumTrialEnabled(env) ? { premiumTrialEnabled: true } : {}),
     monthlyDisplayPrice: env.MONTHLY_DISPLAY_PRICE || DEFAULT_MONTHLY_DISPLAY_PRICE,
     annualDisplayPrice: env.ANNUAL_DISPLAY_PRICE || DEFAULT_ANNUAL_DISPLAY_PRICE });
 }
@@ -1635,7 +1735,10 @@ async function handleApi(request, env, ctx) {
   const path = url.pathname;
   const earlyResponse = await handlePreAuthApi(request, env, path, ctx);
   if (earlyResponse) return earlyResponse;
-  const identity = await authenticate(request, env);
+  const identity = await authenticate(request, env, {
+    explainUnverifiedEmail: path === '/api/billing/checkout' && request.method === 'POST' && trial.premiumTrialEnabled(env),
+  });
+  if (identity?.emailVerificationRequired) return json({ error: trial.VERIFY }, 403);
   if (!identity) {
     if (readBearer(request)) {
       void reportWorkerError(ctx, env, new Error('Presented Clerk token was invalid or unverifiable.'), 'sign-in-token-rejected', ['gfc-beta-worker', 'sign-in', 'token-rejected']);
@@ -2063,6 +2166,12 @@ export default {
       await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
     }
     if (!env.DB) return;
+    if (trial.premiumTrialEnabled(env) && env.PUBLIC_ORIGIN) {
+      try { await queueTrialReminders(env.DB, `${env.PUBLIC_ORIGIN}/account`); }
+      catch (error) {
+        await reportScheduledFailure(ctx, env, 'scheduled-trial-reminders-failed', '[beta-worker] Premium trial reminder queue failed', error);
+      }
+    }
     try {
       await env.DB.prepare("DELETE FROM product_metric_events WHERE event_date < date('now', '-90 days')").run();
       await env.DB.prepare("DELETE FROM stripe_events WHERE processed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-90 days')").run();
