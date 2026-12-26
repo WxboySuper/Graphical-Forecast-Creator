@@ -98,12 +98,39 @@ const readShare = (env, id) => call(env, `/api/shares/${id}`, { user: null });
 const rowCount = (env) => env.DB.sqlite.prepare('SELECT COUNT(*) AS count FROM share_links').get().count;
 const expire = (env, id) => env.DB.sqlite.prepare("UPDATE share_links SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?").run(id);
 
-test('the shareLinks flag is on for local only', () => {
-  assert.equal(resolveFlag('shareLinks', 'local'), true);
-  for (const target of ['beta', 'staging', 'production']) assert.equal(resolveFlag('shareLinks', target), false, target);
+test('the shareLinks flag is on for local and beta, never for a release target', () => {
+  for (const target of ['local', 'beta']) assert.equal(resolveFlag('shareLinks', target), true, target);
+  for (const target of ['staging', 'production']) assert.equal(resolveFlag('shareLinks', target), false, target);
 });
 
-for (const [label, target] of [['beta', 'beta'], ['staging', 'staging'], ['production', 'production'], ['an unset target', undefined], ['an unknown target', 'bogus']]) {
+/** Calls every share route with the flag target that a committed Worker config deploys with. */
+const callEveryShareRoute = async (configFile) => {
+  const config = parseJsonc(await readFile(new URL(configFile, import.meta.url), 'utf8'));
+  const env = await createEnv({ GFC_FLAG_TARGET: config.vars.GFC_FLAG_TARGET, ADMIN_CLERK_ID_ALLOWLIST: 'admin_user' });
+  const id = 'A'.repeat(22);
+  const routes = [
+    ['POST', '/api/share-links', { body: shareBody() }],
+    ['GET', '/api/share-links', {}],
+    ['DELETE', `/api/share-links/${id}`, {}],
+    ['GET', `/api/shares/${id}`, { user: null }],
+    ['POST', `/api/shares/${id}/report`, { user: null, body: { reason: 'spam' } }],
+    ['POST', '/api/admin/share-links/disable', { user: 'admin_user', body: { id } }],
+  ];
+  const statuses = [];
+  for (const [method, path, options] of routes) statuses.push((await call(env, path, { method, ...options })).status);
+  return statuses;
+};
+
+test('the production Worker config exposes no share route, admin and report included', async () => {
+  assert.deepEqual(await callEveryShareRoute('./wrangler.production.clerk-d1.jsonc'), [404, 404, 404, 404, 404, 404]);
+});
+
+test('the beta Worker config serves share links', async () => {
+  const [created, listed] = await callEveryShareRoute('./wrangler.beta.clerk-d1.jsonc');
+  assert.deepEqual([created, listed], [201, 200]);
+});
+
+for (const [label, target] of [['staging', 'staging'], ['production', 'production'], ['an unset target', undefined], ['an unknown target', 'bogus']]) {
   test(`every share route answers 404 on ${label}`, async () => {
     const env = await createEnv({ GFC_FLAG_TARGET: target });
     const id = 'A'.repeat(22);
