@@ -6,9 +6,75 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from './build.mjs';
 import { buildReleaseHtml } from './releases.mjs';
+import { loadDownloads, renderDownloads, renderReleaseFallbacks, selectDesktopAssets } from '../../marketing/src/scripts/downloads.js';
 import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+
+const makeDownloadLinks = () => ['windows', 'linux', 'macos'].map((platform) => {
+  const attributes = {};
+  return {
+    dataset: { downloadPlatform: platform },
+    href: '',
+    textContent: `Download ${platform}`,
+    attributes,
+    classList: { remove() {} },
+    setAttribute(name, value) { attributes[name] = value; },
+    removeAttribute(name) { delete attributes[name]; },
+  };
+});
+
+
+describe('desktop download release selection', () => {
+  it('skips drafts, mac-test tags, and releases without the requested platform asset', () => {
+    const asset = (name, tag) => ({ name, browser_download_url: `https://example.test/${tag}/${name}` });
+    const releases = [
+      { tag_name: 'v9.0.0-beta.4', assets: [asset('GFC.AppImage', 'new')] },
+      { tag_name: 'mac-test-2', assets: [asset('GFC.dmg', 'test')] },
+      { tag_name: 'v9.0.0-beta.3', draft: true, assets: [asset('GFC.exe', 'draft')] },
+      { tag_name: 'v9.0.0-beta.2', assets: [asset('GFC.exe', 'older'), asset('GFC.dmg', 'older')] },
+    ];
+    assert.deepEqual(selectDesktopAssets(releases), {
+      windows: 'https://example.test/older/GFC.exe',
+      linux: 'https://example.test/new/GFC.AppImage',
+      macos: 'https://example.test/older/GFC.dmg',
+    });
+  });
+
+  it('loads eligible assets and updates the platform download links', async () => {
+    const links = makeDownloadLinks();
+    global.document = { querySelectorAll: () => links };
+    try {
+      const result = await loadDownloads(async () => ({
+        ok: true,
+        json: async () => [{ tag_name: 'v2.7.0-beta.1', assets: [
+          { name: 'GFC.exe', browser_download_url: 'https://example.test/gfc.exe' },
+          { name: 'GFC.AppImage', browser_download_url: 'https://example.test/gfc.AppImage' },
+          { name: 'GFC.dmg', browser_download_url: 'https://example.test/gfc.dmg' },
+        ] }],
+      }));
+      renderDownloads(result);
+      assert.deepEqual(links.map(({ href }) => href), [
+        'https://example.test/gfc.exe', 'https://example.test/gfc.AppImage', 'https://example.test/gfc.dmg',
+      ]);
+    } finally {
+      delete global.document;
+    }
+  });
+
+  it('uses the releases page when the release lookup fails', async () => {
+    const links = makeDownloadLinks();
+    global.document = { querySelectorAll: () => links };
+    try {
+      await assert.rejects(loadDownloads(async () => ({ ok: false, status: 503 })), /returned 503/);
+      renderReleaseFallbacks();
+      assert.ok(links.every(({ href, textContent }) => href.endsWith('/releases') && textContent === 'View releases'));
+    } finally {
+      delete global.document;
+    }
+  });
+});
 
 describe('template engine', () => {
   it('escapes values, keeps raw values, and expands partials', () => {
@@ -186,6 +252,17 @@ describe('marketing site build', () => {
   it('fingerprints CSS and scripts under /assets/h/', () => {
     assert.match(read('index.html'), /href="\/assets\/h\/site\.[0-9a-f]{10}\.css"/);
     assert.match(read('index.html'), /src="\/assets\/h\/site\.[0-9a-f]{10}\.js"/);
+    assert.match(read('index.html'), /<script type="module" src="\/assets\/h\/downloads\.[0-9a-f]{10}\.js"><\/script>/);
+    assert.doesNotMatch(read('pricing/index.html'), /downloads\./);
+  });
+
+  it('renders clean middle-dot download labels and repository release links', () => {
+    const home = read('index.html');
+    assert.ok(home.includes('Windows · Beta'));
+    assert.ok(home.includes('Linux · Beta'));
+    assert.ok(home.includes('macOS · Beta · Unsigned'));
+    assert.doesNotMatch(home, /Â·/);
+    assert.equal((home.match(/href="https:\/\/github\.com\/[^"/]+\/[^"/]+\/releases"/g) ?? []).length, 3);
   });
 
   it('renders the homepage search copy, social tags, and section keyword lines', () => {

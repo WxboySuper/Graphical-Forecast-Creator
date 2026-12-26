@@ -109,18 +109,34 @@ const pageOutputPath = (routePath) => {
   return path.posix.join(routePath.slice(1), 'index.html');
 };
 
-/** Builds the script tag and lazy map asset URLs that a page's front matter asks for. */
-const pageAssetTags = (meta, globals) => {
-  const isHome = meta.script === 'home';
+/** Resolves a page-specific script and rejects unknown front matter values. */
+const pageScript = (meta, globals) => {
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
-  return {
-    pageScript: script ? `<script src="${script}" defer></script>` : '',
-    bodyAttributes: isHome
-      ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
-      : '',
-  };
+  return script && `<script src="${script}" defer></script>`;
 };
+
+/** Resolves the downloads module for the homepage. */
+const homepageDownloadsScript = (meta, globals) => {
+  if (meta.path !== '/') return '';
+  const downloads = globals.scripts.downloads;
+  if (!downloads) throw new Error('Homepage downloads need marketing/src/scripts/downloads.js');
+  return `<script type="module" src="${downloads}"></script>`;
+};
+
+/** Builds script tags from a page's front matter. */
+const pageScriptTags = (meta, globals) => [pageScript(meta, globals), homepageDownloadsScript(meta, globals)].filter(Boolean).join('');
+
+/** Builds lazy map asset URLs for the homepage only. */
+const pageMapAttributes = (meta, globals) => meta.script === 'home'
+  ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
+  : '';
+
+/** Builds the script tag and lazy map asset URLs that a page's front matter asks for. */
+const pageAssetTags = (meta, globals) => ({
+  pageScript: pageScriptTags(meta, globals),
+  bodyAttributes: pageMapAttributes(meta, globals),
+});
 
 const hasParentSegment = (value) => value.split(/[\\/]/).includes('..');
 
