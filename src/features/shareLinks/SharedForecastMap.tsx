@@ -60,7 +60,23 @@ function readAreas(areas: SharedArea[]) {
 type MapProps = { day: SharedForecastDay; outlookType?: OutlookType; areas?: never }
   | { areas: SharedArea[]; day?: never; outlookType?: never };
 
-const SharedForecastMap: React.FC<MapProps> = ({ day, outlookType, areas }) => {
+function useSharedShapes(mapRef: React.RefObject<OLMap | null>, sourceRef: React.RefObject<VectorSource>,
+  { day, outlookType, areas }: MapProps) {
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const features = day ? (Object.keys(day.outlooks) as OutlookType[]).flatMap(type => readOutlook(day, type)) : readAreas(areas);
+    fitSource(mapRef.current, new VectorSource({ features }));
+  }, [day, areas, mapRef]);
+
+  useEffect(() => {
+    sourceRef.current.clear();
+    if (outlookType) sourceRef.current.addFeatures(readOutlook(day, outlookType));
+    if (areas) sourceRef.current.addFeatures(readAreas(areas));
+  }, [day, outlookType, areas, sourceRef]);
+}
+
+const SharedForecastMap: React.FC<MapProps> = (props) => {
+  const { outlookType } = props;
   const targetRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OLMap | null>(null);
   const sourceRef = useRef(new VectorSource());
@@ -97,17 +113,7 @@ const SharedForecastMap: React.FC<MapProps> = ({ day, outlookType, areas }) => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!mapRef.current) return;
-    const features = day ? (Object.keys(day.outlooks) as OutlookType[]).flatMap(type => readOutlook(day, type)) : readAreas(areas);
-    fitSource(mapRef.current, new VectorSource({ features }));
-  }, [day, areas]);
-
-  useEffect(() => {
-    sourceRef.current.clear();
-    if (outlookType) sourceRef.current.addFeatures(readOutlook(day, outlookType));
-    if (areas) sourceRef.current.addFeatures(readAreas(areas));
-  }, [day, outlookType, areas]);
+  useSharedShapes(mapRef, sourceRef, props);
 
   return (
     <div className="shared-forecast__map">

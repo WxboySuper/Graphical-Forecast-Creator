@@ -44,6 +44,15 @@ export type SharedForecastResult =
   /** A temporary failure: rate limit, network or server error. */
   | { status: 'error' };
 
+function classifyShare(share?: SharedForecast): SharedForecastResult {
+  if (!share) return { status: 'error' };
+  const snapshot = share.snapshot;
+  if (snapshot?.workspaceId === 'mesoscale') {
+    return flag('mesoscaleWorkspace') ? { status: 'ready', share } : { status: 'unavailable' };
+  }
+  return snapshot?.workspaceId === 'severe' && snapshot.days?.length ? { status: 'ready', share } : { status: 'error' };
+}
+
 /** Reads one shared forecast. No session is sent: viewers need no account. */
 export const fetchSharedForecast = async (id: string, signal?: AbortSignal): Promise<SharedForecastResult> => {
   try {
@@ -51,12 +60,7 @@ export const fetchSharedForecast = async (id: string, signal?: AbortSignal): Pro
     if (response.status === 404) return { status: 'unavailable' };
     if (!response.ok) return { status: 'error' };
     const body = await response.json() as { share?: SharedForecast };
-    if (!body.share) return { status: 'error' };
-    const snapshot = body.share.snapshot;
-    if (snapshot?.workspaceId === 'mesoscale') {
-      return flag('mesoscaleWorkspace') ? { status: 'ready', share: body.share } : { status: 'unavailable' };
-    }
-    return snapshot?.workspaceId === 'severe' && snapshot.days?.length ? { status: 'ready', share: body.share } : { status: 'error' };
+    return classifyShare(body.share);
   } catch {
     return { status: 'error' };
   }
