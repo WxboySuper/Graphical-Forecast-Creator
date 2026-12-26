@@ -43,7 +43,8 @@ const directionProblems = (basePackageVersion, packageVersion, current) => {
 
 /** The release manifest has to keep describing the package version; a missing releaseId fails. */
 const manifestProblems = (manifestReleaseId, packageVersion) => {
-  if (manifestReleaseId === `v${packageVersion}`) return [];
+  // New releases use the flat label (v2.7 for package 2.7.0).
+  if ([`v${packageVersion}`, `v${packageVersion.replace(/^(\d+\.\d+)\.0$/, '$1')}`].includes(manifestReleaseId)) return [];
   return [`deploy/production-release.json releaseId must be v${packageVersion}, got ${manifestReleaseId ?? 'nothing'}.`];
 };
 

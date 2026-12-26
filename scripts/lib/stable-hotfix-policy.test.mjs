@@ -52,3 +52,8 @@ test('a manifest with no releaseId fails instead of being skipped', () => {
   assert.equal(result.ok, false);
   assert.match(result.problems.join(' '), /releaseId must be v2\.0\.0, got nothing/);
 });
+
+test('accepts the flat X.Y release label for a .0 package version', () => {
+  const result = evaluateStableHotfixPolicy({ ...base, packageVersion: '2.1.0', manifestReleaseId: 'v2.1' });
+  assert.doesNotMatch(result.problems.join(' '), /releaseId/);
+});
