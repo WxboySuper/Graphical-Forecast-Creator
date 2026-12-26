@@ -313,3 +313,16 @@ test('deleting an account deletes its links, even while the feature is off', asy
   assert.equal((await readShare(env, mine)).status, 404);
   assert.equal((await readShare(env, theirs)).status, 200);
 });
+test('shares a whole Mesoscale product without draft context or Severe days', async () => {
+  const env = await createEnv();
+  const area = { title: 'West', hazard: 'Wind', confidence: 0, geometry: polygon().geometry,
+    validStart: '2026-10-15T12:00:00Z', validEnd: '2026-10-15T18:00:00Z' };
+  const product = { schemaVersion: 1, workspaceId: 'mesoscale', areas: [area], discussion: 'Gusts' };
+  for (const invalid of [{ modelContext: {} }, { days: [] }, { areas: [{ ...area, confidence: 101 }] },
+    { areas: [{ ...area, geometry: { type: 'Polygon', coordinates: [] } }] }]) {
+    assert.equal((await create(env, { snapshot: { ...product, ...invalid } })).status, 400);
+  }
+  const id = await createId(env, { snapshot: product });
+  assert.deepEqual((await (await readShare(env, id)).json()).share.snapshot, product);
+  assert.deepEqual((await (await call(env, '/api/share-links')).json()).links[0].days, []);
+});

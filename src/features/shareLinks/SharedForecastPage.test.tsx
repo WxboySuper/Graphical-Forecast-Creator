@@ -5,10 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { trackEvent } from '../../lib/telemetry';
 import SharedForecastPage from './SharedForecastPage';
 
+jest.mock('../../config/flags', () => ({ flag: () => true }));
 jest.mock('../../lib/telemetry', () => ({ trackEvent: jest.fn() }));
 jest.mock('./SharedForecastMap', () => ({
   __esModule: true,
-  default: ({ day, outlookType }: { day: { day: number }; outlookType?: string }) => <div>map day {day.day} {outlookType}</div>,
+  default: ({ day, outlookType }: { day: { day: number }; outlookType?: string }) => <div>map day {day?.day} {outlookType}</div>,
 }));
 
 const share = {
@@ -55,6 +56,16 @@ describe('SharedForecastPage', () => {
   const originalFetch = global.fetch;
   beforeEach(() => jest.mocked(trackEvent).mockClear());
   afterEach(() => { global.fetch = originalFetch; });
+
+  test('shows a whole Mesoscale discussion without day choices', async () => {
+    respond(200, { share: { ...share, snapshot: {
+      schemaVersion: 1, workspaceId: 'mesoscale', areas: [], discussion: 'Gusts',
+    } } });
+    renderViewer();
+    expect(await screen.findByText('Gusts')).toBeInTheDocument();
+    expect(screen.getByText(/Forecast by Storm Fan/)).toBeInTheDocument();
+    expect(screen.queryByText('Day 1')).toBeNull();
+  });
 
   test('shows the forecast as an unofficial user forecast with its author and discussion', async () => {
     respond(200, { share });
