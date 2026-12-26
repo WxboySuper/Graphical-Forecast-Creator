@@ -3449,6 +3449,37 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.equal(bucketReads, 0);
 });
 
+test('daily cleanup reports a missing reminder delivery migration and still runs retention', async () => {
+  const steps = [];
+  const db = {
+    prepare(query) {
+      if (query.includes('INSERT INTO premium_trial_reminders')) {
+        return { bind: () => ({ run: async () => { steps.push('queue'); } }) };
+      }
+      if (query.includes("delivery_status = 'pending'")) {
+        steps.push('delivery');
+        throw new Error('no such column: delivery_status');
+      }
+      return { run: async () => { steps.push('retention'); } };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_ENABLED: 'true',
+    PREMIUM_TRIAL_SMTP_USER: 'sender@example.com',
+    PREMIUM_TRIAL_SMTP_PASSWORD: 'test-only-password',
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  } finally { recorder.restore(); }
+  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention']);
+  assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed', ['sender@example.com', 'test-only-password']);
+});
+
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };

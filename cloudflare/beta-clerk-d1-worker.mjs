@@ -24,6 +24,7 @@ import trial from '../server/premium-trial.js';
 import trialCheckout from '../server/premium-trial-checkout.js';
 import trialStore from '../server/premium-trial-store.js';
 import { stripeForm, queueTrialReminders } from './premium-trial.mjs';
+import { deliverTrialReminders } from './premium-trial-delivery.mjs';
 
 const { reserveTrial, findTrial, startTrialRecord, releaseTrialCheckout } = trialStore;
 
@@ -2170,6 +2171,10 @@ export default {
       try { await queueTrialReminders(env.DB, `${env.PUBLIC_ORIGIN}/account`); }
       catch (error) {
         await reportScheduledFailure(ctx, env, 'scheduled-trial-reminders-failed', '[beta-worker] Premium trial reminder queue failed', error);
+      }
+      try { await deliverTrialReminders(env.DB, env); }
+      catch (error) {
+        await reportScheduledFailure(ctx, env, 'scheduled-trial-reminder-delivery-failed', '[beta-worker] Premium trial reminder delivery failed', error);
       }
     }
     try {
