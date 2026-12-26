@@ -69,6 +69,31 @@ describe('SharedForecastPage', () => {
     expect(screen.queryByText('Day 1')).toBeNull();
   });
 
+  test('disables reporting while the request is pending', async () => {
+    respond(200, { share });
+    renderViewer();
+    const button = await screen.findByRole('button', { name: 'Report link' });
+    jest.mocked(global.fetch).mockReturnValueOnce(new Promise<Response>(() => {}));
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+  });
+
+  test('clears a failed report on retry and keeps it clear after success', async () => {
+    respond(200, { share });
+    renderViewer();
+    const button = await screen.findByRole('button', { name: 'Report link' });
+    respond(500);
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not send');
+    let finish!: (response: Response) => void;
+    jest.mocked(global.fetch).mockReturnValueOnce(new Promise<Response>(resolve => { finish = resolve; }));
+    await userEvent.click(button);
+    expect(screen.queryByRole('alert')).toBeNull();
+    finish({ ok: true } as Response);
+    expect(await screen.findByText(/Report received/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   test('shows the forecast as an unofficial user forecast with its author and discussion', async () => {
     respond(200, { share });
     renderViewer();

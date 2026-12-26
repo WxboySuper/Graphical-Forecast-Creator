@@ -139,7 +139,7 @@ test('the Clerk+D1 wrangler configs declare the VPS rate limits on separate name
     CAPABILITIES_STATUS_RATE_LIMIT: 120, TSTM_READ_RATE_LIMIT: 120, BILLING_WEBHOOK_RATE_LIMIT: 100,
     DESKTOP_SIGN_IN_TICKET_RATE_LIMIT: 10,
     // Worker-only (#2038): the VPS has no share link API.
-    SHARE_LINK_CREATE_RATE_LIMIT: 10, SHARE_LINK_READ_RATE_LIMIT: 120,
+    SHARE_LINK_CREATE_RATE_LIMIT: 10, SHARE_LINK_READ_RATE_LIMIT: 120, SHARE_LINK_REPORT_RATE_LIMIT: 5,
   };
   const namespaces = [];
   for (const file of ['./wrangler.beta.clerk-d1.jsonc', './wrangler.production.clerk-d1.jsonc']) {

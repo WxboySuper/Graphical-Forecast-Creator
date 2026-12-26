@@ -102,12 +102,12 @@ jobs:
             name: macos
             dist: dist:mac
     runs-on: ${{ matrix.os }}
-    if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
     timeout-minutes: 45
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - name: Checkout desktop shell
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           path: shell
@@ -117,7 +117,7 @@ jobs:
 
       # One checkout step per allowed ref, each with a literal ref. No input text reaches a checkout.
       - name: Checkout web app (stable/2.x)
-        if: needs.validate.outputs.web_ref == 'stable/2.x'
+        if: (matrix.name != 'macos' || needs.validate.outputs.channel == 'beta') && needs.validate.outputs.web_ref == 'stable/2.x'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: stable/2.x
@@ -125,7 +125,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout web app (main)
-        if: needs.validate.outputs.web_ref == 'main'
+        if: (matrix.name != 'macos' || needs.validate.outputs.channel == 'beta') && needs.validate.outputs.web_ref == 'main'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           # A release build packages exactly the tagged release, not whatever main is by now.
@@ -134,16 +134,19 @@ jobs:
           persist-credentials: false
 
       - name: Setup pnpm
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: web/package.json
 
       - name: Setup Node.js
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.x'
 
       - name: Choose the build target
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         id: target
         shell: bash
         env:
@@ -161,6 +164,7 @@ jobs:
           fi
 
       - name: Require the sign-in settings
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         shell: bash
         env:
           BUILD_TARGET: ${{ steps.target.outputs.build_target }}
@@ -181,6 +185,7 @@ jobs:
           fi
 
       - name: Build the web app
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: web
         env:
           # These are the same public client settings the hosted app ships with. The installed app
@@ -199,14 +204,17 @@ jobs:
           pnpm run build
 
       - name: Install desktop dependencies
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         run: pnpm install --frozen-lockfile
 
       - name: Test the desktop shell
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         run: pnpm test
 
       - name: Package the web build
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         shell: bash
         env:
@@ -228,6 +236,7 @@ jobs:
           node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS" "$AUTH_BACKEND"
 
       - name: Build the installer
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         shell: bash
         env:
@@ -240,6 +249,7 @@ jobs:
             -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-${CHANNEL}"
 
       - name: Upload installer artifacts
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.name }}

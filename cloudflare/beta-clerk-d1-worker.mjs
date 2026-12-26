@@ -11,7 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
-import { handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
+import { purgeExpiredShareLinks, handlePublicShareLinkRequest, handleShareLinkRoutes } from './share-links.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
@@ -1622,7 +1622,7 @@ const PUBLIC_API_ROUTES = {
 };
 
 function getBillingConfig(env) {
-  const checkoutEnabled = Boolean(env.STRIPE_SECRET_KEY && (env.STRIPE_PRICE_MONTHLY || env.STRIPE_PRICE_ANNUAL_STANDARD));
+  const checkoutEnabled = Boolean(env.PUBLIC_ORIGIN && env.STRIPE_SECRET_KEY && (env.STRIPE_PRICE_MONTHLY || env.STRIPE_PRICE_ANNUAL_STANDARD));
   return json({ billingEnabled: Boolean(env.STRIPE_SECRET_KEY), checkoutEnabled, annualPromoActive: false,
     monthlyDisplayPrice: env.MONTHLY_DISPLAY_PRICE || DEFAULT_MONTHLY_DISPLAY_PRICE,
     annualDisplayPrice: env.ANNUAL_DISPLAY_PRICE || DEFAULT_ANNUAL_DISPLAY_PRICE });
@@ -1786,6 +1786,7 @@ async function deleteBetaUserData(userId, env) {
     env.DB.prepare('DELETE FROM custom_products WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_records WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM share_links WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM share_link_reports WHERE reporter_user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_entitlements WHERE user_id = ?').bind(userId),
     env.DB.prepare('DELETE FROM user_metrics WHERE user_id = ?').bind(userId),
@@ -2061,6 +2062,7 @@ export default {
       await reportScheduledFailure(ctx, env, 'scheduled-unknown-cron', '[beta-worker] unknown scheduled cron', new Error(`unknown scheduled cron: ${cron}`));
       return;
     }
+    await runShareLinkPurge(env, ctx);
     try { await flushStripeCleanupQueue(env, ctx); }
     catch (error) {
       await reportScheduledFailure(ctx, env, 'scheduled-stripe-cleanup-failed', '[beta-worker] Stripe cleanup queue failed', error);
@@ -2076,3 +2078,12 @@ export default {
 };
 
 export const __test = { stripeEventOrderGuard: STRIPE_EVENT_ORDER_GUARD, authenticate, emailSnapshotKey, deleteBetaUserData, handleClerkUserDeleted, reportPaidEntitlementLoss, clearAuthCache: () => clearAuthProfileCache() };
+
+async function runShareLinkPurge(env, ctx) {
+  if (!env.DB) return;
+  try {
+    await purgeExpiredShareLinks(env.DB);
+  } catch (error) {
+    await reportScheduledFailure(ctx, env, 'scheduled-share-link-purge-failed', '[beta-worker] share link purge failed', error);
+  }
+}

@@ -5,6 +5,8 @@
 import { resolveFlag } from '../server/lib/flags.js';
 import { json, readLimitedBody } from './beta-worker-utils.mjs';
 import { RATE_LIMIT_BINDINGS, clientIpKey, isRateLimited, rateLimitedResponse } from './beta-worker-rate-limit.mjs';
+import { LINK_ID, NO_INDEX, unavailable } from './share-link-responses.mjs';
+import { reportShareLink, disableShareLink } from './share-link-reports.mjs';
 import { parseShareRequest } from './share-snapshot.mjs';
 
 // Keep the cap and the byte ceiling synchronized with migrations/0009_share_links.sql.
@@ -14,20 +16,17 @@ export const SHARE_LINK_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_REQUEST_BYTES = 800 * 1024;
 
 const FLAG_TARGETS = new Set(['local', 'beta', 'staging', 'production']);
+const DISABLE_PATH = '/api/admin/share-links/disable';
 const OWNER_ROUTE = /^\/api\/share-links(?:\/([^/]+))?$/;
 const PUBLIC_ROUTE = /^\/api\/shares\/([^/]*)$/;
-const LINK_ID = /^[A-Za-z0-9_-]{22}$/;
-const NO_INDEX = { 'X-Robots-Tag': 'noindex, nofollow' };
-
+const REPORT_ROUTE = /^\/api\/shares\/([^/]+)\/report$/;
 /** An unset or unknown GFC_FLAG_TARGET reads as production, so a misconfigured deployment stays closed. */
 const isShareLinksEnabled = (env) =>
   resolveFlag('shareLinks', FLAG_TARGETS.has(env.GFC_FLAG_TARGET) ? env.GFC_FLAG_TARGET : 'production') === true;
 
-export const isShareLinkPath = (path) => OWNER_ROUTE.test(path) || PUBLIC_ROUTE.test(path);
+export const isShareLinkPath = (path) => OWNER_ROUTE.test(path) || PUBLIC_ROUTE.test(path) || REPORT_ROUTE.test(path) || path === DISABLE_PATH;
 
 const notFound = () => json({ error: 'Not found.' }, 404);
-// Expired, revoked, unknown and malformed links answer identically.
-const unavailable = () => json({ error: 'This shared forecast is no longer available.' }, 404, NO_INDEX);
 const capReached = () => json({
   error: `You already have ${MAX_ACTIVE_SHARE_LINKS} active share links. Revoke one to create another.`,
   code: 'cap_reached',
@@ -41,7 +40,7 @@ async function readPublicShare(request, env, id) {
     return rateLimitedResponse('Too many shared forecast requests right now. Please wait a moment and try again.');
   }
   if (!LINK_ID.test(id)) return unavailable();
-  const row = await env.DB.prepare('SELECT display_name, snapshot_json, created_at, expires_at FROM share_links WHERE id = ? AND expires_at > ?')
+  const row = await env.DB.prepare('SELECT display_name, snapshot_json, created_at, expires_at FROM share_links WHERE id = ? AND disabled_at IS NULL AND expires_at > ?')
     .bind(id, new Date().toISOString()).first();
   if (!row) return unavailable();
   const snapshot = JSON.parse(row.snapshot_json);
@@ -52,15 +51,17 @@ async function readPublicShare(request, env, id) {
 }
 
 /**
- * Handles the requests that need no session: every share route while the feature is off, and the public read.
+ * Handles the requests that need no session: every share route while the feature is off, public reads and reports.
  * Returns null for an owner route that still has to be authenticated.
  */
 export async function handlePublicShareLinkRequest(request, env, path) {
   if (!isShareLinkPath(path)) return null;
   if (!isShareLinksEnabled(env)) return notFound();
-  const publicMatch = PUBLIC_ROUTE.exec(path);
-  if (!publicMatch) return null;
-  return request.method === 'GET' ? readPublicShare(request, env, publicMatch[1]) : notFound();
+  const read = PUBLIC_ROUTE.exec(path);
+  if (read) return request.method === 'GET' ? readPublicShare(request, env, read[1]) : notFound();
+  const report = REPORT_ROUTE.exec(path);
+  if (!report) return null;
+  return request.method === 'POST' ? reportShareLink(request, env, report[1]) : notFound();
 }
 
 const linkSummary = (row) => ({
@@ -121,13 +122,23 @@ async function revokeShareLink(env, userId, id) {
   return meta.changes ? json({ revoked: true }) : json({ error: 'Share link not found.' }, 404);
 }
 
-/** Routes an authenticated owner request. Returns null when the path is not a share link route. */
-export function handleShareLinkRoutes({ request, env, path, user }) {
-  const match = OWNER_ROUTE.exec(path);
-  if (!match) return null;
-  const [, id] = match;
-  if (!id && request.method === 'POST') return createShareLink(request, env, user.clerk_id);
-  if (!id && request.method === 'GET') return listShareLinks(env, user.clerk_id);
-  if (id && request.method === 'DELETE') return revokeShareLink(env, user.clerk_id, id);
+function handleOwnerRequest(request, env, userId, id) {
+  if (id) return request.method === 'DELETE' ? revokeShareLink(env, userId, id) : null;
+  if (request.method === 'POST') return createShareLink(request, env, userId);
+  if (request.method === 'GET') return listShareLinks(env, userId);
   return null;
+}
+
+export function handleShareLinkRoutes({ request, env, path, user }) {
+  if (!isShareLinkPath(path)) return null;
+  if (!isShareLinksEnabled(env)) return notFound();
+  if (path === DISABLE_PATH) {
+    return request.method === 'POST' ? disableShareLink(request, env, user) : null;
+  }
+  const match = OWNER_ROUTE.exec(path);
+  return match ? handleOwnerRequest(request, env, user.clerk_id, match[1]) : null;
+}
+
+export function purgeExpiredShareLinks(db) {
+  return db.prepare("DELETE FROM share_links WHERE expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run();
 }

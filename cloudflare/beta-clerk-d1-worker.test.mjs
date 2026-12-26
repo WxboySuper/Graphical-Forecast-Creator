@@ -1,69 +1,21 @@
 // @codescene(disable:"Lines of Code in a Single File", disable:"Number of Functions in a Single Module")
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { __test, MAX_PRODUCT_METRIC_DAILY_EVENTS, STRIPE_CLEANUP_CRON } from './beta-clerk-d1-worker.mjs';
 import { TSTM_STATUS_SYNC_CRON } from './tstm-worker.mjs';
 import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
-import { RATE_LIMIT_BINDINGS } from './beta-worker-rate-limit.mjs';
+import { createEnv, createToken, jwtKey, emailHash, snapshotManifest, hostedProduct, clientCycleMetadata, clientWorkflowRecord, withClerkFetch } from './beta-api-fixtures.mjs';
 import { verifyToken } from '@clerk/backend';
-import { createWebhookEnv, sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
+import { sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
 
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
 beforeEach(() => __test.clearAuthCache());
-
-const createToken = (sessionId = 'sess_beta_test') => {
-  const now = Math.floor(Date.now() / 1000);
-  const base64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const content = `${base64url({ alg: 'RS256', typ: 'JWT', cat: 'cl_B7d4PD111AAA' })}.${base64url({
-    iss: 'https://test.clerk.accounts.dev', sub: 'user_beta_test', sid: sessionId,
-    iat: now, nbf: now - 1, exp: now + 300, azp: 'https://beta.gfcweather.com',
-  })}`;
-  return `${content}.${sign('RSA-SHA256', Buffer.from(content), privateKey).toString('base64url')}`;
-};
-
-const emailHash = (email) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
-const snapshotManifest = (overrides = {}) => ({
-  projectId: 'beta-project',
-  fullSnapshotCount: 2,
-  userSnapshotCount: 1,
-  userSnapshotEmailHashes: [emailHash('test@example.com')],
-  skippedNoEmailCount: 0,
-  malformedLegacyCycleCount: 0,
-  accountFailures: [],
-  complete: true,
-  ...overrides,
-});
-
-// Every rate limit binding in wrangler.beta.clerk-d1.jsonc, answering "allowed", so tests that do not exercise
-// limiting never reach the missing-binding warning. Tests that need a refusal override one binding.
-const allowingRateLimiters = () => Object.fromEntries(Object.values(RATE_LIMIT_BINDINGS).map((name) => [
-  name, { limit: async () => ({ success: true }) },
-]));
-
-const createEnv = (db = new D1Mock(), snapshot = null, manifest = snapshot ? snapshotManifest() : null) => ({
-  ...allowingRateLimiters(),
-  ...createWebhookEnv(db),
-  PUBLIC_ORIGIN: 'https://beta.gfcweather.com',
-  CLERK_AUTHORIZED_PARTIES: 'https://beta.gfcweather.com',
-  CLERK_JWT_KEY: jwtKey,
-  CUSTOM_PRODUCTS_HOSTED_ENABLED: 'true',
-  ASSETS: { fetch: () => new Response('assets') },
-  FIRESTORE_SNAPSHOT: {
-    get: (key) => {
-      if (key === 'manifest.json') return manifest ? { json: () => manifest } : null;
-      if (key === `by-email/${emailHash('test@example.com')}.json`) return snapshot ? { json: () => snapshot } : null;
-      return null;
-    },
-  },
-});
 
 const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
   method,
@@ -71,23 +23,10 @@ const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Requ
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
 
-/** A hosted custom product in the shape createHostedProduct() and reviseProduct() write (src/lib/customProductRepositoryModel.ts). */
-const hostedProduct = (overrides = {}) => ({
-  schemaVersion: '1.0.0', id: 'product-1', userId: 'user_beta_test', label: 'Severe grid', version: 1, status: 'active',
-  categories: [{ id: 'tornado', label: 'Tornado', order: 0, style: { fillColor: '#ff0000', fillOpacity: 0.4, strokeColor: '#000000', strokeOpacity: 1, strokeWidth: 1, hatch: 'none' } }],
-  createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z', ...overrides,
-});
 const createProduct = (env, product) => call('/api/custom-products', env, { method: 'POST', body: { product } });
 const patchProduct = (env, productId, expectedVersion, product) => call(`/api/custom-products/${productId}`, env, { method: 'PATCH', body: { expectedVersion, product } });
 const storedProductVersion = (db, key = 'user_beta_test:product-01') => JSON.parse(db.customProducts.get(key).data_json).version;
 
-/** Cycle metadata in the shape buildBetaCloudCycleSaveContext() sends (src/lib/cloudCyclesService.ts). */
-const clientCycleMetadata = (overrides = {}) => ({
-  id: 'cycle-1', userId: 'user_beta_test', label: 'Morning', cycleDate: '2026-10-15',
-  createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
-  forecastDays: 3, totalOutlooks: 12, totalFeatures: 40, isReadOnly: false, payloadHash: 'abc123', workspaceId: 'severe',
-  ...overrides,
-});
 const cycleBody = (overrides = {}) => ({ id: 'cycle-refused', label: 'Morning', cycleDate: '2026-10-15', payloadJson: '{}', ...overrides });
 const saveCycle = (env, body) => call('/api/cloud-cycles', env, { method: 'POST', body });
 
@@ -127,23 +66,6 @@ const tstmEnv = (bucket, db = new D1Mock()) => ({
   CORS_ALLOWED_ORIGINS: 'https://beta.gfcweather.com',
 });
 
-const withClerkFetch = async (action, stripeFetch = null) => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith('https://api.clerk.com/v1/users/')) {
-      return Response.json({
-        id: 'user_beta_test',
-        first_name: 'Beta',
-        last_name: 'Tester',
-        primary_email_address_id: 'email_test',
-        email_addresses: [{ id: 'email_test', email_address: 'Test@Example.com', verification: { status: 'verified' } }],
-      });
-    }
-    if (String(input).startsWith('https://api.stripe.com/v1/') && stripeFetch) return stripeFetch(input, init);
-    return originalFetch(input, init);
-  };
-  try { return await action(); } finally { globalThis.fetch = originalFetch; }
-};
 
 test('the Worker serves health and public billing configuration without a user session', async () => {
   const originalCaches = globalThis.caches;
@@ -1154,27 +1076,6 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
     assert.equal(updateExisting.status, 200);
   });
 });
-
-function clientWorkflowRecord({ envelope = {}, metadata = {} } = {}) {
-  return {
-    consentVersion: 1,
-    schemaVersion: 1,
-    ...envelope,
-    metadata: {
-      cycleId: 'cycle-1',
-      workflowId: 'workflow-1',
-      cycleDate: '2026-12-22',
-      status: 'in-progress',
-      outlookVersions: [
-        { version: 1, status: 'in-progress', createdAt: '2026-12-22T12:00:00.000Z' },
-        { version: 2, status: 'completed', derivedFrom: 1, createdAt: '2026-12-22T13:00:00.000Z' },
-      ],
-      createdAt: '2026-12-22T12:00:00.000Z',
-      updatedAt: '2026-12-22T13:00:00.000Z',
-      ...metadata,
-    },
-  };
-}
 
 const putWorkflowRecord = (db, record) => call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
 
@@ -3375,23 +3276,31 @@ test('unknown scheduled cron is reported to Sentry and skips Stripe and retentio
   assertSentryReport(recorder.calls, 'scheduled-unknown-cron');
 });
 
+function cleanupRecorder() {
+  return {
+    retentionRuns: 0,
+    purgeRuns: 0,
+    prepare(sql) {
+      return { run: async () => {
+        if (sql.startsWith('DELETE FROM share_links')) this.purgeRuns += 1;
+        if (/^DELETE FROM (product_metric_events|stripe_events) /.test(sql)) this.retentionRuns += 1;
+      } };
+    },
+  };
+}
+
 test('scheduled handler without a cron still runs Stripe retention cleanup', async () => {
-  let retentionRuns = 0;
-  const db = { prepare: () => ({ run: async () => { retentionRuns += 1; } }) };
+  const db = cleanupRecorder();
   const env = { ...createEnv(db) };
   delete env.STRIPE_SECRET_KEY;
   await worker.scheduled({}, env);
-  assert.equal(retentionRuns, 2);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
 });
 
 test('daily cleanup cron still runs retention and not TSTM sync', async () => {
-  let retentionRuns = 0;
+  const db = cleanupRecorder();
   let bucketReads = 0;
-  const db = {
-    prepare: () => ({
-      run: async () => { retentionRuns += 1; },
-    }),
-  };
   const env = {
     ...createEnv(db),
     TSTM_GENERATION_ENABLED: 'true',
@@ -3403,7 +3312,8 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   assert.ok(config.triggers.crons.includes(STRIPE_CLEANUP_CRON));
   assert.ok(config.triggers.crons.includes(TSTM_STATUS_SYNC_CRON));
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
-  assert.equal(retentionRuns, 2);
+  assert.equal(db.retentionRuns, 2);
+  assert.equal(db.purgeRuns, 1);
   assert.equal(bucketReads, 0);
 });
 
@@ -3415,7 +3325,9 @@ test('scheduled retention cleanup failures reach Sentry scrubbed without failing
   try {
     await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   } finally { recorder.restore(); }
-  assertSentryReport(recorder.calls, 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
+  const eventCalls = (source) => recorder.calls.filter((call) => parseSentryEnvelope(call.init.body).payload.tags.source === source);
+  assertSentryReport(eventCalls('scheduled-share-link-purge-failed'), 'scheduled-share-link-purge-failed', ['user_999', 'test@example.com']);
+  assertSentryReport(eventCalls('scheduled-retention-cleanup-failed'), 'scheduled-retention-cleanup-failed', ['user_999', 'test@example.com']);
 });
 
 test('cloud cycle writes accept a Winter envelope only when metadata names the same workspace', async () => {

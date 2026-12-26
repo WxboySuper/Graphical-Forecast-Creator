@@ -684,6 +684,7 @@ function runDeleteMutation(db, sql, params) {
   if (sql.startsWith('DELETE FROM custom_products')) return deleteOwnedRows(db.customProducts, params[0]);
   // Share links are tested against real SQLite (share-links.test.mjs); the mock holds none.
   if (sql.startsWith('DELETE FROM share_links')) return result(0);
+  if (sql.startsWith('DELETE FROM share_link_reports')) return result(0);
   if (sql.startsWith('DELETE FROM product_metric_events')) return deleteMetricEvents(db.metricEvents, params[0]);
   return UNHANDLED_QUERY;
 }

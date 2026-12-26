@@ -48,6 +48,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
 - **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
 - **Severe drawing toolbar:** The bottom drawing controls now fit without horizontal scrolling at 1300px-wide windows.
