@@ -18,7 +18,8 @@ function isOwnerBypass(request, env) {
   const expected = env.BYPASS_SECRET;
   const supplied = request.headers.get(BYPASS_HEADER);
   // A missing app binding fails closed to the maintenance response.
-  if (!expected || !supplied || !env.CUTOVER_APP) return false;
+  if (!env.CUTOVER_APP) return false;
+  if (!expected || !supplied) return false;
   return constantTimeEqual(supplied, expected);
 }
 
