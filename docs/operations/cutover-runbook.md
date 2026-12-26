@@ -181,4 +181,24 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
 
+## Scheduled outage
 
+### Maintenance page
+
+`cloudflare/maintenance/` is a separate Worker with custom domains for `app.gfcweather.com`, `gfcweather.com` and `www.gfcweather.com`. It returns 503, `Retry-After: 300` and `Cache-Control: no-store` on every route. API and version paths receive JSON; browser paths receive HTML.
+
+Set `BYPASS_SECRET` as a Worker secret at deploy time with `wrangler secret put BYPASS_SECRET --config cloudflare/maintenance/wrangler.jsonc`. Never put the value in source, logs or this runbook. The owner sends `X-GFC-Maintenance-Bypass` with that exact value. When configured and matched, the maintenance Worker forwards the original request to service binding `CUTOVER_APP` (`gfc-production-clerk-d1`). Without the secret, or on mismatch, it returns maintenance 503. This tests the new app Worker directly and does not test public routing through the hostname.
+
+### Domain take-over and fallback
+
+Custom domains can belong to only one Worker. `cloudflare/wrangler.production.jsonc` assigns `app.gfcweather.com` to `gfc-production`; `cloudflare/wrangler.marketing.jsonc` assigns apex and `www` to `gfc-marketing`. The production Clerk+D1 workflow deploys the route declared in `wrangler.production.clerk-d1.generated.jsonc`, derived from the source config, so it will attempt to claim `app.gfcweather.com`.
+
+**UNVERIFIED:** Wrangler/Cloudflare custom-domain reassignment behavior has not been exercised. Before the outage window, verify the commands below against a disposable hostname in the same account and update this section with the observed output and exact supported detach command. Do not treat a successful code test as proof of Cloudflare routing behavior.
+
+Planned handoff, after the command sequence is verified:
+
+1. Deploy `gfc-maintenance` with the three routes and set `BYPASS_SECRET` out of band. Verify each public hostname returns 503 for `/`, `/api/health` and `/version.json`.
+2. For each destination Worker, detach the overlapping hostname from `gfc-maintenance` using the verified Cloudflare/Wrangler route removal operation, then deploy the destination config immediately. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. This creates a possible brief gap per hostname.
+3. If cutover fails, detach each hostname from its destination Worker, then re-deploy maintenance with that hostname. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
+
+Until route detachment and reassignment are rehearsed, this remains a no-go. The bypass binding target and local response behavior are covered by tests; live Cloudflare ownership transfer is not verified.
