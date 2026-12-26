@@ -38,7 +38,7 @@ describe('buildFeatureGatedRoutes', () => {
 
   test('registers the release-approved custom products route while other gated routes, including the recap, remain disabled', () => {
     runWithBuildTarget('beta', () => {
-      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products']);
+      expect(getExposedGatedRoutePaths('beta')).toEqual(['/custom-products', '/share/:shareId']);
     });
   });
 
@@ -69,12 +69,11 @@ describe('buildFeatureGatedRoutes', () => {
   });
 
   test.each([
-    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page'],
-    ['/share/:shareId', '/share/abc', 'Shared forecast page'],
-  ])('registers %s on local only', async (path, visit, pageText) => {
-    expect(getExposedGatedRoutePaths('local')).toContain(path);
-    for (const target of ['beta', 'staging', 'production'] as const) {
-      expect(getExposedGatedRoutePaths(target)).not.toContain(path);
+    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page', ['local']],
+    ['/share/:shareId', '/share/abc', 'Shared forecast page', ['local', 'beta']],
+  ])('registers %s only on its exposed targets', async (path, visit, pageText, exposed) => {
+    for (const target of ['local', 'beta', 'staging', 'production'] as const) {
+      expect(getExposedGatedRoutePaths(target).includes(path)).toBe(exposed.includes(target));
     }
 
     render(
