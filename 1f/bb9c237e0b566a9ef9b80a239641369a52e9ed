@@ -1,0 +1,37 @@
+cloudflare/beta-admin-metrics.mjs
+  s_47c735e366047b::t_fabce566bb99c8 3
+cloudflare/beta-clerk-d1-worker.mjs
+  s_47c735e366047b::t_1fa6ca77c40c7f 1783
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_47c735e366047b::t_8fa3be28348e61 3280-3281,3285,3289,3291-3295,3307,3319
+cloudflare/beta-worker-test-mock.mjs
+  s_47c735e366047b::t_b2932abaa85eb3 685
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_47c735e366047b::t_4b5687fdfe60c0 56
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_47c735e366047b::t_e02b1a3763d2ee 69
+server/flags.json
+  s_47c735e366047b::t_f048300ec43b9a 27
+src/components/Map/OpenLayersVerificationMap.tsx
+  s_47c735e366047b::t_4eb5d04d828e65 29,52,54-56,83-86,154-184
+src/pages/ForecastPage.tsx
+  s_47c735e366047b::t_57e4787b6f81b1 721-728
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_47c735e366047b::t_68e94666167db5 55,66-67,69,73,78,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1fbb9c237e0b566a9ef9b80a239641369a52e9ed",
+  "prompts": {},
+  "sessions": {
+    "s_47c735e366047b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39a-7aaa-7e30-9190-7ee95a3e5c95",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
