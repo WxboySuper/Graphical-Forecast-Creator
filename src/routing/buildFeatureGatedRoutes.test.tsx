@@ -63,9 +63,10 @@ describe('buildFeatureGatedRoutes', () => {
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
   });
 
-  test('registers the year in forecasting route on local only', async () => {
+  test('registers the year in forecasting route on local and production only', async () => {
     expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
-    for (const target of ['beta', 'staging', 'production'] as const) {
+    expect(getExposedGatedRoutePaths('production')).toContain('/year-in-forecasting');
+    for (const target of ['beta', 'staging'] as const) {
       expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
     }
 
