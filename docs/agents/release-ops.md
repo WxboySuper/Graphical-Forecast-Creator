@@ -122,21 +122,29 @@ Builds are unsigned. Windows shows a SmartScreen warning and updates still insta
 
 `cloudflare/wrangler.production.clerk-d1.jsonc` is the production counterpart of the beta Clerk+D1 config. It names Worker `gfc-production-clerk-d1` and keeps the beta entry point, D1/R2/asset bindings, asset routing and observability. It commits no account id; `CLOUDFLARE_ACCOUNT_ID` supplies one at deploy time. The R2 buckets are named (`gfc-production-firestore-migration-snapshot`, `gfc-production-tstm`). Two `SET_*` placeholders remain: the hostname, which cutover (#1914) decides, and the D1 id. The D1 id is never committed. `scripts/prepare-production-clerk-d1-config.mjs` injects it from the `PRODUCTION_D1_DATABASE_ID` secret into a git-ignored generated file, and Wrangler refuses to deploy while the hostname placeholder remains. `gfc-production` still owns `app.gfcweather.com`, so the Clerk+D1 Worker needs its own hostname until traffic moves.
 
-The current route inventory is pinned in `cloudflare/production-api-parity.test.mjs`. It names shared API routes and the routes that exist on only one backend. Route inventory checks do not prove handler behavior. Existing parity assertions compare health, Sentry tunnel body/timeout/DSN behavior, same-origin CORS, and selected rate limits. Worker and VPS route suites cover their own handlers separately; the complete route-by-route behavioral parity matrix is not covered by one cross-backend suite.
+For #1910, `cloudflare/production-api-parity.test.mjs` checks the route inventory, CORS, Sentry parsing and selected limits. With root and server dependencies installed, run `node --test cloudflare/production-api-contract.test.mjs` to send the same requests to Express on loopback and the Worker fetch handler. The suite uses in-memory storage and fake identity and billing services. Paths below omit `/api`.
 
-| Route group | VPS | Clerk+D1 Worker | Current cross-backend check | Known difference or open question |
-|---|---|---|---|---|
-| Health | `/api/health` | `/api/health` | Body and cache; Worker D1 failure response | Worker can return named 503, VPS health is unconditional |
-| Sentry tunnel | `POST /api/sentry-tunnel` | Same | DSN acceptance, envelope size, timeout, rate limit | Rate limiter implementations/counting differ by platform |
-| Billing | config, webhook, checkout, portal | Same | Checkout rate binding configuration; route inventory | Webhook/portal parity and all handler outcomes are not compared end-to-end; annual promo is hard-coded false in Worker |
-| Capabilities | `GET /api/capabilities/status` | Same | Route inventory | Worker and VPS limits/config outcomes need route-level paired tests |
-| Cloud cycles | collection POST; Firestore direct item operations | collection GET/POST and item operations | Save rate limit; separate suites cover handlers | No common paired behavior suite for CRUD/auth/quota outcomes |
-| Metrics | event and admin read | Same | Admin/event route inventory | Dedupe/counting equivalence is not established; rate limit behavior is not paired |
-| TSTM | latest/status; scheduled ingestion job | latest/status plus Worker health and status sync | Route inventory | TSTM worker health/status sync have no VPS counterpart; paired response checks incomplete |
-| Account deletion | `POST /api/account/delete` | Clerk `user.deleted` webhook cleanup, no matching API route | None | Different lifecycle contracts; no direct route parity is possible |
-| User/account, workflow, custom products, user records, Clerk webhook, desktop ticket | No equivalent VPS API route | Worker routes | Worker suites only | Forecast/discussion/verification records are explicitly marked future opt-in in the D1 migration; whether to activate them remains unanswered |
+| Route | Express | Worker | Shared cases or absence checks |
+|---|---|---|---|
+| GET health | Yes | Yes | Both return 200 and ok. Only the Worker probes D1. |
+| POST sentry-tunnel | Yes | Yes | Invalid envelope returns 400. No upstream delivery. |
+| GET capabilities/status, tstm/latest, tstm/status | Yes | Yes | Disabled capability and both 404s. Enabled ingestion and cache contents are outside this test. |
+| GET billing/config | Yes | Yes | Compare the complete configured response. Missing return origin disables checkout on both. |
+| POST billing/checkout, billing/portal | Yes | Yes | Anonymous requests, invalid plan, missing customer and successful session URLs. |
+| POST billing/webhook | Yes | Yes | Missing signature rejected and signed unknown event acknowledged. No subscription changes tested here. |
+| POST cloud-cycles | Yes | Yes | Anonymous and free users, malformed JSON payload, over 750,000 bytes, successful save, severe saves 100 and 101. |
+| GET cloud-cycles and GET/PATCH/DELETE cloud-cycles/:id | No, direct Firestore | Yes | Express 404. Worker list, rename, load, delete and missing item. |
+| POST metrics/event | Yes | Yes | Authentication, unknown event, oversized body and a recorded cycle save. |
+| GET admin/metrics | Yes | Yes | Anonymous, forbidden and allowlisted seven-day response shape. No count comparison. |
+| GET/PUT user/settings, GET user/entitlement and user/metrics | No | Yes | Express 404. Worker settings round trip, premium status and metrics response key. |
+| GET/PUT workflow-awareness and DELETE workflow-awareness/:id | No | Yes | Express 404. Worker save, list, delete and empty list. |
+| GET/POST custom-products and PATCH/DELETE custom-products/:id | No | Yes | Express 404. Worker create, list, revise and delete by version. |
+| POST account/delete | Yes | No | Express rejects wrong confirmation and stale auth. Worker returns 404. Clerk user.deleted cleanup has separate Worker coverage under #2286. |
+| Bootstrap, invite claim, Clerk webhook, desktop ticket, TSTM health and status sync, forecast/discussion/verification records | No | Worker only | Inventory only in this comparison. |
 
-Open questions retained from #1910: should the Worker-only forecast/discussion/verification endpoints remain unused; should Worker billing compute the annual promo; and what evidence establishes equivalent metric dedupe counts? The earlier custom product cap, validation, workflow/settings validation and VPS rate-limit sub-issues are closed, but closure does not establish that all those behaviors now match. Tests and source still need paired behavioral assertions before claiming full parity.
+**Owner decisions.** Should forecast, discussion and verification records stay browser-local? Should the Worker support annual promotions and require both prices like Express, or allow checkout with one price? Should the Worker require an installation ID for every metric and reject unsupported admin windows, or follow Express's optional ID and default window? Decide whether the VPS daily device cap and dedupe rules define the expected dashboard counts. The in-memory admin fixtures cannot establish count parity.
+
+The paired suite does not exercise Firestore security rules, D1 triggers, deployed rate limiters or a signed-in beta walkthrough. The separate Worker suite covers settings and workflow validation, custom product gates and the 20-slot cap.
 
 `release-stable.yml` publishes a stable release before `deploy-main-to-vps.yml` starts. The deploy workflow runs checks, builds artifacts, and publishes its plan before the approval gate. After approval it deploys the planned feedback/telemetry Workers, publishes Sentry maps, deploys the VPS API, deploys `gfc-production` to `app.gfcweather.com`, builds and deploys `gfc-marketing` to the apex and `www`, then smoke-tests both Workers. It skips marketing when the approved plan has no marketing artifact. `action=stage` prepares the VPS staging preview and timed VPS rollout. The VPS cron cannot activate a Worker, so Workers change only when the production workflow runs with `action=live`.
 
