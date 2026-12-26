@@ -744,6 +744,10 @@ test('cloud cycle routes hide another account records and require sign-in', asyn
       const response = await call(path, env, { method, ...(method === 'PATCH' ? { body: { label: 'Changed' } } : {}) });
       assert.equal(response.status, 404, `${method} ${path}`);
     }
+    for (const [path, method] of [['/api/cloud-cycles', 'GET'], ['/api/cloud-cycles/private-cycle', 'GET'], ['/api/cloud-cycles/private-cycle', 'PATCH'], ['/api/cloud-cycles/private-cycle', 'DELETE']]) {
+      const response = await call(path, env, { method, authenticated: false, ...(method === 'PATCH' ? { body: { label: 'Changed' } } : {}) });
+      assert.equal(response.status, 401, `signed out ${method} ${path}`);
+    }
   });
 });
 
@@ -1402,7 +1406,9 @@ test('custom product writes refuse lapsed premium while reads and deletes remain
     db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
     assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
     assert.equal((await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, updatedAt: '2026-10-02T00:00:00.000Z' }))).status, 403);
-    assert.equal((await call('/api/custom-products', env)).status, 200);
+    const listed = await call('/api/custom-products', env);
+    assert.equal(listed.status, 200);
+    assert.match(await listed.text(), /"product-1"/);
     assert.equal((await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 1 } })).status, 200);
   });
 });
