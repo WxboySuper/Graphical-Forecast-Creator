@@ -1,0 +1,23 @@
+server/flags.json
+  s_673d112e09cb85::t_292736774c6d8f 27
+src/features/yearInForecasting/README.md
+  s_673d112e09cb85::t_24ada85ef64942 4
+src/routing/buildFeatureGatedRoutes.test.tsx
+  s_673d112e09cb85::t_77d05475ba543f 66,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b1b0d5be37eeb17ca93d2b75773082af952f0dd3",
+  "prompts": {},
+  "sessions": {
+    "s_673d112e09cb85": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39d-8951-7af1-973d-d191c9793c82",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
