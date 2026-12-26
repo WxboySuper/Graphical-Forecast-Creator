@@ -5,7 +5,7 @@ import { RELEASES_PAGE, downloadPlatform, downloadRedirect } from './marketing-w
 
 const REPO = 'https://github.com/WxboySuper/Graphical-Forecast-Creator';
 const get = new Request('https://gfcweather.com/download/windows');
-const feed = (version, file) => new Response(`version: ${version}\nfiles:\n  - url: ${file}\npath: ${file}\n`);
+const feed = (version, file) => new Response(`version: ${version}\nfiles:\n  - url: update.zip\n  - url: ${file}\npath: update.zip\n`);
 const release = (tag, published, names) => ({
   tag_name: tag,
   draft: false,
@@ -61,7 +61,9 @@ test('sends people to the releases page when GitHub cannot be read', async () =>
 });
 
 test('rejects other methods', async () => {
-  const response = await downloadRedirect(new Request(get.url, { method: 'POST' }), 'windows');
+  const response = await downloadRedirect(new Request(get.url, { method: 'POST' }), 'windows', async () => {
+    throw new Error('rejected methods must not fetch');
+  });
   assert.equal(response.status, 405);
 });
 
