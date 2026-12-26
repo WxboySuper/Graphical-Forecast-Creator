@@ -24,7 +24,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
    ```
 
    Setting a secret before the Worker's first deploy is **UNVERIFIED**.
-9. **Old routing. OWNER TO DECIDE.**
+9. **Old routing.** Decided Dec 25: v3 has scheduled downtime, so moving the address with an outage is acceptable. Plan it and announce it as scheduled downtime.
    - `gfc-production` owns `app.gfcweather.com` today, and Cloudflare allows one Worker per custom domain. It has to be detached before the new Worker can take the hostname. The exact steps and the resulting gap are **UNVERIFIED**.
    - `gfc-marketing` forwards apex `/api/*` to `gfc-production` through its `APP_WORKER` binding (`cloudflare/wrangler.marketing.jsonc`). That path would still reach the old proxy after the switch.
    - A later run of `deploy-main-to-vps.yml` redeploys `gfc-production` on `app.gfcweather.com` and replaces both VPS API env files with generated values. That would remove `GFC_WRITE_FREEZE`. Do not run it during the freeze. **OWNER TO DECIDE** how to block or guard this deploy before the window.
@@ -78,7 +78,7 @@ Each line must be one entitlement object, or a D1 row with `data_json` containin
 
 There is no bulk loader into D1. `cloudflare/beta-user-migration.mjs` imports one account at that person's first Clerk sign-in, reading `by-email/<sha256 of the normalized email>.json` and `manifest.json` from the `FIRESTORE_SNAPSHOT` bucket. Consequences:
 
-- People who never sign in have no data in D1. Keep the snapshot; how long is **OWNER TO DECIDE**.
+- People who never sign in have no data in D1. Keep the snapshot for 12 months, or delete an account's copy sooner on request (decided Dec 25).
 - Total counts cannot be reconciled right after cutover. Check sample accounts, including cycles and nested records, after they sign in.
 - Password hashes are not imported.
 
