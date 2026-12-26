@@ -31,6 +31,7 @@ jobs:
     with:
       target_ref: ${{ inputs.ref }}
       force: true
+      baseline_ref: v2.6
       trigger_reason: stable-pre-release
     secrets:
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
