@@ -40,7 +40,7 @@ test('the workflow has no stable/3.x desktop publishing path', () => {
 
 test('unsigned macOS installers are built and published only for beta', () => {
   const buildJob = workflow.split('\n  build:')[1].split('\n  publish:')[0];
-  assert.doesNotMatch(buildJob.split('\n    steps:')[0], /\n    if:.*matrix\./);
+  assert.doesNotMatch(buildJob.split('\n    steps:')[0], /\n\s{4}if:.*matrix\./);
   assert.equal((buildJob.match(/if: matrix\.name != 'macos' \|\| needs\.validate\.outputs\.channel == 'beta'/g) ?? []).length, 2);
   assert.match(buildJob, /name: macos[\s\S]*?CSC_IDENTITY_AUTO_DISCOVERY: 'false'/);
   assert.match(buildJob, /shell\/desktop\/dist\/\*\.dmg/);
