@@ -1,0 +1,19 @@
+scripts/lib/desktop-release-workflow.test.mjs
+  s_086f3dd301d1f6::t_101596f9a017ae 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2111705ef3e176be95eb3bc8aeb6f74594b96be0",
+  "prompts": {},
+  "sessions": {
+    "s_086f3dd301d1f6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa8-8e0a-79d0-b6e3-dccee56007ec",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
