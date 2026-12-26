@@ -1,0 +1,24 @@
+docs/operations/v3-api-parity.md
+  s_47c735e366047b::t_aa9b95107b6042 3,7-15,30-38
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_47c735e366047b::t_222e9ef85ab727 20,22,1210-1226
+  s_47c735e366047b::t_6176d5d91ee88e 734-735,737-739,744-749,1096-1105,1227,1396-1409
+  s_47c735e366047b::t_840958c1c84f0f 740-743
+  s_47c735e366047b::t_ebb69e42487938 736
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef69ced5ec9f03e026f027907edcc59aea3a9e08",
+  "prompts": {},
+  "sessions": {
+    "s_47c735e366047b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39a-7aaa-7e30-9190-7ee95a3e5c95",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
