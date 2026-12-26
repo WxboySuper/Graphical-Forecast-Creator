@@ -31,7 +31,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
    wrangler secret put <NAME> --name gfc-production-clerk-d1
    ```
 
-   Setting a secret before the Worker's first deploy is **UNVERIFIED**.
+   Checked by name on 2026-12-26: `CLERK_SECRET_KEY` and `CLERK_JWT_KEY` are set; `CLERK_WEBHOOK_SIGNING_SECRET` and `ADMIN_CLERK_ID_ALLOWLIST` are **not**. Values were not read.
 9. **Full scheduled outage (decided Dec 25).** Everything goes offline behind the maintenance page, old and new, until the move is verified. Announce it as scheduled downtime. Follow the [maintenance handoff](#scheduled-outage) steps near the end of this runbook.
 
 ### Stop the old system, in this order
@@ -131,6 +131,16 @@ Both backends receive Stripe events at `POST /api/billing/webhook`. The live Str
 ### 7. Finish the client transition
 
 The please-update prompt and 2.x write freeze are merged and released as v2.7 (#2453). The v2.7 production deploy still waits for owner approval. Before the freeze window, verify the production VPS and frontend run v2.7 and confirm a frozen test account gets the prompt. Also tell users how to get back into their accounts; any user notice needs the owner's OK. `stable/2.x` ends 30 days after the v3 release.
+
+## Accounts with an unverified email
+
+Some Firebase password accounts never verified their email. The export includes them, and the v3 Worker matches an account by the email Clerk has **verified**, not by the old Firebase flag. So:
+
+- Anyone who can receive mail at their old address signs up with that address, enters the Clerk code, and their data is imported. No extra step.
+- Anyone who cannot (mistyped or lost address) gets an empty new account. Nothing is lost: their data stays in the snapshot. Recovery is manual and needs the release owner: confirm the person owns the old account by some other means, then decide whether to move that snapshot. There is no tool for this; do not edit snapshot files by hand without one, because the manifest and identity checks will refuse the import.
+- The user notice (needs the owner's OK before sending) should say: "Sign up with the same email address as before. Can't get mail there? Contact us before creating a new account."
+
+The count of affected accounts is kept in the private release log, not in this repository.
 
 ## Paid users
 
@@ -263,6 +273,20 @@ wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 `cloudflare/maintenance/` is a separate Worker with custom domains for `app.gfcweather.com`, `gfcweather.com` and `www.gfcweather.com`. It returns 503, `Retry-After: 300` and `Cache-Control: no-store` on every route. API and version paths receive JSON; browser paths receive HTML.
 
 Set `BYPASS_SECRET` as a Worker secret at deploy time with `wrangler secret put BYPASS_SECRET --config cloudflare/maintenance/wrangler.jsonc`. Never put the value in source, logs or this runbook. The owner sends `X-GFC-Maintenance-Bypass` with that exact value. When configured and matched, the maintenance Worker forwards the original request to service binding `CUTOVER_APP` (`gfc-production-clerk-d1`). Without the secret, or on mismatch, it returns maintenance 503. This tests the new app Worker directly and does not test public routing through the hostname.
+
+### Domain move rehearsal (needs the owner's OK before any step)
+
+Uses one throwaway hostname, `maint-test.gfcweather.com`, and two throwaway Workers. No production Worker, hostname, database or user data is touched.
+
+| # | Change in Cloudflare | How to undo |
+| --- | --- | --- |
+| 1 | Deploy Worker `gfc-rehearsal-app` (returns a fixed "app" text) with custom domain `maint-test.gfcweather.com`. Cloudflare adds the DNS record and certificate. | `wrangler delete --name gfc-rehearsal-app` |
+| 2 | Deploy Worker `gfc-rehearsal-maint` (copy of `cloudflare/maintenance/`, only this hostname, no service binding) claiming the same hostname. Record whether Wrangler moves it, asks, or refuses. | Redeploy step 1's Worker on the hostname |
+| 3 | If step 2 refuses: in the dashboard, Workers & Pages, `gfc-rehearsal-app`, Settings, Domains & Routes, remove the hostname, then repeat step 2. | Add the hostname back on the same screen |
+| 4 | Move the hostname back to `gfc-rehearsal-app` the same way, and time the gap. | Same as above |
+| 5 | Cleanup: delete both Workers, then confirm the `maint-test` DNS record and custom domain are gone. | Nothing to restore |
+
+Record the exact commands, output and gap length here before the outage window.
 
 ### Domain take-over and fallback
 
