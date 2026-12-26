@@ -17,9 +17,9 @@ import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
 
 beforeEach(() => __test.clearAuthCache());
 
-const call = (path, env, { method = 'GET', body } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
+const call = (path, env, { method = 'GET', body, authenticated = true } = {}) => worker.fetch(new Request(`https://beta.gfcweather.com${path}`, {
   method,
-  headers: { Authorization: `Bearer ${createToken()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+  headers: { ...(authenticated ? { Authorization: `Bearer ${createToken()}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {}),
 }), env);
 
@@ -731,6 +731,22 @@ test('lapsed premium keeps cloud cycle reads and deletes but refuses rename and 
   });
 });
 
+test('cloud cycle routes hide another account records and require sign-in', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  db.cloudCycles.set('other-user:private-cycle', { id: 'private-cycle', user_id: 'other-user', label: 'Private', cycle_date: '2026-10-15', metadata_json: '{}', payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '' });
+  const env = createEnv(db);
+  await withClerkFetch(async () => {
+    const listed = await call('/api/cloud-cycles', env);
+    assert.equal(listed.status, 200);
+    assert.deepStrictEqual((await listed.json()).cycles, []);
+    for (const [path, method] of [['/api/cloud-cycles/private-cycle', 'GET'], ['/api/cloud-cycles/private-cycle', 'PATCH'], ['/api/cloud-cycles/private-cycle', 'DELETE']]) {
+      const response = await call(path, env, { method, ...(method === 'PATCH' ? { body: { label: 'Changed' } } : {}) });
+      assert.equal(response.status, 404, `${method} ${path}`);
+    }
+  });
+});
+
 const cloudCycleQuotaDatabase = (count = 100) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
@@ -1077,6 +1093,16 @@ test('workflow awareness rejects invalid and over-quota writes and returns persi
   });
 });
 
+test('workflow awareness list does not expose another account records', async () => {
+  const db = new D1Mock();
+  db.workflowAwareness.set('other-user:private-cycle', { user_id: 'other-user', cycle_id: 'private-cycle', data_json: JSON.stringify(clientWorkflowRecord({ metadata: { cycleId: 'private-cycle' } })) });
+  await withClerkFetch(async () => {
+    const response = await call('/api/workflow-awareness', createEnv(db));
+    assert.equal(response.status, 200);
+    assert.deepStrictEqual((await response.json()).records, []);
+  });
+});
+
 const putWorkflowRecord = (db, record) => call('/api/workflow-awareness', createEnv(db), { method: 'PUT', body: { record } });
 
 test('workflow awareness accepts the client envelope and refuses envelope and metadata keys the Firestore rule rejects', async () => {
@@ -1180,6 +1206,24 @@ test('workflow awareness accepts maximum string lengths and refuses empty or ove
 });
 
 const putSettings = (db, settings) => call('/api/user/settings', createEnv(db), { method: 'PUT', body: { settings } });
+
+test('account settings and entitlement reads require sign-in and return only the signed-in account', async () => {
+  const db = new D1Mock();
+  db.settings.set('user_beta_test', JSON.stringify({ darkMode: true }));
+  db.settings.set('other-user', JSON.stringify({ darkMode: false }));
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false, billingStatus: 'canceled' }));
+  db.entitlements.set('other-user', JSON.stringify({ premiumActive: true, billingStatus: 'active' }));
+  await withClerkFetch(async () => {
+    for (const path of ['/api/user/settings', '/api/user/entitlement']) {
+      const denied = await call(path, createEnv(db), { authenticated: false });
+      assert.equal(denied.status, 401, path);
+    }
+    const settings = await call('/api/user/settings', createEnv(db));
+    assert.deepStrictEqual((await settings.json()).settings, { darkMode: true });
+    const entitlement = await call('/api/user/entitlement', createEnv(db));
+    assert.deepStrictEqual((await entitlement.json()).entitlement, { premiumActive: false, billingStatus: 'canceled' });
+  });
+});
 
 test('user settings refuse keys outside the Firestore settings allowlist and keep the stored document', async () => {
   const db = new D1Mock();
@@ -1346,6 +1390,20 @@ test('custom products validate IDs and support account-scoped CRUD with version 
     const remove = await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 2 } });
     assert.equal(remove.status, 200);
     assert.equal(db.customProducts.size, 0);
+  });
+});
+
+test('custom product writes refuse lapsed premium while reads and deletes remain available', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
+  const env = createEnv(db);
+  await withClerkFetch(async () => {
+    assert.equal((await createProduct(env, hostedProduct())).status, 200);
+    db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: false }));
+    assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
+    assert.equal((await patchProduct(env, 'product-1', 1, hostedProduct({ version: 2, updatedAt: '2026-10-02T00:00:00.000Z' }))).status, 403);
+    assert.equal((await call('/api/custom-products', env)).status, 200);
+    assert.equal((await call('/api/custom-products/product-1', env, { method: 'DELETE', body: { expectedVersion: 1 } })).status, 200);
   });
 });
 
