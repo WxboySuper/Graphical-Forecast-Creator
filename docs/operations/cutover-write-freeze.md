@@ -4,6 +4,8 @@ This runbook covers the freeze window of the one-way cutover from Firebase + the
 
 Nothing in this runbook deploys on its own. Each step is manual and needs the release owner's go-ahead.
 
+> **Dec 25: the cutover is a full scheduled outage.** The old APIs are stopped, not only frozen, so follow [Scheduled outage](cutover-runbook.md#scheduled-outage). The Firestore freeze rules and the export below still apply. The `GFC_WRITE_FREEZE` steps and their `503` checks are not used in that plan.
+
 ## 🧊 What is frozen
 
 | Layer | Switch | Writes | Reads |
