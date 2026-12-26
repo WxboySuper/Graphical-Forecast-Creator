@@ -185,39 +185,60 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 
 ### D1 restore rehearsal
 
-This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add `--remote`, use a deployed config, or use credentials. Run from the repository root with Wrangler installed. The local database name is an arbitrary label and is separate from the remote database of the same name.
+This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add `--remote`, use a deployed config, or use credentials. A Wrangler config is required so D1 has a declared binding. `d1 export` does not accept `--persist-to`; give each database its own temporary `--cwd` so export and execute use the same isolated `.wrangler/state` directory. Keep the full export and config outside the repository.
 
-1. Create two empty local databases by applying the checked-in migrations to each. The second database is the restore target.
+The restore target must be genuinely empty. Do not apply migrations to it first. A full D1 export includes the schema and `d1_migrations` rows, so pre-applying migrations makes import fail with a duplicate migration id.
 
-   ```powershell
-   $db = 'gfc-restore-source'
-   $restore = 'gfc-restore-empty'
-   $persist = Join-Path $env:TEMP ("gfc-restore-" + [guid]::NewGuid().ToString('N'))
-   Get-ChildItem cloudflare/migrations -Filter '*.sql' | Sort-Object Name | ForEach-Object {
-     wrangler d1 execute $db --local --persist-to $persist --file $_.FullName
-     wrangler d1 execute $restore --local --persist-to $persist --file $_.FullName
-   }
-   ```
+Run from the repository root in PowerShell. These commands were verified with Wrangler 4.177.0:
 
-   The unique persistence directory gives each rehearsal fresh local databases. Reuse `$persist` for every Wrangler command in this rehearsal.
+```powershell
+$temp = Join-Path $env:TEMP ('gfc-d1-restore-' + [guid]::NewGuid().ToString('N'))
+$sourceCwd = Join-Path $temp 'source'
+$restoreCwd = Join-Path $temp 'restore-empty'
+$config = Join-Path $temp 'wrangler.jsonc'
+$backup = Join-Path $temp 'synthetic-export.sql'
+New-Item -ItemType Directory -Path $sourceCwd, $restoreCwd | Out-Null
+$migrations = (Resolve-Path 'cloudflare/migrations').Path.Replace('\','/')
+$main = (Resolve-Path 'cloudflare/beta-clerk-d1-worker.mjs').Path.Replace('\','/')
+@"
+{
+  "`$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-local-restore-rehearsal",
+  "main": "$main",
+  "compatibility_date": "2026-09-29",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "gfc-restore-source", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "$migrations" },
+    { "binding": "RESTORE_DB", "database_name": "gfc-restore-target", "database_id": "00000000-0000-0000-0000-000000000002", "migrations_dir": "$migrations" }
+  ]
+}
+"@ | Set-Content -LiteralPath $config -Encoding utf8
 
-2. Insert one synthetic sentinel user, export the source database, and confirm the export is non-empty. Keep the export outside the repository.
+pnpm dlx wrangler@4 --version
+pnpm dlx wrangler@4 d1 migrations apply gfc-restore-source --local --cwd $sourceCwd --config $config --force
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+pnpm dlx wrangler@4 d1 export gfc-restore-source --local --cwd $sourceCwd --config $config --output $backup
+if (!(Test-Path -LiteralPath $backup) -or (Get-Item -LiteralPath $backup).Length -eq 0) { throw 'D1 export is missing or empty' }
+Get-FileHash -LiteralPath $backup -Algorithm SHA256
 
-   ```powershell
-   $backup = Join-Path $env:TEMP 'gfc-restore-synthetic.sql'
-   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 export $db --local --persist-to $persist --output $backup
-   if ((Get-Item $backup).Length -eq 0) { throw 'D1 export is empty' }
-   ```
+# Prove the target has no prior database state. Do not run migrations here.
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --file $backup
+```
 
-3. Add a second synthetic row after export, then import the backup into the empty local target:
+Compare row counts for every application table, plus `d1_migrations`, by querying each table in both databases. For example:
 
-   ```powershell
-   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 execute $restore --local --persist-to $persist --file $backup
-   ```
+```powershell
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --json --command "SELECT COUNT(*) AS row_count FROM users;"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --json --command "SELECT COUNT(*) AS row_count FROM users;"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --json --command "SELECT clerk_id FROM users ORDER BY clerk_id;"
+pnpm dlx wrangler@4 d1 export gfc-restore-source --local --cwd $sourceCwd --config $config --no-data --output (Join-Path $temp 'source-schema.sql')
+pnpm dlx wrangler@4 d1 export gfc-restore-target --local --cwd $restoreCwd --config $config --no-data --output (Join-Path $temp 'target-schema.sql')
+Get-FileHash (Join-Path $temp 'source-schema.sql'), (Join-Path $temp 'target-schema.sql') -Algorithm SHA256
+```
 
-4. Query both databases with `--local --persist-to $persist`. The target must have one user, the sentinel must exist, and `after-backup` must be absent. Compare counts for every application table against the source's pre-second-row backup state. Record Wrangler version, commands, backup hash, and counts in the private rehearsal log. This validates local import into an empty database only. It does not validate a remote restore or overwrite of a database with newer writes.
+**Verified locally on 2026-12-25 with Wrangler 4.177.0:** the 12,723-byte export was created with SHA-256 `3E9E976224E7F3F7A63C10794A8A2CFBF5D162C0A41B394CFBD9B39B3B7E8362`. Schema-only exports were each 11,154 bytes and both had SHA-256 `07AA7B13E18BA9E7071E9B44ED1B40112E9A98980AFEADB1AE2F1B42597C18A4`. Counts were `users` 2 in source and 1 in restored target; `user_settings`, `user_entitlements`, `user_metrics`, `cloud_cycles`, `workflow_awareness`, `custom_products`, `stripe_events`, `billing_cleanup_queue`, `product_metric_events`, `user_records`, `tstm_status_sync_locks`, `deleted_snapshots`, `deleted_account_billing`, `share_links`, and `share_link_reports` were 0 in both; `d1_migrations` was 10 in both. The source had `after-backup` and `restore-sentinel`; the target had only `restore-sentinel`. This confirms the target contains the backup state.
+
+The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1 binding. It also used a restore target that was not empty. The prior runbook additionally passed `--persist-to` to `d1 export`, which Wrangler 4.177.0 rejects; separate `--cwd` directories fix that mismatch. This rehearsal verifies only a local import into an empty local database. **Remote restore access and behavior remain unverified.** It does not verify overwriting a database with newer writes.
 
 **OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
