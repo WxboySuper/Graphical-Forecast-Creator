@@ -8,6 +8,14 @@ See also the [write freeze runbook](cutover-write-freeze.md), [release workflow]
 
 Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-go** until resolved.
 
+| Step | Pass condition | Current state |
+| --- | --- | --- |
+| Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | unverified |
+| Snapshot upload | Full production export passes the script dry run and every uploaded object reads back with matching SHA-256 | open |
+| v2.7 write freeze and prompt | v2.7 is published and deployed before the freeze window | open |
+| Apex `/api/*` forwarding | `gfc-marketing` no longer sends `/api/*` to the old `gfc-production` Worker (change held until cutover) | open |
+| Stripe webhook destination | Dashboard endpoint hostname and signing secret match the intended live backend | unverified |
+
 ## Before the window
 
 1. **Approve.** The release owner sets the window and approves the run.
@@ -24,15 +32,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
    ```
 
    Setting a secret before the Worker's first deploy is **UNVERIFIED**.
-9. **Full scheduled outage (decided Dec 25).** Everything goes offline behind a maintenance page, old and new, until the move is verified. Announce it as scheduled downtime. Follow [Scheduled outage](#scheduled-outage).
-
-## Scheduled outage
-
-### Maintenance page (not built yet: no-go)
-
-A small separate Worker that answers every request on `app.gfcweather.com`, `gfcweather.com` and `www.gfcweather.com` with a maintenance page, status `503` and `Retry-After`, including `/api/*` and `/version.json`. The release owner needs a private way through it to check the new system before the public sees it.
-
-**UNVERIFIED:** `deploy-production-clerk-d1.yml` deploys the new Worker with its `app.gfcweather.com` route, which would take the domain back from the maintenance page. The maintenance page work must solve this before the window.
+9. **Full scheduled outage (decided Dec 25).** Everything goes offline behind the maintenance page, old and new, until the move is verified. Announce it as scheduled downtime. Follow the [maintenance handoff](#scheduled-outage) steps near the end of this runbook.
 
 ### Stop the old system, in this order
 
@@ -47,7 +47,7 @@ Stripe events sent while the APIs are down fail and are retried. After D1 is liv
 
 ### 1. Stop every old writer
 
-Follow [Scheduled outage](#scheduled-outage). `pnpm run test:firestore-freeze` must have passed on the release commit.
+Follow the maintenance handoff steps under [Scheduled outage](#scheduled-outage). `pnpm run test:firestore-freeze` must have passed on the release commit.
 
 **No-go** if either old API still answers, or a test account can still write to Firestore.
 
@@ -88,7 +88,15 @@ Each line must be one entitlement object, or a D1 row with `data_json` containin
 
 ### 3. Upload the snapshot and verify it
 
-**PENDING:** the production snapshot upload script and its instructions are being built under #1913 and are not in the repository yet. Use that reviewed procedure to put the snapshot into `gfc-production-firestore-migration-snapshot`. **No-go** until it is merged and tested.
+Run the script first in dry-run mode (the default) against the completed, unfiltered export. Record its `Export sha256` in the private release log and compare its account count and `full-snapshot.jsonl sha256` with the approved inventory and export record. The script checks the manifest and project, document count, account file set and identity fields. It does not check the Worker's per-account or per-cycle import size limits; use the [migration rehearsal](../../cloudflare/migration-rehearsal/README.md) results for those limits.
+
+After owner approval and Cloudflare sign-in, upload using the exact digest from the dry run:
+
+```powershell
+node scripts/upload-production-snapshot.mjs --snapshot C:\private\gfc-production-snapshot --project <production Firebase project id> --upload --wrangler <path-to-pinned-wrangler.js> --expected-sha256 <Export sha256 from dry run>
+```
+
+The script uploads data, reads each object back and checks its SHA-256, then publishes `manifest.json` last. **No-go** unless it reports `Uploaded and verified` and the recorded counts and digest match. See [production snapshot upload](production-snapshot-upload.md) for export, dry-run, undo and cleanup steps.
 
 There is no bulk loader into D1. `cloudflare/beta-user-migration.mjs` imports one account at that person's first Clerk sign-in, reading `by-email/<sha256 of the normalized email>.json` and `manifest.json` from the `FIRESTORE_SNAPSHOT` bucket. Consequences:
 
@@ -118,11 +126,11 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-After D1 data is verified, point the live Stripe endpoint at `https://app.gfcweather.com/api/billing/webhook` if it does not already match, and confirm the signing secret belongs to that endpoint. Check delivery with a real event. Drain (decided Dec 25): let Stripe's retries arrive, then resend the remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. The live endpoint configuration is **UNVERIFIED**.
+Both backends receive Stripe events at `POST /api/billing/webhook`. The live Stripe dashboard endpoint hostname is **UNVERIFIED** and needs a dashboard sign-in. Inspect the endpoint URL and confirm its signing secret belongs to that endpoint. If it is `https://gfcweather.com/api/billing/webhook`, **move it to `app.gfcweather.com`**: the marketing Worker's `APP_WORKER` binding in `cloudflare/wrangler.marketing.jsonc` still points at the old `gfc-production` Worker, so apex `/api/*` would reach the stopped VPS after cutover. If it is `https://app.gfcweather.com/api/billing/webhook`, keep it on the production app Worker. If it uses another host, verify that host routes to the intended production backend before keeping or changing it. After D1 data is verified, check delivery with a real event and confirm the endpoint secret matches the configured production webhook secret. Let Stripe retries arrive, then resend remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that.
 
 ### 7. Finish the client transition
 
-Confirm the please-update prompt blocks old cloud features (**PENDING**, #1925), and that users are told how to get back into their accounts. Any user notice needs the owner's OK. `stable/2.x` ends 30 days after the v3 release.
+The please-update prompt and 2.x write freeze are merged and released as v2.7 (#2453). The v2.7 production deploy still waits for owner approval. Before the freeze window, verify the production VPS and frontend run v2.7 and confirm a frozen test account gets the prompt. Also tell users how to get back into their accounts; any user notice needs the owner's OK. `stable/2.x` ends 30 days after the v3 release.
 
 ## Paid users
 
@@ -185,39 +193,60 @@ wrangler secret put GFC_WRITE_FREEZE --config <worker config>   # value: true
 
 ### D1 restore rehearsal
 
-This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add `--remote`, use a deployed config, or use credentials. Run from the repository root with Wrangler installed. The local database name is an arbitrary label and is separate from the remote database of the same name.
+This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add `--remote`, use a deployed config, or use credentials. A Wrangler config is required so D1 has a declared binding. `d1 export` does not accept `--persist-to`; give each database its own temporary `--cwd` so export and execute use the same isolated `.wrangler/state` directory. Keep the full export and config outside the repository.
 
-1. Create two empty local databases by applying the checked-in migrations to each. The second database is the restore target.
+The restore target must be genuinely empty. Do not apply migrations to it first. A full D1 export includes the schema and `d1_migrations` rows, so pre-applying migrations makes import fail with a duplicate migration id.
 
-   ```powershell
-   $db = 'gfc-restore-source'
-   $restore = 'gfc-restore-empty'
-   $persist = Join-Path $env:TEMP ("gfc-restore-" + [guid]::NewGuid().ToString('N'))
-   Get-ChildItem cloudflare/migrations -Filter '*.sql' | Sort-Object Name | ForEach-Object {
-     wrangler d1 execute $db --local --persist-to $persist --file $_.FullName
-     wrangler d1 execute $restore --local --persist-to $persist --file $_.FullName
-   }
-   ```
+Run from the repository root in PowerShell. These commands were verified with Wrangler 4.177.0:
 
-   The unique persistence directory gives each rehearsal fresh local databases. Reuse `$persist` for every Wrangler command in this rehearsal.
+```powershell
+$temp = Join-Path $env:TEMP ('gfc-d1-restore-' + [guid]::NewGuid().ToString('N'))
+$sourceCwd = Join-Path $temp 'source'
+$restoreCwd = Join-Path $temp 'restore-empty'
+$config = Join-Path $temp 'wrangler.jsonc'
+$backup = Join-Path $temp 'synthetic-export.sql'
+New-Item -ItemType Directory -Path $sourceCwd, $restoreCwd | Out-Null
+$migrations = (Resolve-Path 'cloudflare/migrations').Path.Replace('\','/')
+$main = (Resolve-Path 'cloudflare/beta-clerk-d1-worker.mjs').Path.Replace('\','/')
+@"
+{
+  "`$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "gfc-local-restore-rehearsal",
+  "main": "$main",
+  "compatibility_date": "2026-09-29",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "gfc-restore-source", "database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "$migrations" },
+    { "binding": "RESTORE_DB", "database_name": "gfc-restore-target", "database_id": "00000000-0000-0000-0000-000000000002", "migrations_dir": "$migrations" }
+  ]
+}
+"@ | Set-Content -LiteralPath $config -Encoding utf8
 
-2. Insert one synthetic sentinel user, export the source database, and confirm the export is non-empty. Keep the export outside the repository.
+pnpm dlx wrangler@4 --version
+pnpm dlx wrangler@4 d1 migrations apply gfc-restore-source --local --cwd $sourceCwd --config $config --force
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+pnpm dlx wrangler@4 d1 export gfc-restore-source --local --cwd $sourceCwd --config $config --output $backup
+if (!(Test-Path -LiteralPath $backup) -or (Get-Item -LiteralPath $backup).Length -eq 0) { throw 'D1 export is missing or empty' }
+Get-FileHash -LiteralPath $backup -Algorithm SHA256
 
-   ```powershell
-   $backup = Join-Path $env:TEMP 'gfc-restore-synthetic.sql'
-   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 export $db --local --persist-to $persist --output $backup
-   if ((Get-Item $backup).Length -eq 0) { throw 'D1 export is empty' }
-   ```
+# Prove the target has no prior database state. Do not run migrations here.
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --file $backup
+```
 
-3. Add a second synthetic row after export, then import the backup into the empty local target:
+Compare row counts for every application table, plus `d1_migrations`, by querying each table in both databases. For example:
 
-   ```powershell
-   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 execute $restore --local --persist-to $persist --file $backup
-   ```
+```powershell
+pnpm dlx wrangler@4 d1 execute gfc-restore-source --local --cwd $sourceCwd --config $config --json --command "SELECT COUNT(*) AS row_count FROM users;"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --json --command "SELECT COUNT(*) AS row_count FROM users;"
+pnpm dlx wrangler@4 d1 execute gfc-restore-target --local --cwd $restoreCwd --config $config --json --command "SELECT clerk_id FROM users ORDER BY clerk_id;"
+pnpm dlx wrangler@4 d1 export gfc-restore-source --local --cwd $sourceCwd --config $config --no-data --output (Join-Path $temp 'source-schema.sql')
+pnpm dlx wrangler@4 d1 export gfc-restore-target --local --cwd $restoreCwd --config $config --no-data --output (Join-Path $temp 'target-schema.sql')
+Get-FileHash (Join-Path $temp 'source-schema.sql'), (Join-Path $temp 'target-schema.sql') -Algorithm SHA256
+```
 
-4. Query both databases with `--local --persist-to $persist`. The target must have one user, the sentinel must exist, and `after-backup` must be absent. Compare counts for every application table against the source's pre-second-row backup state. Record Wrangler version, commands, backup hash, and counts in the private rehearsal log. This validates local import into an empty database only. It does not validate a remote restore or overwrite of a database with newer writes.
+**Verified locally on 2026-12-25 with Wrangler 4.177.0:** the 12,723-byte export was created with SHA-256 `3E9E976224E7F3F7A63C10794A8A2CFBF5D162C0A41B394CFBD9B39B3B7E8362`. Schema-only exports were each 11,154 bytes and both had SHA-256 `07AA7B13E18BA9E7071E9B44ED1B40112E9A98980AFEADB1AE2F1B42597C18A4`. Counts were `users` 2 in source and 1 in restored target; `user_settings`, `user_entitlements`, `user_metrics`, `cloud_cycles`, `workflow_awareness`, `custom_products`, `stripe_events`, `billing_cleanup_queue`, `product_metric_events`, `user_records`, `tstm_status_sync_locks`, `deleted_snapshots`, `deleted_account_billing`, `share_links`, and `share_link_reports` were 0 in both; `d1_migrations` was 10 in both. The source had `after-backup` and `restore-sentinel`; the target had only `restore-sentinel`. This confirms the target contains the backup state.
+
+The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1 binding. It also used a restore target that was not empty. The prior runbook additionally passed `--persist-to` to `d1 export`, which Wrangler 4.177.0 rejects; separate `--cwd` directories fix that mismatch. This rehearsal verifies only a local import into an empty local database. **Remote restore access and behavior remain unverified.** It does not verify overwriting a database with newer writes.
 
 **OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
@@ -227,4 +256,24 @@ This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add 
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
 
+## Scheduled outage
 
+### Maintenance page
+
+`cloudflare/maintenance/` is a separate Worker with custom domains for `app.gfcweather.com`, `gfcweather.com` and `www.gfcweather.com`. It returns 503, `Retry-After: 300` and `Cache-Control: no-store` on every route. API and version paths receive JSON; browser paths receive HTML.
+
+Set `BYPASS_SECRET` as a Worker secret at deploy time with `wrangler secret put BYPASS_SECRET --config cloudflare/maintenance/wrangler.jsonc`. Never put the value in source, logs or this runbook. The owner sends `X-GFC-Maintenance-Bypass` with that exact value. When configured and matched, the maintenance Worker forwards the original request to service binding `CUTOVER_APP` (`gfc-production-clerk-d1`). Without the secret, or on mismatch, it returns maintenance 503. This tests the new app Worker directly and does not test public routing through the hostname.
+
+### Domain take-over and fallback
+
+Custom domains can belong to only one Worker. `cloudflare/wrangler.production.jsonc` assigns `app.gfcweather.com` to `gfc-production`; `cloudflare/wrangler.marketing.jsonc` assigns apex and `www` to `gfc-marketing`. The production Clerk+D1 workflow deploys the route declared in `wrangler.production.clerk-d1.generated.jsonc`, derived from the source config, so it will attempt to claim `app.gfcweather.com`.
+
+**UNVERIFIED:** Wrangler/Cloudflare custom-domain reassignment behavior has not been exercised. Before the outage window, verify the commands below against a disposable hostname in the same account and update this section with the observed output and exact supported detach command. Do not treat a successful code test as proof of Cloudflare routing behavior.
+
+Planned handoff, after the command sequence is verified:
+
+1. Deploy `gfc-maintenance` with the three routes and set `BYPASS_SECRET` out of band. Verify each public hostname returns 503 for `/`, `/api/health` and `/version.json`.
+2. For each destination Worker, detach the overlapping hostname from `gfc-maintenance` using the verified Cloudflare/Wrangler route removal operation, then deploy the destination config immediately. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. This creates a possible brief gap per hostname.
+3. If cutover fails, detach each hostname from its destination Worker, then re-deploy maintenance with that hostname. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
+
+Until route detachment and reassignment are rehearsed, this remains a no-go. The bypass binding target and local response behavior are covered by tests; live Cloudflare ownership transfer is not verified.
