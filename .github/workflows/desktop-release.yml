@@ -102,7 +102,6 @@ jobs:
             name: macos
             dist: dist:mac
     runs-on: ${{ matrix.os }}
-    if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
     timeout-minutes: 45
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -228,6 +227,7 @@ jobs:
           node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS" "$AUTH_BACKEND"
 
       - name: Build the installer
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         shell: bash
         env:
@@ -240,6 +240,7 @@ jobs:
             -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-${CHANNEL}"
 
       - name: Upload installer artifacts
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.name }}
