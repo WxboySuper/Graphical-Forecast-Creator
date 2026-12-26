@@ -1,0 +1,72 @@
+docs/operations/account-recovery.md
+  s_668b02ec3e8ea4::t_6809059ee97138 47
+src/features/shareLinks/SharedForecastPage.tsx
+  s_668b02ec3e8ea4::t_6809059ee97138 16-42,95
+  s_668b02ec3e8ea4::t_2d4af71d738c1b 72,81
+.github/workflows/desktop-release.yml
+  s_668b02ec3e8ea4::t_6809059ee97138 110,120,128,137,143,149,167,188,207,212,217,239,252
+cloudflare/share-links.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 8-9,19,22,27,43,54,60-64,125-131,133-137,139-143
+cloudflare/migrations/0010_share_link_reports.sql
+  s_668b02ec3e8ea4::t_6809059ee97138 1-11
+package.json
+  s_668b02ec3e8ea4::t_6809059ee97138 3
+docs/operations/cutover-runbook.md
+  s_668b02ec3e8ea4::t_6809059ee97138 27-44,48,50,52,95,154-162,188,190-217,220
+cloudflare/share-links.test.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 9,61,124-126,292-338,382-412
+CHANGELOG.md
+  s_668b02ec3e8ea4::t_6809059ee97138 51
+cloudflare/share-link-responses.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 1-7
+docs/agents/release-ops.md
+  s_668b02ec3e8ea4::t_6809059ee97138 125-147
+docs/operations/cutover-write-freeze.md
+  s_668b02ec3e8ea4::t_6809059ee97138 7-8
+src/features/shareLinks/SharedForecastPage.test.tsx
+  s_668b02ec3e8ea4::t_6809059ee97138 72-96
+cloudflare/beta-worker-test-mock.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 687
+cloudflare/beta-worker-rate-limit.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 23
+cloudflare/share-link-reports.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 1-44
+scripts/lib/desktop-release-workflow.test.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 41-53
+cloudflare/beta-admin-metrics.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 3
+cloudflare/beta-api-fixtures.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 1-109
+.github/workflows/ci.yml
+  s_668b02ec3e8ea4::t_6809059ee97138 336-343
+cloudflare/production-api-parity.test.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 142
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_668b02ec3e8ea4::t_6809059ee97138 71-72
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 4,11,13,3279-3291,3293,3297-3298,3302,3315-3316,3328-3330
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_668b02ec3e8ea4::t_6809059ee97138 58-59
+docs/operations/v3-account-secret-inventory.md
+  s_668b02ec3e8ea4::t_6809059ee97138 7,11-18
+cloudflare/beta-clerk-d1-worker.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 14,1625,1789,2065,2081-2089
+cloudflare/production-api-contract.test.mjs
+  s_668b02ec3e8ea4::t_6809059ee97138 1-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b5afcf143c35340e3bb8ef947a1b89340fb20a3e",
+  "prompts": {},
+  "sessions": {
+    "s_668b02ec3e8ea4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b082-0fe7-79b0-bc92-b4abf9216ef2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
