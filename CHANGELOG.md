@@ -19,6 +19,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ## v2.7
 
+#### Added
+
+- **Desktop beta downloads:** The homepage now links to the newest available Windows, Linux, and unsigned macOS beta installers.
+
 #### Fixed
 
 - **Please-update prompt for the v3 cutover:** When the server says writes are frozen for the move to v3, or a cloud write is refused after v3 is published, this version asks you to reload GFC. Ordinary server and network errors do not show the prompt.
