@@ -1,0 +1,102 @@
+src/pages/AccountBillingCard.test.tsx
+  s_90fd520d333d33::t_e6da1972ce7ffc 122-159
+src/billing/PremiumTrialReminder.tsx
+  s_90fd520d333d33::t_93dd8876f1b395 1
+  s_90fd520d333d33::t_e6da1972ce7ffc 5-15,36,60
+  s_90fd520d333d33::t_db225f905ec2ec 65
+  s_90fd520d333d33::t_6772ede093af62 2-4,16-35,37-59,61-64
+cloudflare/premium-trial.mjs
+  s_90fd520d333d33::t_6772ede093af62 7-8,10-13,16-25,35
+  s_90fd520d333d33::t_a36f2936b550f9 6,14-15,37
+  s_90fd520d333d33::t_55af99c71b8b04 9,26-34,36
+  s_90fd520d333d33::t_8533684e0ed598 1-5
+src/pages/AccountBillingCard.tsx
+  s_90fd520d333d33::t_6772ede093af62 149,153-154,167-168,232-233,240-243
+  s_90fd520d333d33::t_db225f905ec2ec 17,130-131,163,200,202,212-231,244-245
+  s_90fd520d333d33::t_55af99c71b8b04 234-239
+  s_90fd520d333d33::t_85f74442bb4c70 144-146,201
+scripts/v3-testmode/setup.mjs
+  s_90fd520d333d33::t_6772ede093af62 20,23-24
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_90fd520d333d33::t_3724fd919bd833 13,1554-1563
+  s_90fd520d333d33::t_7c6e7bbd7c9caa 1587-1607,1609-1617
+  s_90fd520d333d33::t_6907778227004c 1539-1541,1564-1586,1618-1628
+  s_90fd520d333d33::t_6f84caaa10f088 1608
+server/premium-trial.js
+  s_90fd520d333d33::t_6772ede093af62 53-61
+  s_90fd520d333d33::t_454eaaa4968f29 30,33-34,37,75
+  s_90fd520d333d33::t_db225f905ec2ec 1-10,12-29,31-32,35-36,38-52,62-74
+  s_90fd520d333d33::t_65bdf1c43142d1 11,76
+server/billing-config.js
+  s_90fd520d333d33::t_f8af3094cfb6fa 7-8,147
+cloudflare/migrations/0011_premium_trials.sql
+  s_90fd520d333d33::t_55af99c71b8b04 1-19
+  s_90fd520d333d33::t_6772ede093af62 20
+server/premium-trial-store.js
+  s_90fd520d333d33::t_a36f2936b550f9 1-30,41-63
+  s_90fd520d333d33::t_6f84caaa10f088 31-40,65
+  s_90fd520d333d33::t_49b494a3d80f02 64
+cloudflare/beta-worker-auth.mjs
+  s_90fd520d333d33::t_3724fd919bd833 94,107,115,120-121,125,130
+cloudflare/beta-clerk-d1-worker.mjs
+  s_90fd520d333d33::t_be51f3734dc448 135
+  s_90fd520d333d33::t_3724fd919bd833 1738-1741
+  s_90fd520d333d33::t_db8307bfa50afd 1579-1583
+  s_90fd520d333d33::t_6f84caaa10f088 1578,1584
+  s_90fd520d333d33::t_6772ede093af62 258-259,2171-2174
+  s_90fd520d333d33::t_55af99c71b8b04 2169-2170
+  s_90fd520d333d33::t_fcbb4da798f1a1 23-24,27,232-234,253-257,260-263,265-275,277-290,293-309,311-312,320-321,324-328,330-331,1159,1237-1245,1476,1724
+  s_90fd520d333d33::t_db225f905ec2ec 310
+  s_90fd520d333d33::t_a36f2936b550f9 25-26,28,276,291-292
+  s_90fd520d333d33::t_d262b9001e033a 264
+  s_90fd520d333d33::t_454eaaa4968f29 329
+  s_90fd520d333d33::t_6f918b6df1e191 322-323
+server/billing-webhook.test.js
+  s_90fd520d333d33::t_454eaaa4968f29 22,73,214-228,244-278,282-283
+  s_90fd520d333d33::t_6bd7ae986ee9d1 11-13,229-243,279-281
+docs/agents/feature-exposure.md
+  s_90fd520d333d33::t_a36f2936b550f9 56-64
+  s_90fd520d333d33::t_55af99c71b8b04 65
+server/billing.js
+  s_90fd520d333d33::t_454eaaa4968f29 388
+  s_90fd520d333d33::t_a36f2936b550f9 282-283,286,297-303,498,513,568-569
+  s_90fd520d333d33::t_6907778227004c 313,684
+  s_90fd520d333d33::t_6772ede093af62 268-269,279-280,290-292
+  s_90fd520d333d33::t_f8af3094cfb6fa 41-44,265-267,270-273,275-278,281,284-285,287-289,293-296,304-308,310-311,339,350-354,379-380,383-387,389-391,490-497,499,502-504,512,514-516,570-571
+  s_90fd520d333d33::t_d262b9001e033a 274
+  s_90fd520d333d33::t_db225f905ec2ec 309
+  s_90fd520d333d33::t_7ec4701dc3a278 381-382
+server/premium-trial-checkout.js
+  s_90fd520d333d33::t_db225f905ec2ec 1-36,48-63
+  s_90fd520d333d33::t_1f6f8297fad225 64
+  s_90fd520d333d33::t_33304dc25d74d7 43-44
+  s_90fd520d333d33::t_be51f3734dc448 37-42,45-47
+cloudflare/premium-trial.test.mjs
+  s_90fd520d333d33::t_a36f2936b550f9 1-16,18,20-57,59-60,62-63
+  s_90fd520d333d33::t_55af99c71b8b04 17,19,58,61
+  s_90fd520d333d33::t_6907778227004c 64
+server/billing-entitlement-builders.js
+  s_90fd520d333d33::t_f8af3094cfb6fa 7-8,56
+src/billing/EntitlementProvider.tsx
+  s_90fd520d333d33::t_db225f905ec2ec 43-44,46,55,70-72,90-91,95,142,199,506-507,510-513,584,588-592,601,604
+src/App.tsx
+  s_90fd520d333d33::t_db225f905ec2ec 27,174
+server/flags.json
+  s_90fd520d333d33::t_b8f99c994183ee 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "16841379e5067b2d2a1cc3fe26e9452408dd9cda",
+  "prompts": {},
+  "sessions": {
+    "s_90fd520d333d33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b3ed-861f-75f1-927d-30fcc908a3eb",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
