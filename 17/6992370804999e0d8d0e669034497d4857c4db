@@ -1,0 +1,19 @@
+.github/workflows/opencode-changelog-audit.yml
+  s_0fe7cce7bb0462::t_a982522e8cfa49 70,98,129-130,132-133,142,148,157,198,202,204,235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "176992370804999e0d8d0e669034497d4857c4db",
+  "prompts": {},
+  "sessions": {
+    "s_0fe7cce7bb0462": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af44-289c-7650-aa09-bc5a5bb04950",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
