@@ -175,29 +175,32 @@ This rehearsal uses Wrangler's local SQLite-backed D1 database only. Do not add 
    ```powershell
    $db = 'gfc-restore-source'
    $restore = 'gfc-restore-empty'
+   $persist = Join-Path $env:TEMP ("gfc-restore-" + [guid]::NewGuid().ToString('N'))
    Get-ChildItem cloudflare/migrations -Filter '*.sql' | Sort-Object Name | ForEach-Object {
-     wrangler d1 execute $db --local --file $_.FullName
-     wrangler d1 execute $restore --local --file $_.FullName
+     wrangler d1 execute $db --local --persist-to $persist --file $_.FullName
+     wrangler d1 execute $restore --local --persist-to $persist --file $_.FullName
    }
    ```
+
+   The unique persistence directory gives each rehearsal fresh local databases. Reuse `$persist` for every Wrangler command in this rehearsal.
 
 2. Insert one synthetic sentinel user, export the source database, and confirm the export is non-empty. Keep the export outside the repository.
 
    ```powershell
    $backup = Join-Path $env:TEMP 'gfc-restore-synthetic.sql'
-   wrangler d1 execute $db --local --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 export $db --local --output $backup
+   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('restore-sentinel','sentinel@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+   wrangler d1 export $db --local --persist-to $persist --output $backup
    if ((Get-Item $backup).Length -eq 0) { throw 'D1 export is empty' }
    ```
 
 3. Add a second synthetic row after export, then import the backup into the empty local target:
 
-   ```bash
-   wrangler d1 execute gfc-restore-source --local --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
-   wrangler d1 execute gfc-restore-empty --local --file "$env:TEMP/gfc-restore-synthetic.sql"
+   ```powershell
+   wrangler d1 execute $db --local --persist-to $persist --command "INSERT INTO users (clerk_id,email,email_verified,created_at,updated_at) VALUES ('after-backup','after@example.invalid',1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');"
+   wrangler d1 execute $restore --local --persist-to $persist --file $backup
    ```
 
-4. Query both databases. The target must have one user, the sentinel must exist, and `after-backup` must be absent. Compare counts for every application table against the source's pre-second-row backup state. Record Wrangler version, commands, backup hash, and counts in the private rehearsal log. This validates local import into an empty database only. It does not validate a remote restore or overwrite of a database with newer writes.
+4. Query both databases with `--local --persist-to $persist`. The target must have one user, the sentinel must exist, and `after-backup` must be absent. Compare counts for every application table against the source's pre-second-row backup state. Record Wrangler version, commands, backup hash, and counts in the private rehearsal log. This validates local import into an empty database only. It does not validate a remote restore or overwrite of a database with newer writes.
 
 **OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
