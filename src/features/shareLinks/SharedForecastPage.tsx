@@ -36,7 +36,7 @@ function ProductView({ areas, discussion }: SharedProduct) {
     {areas.length > 0 && <SharedForecastMap areas={areas} />}
     {areas.map((area, index) => <section key={index}>
       <h2>{area.title}</h2>
-      <p>{area.hazard}{area.confidence !== undefined && ' ? ' + area.confidence + '% confidence'}</p>
+      <p>{area.hazard}{area.confidence !== undefined && ', ' + area.confidence + '% confidence'}</p>
       <p>{area.validStart} to {area.validEnd}</p>
     </section>)}
     <section className="shared-forecast__discussion"><h2>Discussion</h2><p>{discussion}</p></section>
