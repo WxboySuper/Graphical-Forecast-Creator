@@ -6,7 +6,8 @@
  */
 const REPO_URL = 'https://github.com/WxboySuper/Graphical-Forecast-Creator';
 const RELEASES_API = 'https://api.github.com/repos/WxboySuper/Graphical-Forecast-Creator/releases?per_page=100';
-export const RELEASES_PAGE = `${REPO_URL}/releases`;
+// Beta builds are prereleases, so the fallback lists those.
+export const RELEASES_PAGE = `${REPO_URL}/releases?q=prerelease%3Atrue`;
 
 const PLATFORMS = {
   windows: { feed: 'latest.yml', extension: '.exe' },
@@ -15,6 +16,8 @@ const PLATFORMS = {
 };
 
 const CACHE = { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 300, '300-599': 30 } } };
+// A stalled GitHub request must not stop the next source from being tried.
+const options = (extra = {}) => ({ ...CACHE, signal: AbortSignal.timeout(3000), ...extra });
 const BETA_VERSION = /^\d+\.\d+\.\d+-beta\.\d+$/;
 const FILE_NAME = /^[A-Za-z0-9._-]+$/;
 
@@ -27,15 +30,18 @@ export const downloadPlatform = (pathname) => {
 const yamlValue = (text, key) => new RegExp(`^${key}: *(\\S+)\\s*$`, 'm').exec(text)?.[1] ?? '';
 
 const fromFeed = async ({ feed, extension }, fetcher) => {
-  const response = await fetcher(`${REPO_URL}/releases/download/desktop-channel-beta/${feed}`, CACHE);
+  const response = await fetcher(`${REPO_URL}/releases/download/desktop-channel-beta/${feed}`, options());
   if (!response.ok) return null;
   const text = await response.text();
   const version = yamlValue(text, 'version');
-  const file = yamlValue(text, 'path');
-  if (!BETA_VERSION.test(version) || !FILE_NAME.test(file) || !file.toLowerCase().endsWith(extension)) return null;
+  // The installer may be listed only under files, so read every entry.
+  const file = [...text.matchAll(/^ *(?:- )?(?:url|path): *(\S+)\s*$/gm)]
+    .map(([, name]) => name)
+    .find((name) => FILE_NAME.test(name) && name.toLowerCase().endsWith(extension));
+  if (!file || !BETA_VERSION.test(version)) return null;
   const url = `${REPO_URL}/releases/download/v${version}/${file}`;
   // GitHub answers an existing asset with a redirect to its storage.
-  const probe = await fetcher(url, { method: 'HEAD', redirect: 'manual', ...CACHE });
+  const probe = await fetcher(url, options({ method: 'HEAD', redirect: 'manual' }));
   return probe.status >= 200 && probe.status < 400 ? url : null;
 };
 
@@ -43,10 +49,8 @@ const isBeta = (release) => !release.draft && /^v\d+\.\d+\.\d+-beta\.\d+$/.test(
 const publishedAt = (release) => Date.parse(release.published_at) || 0;
 
 const fromReleases = async ({ extension }, fetcher) => {
-  const response = await fetcher(RELEASES_API, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'gfc-marketing' },
-    ...CACHE,
-  });
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'gfc-marketing' };
+  const response = await fetcher(RELEASES_API, options({ headers }));
   if (!response.ok) return null;
   const releases = (await response.json()).filter(isBeta).sort((a, b) => publishedAt(b) - publishedAt(a));
   const assets = releases.flatMap((release) => release.assets ?? []);

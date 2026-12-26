@@ -78,9 +78,8 @@ export default {
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
-    if (appRedirect) return appRedirect;
-    const hostRedirect = canonicalRedirect(url, env);
-    if (hostRedirect) return hostRedirect;
+    const siteRedirect = appRedirect ?? canonicalRedirect(url, env);
+    if (siteRedirect) return siteRedirect;
     const platform = downloadPlatform(url.pathname);
     if (platform) return downloadRedirect(request, platform);
     if (isApiPath(url.pathname)) return proxyMarketingApi(request, env, configuration.appOrigin);
