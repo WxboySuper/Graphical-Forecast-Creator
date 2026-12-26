@@ -10,7 +10,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 | Step | Pass condition | Current state |
 | --- | --- | --- |
-| Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | unverified |
+| Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | rehearsed on a test hostname 2026-12-26 |
 | Snapshot upload | Full production export passes the script dry run and every uploaded object reads back with matching SHA-256 | open |
 | v2.7 write freeze and prompt | v2.7 is published and deployed before the freeze window | open |
 | Apex `/api/*` forwarding | `gfc-marketing` no longer sends `/api/*` to the old `gfc-production` Worker (change held until cutover) | open |
@@ -37,7 +37,7 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 ### Stop the old system, in this order
 
 1. **Block old publishing.** `gh workflow disable deploy-main-to-vps.yml`. This stops both release-triggered and manual old deploys, which would otherwise bring back the old Worker and API. Check that no run of it is queued or waiting for approval, and cancel any that is. Leave `release-stable.yml` enabled; v3 is published with it.
-2. **Put up the maintenance page** on all three hostnames. This takes them away from `gfc-production` and `gfc-marketing`. Keep both Workers deployed for the fallback. Domain steps are **UNVERIFIED**.
+2. **Put up the maintenance page** on all three hostnames. This takes them away from `gfc-production` and `gfc-marketing`. Keep both Workers deployed for the fallback. Domain steps were rehearsed on a test hostname.
 3. **Stop both old APIs:** `pm2 stop gfc-analytics gfc-staging-analytics`, then `pm2 save` so a restart of the host does not start them again. Confirm with `pm2 status`.
 4. **Deploy the Firestore freeze rules** ([write freeze runbook](cutover-write-freeze.md)). Still required: tabs that are already open, and installed desktop apps, write straight to Firestore and never see the maintenance page. Keep these rules after a successful move.
 
@@ -279,6 +279,10 @@ The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
 
+#### Remote restore test (run 2026-12-26, owner approved)
+
+Run against a throwaway remote database `gfc-scratch-restore` with synthetic data only: apply all 10 migrations, insert 5 users with settings, entitlements, metrics and 20 cloud cycles (about 1 MB), `wrangler d1 export --remote`, delete the database, create it again empty, then `wrangler d1 execute --remote --file backup.sql --yes`. The import took 4 seconds. Row counts, payload byte total, settings text (with quotes and semicolons), triggers (14), indexes (32) and migration rows (10) matched exactly. The database was deleted afterwards. Not covered: production-sized data, the R2 copy of the backup, and restoring over a database that already has tables.
+
 ## Scheduled outage
 
 ### Maintenance page
@@ -303,16 +307,32 @@ After every move, open `https://maint-test.gfcweather.com`: expect the fixed app
 
 Record the exact commands, output, public responses and gap length here before the outage window.
 
+#### Result (run 2026-12-26, owner approved, Wrangler 4.177.0)
+
+Commands, run non-interactively from a scratch folder outside the repo:
+
+| Step | Command | Public response afterwards |
+| --- | --- | --- |
+| 1 | `wrangler deploy --config app.jsonc` | 200 `app` |
+| 2 | `wrangler deploy --config maint.jsonc` (same hostname) | 503, `Cache-Control: no-store`, maintenance JSON on `/api/health` |
+| 4 | `wrangler deploy --config app.jsonc` | 200 `app` |
+| 5 | `wrangler delete --name gfc-rehearsal-maint --force`, then `gfc-rehearsal-app` | Workers gone; hostname has no A or AAAA record |
+
+- Each deploy exited 0 and printed `maint-test.gfcweather.com (custom domain)`. Wrangler **did not ask or refuse**: it moved the hostname from the other Worker on its own, so step 3 was not needed.
+- Polled about every 1.4 seconds during steps 2 and 4: the response went straight from 200 to 503 and back, with no failed request seen.
+- **Caution:** because the takeover is silent, any deploy of a config that lists a production hostname takes it, including an old workflow run during the outage. Keep the old deploy workflow disabled.
+- Not covered: moving the apex and `www` themselves, and a moved hostname while clients hold open connections.
+
 ### Domain take-over and fallback
 
 Custom domains can belong to only one Worker. `cloudflare/wrangler.production.jsonc` assigns `app.gfcweather.com` to `gfc-production`; `cloudflare/wrangler.marketing.jsonc` assigns apex and `www` to `gfc-marketing`. The production Clerk+D1 workflow deploys the route declared in `wrangler.production.clerk-d1.generated.jsonc`, derived from the source config, so it will attempt to claim `app.gfcweather.com`.
 
-**UNVERIFIED:** Wrangler/Cloudflare custom-domain reassignment behavior has not been exercised. Before the outage window, verify the commands below against a disposable hostname in the same account and update this section with the observed output and exact supported detach command. Do not treat a successful code test as proof of Cloudflare routing behavior.
+A disposable hostname in the same account moved between two Workers with a plain `wrangler deploy` of the destination config (see the rehearsal result above). No separate detach step was needed.
 
 Planned handoff, after the command sequence is verified:
 
 1. Deploy `gfc-maintenance` with the three routes and set `BYPASS_SECRET` out of band. Verify each public hostname returns 503 for `/`, `/api/health` and `/version.json`.
-2. For each destination Worker, detach the overlapping hostname from `gfc-maintenance` using the verified Cloudflare/Wrangler route removal operation, then deploy the destination config immediately. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. This creates a possible brief gap per hostname.
-3. If cutover fails, detach each hostname from its destination Worker, then re-deploy maintenance with that hostname. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
+2. For each destination Worker, deploy the destination config; Wrangler moves the hostname from `gfc-maintenance`. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. No gap was seen in the rehearsal.
+3. If cutover fails, re-deploy maintenance with its routes; it takes the hostnames back. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
 
-Until route detachment and reassignment are rehearsed, this remains a no-go. The bypass binding target and local response behavior are covered by tests; live Cloudflare ownership transfer is not verified.
+The bypass binding target and local response behavior are covered by tests; the live transfer was verified on a disposable hostname only.
