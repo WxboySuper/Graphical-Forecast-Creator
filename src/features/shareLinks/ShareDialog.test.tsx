@@ -114,3 +114,18 @@ it('includes the workflow discussion on Day 5 without sharing Day 4 maps', async
   const body = JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body);
   expect(body.snapshot.days).toMatchObject([{ day: 5, discussion: { diyContent: 'Wind', validStart: '2026-05-02T12:00:00Z', validEnd: '2026-05-03T12:00:00Z' } }]);
 });
+it('publishes the whole Mesoscale discussion without model context or days', async () => {
+  reply({ limit: 3, links: [] });
+  reply({ link: { ...link, days: [] } }, 201);
+  const product = { areas: [], discussion: 'Gusts', modelContext: { modelId: 'private' } };
+  render(<ShareDialog workspace="mesoscale" product={product} uid="owner" />);
+  fireEvent.click(screen.getByText('Share'));
+  expect(screen.queryByText('Forecast days')).toBeNull();
+  const button = await screen.findByText('Create link');
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await screen.findByText('Copy link');
+  expect(JSON.parse((fetchBetaApi as jest.Mock).mock.calls[1][1].body).snapshot).toEqual({
+    workspaceId: 'mesoscale', schemaVersion: 1, areas: [], discussion: 'Gusts',
+  });
+});

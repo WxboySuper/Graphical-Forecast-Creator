@@ -7,6 +7,7 @@ import worker, { __test } from './beta-clerk-d1-worker.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { purgeExpiredShareLinks, handlePublicShareLinkRequest, MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
+import { parseShareRequest } from './share-snapshot.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -363,6 +364,20 @@ test('deleting an account deletes its links, even while the feature is off', asy
   env.GFC_FLAG_TARGET = 'local';
   assert.equal((await readShare(env, mine)).status, 404);
   assert.equal((await readShare(env, theirs)).status, 200);
+});
+test('shares a whole Mesoscale product without draft context or Severe days', async () => {
+  const env = await createEnv();
+  const area = { title: 'West', hazard: 'Wind', confidence: 0, geometry: polygon().geometry,
+    validStart: '2026-10-15T12:00:00Z', validEnd: '2026-10-15T18:00:00Z' };
+  const product = { schemaVersion: 1, workspaceId: 'mesoscale', areas: [area], discussion: 'Gusts' };
+  assert.equal(parseShareRequest({ displayName: 'A', snapshot: product }, false), null);
+  for (const invalid of [{ modelContext: {} }, { days: [] }, { areas: [{ ...area, confidence: 101 }] },
+    { areas: [{ ...area, geometry: { type: 'Polygon', coordinates: [] } }] }]) {
+    assert.equal((await create(env, { snapshot: { ...product, ...invalid } })).status, 400);
+  }
+  const id = await createId(env, { snapshot: product });
+  assert.deepEqual((await (await readShare(env, id)).json()).share.snapshot, product);
+  assert.deepEqual((await (await call(env, '/api/share-links')).json()).links[0].days, []);
 });
 
 test('deleting an account removes reports filed by that account', async () => {

@@ -10,6 +10,12 @@ const MAX_DISPLAY_NAME = 80;
 const MAX_SHORT_TEXT = 64;
 const MAX_DISCUSSION_TEXT = 20_000;
 const MAX_DIY_TEXT = 100_000;
+const MAX_MESOSCALE_AREAS = 20;
+const MAX_MESOSCALE_TITLE = 200;
+const MAX_MESOSCALE_HAZARD = 120;
+const MAX_MESOSCALE_POLYGON_VERTICES = 5000;
+const MAX_MESOSCALE_LONGITUDE = 180;
+const MAX_MESOSCALE_DISCUSSION = 50_000;
 const PROBABILITY_LABEL = /^[A-Za-z0-9 %#+.-]{1,16}$/;
 const DAY_OUTLOOKS = [
   [1, 2, ['tornado', 'wind', 'hail', 'categorical']],
@@ -132,6 +138,44 @@ const chosenDisplayName = (value = '') => {
   return name || DEFAULT_SHARE_DISPLAY_NAME;
 };
 
+const areaTime = (value) => {
+  ensure(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(text(value, 64)));
+  ensure(Number.isFinite(Date.parse(value)));
+  return value;
+};
+
+const areaPolygon = (value) => {
+  record(value, ['type', 'coordinates']);
+  ensure(value.type === 'Polygon');
+  const coordinates = polygon(value.coordinates);
+  const points = value.coordinates.flat();
+  ensure(points.length <= MAX_MESOSCALE_POLYGON_VERTICES
+    && points.every(point => point.length === 2 && Math.abs(point[0]) <= MAX_MESOSCALE_LONGITUDE));
+  return { type: 'Polygon', coordinates };
+};
+
+const sharedArea = (value) => {
+  record(value, ['title', 'hazard', 'confidence', 'validStart', 'validEnd', 'geometry']);
+  const title = text(value.title, MAX_MESOSCALE_TITLE);
+  const hazard = text(value.hazard, MAX_MESOSCALE_HAZARD);
+  ensure(title.trim() && hazard.trim());
+  const validStart = areaTime(value.validStart);
+  const validEnd = areaTime(value.validEnd);
+  ensure(Date.parse(validStart) <= Date.parse(validEnd));
+  const { confidence } = value;
+  if (confidence !== undefined) ensure(Number.isFinite(confidence) && confidence >= 0 && confidence <= 100);
+  return { title, hazard, confidence, validStart, validEnd, geometry: areaPolygon(value.geometry) };
+};
+
+const mesoscaleSnapshot = (value) => {
+  record(value, ['schemaVersion', 'workspaceId', 'areas', 'discussion']);
+  ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && list(value.areas).length <= MAX_MESOSCALE_AREAS);
+  const areas = value.areas.map(sharedArea);
+  const discussion = text(value.discussion, MAX_MESOSCALE_DISCUSSION);
+  ensure(areas.length || discussion.trim());
+  return { schemaVersion: SHARE_SNAPSHOT_VERSION, workspaceId: 'mesoscale', areas, discussion };
+};
+
 const forecastSnapshot = (value, displayName) => {
   record(value, ['schemaVersion', 'workspaceId', 'cycleDate', 'days']);
   ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && value.workspaceId === 'severe');
@@ -143,10 +187,13 @@ const forecastSnapshot = (value, displayName) => {
 };
 
 /** Returns `{ displayName, snapshot }` rebuilt from a create request, or null when the request is not acceptable. */
-export function parseShareRequest(body) {
+export function parseShareRequest(body, allowMesoscale = false) {
   try {
     record(body, ['displayName', 'snapshot']);
     const displayName = chosenDisplayName(body.displayName);
+    if (allowMesoscale && body.snapshot?.workspaceId === 'mesoscale') {
+      return { displayName, snapshot: mesoscaleSnapshot(body.snapshot) };
+    }
     return { displayName, snapshot: forecastSnapshot(body.snapshot, displayName) };
   } catch (error) {
     if (error instanceof InvalidSnapshot) return null;

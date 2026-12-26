@@ -6,11 +6,23 @@ import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
 import { flag } from '../../config/flags';
 import type { DayType, ForecastCycle } from '../../types/outlooks';
+import type { SharedProduct } from './shareApi';
 import { shareSnapshot } from './shareSnapshot';
 
 interface LinkInfo { id: string; days: number[]; cycleDate: string; expiresAt: string }
 interface LinkList { links: LinkInfo[]; limit: number }
-interface Props { template?: WorkflowMetadata; cycle: ForecastCycle; workspace: string; uid?: string }
+
+type Product = Pick<SharedProduct, 'areas' | 'discussion'>;
+type Props = { uid?: string } & (
+  | { template?: WorkflowMetadata; cycle: ForecastCycle; workspace: string; product?: never }
+  | { workspace: 'mesoscale'; product: Product; cycle?: never; template?: never }
+);
+
+function publicProduct({ areas, discussion }: Product): SharedProduct {
+  return { schemaVersion: 1, workspaceId: 'mesoscale', discussion,
+    areas: areas.map(({ title, hazard, confidence, validStart, validEnd, geometry }) =>
+      ({ title, hazard, confidence, validStart, validEnd, geometry })) };
+}
 const endpoint = '/api/share-links';
 
 const urlFor = (link: LinkInfo) => window.location.origin + '/share/' + link.id;
@@ -87,7 +99,7 @@ function LinkRow({ link, busy, revoke }: { link: LinkInfo; busy: boolean; revoke
     }
   }
   return <div className="grid gap-2 rounded-md border p-3 text-sm">
-    <strong>{link.cycleDate} &middot; {link.days.length === 1 ? 'Day' : 'Days'} {link.days.join(', ')}</strong>
+    <strong>{link.cycleDate} &middot; {link.days.length ? (link.days.length === 1 ? 'Day' : 'Days') : 'Mesoscale'} {link.days.join(', ')}</strong>
     <span>Expires {new Date(link.expiresAt).toLocaleString()}</span>
     <input aria-label="Share URL" className="w-full min-w-0 bg-background text-xs" readOnly value={url} onFocus={e => e.target.select()} />
     <div className="flex gap-2">
@@ -125,45 +137,62 @@ function ActiveLinks({ list, busy, update }: ReturnType<typeof useLinks>) {
 }
 
 /** Keep creation unavailable until the owner list has loaded. */
-function canCreate(owner: ReturnType<typeof useLinks>, selected: DayType[], invalid: boolean) {
+function canCreate(owner: ReturnType<typeof useLinks>, ready: boolean, invalid: boolean) {
   if (!owner.list || owner.busy) return false;
-  return selected.length > 0 && !invalid;
+  return ready && !invalid;
+}
+
+function useSelection({ product, cycle, template }: Props) {
+  const [selected, setSelected] = useState<DayType[]>(cycle ? [cycle.currentDay] : []);
+  if (product) return {
+    ready: Boolean(product.areas.length || product.discussion.trim()),
+    snapshot: () => publicProduct(product),
+    label: 'Mesoscale',
+    picker: <p>Shares all areas and the discussion. The map uses default hazard colors and omits model layers.</p>,
+  };
+  return {
+    ready: selected.length > 0,
+    snapshot: () => shareSnapshot(cycle, selected, template),
+    label: 'Severe',
+    picker: <DayPicker cycle={cycle} selected={selected} setSelected={setSelected} />,
+  };
 }
 
 /** The current day starts checked. Other days require explicit selection. */
-function ShareForm({ cycle, template }: Pick<Props, 'cycle' | 'template'>) {
-  const [selected, setSelected] = useState<DayType[]>([cycle.currentDay]);
+function ShareForm(props: Props) {
+  const { ready, snapshot, label, picker } = useSelection(props);
   const [displayName, setName] = useState('');
   const owner = useLinks();
   const { list, message, update } = owner;
   const invalid = /[@\p{Cc}]/u.test(displayName);
   const full = list && list.links.length >= list.limit;
-  const create = () => list && update(() => createLink(JSON.stringify({ displayName, snapshot: shareSnapshot(cycle, selected, template) }), list));
+  const create = () => list && update(() => createLink(JSON.stringify({ displayName, snapshot: snapshot() }), list));
   return <>
     <DialogHeader>
-      <DialogTitle>Share Severe forecast</DialogTitle>
+      <DialogTitle>Share {label} forecast</DialogTitle>
       <DialogDescription>Anyone with the link can view these maps and discussions for 7 days. Later edits stay private.</DialogDescription>
     </DialogHeader>
-    <DayPicker cycle={cycle} selected={selected} setSelected={setSelected} />
+    {picker}
     <label className="grid gap-2 text-sm">Public display name (optional)
       <input className="rounded-md border bg-background p-2" maxLength={80} placeholder="A GFC forecaster"
         value={displayName} onChange={e => setName(e.target.value)} />
     </label>
     {invalid && <p role="alert">Remove @ and control characters from the display name.</p>}
     {full ? <p role="status">You have {list.limit} active links. Revoke one to create another.</p> :
-      <Button disabled={!canCreate(owner, selected, invalid)} onClick={create}>Create link</Button>}
+      <Button disabled={!canCreate(owner, ready, invalid)} onClick={create}>Create link</Button>}
     {message && <p role="alert">{message}</p>}
     <ActiveLinks {...owner} />
   </>;
 }
 
-/** Free for signed-in Severe forecasters. Reset the dialog on account changes. */
-export function ShareDialog({ cycle, workspace, uid, template }: Props) {
+/** Free for signed-in forecasters. Reset the dialog on account changes. */
+export function ShareDialog(props: Props) {
+  const { workspace, uid, product } = props;
   if (!flag('shareLinks')) return null;
-  if (workspace !== 'severe') return null;
+  if (product ? !flag('mesoscaleWorkspace') : workspace !== 'severe') return null;
   if (!uid) return null;
   return <Dialog key={uid}>
     <DialogTrigger asChild><Button size="sm" variant="outline">Share</Button></DialogTrigger>
-    <DialogContent><ShareForm cycle={cycle} template={template} /></DialogContent>
+    <DialogContent><ShareForm {...props} /></DialogContent>
   </Dialog>;
 }

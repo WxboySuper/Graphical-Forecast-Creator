@@ -20,9 +20,11 @@ import Legend from '../../components/Map/Legend';
 import { Button } from '../../components/ui/button';
 import UnofficialBadge from '../../components/Map/UnofficialBadge';
 import type { OutlookType } from '../../types/outlooks';
-import type { SharedForecastDay } from './shareApi';
+import { areaStyle } from '../../components/Mesoscale/areas/areaStyle';
+import type { SharedArea, SharedForecastDay } from './shareApi';
 
 const CONTINENTAL_US: [number, number] = [-98.5795, 39.8283];
+const EMPTY_SHARED_AREAS: SharedArea[] = [];
 
 /** Converts the shared polygons of one outlook into styled OpenLayers features. */
 const readOutlook = (day: SharedForecastDay, outlookType: OutlookType) => {
@@ -36,10 +38,7 @@ const readOutlook = (day: SharedForecastDay, outlookType: OutlookType) => {
 };
 
 /** Frames every area shared for the day, so switching outlooks does not move the map. */
-const fitDay = (map: OLMap, day: SharedForecastDay) => {
-  const source = new VectorSource({
-    features: (Object.keys(day.outlooks) as OutlookType[]).flatMap((type) => readOutlook(day, type)),
-  });
+const fitSource = (map: OLMap, source: VectorSource) => {
   const extent = source.isEmpty() ? null : source.getExtent();
   if (!extent) {
     map.getView().setCenter(fromLonLat(CONTINENTAL_US));
@@ -49,7 +48,37 @@ const fitDay = (map: OLMap, day: SharedForecastDay) => {
   map.getView().fit(extent, { padding: [40, 24, 48, 24], maxZoom: 7 });
 };
 
-const SharedForecastMap: React.FC<{ day: SharedForecastDay; outlookType?: OutlookType }> = ({ day, outlookType }) => {
+function readAreas(areas: SharedArea[]) {
+  const format = new GeoJSON();
+  return areas.flatMap(({ geometry, ...properties }) => {
+    const feature = { type: 'Feature', geometry, properties };
+    const parsed = readRenderableFeatures(() => format.readFeature(feature, { featureProjection: 'EPSG:3857' })) ?? [];
+    parsed.forEach(item => item.setStyle(areaStyle(item, false)));
+    return parsed;
+  });
+}
+
+type MapProps = { day: SharedForecastDay; outlookType?: OutlookType; areas?: never }
+  | { areas: SharedArea[]; day?: never; outlookType?: never };
+
+function useSharedShapes(mapRef: React.RefObject<OLMap | null>, sourceRef: React.RefObject<VectorSource>,
+  { day, outlookType, areas }: MapProps) {
+  const sharedAreas = areas ?? EMPTY_SHARED_AREAS;
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const features = day ? (Object.keys(day.outlooks) as OutlookType[]).flatMap(type => readOutlook(day, type)) : readAreas(sharedAreas);
+    fitSource(mapRef.current, new VectorSource({ features }));
+  }, [day, sharedAreas, mapRef]);
+
+  useEffect(() => {
+    sourceRef.current.clear();
+    if (outlookType) sourceRef.current.addFeatures(readOutlook(day, outlookType));
+    if (areas) sourceRef.current.addFeatures(readAreas(areas));
+  }, [day, outlookType, areas, sourceRef]);
+}
+
+const SharedForecastMap: React.FC<MapProps> = (props) => {
+  const { outlookType } = props;
   const targetRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OLMap | null>(null);
   const sourceRef = useRef(new VectorSource());
@@ -86,14 +115,7 @@ const SharedForecastMap: React.FC<{ day: SharedForecastDay; outlookType?: Outloo
     };
   }, []);
 
-  useEffect(() => {
-    if (mapRef.current) fitDay(mapRef.current, day);
-  }, [day]);
-
-  useEffect(() => {
-    sourceRef.current.clear();
-    if (outlookType) sourceRef.current.addFeatures(readOutlook(day, outlookType));
-  }, [day, outlookType]);
+  useSharedShapes(mapRef, sourceRef, props);
 
   return (
     <div className="shared-forecast__map">

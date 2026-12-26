@@ -50,6 +50,7 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 
 `shareLinks` ([#2038](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2038)) is a `dev` flag, on for `local` only. The API exists only on the Clerk+D1 Worker, which picks its registry target from the `GFC_FLAG_TARGET` var (unset or unknown reads as `production`). While off, `/api/share-links` and `/api/shares/{id}` answer 404; account deletion still removes stored links.
 
+- Severe shares include selected forecast days. Mesoscale requires `mesoscaleWorkspace` on creation and read. Share from Discussion to publish all areas and the discussion with default hazard colors. Model context, editor IDs, timestamps and custom styles stay private. The owner list uses the creation date and an empty day list. Custom layers belong to individual forecast days and are not supported yet.
 - Owner routes (signed in, no premium): `POST` and `GET /api/share-links`, `DELETE /api/share-links/{id}`. Public read: `GET /api/shares/{id}`, `noindex`, the same 404 for expired, revoked and unknown links.
 - Limits: 7 days, 3 active per account (409 `cap_reached`), 750,000 bytes per stored snapshot, 10 creations/min per user, 120 reads/min per client. `cloudflare/share-snapshot.mjs` is the snapshot schema.
 - Storage: D1 table `share_links` (migration `0009`). Expired rows are deleted on the owner's next creation; there is no scheduled purge yet.
