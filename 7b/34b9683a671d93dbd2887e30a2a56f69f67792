@@ -1,0 +1,19 @@
+docs/operations/cutover-runbook.md
+  s_f1f622e3217f33::t_7cc17bb3c76b47 27,81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b34b9683a671d93dbd2887e30a2a56f69f67792",
+  "prompts": {},
+  "sessions": {
+    "s_f1f622e3217f33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa3-8949-76a3-bba1-2e6b4e5c5bcb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
