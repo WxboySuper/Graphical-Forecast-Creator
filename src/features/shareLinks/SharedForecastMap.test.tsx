@@ -41,6 +41,14 @@ const fillAlpha = () => Number(drawn()[0].getStyle().getFill().getColor().split(
 describe('SharedForecastMap', () => {
   beforeEach(() => { jest.clearAllMocks(); mockLayers.length = 0; });
 
+  test('draws and frames all Mesoscale polygons', () => {
+    const area = { title: 'West', hazard: 'Wind', geometry: square.geometry,
+      validStart: '2026-10-15T12:00:00Z', validEnd: '2026-10-15T18:00:00Z' };
+    render(<SharedForecastMap areas={[area, { ...area, title: 'East' }]} />);
+    expect(drawn()).toHaveLength(2);
+    expect(mockView.fit).toHaveBeenCalledTimes(1);
+  });
+
   test('draws the chosen outlook and frames it', () => {
     render(<SharedForecastMap day={day()} outlookType="tornado" />);
 

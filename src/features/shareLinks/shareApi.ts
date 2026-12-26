@@ -1,4 +1,6 @@
 /** Client contract for the free read-only share links API (#2038). */
+import { flag } from '../../config/flags';
+import type { MesoscaleArea } from '../../store/mesoscaleSlice';
 import type { Feature } from 'geojson';
 import type { DayType, DiscussionData, OutlookType } from '../../types/outlooks';
 
@@ -20,11 +22,19 @@ export interface ShareSnapshot {
   days: SharedForecastDay[];
 }
 
+export type SharedArea = Pick<MesoscaleArea, 'title' | 'hazard' | 'confidence' | 'validStart' | 'validEnd' | 'geometry'>;
+export interface SharedProduct {
+  schemaVersion: 1;
+  workspaceId: 'mesoscale';
+  areas: SharedArea[];
+  discussion: string;
+}
+
 export interface SharedForecast {
   displayName: string;
   createdAt: string;
   expiresAt: string;
-  snapshot: ShareSnapshot;
+  snapshot: ShareSnapshot | SharedProduct;
 }
 
 export type SharedForecastResult =
@@ -41,7 +51,12 @@ export const fetchSharedForecast = async (id: string, signal?: AbortSignal): Pro
     if (response.status === 404) return { status: 'unavailable' };
     if (!response.ok) return { status: 'error' };
     const body = await response.json() as { share?: SharedForecast };
-    return body.share?.snapshot?.days?.length ? { status: 'ready', share: body.share } : { status: 'error' };
+    if (!body.share) return { status: 'error' };
+    const snapshot = body.share.snapshot;
+    if (snapshot?.workspaceId === 'mesoscale') {
+      return flag('mesoscaleWorkspace') ? { status: 'ready', share: body.share } : { status: 'unavailable' };
+    }
+    return snapshot?.workspaceId === 'severe' && snapshot.days?.length ? { status: 'ready', share: body.share } : { status: 'error' };
   } catch {
     return { status: 'error' };
   }

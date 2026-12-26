@@ -132,6 +132,43 @@ const chosenDisplayName = (value = '') => {
   return name || DEFAULT_SHARE_DISPLAY_NAME;
 };
 
+const areaTime = (value) => {
+  ensure(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(text(value, 64)));
+  ensure(Number.isFinite(Date.parse(value)));
+  return value;
+};
+
+const areaPolygon = (value) => {
+  record(value, ['type', 'coordinates']);
+  ensure(value.type === 'Polygon');
+  const coordinates = polygon(value.coordinates);
+  const points = value.coordinates.flat();
+  ensure(points.length <= 5000 && points.every(point => point.length === 2 && Math.abs(point[0]) <= 180));
+  return { type: 'Polygon', coordinates };
+};
+
+const sharedArea = (value) => {
+  record(value, ['title', 'hazard', 'confidence', 'validStart', 'validEnd', 'geometry']);
+  const title = text(value.title, 200);
+  const hazard = text(value.hazard, 120);
+  ensure(title.trim() && hazard.trim());
+  const validStart = areaTime(value.validStart);
+  const validEnd = areaTime(value.validEnd);
+  ensure(Date.parse(validStart) <= Date.parse(validEnd));
+  const { confidence } = value;
+  if (confidence !== undefined) ensure(Number.isFinite(confidence) && confidence >= 0 && confidence <= 100);
+  return { title, hazard, confidence, validStart, validEnd, geometry: areaPolygon(value.geometry) };
+};
+
+const mesoscaleSnapshot = (value) => {
+  record(value, ['schemaVersion', 'workspaceId', 'areas', 'discussion']);
+  ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && list(value.areas).length <= 20);
+  const areas = value.areas.map(sharedArea);
+  const discussion = text(value.discussion, 50000);
+  ensure(areas.length || discussion.trim());
+  return { schemaVersion: SHARE_SNAPSHOT_VERSION, workspaceId: 'mesoscale', areas, discussion };
+};
+
 const forecastSnapshot = (value, displayName) => {
   record(value, ['schemaVersion', 'workspaceId', 'cycleDate', 'days']);
   ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && value.workspaceId === 'severe');
@@ -143,10 +180,13 @@ const forecastSnapshot = (value, displayName) => {
 };
 
 /** Returns `{ displayName, snapshot }` rebuilt from a create request, or null when the request is not acceptable. */
-export function parseShareRequest(body) {
+export function parseShareRequest(body, allowMesoscale = false) {
   try {
     record(body, ['displayName', 'snapshot']);
     const displayName = chosenDisplayName(body.displayName);
+    if (allowMesoscale && body.snapshot?.workspaceId === 'mesoscale') {
+      return { displayName, snapshot: mesoscaleSnapshot(body.snapshot) };
+    }
     return { displayName, snapshot: forecastSnapshot(body.snapshot, displayName) };
   } catch (error) {
     if (error instanceof InvalidSnapshot) return null;

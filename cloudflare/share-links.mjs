@@ -34,6 +34,8 @@ const capReached = () => json({
 }, 409);
 const tooLarge = () => json({ error: 'This forecast is too large to share. Choose fewer days.' }, 413);
 
+const allowsMesoscale = (env) => resolveFlag('mesoscaleWorkspace', env.GFC_FLAG_TARGET) === true;
+
 async function readPublicShare(request, env, id) {
   if (await isRateLimited(env, RATE_LIMIT_BINDINGS.shareLinkRead, clientIpKey(request))) {
     return rateLimitedResponse('Too many shared forecast requests right now. Please wait a moment and try again.');
@@ -42,8 +44,10 @@ async function readPublicShare(request, env, id) {
   const row = await env.DB.prepare('SELECT display_name, snapshot_json, created_at, expires_at FROM share_links WHERE id = ? AND expires_at > ?')
     .bind(id, new Date().toISOString()).first();
   if (!row) return unavailable();
+  const snapshot = JSON.parse(row.snapshot_json);
+  if (snapshot.workspaceId === 'mesoscale' && !allowsMesoscale(env)) return unavailable();
   return json({ share: {
-    displayName: row.display_name, createdAt: row.created_at, expiresAt: row.expires_at, snapshot: JSON.parse(row.snapshot_json),
+    displayName: row.display_name, createdAt: row.created_at, expiresAt: row.expires_at, snapshot,
   } }, 200, NO_INDEX);
 }
 
@@ -67,12 +71,12 @@ const linkSummary = (row) => ({
 const newLinkId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
   .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
-async function readShareRequest(request) {
+async function readShareRequest(request, env) {
   const bytes = await readLimitedBody(request, MAX_REQUEST_BYTES);
   if (bytes === null) return { response: tooLarge() };
   let body = null;
   try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* refused below */ }
-  const share = parseShareRequest(body);
+  const share = parseShareRequest(body, allowsMesoscale(env));
   return share ? { share } : { response: json({ error: 'This forecast could not be shared.' }, 400) };
 }
 
@@ -80,7 +84,7 @@ async function createShareLink(request, env, userId) {
   if (await isRateLimited(env, RATE_LIMIT_BINDINGS.shareLinkCreate, userId)) {
     return rateLimitedResponse('Too many share links right now. Please wait a moment and try again.');
   }
-  const { share, response } = await readShareRequest(request);
+  const { share, response } = await readShareRequest(request, env);
   if (response) return response;
   const snapshotJson = JSON.stringify(share.snapshot);
   if (new TextEncoder().encode(snapshotJson).byteLength > MAX_SHARE_SNAPSHOT_BYTES) return tooLarge();
@@ -88,8 +92,8 @@ async function createShareLink(request, env, userId) {
   const now = new Date();
   const row = {
     id: newLinkId(),
-    cycle_date: share.snapshot.cycleDate,
-    days_json: JSON.stringify(share.snapshot.days.map((item) => item.day)),
+    cycle_date: share.snapshot.cycleDate ?? now.toISOString().slice(0, 10),
+    days_json: JSON.stringify(share.snapshot.days?.map((item) => item.day) ?? []),
     created_at: now.toISOString(),
     expires_at: new Date(now.getTime() + SHARE_LINK_LIFETIME_MS).toISOString(),
   };
