@@ -682,7 +682,7 @@ function runDeleteMutation(db, sql, params) {
   if (deletion) return deleteKey(deletion[1], params[0]);
   if (sql.startsWith('DELETE FROM workflow_awareness')) return deleteOwnedRows(db.workflowAwareness, params[0]);
   if (sql.startsWith('DELETE FROM custom_products')) return deleteOwnedRows(db.customProducts, params[0]);
-  // The share link tables stay in the schema and account deletion clears them; the mock holds none.
+  // Share links are tested against real SQLite (share-links.test.mjs); the mock holds none.
   if (sql.startsWith('DELETE FROM share_links')) return result(0);
   if (sql.startsWith('DELETE FROM share_link_reports')) return result(0);
   if (sql.startsWith('DELETE FROM product_metric_events')) return deleteMetricEvents(db.metricEvents, params[0]);
