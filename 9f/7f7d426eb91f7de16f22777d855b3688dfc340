@@ -1,0 +1,21 @@
+src/features/shareLinks/shareApi.ts
+  s_f1f622e3217f33::t_b8b8359371acf4 47-55,63
+src/features/shareLinks/SharedForecastMap.tsx
+  s_f1f622e3217f33::t_b8b8359371acf4 63-79,116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f7f7d426eb91f7de16f22777d855b3688dfc340",
+  "prompts": {},
+  "sessions": {
+    "s_f1f622e3217f33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa3-8949-76a3-bba1-2e6b4e5c5bcb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
