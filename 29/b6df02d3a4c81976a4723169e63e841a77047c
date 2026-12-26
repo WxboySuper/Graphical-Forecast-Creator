@@ -1,0 +1,39 @@
+cloudflare/share-links.mjs
+  s_f1f622e3217f33::t_3556572572c557 37-38,47-48,50,74,79,87,96
+  s_f1f622e3217f33::t_a75092a8694719 95
+src/features/shareLinks/SharedForecastPage.tsx
+  s_f1f622e3217f33::t_7b8263a0b5594b 6,16,34-57
+src/features/shareLinks/ShareDialog.tsx
+  s_f1f622e3217f33::t_a75092a8694719 9,143-158,163,172,175
+  s_f1f622e3217f33::t_7b8263a0b5594b 14-25,102,140,142,162,169,182,188-190,192,196
+src/features/shareLinks/shareApi.ts
+  s_f1f622e3217f33::t_fceb0a567412ae 54-56
+  s_f1f622e3217f33::t_7b8263a0b5594b 2-3,25-32,37,57-59
+src/features/shareLinks/SharedForecastMap.test.tsx
+  s_f1f622e3217f33::t_a75092a8694719 44-51
+docs/agents/feature-exposure.md
+  s_f1f622e3217f33::t_a75092a8694719 53
+src/components/Mesoscale/areas/DiscussionPanel.tsx
+  s_f1f622e3217f33::t_fceb0a567412ae 3,11
+  s_f1f622e3217f33::t_7b8263a0b5594b 2,4,10,12-15,33
+cloudflare/share-snapshot.mjs
+  s_f1f622e3217f33::t_3556572572c557 135-171,183,187-189
+src/features/shareLinks/SharedForecastMap.tsx
+  s_f1f622e3217f33::t_7b8263a0b5594b 23-24,40,50-63,101-104,109-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29b6df02d3a4c81976a4723169e63e841a77047c",
+  "prompts": {},
+  "sessions": {
+    "s_f1f622e3217f33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa3-8949-76a3-bba1-2e6b4e5c5bcb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
