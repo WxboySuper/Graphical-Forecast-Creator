@@ -24,18 +24,32 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
    ```
 
    Setting a secret before the Worker's first deploy is **UNVERIFIED**.
-9. **Old routing. OWNER TO DECIDE.**
-   - `gfc-production` owns `app.gfcweather.com` today, and Cloudflare allows one Worker per custom domain. It has to be detached before the new Worker can take the hostname. The exact steps and the resulting gap are **UNVERIFIED**.
-   - `gfc-marketing` forwards apex `/api/*` to `gfc-production` through its `APP_WORKER` binding (`cloudflare/wrangler.marketing.jsonc`). That path would still reach the old proxy after the switch.
-   - A later run of `deploy-main-to-vps.yml` redeploys `gfc-production` on `app.gfcweather.com` and replaces both VPS API env files with generated values. That would remove `GFC_WRITE_FREEZE`. Do not run it during the freeze. **OWNER TO DECIDE** how to block or guard this deploy before the window.
+9. **Full scheduled outage (decided Dec 25).** Everything goes offline behind a maintenance page, old and new, until the move is verified. Announce it as scheduled downtime. Follow [Scheduled outage](#scheduled-outage).
+
+## Scheduled outage
+
+### Maintenance page (not built yet: no-go)
+
+A small separate Worker that answers every request on `app.gfcweather.com`, `gfcweather.com` and `www.gfcweather.com` with a maintenance page, status `503` and `Retry-After`, including `/api/*` and `/version.json`. The release owner needs a private way through it to check the new system before the public sees it.
+
+**UNVERIFIED:** `deploy-production-clerk-d1.yml` deploys the new Worker with its `app.gfcweather.com` route, which would take the domain back from the maintenance page. The maintenance page work must solve this before the window.
+
+### Stop the old system, in this order
+
+1. **Block old publishing.** `gh workflow disable deploy-main-to-vps.yml`. This stops both release-triggered and manual old deploys, which would otherwise bring back the old Worker and API. Check that no run of it is queued or waiting for approval, and cancel any that is. Leave `release-stable.yml` enabled; v3 is published with it.
+2. **Put up the maintenance page** on all three hostnames. This takes them away from `gfc-production` and `gfc-marketing`. Keep both Workers deployed for the fallback. Domain steps are **UNVERIFIED**.
+3. **Stop both old APIs:** `pm2 stop gfc-analytics gfc-staging-analytics`, then `pm2 save` so a restart of the host does not start them again. Confirm with `pm2 status`.
+4. **Deploy the Firestore freeze rules** ([write freeze runbook](cutover-write-freeze.md)). Still required: tabs that are already open, and installed desktop apps, write straight to Firestore and never see the maintenance page. Keep these rules after a successful move.
+
+Stripe events sent while the APIs are down fail and are retried. After D1 is live, let Stripe retry, then resend the ones still failed. Stripe retries for about three days, so end the window well before that.
 
 ## Go/no-go sequence
 
-### 1. Freeze every old writer
+### 1. Stop every old writer
 
-Follow the order and checks in [cutover-write-freeze.md](cutover-write-freeze.md): freeze the production **and** staging VPS APIs (`GFC_WRITE_FREEZE=true`), deploy the Firestore freeze rules, then wait for in-flight writes. `pnpm run test:firestore-freeze` and `npm test --prefix server` must have passed on the release commit.
+Follow [Scheduled outage](#scheduled-outage). `pnpm run test:firestore-freeze` must have passed on the release commit.
 
-**No-go** if any old writer still accepts writes. Stripe events refused during the freeze reach D1 by retry and resend (decided Dec 25, see step 6).
+**No-go** if either old API still answers, or a test account can still write to Firestore.
 
 ### 2. Export
 
@@ -78,7 +92,7 @@ Each line must be one entitlement object, or a D1 row with `data_json` containin
 
 There is no bulk loader into D1. `cloudflare/beta-user-migration.mjs` imports one account at that person's first Clerk sign-in, reading `by-email/<sha256 of the normalized email>.json` and `manifest.json` from the `FIRESTORE_SNAPSHOT` bucket. Consequences:
 
-- People who never sign in have no data in D1. Keep the snapshot; how long is **OWNER TO DECIDE**.
+- People who never sign in have no data in D1. Keep the snapshot for 12 months, or delete an account's copy sooner on request (decided Dec 25).
 - Total counts cannot be reconciled right after cutover. Check sample accounts, including cycles and nested records, after they sign in.
 - Password hashes are not imported.
 
@@ -137,7 +151,15 @@ Create these Sentry alert rules by hand. This runbook does not claim they alread
 Sentry cannot count consecutive failed Stripe deliveries, prove that every migration response was observed, or measure overall paid-account entitlement correctness. Its Worker error events are best effort. Use Stripe delivery history, direct migration response checks, Clerk sign-in data and paid-account checks for those gates. The Sentry alerts above do not replace those checks.
 ## Abort and rollback
 
-**Before D1 takes real user writes:** abort with the restore and unfreeze steps in [cutover-write-freeze.md](cutover-write-freeze.md). If the domain was already moved, give `app.gfcweather.com` back to `gfc-production` and restore the Stripe endpoint. Confirm Firestore writes and Stripe retries work. Never send traffic to both databases.
+**Before D1 takes real user writes (fallback to the old system):** keep the maintenance page up until the old system works again.
+
+1. Restore the live Firestore rules from `main`.
+2. `pm2 start gfc-analytics gfc-staging-analytics`, `pm2 save`, and check health.
+3. Give `app.gfcweather.com` back to `gfc-production` and the other two hostnames to `gfc-marketing`, replacing the maintenance page.
+4. `gh workflow enable deploy-main-to-vps.yml`.
+5. Restore the Stripe endpoint if it was changed, then confirm held events deliver and resend any failed ones.
+
+Never send traffic to both databases.
 
 **After D1 takes real writes:** Firestore is no longer the source of truth and there is no return. Fix forward. Freeze the Worker first if needed, and resume writes only after the repair is checked:
 
