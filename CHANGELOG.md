@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Winter workspace:** Winter forecasting is available in the production app.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
 - **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
 

@@ -64,25 +64,17 @@ describe('cloud library workspace boundaries', () => {
     makeCycle('winter-1', 'winter'),
   ];
 
-  it('shows a Winter tab on production and keeps gated saves in All', () => {
+  it.each([
+    ['production', []],
+    ['local', [{ id: 'custom', label: 'Custom', cycleCount: 1 }]],
+  ] as const)('shows Winter, and Custom only where exposed, on %s', (target, extraTabs) => {
     const cycles = mixedCycles();
 
-    expect(getCloudLibraryTabs(cycles, 'production')).toEqual([
+    expect(getCloudLibraryTabs(cycles, target)).toEqual([
       { id: 'all', label: 'All', cycleCount: 6 },
       { id: 'severe', label: 'Severe', cycleCount: 2 },
       { id: 'winter', label: 'Winter', cycleCount: 1 },
-    ]);
-    expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
-  });
-
-  it('gives Custom a dedicated tab only where its workspace route is exposed', () => {
-    const cycles = mixedCycles();
-
-    expect(getCloudLibraryTabs(cycles, 'local')).toEqual([
-      { id: 'all', label: 'All', cycleCount: 6 },
-      { id: 'severe', label: 'Severe', cycleCount: 2 },
-      { id: 'winter', label: 'Winter', cycleCount: 1 },
-      { id: 'custom', label: 'Custom', cycleCount: 1 },
+      ...extraTabs,
     ]);
     expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
   });
