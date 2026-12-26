@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_883ffd20c4db45::t_e553d0460037f3 17-19
+  s_883ffd20c4db45::t_c99a728872ea8b 20
+marketing/src/pages/index.html
+  s_883ffd20c4db45::t_9834767762db64 134
+  s_883ffd20c4db45::t_e553d0460037f3 46,135-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8329774baa5b4d7ac5b9ba8c751d5218eab4a629",
+  "prompts": {},
+  "sessions": {
+    "s_883ffd20c4db45": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2af9a-cddc-7fa2-98fd-d8671f0cec9e",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
