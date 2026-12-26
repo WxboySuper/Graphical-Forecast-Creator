@@ -26,11 +26,6 @@ jest.mock('../features/yearInForecasting/YearInForecastingPage', () => ({
   default: () => <div>Year in forecasting page</div>,
 }));
 
-jest.mock('../features/shareLinks/SharedForecastPage', () => ({
-  __esModule: true,
-  default: () => <div>Shared forecast page</div>,
-}));
-
 describe('buildFeatureGatedRoutes', () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -57,7 +52,7 @@ describe('buildFeatureGatedRoutes', () => {
   test('registers exposed gated routes and lazy-loads their modules', async () => {
     withFlag('tropicalWorkspace', true, 'local');
 
-    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting', '/share/:shareId']);
+    expect(getExposedGatedRoutePaths('local')).toEqual(['/tropical', '/custom-products', '/year-in-forecasting']);
 
     render(
       <MemoryRouter initialEntries={['/tropical']}>
@@ -68,21 +63,18 @@ describe('buildFeatureGatedRoutes', () => {
     expect(await screen.findByText('Tropical workspace page')).toBeInTheDocument();
   });
 
-  test.each([
-    ['/year-in-forecasting', '/year-in-forecasting', 'Year in forecasting page'],
-    ['/share/:shareId', '/share/abc', 'Shared forecast page'],
-  ])('registers %s on local only', async (path, visit, pageText) => {
-    expect(getExposedGatedRoutePaths('local')).toContain(path);
+  test('registers the year in forecasting route on local only', async () => {
+    expect(getExposedGatedRoutePaths('local')).toContain('/year-in-forecasting');
     for (const target of ['beta', 'staging', 'production'] as const) {
-      expect(getExposedGatedRoutePaths(target)).not.toContain(path);
+      expect(getExposedGatedRoutePaths(target)).not.toContain('/year-in-forecasting');
     }
 
     render(
-      <MemoryRouter initialEntries={[visit]}>
+      <MemoryRouter initialEntries={['/year-in-forecasting']}>
         <Routes>{buildFeatureGatedRoutes('local')}</Routes>
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(pageText)).toBeInTheDocument();
+    expect(await screen.findByText('Year in forecasting page')).toBeInTheDocument();
   });
 });

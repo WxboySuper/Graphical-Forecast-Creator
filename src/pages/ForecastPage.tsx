@@ -60,8 +60,6 @@ import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { useCloudCycles, type UseCloudCyclesResult } from '../hooks/useCloudCycles';
 import { useCloudSync } from '../hooks/useCloudSync';
-import { selectHasActiveWorkflow, selectWorkflowTemplate } from '../store/forecastSliceSelectors';
-import { ShareDialog } from '../features/shareLinks/ShareDialog';
 import { CloudToolbarButton } from '../components/CloudCycleManager/CloudToolbarButton';
 import { countForecastMetrics } from '../utils/forecastMetrics';
 import { hasAnyModifierKey, isTypingTarget, keyboardShortcutKey } from '../utils/keyboardShortcutKey';
@@ -642,8 +640,6 @@ const useForecastPageWorkspace = ({
   const canRedo = useSelector(selectCanRedo);
   const emergencyMode = useSelector((state: RootState) => state.forecast.emergencyMode);
   const drawingState = useSelector((state: RootState) => state.forecast.drawingState);
-  const active = useSelector(selectHasActiveWorkflow);
-  const template = useSelector(selectWorkflowTemplate);
   const workflowMetadata = useSelector((state: RootState) => state.forecast.workflowMetadata);
   const { user } = useAuth();
   useMesoscaleAutoSave(user?.uid, workspaceId === 'mesoscale');
@@ -722,17 +718,14 @@ const useForecastPageWorkspace = ({
     onExportComplete: handleExportComplete,
     workspaceId,
     restoreReady: restoreComplete,
-    cloudTools: <>
-      <ShareDialog template={active ? template : undefined} cycle={forecastCycle} workspace={workspaceId} uid={user?.uid} />
-      {renderCloudToolbar({
-        premiumActive,
-        isExpiredPremium,
-        forecastCycle,
-        currentCloud,
-        onSaveToCloud: handleSaveToCloud,
-        onOpenCloudLibrary: () => navigate('/cloud'),
-    })}
-    </>,
+    cloudTools: renderCloudToolbar({
+      premiumActive,
+      isExpiredPremium,
+      forecastCycle,
+      currentCloud,
+      onSaveToCloud: handleSaveToCloud,
+      onOpenCloudLibrary: () => navigate('/cloud'),
+    }),
   });
 
   useKeyboardShortcuts({
