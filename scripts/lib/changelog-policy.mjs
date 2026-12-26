@@ -19,7 +19,7 @@ export { CHANGELOG_LANE_HEADINGS };
  * @returns {string}
  */
 export const changelogLaneHeadingForBase = (baseRef) => {
-  const match = baseRef.match(/^stable\/(\d+)\.x$/);
+  const match = baseRef.match(/^stable\/(\d+)(?:\.\d+)?\.x$/);
   return match ? `### Stable v${match[1]}.x hotfixes` : CHANGELOG_LANE_HEADINGS['next-major'];
 };
 
