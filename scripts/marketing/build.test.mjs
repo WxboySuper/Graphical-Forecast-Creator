@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -137,12 +137,32 @@ describe('marketing site build', () => {
 
   before(() => {
     outDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
-    routes = buildSite({ root: ROOT, outDir });
+    routes = buildSite({ root: ROOT, outDir, env: {} });
   });
 
   after(() => rmSync(outDir, { recursive: true, force: true }));
 
   const read = (file) => readFileSync(path.join(outDir, file), 'utf8');
+
+  it('omits all trial wording from the default pricing page', () => {
+    assert.doesNotMatch(read('pricing/index.html'), /trial/i);
+  });
+
+  it('adds the trial note and first pricing FAQ only as part of the enabled pricing page', () => {
+    const enabledOutDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
+    try {
+      buildSite({ root: ROOT, outDir: enabledOutDir, env: { PREMIUM_TRIAL_ENABLED: 'true' } });
+      const pricing = readFileSync(path.join(enabledOutDir, 'pricing/index.html'), 'utf8');
+      const premiumPlan = /<article class="plan featured reveal">([\s\S]*?)<\/article>/.exec(pricing)?.[1];
+      assert.ok(premiumPlan?.includes('Try Premium free for one month. No card needed to start.'));
+      const firstQuestion = /<div class="faqlist">\s*<div class="qa"><button[^>]+>([^<]+)/.exec(pricing)?.[1];
+      assert.equal(firstQuestion, 'Is there a free trial of Premium?');
+      assert.ok(pricing.includes('Yes. You can try Premium free for one month, and no card is required to start. If you already plan to renew, you can choose to add a card. Nothing is charged unless you add a card. If you do not add a card, the trial pauses when the month ends. Your saved custom products stay, but new saves and edits lock until you add a card. Each account and each verified email can use one trial. Existing customers can use a trial too.'));
+      assert.doesNotMatch(readdirSync(enabledOutDir, { recursive: true }).join('\n'), /pricing-trial/i);
+    } finally {
+      rmSync(enabledOutDir, { recursive: true, force: true });
+    }
+  });
 
   it('renders every expected page to a clean-URL index file', () => {
     for (const route of ['/', '/features', '/learn', '/learn/getting-started', '/learn/experienced', '/pricing', '/updates', '/about', '/contact', '/terms', '/privacy']) {
