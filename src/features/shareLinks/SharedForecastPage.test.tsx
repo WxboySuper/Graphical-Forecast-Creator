@@ -59,10 +59,12 @@ describe('SharedForecastPage', () => {
 
   test('shows a whole Mesoscale discussion without day choices', async () => {
     respond(200, { share: { ...share, snapshot: {
-      schemaVersion: 1, workspaceId: 'mesoscale', areas: [], discussion: 'Gusts',
+      schemaVersion: 1, workspaceId: 'mesoscale', areas: [{ title: 'West', hazard: 'Wind', confidence: 0,
+        validStart: '2026-10-15T12:00:00Z', validEnd: '2026-10-15T18:00:00Z' }], discussion: 'Gusts',
     } } });
     renderViewer();
     expect(await screen.findByText('Gusts')).toBeInTheDocument();
+    expect(screen.getByText('Wind, 0% confidence')).toBeInTheDocument();
     expect(screen.getByText(/Forecast by Storm Fan/)).toBeInTheDocument();
     expect(screen.queryByText('Day 1')).toBeNull();
   });
