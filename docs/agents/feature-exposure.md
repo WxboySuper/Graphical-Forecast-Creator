@@ -48,7 +48,7 @@ Premium upgrade survey preview: a signed-in user can preview the one-time Premiu
 
 ## Share links
 
-`shareLinks` ([#2038](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2038)) is a `dev` flag, on for `local` and `beta`. It is not part of v3.0: keep `staging` and `production` off. The API exists only on the Clerk+D1 Worker, which picks its registry target from the `GFC_FLAG_TARGET` var (unset or unknown reads as `production`). While off, `/api/share-links` and `/api/shares/{id}` answer 404; account deletion still removes stored links.
+`shareLinks` ([#2038](https://github.com/WxboySuper/Graphical-Forecast-Creator/issues/2038)) is a `dev` flag, on for `local` only. It is not part of v3.0, and turning it on for beta needs the user's approval. The API exists only on the Clerk+D1 Worker, which picks its registry target from the `GFC_FLAG_TARGET` var (unset or unknown reads as `production`). While off, `/api/share-links` and `/api/shares/{id}` answer 404; account deletion still removes stored links.
 
 - Severe shares include selected forecast days. Mesoscale requires `mesoscaleWorkspace` on creation and read. Share from Discussion to publish all areas and the discussion with default hazard colors. Model context, editor IDs, timestamps and custom styles stay private. The owner list uses the creation date and an empty day list. Custom layers belong to individual forecast days and are not supported yet.
 - Owner routes (signed in, no premium): `POST` and `GET /api/share-links`, `DELETE /api/share-links/{id}`. Public read: `GET /api/shares/{id}`, `noindex`, the same 404 for expired, revoked and unknown links.
