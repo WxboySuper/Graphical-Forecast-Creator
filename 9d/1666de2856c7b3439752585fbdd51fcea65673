@@ -1,0 +1,19 @@
+docs/operations/v3-api-parity.md
+  s_434f230fdd5fa7::t_8b6b553d05e744 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d1666de2856c7b3439752585fbdd51fcea65673",
+  "prompts": {},
+  "sessions": {
+    "s_434f230fdd5fa7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b083-0f91-7013-99ca-3671532f93f5",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

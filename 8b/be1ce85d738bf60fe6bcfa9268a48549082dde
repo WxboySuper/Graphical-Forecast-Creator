@@ -1,0 +1,14 @@
+cloudflare/wrangler.marketing.jsonc
+  h_47d0a2826d5f8b 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8bbe1ce85d738bf60fe6bcfa9268a48549082dde",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
