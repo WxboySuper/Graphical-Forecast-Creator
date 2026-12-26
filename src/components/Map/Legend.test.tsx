@@ -138,6 +138,21 @@ describe('Legend', () => {
     });
   });
 
+  it('renders distinct vector hatching for each CIG swatch', () => {
+    const store = createMockStore({
+      forecast: { drawingState: { activeOutlookType: 'tornado' }, uiVariant: 'standard' },
+    });
+    render(<Provider store={store}>
+      <Legend activeOutlookType="tornado" />
+      <Legend activeOutlookType="tornado" />
+    </Provider>);
+    const swatches = screen.getAllByRole('img', { name: /Legend for CIG[123]/i }) as HTMLElement[];
+    expect(swatches).toHaveLength(6);
+    expect(swatches[0].style.backgroundImage).toContain('data:image/svg+xml');
+    expect(swatches[0].style.backgroundImage).not.toBe(swatches[1].style.backgroundImage);
+    expect(swatches[1].style.backgroundImage).not.toBe(swatches[2].style.backgroundImage);
+  });
+
   it('keeps the report legend opt-in for maps that display storm reports', () => {
     const store = createMockStore({
       forecast: { drawingState: { activeOutlookType: 'tornado' }, uiVariant: 'standard' },

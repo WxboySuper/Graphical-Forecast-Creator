@@ -1,5 +1,20 @@
 # Lookup tables
 
+## VPS and Clerk+D1 API parity
+
+The Clerk+D1 Worker is not covered by one shared contract suite for every API route. Route inventory assertions live in `cloudflare/production-api-parity.test.mjs`; handlers have separate backend tests. Shared route-level parity currently covers health and Sentry tunnel behavior. The test files below provide backend-specific coverage for the other shared routes.
+
+| Route group | VPS coverage | Worker coverage | Remaining parity gap |
+|---|---|---|---|
+| Health, Sentry tunnel, capability status, TSTM reads | `server/analytics-app.test.js`, `server/sentry-tunnel.test.js`, `server/feature-capabilities.test.js`, `server/tstm.test.js` | `cloudflare/production-api-parity.test.mjs`, `cloudflare/tstm-worker.test.mjs` | Not all route behavior is compared across backends in one contract suite. |
+| Billing config, webhook, checkout, portal | `server/billingRoutes.test.js`, `server/billing-webhook.test.js`, `server/billing-config.test.js` | `cloudflare/beta-clerk-d1-worker.test.mjs` | Annual promo is hard-coded off in Worker; config-dependent parity is unresolved. |
+| Cloud cycles | `server/cloud-cycles.test.js`, `server/cloud-cycle-payload.test.js` | `cloudflare/beta-clerk-d1-worker.test.mjs`, `cloudflare/custom-product-cap.test.mjs` | VPS route contract tests only create; Worker has list/load/update/delete. Field-level parity is tracked separately. |
+| Metrics and admin metrics | `server/metricsRoutes.test.js`, `server/metrics.test.js` | `cloudflare/beta-clerk-d1-worker.test.mjs` | Dedupe/counting equivalence is not verified. |
+| Account deletion | `server/account-lifecycle.test.js` | Clerk deletion webhook coverage in `cloudflare/beta-clerk-d1-worker.test.mjs` | Different entry points by design; signed-in production-style walkthrough is not recorded. |
+| Worker-only settings, entitlement, workflow awareness, custom products, user records and invite claim | No VPS counterpart | `cloudflare/beta-clerk-d1-worker.test.mjs`; signed-in testmode spec under `e2e/testmode/` | Firestore or user-record parity is not established for every route. Invite claim requires a real invite flow and credentials. |
+
+The testmode browser specs skip when their external test-copy credentials and URL are absent. They do not prove beta behavior when skipped. See `scripts/v3-testmode/README.md` for required inputs and side effects.
+
 Facts verified against the code on 2026-11-26 (v3 beta 6). Re-verify with grep before relying on a value; the code wins.
 
 ## Routes (`src/App.tsx`)

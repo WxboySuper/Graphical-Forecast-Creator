@@ -1,6 +1,6 @@
 /** Feedback lines shown after the busiest-month and top-hazard guesses are locked in. */
 import type { HazardSlice, PeakMonthSummary } from './derive';
-import { MONTH_NAMES, capitalize, joinWithAnd, plural } from './format';
+import { MONTH_NAMES, capitalize, joinWithAnd, nameMonths, plural } from './format';
 import type { Voice } from './copyTypes';
 
 export interface RhythmFeedbackOptions {
@@ -17,18 +17,24 @@ export interface HazardFeedbackOptions {
 
 interface GuessPair {
   guessedMonth: number | null;
-  busiestMonth: number;
+  busiestMonths: ReadonlyArray<number>;
 }
 
 /** Called it or Good try prefix for a playful month guess. */
-const playfulRhythmPrefix = ({ guessedMonth, busiestMonth }: GuessPair): string => {
+const playfulRhythmPrefix = ({ guessedMonth, busiestMonths }: GuessPair): string => {
   if (guessedMonth === null) return '';
-  return guessedMonth === busiestMonth ? 'Called it. ' : 'Good try. ';
+  return busiestMonths.includes(guessedMonth) ? 'Called it. ' : 'Good try. ';
 };
+
+/** The guessable set: every month sharing the highest count. */
+const busiestMonthsOf = ({ peak }: { peak: PeakMonthSummary }): number[] => peak.leaders.map((leader) => leader.month);
 
 /** Playful sentence naming the busiest month and runner-up. */
 const playfulRhythmSummary = ({ peak }: { peak: PeakMonthSummary }): string => {
-  const { peak: busiest, runnerUp } = peak;
+  const { peak: busiest, runnerUp, leaders } = peak;
+  if (leaders.length > 1) {
+    return `${nameMonths({ months: leaders })} tied with ${plural({ count: busiest.count, singular: 'forecast' })} each.`;
+  }
   const next = runnerUp ? `, with ${MONTH_NAMES[runnerUp.month]} next on ${runnerUp.count}` : '';
   return `${MONTH_NAMES[busiest.month]} took it with ${plural({ count: busiest.count, singular: 'forecast' })}${next}.`;
 };
@@ -39,31 +45,34 @@ const playfulQuietMonths = ({ quietMonths }: { quietMonths: number }): string =>
 
 /** Full playful feedback for the busiest-month guess. */
 const playfulRhythmFeedback = ({ peak, guessedMonth }: { peak: PeakMonthSummary; guessedMonth: number | null }): string => {
-  const prefix = playfulRhythmPrefix({ guessedMonth, busiestMonth: peak.peak.month });
+  const prefix = playfulRhythmPrefix({ guessedMonth, busiestMonths: busiestMonthsOf({ peak }) });
   const summary = playfulRhythmSummary({ peak });
   return `${prefix}${summary}${playfulQuietMonths({ quietMonths: peak.quietMonths })}`;
 };
 
 /** Discussion-style sentence naming the busiest month and runner-up. */
 const discussionRhythmSummary = ({ peak }: { peak: PeakMonthSummary }): string => {
-  const { peak: busiest, runnerUp } = peak;
+  const { peak: busiest, runnerUp, leaders } = peak;
+  if (leaders.length > 1) {
+    return `${nameMonths({ months: leaders })} shared the lead with ${plural({ count: busiest.count, singular: 'outlook' })} each.`;
+  }
   const ahead = runnerUp ? `, ahead of ${MONTH_NAMES[runnerUp.month]} with ${runnerUp.count}` : '';
   return `${MONTH_NAMES[busiest.month]} led the year with ${plural({ count: busiest.count, singular: 'outlook' })}${ahead}.`;
 };
 
 /** Discussion-style verdict on the visitor's month call. */
-const discussionRhythmCall = ({ guessedMonth, busiestMonth }: GuessPair): string => {
+const discussionRhythmCall = ({ guessedMonth, busiestMonths }: GuessPair): string => {
   if (guessedMonth === null) return '';
-  return guessedMonth === busiestMonth ? ' Your call was right.' : ` Your call was ${MONTH_NAMES[guessedMonth]}.`;
+  return busiestMonths.includes(guessedMonth) ? ' Your call was right.' : ` Your call was ${MONTH_NAMES[guessedMonth]}.`;
 };
 
 /** Full discussion-style feedback for the busiest-month guess. */
 const discussionRhythmFeedback = ({ peak, guessedMonth }: { peak: PeakMonthSummary; guessedMonth: number | null }): string => {
   const base = discussionRhythmSummary({ peak });
   if (guessedMonth === null) {
-    return peak.quietMonths > 0 ? `${base} ${peak.quietMonths} months had no forecasts.` : base;
+    return peak.quietMonths > 0 ? `${base} ${plural({ count: peak.quietMonths, singular: 'month' })} had no forecasts.` : base;
   }
-  return `${base}${discussionRhythmCall({ guessedMonth, busiestMonth: peak.peak.month })}`;
+  return `${base}${discussionRhythmCall({ guessedMonth, busiestMonths: busiestMonthsOf({ peak }) })}`;
 };
 
 /** Feedback line after the busiest-month guess is locked in. */

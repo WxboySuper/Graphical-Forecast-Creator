@@ -119,7 +119,7 @@ function trimmedEnvValue(env, key, maxLength) {
 }
 
 /** Builds the smallest Sentry event the Worker reports: a scrubbed exception and fixed tags, with no request or user data. */
-function buildSentryEvent(env, error, source, eventId) {
+function buildSentryEvent({ env, error, source, eventId, fingerprint }) {
   const message = formatSentryMessage(error) || 'Unknown error';
   const type = error instanceof Error ? sentryExceptionType(error) : 'Error';
   const code = sentryErrorCode(error);
@@ -130,6 +130,7 @@ function buildSentryEvent(env, error, source, eventId) {
     timestamp: Date.now() / 1000,
     platform: 'other',
     level: 'error',
+    ...(Array.isArray(fingerprint) ? { fingerprint } : {}),
     environment,
     ...(release ? { release } : {}),
     logger: SENTRY_CLIENT_NAME,
@@ -155,13 +156,13 @@ function getSentryServerTarget(env) {
  * No request body, headers, cookies, emails, or user identifiers are included.
  * Returns false when Sentry is unconfigured or delivery fails. Never throws.
  */
-export async function captureBetaWorkerError(env, error, source) {
+export async function captureBetaWorkerError(env, error, source, fingerprint) {
   try {
     const configured = getSentryServerTarget(env);
     if (!configured) return false;
     const { target } = configured;
     const eventId = crypto.randomUUID().replace(/-/g, '');
-    const payload = JSON.stringify(buildSentryEvent(env, error, source, eventId));
+    const payload = JSON.stringify(buildSentryEvent({ env, error, source, eventId, fingerprint }));
     const sanitizedDsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
     const header = JSON.stringify({
       event_id: eventId, dsn: sanitizedDsn, sent_at: new Date().toISOString(),
@@ -180,6 +181,23 @@ export async function captureBetaWorkerError(env, error, source) {
   } catch {
     return false;
   }
+}
+
+/** Reports low-cardinality API request measurements. Every API request is sent so Sentry can calculate rates and p95. */
+export async function captureBetaWorkerRequest(env, status, durationMs) {
+  try {
+    const configured = getSentryServerTarget(env);
+    if (!configured) return false;
+    const { target } = configured;
+    const eventId = crypto.randomUUID().replace(/-/g, '');
+    const now = Date.now() / 1000;
+    const event = { event_id: eventId, timestamp: now, start_timestamp: now - durationMs / 1000, platform: 'other', transaction: 'Worker API request', type: 'transaction', contexts: { trace: { trace_id: crypto.randomUUID().replace(/-/g, ''), span_id: crypto.randomUUID().replace(/-/g, '').slice(0, 16), op: 'http.server', status_code: status >= 500 ? 'internal_error' : 'ok' } }, spans: [], measurements: { 'http.response.status_code': { value: status }, 'http.server.duration': { value: durationMs, unit: 'millisecond' } }, tags: { service: SENTRY_CLIENT_NAME, status_class: `${Math.floor(status / 100)}xx` } };
+    const payload = JSON.stringify(event);
+    const dsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
+    const envelope = `${JSON.stringify({ event_id: eventId, dsn })}\n${JSON.stringify({ type: 'transaction', length: new TextEncoder().encode(payload).length })}\n${payload}`;
+    const response = await fetch(`https://${target.host}/api/${target.projectId}/envelope/`, { method: 'POST', headers: { 'Content-Type': 'application/x-sentry-envelope' }, body: envelope, signal: AbortSignal.timeout(SENTRY_REPORTER_TIMEOUT_MS) });
+    return response.ok;
+  } catch { return false; }
 }
 
 async function postSentryEnvelope(target, envelope) {

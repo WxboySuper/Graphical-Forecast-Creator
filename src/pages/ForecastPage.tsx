@@ -60,6 +60,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { useEntitlement } from '../billing/EntitlementProvider';
 import { useCloudCycles, type UseCloudCyclesResult } from '../hooks/useCloudCycles';
 import { useCloudSync } from '../hooks/useCloudSync';
+import { selectHasActiveWorkflow, selectWorkflowTemplate } from '../store/forecastSliceSelectors';
+import { ShareDialog } from '../features/shareLinks/ShareDialog';
 import { CloudToolbarButton } from '../components/CloudCycleManager/CloudToolbarButton';
 import { countForecastMetrics } from '../utils/forecastMetrics';
 import { hasAnyModifierKey, isTypingTarget, keyboardShortcutKey } from '../utils/keyboardShortcutKey';
@@ -522,6 +524,7 @@ const useCloudForecastActions = ({
   forecastCycle,
   markAsCurrent,
   markCurrentStateSynced,
+  markLoadedCloudSynced,
   saveCycle,
   userId,
   workflowMetadata,
@@ -533,6 +536,7 @@ const useCloudForecastActions = ({
   forecastCycle: ReturnType<typeof selectForecastCycle>;
   markAsCurrent: UseCloudCyclesResult['markAsCurrent'];
   markCurrentStateSynced: (cloudId?: string) => void;
+  markLoadedCloudSynced: (cloudId: string) => void;
   saveCycle: UseCloudCyclesResult['saveCycle'];
   userId: string | undefined;
   workflowMetadata?: import('../types/workflow').CycleMetadata;
@@ -541,9 +545,9 @@ const useCloudForecastActions = ({
   const handleCloudCycleLoaded = useCallback(
     (cloudCycle: { id: string; label: string }) => {
       markAsCurrent(cloudCycle.id, cloudCycle.label);
-      markCurrentStateSynced();
+      markLoadedCloudSynced(cloudCycle.id);
     },
-    [markAsCurrent, markCurrentStateSynced]
+    [markAsCurrent, markLoadedCloudSynced]
   );
 
   const handleSaveToCloud = useCallback(
@@ -638,6 +642,8 @@ const useForecastPageWorkspace = ({
   const canRedo = useSelector(selectCanRedo);
   const emergencyMode = useSelector((state: RootState) => state.forecast.emergencyMode);
   const drawingState = useSelector((state: RootState) => state.forecast.drawingState);
+  const active = useSelector(selectHasActiveWorkflow);
+  const template = useSelector(selectWorkflowTemplate);
   const workflowMetadata = useSelector((state: RootState) => state.forecast.workflowMetadata);
   const { user } = useAuth();
   useMesoscaleAutoSave(user?.uid, workspaceId === 'mesoscale');
@@ -645,7 +651,7 @@ const useForecastPageWorkspace = ({
   const cloudCycles = useCloudCycles();
   const { currentCloud, saveCycle, markAsCurrent, clearCurrent } = cloudCycles;
   const cloudSync = useCloudSync(cloudCycles, workspaceId);
-  const { markCurrentStateSynced } = cloudSync;
+  const { markCurrentStateSynced, markLoadedCloudSynced } = cloudSync;
   const isExpiredPremium = !premiumActive && effectiveSource === 'stripe';
 
   useAutoCategorical();
@@ -659,6 +665,7 @@ const useForecastPageWorkspace = ({
     forecastCycle,
     markAsCurrent,
     markCurrentStateSynced,
+    markLoadedCloudSynced,
     saveCycle,
     userId: user?.uid,
     workflowMetadata,
@@ -715,14 +722,17 @@ const useForecastPageWorkspace = ({
     onExportComplete: handleExportComplete,
     workspaceId,
     restoreReady: restoreComplete,
-    cloudTools: renderCloudToolbar({
-      premiumActive,
-      isExpiredPremium,
-      forecastCycle,
-      currentCloud,
-      onSaveToCloud: handleSaveToCloud,
-      onOpenCloudLibrary: () => navigate('/cloud'),
-    }),
+    cloudTools: <>
+      <ShareDialog template={active ? template : undefined} cycle={forecastCycle} workspace={workspaceId} uid={user?.uid} />
+      {renderCloudToolbar({
+        premiumActive,
+        isExpiredPremium,
+        forecastCycle,
+        currentCloud,
+        onSaveToCloud: handleSaveToCloud,
+        onOpenCloudLibrary: () => navigate('/cloud'),
+    })}
+    </>,
   });
 
   useKeyboardShortcuts({

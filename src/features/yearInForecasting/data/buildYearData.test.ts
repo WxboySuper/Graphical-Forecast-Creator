@@ -90,3 +90,23 @@ describe('buildYearData', () => {
     expect(report.bestGradedDay).toEqual({ month: 1, day: 3, grade: 'A', hazard: 'wind' });
   });
 });
+
+describe('hazard shares for equal counts', () => {
+  const mixOf = (hail: number, wind: number, tornado: number) => {
+    const total = Math.max(hail, wind, tornado);
+    return buildYearData(Array.from({ length: total }, (_, index) => entry(
+      `2026-03-${String(index + 1).padStart(2, '0')}`,
+      {
+        ...(index < hail ? { hail: null } : {}),
+        ...(index < wind ? { wind: null } : {}),
+        ...(index < tornado ? { tornado: null } : {}),
+      },
+    )), [], 2026).hazardMix;
+  };
+
+  test('never shows equal counts as different percentages', () => {
+    expect(mixOf(1, 1, 1)).toEqual({ hail: 33, wind: 33, tornado: 33 });
+    expect(mixOf(1, 1, 4)).toEqual({ hail: 17, wind: 17, tornado: 66 });
+    expect(mixOf(3, 3, 1)).toEqual({ hail: 43, wind: 43, tornado: 14 });
+  });
+});

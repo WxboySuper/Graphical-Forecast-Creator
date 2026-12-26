@@ -1,6 +1,6 @@
 import { json } from './beta-worker-utils.mjs';
 
-function isAdminUser(env, user) {
+export function isAdminUser(env, user) {
   const allowlist = `${env.ADMIN_CLERK_ID_ALLOWLIST || ''},${env.ADMIN_UID_ALLOWLIST || ''}`.split(',').map((value) => value.trim()).filter(Boolean);
   return allowlist.includes(user.clerk_id) || Boolean(user.legacy_uid && allowlist.includes(user.legacy_uid));
 }

@@ -26,26 +26,29 @@ const validate = (inputs) => {
   }
 };
 
-const v3Stable = { CHANNEL: 'stable', VERSION: '1.0.0', WEB_REF: 'stable/3.x', PUBLISH: 'true', CONFIRM_V3_STABLE: '' };
-
-test('publishing stable/3.x to the stable channel needs the typed confirmation', () => {
-  for (const CONFIRM_V3_STABLE of ['', 'yes']) {
-    const result = validate({ ...v3Stable, CONFIRM_V3_STABLE });
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stdout, /move-stable-to-v3/);
-  }
-  assert.equal(validate({ ...v3Stable, CONFIRM_V3_STABLE: 'move-stable-to-v3' }).status, 0);
+test('beta runs use main and stable runs keep stable/2.x', () => {
+  assert.equal(validate({ CHANNEL: 'stable', VERSION: '1.0.0', WEB_REF: 'stable/2.x', PUBLISH: 'true' }).status, 0);
+  assert.equal(validate({ CHANNEL: 'beta', VERSION: '1.0.0-beta.1', WEB_REF: 'main', PUBLISH: 'false' }).status, 0);
+  const rejected = validate({ CHANNEL: 'stable', VERSION: '1.0.0', WEB_REF: 'main', PUBLISH: 'true' });
+  assert.equal(rejected.status, 1);
 });
 
-test('other desktop runs need no confirmation', () => {
-  assert.equal(validate({ ...v3Stable, PUBLISH: 'false' }).status, 0);
-  assert.equal(validate({ ...v3Stable, WEB_REF: 'stable/2.x' }).status, 0);
-  assert.equal(validate({ ...v3Stable, CHANNEL: 'beta', VERSION: '1.0.0-beta.1' }).status, 0);
-});
-
-test('the validate step receives the publish and confirmation inputs', () => {
+test('the workflow has no stable/3.x desktop publishing path', () => {
+  assert.doesNotMatch(workflow, /stable\/3\.x|confirm_v3_stable|move-stable-to-v3/);
   assert.match(workflow, /PUBLISH: \$\{\{ inputs\.publish \}\}/);
-  assert.match(workflow, /CONFIRM_V3_STABLE: \$\{\{ inputs\.confirm_v3_stable \}\}/);
+});
+
+test('unsigned macOS installers are built and published only for beta', () => {
+  const buildJob = workflow.split('\n  build:')[1].split('\n  publish:')[0];
+  const stepBlocks = buildJob.split(/(?= {6}- name: )/).slice(1);
+  const betaOnly = /if: .*matrix\.name != 'macos'.*needs\.validate\.outputs\.channel == 'beta'/;
+  const installer = stepBlocks.find((step) => step.startsWith('      - name: Build the installer'));
+  const upload = stepBlocks.find((step) => step.startsWith('      - name: Upload installer artifacts'));
+  assert.ok(installer && betaOnly.test(installer));
+  assert.ok(upload && betaOnly.test(upload));
+  assert.ok(stepBlocks.every((step) => betaOnly.test(step)));
+  assert.match(buildJob, /name: macos[\s\S]*?CSC_IDENTITY_AUTO_DISCOVERY: 'false'/);
+  assert.match(buildJob, /shell\/desktop\/dist\/\*\.dmg/);
 });
 
 test('packaging passes the auth backend to prepare-web', () => {

@@ -518,7 +518,7 @@ function validateSnapshotProfile(snapshot) {
  * present, and the uid copies in the entitlement, metrics, profile, and
  * settings documents must agree with it.
  */
-function validateSnapshotIdentity(snapshot, email) {
+export function validateSnapshotIdentity(snapshot, email) {
   validateSnapshotProfile(snapshot);
   assertSnapshotEmailsMatch(snapshot, email);
   assertSnapshotUidsAgree(snapshot);

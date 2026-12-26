@@ -4,6 +4,8 @@ This runbook covers the freeze window of the one-way cutover from Firebase + the
 
 Nothing in this runbook deploys on its own. Each step is manual and needs the release owner's go-ahead.
 
+> **Dec 25: the cutover is a full scheduled outage.** The old APIs are stopped, not only frozen, so follow [Scheduled outage](cutover-runbook.md#scheduled-outage). The Firestore freeze rules and the export below still apply. The `GFC_WRITE_FREEZE` steps and their `503` checks are not used in that plan.
+
 ## 🧊 What is frozen
 
 | Layer | Switch | Writes | Reads |
@@ -56,7 +58,7 @@ Only after step 5 passes does the cutover itself start. That work is outside thi
 
 ### ⚠️ Stripe events during the window
 
-Events sent during the freeze are refused, so Stripe keeps them and retries for up to three days. They are not in the final snapshot, and the VPS does not process them while frozen. **The owner must decide before cutover how these events are applied to D1.** Options include replaying them from the Stripe dashboard after the migration, or processing the retries once D1 is live. Keep the window well inside Stripe's retry period.
+Events sent during the freeze are refused, so Stripe keeps them and retries for up to three days. They are not in the final snapshot, and the VPS does not process them while frozen. **Decided by the owner (Dec 25):** after D1 is live, let Stripe retry, then resend the events that are still failed from the Stripe dashboard. Do not resend before D1 is ready. Keep the window well inside Stripe's retry period.
 
 ## Final export
 
@@ -70,6 +72,7 @@ node server/export-firestore-beta-snapshot.mjs --output <private-directory-outsi
 - The `--output` directory must not exist yet. The script creates it with owner-only permissions.
 - The output contains personal data. Keep it outside the repo, restrict access, and never commit it.
 - Record the export's `full-snapshot.jsonl` line count and SHA-256 in the private release log.
+- Upload and verify it with [production-snapshot-upload.md](production-snapshot-upload.md).
 
 ## Verification
 

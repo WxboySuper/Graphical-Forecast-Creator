@@ -3,7 +3,7 @@ name: Desktop | Build and release
 # Builds the Electron desktop app for Windows and Linux from a chosen web ref.
 # Beta: release-beta.yml calls this after each beta release. The desktop version is the beta
 # version and the installers are attached to that `v<version>` prerelease.
-# Stable: manual runs, with their own version series and `desktop-v<version>` tags.
+# Stable: manual runs for the v2 production line only, with their own version series.
 # Updates are served from two rolling GitHub releases, one per channel:
 #   desktop-channel-stable and desktop-channel-beta.
 
@@ -31,16 +31,12 @@ on:
       web_ref:
         description: Web app ref to package. The stable channel only accepts a stable line.
         type: choice
-        options: [stable/2.x, stable/3.x, main]
+        options: [stable/2.x, main]
         default: main
       publish:
         description: Publish the release and update the channel feed. Off builds artifacts only.
         type: boolean
         default: false
-      confirm_v3_stable:
-        description: Publishing stable/3.x to the stable channel moves 2.x users to v3. Type move-stable-to-v3 to confirm.
-        type: string
-        default: ''
 
 concurrency:
   # A workflow_call run has no channel input and is always beta.
@@ -67,7 +63,6 @@ jobs:
           VERSION: ${{ inputs.version }}
           WEB_REF: ${{ inputs.web_ref }}
           PUBLISH: ${{ inputs.publish }}
-          CONFIRM_V3_STABLE: ${{ inputs.confirm_v3_stable }}
         run: |
           if [ -z "$CHANNEL" ]; then
             printf '%s' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+' || { echo "A beta version looks like 3.0.0-beta.1"; exit 1; }
@@ -85,12 +80,6 @@ jobs:
           # Map the choice to a literal so no caller-controlled text reaches a checkout.
           case "$WEB_REF" in
             stable/2.x) echo "web_ref=stable/2.x" >> "$GITHUB_OUTPUT" ;;
-            stable/3.x)
-              # Every installed 2.x app updates from the stable feed, so moving it to v3 must be deliberate.
-              if [ "$CHANNEL" = "stable" ] && [ "$PUBLISH" = "true" ] && [ "$CONFIRM_V3_STABLE" != "move-stable-to-v3" ]; then
-                echo "Publishing stable/3.x to the stable channel needs confirm_v3_stable set to move-stable-to-v3"; exit 1
-              fi
-              echo "web_ref=stable/3.x" >> "$GITHUB_OUTPUT" ;;
             main)
               [ "$CHANNEL" = "beta" ] || { echo "The stable channel packages a stable line, not main"; exit 1; }
               echo "web_ref=main" >> "$GITHUB_OUTPUT" ;;
@@ -109,10 +98,16 @@ jobs:
           - os: ubuntu-latest
             name: linux
             dist: dist:linux
+          - os: macos-latest
+            name: macos
+            dist: dist:mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - name: Checkout desktop shell
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           path: shell
@@ -122,23 +117,15 @@ jobs:
 
       # One checkout step per allowed ref, each with a literal ref. No input text reaches a checkout.
       - name: Checkout web app (stable/2.x)
-        if: needs.validate.outputs.web_ref == 'stable/2.x'
+        if: (matrix.name != 'macos' || needs.validate.outputs.channel == 'beta') && needs.validate.outputs.web_ref == 'stable/2.x'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: stable/2.x
           path: web
           persist-credentials: false
 
-      - name: Checkout web app (stable/3.x)
-        if: needs.validate.outputs.web_ref == 'stable/3.x'
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          ref: stable/3.x
-          path: web
-          persist-credentials: false
-
       - name: Checkout web app (main)
-        if: needs.validate.outputs.web_ref == 'main'
+        if: (matrix.name != 'macos' || needs.validate.outputs.channel == 'beta') && needs.validate.outputs.web_ref == 'main'
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           # A release build packages exactly the tagged release, not whatever main is by now.
@@ -147,22 +134,25 @@ jobs:
           persist-credentials: false
 
       - name: Setup pnpm
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           package_json_file: web/package.json
 
       - name: Setup Node.js
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.x'
 
       - name: Choose the build target
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         id: target
         shell: bash
         env:
           WEB_REF: ${{ needs.validate.outputs.web_ref }}
         run: |
-          # main is the Clerk beta app. stable/2.x is the Firebase production app, stable/3.x the Clerk one.
+          # main is the Clerk beta app. stable/2.x is the Firebase production app.
           if [ "$WEB_REF" = "main" ]; then
             echo "build_target=beta" >> "$GITHUB_OUTPUT"
             echo "app_origin=https://beta.gfcweather.com" >> "$GITHUB_OUTPUT"
@@ -170,14 +160,11 @@ jobs:
           else
             echo "build_target=production" >> "$GITHUB_OUTPUT"
             echo "app_origin=https://app.gfcweather.com" >> "$GITHUB_OUTPUT"
-            if [ "$WEB_REF" = "stable/3.x" ]; then
-              echo "auth_backend=clerk-d1" >> "$GITHUB_OUTPUT"
-            else
-              echo "auth_backend=firebase" >> "$GITHUB_OUTPUT"
-            fi
+            echo "auth_backend=firebase" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Require the sign-in settings
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         shell: bash
         env:
           BUILD_TARGET: ${{ steps.target.outputs.build_target }}
@@ -198,6 +185,7 @@ jobs:
           fi
 
       - name: Build the web app
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: web
         env:
           # These are the same public client settings the hosted app ships with. The installed app
@@ -216,14 +204,17 @@ jobs:
           pnpm run build
 
       - name: Install desktop dependencies
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         run: pnpm install --frozen-lockfile
 
       - name: Test the desktop shell
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         run: pnpm test
 
       - name: Package the web build
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         shell: bash
         env:
@@ -245,6 +236,7 @@ jobs:
           node scripts/prepare-web.mjs ../../web/build "$CHANNEL" "$WEB_REF" "$WEB_VERSION" "$APP_ORIGIN" "$AUTH_HOSTS" "$AUTH_BACKEND"
 
       - name: Build the installer
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         working-directory: shell/desktop
         shell: bash
         env:
@@ -257,6 +249,7 @@ jobs:
             -c.publish.url="https://github.com/${GITHUB_REPOSITORY}/releases/download/desktop-channel-${CHANNEL}"
 
       - name: Upload installer artifacts
+        if: matrix.name != 'macos' || needs.validate.outputs.channel == 'beta'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-${{ matrix.name }}
@@ -264,6 +257,7 @@ jobs:
           path: |
             shell/desktop/dist/*.exe
             shell/desktop/dist/*.AppImage
+            shell/desktop/dist/*.dmg
             shell/desktop/dist/*.blockmap
             shell/desktop/dist/latest*.yml
 

@@ -1,7 +1,7 @@
 /** The data a share card shows, derived once from the fixture and derivations. */
 import type { CardFormat } from './copyTypes';
 import type { FocusStop, HazardSlice, ShiftSummary } from './derive';
-import { isSteadyFocus } from './derive';
+import { cameBack, isSteadyFocus } from './derive';
 import type { YearInForecastingData } from './fixtures';
 import { MONTH_NAMES, formatMiles, plural } from './format';
 import type { DerivedYear } from './model';
@@ -22,14 +22,17 @@ export interface ShareCardModel {
   hazards: HazardSlice[] | null;
   graded: { date: string; grade: string; hazard: string; count: number } | null;
   months: Array<{ month: number; count: number }>;
-  peakMonth: number | null;
+  peakMonths: number[];
   activeMonths: number;
   deficitLine: string | null;
 }
 
 /** Summary line for a year with a focus shift. */
-const shiftBlurb = ({ shift }: { shift: ShiftSummary }): string =>
-  `Focus moved about ${formatMiles({ miles: shift.miles })} miles between the ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} centres, then came back within ${formatMiles({ miles: shift.closingMiles })} miles.`;
+const shiftBlurb = ({ shift }: { shift: ShiftSummary }): string => {
+  const moved = `Focus moved about ${formatMiles({ miles: shift.miles })} miles between the ${MONTH_NAMES[shift.from.month]} and ${MONTH_NAMES[shift.to.month]} centres`;
+  if (!cameBack(shift)) return `${moved}.`;
+  return `${moved}, then came back within ${formatMiles({ miles: shift.closingMiles })} miles.`;
+};
 
 /** Summary line for any year, shifting or not. */
 const cardBlurb = ({ data, derived }: { data: YearInForecastingData; derived: DerivedYear }): string => {
@@ -70,7 +73,7 @@ export const buildShareCardModel = (data: YearInForecastingData, derived: Derive
   hazards: derived.hazards,
   graded: cardGraded({ data }),
   months: data.months.map((month) => ({ month: month.month, count: month.forecasts })),
-  peakMonth: derived.peak?.peak.month ?? null,
+  peakMonths: derived.peak?.leaders.map((leader) => leader.month) ?? [],
   activeMonths: derived.activeMonths,
   deficitLine: cardDeficitLine({ hazards: derived.hazards }),
 });

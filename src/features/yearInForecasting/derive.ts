@@ -53,6 +53,8 @@ export interface ConvectiveWindow {
 
 export interface PeakMonthSummary {
   peak: MonthCount;
+  /** Every month tied for the highest count, in calendar order. */
+  leaders: MonthCount[];
   runnerUp: MonthCount | null;
   quietMonths: number;
   activeMonths: number;
@@ -119,6 +121,9 @@ const STEADY_FOCUS_MILES = 25;
 export const isSteadyFocus = (shift: ShiftSummary | null): boolean =>
   shift !== null && shift.miles < STEADY_FOCUS_MILES;
 
+/** True when the last centre landed meaningfully closer to the start than the farthest one did. */
+export const cameBack = (shift: ShiftSummary): boolean => shift.miles - shift.closingMiles >= STEADY_FOCUS_MILES;
+
 /**
  * The year's biggest move between monthly focus centres: the first stop with a centre, and
  * whichever later stop sits farthest from it. Also measures how close the last centre landed
@@ -166,6 +171,7 @@ export const getPeakMonth = (data: YearInForecastingData): PeakMonthSummary | nu
   const runnerUp = sorted.find((entry) => entry.month !== peak.month && entry.count > 0) ?? null;
   return {
     peak,
+    leaders: sorted.filter((entry) => entry.count === peak.count),
     runnerUp,
     quietMonths: counts.filter((entry) => entry.count === 0).length,
     activeMonths: counts.filter((entry) => entry.count > 0).length,

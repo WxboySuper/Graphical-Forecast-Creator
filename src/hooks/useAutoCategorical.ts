@@ -111,6 +111,14 @@ const buildCategoricalMap = (
   return categoricalMap;
 };
 
+/** Serializes a categorical map's content, ignoring feature ids and risk-key order. */
+const categoricalContentKey = (map?: Map<string, GeoJSON.Feature[]>): string =>
+  JSON.stringify(
+    Array.from(map ?? [])
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([probability, features]) => [probability, features.map(({ id: _id, ...content }) => content)])
+  );
+
 /**
  * Hook that automatically generates categorical outlooks based on probabilistic outlooks.
  * Note: General Thunderstorm (TSTM) areas must be drawn manually in categorical mode.
@@ -193,7 +201,11 @@ const useAutoCategorical = (controllerFactory: () => ReturnType<typeof createDer
         // or timeout can be retried on the next effect run.
         lastProcessedRef.current = currentHash;
         const categoricalMap = buildCategoricalMap(tstmFeatures, result.features);
-        dispatch(applyAutoCategoricalSync({ map: categoricalMap }));
+        // Deriving again from a loaded cycle only mints new ids; writing that back
+        // would count as an edit and re-save the cycle.
+        if (categoricalContentKey(categoricalMap) !== categoricalContentKey(outlooks.categorical)) {
+          dispatch(applyAutoCategoricalSync({ map: categoricalMap }));
+        }
         dispatch(clearAutoCategoricalErrorForDay(currentDay));
       })
       .finally(() => {

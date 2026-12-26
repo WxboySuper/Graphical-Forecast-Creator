@@ -778,7 +778,7 @@ interface MonthGeometry {
   baseline: number;
   max: number;
   maxBar: number;
-  peakMonth: number | null;
+  peakMonths: ReadonlyArray<number>;
   monthSize: number;
   monthOffset: number;
   countSize: number;
@@ -835,7 +835,7 @@ const paintMonthBar = ({ ctx, month, index, geometry }: MonthBarOptions): void =
   const barWidth = geometry.columnWidth * 0.62;
   const barLeft = columnLeft + (geometry.columnWidth - barWidth) / 2;
   const barHeight = monthBarHeight({ count: month.count, max: geometry.max, maxBar: geometry.maxBar });
-  const isPeak = month.month === geometry.peakMonth;
+  const isPeak = geometry.peakMonths.includes(month.month);
   const barTop = geometry.baseline - barHeight;
   if (isPeak) {
     fillRect(ctx, { x: barLeft + 4, y: barTop + 4, width: barWidth, height: barHeight, fill: YIF_COLORS.lime });
@@ -893,7 +893,7 @@ export const drawMonthsPanel = ({ ctx, model, width, top, compact }: BlockOption
     baseline: top + palette.panelHeight - palette.baselineInset,
     max: Math.max(1, ...model.months.map((month) => month.count)),
     maxBar: palette.maxBar,
-    peakMonth: model.peakMonth,
+    peakMonths: model.peakMonths,
     monthSize: palette.monthSize,
     monthOffset: palette.monthOffset,
     countSize: palette.countSize,

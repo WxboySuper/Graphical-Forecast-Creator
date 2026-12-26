@@ -283,7 +283,8 @@
 }
 
 .map-container .ol-zoom {
-  top: calc(var(--app-header-height, 64px) + 12px);
+  /* The map starts below the navbar, so no header offset: it pushed the buttons under the legend. */
+  top: 12px;
   left: 12px;
   border-radius: 18px;
   border: 1px solid rgba(148, 163, 184, 0.28);

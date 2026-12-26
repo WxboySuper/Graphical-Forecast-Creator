@@ -10,6 +10,11 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Added
 
 - **Desktop Beta:** A desktop app is available as a beta, on the beta channel only. It is not part of the stable v3 release.
+- **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
+- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
+- **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
+- **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
+- **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Desktop for macOS:** A test build of the desktop app now runs on Apple Silicon and Intel Macs. It does not update itself yet.
@@ -40,6 +45,11 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
+- **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
+- **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
+- **Severe drawing toolbar:** The bottom drawing controls now fit without horizontal scrolling at 1300px-wide windows.
+- **Saved cloud cycles:** Opening a saved cloud cycle without making edits no longer triggers an automatic re-save, so its updated date stays unchanged.
 - **Mesoscale status page:** Late mesoscale model data now shows as degraded on the status page instead of as downtime.
 - **Desktop Google sign-in:** The desktop app no longer loads Google One Tap on account screens, preventing a Google sign-in error during desktop sign-in.
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.

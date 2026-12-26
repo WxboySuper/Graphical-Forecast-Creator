@@ -44,7 +44,7 @@ Checked 2026-12-24: the repository and its GitHub secrets have no email sending 
 | "Already linked to another account" (409) | Another Clerk account holds that email or old user ID | Maintainer checks both accounts before changing anything |
 | Saved data over the import limits (409) | Nothing is imported; the snapshot is kept | Maintainer imports by hand |
 | Never returns | Snapshot stays stored, no account is created | Follow the retention decision in the privacy policy |
-| Wants deletion | Clerk owns deletion (`user.deleted`). The Worker records the deletion so the migration snapshot is never imported again; the snapshot copy stays | If they never signed in nothing is recorded, so escalate to the maintainer. Delete the retained snapshots once the migration window closes. Requests by email follow the privacy policy's contact path |
+| Wants deletion | Clerk owns deletion (`user.deleted`). The Worker records the deletion so the migration snapshot is never imported again; the snapshot copy stays until deleted | If they never signed in nothing is recorded, so escalate to the maintainer. Snapshots are kept 12 months, or deleted sooner if the user asks (see the cutover runbook): when they ask, the maintainer deletes their snapshot copy. Requests by email follow the privacy policy's contact path |
 
 ## Check before sending
 

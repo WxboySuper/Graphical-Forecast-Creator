@@ -93,6 +93,12 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
   { label: 'Open log folder', click: () => onOpenLogs() },
 ];
 
+/** Without a title, Electron heads the Save dialog with the download's blob: or data: URL. */
+const nameSaveDialog = (item) => item.setSaveDialogOptions({ title: 'Save As' });
+
+/** Register the download handler on the session used by the window. */
+const registerDownloadHandling = (session) => session.on('will-download', (_event, item) => nameSaveDialog(item));
+
 module.exports = {
   CHANNEL_LABELS,
   DESKTOP_COMMANDS,
@@ -102,6 +108,8 @@ module.exports = {
   buildMoreMenuTemplate,
   isDesktopCommand,
   isTrustedAppFrame,
+  nameSaveDialog,
+  registerDownloadHandling,
   normalizeTitleBarTheme,
   titleBarOverlayFor,
 };

@@ -5,6 +5,8 @@ const skipWebServer = process.env.PLAYWRIGHT_SKIP_WEBSERVER === '1';
 
 export default defineConfig({
   testDir: './e2e',
+  // Remote Clerk/Stripe test-mode runs have their own config (playwright.testmode.config.ts).
+  testIgnore: '**/testmode/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

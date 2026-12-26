@@ -49,6 +49,9 @@ export const getFormattedDate = (): string => {
   return `${year}-${month}-${day} ${hours}:${minutes}`;
 };
 
+/** Left and right edges in pixels, measured from the export root's left edge. */
+type HorizontalSpan = { left: number; right: number };
+
 // Overlay text for the exported image. Grouped so export helpers take one
 // options object instead of several loose string arguments.
 export interface OverlayOptions {
@@ -57,6 +60,7 @@ export interface OverlayOptions {
   unofficialText?: string;
   /** Layout measured from the live map before html2canvas clones it. */
   legendClearance?: number;
+  legendSpan?: HorizontalSpan;
   unofficialHeight?: number;
 }
 
@@ -128,6 +132,7 @@ export const addTitleAndFooter = (container: HTMLElement, options: OverlayOption
   footerDiv.style.cssText = `position:absolute;box-sizing:border-box;max-width:calc(100% - 40px);bottom:${footerBottom}px;right:20px;z-index:1000;background-color:${bg};color:${text};padding:8px 12px;border-radius:4px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:right;box-shadow:0 2px 4px rgba(0,0,0,0.2);`;
   footerDiv.textContent = `Created with Graphical Forecast Creator | ${getFormattedDate()} | OpenStreetMap contributors`;
   container.appendChild(footerDiv);
+  return footerDiv;
 };
 
 const getMeasuredUnofficialHeight = (unofficialOverlay: HTMLElement) => {
@@ -219,12 +224,25 @@ const getLegendClearance = (container: HTMLElement, legendSelector = '.map-legen
   return getMeasuredLegendClearance(containerBounds, legendBounds);
 };
 
+const getHorizontalSpan = (container: HTMLElement, element: Element | null | undefined): HorizontalSpan | undefined => {
+  if (!element) return undefined;
+  const bounds = element.getBoundingClientRect();
+  if (bounds.width <= 0) return undefined;
+  const origin = container.getBoundingClientRect().left;
+  return { left: bounds.left - origin, right: bounds.right - origin };
+};
+
+/** The legend only has to be cleared by an overlay that shares its columns. Unmeasured layouts stay lifted. */
+const clearanceFor = (clearance: number, legend?: HorizontalSpan, overlay?: HorizontalSpan) =>
+  !legend || !overlay || (overlay.left < legend.right && overlay.right > legend.left) ? clearance : 0;
+
 const getFooterLayout = (
   container: HTMLElement,
   unofficialOverlay: HTMLElement | null,
-  unofficialText: string | undefined,
-  layoutSnapshot: Pick<OverlayOptions, 'unofficialHeight' | 'legendClearance'> = {},
+  footer: HTMLElement,
+  options: OverlayOptions,
 ) => {
+  const { unofficialText, ...layoutSnapshot } = options;
   const measuredCloneHeight = unofficialOverlay ? getMeasuredUnofficialHeight(unofficialOverlay) : 0;
   const fallbackHeight = Math.max(
     layoutSnapshot.unofficialHeight ?? 0,
@@ -234,10 +252,17 @@ const getFooterLayout = (
     ? Math.max(layoutSnapshot.unofficialHeight ?? 0, measuredCloneHeight)
     : fallbackHeight;
   const legendClearance = layoutSnapshot.legendClearance ?? getLegendClearance(container);
-  const unofficialBottom = unofficialOverlay ? Math.max(8, legendClearance) : 8;
+  const legendSpan = layoutSnapshot.legendSpan ?? getHorizontalSpan(container, container.querySelector('.map-legend'));
+  const badgeSpan = getHorizontalSpan(container, unofficialOverlay?.firstElementChild);
+  const unofficialBottom = unofficialOverlay
+    ? Math.max(8, clearanceFor(legendClearance, legendSpan, badgeSpan))
+    : 8;
   const unofficialClearance = unofficialOverlay ? unofficialBottom + Math.ceil(unofficialHeight) + 12 : 20;
   return {
-    footerBottom: Math.max(unofficialClearance, legendClearance),
+    footerBottom: Math.max(
+      unofficialClearance,
+      clearanceFor(legendClearance, legendSpan, getHorizontalSpan(container, footer)),
+    ),
     unofficialBottom,
   };
 };
@@ -255,15 +280,10 @@ export const addOverlays = (container: HTMLElement, options: OverlayOptions = {}
   const unofficialOverlay = options.unofficialText
     ? addUnofficialOverlay(container, options.unofficialText)
     : null;
-  const { footerBottom, unofficialBottom } = getFooterLayout(
-    container,
-    unofficialOverlay,
-    options.unofficialText,
-    options,
-  );
+  const footer = addTitleAndFooter(container, options, isDarkMode);
+  const { footerBottom, unofficialBottom } = getFooterLayout(container, unofficialOverlay, footer, options);
   if (unofficialOverlay) unofficialOverlay.style.bottom = `${unofficialBottom}px`;
-
-  addTitleAndFooter(container, options, isDarkMode, footerBottom);
+  footer.style.bottom = `${footerBottom}px`;
 };
 
 // Helper: build the clone callback to hide controls and add overlays (reduces branching in main function)
@@ -512,6 +532,9 @@ export const exportMapAsImage = async (
 
   // Take the layout snapshot after rendering and image waits, immediately before the clone.
   const legendClearance = includeLegendAndStatus ? getLegendClearance(exportRoot, legendSelector) : 0;
+  const legendSpan = includeLegendAndStatus
+    ? getHorizontalSpan(exportRoot, exportRoot.querySelector(legendSelector))
+    : undefined;
   const unofficialHeight = includeLegendAndStatus
     ? getExistingUnofficialHeight(exportRoot)
     : undefined;
@@ -529,6 +552,7 @@ export const exportMapAsImage = async (
       statusText,
       unofficialText,
       legendClearance,
+      legendSpan,
       unofficialHeight,
     }),
   });

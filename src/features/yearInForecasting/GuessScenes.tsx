@@ -23,7 +23,7 @@ export interface RhythmSceneProps extends SceneProps {
 interface RhythmColumnProps {
   month: MonthlyFocus;
   revealed: boolean;
-  peakMonth: number | null;
+  peakMonths: ReadonlyArray<number>;
   guessedMonth: number | null;
   onPick: (month: number) => void;
   max: number;
@@ -37,10 +37,10 @@ const columnHeight = ({ month, revealed, max }: { month: MonthlyFocus; revealed:
 };
 
 /** Builds the class list for one month column. */
-const columnClass = ({ month, revealed, peakMonth, guessedMonth }: RhythmColumnProps): string =>
+const columnClass = ({ month, revealed, peakMonths, guessedMonth }: RhythmColumnProps): string =>
   [
     'yif-chart__col',
-    revealed && peakMonth === month.month ? 'is-peak' : '',
+    revealed && peakMonths.includes(month.month) ? 'is-peak' : '',
     guessedMonth === month.month ? 'is-guessed' : '',
     revealed && month.forecasts === 0 ? 'is-low' : '',
     revealed ? 'is-locked' : '',
@@ -57,8 +57,8 @@ const columnLabel = ({ month, revealed, isPeak }: { month: MonthlyFocus; reveale
 
 /** One clickable month column in the busiest-month chart. */
 const RhythmColumn: React.FC<RhythmColumnProps> = (props) => {
-  const { month, revealed, peakMonth, guessedMonth, onPick, max } = props;
-  const isPeak = revealed && peakMonth === month.month;
+  const { month, revealed, peakMonths, guessedMonth, onPick, max } = props;
+  const isPeak = revealed && peakMonths.includes(month.month);
   const height = `${columnHeight({ month, revealed, max })}%`;
   const delay = revealed ? `${month.month * 28}ms` : '0ms';
   return (
@@ -106,7 +106,7 @@ const callTagFor = ({ guess }: { guess: number | null }): string => (guess === n
 /** Correct or wrong styling suffix for the guess feedback box. */
 const rhythmClassFor = ({ guess, peak }: { guess: number | null; peak: PeakMonthSummary | null }): string => {
   if (guess === null) return '';
-  return guess === peak?.peak.month ? ' is-correct' : ' is-wrong';
+  return peak?.leaders.some((leader) => leader.month === guess) ? ' is-correct' : ' is-wrong';
 };
 
 interface RhythmResultProps {
@@ -156,7 +156,7 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
     trackEvent('year_in_forecasting_guess', month === null ? 'month-skip' : 'month-guess');
     setGuess(month);
     setRevealed(true);
-    onHighlight([peak.peak.month]);
+    onHighlight(peak.leaders.map((leader) => leader.month));
   };
 
   return (
@@ -178,7 +178,7 @@ export const RhythmScene: React.FC<RhythmSceneProps> = ({ data, derived, copy, v
             month={month}
             max={max}
             revealed={chartRevealed}
-            peakMonth={peak?.peak.month ?? null}
+            peakMonths={peak?.leaders.map((leader) => leader.month) ?? []}
             guessedMonth={guess}
             onPick={lockGuess}
           />
@@ -301,7 +301,6 @@ interface HazardResultsProps {
 
 /** Hazard mix bars and verdict shown after a guess. */
 const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, grown, feedback }) => {
-  const top = hazards[0];
   const highestShare = Math.max(...hazards.map((hazard) => hazard.share));
   const verdict = hazards.find((hazard) => hazard.key === guess)?.share === highestShare ? ' is-correct' : ' is-wrong';
   return (
@@ -313,7 +312,7 @@ const HazardResults: React.FC<HazardResultsProps> = ({ copy, hazards, guess, gro
             key={slice.key}
             slice={slice}
             grown={grown}
-            isTop={slice.key === top.key}
+            isTop={slice.share === highestShare}
             picked={guess === slice.key}
             index={index}
           />

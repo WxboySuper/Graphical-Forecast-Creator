@@ -91,6 +91,7 @@ jest.mock('../hooks/useCloudCycles', () => ({
 jest.mock('../hooks/useCloudSync', () => ({
   useCloudSync: () => ({
     markCurrentStateSynced: jest.fn(),
+    markLoadedCloudSynced: jest.fn(),
   }),
 }));
 
