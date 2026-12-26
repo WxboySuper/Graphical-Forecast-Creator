@@ -1,0 +1,23 @@
+cloudflare/share-links.test.mjs
+  s_f1f622e3217f33::t_227ec4bc191563 316-328
+src/features/shareLinks/ShareDialog.test.tsx
+  s_f1f622e3217f33::t_227ec4bc191563 117-131
+src/features/shareLinks/SharedForecastPage.test.tsx
+  s_f1f622e3217f33::t_e65ca06632bd7c 8,12,60-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2952fa4389a4b31b33c1e8a66efa60023b1a445f",
+  "prompts": {},
+  "sessions": {
+    "s_f1f622e3217f33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa3-8949-76a3-bba1-2e6b4e5c5bcb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
