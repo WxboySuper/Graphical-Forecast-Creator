@@ -15,7 +15,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
-<!-- Add stable-line changes here. -->
+- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer.
 
 ## v2.7
 

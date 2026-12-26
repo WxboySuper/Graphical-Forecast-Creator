@@ -1,4 +1,5 @@
 import { proxyMarketingApi } from './marketing-worker-api.mjs';
+import { downloadPlatform, downloadRedirect } from './marketing-worker-downloads.mjs';
 import { isApiPath, isLegacyPath } from './marketing-worker-paths.mjs';
 import { parseAppOrigin } from './marketing-worker-origin.mjs';
 import { secureMarketingResponse } from './marketing-worker-response.mjs';
@@ -79,6 +80,8 @@ export default {
     if (appRedirect) return appRedirect;
     const hostRedirect = canonicalRedirect(url, env);
     if (hostRedirect) return hostRedirect;
+    const platform = downloadPlatform(url.pathname);
+    if (platform) return downloadRedirect(request, platform);
     if (isApiPath(url.pathname)) return proxyMarketingApi(request, env, configuration.appOrigin);
     try {
       return secureMarketingResponse(await env.ASSETS.fetch(request), url);
