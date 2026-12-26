@@ -10,6 +10,12 @@ const MAX_DISPLAY_NAME = 80;
 const MAX_SHORT_TEXT = 64;
 const MAX_DISCUSSION_TEXT = 20_000;
 const MAX_DIY_TEXT = 100_000;
+const MAX_MESOSCALE_AREAS = 20;
+const MAX_MESOSCALE_TITLE = 200;
+const MAX_MESOSCALE_HAZARD = 120;
+const MAX_MESOSCALE_POLYGON_VERTICES = 5000;
+const MAX_MESOSCALE_LONGITUDE = 180;
+const MAX_MESOSCALE_DISCUSSION = 50_000;
 const PROBABILITY_LABEL = /^[A-Za-z0-9 %#+.-]{1,16}$/;
 const DAY_OUTLOOKS = [
   [1, 2, ['tornado', 'wind', 'hail', 'categorical']],
@@ -143,14 +149,15 @@ const areaPolygon = (value) => {
   ensure(value.type === 'Polygon');
   const coordinates = polygon(value.coordinates);
   const points = value.coordinates.flat();
-  ensure(points.length <= 5000 && points.every(point => point.length === 2 && Math.abs(point[0]) <= 180));
+  ensure(points.length <= MAX_MESOSCALE_POLYGON_VERTICES
+    && points.every(point => point.length === 2 && Math.abs(point[0]) <= MAX_MESOSCALE_LONGITUDE));
   return { type: 'Polygon', coordinates };
 };
 
 const sharedArea = (value) => {
   record(value, ['title', 'hazard', 'confidence', 'validStart', 'validEnd', 'geometry']);
-  const title = text(value.title, 200);
-  const hazard = text(value.hazard, 120);
+  const title = text(value.title, MAX_MESOSCALE_TITLE);
+  const hazard = text(value.hazard, MAX_MESOSCALE_HAZARD);
   ensure(title.trim() && hazard.trim());
   const validStart = areaTime(value.validStart);
   const validEnd = areaTime(value.validEnd);
@@ -162,9 +169,9 @@ const sharedArea = (value) => {
 
 const mesoscaleSnapshot = (value) => {
   record(value, ['schemaVersion', 'workspaceId', 'areas', 'discussion']);
-  ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && list(value.areas).length <= 20);
+  ensure(value.schemaVersion === SHARE_SNAPSHOT_VERSION && list(value.areas).length <= MAX_MESOSCALE_AREAS);
   const areas = value.areas.map(sharedArea);
-  const discussion = text(value.discussion, 50000);
+  const discussion = text(value.discussion, MAX_MESOSCALE_DISCUSSION);
   ensure(areas.length || discussion.trim());
   return { schemaVersion: SHARE_SNAPSHOT_VERSION, workspaceId: 'mesoscale', areas, discussion };
 };

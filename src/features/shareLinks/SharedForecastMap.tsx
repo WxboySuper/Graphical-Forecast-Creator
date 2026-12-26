@@ -24,6 +24,7 @@ import { areaStyle } from '../../components/Mesoscale/areas/areaStyle';
 import type { SharedArea, SharedForecastDay } from './shareApi';
 
 const CONTINENTAL_US: [number, number] = [-98.5795, 39.8283];
+const EMPTY_SHARED_AREAS: SharedArea[] = [];
 
 /** Converts the shared polygons of one outlook into styled OpenLayers features. */
 const readOutlook = (day: SharedForecastDay, outlookType: OutlookType) => {
@@ -62,11 +63,12 @@ type MapProps = { day: SharedForecastDay; outlookType?: OutlookType; areas?: nev
 
 function useSharedShapes(mapRef: React.RefObject<OLMap | null>, sourceRef: React.RefObject<VectorSource>,
   { day, outlookType, areas }: MapProps) {
+  const sharedAreas = areas ?? EMPTY_SHARED_AREAS;
   useEffect(() => {
     if (!mapRef.current) return;
-    const features = day ? (Object.keys(day.outlooks) as OutlookType[]).flatMap(type => readOutlook(day, type)) : readAreas(areas);
+    const features = day ? (Object.keys(day.outlooks) as OutlookType[]).flatMap(type => readOutlook(day, type)) : readAreas(sharedAreas);
     fitSource(mapRef.current, new VectorSource({ features }));
-  }, [day, areas, mapRef]);
+  }, [day, sharedAreas, mapRef]);
 
   useEffect(() => {
     sourceRef.current.clear();

@@ -44,13 +44,18 @@ export type SharedForecastResult =
   /** A temporary failure: rate limit, network or server error. */
   | { status: 'error' };
 
+const isMesoscaleShare = (snapshot: SharedForecast['snapshot'] | undefined) => snapshot?.workspaceId === 'mesoscale';
+
+const isReadySevereShare = (snapshot: SharedForecast['snapshot'] | undefined) =>
+  snapshot?.workspaceId === 'severe' && snapshot.days?.length;
+
 function classifyShare(share?: SharedForecast): SharedForecastResult {
   if (!share) return { status: 'error' };
   const snapshot = share.snapshot;
-  if (snapshot?.workspaceId === 'mesoscale') {
+  if (isMesoscaleShare(snapshot)) {
     return flag('mesoscaleWorkspace') ? { status: 'ready', share } : { status: 'unavailable' };
   }
-  return snapshot?.workspaceId === 'severe' && snapshot.days?.length ? { status: 'ready', share } : { status: 'error' };
+  return isReadySevereShare(snapshot) ? { status: 'ready', share } : { status: 'error' };
 }
 
 /** Reads one shared forecast. No session is sent: viewers need no account. */
