@@ -64,12 +64,13 @@ describe('cloud library workspace boundaries', () => {
     makeCycle('winter-1', 'winter'),
   ];
 
-  it('keeps gated and future saves in All without dedicated tabs on production', () => {
+  it('shows a Winter tab on production and keeps gated saves in All', () => {
     const cycles = mixedCycles();
 
     expect(getCloudLibraryTabs(cycles, 'production')).toEqual([
       { id: 'all', label: 'All', cycleCount: 6 },
       { id: 'severe', label: 'Severe', cycleCount: 2 },
+      { id: 'winter', label: 'Winter', cycleCount: 1 },
     ]);
     expect(filterCloudCyclesByWorkspace(cycles, 'all')).toHaveLength(6);
   });
@@ -112,7 +113,7 @@ describe('cloud library workspace boundaries', () => {
     expect(getCloudLibraryWorkspacePath('custom', 'local')).toBe('/forecast/custom');
     expect(getCloudLibraryWorkspacePath('custom', 'production')).toBe(getDefaultForecastWorkspacePath());
     expect(getCloudLibraryWorkspacePath('mesoscale', 'production')).toBe(getDefaultForecastWorkspacePath());
-    expect(getCloudLibraryWorkspacePath('winter', 'production')).toBe(getDefaultForecastWorkspacePath());
+    expect(getCloudLibraryWorkspacePath('winter', 'production')).toBe('/forecast/winter');
   });
 
   it('resolves arrow, home, and end keys across tabs', () => {
