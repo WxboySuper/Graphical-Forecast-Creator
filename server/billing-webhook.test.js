@@ -234,7 +234,7 @@ it('legacy checkout ignores trial input while disabled and uses Stripe trial ter
   sqlite.exec(readFileSync(join(__dirname, '../cloudflare/migrations/0011_premium_trials.sql'), 'utf8'));
   t.after(() => sqlite.close());
   t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert.match(url, /api.cloudflare.com/);
+    assert.match(url, /api\.cloudflare\.com/);
     const { sql, params } = JSON.parse(init.body);
     const statement = sqlite.prepare(sql);
     const results = sql.startsWith('SELECT') ? statement.all(...params) : (statement.run(...params), []);
