@@ -7,6 +7,7 @@ import worker, { __test } from './beta-clerk-d1-worker.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { MAX_ACTIVE_SHARE_LINKS, MAX_SHARE_SNAPSHOT_BYTES, SHARE_LINK_LIFETIME_MS } from './share-links.mjs';
+import { parseShareRequest } from './share-snapshot.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwtKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -318,6 +319,7 @@ test('shares a whole Mesoscale product without draft context or Severe days', as
   const area = { title: 'West', hazard: 'Wind', confidence: 0, geometry: polygon().geometry,
     validStart: '2026-10-15T12:00:00Z', validEnd: '2026-10-15T18:00:00Z' };
   const product = { schemaVersion: 1, workspaceId: 'mesoscale', areas: [area], discussion: 'Gusts' };
+  assert.equal(parseShareRequest({ displayName: 'A', snapshot: product }, false), null);
   for (const invalid of [{ modelContext: {} }, { days: [] }, { areas: [{ ...area, confidence: 101 }] },
     { areas: [{ ...area, geometry: { type: 'Polygon', coordinates: [] } }] }]) {
     assert.equal((await create(env, { snapshot: { ...product, ...invalid } })).status, 400);

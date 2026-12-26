@@ -49,6 +49,11 @@ describe('SharedForecastMap', () => {
     expect(mockView.fit).toHaveBeenCalledTimes(1);
   });
 
+  test('keeps the map safe when neither optional shape prop is present', () => {
+    const missingProps = {} as Parameters<typeof SharedForecastMap>[0];
+    expect(() => render(<SharedForecastMap {...missingProps} />)).not.toThrow();
+  });
+
   test('draws the chosen outlook and frames it', () => {
     render(<SharedForecastMap day={day()} outlookType="tornado" />);
 
