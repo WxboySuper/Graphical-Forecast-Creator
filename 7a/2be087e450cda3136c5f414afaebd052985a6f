@@ -1,0 +1,21 @@
+src/features/shareLinks/SharedForecastMap.test.tsx
+  s_668b02ec3e8ea4::t_7898d7f3c3df36 52-56
+cloudflare/share-links.test.mjs
+  s_668b02ec3e8ea4::t_7898d7f3c3df36 10,322
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a2be087e450cda3136c5f414afaebd052985a6f",
+  "prompts": {},
+  "sessions": {
+    "s_668b02ec3e8ea4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b082-0fe7-79b0-bc92-b4abf9216ef2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
