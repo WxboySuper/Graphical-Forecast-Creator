@@ -1,0 +1,52 @@
+docs/guide/05-feature-gating.md
+  s_673d112e09cb85::t_8f2efc79e4a271 20
+docs/guide/01-what-is-gfc.md
+  s_673d112e09cb85::t_8f2efc79e4a271 31
+docs/architecture/forecast-workspace-boundaries.md
+  s_673d112e09cb85::t_9b5b2a3b588e25 23,272
+src/config/forecastWorkspaces.test.ts
+  s_673d112e09cb85::t_069ef2aff0b486 50,56
+  s_673d112e09cb85::t_8faf13af16feb4 108-109
+src/routing/forecastWorkspaceRoutes.test.ts
+  s_673d112e09cb85::t_8acb392b17bb2a 55,73,75-76,102,121,129,139,153-154,166-173
+src/App.forecastWorkspaceGating.test.tsx
+  s_673d112e09cb85::t_8f2efc79e4a271 11
+  s_673d112e09cb85::t_8acb392b17bb2a 160-161
+src/pages/cloudLibraryWorkspace.test.ts
+  s_673d112e09cb85::t_8faf13af16feb4 116
+  s_673d112e09cb85::t_069ef2aff0b486 67,73
+docs/guide/08-product-and-data-reference.md
+  s_673d112e09cb85::t_8f2efc79e4a271 11
+docs/agents/feature-exposure.md
+  s_673d112e09cb85::t_8f2efc79e4a271 44
+docs/architecture/forecast-workspace-route-state-914.md
+  s_673d112e09cb85::t_9b5b2a3b588e25 13,54
+src/pages/CloudLibraryPage.test.tsx
+  s_673d112e09cb85::t_8faf13af16feb4 592,751
+server/flags.json
+  s_47c735e366047b::t_d515b8656349b5 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "961e18b30edd9328c6a5f9e4bf3cb548384692da",
+  "prompts": {},
+  "sessions": {
+    "s_47c735e366047b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39a-7aaa-7e30-9190-7ee95a3e5c95",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_673d112e09cb85": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39d-8951-7af1-973d-d191c9793c82",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
