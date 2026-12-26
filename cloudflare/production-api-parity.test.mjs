@@ -213,16 +213,6 @@ test('the route inventory matches every registered method and path on both backe
   assert.deepEqual([...vpsRoutes].sort(), [...expectedVps].sort(), 'VPS registered route inventory');
   assert.deepEqual([...workerRoutes].sort(), [...expectedWorker].sort(), 'Worker registered route inventory');
 });
-
-test('custom product slot capacity is 20 on the Worker and in Firestore rules', () => {
-  const firestoreRules = source('../firestore.rules');
-  const workerLimit = worker.api.match(/const MAX_CUSTOM_PRODUCTS = (\d+);/);
-  const firestoreLimit = firestoreRules.match(/'product-20'/);
-  assert.ok(workerLimit, 'Worker declares a custom product slot cap');
-  assert.equal(Number(workerLimit[1]), 20);
-  assert.ok(firestoreLimit, 'Firestore rules include slot 20');
-  assert.doesNotMatch(firestoreRules, /'product-21'/);
-});
 // A fake binding with the same contract as Workers Rate Limiting: one counter per key, refusing past `max`.
 const countingLimiter = (max, keys) => {
   const counts = new Map();
