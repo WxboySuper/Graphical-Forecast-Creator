@@ -1,0 +1,21 @@
+scripts/lib/desktop-release-workflow.test.mjs
+  s_086f3dd301d1f6::t_08f0d962f52f80 43-49
+.github/workflows/desktop-release.yml
+  s_086f3dd301d1f6::t_230b922a8886e7 110,120,128,137,143,149,167,188,207,212,217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0f5abf9ca6780faeb5059b83853a1b58fb7aac8",
+  "prompts": {},
+  "sessions": {
+    "s_086f3dd301d1f6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afa8-8e0a-79d0-b6e3-dccee56007ec",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

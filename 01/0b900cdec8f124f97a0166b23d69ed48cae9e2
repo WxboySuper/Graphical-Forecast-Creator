@@ -1,0 +1,31 @@
+docs/operations/cutover-runbook.md
+  s_6874ed1e68fa4c::t_21736f7743a446 187
+  s_6874ed1e68fa4c::t_c80f3196576993 184,186,188-204
+cloudflare/maintenance/worker.mjs
+  s_6874ed1e68fa4c::t_21736f7743a446 6,27
+  s_6874ed1e68fa4c::t_8d073b85df8903 1-5,7-26
+cloudflare/maintenance/worker.test.mjs
+  s_6874ed1e68fa4c::t_8d073b85df8903 39
+  s_6874ed1e68fa4c::t_21736f7743a446 40
+  s_6874ed1e68fa4c::t_8713b3e9ba6fb3 1-38
+cloudflare/maintenance/wrangler.jsonc
+  s_6874ed1e68fa4c::t_21736f7743a446 14
+  s_6874ed1e68fa4c::t_8d073b85df8903 13
+  s_6874ed1e68fa4c::t_8713b3e9ba6fb3 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "010b900cdec8f124f97a0166b23d69ed48cae9e2",
+  "prompts": {},
+  "sessions": {
+    "s_6874ed1e68fa4c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afaf-32e1-7832-9c7d-feab9e1c2e26",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

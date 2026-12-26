@@ -1,0 +1,19 @@
+.github/workflows/release-stable.yml
+  s_6874ed1e68fa4c::t_a01f978af16b72 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39d61e4f9966c6ba2251ad45d775d2046308078b",
+  "prompts": {},
+  "sessions": {
+    "s_6874ed1e68fa4c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2afaf-32e1-7832-9c7d-feab9e1c2e26",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
