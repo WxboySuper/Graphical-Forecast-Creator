@@ -1,0 +1,19 @@
+src/pages/cloudLibraryWorkspace.test.ts
+  s_47c735e366047b::t_a9e53ef102678a 67-70,73,77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9222707d3d65709cee9878ef6a6b088eada08d79",
+  "prompts": {},
+  "sessions": {
+    "s_47c735e366047b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b39a-7aaa-7e30-9190-7ee95a3e5c95",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
