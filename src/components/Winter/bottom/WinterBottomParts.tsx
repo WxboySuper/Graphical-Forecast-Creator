@@ -67,27 +67,17 @@ export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveSt
   </header>
 );
 
-export const EmptyOverlay: React.FC<{ onStart: () => void; onSample: () => void }> = ({ onStart, onSample }) => (
-  <div className="winter-empty-overlay">
-    <section className="winter-empty-card" aria-labelledby="winter-bottom-empty-title">
-      <span className="winter-empty-card__eyebrow">Winter workspace</span>
-      <h1 id="winter-bottom-empty-title">Forecast snow and ice your way</h1>
-      <p>Winter is a canvas for your own snow and ice calls. Name a time window, add the layers you want, and draw.</p>
-      <div className="winter-empty-card__actions">
-        <Button type="button" onClick={onStart}>Start a forecast</Button>
-        <Button type="button" variant="outline" onClick={onSample}>Load the sample storm</Button>
-      </div>
-      <p className="winter-empty-card__meta">Autosaves on this device. Export JSON or a map image with a legend whenever you want.</p>
-    </section>
-  </div>
-);
-
 interface DrawProps {
   doc: WinterForecastDoc;
   tool: WinterTool;
   updateDoc: UpdateDoc;
   onSelectLayer: (id: string | null) => void;
 }
+
+const drawHint = (canDraw: boolean, tool: WinterTool): string => {
+  if (!canDraw) return 'Create a time window and layer to start drawing.';
+  return tool === 'draw' ? 'Click map points, then double-click to finish.' : 'Choose Draw polygon above to start.';
+};
 
 const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer }) => {
   const activeLayer = getActiveLayer(doc);
@@ -111,7 +101,7 @@ const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer })
           {activeLayer?.categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
         </select>
       </label>
-      <span className="winter-bottom__draw-hint">{tool === 'draw' ? 'Click map points, then double-click to finish.' : 'Choose Draw polygon above to start.'}</span>
+      <span className="winter-bottom__draw-hint">{drawHint(Boolean(doc.activeWindowId && activeLayer), tool)}</span>
     </div>
   );
 };
@@ -125,7 +115,6 @@ export interface DockProps {
   updateDoc: UpdateDoc;
   notify: WinterNotify;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   selectedAreaId: string | null;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
@@ -142,7 +131,7 @@ const DockPanel: React.FC<DockProps> = (props) => {
   const { doc, tab, tool, updateDoc, notify } = props;
   switch (tab) {
     case 'draw': return <DrawPanel doc={doc} tool={tool} updateDoc={updateDoc} onSelectLayer={props.onSelectLayer} />;
-    case 'windows': return <WindowsPanel doc={doc} compareOpen={props.compareOpen} windowFormRequestKey={props.windowFormRequestKey} onToggleCompare={props.onToggleCompare} onSelectWindow={props.onSelectWindow} onAddWindow={props.onAddWindow} />;
+    case 'windows': return <WindowsPanel doc={doc} compareOpen={props.compareOpen} onToggleCompare={props.onToggleCompare} onSelectWindow={props.onSelectWindow} onAddWindow={props.onAddWindow} />;
     case 'layers': return <LayersPanel doc={doc} updateDoc={updateDoc} onSelectLayer={props.onSelectLayer} notify={notify} />;
     case 'categories': return <CategoriesSection key={doc.amountUnit} doc={doc} updateDoc={updateDoc} notify={notify} />;
     default: return <AreasPanel doc={doc} tool={tool} selectedAreaId={props.selectedAreaId} onSelectArea={props.onSelectArea} onSetTool={props.onSetTool} onDeleteSelected={props.onDeleteSelected} onUpdateAreaCategory={props.onUpdateAreaCategory} onUpdateAreaThreshold={props.onUpdateAreaThreshold} />;

@@ -27,7 +27,6 @@ test.describe('Winter bottom layout toasts', () => {
     await prepareAppState(page);
     await page.goto(WINTER_BOTTOM_URL);
 
-    await page.getByRole('button', { name: 'Start a forecast' }).click();
     await page.getByRole('tab', { name: 'Windows' }).click();
     await page.getByRole('button', { name: 'New window' }).click();
     const form = page.getByRole('form', { name: 'New time window' });
@@ -46,7 +45,6 @@ test.describe('Winter bottom layout toasts', () => {
     await prepareAppState(page);
     await page.goto(WINTER_BOTTOM_URL);
 
-    await page.getByRole('button', { name: 'Start a forecast' }).click();
     await page.getByRole('tab', { name: 'Windows' }).click();
     for (const name of ['Late snow band', 'Early sleet band', 'Mid ice band']) {
       await page.getByRole('button', { name: 'New window' }).click();

@@ -1,5 +1,5 @@
 /** Winter's bottom-tab layout. Forecast state and map behavior come from core. */
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type OLMap from 'ol/Map';
 import { useAppLayout } from '../../Layout';
 import UnofficialBadge from '../../Map/UnofficialBadge';
@@ -13,11 +13,11 @@ import { useWinterMapExport } from '../core/useWinterMapExport';
 import { useWinterWorkspaceActions, type WinterSetupGap, type WinterStartView } from '../core/useWinterWorkspaceActions';
 import ExportModal from '../../DrawingTools/ExportModal';
 import { trackEvent } from '../../../lib/telemetry/events';
-import { getActiveLayer, isEmptyDoc } from '../core/winterModel';
+import { getActiveLayer } from '../core/winterModel';
 import type { WinterNotify } from '../core/winterTypes';
 import { DiscussionPanel } from '../sidebar/panels/DiscussionPanel';
 import { TimelinePanel } from '../sidebar/panels/TimelinePanel';
-import { BottomDock, BottomHeader, EmptyOverlay, type BottomTab, type Surface } from './WinterBottomParts';
+import { BottomDock, BottomHeader, type BottomTab, type Surface } from './WinterBottomParts';
 import '../core/Winter.css';
 import './WinterBottomWorkspace.css';
 
@@ -44,7 +44,6 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   const [surface, setSurface] = useState<Surface>('map');
   const [bottomTab, setBottomTab] = useState<BottomTab>('draw');
   const [compareOpen, setCompareOpen] = useState(false);
-  const [windowFormRequestKey, setWindowFormRequestKey] = useState(0);
   const [map, setMap] = useState<OLMap | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const { isModalOpen: isExportModalOpen, isExporting, initiateExport, confirmExport, cancelExport } = useWinterMapExport(map, notify);
@@ -66,7 +65,6 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
     },
   });
 
-  const empty = useMemo(() => isEmptyDoc(doc), [doc]);
   const canDraw = Boolean(doc.activeWindowId && getActiveLayer(doc));
 
   useEffect(() => {
@@ -85,10 +83,6 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
   const toggleCompare = (): void => {
     if (!compareOpen) setTool('select');
     setCompareOpen(!compareOpen);
-  };
-  const startForecast = (): void => {
-    setBottomTab('windows');
-    setWindowFormRequestKey((key) => key + 1);
   };
   const openWindowFromTimeline = (id: string): void => {
     actions.handleSelectWindow(id);
@@ -126,10 +120,9 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
               {compareOpen ? <WinterCompare doc={doc} onOpenWindow={openWindowFromCompare} onExit={exitCompare} /> : null}
               {/* The export root carries its own notice; compare hides that root, so it needs one here. */}
               {compareOpen ? <div className="winter-unofficial"><UnofficialBadge /></div> : null}
-              {empty && !compareOpen ? <EmptyOverlay onStart={startForecast} onSample={actions.handleLoadSample} /> : null}
         </section>
           <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
-              compareOpen={compareOpen} windowFormRequestKey={windowFormRequestKey} selectedAreaId={selectedAreaId}
+              compareOpen={compareOpen} selectedAreaId={selectedAreaId}
               onToggleCompare={toggleCompare} onSelectWindow={actions.handleSelectWindow}
               onAddWindow={actions.handleAddWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
               onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory}

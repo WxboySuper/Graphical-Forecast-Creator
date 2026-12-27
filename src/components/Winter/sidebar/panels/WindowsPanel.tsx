@@ -15,7 +15,6 @@ export interface NewWindowInput {
 export interface WindowsPanelProps {
   doc: WinterForecastDoc;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
@@ -25,7 +24,6 @@ export interface WindowsPanelProps {
 export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   doc,
   compareOpen,
-  windowFormRequestKey,
   onToggleCompare,
   onSelectWindow,
   onAddWindow,
@@ -37,11 +35,6 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   const [ends, setEnds] = useState('');
   const [formError, setFormError] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (windowFormRequestKey <= 0) return;
-    setWindowFormOpen(true);
-  }, [windowFormRequestKey]);
 
   useEffect(() => {
     if (windowFormOpen) nameRef.current?.focus();
