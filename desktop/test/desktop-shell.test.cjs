@@ -11,13 +11,47 @@ const {
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
   isDesktopCommand,
+  isMainFrameLoadFailure,
+  isPageProcessFailure,
   isTrustedAppFrame,
   nameSaveDialog,
   normalizeTitleBarTheme,
+  pageRecoveryChoice,
+  pageRecoveryDialog,
+  shouldOfferPageRecovery,
   titleBarOverlayFor,
 } = require('../src/desktop-shell.cjs');
 
 const APP_ORIGIN = 'https://app.gfcweather.com';
+
+test('a failed main-frame load gets the recovery dialog, but an aborted load and a sub-frame failure do not', () => {
+  assert.equal(isMainFrameLoadFailure(-102, true), true, 'ERR_CONNECTION_REFUSED on the main frame');
+  assert.equal(isMainFrameLoadFailure(-3, true), false, 'ERR_ABORTED is a normal navigation');
+  assert.equal(isMainFrameLoadFailure(-102, false), false, 'a failed iframe is not the page');
+});
+
+test('a page process that exits unexpectedly gets the dialog, but a clean exit does not', () => {
+  assert.equal(isPageProcessFailure('crashed'), true);
+  assert.equal(isPageProcessFailure('killed'), true);
+  assert.equal(isPageProcessFailure('clean-exit'), false);
+});
+
+test('the recovery dialog offers Reload as the default and Quit as cancel', () => {
+  const dialog = pageRecoveryDialog('gone');
+  assert.deepEqual(dialog.buttons, ['Reload', 'Quit']);
+  assert.equal(dialog.defaultId, 0);
+  assert.equal(dialog.cancelId, 1);
+  assert.equal(dialog.type, 'error');
+  assert.equal(pageRecoveryChoice(0), 'reload');
+  assert.equal(pageRecoveryChoice(1), 'quit');
+});
+
+test('no recovery dialog while the app is quitting, while one is open, or without a window', () => {
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: false, hasWindow: true }), true);
+  assert.equal(shouldOfferPageRecovery({ quitting: true, dialogOpen: false, hasWindow: true }), false, 'quit or quitAndInstall in progress');
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: true, hasWindow: true }), false);
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: false, hasWindow: false }), false);
+});
 
 test('title bar themes map to the navbar colours in light and dark mode', () => {
   assert.deepEqual(titleBarOverlayFor('light'), { color: '#ffffff', symbolColor: '#0f172a', height: TITLE_BAR_HEIGHT });
@@ -83,7 +117,7 @@ test('the more menu lists the native items and routes web-only actions back to t
   const labels = template.map((item) => item.label).filter(Boolean);
   assert.equal(labels[0], 'Version 3.0.0-beta.62 (beta)');
   assert.equal(template[0].enabled, false);
-  for (const label of ['Check for updates', 'Update channel', 'Documentation', 'Send feedback', 'Terms of Service', 'Privacy Policy', 'Report a problem', 'Open log folder']) {
+  for (const label of ['Check for updates', 'Documentation', 'Send feedback', 'Terms of Service', 'Privacy Policy', 'Report a problem', 'Open log folder']) {
     assert.ok(labels.includes(label), `${label} is listed`);
   }
   template.find((item) => item.label === 'Documentation').click();
@@ -148,6 +182,22 @@ test('macOS gets an app menu first, and the File menu closes the window instead 
   assert.ok(file.submenu.some((item) => item.role === 'close'));
   assert.equal(file.submenu.some((item) => item.role === 'quit'), false);
   assert.equal(buildAppMenuTemplate({ onCommand: () => {}, platform: 'win32' })[0].label, 'File');
+});
+
+test('a prerelease build checks for updates but does not offer the stable channel', () => {
+  const template = buildMoreMenuTemplate({
+    version: '3.0.0-beta.83',
+    channel: 'beta',
+    channels: { stable: 'Stable', beta: 'Beta' },
+    onCommand: () => {},
+    onCheckUpdates: () => {},
+    onSetChannel: () => {},
+    onReportProblem: () => {},
+    onOpenLogs: () => {},
+  });
+  const labels = template.map((item) => item.label);
+  assert.equal(labels.includes('Check for updates'), true);
+  assert.equal(labels.includes('Update channel'), false);
 });
 
 test('a build that cannot update itself has no update items', () => {
