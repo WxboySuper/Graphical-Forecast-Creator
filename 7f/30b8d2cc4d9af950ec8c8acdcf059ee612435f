@@ -1,0 +1,21 @@
+cloudflare/telemetry/admin-page.d.mts
+  s_f79bfe267653d8::t_001cbef0f79b51 1-2
+src/lib/telemetry/usageDashboardPage.test.ts
+  s_f79bfe267653d8::t_001cbef0f79b51 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f30b8d2cc4d9af950ec8c8acdcf059ee612435f",
+  "prompts": {},
+  "sessions": {
+    "s_f79bfe267653d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e93a4490-bcf3-4665-b2ab-2c88d1f2be34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
