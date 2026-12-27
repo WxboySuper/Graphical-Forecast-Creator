@@ -1,0 +1,21 @@
+src/features/yearInForecasting/data/useCloudHistory.test.tsx
+  s_f9387cae034bce::t_19479624d18b70 88-91
+src/features/yearInForecasting/data/useCloudHistory.ts
+  s_f9387cae034bce::t_2ca62b2cadb60d 13-18,21,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e3f29e8a011f016f0b6451f63dc04fb7a63d494",
+  "prompts": {},
+  "sessions": {
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
