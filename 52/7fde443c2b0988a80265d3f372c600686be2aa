@@ -1,0 +1,34 @@
+cloudflare/telemetry/counts.mjs
+  s_5cc49343807c53::t_1ce7ddd5c8e385 3
+  s_5cc49343807c53::t_9fb0e4d2f9f0ae 68-69,71-73
+  s_5cc49343807c53::t_0f98ceca22c0e3 34-35,39-41
+cloudflare/telemetry-worker.test.mjs
+  s_5cc49343807c53::t_18734faaee3d87 199-246
+  s_5cc49343807c53::t_e9ce843e9bd851 6
+cloudflare/telemetry/channel.mjs
+  s_26b48a47bd367a::t_f0c650dfe6e449 1-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "527fde443c2b0988a80265d3f372c600686be2aa",
+  "prompts": {},
+  "sessions": {
+    "s_26b48a47bd367a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f50f923-61e4-445f-a090-c8c5c06d83a5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_5cc49343807c53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22200bc4-e9ff-4c11-89a0-bd6e6a37eed5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
