@@ -1,0 +1,115 @@
+CHANGELOG.md
+  s_f02fe126d69a6b::t_6420c7bdc31f94 12,62-63,74
+cloudflare/beta-clerk-d1-worker.mjs
+  s_f02fe126d69a6b::t_0d7fed9b8d5d34 23-29,77,137,234-236,255-329,337-349,1177,1255-1263,1494,1600-1615,1751,1765-1768,2196-2205
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_f02fe126d69a6b::t_d3d9894eceae18 13,1539-1541,1554-1774,3598-3657
+cloudflare/beta-worker-auth.mjs
+  s_f02fe126d69a6b::t_e2172ac9a16a4b 94,107,115,120-121,125,130
+cloudflare/migrations/0011_premium_trials.sql
+  s_f02fe126d69a6b::t_4dffa6e097c5a5 1-20
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_f02fe126d69a6b::t_13664250784f3c 1-3
+cloudflare/premium-trial-delivery.mjs
+  s_f02fe126d69a6b::t_dc4750b37801e7 1-69
+cloudflare/premium-trial.mjs
+  s_f02fe126d69a6b::t_8a1a4dc9e78ad4 1-37
+cloudflare/premium-trial.test.mjs
+  s_f02fe126d69a6b::t_d876fc8c0c9cc2 1-163
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_f02fe126d69a6b::t_9f333e5ad81c5b 45-47
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_f02fe126d69a6b::t_49a079639d8081 58-60
+desktop/README.md
+  s_f02fe126d69a6b::t_8f345052a02186 10,12
+desktop/src/desktop-shell.cjs
+  s_f02fe126d69a6b::t_2e8916c7da15ee 8-9,74-84,97-126,141-142,145-146,148
+desktop/src/main.cjs
+  s_f02fe126d69a6b::t_c5b64213e93ff1 9,25-26,28-29,31,132-158,308-317,440,449-452
+desktop/src/shared.cjs
+  s_f02fe126d69a6b::t_1e547314c3f67a 22-33,142,145
+desktop/src/updater.cjs
+  s_f02fe126d69a6b::t_cc014e3a9eaac4 5,19-21,40
+desktop/test/desktop-shell.test.cjs
+  s_f02fe126d69a6b::t_bf46c7c643c6e6 14-15,19-21,27-55,120,187-202
+desktop/test/shared.test.cjs
+  s_f02fe126d69a6b::t_48020befec896a 10,77-88
+docs/agents/feature-exposure.md
+  s_f02fe126d69a6b::t_2cfa898f9a39e8 56-67
+marketing/src/pages/pricing.html
+  s_f02fe126d69a6b::t_46ecc69ae3d3dc 35,43,70
+marketing/src/partials/pricing-premium-cta.html
+  s_f02fe126d69a6b::t_58de13f59fa6ca 1
+marketing/src/partials/pricing-trial-cta.html
+  s_f02fe126d69a6b::t_37fdad2dfa584c 1-4
+marketing/src/partials/pricing-trial-faq.html
+  s_f02fe126d69a6b::t_ecfc20b6614502 1
+marketing/src/partials/pricing-trial-note.html
+  s_f02fe126d69a6b::t_d39ad842c1f2e3 1
+marketing/src/styles/20-pages.css
+  s_f02fe126d69a6b::t_4f23cafab4ffaf 70
+package.json
+  s_f02fe126d69a6b::t_f4215cc8008a3b 3
+scripts/marketing/build.mjs
+  s_f02fe126d69a6b::t_0dcee713be7617 16,220,223-224,232-235
+scripts/marketing/build.test.mjs
+  s_f02fe126d69a6b::t_7cdf8dca005102 2,88-89,142,149-178
+scripts/v3-testmode/setup.mjs
+  s_f02fe126d69a6b::t_d117b628985a11 20,23-24
+server/billing-config-route.test.js
+  s_f02fe126d69a6b::t_8d13d5a4da7b58 1-35
+server/billing-config.js
+  s_f02fe126d69a6b::t_d884a0c2afade2 7-8,147
+server/billing-config.test.js
+  s_f02fe126d69a6b::t_377526220b8968 105-121
+server/billing-entitlement-builders.js
+  s_f02fe126d69a6b::t_9450ddea1e4419 7-8,56
+server/billing-webhook.test.js
+  s_f02fe126d69a6b::t_36f40a834b0123 11-13,22,73,214-295
+server/billing.js
+  s_f02fe126d69a6b::t_8d3035252283eb 41-44,265-323,325,351,362-366,391-403,502-511,514-516,524-528,580-583,615,697
+server/flags.json
+  s_f02fe126d69a6b::t_8b0fe65058a071 4
+server/premium-trial-checkout.js
+  s_f02fe126d69a6b::t_fc85df37291b07 1-64
+server/premium-trial-store.js
+  s_f02fe126d69a6b::t_c5788f4c13891e 1-65
+server/premium-trial.js
+  s_f02fe126d69a6b::t_ab03eb81dfdb0e 1-76
+src/App.tsx
+  s_f02fe126d69a6b::t_b4326fa95e066f 27,174
+src/billing/EntitlementProvider.test.tsx
+  s_f02fe126d69a6b::t_9ae89fb21c094d 420-446
+src/billing/EntitlementProvider.tsx
+  s_f02fe126d69a6b::t_1dbfcf7b7e99d6 37-38,44-45,47,56,71-73,91-92,96,143,200,507-508,511-514,585,589-593,602,605
+src/billing/PremiumTrialReminder.tsx
+  s_f02fe126d69a6b::t_a146f3bbb7317c 1-65
+src/components/CloudCycleManager/CloudToolbarButton.test.tsx
+  s_f02fe126d69a6b::t_a66c3010e8caab 81-90
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_f02fe126d69a6b::t_9aa86efcef3c79 62-66,70-71,76,82
+src/features/yearInForecasting/shiftLettering.test.ts
+  s_f02fe126d69a6b::t_09ff0ea42e8f20 1-16
+src/features/yearInForecasting/shiftLettering.ts
+  s_f02fe126d69a6b::t_c99e71513f2d3c 36-37,51,66,80
+src/pages/AccountBillingCard.test.tsx
+  s_f02fe126d69a6b::t_932b2c3c5597ff 122-159
+src/pages/AccountBillingCard.tsx
+  s_f02fe126d69a6b::t_dda6ebf75e37ea 17,130-131,144-146,149,153-154,163,167-168,200-202,212-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b913387b2623170e350e8431255ec2f981e2f6e",
+  "prompts": {},
+  "sessions": {
+    "s_f02fe126d69a6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9700e9b2-674a-4b10-a239-5893f1c73719",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
