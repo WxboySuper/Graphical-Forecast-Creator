@@ -1,0 +1,42 @@
+src/lib/telemetry/index.ts
+  s_f79bfe267653d8::t_8930d12482b091 3
+cloudflare/telemetry/admin-page.mjs
+  s_f79bfe267653d8::t_e1ae707e02ac77 65-66,97,100,107-114,172-176
+src/desktop/desktopBridge.ts
+  s_f79bfe267653d8::t_b29a3e3658d35e 36-41,47-51,53-54
+  s_f79bfe267653d8::t_34a5681e541164 42-46,52
+cloudflare/telemetry/admin.mjs
+  s_f79bfe267653d8::t_db689154c79fb4 40-41
+src/desktop/desktopBridge.test.ts
+  s_f79bfe267653d8::t_644a4a7ecac7a1 2,62-85
+src/lib/telemetry/index.test.ts
+  s_f79bfe267653d8::t_e174015cb78aa0 1-2,181-227
+src/App.tsx
+  s_f79bfe267653d8::t_d611881bfb09a7 38
+  s_f79bfe267653d8::t_ee38cf3b288ade 292,294-297
+src/lib/telemetry/events.ts
+  s_f79bfe267653d8::t_26e9457246f153 76-77
+  s_f79bfe267653d8::t_216cd7db80e77a 1,14,20,33-41,52-75,78-80
+cloudflare/telemetry-worker.test.mjs
+  s_f79bfe267653d8::t_e174015cb78aa0 5,266,272-298,388-389
+cloudflare/telemetry/events.mjs
+  s_f79bfe267653d8::t_c23f513b2c129d 14,17-19,35-44,54-55,57
+cloudflare/telemetry/admin-page.test.mjs
+  s_f79bfe267653d8::t_e174015cb78aa0 24-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "16007a715876ebb112c259e0859f3804888990e2",
+  "prompts": {},
+  "sessions": {
+    "s_f79bfe267653d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e93a4490-bcf3-4665-b2ab-2c88d1f2be34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
