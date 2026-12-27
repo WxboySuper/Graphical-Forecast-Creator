@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- the dashboard cards have no ARIA roles; their element ids are the contract under test. */
 /**
  * Runs the owner-only usage dashboard (cloudflare/telemetry/admin-page.mjs) in jsdom. The page ships from the
  * Telemetry Worker, but Jest only roots at src/, so this suite lives here. It executes the page's own inline
@@ -38,7 +39,6 @@ const mountDashboard = (routes: Routes) => {
     return route();
   }) as unknown as typeof fetch;
   // The page script is the code under test. It reads the DOM above and fetches the routes stubbed here.
-  // eslint-disable-next-line no-eval
   window.eval(script);
 };
 
