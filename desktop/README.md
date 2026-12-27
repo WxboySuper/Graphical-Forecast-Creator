@@ -32,3 +32,11 @@ pnpm start
 For a Clerk+D1 production build, the last two `prepare-web` arguments are the auth hosts and the backend, `"<Clerk frontend host>" clerk-d1`. Without `clerk-d1` the shell treats the build as Firebase.
 
 Installers: `pnpm run dist:win` or `pnpm run dist:linux` (Linux builds need Linux). Output goes to `desktop/dist/`. Updates only run in installed builds.
+
+### MSIX / appx test build (Windows)
+
+`pnpm run dist:appx` builds only the appx target, into `desktop/dist/`. The `appx:` block in `electron-builder.yml` holds **placeholder** identity values (`REPLACE-…`). Replace them with the product identity and publisher from Partner Center before any Store submission. The exe, AppImage and dmg builds do not read that block.
+
+- The build is unsigned. Install it locally with Developer Mode on, by registering the unpacked package (not by double-clicking the `.appx`): unzip the `.appx` into a folder, then `Add-AppxPackage -Register "<folder>\AppxManifest.xml"`. The exe is named `GraphicalForecastCreator.exe` in the appx only, because makeappx stores spaces in file names as `%20`, which breaks the manifest's executable path. The exe builds keep their name.
+- Store packages (`process.windowsStore`) never check for or install updates themselves, and the More menu hides Check for updates and Update channel. Windows updates the package.
+- **Data is shared with the `.exe` install.** In a loose-layout local registration, the packaged app wrote its profile (Preferences, cookies, caches, `desktop.log`) to `%APPDATA%\Graphical Forecast Creator`, the same folder the NSIS install uses. Do not expect a separate data folder from this test build. Store installs were not tested. See the results on #2519.
