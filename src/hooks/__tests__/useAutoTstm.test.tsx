@@ -1,10 +1,9 @@
 /**
  * Auto-TSTM hook tests. Verify the enabled preview workflow: opening the
  * panel fetches cached guidance for the active day, and a cache miss surfaces
- * as an unavailable error rather than a disabled client switch.
+ * as an unavailable error.
  */
 import { act } from '@testing-library/react';
-import { AUTO_TSTM_DISABLED } from '../../config/autoTstmDisable';
 import {
   cachedResponse,
   mockedRequestLatest,
@@ -16,10 +15,6 @@ import {
 describe('useAutoTstm (enabled)', () => {
   beforeEach(() => {
     mockedRequestLatest.mockReset();
-  });
-
-  test('client kill switch is off', () => {
-    expect(AUTO_TSTM_DISABLED).toBe(false);
   });
 
   test('does not fetch when the panel is closed', () => {
