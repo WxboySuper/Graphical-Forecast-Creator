@@ -59,6 +59,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu on beta builds, so a beta build can no longer move down to the old 2.x app.
 - **Save to Cloud for Premium:** If you clicked Save to Cloud before your Premium plan finished loading, the save dialog no longer keeps saying you need to subscribe once your plan is active.
 - The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
