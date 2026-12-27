@@ -1,20 +1,28 @@
 import { useEffect, useState } from 'react';
 import { listCloudCycles, loadCloudCycle } from '../../../lib/cloudCyclesService';
-import { buildLedgerEntry, type ForecastLedgerEntry } from '../../../utils/forecastLedger';
+import { buildLedgerEntry } from '../../../utils/forecastLedger';
 import { deserializeForecast } from '../../../utils/fileUtils';
 import { getForecastDataFromWorkspacePayload } from '../../../utils/forecastWorkspaceEnvelope';
+import { isWinterWorkspaceSave } from '../../../utils/forecastWorkspacePersistence';
+import type { RecapLedgerEntry } from './personalHistory';
 import { readLocalTestAccount } from '../../../lib/localTestAccount';
 import type { CloudCycle } from '../../../types/cloudCycles';
 
-interface CloudHistory { entries: ForecastLedgerEntry[]; loading: boolean; failed: boolean }
+interface CloudHistory { entries: RecapLedgerEntry[]; loading: boolean; failed: boolean }
 
 /** Uses service reads directly: useCloudCycles.loadCycle also changes the open selection. */
-export const cloudLedgerEntry = (cycle: CloudCycle): ForecastLedgerEntry | null => buildLedgerEntry({
-  id: cycle.id, timestamp: cycle.updatedAt, cycleDate: cycle.cycleDate,
-  workspaceId: cycle.workspaceId,
-  forecastCycle: deserializeForecast(getForecastDataFromWorkspacePayload(cycle.payload)),
-  stats: { forecastDays: cycle.forecastDays, totalOutlooks: cycle.totalOutlooks, totalFeatures: cycle.totalFeatures },
-}) ?? { date: cycle.cycleDate, workspaceId: cycle.workspaceId ?? 'severe', savedAt: cycle.updatedAt, days: {} };
+export const cloudLedgerEntry = (cycle: CloudCycle): RecapLedgerEntry => {
+  const identity = { date: cycle.cycleDate, workspaceId: cycle.workspaceId ?? 'severe', savedAt: cycle.updatedAt };
+  if (isWinterWorkspaceSave(cycle.payload)) return {
+    ...identity, workspaceId: 'winter', days: {}, forecastOnly: cycle.payload.forecast.areas.length > 0,
+  };
+  return buildLedgerEntry({
+    id: cycle.id, timestamp: cycle.updatedAt, cycleDate: cycle.cycleDate,
+    workspaceId: cycle.workspaceId,
+    forecastCycle: deserializeForecast(getForecastDataFromWorkspacePayload(cycle.payload)),
+    stats: { forecastDays: cycle.forecastDays, totalOutlooks: cycle.totalOutlooks, totalFeatures: cycle.totalFeatures },
+  }) ?? { ...identity, days: {} };
+};
 
 export const readCloudHistory = async (userId: string, year: number): Promise<CloudHistory> => {
   const listed = await listCloudCycles({ userId });

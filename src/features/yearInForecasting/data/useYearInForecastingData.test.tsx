@@ -9,7 +9,7 @@ import { loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
 import { useYearInForecastingData } from './useYearInForecastingData';
 
 jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: jest.fn(() => ({ metrics: {}, loading: false, error: null })) }));
-jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }), { virtual: true });
+jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }));
 
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn() }));
@@ -32,6 +32,7 @@ const createWrapper = () => {
 describe('useYearInForecastingData', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (useUserMetrics as jest.Mock).mockReturnValue({ metrics: {}, loading: false, error: null });
     (loadForecastLedger as jest.Mock).mockReturnValue([]);
     (loadGradeCards as jest.Mock).mockReturnValue([]);
     (useAuth as jest.Mock).mockReturnValue({ status: 'signed_out', user: null });
@@ -103,4 +104,14 @@ test('opens a personal recap from account totals on a new browser', () => {
   const { wrapper } = createWrapper();
   const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
   expect(result.current.status).toBe('ready');
+});
+
+
+test('unreadable sources do not masquerade as an empty account', () => {
+  (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+  (useUserMetrics as jest.Mock).mockReturnValue({ metrics: {}, loading: false, error: 'offline' });
+  (loadForecastLedger as jest.Mock).mockReturnValue([]);
+  (loadGradeCards as jest.Mock).mockReturnValue([]);
+  const { wrapper } = createWrapper();
+  expect(renderHook(() => useYearInForecastingData(2026), { wrapper }).result.current.status).toBe('error');
 });

@@ -58,14 +58,16 @@ export const getAvailableYears = (
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
   const userId = status === 'signed_in' ? user?.uid : null;
-  const cloud = useCloudHistory(userId, year, !isFixtureDataEnabled());
-  const metrics = useUserMetrics({ enabled: !isFixtureDataEnabled() });
+  const fixtureMode = isFixtureDataEnabled();
+  const cloud = useCloudHistory(userId, year, !fixtureMode);
+  const metrics = useUserMetrics({ enabled: !fixtureMode });
   // Saved-cycle changes trigger a fresh read after save, delete, or startup ledger backfill.
   const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
   void savedCycles;
 
   if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
+  if (fixtureMode) return { status: 'empty', data: buildYearData([], [], year) };
   let ledger: ForecastLedgerEntry[] = [];
   let cards: GradeCard[] = [];
   let localFailed = false;

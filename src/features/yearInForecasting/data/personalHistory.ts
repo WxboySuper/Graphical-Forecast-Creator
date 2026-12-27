@@ -1,6 +1,9 @@
 import type { ForecastLedgerEntry } from '../../../utils/forecastLedger';
 import type { UserMetricsDocument } from '../../../metrics/useUserMetrics';
 
+/** Winter forecasts have named windows rather than numbered outlook days. */
+export type RecapLedgerEntry = ForecastLedgerEntry & { forecastOnly?: boolean };
+
 export interface AccountTotal { label: string; value: number }
 
 /** All counters count events, not distinct forecasts or documents. */
@@ -13,15 +16,15 @@ export const accountTotalsFromMetrics = (metrics: Partial<UserMetricsDocument>):
 ].filter(({ value }) => Number.isFinite(value) && value > 0);
 
 /** Replaces the entire snapshot, so removed hazards never linger. Ties prefer cloud. */
-export const mergeYearLedger = (local: ForecastLedgerEntry[], cloud: ForecastLedgerEntry[], year: number): ForecastLedgerEntry[] => {
-  const entries = new Map<string, ForecastLedgerEntry>();
+export const mergeYearLedger = (local: RecapLedgerEntry[], cloud: RecapLedgerEntry[], year: number): ForecastLedgerEntry[] => {
+  const entries = new Map<string, RecapLedgerEntry>();
   [...local, ...cloud].forEach((entry) => {
     if (!entry.date.startsWith(`${year}-`) || !Number.isFinite(Date.parse(entry.savedAt))) return;
     const key = `${entry.workspaceId}|${entry.date}`;
     const previous = entries.get(key);
     if (!previous || Date.parse(entry.savedAt) >= Date.parse(previous.savedAt)) entries.set(key, entry);
   });
-  return [...entries.values()].filter((entry) => Object.keys(entry.days).length > 0);
+  return [...entries.values()].filter((entry) => entry.forecastOnly || Object.keys(entry.days).length > 0);
 };
 
 export const personalHistoryStatus = (

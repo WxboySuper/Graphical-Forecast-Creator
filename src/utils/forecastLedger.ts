@@ -180,7 +180,10 @@ export const getForecastLedgerStorageKey = (userId?: string | null): string =>
 export const loadForecastLedger = (userId?: string | null, strict = false): ForecastLedgerEntry[] => {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]');
-    if (strict && !Array.isArray(parsed)) throw new Error('Invalid forecast history');
+    if (strict && (!Array.isArray(parsed) || parsed.some((entry) =>
+      !entry || typeof entry.date !== 'string' || typeof entry.savedAt !== 'string'
+      || !entry.days || typeof entry.days !== 'object' || Array.isArray(entry.days)
+    ))) throw new Error('Invalid forecast history');
     return Array.isArray(parsed)
       ? (parsed as ForecastLedgerEntry[]).filter((entry) => Boolean(entry?.date && entry.savedAt && entry.days))
       : [];
