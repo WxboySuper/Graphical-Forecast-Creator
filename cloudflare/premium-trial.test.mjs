@@ -116,6 +116,18 @@ test('delivery handles linked legacy accounts and skips missing or unverified ac
   assert.deepEqual(skipped.map(({ trial_id, sent_at }) => [trial_id, sent_at]), [['missing', null], ['unverified', null]]);
 });
 
+test('delivery skips a paused reminder when the user has resumed before the daily job runs', async (t) => {
+  const { db, sqlite, queue } = deliveryDatabase(t);
+  sqlite.exec(`INSERT INTO user_entitlements VALUES ('user', '{"billingStatus":"active"}')`);
+  queue('resumed', 'user', 'paused');
+  const sent = [];
+  await deliverTrialReminders(db, deliveryEnv, { sendEmail: async (message) => { sent.push(message); } });
+  assert.equal(sent.length, 0);
+  const row = sqlite.prepare('SELECT delivery_status, sent_at FROM premium_trial_reminders').get();
+  assert.equal(row.delivery_status, 'skipped');
+  assert.equal(row.sent_at, null);
+});
+
 test('delivery reports email binding errors and never reattempts a claimed reminder', async (t) => {
   const { db, sqlite, queue } = deliveryDatabase(t);
   queue('old', 'user');
