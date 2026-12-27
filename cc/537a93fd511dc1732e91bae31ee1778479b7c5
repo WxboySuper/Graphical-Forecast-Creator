@@ -1,0 +1,19 @@
+docs/workflow-analytics.md
+  s_f79bfe267653d8::t_784442cf0c1f29 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc537a93fd511dc1732e91bae31ee1778479b7c5",
+  "prompts": {},
+  "sessions": {
+    "s_f79bfe267653d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e93a4490-bcf3-4665-b2ab-2c88d1f2be34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
