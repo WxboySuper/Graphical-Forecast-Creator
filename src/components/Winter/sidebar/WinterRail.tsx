@@ -22,7 +22,6 @@ export interface WinterRailProps {
   tab: WinterRailTab;
   onTabChange: (tab: WinterRailTab) => void;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   notify: WinterNotify;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
@@ -43,7 +42,6 @@ export const WinterRail: React.FC<WinterRailProps> = ({
   tab,
   onTabChange,
   compareOpen,
-  windowFormRequestKey,
   notify,
   onToggleCompare,
   onSelectWindow,
@@ -89,7 +87,6 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             <WindowsPanel
               doc={doc}
               compareOpen={compareOpen}
-              windowFormRequestKey={windowFormRequestKey}
               onToggleCompare={onToggleCompare}
               onSelectWindow={onSelectWindow}
               onAddWindow={onAddWindow}

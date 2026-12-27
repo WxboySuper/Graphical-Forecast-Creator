@@ -78,7 +78,10 @@ const openTab = (name: RegExp | string) => {
 const windowCard = (name: string) =>
   screen.getByRole('button', { name: new RegExp(`^${name} (Period|Event)`) });
 
-const loadSample = () => fireEvent.click(screen.getByRole('button', { name: 'Load the sample storm' }));
+const loadSample = () => {
+  fireEvent.click(screen.getByRole('button', { name: /Save \/ JSON/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Load the sample storm' }));
+};
 
 describe('WinterSidebarWorkspace', () => {
   beforeEach(() => {
@@ -100,9 +103,8 @@ describe('WinterSidebarWorkspace', () => {
     renderWorkspace();
     expect(screen.getByTestId('winter-workspace')).toBeInTheDocument();
     expect(await screen.findByTestId('winter-map-stub')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Forecast snow and ice your way' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start a forecast' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Load the sample storm' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Forecast snow and ice your way' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load the sample storm' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Thursday night/ })).not.toBeInTheDocument();
     expect(trackEvent).toHaveBeenCalledWith('winter_workspace_opened', 'winter');
     expect(trackEvent).toHaveBeenCalledWith('winter_layout_used', 'sidebar');
@@ -120,9 +122,9 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
   });
 
-  it('starts a forecast from the empty state, creates a window, and adds a linked timeline entry', () => {
+  it('starts a forecast from the Windows panel, creates a window, and adds a linked timeline entry', () => {
     const { store } = renderWorkspace();
-    fireEvent.click(screen.getByRole('button', { name: 'Start a forecast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
     const windowForm = screen.getByRole('form', { name: 'New time window' });
     fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Sunday cleanup' } });
     fireEvent.change(within(windowForm).getByLabelText('Starts'), { target: { value: 'Sun 6:00 AM' } });
@@ -374,10 +376,9 @@ describe('WinterSidebarWorkspace', () => {
     expect(JSON.parse(window.localStorage.getItem(WINTER_STORAGE_KEY) ?? '{}').title).toBe('Great Lakes ice storm');
 
     fireEvent.click(within(dialog).getByRole('button', { name: /New blank forecast/ }));
-    expect(screen.getByRole('heading', { name: 'Forecast snow and ice your way' })).toBeInTheDocument();
     expect(screen.getByText(/No windows yet/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start a forecast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
     expect(screen.getByRole('form', { name: 'New time window' })).toBeInTheDocument();
 
     loadSample();
