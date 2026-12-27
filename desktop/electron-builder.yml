@@ -28,6 +28,17 @@ nsis:
   oneClick: true
   perMachine: false
   deleteAppDataOnUninstall: false
+# MSIX/appx test builds only (`pnpm run dist:appx`). The exe, AppImage and dmg builds never read this block.
+# The identity values below are PLACEHOLDERS. Replace them with the product identity and publisher from
+# Partner Center before any Store submission. They are not secrets and must not hold personal details.
+appx:
+  identityName: REPLACE-Partner-Center-Identity-Name
+  publisher: CN=REPLACE-Partner-Center-Publisher-ID
+  publisherDisplayName: REPLACE Partner Center Publisher Name
+  applicationId: GraphicalForecastCreator
+  displayName: Graphical Forecast Creator
+  backgroundColor: '#0b1220'
+  artifactName: GFC-${version}-appx.${ext}
 mac:
   target:
     - target: dmg

@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const {
+  canSelfUpdate,
   channelForBuild,
   cleanUserAgent,
   feedUrlForChannel,
@@ -31,6 +32,15 @@ const makeRoot = () => {
   fs.writeFileSync(path.join(root, 'assets', 'app.js'), '1');
   return root;
 };
+
+test('Store (MSIX/appx) packages never self-update, and macOS builds still do not', () => {
+  // Microsoft Store and sideloaded MSIX installs are updated by the package system, not electron-updater.
+  assert.equal(canSelfUpdate({ platform: 'win32', windowsStore: true }), false);
+  assert.equal(canSelfUpdate({ platform: 'win32', windowsStore: false }), true);
+  assert.equal(canSelfUpdate({ platform: 'win32', windowsStore: undefined }), true);
+  assert.equal(canSelfUpdate({ platform: 'linux', windowsStore: undefined }), true);
+  assert.equal(canSelfUpdate({ platform: 'darwin', windowsStore: undefined }), false);
+});
 
 test('each channel has its own rolling release feed', () => {
   assert.match(feedUrlForChannel('stable'), /desktop-channel-stable$/);

@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } = require('electron');
 const {
+  canSelfUpdate,
   channelForBuild,
   cleanUserAgent,
   isAllowedPermission,
@@ -68,7 +69,8 @@ const log = (message) => {
 };
 
 // macOS only installs updates for signed apps, and the test builds are not signed with a developer certificate.
-const CAN_SELF_UPDATE = process.platform !== 'darwin';
+// Store (appx) packages are updated by Windows, so the app must not check for or install updates itself there.
+const CAN_SELF_UPDATE = canSelfUpdate({ platform: process.platform, windowsStore: process.windowsStore });
 
 let mainWindow = null;
 

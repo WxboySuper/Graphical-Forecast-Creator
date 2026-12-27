@@ -135,6 +135,13 @@ const isPopupAllowed = (value, extraHosts = []) => {
 /** The app is served from disk under its real origin. API, auth handler and other server paths stay on the network. */
 const shouldServeLocally = (pathname) => !pathname.startsWith('/api/') && !pathname.startsWith('/__/');
 
+/**
+ * True when electron-updater may check and install updates. macOS test builds are unsigned, and Store (MSIX/appx)
+ * packages are updated by the package system, so both turn the updater and the channel menu off.
+ * `windowsStore` is Electron's process.windowsStore, which is true inside an appx package.
+ */
+const canSelfUpdate = ({ platform, windowsStore }) => platform !== 'darwin' && !windowsStore;
+
 /** Reads the app origin recorded at build time, falling back to production. */
 const normalizeAppOrigin = (value) => {
   try {
@@ -147,6 +154,7 @@ const normalizeAppOrigin = (value) => {
 
 module.exports = {
   CHANNELS,
+  canSelfUpdate,
   channelForBuild,
   cleanUserAgent,
   isAllowedPermission,

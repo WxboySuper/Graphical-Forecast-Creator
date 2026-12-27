@@ -12,6 +12,7 @@
     "test": "node --test \"test/*.test.cjs\"",
     "prepare-web": "node scripts/prepare-web.mjs",
     "dist:win": "electron-builder --win --publish never",
+    "dist:appx": "electron-builder --win appx --publish never -c.win.executableName=GraphicalForecastCreator",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:linux": "electron-builder --linux --publish never"
   },
