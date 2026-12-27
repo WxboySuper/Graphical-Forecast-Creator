@@ -417,6 +417,33 @@ describe('EntitlementProvider', () => {
     });
     expect(global.fetch).toHaveBeenCalledWith('/api/billing/config');
   });
+  test('keeps the Clerk trial end date through entitlement normalization', async () => {
+    (isBetaClerkD1Mode as jest.Mock).mockReturnValue(true);
+    (fetchBetaApi as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        entitlement: {
+          uid: 'user-123', premiumActive: false, billingStatus: 'trialing', effectiveSource: 'stripe',
+          stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', trialEnd: '2026-12-30T00:00:00.000Z',
+        },
+      }),
+    });
+    (useAuth as jest.Mock).mockReturnValue({
+      hostedAuthEnabled: true,
+      status: 'signed_in',
+      user: { uid: 'user-123', getIdToken: jest.fn().mockResolvedValue('token') },
+    });
+    const { result } = renderHook(() => useEntitlement(), {
+      wrapper: ({ children }) => <EntitlementProvider>{children}</EntitlementProvider>,
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(result.current.trialEnd?.toISOString()).toBe('2026-12-30T00:00:00.000Z');
+    expect(result.current.trialReminderKey).toBe(`sub_trial:${Date.parse('2026-12-30T00:00:00.000Z')}`);
+  });
+
   describe('subscription history', () => {
     const subscriptionEntitlement = (overrides: Record<string, unknown>) => ({
       uid: 'user-123',
