@@ -58,6 +58,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu until a stable desktop release exists, so a beta build can no longer move down to the old 2.x app.
 - The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.

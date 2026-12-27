@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } = require('electron');
 const {
+  channelForBuild,
   cleanUserAgent,
   isPopupAllowed,
   normalizeAppOrigin,
@@ -393,7 +394,7 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
     session.defaultSession.protocol.handle('https', handleHttpsRequest);
   registerDownloadHandling(session.defaultSession);
-    const channel = readChannel(settingsFile(), buildInfo.channel);
+    const channel = channelForBuild(app.getVersion(), readChannel(settingsFile(), buildInfo.channel));
     currentChannel = channel;
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
     installAppMenu();
