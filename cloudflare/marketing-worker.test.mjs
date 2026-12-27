@@ -40,6 +40,9 @@ test('redirects the plural /downloads alias to the download page', async () => {
     assert.equal(response.status, 308, path);
     assert.equal(response.headers.get('location'), 'https://gfcweather.com/download/?from=home');
   }
+  const www = await worker.fetch(new Request('https://www.gfcweather.com/downloads?from=home'), env());
+  assert.equal(www.status, 308);
+  assert.equal(www.headers.get('location'), 'https://gfcweather.com/download/?from=home');
   const download = await worker.fetch(new Request('https://gfcweather.com/download/'), env());
   assert.equal(await download.text(), 'site');
 });
