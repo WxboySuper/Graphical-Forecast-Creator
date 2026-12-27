@@ -11,9 +11,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 - **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
-- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer.
+- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
-- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
+- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from gfcweather.com/download. The page also has install steps for each system, how to update and uninstall, and a short FAQ. The links update from GitHub releases automatically.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
