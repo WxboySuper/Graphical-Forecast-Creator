@@ -1,7 +1,6 @@
 import React from 'react';
 import { CloudLightning, CloudOff } from 'lucide-react';
 import { ServerBackedFeatureBoundary } from '../../features/ServerBackedFeatureBoundary';
-import { AUTO_TSTM_DISABLED, AUTO_TSTM_DISABLED_MESSAGE } from '../../config/autoTstmDisable';
 import { Button } from '../ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -31,11 +30,9 @@ const AutoTstmOffStatus: React.FC = () => (
 export const AutoTstmWorkspaceTools: React.FC<{
   autoTstm: UseAutoTstmResult;
 }> = ({ autoTstm }) => {
-  const disabledReason = AUTO_TSTM_DISABLED
-    ? AUTO_TSTM_DISABLED_MESSAGE
-    : !autoTstm.isDaySupported
-      ? 'Auto-TSTM is unavailable for this forecast day.'
-      : undefined;
+  const disabledReason = autoTstm.isDaySupported
+    ? undefined
+    : 'Auto-TSTM is unavailable for this forecast day.';
   const isDisabled = Boolean(disabledReason);
   const button = (
     <Button

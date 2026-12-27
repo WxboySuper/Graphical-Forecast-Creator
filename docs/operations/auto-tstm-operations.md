@@ -2,7 +2,9 @@
 
 Operational notes for the cached Auto-TSTM server API introduced in TSTM-03 (#474) and hardened in TSTM-04 (#475).
 
-> **On for beta, off for production.** Beta serves cached guidance from R2 (below): the client kill switch (`src/config/autoTstmDisable.ts`) is off, and the beta Worker gate needs `TSTM_GENERATION_ENABLED=true` plus the `gfc-tstm` R2 binding in `cloudflare/wrangler.beta.clerk-d1.jsonc`, with no emergency override. Production still runs the VPS API, where `TSTM_GENERATION_ENABLED` and `TSTM_INGESTION_ENABLED` are `"false"` in `deploy/common-deployment-config.json` (extended by `deploy/production-deployment-config.json`), so a production build from this code still hides Auto-TSTM behind the capability gate. The generator reads the SPC REFS calibrated thunder product (`refsct/`, the HREFCT replacement) instead of the retired HREF source.
+> **On for beta and for v3 production.** Both serve cached guidance from R2 (below). Each Worker needs `TSTM_GENERATION_ENABLED=true` plus its `TSTM_BUCKET` binding, with no emergency override: beta uses `gfc-tstm`, production (`wrangler.production.clerk-d1.jsonc`) uses `gfc-production-tstm`. Production goes live only with the v3 cutover. The old VPS deployment keeps Auto-TSTM off in `deploy/common-deployment-config.json`. The generator reads the SPC REFS calibrated thunder product (`refsct/`, the HREFCT replacement).
+
+**Production publishing.** The `publish-production` job in `tstm-ingest.yml` writes `gfc-production-tstm` when the repository variable `TSTM_PRODUCTION_PUBLISH_ENABLED` is `true`. The R2 API token in the repository secrets must have object read and write on that bucket. To disable production fast, set `EMERGENCY_DISABLED_CAPABILITIES=TSTM_GENERATION_ENABLED` on the `gfc-production-clerk-d1` Worker.
 
 ## Source product (SPC REFS ``refsct``)
 
