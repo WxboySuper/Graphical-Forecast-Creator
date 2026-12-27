@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_4e3d70205af157 20
+src/pages/AccountPage.css
+  s_ef3f65736d5e7e::t_d19d5bf39e71f8 415-441
+src/pages/AccountPage.test.tsx
+  s_ef3f65736d5e7e::t_dd30d2216fc5b5 177-178
+src/pages/AccountPage.tsx
+  s_ef3f65736d5e7e::t_732d43005e618e 39,209-217,225-248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2793b07e0cb7a8010ba691a409cdc7992644ad11",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
