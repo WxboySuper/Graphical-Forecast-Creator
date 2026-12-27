@@ -1,0 +1,21 @@
+e2e/testmode/desktop-fixtures.ts
+  s_24dd1b71123846::t_2bb344b8151650 22-26,39-43
+e2e/testmode/desktop-signin.spec.ts
+  s_24dd1b71123846::t_0456c9eabc256d 5,7,32,34,38-40,57-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71687267a357250f4049e975533511f196ffca9b",
+  "prompts": {},
+  "sessions": {
+    "s_24dd1b71123846": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b944-7bd6-78f3-bb72-1b7ab477e06a",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
