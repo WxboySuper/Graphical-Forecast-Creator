@@ -19,6 +19,22 @@ const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_
 /** Each channel is one rolling GitHub release that holds only the newest installers and update metadata. */
 const feedUrlForChannel = (channel) => `${RELEASES_BASE}/desktop-channel-${normalizeChannel(channel)}`;
 
+/** The only browser permissions the app uses. Everything else is refused. */
+const APP_PERMISSIONS = Object.freeze(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * True when `permission` may be granted to a request from `requestingUrl` (a URL or a bare origin) on the app origin.
+ * Sign-in pages and look-alike hosts are refused.
+ */
+const isAllowedPermission = (permission, requestingUrl, appOrigin) => {
+  if (!APP_PERMISSIONS.includes(permission)) return false;
+  try {
+    return new URL(requestingUrl).origin === appOrigin;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Maps a request path to a file inside `root`. Returns null when the path escapes `root`.
  * Paths without a file extension are app routes and fall back to index.html.
@@ -120,6 +136,7 @@ const normalizeAppOrigin = (value) => {
 module.exports = {
   CHANNELS,
   cleanUserAgent,
+  isAllowedPermission,
   isPopupAllowed,
   normalizeAppOrigin,
   restoreAppOrigin,
