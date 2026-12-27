@@ -1,0 +1,19 @@
+src/lib/telemetry/usageDashboardPage.test.ts
+  s_f79bfe267653d8::t_b2153780f1b4df 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a02dbb84486911c2f84934aa020bb136db16027a",
+  "prompts": {},
+  "sessions": {
+    "s_f79bfe267653d8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e93a4490-bcf3-4665-b2ab-2c88d1f2be34",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
