@@ -1,0 +1,19 @@
+server/billing.js
+  s_8df25f95ba361d::t_c4558668043ba9 603
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "541251ed8b4e4f7f002b719995b30ceb98f59334",
+  "prompts": {},
+  "sessions": {
+    "s_8df25f95ba361d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee114c35-29ec-4bac-9fee-3a180e81a4ea",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
