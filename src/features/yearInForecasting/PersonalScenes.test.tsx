@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { ForecastCountScene, AccountScene } from './PersonalScenes';
+import { ForecastCountScene, AccountScene, DaysScene } from './PersonalScenes';
 import { CalendarScene, GradeSpreadScene, GradeTrendScene } from './PersonalCharts';
 import { FootprintScene } from './FootprintScene';
 import { YEAR_IN_FORECASTING_FIXTURES } from './fixtures';
@@ -44,4 +44,11 @@ test('account activity labels its separate all-time scope', () => {
   expect(screen.getByText('All time, not just 2026')).toBeInTheDocument();
   expect(screen.getByText('Forecast saves / exports')).toBeInTheDocument();
   expect(screen.getByText('186')).toBeInTheDocument();
+});
+
+test('outlook day boxes light up only for covered days', () => {
+  render(<DaysScene {...props} data={{ ...data, coveredOutlookDays: [1, 4] }} />);
+  expect(screen.getByRole('img', { name: 'Outlook days covered: D1, D4' })).toBeInTheDocument();
+  ['D1', 'D4'].forEach((day) => expect(screen.getByText(day)).toHaveClass('is-covered'));
+  ['D2', 'D3', 'D5', 'D6', 'D7', 'D8'].forEach((day) => expect(screen.getByText(day)).not.toHaveClass('is-covered'));
 });

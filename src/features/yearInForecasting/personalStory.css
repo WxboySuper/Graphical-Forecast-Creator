@@ -20,7 +20,8 @@
 .yif-peak-names strong { font-size: clamp(2rem, 8vw, 6rem); line-height: 1; border-bottom: 5px solid #e82e82; }
 .yif-personal__context { font-size: clamp(16px, 2vw, 25px); }
 .yif-day-fan { display: flex; gap: 5px; }
-.yif-day-fan span { flex: 1; padding: 16px 0; text-align: center; border: 1px solid #231426; background: #f7f0e3; box-shadow: 3px 3px #c9e63c; font: 12px monospace; }
+.yif-day-fan span { flex: 1; padding: 16px 0; text-align: center; border: 1px dashed #23142666; color: #23142680; font: 12px monospace; }
+.yif-day-fan span.is-covered { border: 1px solid #231426; color: #231426; background: #c9e63c; box-shadow: 3px 3px #231426; font-weight: 700; }
 .yif-streak-chain { width: 100%; max-height: 80px; stroke: #231426; stroke-width: 2; fill: #c9e63c; }
 .yif-footprint { width: 100%; max-height: 43vh; background: #e1d2b7; border: 1px solid #231426; }
 .yif-footprint__land { fill: #f7f0e3; stroke: #a4949e; stroke-width: 1; }
