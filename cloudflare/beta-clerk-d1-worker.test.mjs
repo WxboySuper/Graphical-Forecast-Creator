@@ -1739,7 +1739,7 @@ test('a failed paused-trial reminder queue does not fail the Stripe entitlement 
   } finally { sqlite.close(); }
 });
 
-test('trial Checkout reuses a returning account Stripe customer instead of creating a second one', async () => {
+const returningTrialParams = async (trial) => {
   const db = new D1Mock();
   const sqlite = await trialSqlite(db);
   db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_returning', billingStatus: 'canceled', premiumActive: false }));
@@ -1748,18 +1748,28 @@ test('trial Checkout reuses a returning account Stripe customer instead of creat
   __test.clearAuthCache();
   try {
     await withClerkFetch(() => withStripeFetch(async () => {
-      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial } });
       assert.equal(response.status, 200, await response.clone().text());
-      assert.equal(sent.length, 1);
-      const params = new URLSearchParams(sent[0]);
-      assert.equal(params.get('customer'), 'cus_returning');
-      assert.equal(params.has('customer_email'), false);
     }, (url, init) => {
       assert.match(url, /\/checkout\/sessions$/);
       sent.push(init.body);
       return Response.json({ id: 'cs_returning', url: 'https://checkout.stripe.test/session', status: 'open' });
     }));
   } finally { sqlite.close(); }
+  assert.equal(sent.length, 1);
+  return new URLSearchParams(sent[0]);
+};
+
+test('card trial Checkout reuses a returning account Stripe customer', async () => {
+  const params = await returningTrialParams('with_card');
+  assert.equal(params.get('customer'), 'cus_returning');
+  assert.equal(params.has('customer_email'), false);
+});
+
+test('no-card trial Checkout never attaches a customer whose saved card could be charged', async () => {
+  const params = await returningTrialParams('no_card');
+  assert.equal(params.has('customer'), false);
+  assert.equal(params.has('customer_email'), true);
 });
 
 test('admin metrics validates the allowlist window and aggregates the requested window', async () => {
