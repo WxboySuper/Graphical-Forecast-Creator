@@ -499,7 +499,7 @@ const CompactToolsRow: React.FC<{
 
   return (
     <div className="tabbed-integrated-toolbar__row h-full overflow-y-auto" role="group" aria-label="Toolbar controls">
-      <div className="tabbed-integrated-toolbar__tools-compact flex min-h-full w-full flex-wrap content-center items-center gap-x-1.5 gap-y-1.5">
+      <div className="tabbed-integrated-toolbar__tools-compact flex min-h-full w-full flex-wrap content-center items-center gap-x-1 gap-y-1.5">
         {groups.map((items) => (
           <div key={items[0].key} className="flex items-center gap-1 border-r border-border/70 pr-1.5">
             {items.map((item) => <TabbedToolbarActionTile key={item.key} item={item} compact />)}
