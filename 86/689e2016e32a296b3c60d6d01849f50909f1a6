@@ -1,0 +1,37 @@
+.github/workflows/tstm-ingest.yml
+  s_ef3f65736d5e7e::t_8e9faa2f76cdb4 55-90
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_a2008d8eadd314 12
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_ef3f65736d5e7e::t_8d2b2139f278a0 73-75
+cloudflare/wrangler.production.clerk-d1.test.mjs
+  s_ef3f65736d5e7e::t_5fe515bcc51a34 70-71
+docs/operations/auto-tstm-operations.md
+  s_ef3f65736d5e7e::t_d50190dbe58d11 5-7
+docs/operations/cutover-runbook.md
+  s_ef3f65736d5e7e::t_995f9fa8ca3cbc 28
+scripts/marketing/capture-screenshots.mjs
+  s_ef3f65736d5e7e::t_72a1b514f9a184 31,33,80,87
+src/components/AutoTstm/AutoTstmWorkspaceTools.tsx
+  s_ef3f65736d5e7e::t_2947ca3989f3cb 33-35
+src/hooks/__tests__/useAutoTstm.test.tsx
+  s_ef3f65736d5e7e::t_4b5dec1ef79bfe 4
+src/pages/ForecastPage.tsx
+  s_ef3f65736d5e7e::t_64ab1323030b14 855
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86689e2016e32a296b3c60d6d01849f50909f1a6",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
