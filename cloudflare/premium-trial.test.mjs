@@ -50,8 +50,7 @@ test('the trial ledger retains both used keys and releases an expired reservatio
 
 const deliveryEnv = {
   PREMIUM_TRIAL_ENABLED: 'true',
-  PREMIUM_TRIAL_SMTP_USER: 'sender@example.com',
-  PREMIUM_TRIAL_SMTP_PASSWORD: 'test-only-password',
+  PREMIUM_TRIAL_EMAIL: { send: async () => {} },
 };
 
 function deliveryDatabase(t) {
@@ -66,12 +65,13 @@ function deliveryDatabase(t) {
   return { db, sqlite, queue };
 }
 
-test('delivery does no work when the flag is off or either credential is missing', async () => {
+test('delivery does no work when the flag is off or the email binding is missing', async () => {
   const db = { prepare: () => assert.fail('Delivery queried the queue') };
-  const deps = { sendEmail: () => assert.fail('Delivery opened SMTP') };
+  const deps = { sendEmail: () => assert.fail('Delivery sent email') };
   await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_ENABLED: 'false' }, deps);
-  await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_SMTP_USER: undefined }, deps);
-  await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_SMTP_PASSWORD: undefined }, deps);
+  await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_EMAIL: undefined }, deps);
+  await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_EMAIL: {} }, deps);
+  await deliverTrialReminders(db, { ...deliveryEnv, PREMIUM_TRIAL_SMTP_USER: 'sender@example.com', PREMIUM_TRIAL_SMTP_PASSWORD: 'test-only-password', PREMIUM_TRIAL_EMAIL: undefined }, deps);
 });
 
 test('overlapping delivery runs send once to the current verified address and mark sent', async (t) => {
@@ -86,10 +86,10 @@ test('overlapping delivery runs send once to the current verified address and ma
   await deliverTrialReminders(db, deliveryEnv, deps);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'current@example.com');
-  assert.equal(sent[0].from, deliveryEnv.PREMIUM_TRIAL_SMTP_USER);
+  assert.equal(sent[0].from, 'contact@gfcweather.com');
   assert.equal(sent[0].replyTo, 'contact@gfcweather.com');
   assert.equal(sent[0].subject, 'Your GFC Premium trial ends on 2026-12-30');
-  assert.match(sent[0].body, /^Stored reminder\.\n\nAdd a card from your account page: https:\/\/gfcweather\.com\/account/);
+  assert.match(sent[0].text, /^Stored reminder\.\n\nAdd a card from your account page: https:\/\/gfcweather\.com\/account/);
   const row = sqlite.prepare('SELECT delivery_status, sent_at FROM premium_trial_reminders').get();
   assert.equal(row.delivery_status, 'sent');
   assert.ok(Number.isFinite(Date.parse(row.sent_at)));
@@ -105,28 +105,28 @@ test('delivery handles linked legacy accounts and skips missing or unverified ac
   queue('missing', 'deleted');
   queue('unverified', 'unverified', 'three_days');
   const sent = [];
-  const env = { ...deliveryEnv, PREMIUM_TRIAL_SMTP_FROM: 'alternate@example.com' };
+  const env = { ...deliveryEnv };
   const deps = { sendEmail: async (message) => { sent.push(message); } };
   await deliverTrialReminders(db, env, deps);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'linked@example.com');
-  assert.equal(sent[0].from, 'alternate@example.com');
+  assert.equal(sent[0].from, 'contact@gfcweather.com');
   assert.equal(sent[0].subject, 'Your GFC Premium trial has ended');
   const skipped = sqlite.prepare("SELECT trial_id, sent_at FROM premium_trial_reminders WHERE delivery_status = 'skipped' ORDER BY trial_id").all();
   assert.deepEqual(skipped.map(({ trial_id, sent_at }) => [trial_id, sent_at]), [['missing', null], ['unverified', null]]);
 });
 
-test('delivery reports SMTP errors and never reattempts a claimed reminder', async (t) => {
+test('delivery reports email binding errors and never reattempts a claimed reminder', async (t) => {
   const { db, sqlite, queue } = deliveryDatabase(t);
   queue('old', 'user');
-  const error = new Error('SMTP failed');
+  const error = new Error('Email sending failed');
   await assert.rejects(deliverTrialReminders(db, deliveryEnv, {
     sendEmail: async () => { throw error; },
   }), error);
   const row = sqlite.prepare('SELECT delivery_status, sent_at FROM premium_trial_reminders').get();
   assert.equal(row.delivery_status, 'failed');
   assert.equal(row.sent_at, null);
-  await deliverTrialReminders(db, deliveryEnv, { sendEmail: () => assert.fail('Delivery retried SMTP') });
+  await deliverTrialReminders(db, deliveryEnv, { sendEmail: () => assert.fail('Delivery retried sending') });
 });
 
 test('the reminder queue records each due milestone once', async (t) => {

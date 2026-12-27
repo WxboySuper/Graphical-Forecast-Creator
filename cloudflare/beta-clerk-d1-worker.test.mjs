@@ -3468,8 +3468,7 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
     SENTRY_DSN: BETA_SENTRY_DSN,
     PUBLIC_ORIGIN: 'https://gfcweather.com',
     PREMIUM_TRIAL_ENABLED: 'true',
-    PREMIUM_TRIAL_SMTP_USER: 'sender@example.com',
-    PREMIUM_TRIAL_SMTP_PASSWORD: 'test-only-password',
+    PREMIUM_TRIAL_EMAIL: { send: async () => {} },
   };
   delete env.STRIPE_SECRET_KEY;
   const recorder = recordSentryPosts();

@@ -1,13 +1,14 @@
 import trial from '../server/premium-trial.js';
-import { sendTrialEmail } from './premium-trial-smtp.mjs';
 
+const FROM = 'contact@gfcweather.com';
 const REPLY_TO = 'contact@gfcweather.com';
 const BATCH_SIZE = 50;
 
-export async function deliverTrialReminders(db, env, { sendEmail = sendTrialEmail } = {}) {
-  const username = env.PREMIUM_TRIAL_SMTP_USER;
-  const password = env.PREMIUM_TRIAL_SMTP_PASSWORD;
-  if (!trial.premiumTrialEnabled(env) || !username?.trim() || !password) return;
+export async function deliverTrialReminders(db, env, { sendEmail } = {}) {
+  // The Cloudflare Email Sending binding (send_email) is not configured on any Worker yet.
+  const binding = env.PREMIUM_TRIAL_EMAIL;
+  if (!trial.premiumTrialEnabled(env) || typeof binding?.send !== 'function') return;
+  const send = sendEmail ?? ((message) => binding.send(message));
 
   const { results } = await db.prepare(`
     SELECT trial_id, stage FROM premium_trial_reminders
@@ -17,7 +18,7 @@ export async function deliverTrialReminders(db, env, { sendEmail = sendTrialEmai
 
   let deliveryError;
   for (const { trial_id: trialId, stage } of results) {
-    // Keep the claim even if the Worker stops after SMTP may have accepted the message.
+    // Keep the claim even if the Worker stops after the email binding may have accepted the message.
     const reminder = await db.prepare(`
       UPDATE premium_trial_reminders SET delivery_status = 'sending'
       WHERE trial_id = ? AND stage = ? AND delivery_status = 'pending' AND sent_at IS NULL
@@ -32,19 +33,17 @@ export async function deliverTrialReminders(db, env, { sendEmail = sendTrialEmai
     let status = 'skipped';
     if (reminder.email) {
       try {
-        await sendEmail({
-          username,
-          password,
-          from: env.PREMIUM_TRIAL_SMTP_FROM || username,
+        await send({
+          from: FROM,
           to: reminder.email,
           replyTo: REPLY_TO,
           subject: stage === 'paused' ? 'Your GFC Premium trial has ended'
             : `Your GFC Premium trial ends on ${reminder.trial_end.slice(0, 10)}`,
-          body: `${reminder.message}\n\nAdd a card from your account page: ${reminder.action_url}\n\nReplies go to ${REPLY_TO}.`,
+          text: `${reminder.message}\n\nAdd a card from your account page: ${reminder.action_url}\n\nReplies go to ${REPLY_TO}.`,
         });
         status = 'sent';
       } catch (error) {
-        status = error?.accepted ? 'sent' : 'failed';
+        status = 'failed';
         deliveryError ??= error;
       }
     }
