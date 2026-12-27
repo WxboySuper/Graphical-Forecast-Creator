@@ -1,0 +1,19 @@
+src/features/yearInForecasting/PersonalScenes.tsx
+  s_f9387cae034bce::t_d5850f9b9bc502 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ea90854c4550c976bcca0f5534a7561840602cd",
+  "prompts": {},
+  "sessions": {
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
