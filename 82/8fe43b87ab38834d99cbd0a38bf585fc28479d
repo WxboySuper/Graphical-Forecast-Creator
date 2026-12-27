@@ -1,0 +1,19 @@
+marketing/src/pages/download.html
+  s_87d391e54dd756::t_933ec1c1c24049 131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "828fe43b87ab38834d99cbd0a38bf585fc28479d",
+  "prompts": {},
+  "sessions": {
+    "s_87d391e54dd756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11af7981-0bb6-40a6-b1eb-1ece4b43dbbf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
