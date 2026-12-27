@@ -1,0 +1,14 @@
+src/features/yearInForecasting/PersonalScenes.tsx
+  h_47d0a2826d5f8b 40-44,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6178edf413b0d606239eda1f7d169e1aa431ce5",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+src/components/Winter/core/Winter.css
+  s_ef3f65736d5e7e::t_e0227209f74286 2003,2006-2012
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4971a12fa57ca3149804f90f0ce8b385cccbf6a",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
