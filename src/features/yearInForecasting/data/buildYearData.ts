@@ -26,6 +26,11 @@ export interface BestGradedDay {
 }
 
 export interface YearInForecastingData {
+  forecastDates?: Array<{ date: string; count: number }>;
+  hazardCentres?: Array<{ date: string; hazard: string; lon: number; lat: number }>;
+  grades?: Array<{ date: string; letter: string; score: number }>;
+  accountTotals?: import('./personalHistory').AccountTotal[];
+  sourceNotes?: string[];
   year: number;
   /** Saved forecasts for the year, one per workspace and forecast date. */
   forecastCount: number;
@@ -194,6 +199,15 @@ export const buildYearData = (
 
   return {
     year,
+    forecastDates: [...new Set(entries.map(({ entry }) => entry.date))].sort().map((date) => ({
+      date, count: entries.filter(({ entry }) => entry.date === date).length,
+    })),
+    hazardCentres: entries.flatMap(({ entry }) => Object.values(entry.days).flatMap((day) =>
+      Object.entries(day?.hazards ?? {}).flatMap(([hazard, point]) => point && point.every(Number.isFinite)
+        ? [{ date: entry.date, hazard, lon: point[0], lat: point[1] }] : []),
+    )).sort((a, b) => a.date.localeCompare(b.date)),
+    grades: gradedCardsForYear(gradeCards, year).map(({ card, date }) => ({ date, letter: card.letter as string, score: card.grade as number }))
+      .filter(({ score }) => Number.isFinite(score)).sort((a, b) => a.date.localeCompare(b.date)),
     forecastCount: entries.length,
     forecastDays,
     longestStreakDays: longestStreak(entries),

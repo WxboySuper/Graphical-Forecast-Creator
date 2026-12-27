@@ -5,7 +5,7 @@ import type { MapFrame, MapMode } from './mapCamera';
 import type { SceneId } from './scenes';
 
 /** Camera framing for scenes that do not drive the camera themselves. */
-export const SCENE_FRAMES: Record<SceneId, MapFrame> = {
+export const SCENE_FRAMES: Partial<Record<SceneId, MapFrame>> = {
   cover: { lon: -95.2, lat: 38.4, zoom: 1.12 },
   volume: { lon: -96.4, lat: 37.6, zoom: 1.02 },
   rhythm: { lon: -96.4, lat: 37.6, zoom: 1.02 },
@@ -40,7 +40,7 @@ export const highlightMonthsForScene = ({ sceneId, rhythmHighlight }: SceneState
 };
 
 /** Camera framing for scenes that do not drive the camera themselves. */
-export const frameForScene = ({ sceneId }: { sceneId: SceneId }): MapFrame => SCENE_FRAMES[sceneId] ?? SCENE_FRAMES.cover;
+export const frameForScene = ({ sceneId }: { sceneId: SceneId }): MapFrame => SCENE_FRAMES[sceneId] ?? SCENE_FRAMES.cover!;
 
 /** Label for the footer next button on the cover, middle, and last scenes. */
 export const nextButtonLabel = ({
