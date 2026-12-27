@@ -11,6 +11,7 @@ Electron shell around the web app. It is not part of the web build and has its o
 - `src/window-state.cjs` remembers the window size, position and maximized state, and ignores saved positions on displays that are gone.
 - Permission requests are refused unless they are clipboard writes or fullscreen from the app's own origin (`isAllowedPermission` in `src/shared.cjs`). Camera, microphone, location, notifications and the rest are refused for every page, sign-in pages included.
 - `src/shared.cjs` holds the pure logic (feed URLs, safe file lookup, channel settings, permissions) covered by `test/`.
+- When the page process exits unexpectedly or the main page fails to load (aborted loads excepted), `src/main.cjs` shows a Reload or Quit dialog so the window is not left blank. The decisions are pure functions in `src/desktop-shell.cjs`.
 
 ## Known limits
 

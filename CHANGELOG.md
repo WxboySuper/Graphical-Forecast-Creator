@@ -72,6 +72,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop permissions:** The desktop app now refuses browser permission requests it does not use, such as location, notifications, camera and microphone. Clipboard writes and fullscreen are still allowed on the app's own pages.
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.
 - **Desktop first launch:** The window buttons on the terms and privacy screens are now dark, not a white box.
+- **Desktop blank window:** If the desktop app's page stops or fails to load, a dialog now offers Reload or Quit instead of leaving an empty window.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Reset sign-in (in the ··· menu), which keeps your forecasts, and records sign-in errors in its log.
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
 - **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.
