@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_48c013de43378e 21-24
+cloudflare/site-worker.test.mjs
+  s_ef3f65736d5e7e::t_5a8118f363809c 227
+public/_headers
+  s_ef3f65736d5e7e::t_3537d4cf128306 6
+src/components/CycleManager/CopyFromPreviousModal.tsx
+  s_ef3f65736d5e7e::t_cbd31d8e3b72ed 7,138
+src/components/CycleManager/CycleHistoryCurrentSection.tsx
+  s_ef3f65736d5e7e::t_62016d9077606b 6,33
+src/components/CycleManager/CycleHistorySavedList.tsx
+  s_ef3f65736d5e7e::t_771ebb9cf8eea4 5,25
+src/components/Winter/core/Winter.css
+  s_ef3f65736d5e7e::t_bbe620d8f9b886 2000-2005
+src/components/Winter/sidebar/WinterRail.tsx
+  s_ef3f65736d5e7e::t_96e490d2aaccc2 2,144
+src/features/yearInForecasting/copy.ts
+  s_ef3f65736d5e7e::t_dd5f2ec6e5b727 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e3c3b05a3e2ee6247b3de612d97ed8892de46623",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
