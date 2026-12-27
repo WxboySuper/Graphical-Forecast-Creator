@@ -38,6 +38,7 @@ appx:
   applicationId: GraphicalForecastCreator
   displayName: Graphical Forecast Creator
   backgroundColor: '#0b1220'
+  artifactName: GFC-${version}-appx.${ext}
 mac:
   target:
     - target: dmg
