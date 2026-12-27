@@ -19,6 +19,22 @@ const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_
 /** Each channel is one rolling GitHub release that holds only the newest installers and update metadata. */
 const feedUrlForChannel = (channel) => `${RELEASES_BASE}/desktop-channel-${normalizeChannel(channel)}`;
 
+/** The only browser permissions the app uses. Everything else is refused. */
+const APP_PERMISSIONS = Object.freeze(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * True when `permission` may be granted to a request from `requestingUrl` (a URL or a bare origin) on the app origin.
+ * Sign-in pages and look-alike hosts are refused.
+ */
+const isAllowedPermission = (permission, requestingUrl, appOrigin) => {
+  if (!APP_PERMISSIONS.includes(permission)) return false;
+  try {
+    return new URL(requestingUrl).origin === appOrigin;
+  } catch {
+    return false;
+  }
+};
+
 /** The channel every prerelease build uses. */
 const PRERELEASE_CHANNEL = 'beta';
 
@@ -141,6 +157,7 @@ module.exports = {
   canSelfUpdate,
   channelForBuild,
   cleanUserAgent,
+  isAllowedPermission,
   isPopupAllowed,
   isPrereleaseVersion,
   normalizeAppOrigin,

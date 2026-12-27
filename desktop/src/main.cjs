@@ -8,6 +8,7 @@ const {
   canSelfUpdate,
   channelForBuild,
   cleanUserAgent,
+  isAllowedPermission,
   isPopupAllowed,
   normalizeAppOrigin,
   readChannel,
@@ -436,6 +437,11 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
     session.defaultSession.protocol.handle('https', handleHttpsRequest);
+    // Electron grants every permission by default. Only the app's own origin gets the two it uses.
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+      callback(isAllowedPermission(permission, details.requestingUrl, APP_ORIGIN));
+    });
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => isAllowedPermission(permission, requestingOrigin, APP_ORIGIN));
   registerDownloadHandling(session.defaultSession);
     const channel = channelForBuild(app.getVersion(), readChannel(settingsFile(), buildInfo.channel));
     currentChannel = channel;
