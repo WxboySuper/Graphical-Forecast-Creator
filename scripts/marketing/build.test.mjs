@@ -6,27 +6,9 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from './build.mjs';
 import { buildReleaseHtml } from './releases.mjs';
-import { selectDesktopAssets } from '../../marketing/src/scripts/downloads.js';
 import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-describe('desktop download release selection', () => {
-  it('skips drafts, mac-test tags, and releases without the requested platform asset', () => {
-    const asset = (name, tag) => ({ name, browser_download_url: `https://example.test/${tag}/${name}` });
-    const releases = [
-      { tag_name: 'v9.0.0-beta.4', assets: [asset('GFC.AppImage', 'new')] },
-      { tag_name: 'mac-test-2', assets: [asset('GFC.dmg', 'test')] },
-      { tag_name: 'v9.0.0-beta.3', draft: true, assets: [asset('GFC.exe', 'draft')] },
-      { tag_name: 'v9.0.0-beta.2', assets: [asset('GFC.exe', 'older'), asset('GFC.dmg', 'older')] },
-    ];
-    assert.deepEqual(selectDesktopAssets(releases), {
-      windows: 'https://example.test/older/GFC.exe',
-      linux: 'https://example.test/new/GFC.AppImage',
-      macos: 'https://example.test/older/GFC.dmg',
-    });
-  });
-});
 
 describe('template engine', () => {
   it('escapes values, keeps raw values, and expands partials', () => {
@@ -208,6 +190,18 @@ describe('marketing site build', () => {
     assert.ok(home.includes('GFC has opened many doors for me'));
     assert.match(home, /<strong>Adler<\/strong>/);
     assert.ok(home.includes('far less buggy'));
+  });
+
+  it('keeps installers on /download and only a link to it on the home page', () => {
+    const home = read('index.html');
+    assert.match(home, /<section class="section wrap" id="download"/);
+    assert.match(home, /href="\/download\/"/);
+    assert.doesNotMatch(home, /data-download-platform|releases\/download|\/download\/(windows|macos|linux)|\.exe|\.dmg|AppImage/);
+    assert.doesNotMatch(home, /downloads\.[0-9a-f]{10}\.js|type="module"/);
+    const download = read('download/index.html');
+    for (const platform of ['windows', 'macos', 'linux']) assert.ok(download.includes(`href="/download/${platform}"`), `${platform} link is missing`);
+    assert.match(download, /<h1>Get GFC for your computer\.<\/h1>/);
+    assert.match(download, /id="faq"/);
   });
 
   it('renders legal pages from the repository policy files', () => {
