@@ -9,7 +9,8 @@ import { loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
 import { useYearInForecastingData } from './useYearInForecastingData';
 
 jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: jest.fn(() => ({ metrics: {}, loading: false, error: null })) }));
-jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }));
+const mockCloudHistory = { entries: [] as unknown[], loading: false, failed: false };
+jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => mockCloudHistory }));
 
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn() }));
@@ -114,4 +115,20 @@ test('unreadable sources do not masquerade as an empty account', () => {
   (loadGradeCards as jest.Mock).mockReturnValue([]);
   const { wrapper } = createWrapper();
   expect(renderHook(() => useYearInForecastingData(2026), { wrapper }).result.current.status).toBe('error');
+});
+
+test('gives a cloud-only account its personal recap with no browser history', () => {
+  (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+  (useUserMetrics as jest.Mock).mockReturnValue({ metrics: {}, loading: false, error: null });
+  (loadForecastLedger as jest.Mock).mockReturnValue([]);
+  (loadGradeCards as jest.Mock).mockReturnValue([]);
+  mockCloudHistory.entries = [{
+    date: '2026-04-12', workspaceId: 'severe', savedAt: new Date().toISOString(),
+    days: { 1: { outlooks: 1, hazards: { hail: [-97, 35] } } },
+  }];
+  const { wrapper } = createWrapper();
+  const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+  expect(result.current.status).toBe('ready');
+  expect(result.current.data?.forecastCount).toBe(1);
+  mockCloudHistory.entries = [];
 });
