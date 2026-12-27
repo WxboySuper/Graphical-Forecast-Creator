@@ -1712,6 +1712,7 @@ test('billing portal trial card answers 502 when Stripe refuses the card setup s
 
 test('a failed paused-trial reminder queue does not fail the Stripe entitlement webhook', async () => {
   const db = new D1Mock();
+  const sqlite = await trialSqlite(db);
   let queueAttempts = 0;
   const originalPrepare = db.prepare.bind(db);
   db.prepare = (query) => {
@@ -1724,16 +1725,18 @@ test('a failed paused-trial reminder queue does not fail the Stripe entitlement 
   db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', billingStatus: 'trialing', premiumActive: false }));
   const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_WEBHOOK_SECRET: 'whsec_trial' };
   const now = Math.floor(Date.now() / 1000);
-  const response = await sendSignedStripeEvent(env, {
-    id: 'evt_trial_paused_reminder', type: 'customer.subscription.updated', created: now,
-    data: { object: {
-      id: 'sub_trial', customer: 'cus_trial', status: 'paused', currency: 'usd', trial_end: now + 30 * 86400,
-      metadata: { clerkId: 'user_beta_test', gfcTrial: 'trial-1' },
-    } },
-  });
-  assert.equal(response.status, 200, await response.clone().text());
-  assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'paused');
-  assert.equal(queueAttempts, 1);
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_trial_paused_reminder', type: 'customer.subscription.updated', created: now,
+      data: { object: {
+        id: 'sub_trial', customer: 'cus_trial', status: 'paused', currency: 'usd', trial_end: now + 30 * 86400,
+        metadata: { clerkId: 'user_beta_test', gfcTrial: 'trial-1' },
+      } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'paused');
+    assert.equal(queueAttempts, 1);
+  } finally { sqlite.close(); }
 });
 
 test('trial Checkout reuses a returning account Stripe customer instead of creating a second one', async () => {
