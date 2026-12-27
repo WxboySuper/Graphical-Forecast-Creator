@@ -1,0 +1,45 @@
+src/components/Feedback/BetaFeedbackChrome.tsx
+  s_9dfdbe96d0a03b::t_c0ea7d78b7a478 115,124-134,143-144
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_1084ac5e5a8fc0 41
+src/components/AutoTstm/AutoTstmWorkspaceTools.tsx
+  s_ef3f65736d5e7e::t_a5b1b3b902eb6f 2,6,11-29,56
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_ef3f65736d5e7e::t_aa04f3bb169cb8 1179-1196
+src/components/IntegratedToolbar/IntegratedToolbar.test.tsx
+  s_9dfdbe96d0a03b::t_00009b69a27742 398,404-407
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_ef3f65736d5e7e::t_642152db7a585c 40,42,492-519,525-527,592-595
+src/components/IntegratedToolbar/TabbedToolbarActions.tsx
+  s_ef3f65736d5e7e::t_b510d14df1de94 136-138,140,151,153,157-158,162
+src/components/PopulationEstimate/PopulationEstimateBeta.tsx
+  s_ef3f65736d5e7e::t_153578e955371b 213,226-231,252
+src/features/ServerBackedFeatureBoundary.tsx
+  s_ef3f65736d5e7e::t_036f40d191c4a4 17-18,52,65,76,82
+src/tailwind.generated.css
+  s_ef3f65736d5e7e::t_6635709029626b 615-617,854-856,927-929,933-935,2142-2146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9a10eb61231f857800fb5d1cd751da2d1729916",
+  "prompts": {},
+  "sessions": {
+    "s_9dfdbe96d0a03b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b812-f5d2-7613-9f8d-b5c34a9f1f37",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
