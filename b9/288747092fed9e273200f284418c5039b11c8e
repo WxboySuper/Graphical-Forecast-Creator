@@ -1,0 +1,23 @@
+cloudflare/marketing-worker.test.mjs
+  s_87d391e54dd756::t_933ec1c1c24049 43-45
+cloudflare/marketing-worker.mjs
+  s_87d391e54dd756::t_933ec1c1c24049 2-3,51-52,84
+cloudflare/marketing-worker-paths.mjs
+  s_87d391e54dd756::t_933ec1c1c24049 7-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9288747092fed9e273200f284418c5039b11c8e",
+  "prompts": {},
+  "sessions": {
+    "s_87d391e54dd756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11af7981-0bb6-40a6-b1eb-1ece4b43dbbf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
