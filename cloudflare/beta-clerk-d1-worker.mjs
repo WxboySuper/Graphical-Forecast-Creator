@@ -302,8 +302,9 @@ async function startTrialCheckout({ env, user, plan, price, entitlement, choice 
       mode: 'subscription', line_items: [{ price, quantity: 1 }],
       success_url: `${env.PUBLIC_ORIGIN}/account?checkout=success`,
       cancel_url: `${env.PUBLIC_ORIGIN}/pricing?checkout=cancelled`,
-      // Reuse the account's Stripe customer like buildCheckoutParams, so a returning account keeps its billing history.
-      ...(entitlement.stripeCustomerId ? { customer: entitlement.stripeCustomerId } : { customer_email: email }),
+      // Card trials reuse the account's Stripe customer to keep its billing history. A no-card trial must not: that
+      // customer may have a saved default card, which would be charged at trial end instead of pausing.
+      ...(choice === 'with_card' && entitlement.stripeCustomerId ? { customer: entitlement.stripeCustomerId } : { customer_email: email }),
       client_reference_id: user.clerk_id,
       metadata: { clerkId: user.clerk_id, legacyUid: user.legacy_uid || '', plan },
     };
