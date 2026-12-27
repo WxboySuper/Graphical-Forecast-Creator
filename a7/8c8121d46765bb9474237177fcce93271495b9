@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_f02fe126d69a6b::t_88ed7e6ba31d3a 75
+desktop/README.md
+  s_2af8aa71418ec8::t_b7f844da6bfbc6 14
+desktop/src/desktop-shell.cjs
+  s_f02fe126d69a6b::t_499847cdc1bcdb 97-126,141-142,145-146,148
+desktop/src/main.cjs
+  s_2af8aa71418ec8::t_463acdf4a165a1 25-26,28-29,31,131-157,307-316,453-456
+desktop/test/desktop-shell.test.cjs
+  s_f02fe126d69a6b::t_94daaec97a9342 14-15,19-21,27-55
+package.json
+  s_26b48a47bd367a::t_99c40e4b84ecd1 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a78c8121d46765bb9474237177fcce93271495b9",
+  "prompts": {},
+  "sessions": {
+    "s_26b48a47bd367a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f50f923-61e4-445f-a090-c8c5c06d83a5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_f02fe126d69a6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9700e9b2-674a-4b10-a239-5893f1c73719",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
