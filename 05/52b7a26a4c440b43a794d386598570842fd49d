@@ -1,0 +1,19 @@
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_f9387cae034bce::t_d30db6ccc31c22 77-81,104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0552b7a26a4c440b43a794d386598570842fd49d",
+  "prompts": {},
+  "sessions": {
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
