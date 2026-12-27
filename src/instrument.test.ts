@@ -4,6 +4,7 @@
  * the client observability boundary.
  */
 import * as Sentry from '@sentry/react';
+import type { GfcDesktopBridge } from './desktop/desktopBridge';
 
 jest.mock('@sentry/react', () => ({
   addBreadcrumb: jest.fn(),
@@ -23,6 +24,26 @@ describe('instrument', () => {
     globalScope.__GFC_SENTRY_DSN__ = '';
     globalScope.__GFC_SENTRY_ENVIRONMENT__ = '';
     globalScope.__GFC_APP_VERSION__ = '1.0.0';
+  });
+
+  it('tags Sentry events with the same client platform the usage events carry', () => {
+    globalScope.__GFC_SENTRY_DSN__ = 'https://example@o0.ingest.sentry.io/0';
+    globalScope.__GFC_SENTRY_ENVIRONMENT__ = 'production';
+    jest.isolateModules(() => {
+      require('./instrument');
+    });
+    expect((Sentry.init as jest.Mock).mock.calls[0][0].initialScope).toEqual({ tags: { client_platform: 'web' } });
+
+    jest.clearAllMocks();
+    window.gfcDesktop = { platform: 'darwin' } as unknown as GfcDesktopBridge;
+    try {
+      jest.isolateModules(() => {
+        require('./instrument');
+      });
+      expect((Sentry.init as jest.Mock).mock.calls[0][0].initialScope).toEqual({ tags: { client_platform: 'desktop-mac' } });
+    } finally {
+      delete window.gfcDesktop;
+    }
   });
 
   it('is disabled without a DSN', () => {
