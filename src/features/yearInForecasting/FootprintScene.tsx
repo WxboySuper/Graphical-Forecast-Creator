@@ -15,7 +15,7 @@ export const FootprintScene = ({ data, map }: SceneProps & { map: BaseMapPaths |
     <svg className="yif-footprint" viewBox={`${left} ${top} ${width} ${height}`} role="img" aria-label={`${centres.length} recorded hazard centres on a US map`}>
       {map && <g className="yif-footprint__land"><path d={map.countries} /><path d={map.states} /><path d={map.lakes} /></g>}
       {points.map((point, i) => {
-        return <circle key={i} cx={point.x} cy={point.y} r="4" style={{ '--dot-delay': `${centres.length > 1 ? i / (centres.length - 1) * 4 : 0}s` } as CSSProperties}><title>{point.date}: {point.hazard}</title></circle>;
+        return <circle key={i} cx={point.x} cy={point.y} r="7" style={{ '--dot-delay': `${centres.length > 1 ? i / (centres.length - 1) * 4 : 0}s` } as CSSProperties}><title>{point.date}: {point.hazard}</title></circle>;
       })}
     </svg>
     {!map && <p>Map boundaries unavailable. Recorded positions are still shown.</p>}
