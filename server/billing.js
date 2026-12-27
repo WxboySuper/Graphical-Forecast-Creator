@@ -41,6 +41,7 @@ const {
 const trial = require('./premium-trial');
 const trialCheckout = require('./premium-trial-checkout');
 const trialStore = require('./premium-trial-store');
+const { LIVE_SUBSCRIPTION_MESSAGE, hasLiveSubscription } = require('./billing-subscription-status');
 
 let stripeClient = null;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -362,6 +363,11 @@ const handleCheckout = async (req, res, stripe = getStripeClient()) => {
   };
   if (trial.trialChoice(process.env, req.body?.trial)) {
     return startTrialCheckout({ res, stripe, decodedToken, choice: req.body.trial, checkout });
+  }
+  const entitlement = (await getEntitlementDocByUid(decodedToken.uid))?.data();
+  if (hasLiveSubscription(entitlement)) {
+    res.status(409).json({ error: LIVE_SUBSCRIPTION_MESSAGE });
+    return;
   }
   const session = await stripe.checkout.sessions.create(checkout);
   res.json({ url: session.url });

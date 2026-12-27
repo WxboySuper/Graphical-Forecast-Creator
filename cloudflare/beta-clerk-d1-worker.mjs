@@ -23,10 +23,12 @@ import { isValidCloudCycleDocument } from './cloud-cycle-rules.mjs';
 import trial from '../server/premium-trial.js';
 import trialCheckout from '../server/premium-trial-checkout.js';
 import trialStore from '../server/premium-trial-store.js';
+import billingSubscriptionStatus from '../server/billing-subscription-status.js';
 import { stripeForm, queueTrialReminders } from './premium-trial.mjs';
 import { deliverTrialReminders } from './premium-trial-delivery.mjs';
 
 const { reserveTrial, findTrial, startTrialRecord, releaseTrialCheckout } = trialStore;
+const { LIVE_SUBSCRIPTION_MESSAGE, hasLiveSubscription } = billingSubscriptionStatus;
 
 /** Daily Stripe queue flush and D1 retention cleanup (unchanged pre–Auto-TSTM status sync). */
 export const STRIPE_CLEANUP_CRON = '0 4 * * *';
@@ -234,6 +236,7 @@ async function startBillingCheckout(request, env, user) {
   if (trial.trialChoice(env, body?.trial)) {
     return startTrialCheckout({ env, user, plan, price, entitlement, choice: body.trial });
   }
+  if (hasLiveSubscription(entitlement)) return json({ error: LIVE_SUBSCRIPTION_MESSAGE }, 409);
   const params = buildCheckoutParams({ env, user, plan, price, entitlement });
   const session = await createCheckoutSession(env, params);
   return checkoutSessionResponse(session);
