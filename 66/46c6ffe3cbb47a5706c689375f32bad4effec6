@@ -1,0 +1,20 @@
+src/features/yearInForecasting/data/buildYearData.test.ts
+  h_47d0a2826d5f8b 120
+src/features/yearInForecasting/scenes.ts
+  h_47d0a2826d5f8b 41-46,48,50-52,54-75,77-79
+src/utils/forecastLedger.ts
+  h_47d0a2826d5f8b 179-192,197-198,201
+src/utils/verificationV2/gradeHistory.ts
+  h_47d0a2826d5f8b 56,62-69,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6646c6ffe3cbb47a5706c689375f32bad4effec6",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
