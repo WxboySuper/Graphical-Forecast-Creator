@@ -65,6 +65,26 @@ const readLocalHistory = (userId: string): { ledger: ForecastLedgerEntry[]; card
   return { ledger, cards, failed };
 };
 
+type AccountSources = { cloud: ReturnType<typeof useCloudHistory>; metrics: ReturnType<typeof useUserMetrics> };
+
+const sourceNotesFor = (localFailed: boolean, cloudFailed: boolean, metricsFailed: boolean): string[] => [
+  ...(localFailed ? ['Some local history could not be read.'] : []),
+  ...(cloudFailed ? ['Some cloud history could not be read. Showing the history available.'] : []),
+  ...(metricsFailed ? ['All-time account totals could not be read.'] : []),
+];
+
+const buildAccountState = (userId: string, year: number, { cloud, metrics }: AccountSources): YearInForecastingDataState => {
+  const { ledger, cards, failed: localFailed } = readLocalHistory(userId);
+  const report = buildYearData(mergeYearLedger(ledger, cloud.entries, year), cards, year);
+  const metricsFailed = Boolean(metrics.error);
+  report.accountTotals = accountTotalsFromMetrics(metrics.metrics);
+  report.sourceNotes = sourceNotesFor(localFailed, cloud.failed, metricsFailed);
+  const failed = [localFailed, cloud.failed, metricsFailed].includes(true);
+  const result = personalHistoryStatus({ data: report, loading: cloud.loading || metrics.loading, failed });
+  if (result === 'loading' || result === 'error') return { status: result, data: null };
+  return { status: result, data: report };
+};
+
 /** Combines account-scoped read-only history; source failures never imply an empty account. */
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
@@ -79,15 +99,5 @@ export const useYearInForecastingData = (year: number): YearInForecastingDataSta
   if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
   if (fixtureMode) return { status: 'empty', data: buildYearData([], [], year) };
-  const { ledger, cards, failed: localFailed } = readLocalHistory(userId);
-  const report = buildYearData(mergeYearLedger(ledger, cloud.entries, year), cards, year);
-  report.accountTotals = accountTotalsFromMetrics(metrics.metrics);
-  report.sourceNotes = [
-    ...(localFailed ? ['Some local history could not be read.'] : []),
-    ...(cloud.failed ? ['Some cloud history could not be read. Showing the history available.'] : []),
-    ...(metrics.error ? ['All-time account totals could not be read.'] : []),
-  ];
-  const result = personalHistoryStatus({ data: report, loading: cloud.loading || metrics.loading, failed: localFailed || cloud.failed || Boolean(metrics.error) });
-  if (result === 'loading' || result === 'error') return { status: result, data: null };
-  return { status: result, data: report };
+  return buildAccountState(userId, year, { cloud, metrics });
 };
