@@ -206,7 +206,7 @@ export const drawTitleBlock = ({ ctx, model, width, top, compact }: BlockOptions
   const wordmark = drawShiftWordmark({ ctx, x: margin, y: top, width: theme.wordmarkWidth });
   const kickerTop = wordmark.bottom + theme.markGap;
   drawText(ctx, {
-    text: 'YOUR FORECASTER TYPE',
+    text: model.hasForecastHistory === false ? 'YOUR GFC RECORD' : 'YOUR FORECASTER TYPE',
     x: margin,
     y: kickerTop + theme.kickerSize,
     size: theme.kickerSize,
