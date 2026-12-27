@@ -20,6 +20,9 @@ jest.mock("../billing/EntitlementProvider", () => ({
 jest.mock("../metrics/useUserMetrics", () => ({
   useUserMetrics: jest.fn(),
 }));
+jest.mock("../hooks/useCloudCycles", () => ({
+  useCloudCycles: () => ({ cycles: [{ id: "a" }, { id: "b" }, { id: "c" }], loading: false, error: null }),
+}));
 
 const mockUseAuth = jest.requireMock("../auth/AuthProvider")
   .useAuth as jest.Mock;
