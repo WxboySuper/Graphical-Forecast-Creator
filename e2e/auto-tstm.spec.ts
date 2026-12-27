@@ -71,7 +71,6 @@ test.describe('Auto-TSTM enabled', () => {
     await page.goto('/forecast?localBetaBypass=true');
     await acceptAgreementsIfPresent(page);
     await expect(page.locator('.map-container')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('auto-tstm-disabled-banner')).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Tools' }).click();
     await expect(page.getByRole('button', { name: 'Auto-TSTM' })).toBeEnabled();

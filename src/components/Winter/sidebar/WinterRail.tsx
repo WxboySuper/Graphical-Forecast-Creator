@@ -1,4 +1,5 @@
 /** Winter sidebar rail: Forecast, Timeline, and Discuss tabs with a compact save/export footer. */
+import { ToolbarFeedbackButton } from '../../Feedback/BetaFeedbackChrome';
 import React from 'react';
 import { Image as ImageIcon, Save } from 'lucide-react';
 import type { WinterForecastController } from '../core/useWinterForecast';
@@ -22,7 +23,6 @@ export interface WinterRailProps {
   tab: WinterRailTab;
   onTabChange: (tab: WinterRailTab) => void;
   compareOpen: boolean;
-  windowFormRequestKey: number;
   notify: WinterNotify;
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
@@ -43,7 +43,6 @@ export const WinterRail: React.FC<WinterRailProps> = ({
   tab,
   onTabChange,
   compareOpen,
-  windowFormRequestKey,
   notify,
   onToggleCompare,
   onSelectWindow,
@@ -89,7 +88,6 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             <WindowsPanel
               doc={doc}
               compareOpen={compareOpen}
-              windowFormRequestKey={windowFormRequestKey}
               onToggleCompare={onToggleCompare}
               onSelectWindow={onSelectWindow}
               onAddWindow={onAddWindow}
@@ -143,6 +141,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             {saveStatus === 'saved' && `Saved locally · ${lastSaved?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) ?? 'just now'}`}
           </span>
         </span>
+        <ToolbarFeedbackButton />
         <div className="winter-rail__footer-actions">
           <button type="button" className="winter-btn winter-btn--small" onClick={onOpenSave}>
             <Save aria-hidden="true" />

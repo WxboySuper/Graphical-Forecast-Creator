@@ -67,8 +67,8 @@ test('production Clerk+D1 config binds the production R2 buckets that exist toda
   });
 });
 
-test('production Clerk+D1 config keeps Auto-TSTM off and registers only the daily Stripe cleanup cron', () => {
-  assert.equal(production.vars.TSTM_GENERATION_ENABLED, 'false');
+test('production Clerk+D1 config turns Auto-TSTM on and registers only the daily Stripe cleanup cron', () => {
+  assert.equal(production.vars.TSTM_GENERATION_ENABLED, 'true');
   assert.deepEqual(production.triggers.crons, ['0 4 * * *']);
   for (const cron of production.triggers.crons) assert.ok(beta.triggers.crons.includes(cron));
 });
