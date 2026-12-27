@@ -125,7 +125,7 @@ const FloatingFeedbackButton: React.FC = () => {
 const ToolbarFeedbackLink: React.FC = () => {
   const { openFeedback } = useFeedback();
   return (
-    <Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs max-[640px]:hidden" onClick={openFeedback} aria-label="Send beta feedback">
+    <Button variant="ghost" size="sm" className="gfc-toolbar-feedback h-7 gap-1.5 px-2 text-xs" onClick={openFeedback} aria-label="Send beta feedback">
       <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
       Feedback
     </Button>

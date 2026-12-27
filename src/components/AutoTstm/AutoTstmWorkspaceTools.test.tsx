@@ -16,5 +16,5 @@ test('shows a small status with its explanation on tap instead of a message box'
 
   fireEvent.click(screen.getByRole('button', { name: 'Auto-TSTM off' }));
 
-  expect(screen.getByText(/isn't available on this version of GFC/)).toBeInTheDocument();
+  expect(screen.getByText(/Auto-TSTM is switched off here/)).toBeInTheDocument();
 });

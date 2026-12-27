@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import type { UseAutoTstmResult } from '../../hooks/useAutoTstm';
 import AutoTstmPanel from './AutoTstmPanel';
 
-const OFF_EXPLANATION = "Auto-TSTM isn't available on this version of GFC. You can still draw thunderstorm areas by hand.";
+const OFF_EXPLANATION = "Auto-TSTM is switched off here. You can still draw thunderstorm areas by hand.";
 
 /** Small status shown instead of the button when the server does not offer Auto-TSTM. */
 const AutoTstmOffStatus: React.FC = () => (

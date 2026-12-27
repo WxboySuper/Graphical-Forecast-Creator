@@ -1194,3 +1194,19 @@ body:has(.tabbed-integrated-toolbar) .gfc-feedback-fab {
   padding: 0;
   background: transparent;
 }
+
+/* Wrapped Tools actions must stay reachable when the tray is too short for every row. */
+.tabbed-integrated-toolbar__row:has(> .tabbed-integrated-toolbar__tools-compact) {
+  overflow-y: auto;
+}
+
+/* Phones, including short landscape ones, offer feedback in the navbar menu instead. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .tabbed-integrated-toolbar__header-end {
+    display: contents;
+  }
+
+  .gfc-toolbar-feedback {
+    display: none;
+  }
+}

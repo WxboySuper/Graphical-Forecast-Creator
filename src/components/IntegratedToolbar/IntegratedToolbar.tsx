@@ -589,7 +589,7 @@ const TabbedIntegratedToolbarHeader: React.FC<{
     <div className="mb-[0px] flex flex-wrap items-end justify-between gap-3">
       <TabbedIntegratedToolbarTabsList activeTab={activeTab} onTabChange={onTabChange} />
 
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="tabbed-integrated-toolbar__header-end flex min-w-0 items-center gap-3">
         <ToolbarFeedbackButton />
         <TabbedIntegratedToolbarStatusBar controller={controller} />
       </div>
