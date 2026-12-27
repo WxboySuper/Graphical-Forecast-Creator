@@ -1,0 +1,29 @@
+cloudflare/premium-trial.test.mjs
+  s_90fd520d333d33::t_fd4652db736dcc 53,68,70,72-74,89,92,108,113,119,122,129
+cloudflare/premium-trial-delivery.mjs
+  s_84a4a3c32cad5c::t_e503107be5a2d6 3,7-11,21,36-37,42,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2fe2881eaf7dc5142788a270428df69b653da3e3",
+  "prompts": {},
+  "sessions": {
+    "s_84a4a3c32cad5c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b418-9d83-7890-9639-f3262f99e8cd",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_90fd520d333d33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b3ed-861f-75f1-927d-30fcc908a3eb",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
