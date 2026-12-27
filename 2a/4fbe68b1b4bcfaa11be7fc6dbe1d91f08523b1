@@ -1,0 +1,22 @@
+marketing/src/pages/download.html
+  s_87d391e54dd756::t_acb5942cf24c67 5,8-120,122-133
+  s_87d391e54dd756::t_581f8ca63edb7c 121
+marketing/src/styles/20-pages.css
+  s_87d391e54dd756::t_68d7c092c196af 117-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a4fbe68b1b4bcfaa11be7fc6dbe1d91f08523b1",
+  "prompts": {},
+  "sessions": {
+    "s_87d391e54dd756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11af7981-0bb6-40a6-b1eb-1ece4b43dbbf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
