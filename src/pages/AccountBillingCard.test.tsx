@@ -157,3 +157,22 @@ describe('AccountBillingCard trial', () => {
     await waitFor(() => expect(openBillingPortal).toHaveBeenNthCalledWith(2, true));
   });
 });
+
+describe('AccountBillingCard live subscription', () => {
+  it('shows the Manage Subscription message when checkout refuses a second subscription', async () => {
+    const message = 'You already have a subscription. Open Manage Subscription to change it.';
+    const openCheckout = jest.fn().mockRejectedValue(new Error(message));
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement,
+      billingStatus: 'past_due',
+      stripeCustomerId: 'cus_live',
+      openCheckout,
+    });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: /upgrade monthly/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /manage subscription/i })).toBeInTheDocument();
+  });
+});
