@@ -1,0 +1,19 @@
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_afc43c103953bc::t_6a35d36cda1e82 62-66,70-71,76,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea714698ab80e7a0fcd452561a2220985f14bd01",
+  "prompts": {},
+  "sessions": {
+    "s_afc43c103953bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "445ce290-6293-429c-9a9e-11c851a9c435",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
