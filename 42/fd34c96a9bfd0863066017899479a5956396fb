@@ -1,0 +1,24 @@
+cloudflare/marketing-worker-downloads.mjs
+  s_87d391e54dd756::t_999b0d81323ca3 24-26
+cloudflare/marketing-worker.mjs
+  s_87d391e54dd756::t_b119133dc40889 83
+  s_87d391e54dd756::t_999b0d81323ca3 2,84
+cloudflare/marketing-worker.test.mjs
+  s_87d391e54dd756::t_b119133dc40889 37-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42fd34c96a9bfd0863066017899479a5956396fb",
+  "prompts": {},
+  "sessions": {
+    "s_87d391e54dd756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11af7981-0bb6-40a6-b1eb-1ece4b43dbbf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
