@@ -1,0 +1,21 @@
+src/hooks/useCloudCycles.test.ts
+  s_ef3f65736d5e7e::t_6b3b0cc6e79e1b 563-579
+src/hooks/useCloudCycles.ts
+  s_ef3f65736d5e7e::t_feb4ec0e0a7d61 270,276-279,283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "078c61aa84aa3f95412ccdc41e3eefe441b8ac40",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
