@@ -1,0 +1,19 @@
+desktop/test/desktop-shell.test.cjs
+  s_fc67354ae66369::t_0d502e4fbedfef 14-15,19-20,26-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9947390232a9f1c02f439da781662ce98e3bcaca",
+  "prompts": {},
+  "sessions": {
+    "s_fc67354ae66369": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2adf61aa-ba70-4430-a72d-1bddfeb31ff5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
