@@ -1,0 +1,19 @@
+marketing/src/styles/20-pages.css
+  s_87d391e54dd756::t_bcd84c49edc313 126-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70617533600e5d40b7b240f13d173ca02429727d",
+  "prompts": {},
+  "sessions": {
+    "s_87d391e54dd756": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "11af7981-0bb6-40a6-b1eb-1ece4b43dbbf",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
