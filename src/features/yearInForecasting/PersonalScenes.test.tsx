@@ -41,7 +41,7 @@ test('grade views show recorded observations and disclose repeat runs', () => {
 
 test('account activity labels its separate all-time scope', () => {
   render(<AccountScene {...props} />);
-  expect(screen.getByText('ALL-TIME ? NOT 2026 TOTALS')).toBeInTheDocument();
+  expect(screen.getByText('All time, not just 2026')).toBeInTheDocument();
   expect(screen.getByText('Forecast saves / exports')).toBeInTheDocument();
   expect(screen.getByText('186')).toBeInTheDocument();
 });
