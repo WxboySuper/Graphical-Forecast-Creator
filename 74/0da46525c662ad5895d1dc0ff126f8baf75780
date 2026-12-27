@@ -1,0 +1,29 @@
+scripts/marketing/build.mjs
+  s_a365c128455155::t_3bf4c843d6299c 16,220,223-224,232-233
+marketing/src/pages/pricing.html
+  s_a365c128455155::t_3bf4c843d6299c 35,70
+marketing/src/partials/pricing-trial-note.html
+  s_a365c128455155::t_3bf4c843d6299c 1
+marketing/src/partials/pricing-trial-faq.html
+  s_a365c128455155::t_3bf4c843d6299c 1
+CHANGELOG.md
+  s_a365c128455155::t_3bf4c843d6299c 12
+scripts/marketing/build.test.mjs
+  s_a365c128455155::t_9905aa84439cd3 2,140,147-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "740da46525c662ad5895d1dc0ff126f8baf75780",
+  "prompts": {},
+  "sessions": {
+    "s_a365c128455155": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b408-0b1e-7e11-9dd3-8b92e62b81ed",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

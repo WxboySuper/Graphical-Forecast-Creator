@@ -1,0 +1,19 @@
+server/billing-webhook.test.js
+  s_84a4a3c32cad5c::t_4d8413bef4d1d3 237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3de2cf3338474678638ef37d803752e5cfaf2a6d",
+  "prompts": {},
+  "sessions": {
+    "s_84a4a3c32cad5c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b418-9d83-7890-9639-f3262f99e8cd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

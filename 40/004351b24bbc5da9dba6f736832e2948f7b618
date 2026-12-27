@@ -1,0 +1,26 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 18
+cloudflare/marketing-worker-downloads.mjs
+  h_47d0a2826d5f8b 1-81
+cloudflare/marketing-worker-downloads.test.mjs
+  h_47d0a2826d5f8b 1-78
+cloudflare/marketing-worker.mjs
+  h_47d0a2826d5f8b 2,83-84
+marketing/src/pages/download.html
+  h_47d0a2826d5f8b 1-18
+marketing/src/styles/20-pages.css
+  h_47d0a2826d5f8b 115
+scripts/smoke-test-marketing-site.mjs
+  h_47d0a2826d5f8b 23-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40004351b24bbc5da9dba6f736832e2948f7b618",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

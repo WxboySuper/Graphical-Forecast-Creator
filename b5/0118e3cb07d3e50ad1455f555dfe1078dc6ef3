@@ -1,0 +1,35 @@
+marketing/src/pages/pricing.html
+  s_8d5e198440b4a2::t_1a1962d2e73c14 43
+marketing/src/partials/pricing-premium-cta.html
+  s_8d5e198440b4a2::t_870d1bab5b2083 1
+marketing/src/partials/pricing-trial-cta.html
+  s_8d5e198440b4a2::t_a9af785d4ded43 1-4
+scripts/marketing/build.mjs
+  s_f9387cae034bce::t_07ef67e393bd25 234-235
+scripts/marketing/build.test.mjs
+  s_f9387cae034bce::t_8cfe7d473dffe5 88-89,153-158,166-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b50118e3cb07d3e50ad1455f555dfe1078dc6ef3",
+  "prompts": {},
+  "sessions": {
+    "s_8d5e198440b4a2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f2-d9f2-7b93-9c25-cd730308c000",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+cloudflare/premium-trial-delivery.mjs
+  s_84a4a3c32cad5c::t_4d8413bef4d1d3 1-58
+cloudflare/premium-trial.test.mjs
+  s_84a4a3c32cad5c::t_86c25071733e65 7,15-19,26,51-130
+  s_90fd520d333d33::t_d295c296234969 131
+docs/agents/feature-exposure.md
+  s_84a4a3c32cad5c::t_c0cb458a020d17 65-67
+cloudflare/premium-trial-smtp.mjs
+  s_84a4a3c32cad5c::t_c0cb458a020d17 1-60,62-74,77-105
+  s_84a4a3c32cad5c::t_df30691e15fb6a 61,75-76
+cloudflare/premium-trial-smtp.test.mjs
+  s_84a4a3c32cad5c::t_86c25071733e65 1-75
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_84a4a3c32cad5c::t_95e4a9436ec51e 3452-3482
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_84a4a3c32cad5c::t_4d8413bef4d1d3 1-3
+cloudflare/beta-clerk-d1-worker.mjs
+  s_84a4a3c32cad5c::t_4d8413bef4d1d3 27,2175-2177
+  s_84a4a3c32cad5c::t_b2ba7c6ccf858e 2178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ef8b36cfed2d938c148e321e445b85f97ca6d9a",
+  "prompts": {},
+  "sessions": {
+    "s_84a4a3c32cad5c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b418-9d83-7890-9639-f3262f99e8cd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_90fd520d333d33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b3ed-861f-75f1-927d-30fcc908a3eb",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

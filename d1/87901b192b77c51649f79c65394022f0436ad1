@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_5a0fb776fd27e7 41
+e2e/v3-phone.spec.ts
+  s_ef3f65736d5e7e::t_03829b540d5027 16
+e2e/winter-phone-layout.spec.ts
+  s_ef3f65736d5e7e::t_4cc2b1e007232c 4-5,23-39,41,43,45-47
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_ef3f65736d5e7e::t_584c92bd331694 2,16,20,125
+src/components/Winter/sidebar/WinterSidebarWorkspace.tsx
+  s_ef3f65736d5e7e::t_02d171d8fb9288 7,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d187901b192b77c51649f79c65394022f0436ad1",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
