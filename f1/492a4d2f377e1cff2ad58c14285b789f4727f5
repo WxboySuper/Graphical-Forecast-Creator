@@ -1,0 +1,20 @@
+cloudflare/telemetry-worker.test.mjs
+  s_5cc49343807c53::t_da101e9447c91a 200-251
+  s_5cc49343807c53::t_0937d326bba83a 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f1492a4d2f377e1cff2ad58c14285b789f4727f5",
+  "prompts": {},
+  "sessions": {
+    "s_5cc49343807c53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22200bc4-e9ff-4c11-89a0-bd6e6a37eed5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
