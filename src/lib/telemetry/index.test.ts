@@ -210,6 +210,20 @@ describe('desktop app telemetry', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://telemetry.gfcweather.com/v1/event', expect.objectContaining({ body: JSON.stringify({ event: 'first_shape_drawn', version: '2.0.0' }) }));
   });
 
+  test('counts the launch when the user allows telemetry after the app opened', () => {
+    window.gfcDesktop = desktopBridge('win32');
+    recordDesktopLaunch();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setTelemetryConsent('granted');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('https://telemetry.gfcweather.com/v1/event?platform=desktop-windows', expect.objectContaining({ body: JSON.stringify({ event: 'desktop_launch', version: '2.0.0' }) }));
+
+    recordDesktopLaunch();
+    setTelemetryConsent('granted');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   test('counts one desktop launch per window, only with consent, and never in the browser', () => {
     recordDesktopLaunch();
     expect(fetchMock).not.toHaveBeenCalled();
