@@ -395,20 +395,16 @@ describe('TabbedIntegratedToolbar layout scaffolding', () => {
     expect(baseMapSection).not.toHaveClass('min-w-[330px]');
   });
 
-  test('Tools tab action groups preserve shrink-0, flex-nowrap, gap-2.5, and non-shrinking labels', async () => {
+  test('Tools tab is one wrapping row without group labels on desktop', async () => {
     const user = userEvent.setup();
     renderToolbar();
 
     await user.click(screen.getByRole('tab', { name: /Tools/i }));
 
-    const groups = document.querySelectorAll('.tabbed-integrated-toolbar__action-group');
-    expect(groups.length).toBeGreaterThan(0);
-
-    groups.forEach((group) => {
-      expect(group).toHaveClass('shrink-0', 'flex-nowrap', 'items-center', 'gap-2.5');
-      const label = group.querySelector('.tabbed-integrated-toolbar__action-group-label');
-      expect(label).toHaveClass('shrink-0');
-    });
+    expect(document.querySelector('.tabbed-integrated-toolbar__tools-compact')).toHaveClass('flex-wrap');
+    expect(document.querySelector('.tabbed-integrated-toolbar__action-group-label')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reset All/i })).toBeInTheDocument();
   });
   /* eslint-enable testing-library/no-node-access */
 });

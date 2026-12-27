@@ -133,8 +133,11 @@ export const getTabbedToolbarActionItems = (
   },
 ];
 
+/** Actions whose icon is familiar enough to stand alone in the compact row. */
+const ICON_ONLY_ACTIONS = ['undo', 'redo'];
+
 /** Renders one workspace action tile in the Tools tab. */
-export const TabbedToolbarActionTile: React.FC<{ item: TabbedToolbarActionItem }> = ({ item }) => (
+export const TabbedToolbarActionTile: React.FC<{ item: TabbedToolbarActionItem; compact?: boolean }> = ({ item, compact = false }) => (
   <Tooltip>
     <TooltipTrigger asChild>
       <Button
@@ -145,16 +148,18 @@ export const TabbedToolbarActionTile: React.FC<{ item: TabbedToolbarActionItem }
           item.tone === 'utility' && 'tabbed-integrated-toolbar__action-tile--utility',
           item.tone === 'primary' && 'tabbed-integrated-toolbar__action-tile--primary',
           item.tone === 'danger' && 'tabbed-integrated-toolbar__action-tile--danger',
+          compact && 'h-9 gap-1.5 rounded-lg px-2',
         )}
+        aria-label={compact && ICON_ONLY_ACTIONS.includes(item.key) ? item.label : undefined}
         onClick={item.onClick}
         disabled={item.disabled}
       >
-        <span className={cn('tabbed-integrated-toolbar__action-icon rounded-lg p-1.5', item.accentClass)}>{item.icon}</span>
-        <span className="font-semibold">{item.label}</span>
+        <span className={cn('tabbed-integrated-toolbar__action-icon', !compact && ['rounded-lg p-1.5', item.accentClass])}>{item.icon}</span>
+        {compact && ICON_ONLY_ACTIONS.includes(item.key) ? null : <span className="font-semibold">{item.label}</span>}
       </Button>
     </TooltipTrigger>
     <TooltipContent>
-      <p>{item.description}</p>
+      <p>{compact ? `${item.label}: ${item.description}` : item.description}</p>
     </TooltipContent>
   </Tooltip>
 );

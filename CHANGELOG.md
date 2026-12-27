@@ -38,6 +38,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Compact forecast Tools bar:** The Tools tab on desktop now fits without sideways scrolling, Auto-TSTM being switched off shows as a small status chip, and the Feedback button moved into the toolbar header so it no longer covers Undo.
 - **Winter opens to the map:** The intro popup is gone. The sample storm is still available under Save / JSON.
 - **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
