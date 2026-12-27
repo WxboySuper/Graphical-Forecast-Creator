@@ -54,6 +54,17 @@ export const getAvailableYears = (
   return Array.from(years).sort((a, b) => b - a);
 };
 
+const readLocalHistory = (userId: string): { ledger: ForecastLedgerEntry[]; cards: GradeCard[]; failed: boolean } => {
+  let ledger: ForecastLedgerEntry[] = [];
+  let cards: GradeCard[] = [];
+  let failed = false;
+  try { ledger = loadForecastLedger(userId, true).filter((entry) => isWithinHistoryRetention(entry.savedAt)); }
+  catch { failed = true; }
+  try { cards = loadGradeCards(accountScope('free', userId), true); }
+  catch { failed = true; }
+  return { ledger, cards, failed };
+};
+
 /** Combines account-scoped read-only history; source failures never imply an empty account. */
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
@@ -68,13 +79,7 @@ export const useYearInForecastingData = (year: number): YearInForecastingDataSta
   if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
   if (fixtureMode) return { status: 'empty', data: buildYearData([], [], year) };
-  let ledger: ForecastLedgerEntry[] = [];
-  let cards: GradeCard[] = [];
-  let localFailed = false;
-  try { ledger = loadForecastLedger(userId, true).filter((entry) => isWithinHistoryRetention(entry.savedAt)); }
-  catch { localFailed = true; }
-  try { cards = loadGradeCards(accountScope('free', userId), true); }
-  catch { localFailed = true; }
+  const { ledger, cards, failed: localFailed } = readLocalHistory(userId);
   const report = buildYearData(mergeYearLedger(ledger, cloud.entries, year), cards, year);
   report.accountTotals = accountTotalsFromMetrics(metrics.metrics);
   report.sourceNotes = [
@@ -82,7 +87,7 @@ export const useYearInForecastingData = (year: number): YearInForecastingDataSta
     ...(cloud.failed ? ['Some cloud history could not be read. Showing the history available.'] : []),
     ...(metrics.error ? ['All-time account totals could not be read.'] : []),
   ];
-  const result = personalHistoryStatus(report, cloud.loading || metrics.loading, localFailed || cloud.failed || Boolean(metrics.error));
+  const result = personalHistoryStatus({ data: report, loading: cloud.loading || metrics.loading, failed: localFailed || cloud.failed || Boolean(metrics.error) });
   if (result === 'loading' || result === 'error') return { status: result, data: null };
   return { status: result, data: report };
 };

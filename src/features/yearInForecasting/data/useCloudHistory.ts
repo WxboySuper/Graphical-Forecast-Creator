@@ -39,18 +39,25 @@ export const readCloudHistory = async (userId: string, year: number): Promise<Cl
   };
 };
 
+const shouldSkipCloudHistory = (enabled: boolean, userId: string | null | undefined): boolean =>
+  !enabled || !userId || Boolean(readLocalTestAccount());
+
+const loadCloudHistoryState = (userId: string, year: number, owner: string, setState: (state: CloudHistory & { owner: string }) => void): (() => void) => {
+  let active = true;
+  void readCloudHistory(userId, year)
+    .catch(() => ({ entries: [], loading: false, failed: true }))
+    .then((result) => { if (active) setState({ ...result, owner }); });
+  return () => { active = false; };
+};
+
 /** Discards late responses on account changes and never writes history or editor state. */
 export const useCloudHistory = (userId: string | null | undefined, year: number, enabled = true): CloudHistory => {
   const [state, setState] = useState<CloudHistory & { owner: string }>({ entries: [], loading: true, failed: false, owner: '' });
   const owner = `${userId}:${year}`;
-  const skip = !enabled || !userId || Boolean(readLocalTestAccount());
+  const skip = shouldSkipCloudHistory(enabled, userId);
   useEffect(() => {
     if (skip || !userId) return;
-    let active = true;
-    void readCloudHistory(userId, year).catch(() => ({ entries: [], loading: false, failed: true })).then((result) => {
-      if (active) setState({ ...result, owner });
-    });
-    return () => { active = false; };
+    return loadCloudHistoryState(userId, year, owner, setState);
   }, [owner, skip, userId, year]);
   if (skip) return { entries: [], loading: false, failed: false };
   return state.owner === owner ? state : { entries: [], loading: true, failed: false };

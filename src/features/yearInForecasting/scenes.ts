@@ -39,25 +39,39 @@ export const SCENE_LABELS: Record<SceneId, string> = {
 };
 
 /** Ordered scenes for a data set, with scenes that lack their input removed. */
-export const getScenes = (data: YearInForecastingData): SceneId[] => {
-  const scenes: SceneId[] = ['cover'];
+const hasForecastDates = (data: YearInForecastingData): boolean => Boolean(data.forecastDates?.length);
+const hasMultipleForecastMonths = (data: YearInForecastingData): boolean => data.months.filter((month) => month.forecasts > 0).length >= 2;
+const hasStreakScene = (data: YearInForecastingData): boolean => data.longestStreakDays >= 2 && hasForecastDates(data);
+const hasGradeTrend = (data: YearInForecastingData): boolean => new Set(data.grades?.map((grade) => grade.date)).size >= 2;
+const hasConvectiveScene = (data: YearInForecastingData): boolean => data.months.some((month) => month.month >= 3 && month.month <= 6 && month.forecasts > 0);
+
+const addForecastScenes = (scenes: SceneId[], data: YearInForecastingData): void => {
   if (data.forecastCount > 0) {
     scenes.push('tease', 'volume');
-    if (data.forecastDates?.length) scenes.push('calendar');
+    if (hasForecastDates(data)) scenes.push('calendar');
     scenes.push('rhythm');
-    if (data.months.filter((month) => month.forecasts > 0).length >= 2) scenes.push('peak');
+    if (hasMultipleForecastMonths(data)) scenes.push('peak');
     if (data.forecastDays > 0) scenes.push('days');
-    if (data.longestStreakDays >= 2 && data.forecastDates?.length) scenes.push('streak');
+    if (hasStreakScene(data)) scenes.push('streak');
   }
+};
+
+const addDataDrivenScenes = (scenes: SceneId[], data: YearInForecastingData): void => {
   if (getHazardSlices(data) !== null) scenes.push('hazards');
   if (data.hazardCentres?.length) scenes.push('footprint');
   if (getFocusStops(data).length >= 2) scenes.push('journey', 'split');
   if (data.grades?.length) scenes.push('gradeSpread');
-  if (new Set(data.grades?.map((grade) => grade.date)).size >= 2) scenes.push('gradeTrend');
+  if (hasGradeTrend(data)) scenes.push('gradeTrend');
   if (data.gradedForecasts > 0 && data.bestGradedDay !== null) scenes.push('graded');
   if (data.forecastCount > 0) scenes.push('title');
   if (data.accountTotals?.length) scenes.push('account');
-  if (data.months.some((month) => month.month >= 3 && month.month <= 6 && month.forecasts > 0)) scenes.push('convective');
+  if (hasConvectiveScene(data)) scenes.push('convective');
+};
+
+export const getScenes = (data: YearInForecastingData): SceneId[] => {
+  const scenes: SceneId[] = ['cover'];
+  addForecastScenes(scenes, data);
+  addDataDrivenScenes(scenes, data);
   scenes.push('card');
   return scenes;
 };

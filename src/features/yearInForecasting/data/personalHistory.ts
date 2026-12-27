@@ -27,12 +27,17 @@ export const mergeYearLedger = (local: RecapLedgerEntry[], cloud: RecapLedgerEnt
   return [...entries.values()].filter((entry) => entry.forecastOnly || Object.keys(entry.days).length > 0);
 };
 
-export const personalHistoryStatus = (
-  data: { forecastCount: number; gradedForecasts: number; accountTotals?: readonly AccountTotal[] },
-  loading: boolean,
-  failed: boolean,
-): 'loading' | 'ready' | 'empty' | 'error' => {
+export interface PersonalHistoryStatusInput {
+  data: { forecastCount: number; gradedForecasts: number; accountTotals?: readonly AccountTotal[] };
+  loading: boolean;
+  failed: boolean;
+}
+
+const hasPersonalHistory = (data: PersonalHistoryStatusInput['data']): boolean =>
+  data.forecastCount > 0 || data.gradedForecasts > 0 || Boolean(data.accountTotals?.some(({ value }) => value > 0));
+
+export const personalHistoryStatus = ({ data, loading, failed }: PersonalHistoryStatusInput): 'loading' | 'ready' | 'empty' | 'error' => {
   if (loading) return 'loading';
-  if (data.forecastCount > 0 || data.gradedForecasts > 0 || data.accountTotals?.some(({ value }) => value > 0)) return 'ready';
+  if (hasPersonalHistory(data)) return 'ready';
   return failed ? 'error' : 'empty';
 };

@@ -402,17 +402,18 @@ interface StatColumnOptions {
 }
 
 /** One stat column: huge bone number on the ink band with a lime mono label. */
-const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: StatColumnOptions): void => {
-  if (index > 0) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(248, 242, 231, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(left - (compact ? 18 : 26), top + 22);
-    ctx.lineTo(left - (compact ? 18 : 26), top + bandHeight - 18);
-    ctx.stroke();
-    ctx.restore();
-  }
+const paintStatDivider = ({ ctx, left, top, bandHeight, compact }: Omit<StatColumnOptions, 'stat' | 'index'>): void => {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(248, 242, 231, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left - (compact ? 18 : 26), top + 22);
+  ctx.lineTo(left - (compact ? 18 : 26), top + bandHeight - 18);
+  ctx.stroke();
+  ctx.restore();
+};
+
+const paintStatValue = ({ ctx, stat, left, top, compact }: Omit<StatColumnOptions, 'bandHeight' | 'index'>): void => {
   drawText(ctx, {
     text: String(stat.value),
     x: left,
@@ -422,6 +423,9 @@ const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: S
     tracking: -1.6,
     color: YIF_COLORS.bone,
   });
+};
+
+const paintStatLabel = ({ ctx, stat, left, top, bandHeight, compact }: Omit<StatColumnOptions, 'index'>): void => {
   drawText(ctx, {
     text: stat.label.toUpperCase(),
     x: left + 2,
@@ -432,6 +436,14 @@ const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: S
     tracking: stat.label.length > 24 ? 0 : 1.8,
     color: YIF_COLORS.lime,
   });
+};
+
+const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: StatColumnOptions): void => {
+  if (index > 0) {
+    paintStatDivider({ ctx, left, top, bandHeight, compact });
+  }
+  paintStatValue({ ctx, stat, left, top, compact });
+  paintStatLabel({ ctx, stat, left, top, bandHeight, compact });
 };
 
 /** Full-bleed ink stats band with a lime top rule; returns the y below it. */

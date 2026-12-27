@@ -177,16 +177,27 @@ export const getForecastLedgerStorageKey = (userId?: string | null): string =>
   userId ? getScopedStorageKey(LEDGER_KEY, getStorageScope(userId)) : LEDGER_KEY;
 
 /** Reads the stored ledger. Missing or unreadable data reads as empty. */
+const isValidLedgerEntry = (entry: unknown): boolean => {
+  if (!entry || typeof entry !== 'object') return false;
+  const candidate = entry as Partial<ForecastLedgerEntry>;
+  return typeof candidate.date === 'string'
+    && typeof candidate.savedAt === 'string'
+    && Boolean(candidate.days)
+    && typeof candidate.days === 'object'
+    && !Array.isArray(candidate.days);
+};
+
+const parseStoredLedger = (raw: string, strict: boolean): ForecastLedgerEntry[] => {
+  const parsed: unknown = JSON.parse(raw);
+  const isArray = Array.isArray(parsed);
+  const hasInvalidEntry = isArray && parsed.some((entry) => !isValidLedgerEntry(entry));
+  if (strict && (!isArray || hasInvalidEntry)) throw new Error('Invalid forecast history');
+  return isArray ? (parsed as ForecastLedgerEntry[]).filter((entry) => Boolean(entry?.date && entry.savedAt && entry.days)) : [];
+};
+
 export const loadForecastLedger = (userId?: string | null, strict = false): ForecastLedgerEntry[] => {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]');
-    if (strict && (!Array.isArray(parsed) || parsed.some((entry) =>
-      !entry || typeof entry.date !== 'string' || typeof entry.savedAt !== 'string'
-      || !entry.days || typeof entry.days !== 'object' || Array.isArray(entry.days)
-    ))) throw new Error('Invalid forecast history');
-    return Array.isArray(parsed)
-      ? (parsed as ForecastLedgerEntry[]).filter((entry) => Boolean(entry?.date && entry.savedAt && entry.days))
-      : [];
+    return parseStoredLedger(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]', strict);
   } catch (error) {
     if (strict) throw error;
     return [];

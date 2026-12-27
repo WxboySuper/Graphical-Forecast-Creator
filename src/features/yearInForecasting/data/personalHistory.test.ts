@@ -14,13 +14,13 @@ test('merges workspace and date once, using the newest complete snapshot regardl
 });
 
 test.each([
-  [0, 0, [], false, false, 'empty'],
-  [1, 0, [], false, false, 'ready'],
-  [0, 1, [], false, false, 'ready'],
-  [0, 0, [{ label: 'Cloud saves', value: 1 }], false, false, 'ready'],
-  [1, 0, [], true, false, 'loading'],
-  [0, 0, [], false, true, 'error'],
-  [1, 0, [], false, true, 'ready'],
-] as const)('gates from all sources (%s, %s)', (forecastCount, gradedForecasts, accountTotals, loading, failed, expected) => {
-  expect(personalHistoryStatus({ forecastCount, gradedForecasts, accountTotals }, loading, failed)).toBe(expected);
+  { forecastCount: 0, gradedForecasts: 0, accountTotals: [], loading: false, failed: false, expected: 'empty' },
+  { forecastCount: 1, gradedForecasts: 0, accountTotals: [], loading: false, failed: false, expected: 'ready' },
+  { forecastCount: 0, gradedForecasts: 1, accountTotals: [], loading: false, failed: false, expected: 'ready' },
+  { forecastCount: 0, gradedForecasts: 0, accountTotals: [{ label: 'Cloud saves', value: 1 }], loading: false, failed: false, expected: 'ready' },
+  { forecastCount: 1, gradedForecasts: 0, accountTotals: [], loading: true, failed: false, expected: 'loading' },
+  { forecastCount: 0, gradedForecasts: 0, accountTotals: [], loading: false, failed: true, expected: 'error' },
+  { forecastCount: 1, gradedForecasts: 0, accountTotals: [], loading: false, failed: true, expected: 'ready' },
+] as const)('gates from all sources (%s)', ({ forecastCount, gradedForecasts, accountTotals, loading, failed, expected }) => {
+  expect(personalHistoryStatus({ data: { forecastCount, gradedForecasts, accountTotals }, loading, failed })).toBe(expected);
 });
