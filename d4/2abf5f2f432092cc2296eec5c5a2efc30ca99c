@@ -1,0 +1,21 @@
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_ef3f65736d5e7e::t_d67e820f7dec79 1213-1217
+src/tailwind.generated.css
+  s_ef3f65736d5e7e::t_58ad17042d8e28 927-928
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d42abf5f2f432092cc2296eec5c5a2efc30ca99c",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
