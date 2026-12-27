@@ -1,6 +1,7 @@
 {
   "targets": ["local", "beta", "staging", "production"],
   "flags": {
+    "premiumTrial": { "kind": "dev", "owner": "WxboySuper", "default": false, "removeBy": "3.1.0" },
     "exportMap": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "saveLoad": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "tornadoOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },

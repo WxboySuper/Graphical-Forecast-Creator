@@ -119,3 +119,41 @@ describe('AccountBillingCard cancellation', () => {
     expect(screen.queryByText(/Cancels on/)).not.toBeInTheDocument();
   });
 });
+
+describe('AccountBillingCard trial', () => {
+  it('keeps the trial choices hidden while the flag is off', () => {
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: false });
+
+    render(<AccountBillingCard />);
+
+    expect(screen.queryByText(/try premium free/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /upgrade monthly/i })).toBeEnabled();
+  });
+
+  it.each([
+    ['Start without a card', 'no_card'],
+    ['Start and add a card', 'with_card'],
+  ])('starts the selected trial checkout from %s', async (label, choice) => {
+    const openCheckout = jest.fn().mockResolvedValue(undefined);
+    mockUseEntitlement.mockReturnValue({ ...baseEntitlement, premiumTrialEnabled: true, openCheckout });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: label }));
+
+    await waitFor(() => expect(openCheckout).toHaveBeenCalledWith('monthly', choice));
+  });
+
+  it('keeps standard subscription management on the portal even after a trial pauses', async () => {
+    const openBillingPortal = jest.fn().mockResolvedValue(undefined);
+    mockUseEntitlement.mockReturnValue({
+      ...baseEntitlement, premiumTrialEnabled: true, openBillingPortal,
+      billingStatus: 'paused', stripeCustomerId: 'cus_trial', trialEnd: new Date('2026-12-20T12:00:00Z'),
+    });
+
+    render(<AccountBillingCard />);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Subscription' }));
+    await waitFor(() => expect(openBillingPortal).toHaveBeenNthCalledWith(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a card and resume' }));
+    await waitFor(() => expect(openBillingPortal).toHaveBeenNthCalledWith(2, true));
+  });
+});

@@ -10,7 +10,7 @@ import { captureBetaWorkerError } from './beta-worker-observability.mjs';
 import { D1Mock } from './beta-worker-test-mock.mjs';
 import { createEnv, createToken, jwtKey, emailHash, snapshotManifest, hostedProduct, clientCycleMetadata, clientWorkflowRecord, withClerkFetch } from './beta-api-fixtures.mjs';
 import { verifyToken } from '@clerk/backend';
-import { sendSignedStripeEvent, withStripeFetch } from './beta-worker-test-helpers.mjs';
+import { sendSignedStripeEvent, withMockFetch, withStripeFetch } from './beta-worker-test-helpers.mjs';
 import { parseJsonc } from './jsonc-test-helper.mjs';
 import { resolveFlag } from '../server/lib/flags.js';
 import { CLOUD_CYCLE_QUOTA_BY_WORKSPACE } from '../server/cloud-cycle-quota.js';
@@ -1536,7 +1536,9 @@ test('billing checkout requires a configured public origin and builds a trusted 
     return Response.json({ url: 'https://checkout.stripe.test/session' });
   };
   try {
-    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(new URLSearchParams(bodies[0]).has('payment_method_collection'), false);
+    assert.equal(new URLSearchParams(bodies[0]).has('subscription_data[trial_period_days]'), false);
     assert.equal(response.status, 200);
     assert.deepStrictEqual(await response.json(), { url: 'https://checkout.stripe.test/session' });
     assert.equal(urls.length, 1);
@@ -1547,6 +1549,227 @@ test('billing checkout requires a configured public origin and builds a trusted 
     assert.equal(unconfigured.status, 503);
     assert.equal(urls.length, 1);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test('trial Checkout asks Clerk users to verify an unverified email without calling Stripe', async () => {
+  const env = { ...createEnv(), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  await withMockFetch(async () => {
+    const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: 'no_card' } });
+    assert.equal(response.status, 403);
+    assert.match(await response.text(), /Verify your email/);
+  }, (url) => url.startsWith('https://api.clerk.com/v1/users/') ? Response.json({
+    primary_email_address_id: 'unverified',
+    email_addresses: [{ id: 'unverified', email_address: 'test@example.com', verification: { status: 'unverified' } }],
+  }) : undefined);
+});
+
+test('trial Checkout requires a verified Clerk email and forwards both card choices to Stripe', async () => {
+  for (const [choice, collection] of [['no_card', 'if_required'], ['with_card', 'always']]) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 200, await response.clone().text());
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, null);
+        const trialId = sqlite.prepare('SELECT id FROM premium_trials').get().id;
+        const subscription = {
+          id: 'sub_trial', customer: 'cus_trial', status: 'trialing',
+          trial_end: Math.floor(Date.now() / 1000) + 30 * 86400,
+          metadata: { clerkId: 'user_beta_test', gfcTrial: trialId },
+        };
+        const now = Math.floor(Date.now() / 1000);
+        const event = (suffix, status, created) => ({
+          id: 'evt_trial_' + status, type: 'customer.subscription.' + suffix, created,
+          data: { object: { ...subscription, status } },
+        });
+        env.STRIPE_WEBHOOK_SECRET = 'whsec_trial';
+        assert.equal((await sendSignedStripeEvent(env, event('created', 'trialing', now))).status, 200);
+        assert.equal(sqlite.prepare('SELECT started_subscription FROM premium_trials').get().started_subscription, 'sub_trial');
+        assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'trialing');
+        assert.equal((await createProduct(env, hostedProduct())).status, 200);
+
+        assert.equal((await sendSignedStripeEvent(env, event('paused', 'paused', now + 1))).status, 200);
+        const paused = JSON.parse(db.entitlements.get('user_beta_test'));
+        assert.equal(paused.billingStatus, 'paused');
+        assert.equal(paused.premiumActive, false);
+        assert.equal(sqlite.prepare('SELECT stage FROM premium_trial_reminders').get().stage, 'paused');
+        assert.equal((await createProduct(env, hostedProduct({ id: 'second-product' }))).status, 403);
+        const listed = await call('/api/custom-products', env);
+        assert.equal(listed.status, 200);
+        assert.match(await listed.text(), /"product-1"/);
+
+        const repeated = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(repeated.status, 409);
+        assert.match(await repeated.text(), /already used/);
+
+      }, (_url, init) => {
+        const params = new URLSearchParams(init.body);
+        assert.equal(params.get('payment_method_collection'), collection);
+        assert.equal(params.get('subscription_data[trial_period_days]'), '30');
+        assert.equal(params.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'pause');
+        return Response.json({ url: 'https://checkout.stripe.test/session' });
+      }));
+    } finally { sqlite.close(); }
+  }
+});
+
+test('trial Checkout does not start a second subscription for a past_due account', async () => {
+  for (const choice of ['no_card', 'with_card']) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    db.entitlements.set('user_beta_test', JSON.stringify({
+      stripeCustomerId: 'cus_past_due', stripeSubscriptionId: 'sub_past_due', billingStatus: 'past_due', premiumActive: false,
+    }));
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    const stripeCalls = [];
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 409, await response.clone().text());
+        assert.match(await response.text(), /Manage Subscription/);
+        assert.equal(stripeCalls.some((url) => url.endsWith('/checkout/sessions')), false);
+        assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM premium_trials').get().count, 0);
+      }, (url, init) => {
+        stripeCalls.push(url);
+        if (init?.method === 'GET' && url.endsWith('/subscriptions/sub_past_due')) {
+          return Response.json({ id: 'sub_past_due', customer: 'cus_past_due', status: 'past_due' });
+        }
+        assert.fail(`Unexpected Stripe call ${init?.method || 'GET'} ${url}`);
+      }));
+    } finally { sqlite.close(); }
+  }
+});
+
+const trialSqlite = async (db) => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (query) => {
+    if (!query.includes('premium_trials')) return originalPrepare(query);
+    const statement = sqlite.prepare(query);
+    return { bind: (...args) => ({
+      run: () => statement.run(...args),
+      all: () => ({ results: statement.all(...args) }),
+    }) };
+  };
+  return sqlite;
+};
+
+test('billing portal trial card treats a subscription Stripe no longer has as no trial', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_gone', billingStatus: 'trialing' }));
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', PREMIUM_TRIAL_ENABLED: 'true' };
+  await withClerkFetch(() => withStripeFetch(async () => {
+    const response = await call('/api/billing/portal', env, { method: 'POST', body: { trialCard: true } });
+    assert.equal(response.status, 400, await response.clone().text());
+    assert.match(await response.text(), /No trial is available/);
+  }, () => Response.json({ error: { code: 'resource_missing', message: 'No such subscription' } }, { status: 404 })));
+});
+
+test('billing portal trial card answers 502 when Stripe refuses the card setup session', async () => {
+  const db = new D1Mock();
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', billingStatus: 'trialing' }));
+  const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', PREMIUM_TRIAL_ENABLED: 'true' };
+  const trialEnd = Math.floor(Date.now() / 1000) + 7 * 86400;
+  await withClerkFetch(() => withStripeFetch(async () => {
+    const response = await call('/api/billing/portal', env, { method: 'POST', body: { trialCard: true } });
+    assert.equal(response.status, 502, await response.clone().text());
+    assert.deepStrictEqual(await response.json(), { error: 'Unable to start checkout with Stripe.' });
+  }, (url, init) => {
+    if (init?.method === 'GET' && url.endsWith('/subscriptions/sub_trial')) {
+      return Response.json({ id: 'sub_trial', customer: 'cus_trial', status: 'trialing', currency: 'usd', trial_end: trialEnd, metadata: { gfcTrial: 'trial-1' } });
+    }
+    if (url.endsWith('/checkout/sessions')) {
+      return Response.json({ error: { code: 'parameter_invalid_empty', message: 'Invalid setup session' } }, { status: 400 });
+    }
+    assert.fail(`Unexpected Stripe call ${init?.method || 'GET'} ${url}`);
+  }));
+});
+
+test('a failed paused-trial reminder queue does not fail the Stripe entitlement webhook', async () => {
+  const db = new D1Mock();
+  const sqlite = await trialSqlite(db);
+  let queueAttempts = 0;
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (query) => {
+    if (query.includes('premium_trial_reminders')) {
+      queueAttempts += 1;
+      throw new Error('no such table: premium_trial_reminders');
+    }
+    return originalPrepare(query);
+  };
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_trial', stripeSubscriptionId: 'sub_trial', billingStatus: 'trialing', premiumActive: false }));
+  const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_WEBHOOK_SECRET: 'whsec_trial' };
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    const response = await sendSignedStripeEvent(env, {
+      id: 'evt_trial_paused_reminder', type: 'customer.subscription.updated', created: now,
+      data: { object: {
+        id: 'sub_trial', customer: 'cus_trial', status: 'paused', currency: 'usd', trial_end: now + 30 * 86400,
+        metadata: { clerkId: 'user_beta_test', gfcTrial: 'trial-1' },
+      } },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(JSON.parse(db.entitlements.get('user_beta_test')).billingStatus, 'paused');
+    assert.equal(queueAttempts, 1);
+  } finally { sqlite.close(); }
+});
+
+const returningTrialParams = async (trial) => {
+  const db = new D1Mock();
+  const sqlite = await trialSqlite(db);
+  db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_returning', billingStatus: 'canceled', premiumActive: false }));
+  const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+  const sent = [];
+  __test.clearAuthCache();
+  try {
+    await withClerkFetch(() => withStripeFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial } });
+      assert.equal(response.status, 200, await response.clone().text());
+    }, (url, init) => {
+      assert.match(url, /\/checkout\/sessions$/);
+      sent.push(init.body);
+      return Response.json({ id: 'cs_returning', url: 'https://checkout.stripe.test/session', status: 'open' });
+    }));
+  } finally { sqlite.close(); }
+  assert.equal(sent.length, 1);
+  return new URLSearchParams(sent[0]);
+};
+
+test('card trial Checkout reuses a returning account Stripe customer', async () => {
+  const params = await returningTrialParams('with_card');
+  assert.equal(params.get('customer'), 'cus_returning');
+  assert.equal(params.has('customer_email'), false);
+});
+
+test('no-card trial Checkout never attaches a customer whose saved card could be charged', async () => {
+  const params = await returningTrialParams('no_card');
+  assert.equal(params.has('customer'), false);
+  assert.equal(params.has('customer_email'), true);
 });
 
 test('admin metrics validates the allowlist window and aggregates the requested window', async () => {
@@ -3370,6 +3593,66 @@ test('daily cleanup cron still runs retention and not TSTM sync', async () => {
   await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
   assert.equal(retentionRuns, 2);
   assert.equal(bucketReads, 0);
+});
+
+test('daily cleanup reports a missing reminder delivery migration and still runs retention', async () => {
+  const steps = [];
+  const db = {
+    prepare(query) {
+      if (query.includes('INSERT INTO premium_trial_reminders')) {
+        return { bind: () => ({ run: async () => { steps.push('queue'); } }) };
+      }
+      if (query.includes("delivery_status = 'pending'")) {
+        steps.push('delivery');
+        throw new Error('no such column: delivery_status');
+      }
+      return { run: async () => { steps.push('retention'); } };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    SENTRY_DSN: BETA_SENTRY_DSN,
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_ENABLED: 'true',
+    PREMIUM_TRIAL_EMAIL: { send: async () => {} },
+  };
+  delete env.STRIPE_SECRET_KEY;
+  const recorder = recordSentryPosts();
+  try {
+    await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  } finally { recorder.restore(); }
+  assert.deepEqual(steps, ['queue', 'delivery', 'retention', 'retention']);
+  assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed');
+});
+
+test('with the trial flag off the daily job queues and sends no trial reminders', async () => {
+  const queries = [];
+  const sent = [];
+  const db = {
+    prepare(query) {
+      queries.push(query);
+      return { bind: () => ({ run: async () => ({}) }), run: async () => ({}), all: async () => ({ results: [] }) };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_EMAIL: { send: async (message) => { sent.push(message); } },
+  };
+  delete env.PREMIUM_TRIAL_ENABLED;
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  assert.equal(queries.some((query) => query.includes('premium_trial')), false);
+  assert.deepEqual(sent, []);
+  assert.ok(queries.some((query) => query.includes('DELETE FROM product_metric_events')));
+});
+
+test('the billing config omits the trial flag while it is off', async () => {
+  const env = createEnv();
+  delete env.PREMIUM_TRIAL_ENABLED;
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env);
+  assert.equal(response.status, 200);
+  assert.equal('premiumTrialEnabled' in (await response.json()), false);
 });
 
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
