@@ -59,23 +59,27 @@ const useCloudToolbarState = ({
   onSaveToCloud,
 }: Pick<CloudToolbarButtonProps, 'canSave' | 'premiumActive' | 'isExpiredPremium' | 'onSaveToCloud'>) => {
   const [saveModalOpen, setSaveModalOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Only failed save attempts are stored. The entitlement message is derived
+  // from current props so it follows the plan as it loads or changes.
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const error = saveError ?? (canSave ? null : getCloudToolbarSaveError(premiumActive, isExpiredPremium));
 
   const handleSaveClick = useCallback(() => {
     setSaveModalOpen(true);
-    setError(canSave ? null : getCloudToolbarSaveError(premiumActive, isExpiredPremium));
-  }, [canSave, isExpiredPremium, premiumActive]);
+    setSaveError(null);
+  }, []);
 
   const handleSaveToCloud = useCallback(
     async (label: string) => {
       try {
-        setError(null);
+        setSaveError(null);
         await onSaveToCloud(label);
         setSaveModalOpen(false);
         return true;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to save to cloud';
-        setError(message);
+        setSaveError(message);
         return false;
       }
     },
