@@ -89,8 +89,9 @@ jobs:
         run: python scripts/tstm/publish.py
 
   heartbeat:
-    needs: publish
-    if: ${{ always() && needs.publish.result == 'success' }}
+    # A failed production publish withholds the heartbeat, so the monitor notices. Skipped (not yet enabled) is fine.
+    needs: [publish, publish-production]
+    if: ${{ always() && needs.publish.result == 'success' && needs['publish-production'].result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
