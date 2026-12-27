@@ -123,3 +123,9 @@ footer .fine{text-align:center;margin:12px 0 0;font-size:.85rem}
 .page-download code{font:500 .85em "IBM Plex Mono",ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
 .page-download .install-steps+.download-note,.page-download .card>p+.download-note{margin-top:14px}
 .page-download .callout{margin-top:18px}
+/* Sections on the download page and the home download block keep the .wrap gutters. The .section, .faq and .download padding shorthands clear them, so these rules set the sides again. One section gap (top padding only) instead of two. */
+.page-download .section.wrap,.page-download .faq.wrap,#download.section.wrap{padding-left:clamp(18px,4vw,56px);padding-right:clamp(18px,4vw,56px)}
+.page-download .section.wrap,#download.section.wrap{padding-top:clamp(24px,4vw,56px);padding-bottom:0}
+.page-download .faq.wrap{padding-top:clamp(24px,4vw,56px)}
+/* Buttons sit at the bottom of their card, so the three download buttons line up whatever the note length. */
+.download-grid .card .btn{margin-top:auto}
