@@ -28,12 +28,22 @@ export async function deliverTrialReminders(db, env, { sendEmail } = {}) {
         SELECT u.email FROM premium_trials t JOIN users u
           ON (u.clerk_id = t.account_id OR 'firebase:' || u.legacy_uid = t.account_id)
         WHERE t.id = premium_trial_reminders.trial_id AND u.email_verified = 1
-      ) AS email
+      ) AS email, (
+        SELECT json_extract(e.data_json, '$.billingStatus') FROM premium_trials t JOIN users u
+          ON (u.clerk_id = t.account_id OR 'firebase:' || u.legacy_uid = t.account_id)
+        JOIN user_entitlements e ON e.user_id = u.clerk_id
+        WHERE t.id = premium_trial_reminders.trial_id
+      ) AS billing_status
     `).bind(trialId, stage).first();
     if (!reminder) continue;
 
+    // A reminder is sent only while its stage still describes the account: a paused notice after
+    // a resume, or a countdown after the trial has ended, is skipped. No entitlement row means
+    // there is nothing to contradict the queued stage.
+    const stillApplies = reminder.billing_status == null
+      || (stage === 'paused' ? reminder.billing_status === 'paused' : reminder.billing_status === 'trialing');
     let status = 'skipped';
-    if (reminder.email) {
+    if (reminder.email && stillApplies) {
       try {
         await send({
           from: FROM,
