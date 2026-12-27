@@ -46,4 +46,4 @@ export const buildCopy = (context: CopyContext): YearCopy => ({
 
 /** One-line summary used on the title scene's evidence strip. */
 export const describeFocusSpan = ({ span }: { span: { latSpan: number; lonSpan: number } | null }): string =>
-  span ? `${formatDegrees({ value: span.latSpan })} lat · ${formatDegrees({ value: span.lonSpan })} lon` : 'No centres yet';
+  span ? `${formatDegrees({ value: span.latSpan })} lat · ${formatDegrees({ value: span.lonSpan })} lon` : 'Needs two months of areas';

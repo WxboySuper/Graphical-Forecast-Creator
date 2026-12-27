@@ -110,3 +110,25 @@ describe('hazard shares for equal counts', () => {
     expect(mixOf(3, 3, 1)).toEqual({ hail: 43, wind: 43, tornado: 14 });
   });
 });
+
+
+test('preserves distinct dates, every recorded hazard centre and finite grade observations', () => {
+  const result = buildYearData([
+    entry('2026-05-10', { hail: [-97, 35], wind: [-96, 36], tornado: null }),
+    { ...entry('2026-05-10', { custom: [-95, 37] }), workspaceId: 'custom' },
+    entry('2026-05-11'),
+  ], [card(), card({ id: 'repeat', grade: 91, letter: 'A' })], 2026);
+  expect(result.forecastDates).toEqual([{ date: '2026-05-10', count: 2 }, { date: '2026-05-11', count: 1 }]);
+  expect(result.hazardCentres).toHaveLength(3);
+  expect(result.hazardCentres?.map(({ hazard }) => hazard)).toEqual(['hail', 'wind', 'custom']);
+  expect(result.grades?.map(({ score }) => score)).toEqual([82, 91]);
+  expect(result.longestStreakDays).toBe(2);
+});
+
+test('lists each covered outlook day once', () => {
+  const entry = (date: string, days: number[]) => ({
+    date, workspaceId: 'severe' as const, savedAt: `${date}T12:00:00.000Z`,
+    days: Object.fromEntries(days.map((day) => [day, { outlooks: 1, hazards: {} }])),
+  });
+  expect(buildYearData([entry('2026-02-27', [3, 1]), entry('2026-04-05', [1])], [], 2026).coveredOutlookDays).toEqual([1, 3]);
+});

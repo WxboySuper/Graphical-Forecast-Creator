@@ -42,6 +42,9 @@
   ],
   // Read by the mesoscale status sync (mesoscale-status-sync.mjs).
   "services": [{ "binding": "MESOSCALE", "service": "gfc-mesoscale" }],
+  // Premium trial reminders (premium-trial-delivery.mjs) send through Cloudflare Email Sending.
+  // Declared only: it takes effect after a future deploy, and delivery still requires the trial flag.
+  "send_email": [{ "name": "PREMIUM_TRIAL_EMAIL", "allowed_sender_addresses": ["contact@gfcweather.com"] }],
   // VPS limits, enforced per Cloudflare location (see beta-worker-rate-limit.mjs). Each namespace is its own counter set.
   "ratelimits": [
     { "name": "SENTRY_TUNNEL_RATE_LIMIT", "namespace_id": "2101", "simple": { "limit": 120, "period": 60 } },
@@ -53,14 +56,9 @@
     { "name": "CAPABILITIES_STATUS_RATE_LIMIT", "namespace_id": "2107", "simple": { "limit": 120, "period": 60 } },
     { "name": "TSTM_READ_RATE_LIMIT", "namespace_id": "2108", "simple": { "limit": 120, "period": 60 } },
     { "name": "BILLING_WEBHOOK_RATE_LIMIT", "namespace_id": "2109", "simple": { "limit": 100, "period": 60 } },
-    { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2110", "simple": { "limit": 10, "period": 60 } },
-    { "name": "SHARE_LINK_CREATE_RATE_LIMIT", "namespace_id": "2111", "simple": { "limit": 10, "period": 60 } },
-    { "name": "SHARE_LINK_READ_RATE_LIMIT", "namespace_id": "2112", "simple": { "limit": 120, "period": 60 } },
-    { "name": "SHARE_LINK_REPORT_RATE_LIMIT", "namespace_id": "2113", "simple": { "limit": 5, "period": 60 } }
+    { "name": "DESKTOP_SIGN_IN_TICKET_RATE_LIMIT", "namespace_id": "2110", "simple": { "limit": 10, "period": 60 } }
   ],
   "vars": {
-    // Selects the server/flags.json values this Worker uses. Unset reads as production.
-    "GFC_FLAG_TARGET": "beta",
     "PUBLIC_ORIGIN": "https://beta.gfcweather.com",
     "TSTM_GENERATION_ENABLED": "true",
     "CUSTOM_PRODUCTS_HOSTED_ENABLED": "true",

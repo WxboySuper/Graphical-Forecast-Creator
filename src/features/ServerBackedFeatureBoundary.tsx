@@ -14,6 +14,8 @@ type ServerBackedFeatureBoundaryProps = {
   feature: FlagName;
   children: ReactNode;
   unavailableMessage?: string;
+  /** Replaces the default boxed message, for spots such as toolbars that need something smaller. */
+  unavailableFallback?: ReactNode;
 };
 
 const DEFAULT_UNAVAILABLE_MESSAGE =
@@ -47,6 +49,7 @@ const ServerBackedFeatureRuntimeBoundary = ({
   feature,
   children,
   unavailableMessage,
+  unavailableFallback,
 }: ServerBackedFeatureBoundaryProps) => {
   const runtimeState = useServerBackedFeatureRuntimeState(feature);
 
@@ -59,7 +62,7 @@ const ServerBackedFeatureRuntimeBoundary = ({
   }
 
   if (runtimeState === 'unavailable') {
-    return <ServerBackedFeatureUnavailable message={unavailableMessage} />;
+    return unavailableFallback ?? <ServerBackedFeatureUnavailable message={unavailableMessage} />;
   }
 
   return children;
@@ -70,11 +73,13 @@ export const ServerBackedFeatureBoundary = ({
   feature,
   children,
   unavailableMessage,
+  unavailableFallback,
 }: ServerBackedFeatureBoundaryProps) => (
   <FeatureBoundary feature={feature}>
     <ServerBackedFeatureRuntimeBoundary
       feature={feature}
       unavailableMessage={unavailableMessage}
+      unavailableFallback={unavailableFallback}
     >
       {children}
     </ServerBackedFeatureRuntimeBoundary>

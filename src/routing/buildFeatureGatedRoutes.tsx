@@ -17,7 +17,6 @@ export const GATED_ROUTE_DEFINITIONS = [
   { feature: 'collaborationRoom', path: 'collaborate', loadPage: () => import('../pages/gated/CollaborationRoomPage') },
   { feature: 'customProducts', path: 'custom-products', loadPage: () => import('../pages/gated/CustomProductsPage') },
   { feature: 'yearInForecasting', path: 'year-in-forecasting', loadPage: () => import('../features/yearInForecasting/YearInForecastingPage') },
-  { feature: 'shareLinks', path: 'share/:shareId', loadPage: () => import('../features/shareLinks/SharedForecastPage') },
 ] as const satisfies readonly GatedRouteDefinition[];
 
 const lazyPageCache = new Map<string, LazyExoticComponent<ComponentType>>();

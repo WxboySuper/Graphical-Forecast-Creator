@@ -37,8 +37,9 @@ import { TabbedIntegratedToolbarTabsList, type TabbedToolbarTabKey } from './Int
 import {
   getTabbedToolbarActionItems,
   groupTabbedToolbarActions,
-  TabbedToolbarActionGroup,
+  TabbedToolbarActionGroup, TabbedToolbarActionTile, type TabbedToolbarActionItem,
 } from './TabbedToolbarActions';
+import { ToolbarFeedbackButton } from '../Feedback/BetaFeedbackChrome';
 import { useMediaQuery } from '../ForecastWorkspace/useSevereDiscussionLayout';
 import './IntegratedToolbar.css';
 
@@ -488,11 +489,42 @@ const TabbedToolbarLayersTab: React.FC<{ controller: ForecastWorkspaceController
   </TabbedToolbarTabRow>
 );
 
+/** Single wrapping row of Tools actions for tablet and desktop widths: no group labels, no sideways scroll. */
+const CompactToolsRow: React.FC<{
+  controller: ForecastWorkspaceController;
+  autoTstmTools?: React.ReactNode;
+}> = ({ controller, autoTstmTools }) => {
+  const groups = Object.values<TabbedToolbarActionItem[]>({ ...groupTabbedToolbarActions(getTabbedToolbarActionItems(controller)) })
+    .filter((items) => items.length > 0);
+
+  return (
+    <div className="tabbed-integrated-toolbar__row h-full overflow-y-auto" role="group" aria-label="Toolbar controls">
+      <div className="tabbed-integrated-toolbar__tools-compact flex min-h-full w-full flex-wrap content-center items-center gap-x-2 gap-y-1.5">
+        {groups.map((items) => (
+          <div key={items[0].key} className="flex items-center gap-1 border-r border-border/70 pr-2">
+            {items.map((item) => <TabbedToolbarActionTile key={item.key} item={item} compact />)}
+          </div>
+        ))}
+        <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+          <span className="sr-only">State: </span>
+          {controller.isSaved ? 'Saved' : 'Unsaved'}
+        </span>
+        {autoTstmTools}
+        {controller.cloudTools}
+        {flag('populationEstimate') ? <PopulationEstimateBeta compact /> : null}
+      </div>
+    </div>
+  );
+};
+
 /** Tools tab exposing workspace actions, file actions, and cloud context. */
 const TabbedToolbarToolsTab: React.FC<{
   controller: ForecastWorkspaceController;
   autoTstmTools?: React.ReactNode;
 }> = ({ controller, autoTstmTools = null }) => {
+  const isPhone = useMediaQuery(PHONE_TOOLBAR_QUERY);
+  if (!isPhone) return <CompactToolsRow controller={controller} autoTstmTools={autoTstmTools} />;
+
   const actionItems = getTabbedToolbarActionItems(controller);
   const {
     history: historyItems,
@@ -557,7 +589,10 @@ const TabbedIntegratedToolbarHeader: React.FC<{
     <div className="mb-[0px] flex flex-wrap items-end justify-between gap-3">
       <TabbedIntegratedToolbarTabsList activeTab={activeTab} onTabChange={onTabChange} />
 
-      <TabbedIntegratedToolbarStatusBar controller={controller} />
+      <div className="tabbed-integrated-toolbar__header-end flex min-w-0 items-center gap-3">
+        <ToolbarFeedbackButton />
+        <TabbedIntegratedToolbarStatusBar controller={controller} />
+      </div>
     </div>
   </div>
 );

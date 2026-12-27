@@ -3,6 +3,7 @@
  *
  * This component renders the active cycle entry within cycle history and delegates selection and persistence callbacks to its parent. Cycle data loading remains outside the presentation layer.
  */
+import { formatShortCycleDate } from '../../utils/cycleDate';
 import React from 'react';
 import type { ForecastCycle } from '../../types/outlooks';
 
@@ -29,7 +30,7 @@ const CycleHistoryCurrentSection: React.FC<CycleHistoryCurrentSectionProps> = ({
   <div className="history-current-section">
     <h3>Current Cycle</h3>
     <div className="history-current-info">
-      <strong>Date:</strong> {new Date(currentCycle.cycleDate).toLocaleDateString()}
+      <strong>Date:</strong> {formatShortCycleDate(currentCycle.cycleDate)}
       <br />
       <strong>Active Day:</strong> Day {currentCycle.currentDay}
       <br />

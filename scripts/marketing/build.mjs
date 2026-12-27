@@ -13,6 +13,7 @@ import { transformSync } from 'esbuild';
 import { marked } from 'marked';
 import { escapeHtml, parseFrontMatter, renderTemplate } from './template.mjs';
 import { buildReleaseHtml } from './releases.mjs';
+import { resolveFlag } from '../../server/lib/flags.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -115,7 +116,7 @@ const pageAssetTags = (meta, globals) => {
   const script = meta.script ? globals.scripts[meta.script] : '';
   if (meta.script && !script) throw new Error(`Unknown page script "${meta.script}"; add marketing/src/scripts/${meta.script}.js`);
   return {
-    pageScript: script ? `<script src="${script}" defer></script>${meta.path === '/' ? `<script type="module" src="${globals.scripts.downloads}"></script>` : ''}` : '',
+    pageScript: script ? `<script src="${script}" defer></script>` : '',
     bodyAttributes: isHome
       ? `data-maplibre-module="${escapeHtml(globals.maplibreModule)}" data-maplibre-css="${escapeHtml(globals.maplibreCss)}"`
       : '',
@@ -216,9 +217,11 @@ export const securityTxt = (site, now = new Date()) => {
 };
 
 /** Builds the marketing site into outDir and returns the rendered page routes. */
-export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', 'dist') } = {}) => {
+export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', 'dist'), env = process.env } = {}) => {
   const srcDir = path.join(root, 'marketing', 'src');
   const site = JSON.parse(readText(srcDir, 'data', 'site.json'));
+  const partials = loadPartials(srcDir);
+  const showPremiumTrial = env.PREMIUM_TRIAL_ENABLED === 'true' || (env.PREMIUM_TRIAL_ENABLED === undefined && resolveFlag('premiumTrial', 'production') === true);
   assertSafeOutDir(root, outDir);
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
@@ -226,6 +229,10 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   const globals = {
     ...site,
     defaultDescription: site.description,
+    premiumTrialNote: showPremiumTrial ? partials['pricing-trial-note'] : '',
+    premiumTrialFaq: showPremiumTrial ? partials['pricing-trial-faq'] : '',
+    // Partials are inserted as raw values, so render the call to action here to fill in {{ appUrl }}.
+    premiumCta: renderTemplate((showPremiumTrial ? partials['pricing-trial-cta'] : partials['pricing-premium-cta']).replace(/\r?\n$/, ''), site),
     cssHref: emitStyles(outDir, srcDir, fontUrls),
     scripts: emitScripts(outDir, srcDir),
     ...emitMaplibre(outDir, root),
@@ -235,7 +242,6 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
   if (!globals.siteScript || !globals.themeScript) throw new Error('marketing/src/scripts must contain site.js and theme.js');
   if (existsSync(path.join(srcDir, 'assets'))) cpSync(path.join(srcDir, 'assets'), path.join(outDir, 'assets', 'img'), { recursive: true });
   if (existsSync(path.join(root, 'public', 'favicon.ico'))) cpSync(path.join(root, 'public', 'favicon.ico'), path.join(outDir, 'favicon.ico'));
-  const partials = loadPartials(srcDir);
   const records = listFiles(path.join(srcDir, 'pages'), '.html')
     .filter((file) => !file.startsWith('_'))
     .map((file) => renderPage({ file, srcDir, root, partials, globals }));
