@@ -1,0 +1,21 @@
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_ef3f65736d5e7e::t_aaa4475db27b74 40,497
+src/components/IntegratedToolbar/TabbedToolbarActions.tsx
+  s_ef3f65736d5e7e::t_5a677e538ea589 139-157,159-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec8c451f8811c6138da3314120c1b4722a7449aa",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
