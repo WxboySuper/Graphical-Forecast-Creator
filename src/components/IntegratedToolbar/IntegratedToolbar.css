@@ -95,6 +95,46 @@
   overflow: visible;
 }
 
+@media (min-width: 1000px) {
+  .tabbed-integrated-toolbar__row--tools {
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+
+  .tabbed-integrated-toolbar__row--tools > div {
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__section--workspace-actions {
+    flex: 1 1 62%;
+    min-width: 0;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__section--cloud-context {
+    flex: 1 1 38%;
+    min-width: 0;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__section-content {
+    min-width: 0;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__section--workspace-actions .tabbed-integrated-toolbar__section-content {
+    flex: 1 1 auto;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__section--cloud-context > div {
+    flex-wrap: wrap;
+  }
+
+  .tabbed-integrated-toolbar__row--tools .tabbed-integrated-toolbar__action-groups {
+    gap: 4px;
+  }
+}
+
 @media (min-width: 641px) {
   .tabbed-integrated-toolbar__section--type .tabbed-integrated-toolbar__type-grid {
     display: grid;

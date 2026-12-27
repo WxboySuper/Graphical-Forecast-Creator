@@ -176,6 +176,43 @@ for (const width of [1100, 1300, 1440] as const) {
   });
 }
 
+for (const width of [1100, 1300, 1440] as const) {
+  for (const tabName of ['Draw', 'Days', 'Layers', 'Tools'] as const) {
+    test(`${tabName} tab has no horizontal scrollbar at ${width}px`, async ({ page }) => {
+      await openTabbedForecast(page, { width, height: 900 });
+      await page.getByRole('tab', { name: tabName, exact: true }).click();
+      const row = page.locator('.tabbed-integrated-toolbar__panel[data-state="active"] .tabbed-integrated-toolbar__row');
+      await expect(row).toBeVisible();
+      const metrics = await row.evaluate((element) => ({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        controls: Array.from(element.querySelectorAll([
+          'button', 'input', 'select', 'textarea', '[role="button"]',
+          '.tabbed-integrated-toolbar__stat-pill', '.tabbed-integrated-toolbar__day-button',
+          '.tabbed-integrated-toolbar__type-button', '.tabbed-integrated-toolbar__probability-button',
+          '.tabbed-integrated-toolbar__map-button', '.tabbed-integrated-toolbar__ghost-layer-button',
+          '.tabbed-integrated-toolbar__action-tile', '.custom-product-toggle__button',
+        ].join(','))).filter((control) => {
+          const style = getComputedStyle(control);
+          const rect = control.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility !== 'hidden' && rect.width * rect.height > 0;
+        }).map((button) => ({
+          name: button.getAttribute('aria-label') || button.textContent?.trim() || 'unnamed',
+          left: button.getBoundingClientRect().left,
+          right: button.getBoundingClientRect().right,
+        })),
+      }));
+      await page.screenshot({ path: `test-results/severe-${tabName.toLowerCase()}-${width}.png`, fullPage: false });
+      expect(metrics.controls.length, `${tabName} at ${width}px lost controls`).toBeGreaterThan(0);
+      expect(metrics.controls.every((control) => control.left >= -LAYOUT_TOLERANCE_PX
+        && control.right <= width + LAYOUT_TOLERANCE_PX), `${tabName} at ${width}px: ${JSON.stringify(metrics.controls)}`).toBe(true);
+      if (width >= 1300) {
+        expect(metrics.scrollWidth, `${tabName} at ${width}px: ${JSON.stringify(metrics)}`).toBeLessThanOrEqual(metrics.clientWidth + LAYOUT_TOLERANCE_PX);
+      }
+    });
+  }
+}
+
 test('Days panel keeps all eight day buttons and the next-day arrow inside a 390px phone viewport', async ({ page }) => {
   const phoneViewport = { width: 390, height: 844 };
   await openTabbedForecast(page, phoneViewport);

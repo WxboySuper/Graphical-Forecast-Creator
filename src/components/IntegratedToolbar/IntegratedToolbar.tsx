@@ -173,7 +173,7 @@ const TabbedToolbarProbabilityButton: React.FC<{
 /* TabbedToolbarSelectionStrip moved to its own file (TabbedToolbarSelectionStrip.tsx) */
 
 /** Row wrapper for tabbed toolbar sections. */
-const TabbedToolbarTabRow: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const TabbedToolbarTabRow: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => {
   /** Translate vertical trackpad wheel deltas into horizontal scroll on the toolbar row. */
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const row = event.currentTarget;
@@ -189,7 +189,7 @@ const TabbedToolbarTabRow: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <div
-      className="tabbed-integrated-toolbar__row h-full overflow-x-auto overflow-y-hidden"
+      className={cn('tabbed-integrated-toolbar__row h-full overflow-x-auto overflow-y-hidden', className)}
       onWheel={handleWheel}
       role="group"
       aria-label="Toolbar controls"
@@ -502,7 +502,7 @@ const TabbedToolbarToolsTab: React.FC<{
   } = groupTabbedToolbarActions(actionItems);
 
   return (
-    <TabbedToolbarTabRow>
+    <TabbedToolbarTabRow className="tabbed-integrated-toolbar__row--tools">
       <TabbedToolbarStripSection label="Workspace Actions" className="tabbed-integrated-toolbar__section--workspace-actions min-w-[760px] shrink-0">
         <div className="tabbed-integrated-toolbar__action-groups flex flex-wrap items-center gap-x-3 gap-y-2">
           <TabbedToolbarActionGroup label="History" items={historyItems} />
