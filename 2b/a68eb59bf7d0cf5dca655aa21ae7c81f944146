@@ -1,0 +1,111 @@
+marketing/src/partials/pricing-trial-note.html
+  s_fc67354ae66369::t_b9852b9d2c6faa 1
+src/pages/AccountBillingCard.test.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 122-159
+server/billing-config-route.test.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-35
+server/flags.json
+  s_fc67354ae66369::t_b9852b9d2c6faa 4
+marketing/src/pages/pricing.html
+  s_fc67354ae66369::t_b9852b9d2c6faa 35,43,70
+marketing/src/styles/20-pages.css
+  s_fc67354ae66369::t_b9852b9d2c6faa 70
+cloudflare/migrations/0011_premium_trials.sql
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-20
+server/billing-webhook.test.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 11-13,22,73,214-295
+docs/agents/feature-exposure.md
+  s_fc67354ae66369::t_b9852b9d2c6faa 56-67
+server/premium-trial.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-76
+src/pages/AccountBillingCard.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 17,130-131,144-146,149,153-154,163,167-168,200-202,212-245
+desktop/src/updater.cjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 5,19-21,40
+desktop/README.md
+  s_fc67354ae66369::t_b9852b9d2c6faa 10
+server/billing-entitlement-builders.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 7-8,56
+marketing/src/partials/pricing-trial-faq.html
+  s_fc67354ae66369::t_b9852b9d2c6faa 1
+cloudflare/premium-trial.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-37
+src/components/CloudCycleManager/CloudToolbarButton.test.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 81-90
+desktop/test/desktop-shell.test.cjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 86,153-168
+cloudflare/beta-worker-auth.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 94,107,115,120-121,125,130
+cloudflare/premium-trial-delivery.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-69
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_fc67354ae66369::t_b9852b9d2c6faa 45-47
+src/billing/EntitlementProvider.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 37-38,44-45,47,56,71-73,91-92,96,143,200,507-508,511-514,585,589-593,602,605
+package.json
+  s_fc67354ae66369::t_b9852b9d2c6faa 3
+src/App.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 27,174
+desktop/src/shared.cjs
+  s_fc67354ae66369::t_3714b7752c8203 38-49,150,154
+marketing/src/partials/pricing-trial-cta.html
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-4
+scripts/marketing/build.test.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 2,88-89,142,149-178
+server/billing.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 41-44,265-323,325,351,362-366,391-403,502-511,514-516,524-528,580-583,615,697
+server/premium-trial-store.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-65
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_fc67354ae66369::t_b9852b9d2c6faa 58-60
+src/billing/PremiumTrialReminder.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-65
+server/premium-trial-checkout.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-64
+desktop/test/shared.test.cjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 9,68-79
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 13,1539-1541,1554-1774,3598-3657
+CHANGELOG.md
+  s_fc67354ae66369::t_b9852b9d2c6faa 12,62-63
+cloudflare/beta-clerk-d1-worker.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 23-29,77,137,234-236,255-329,337-349,1177,1255-1263,1494,1600-1615,1751,1765-1768,2196-2205
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-3
+src/billing/EntitlementProvider.test.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 420-446
+cloudflare/premium-trial.test.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 1-163
+desktop/src/main.cjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 8,403
+server/billing-config.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 7-8,147
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_fc67354ae66369::t_b9852b9d2c6faa 62-66,70-71,76,82
+server/billing-config.test.js
+  s_fc67354ae66369::t_b9852b9d2c6faa 105-121
+marketing/src/partials/pricing-premium-cta.html
+  s_fc67354ae66369::t_b9852b9d2c6faa 1
+scripts/v3-testmode/setup.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 20,23-24
+scripts/marketing/build.mjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 16,220,223-224,232-235
+desktop/src/desktop-shell.cjs
+  s_fc67354ae66369::t_b9852b9d2c6faa 8-9,74-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ba68eb59bf7d0cf5dca655aa21ae7c81f944146",
+  "prompts": {},
+  "sessions": {
+    "s_fc67354ae66369": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2adf61aa-ba70-4430-a72d-1bddfeb31ff5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
