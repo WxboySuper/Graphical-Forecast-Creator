@@ -1,0 +1,35 @@
+src/features/yearInForecasting/data/useCloudHistory.ts
+  s_9dfdbe96d0a03b::t_0a777def354d6f 42-52,57,60
+src/utils/verificationV2/gradeHistory.ts
+  s_9dfdbe96d0a03b::t_0a777def354d6f 50-55,70
+src/features/yearInForecasting/data/useYearInForecastingData.ts
+  s_9dfdbe96d0a03b::t_d2f1ab53d7ee8e 57-67,82,90
+src/features/yearInForecasting/shareCardBlocks.ts
+  s_9dfdbe96d0a03b::t_26089cce0f09d5 405-416,426-428,441-448
+src/features/yearInForecasting/data/personalHistory.ts
+  s_9dfdbe96d0a03b::t_d2f1ab53d7ee8e 30-39,41
+src/features/yearInForecasting/data/personalHistory.test.ts
+  s_9dfdbe96d0a03b::t_d2f1ab53d7ee8e 25
+  s_9dfdbe96d0a03b::t_0a777def354d6f 17-24
+src/utils/forecastLedger.ts
+  s_9dfdbe96d0a03b::t_26089cce0f09d5 180-188
+  s_9dfdbe96d0a03b::t_0a777def354d6f 189-197,200
+src/features/yearInForecasting/scenes.ts
+  s_9dfdbe96d0a03b::t_26089cce0f09d5 42-48,51,53,55,57-59,64,68-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d15613422593bcd614997576c6fc94f5cd15d6e4",
+  "prompts": {},
+  "sessions": {
+    "s_9dfdbe96d0a03b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b812-f5d2-7613-9f8d-b5c34a9f1f37",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
