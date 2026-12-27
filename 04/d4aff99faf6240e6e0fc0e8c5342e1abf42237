@@ -1,0 +1,20 @@
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_a99f341398d7f9::t_ed050af7fd97ce 1715
+  s_a99f341398d7f9::t_5613d3add8be1c 1728-1739
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04d4aff99faf6240e6e0fc0e8c5342e1abf42237",
+  "prompts": {},
+  "sessions": {
+    "s_a99f341398d7f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c89b66b9-8bde-4c5b-ba18-b090e2ff163d",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
