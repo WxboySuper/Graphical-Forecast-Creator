@@ -2,6 +2,7 @@
  * Renders the saved-cycle list used by the cycle-history manager.
  * This component owns list presentation and item callbacks; cycle loading, deletion, and persistence are supplied by its parent.
  */
+import { formatShortCycleDate } from '../../utils/cycleDate';
 import React from 'react';
 import type { SavedCycle } from '../../store/forecastSlice';
 import { getDaySummary } from './cycleHistoryModalUtils';
@@ -21,7 +22,7 @@ const CycleHistorySavedItem: React.FC<CycleHistorySavedItemProps> = ({
   <div className="history-item">
     <div className="history-item-info">
       <div className="history-item-date">
-        📅 {new Date(cycle.cycleDate).toLocaleDateString()}
+        📅 {formatShortCycleDate(cycle.cycleDate)}
         {cycle.label && <span className="history-item-label">{cycle.label}</span>}
       </div>
       <div className="history-item-meta">
