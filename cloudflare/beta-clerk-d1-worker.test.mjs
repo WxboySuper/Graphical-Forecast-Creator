@@ -3479,6 +3479,36 @@ test('daily cleanup reports a missing reminder delivery migration and still runs
   assertSentryReport(recorder.calls, 'scheduled-trial-reminder-delivery-failed', ['sender@example.com', 'test-only-password']);
 });
 
+test('with the trial flag off the daily job queues and sends no trial reminders', async () => {
+  const queries = [];
+  const sent = [];
+  const db = {
+    prepare(query) {
+      queries.push(query);
+      return { bind: () => ({ run: async () => ({}) }), run: async () => ({}), all: async () => ({ results: [] }) };
+    },
+  };
+  const env = {
+    ...createEnv(db),
+    PUBLIC_ORIGIN: 'https://gfcweather.com',
+    PREMIUM_TRIAL_EMAIL: { send: async (message) => { sent.push(message); } },
+  };
+  delete env.PREMIUM_TRIAL_ENABLED;
+  delete env.STRIPE_SECRET_KEY;
+  await worker.scheduled({ cron: STRIPE_CLEANUP_CRON }, env);
+  assert.equal(queries.some((query) => query.includes('premium_trial')), false);
+  assert.deepEqual(sent, []);
+  assert.ok(queries.some((query) => query.includes('DELETE FROM product_metric_events')));
+});
+
+test('the billing config omits the trial flag while it is off', async () => {
+  const env = createEnv();
+  delete env.PREMIUM_TRIAL_ENABLED;
+  const response = await worker.fetch(new Request('https://beta.gfcweather.com/api/billing/config'), env);
+  assert.equal(response.status, 200);
+  assert.equal('premiumTrialEnabled' in (await response.json()), false);
+});
+
 test('scheduled retention cleanup failures reach Sentry scrubbed without failing the handler', async () => {
   const db = { prepare: () => ({ run: async () => { throw new Error('retention delete failed for user_999 test@example.com'); } }) };
   const env = { ...createEnv(db), SENTRY_DSN: BETA_SENTRY_DSN };
