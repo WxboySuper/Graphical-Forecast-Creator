@@ -93,6 +93,33 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
   { label: 'Open log folder', click: () => onOpenLogs() },
 ];
 
+/** Chromium's ERR_ABORTED. A load stops this way on purpose, for example when a redirect replaces it. */
+const ERR_ABORTED = -3;
+
+/** True when the main page failed to load for a reason the user should hear about. */
+const isMainFrameLoadFailure = (errorCode, isMainFrame) => isMainFrame === true && errorCode !== ERR_ABORTED;
+
+/** True when the page process ended in a way that can leave the window blank. A clean exit is not a failure. */
+const isPageProcessFailure = (reason) => reason !== 'clean-exit';
+
+const PAGE_RECOVERY_MESSAGES = Object.freeze({
+  gone: 'GFC stopped unexpectedly.',
+  'load-failed': 'GFC could not load this page.',
+});
+
+/** Dialog shown over a blank window. Reload loads the page again and Quit closes the app. */
+const pageRecoveryDialog = (kind) => ({
+  type: 'error',
+  buttons: ['Reload', 'Quit'],
+  defaultId: 0,
+  cancelId: 1,
+  message: PAGE_RECOVERY_MESSAGES[kind] ?? PAGE_RECOVERY_MESSAGES.gone,
+  detail: 'Reload tries the page again. Quit closes GFC.',
+});
+
+/** Maps the dialog's button index to an action. Anything other than Reload quits. */
+const pageRecoveryChoice = (response) => (response === 0 ? 'reload' : 'quit');
+
 /** Without a title, Electron heads the Save dialog with the download's blob: or data: URL. */
 const nameSaveDialog = (item) => item.setSaveDialogOptions({ title: 'Save As' });
 
@@ -107,8 +134,12 @@ module.exports = {
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
   isDesktopCommand,
+  isMainFrameLoadFailure,
+  isPageProcessFailure,
   isTrustedAppFrame,
   nameSaveDialog,
+  pageRecoveryChoice,
+  pageRecoveryDialog,
   registerDownloadHandling,
   normalizeTitleBarTheme,
   titleBarOverlayFor,

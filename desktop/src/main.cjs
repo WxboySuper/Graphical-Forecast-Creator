@@ -20,7 +20,11 @@ const {
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
   isDesktopCommand,
+  isMainFrameLoadFailure,
+  isPageProcessFailure,
   isTrustedAppFrame,
+  pageRecoveryChoice,
+  pageRecoveryDialog,
   registerDownloadHandling,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
@@ -119,6 +123,29 @@ const focusMainWindow = () => {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+};
+
+let recoveryDialogOpen = false;
+
+/**
+ * Asks Reload or Quit when the page stops or fails to load, since the window would otherwise stay blank.
+ * Only one dialog is open at a time, so repeated events do not stack.
+ */
+const offerPageRecovery = (kind) => {
+  if (recoveryDialogOpen || !mainWindow) return;
+  recoveryDialogOpen = true;
+  void showMainMessage(pageRecoveryDialog(kind))
+    .then(({ response }) => {
+      if (pageRecoveryChoice(response) === 'quit') {
+        app.quit();
+        return;
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
+    })
+    .catch((error) => log(`page recovery dialog failed: ${error && error.message}`))
+    .finally(() => {
+      recoveryDialogOpen = false;
+    });
 };
 
 /**
@@ -270,7 +297,16 @@ const createWindow = () => {
     });
     if (response === 1) event.preventDefault();
   });
-  mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    log(`page process gone: ${details.reason}`);
+    if (isPageProcessFailure(details.reason)) offerPageRecovery('gone');
+  });
+  // The URL is left out of the log because the completion route carries a sign-in ticket in its fragment.
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    if (!isMainFrameLoadFailure(errorCode, isMainFrame)) return;
+    log(`main page failed to load: ${errorCode} ${errorDescription}`);
+    offerPageRecovery('load-failed');
+  });
   if (saved.maximized) mainWindow.maximize();
   // Windows reports isMaximized() as false while minimized, so follow the events instead.
   let maximized = saved.maximized;
