@@ -109,7 +109,7 @@ function renderPlatforms(rows){let host=$('platforms');host.textContent='';if(!r
   let norm=rows.map(function(r){return {event:r.event,count:r.count,platform:r.platform||'web'};});
   host.appendChild(barList(group(norm,function(r){return r.platform;}),{label:platformLabel}));
   let desktop=norm.filter(function(r){return r.platform!=='web';});
-  if(!desktop.length){note(host,'No desktop app events in this period.');return;}
+  if(!desktop.length){host.appendChild(el('p',{class:'note',text:'No desktop app events in this period.'}));return;}
   host.appendChild(el('p',{class:'note',text:'Desktop app events by feature'}));
   host.appendChild(barList(group(desktop,function(r){return r.event;}),{label:eventLabel}));}
 function renderVersions(rows){let host=$('versions');host.textContent='';if(!rows.length){note(host,'Counts per app version will show here, so you can compare before and after a release.');return;}
@@ -125,7 +125,9 @@ function load(){setError('');let jobs=[
   ['/admin/events',function(b){renderEvents(b.data||[]);},'events'],
   ['/admin/pages',function(b){renderPages(b.data||[]);},'pages'],
   ['/admin/locations',function(b){renderLocations(b.data||[]);},'locations']];
-  jobs.forEach(function(j){api(j[0]).then(j[1]).catch(function(e){if(j[2]==='tiles'){setError(e.message);}else{note($(j[2]),e.message);}});});}
+  jobs.forEach(function(j){api(j[0]).then(j[1]).catch(function(e){if(j[2]==='tiles'){setError(e.message);}else{note($(j[2]),e.message);}
+    // The Desktop card reads the events rows, so a failed events request must replace its old counts too.
+    if(j[2]==='events'){note($('platforms'),e.message);}});});}
 function init(){$('days').addEventListener('change',function(e){let d=Number(e.target.value);state.days=[7,30,90].indexOf(d)>=0?d:30;load();});
   $('version').addEventListener('change',function(e){state.version=e.target.value;load();});
   $('refresh').addEventListener('click',load);load();}
