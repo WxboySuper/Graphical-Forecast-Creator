@@ -1,0 +1,20 @@
+desktop/test/shared.test.cjs
+  s_630f04130fa7b2::t_71dd96e43fb83a 34-42
+  s_630f04130fa7b2::t_c155e4f92e5d97 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57c2c31ac6a515509a47e0b916d985a6bae37a60",
+  "prompts": {},
+  "sessions": {
+    "s_630f04130fa7b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c4a31710-efe1-4a52-a739-5ca231cd6ea9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
