@@ -1,0 +1,19 @@
+src/components/PrivacyPolicy/PrivacyPolicyContentV5.tsx
+  s_11cbbfca7725b2::t_61d81a21ec5a53 150-151,154-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad223b018405dae478b7becc65e68f952b584ec0",
+  "prompts": {},
+  "sessions": {
+    "s_11cbbfca7725b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8140a286-d076-4ee2-aeaf-bc0696a5c683",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
