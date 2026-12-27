@@ -645,6 +645,60 @@ test('Monday digests add week-over-week trends and feature movers from Analytics
   assert.match(description, /Biggest movers: forecast created \+12 · forecast exported -7/);
 });
 
+test('the digest keeps beta apart: live numbers, records, features and pages stay live, and beta gets a short section', async () => {
+  const rows = [
+    ...dayRows('visit', [30, 10, 10, 10, 10, 10, 10, 10, 20], '2026-11-16'),
+    ...dayRows('active', [5, 5, 5, 5, 5, 5, 5, 5], '2026-11-16'),
+    ...dayRows('beta_visit', [8, 4, 4, 4, 4, 4, 4, 4, 2], '2026-11-16'),
+    ...dayRows('beta_active', [3, 1, 1, 1, 1, 1, 1, 1, 1], '2026-11-16'),
+  ];
+  const queries = [];
+  const analytics = async (url, init) => {
+    queries.push(init.body);
+    return Response.json({ data: [
+      { event: 'forecast_created', detail: '', version: '3.0.0', day: '2026-11-16', count: 12 },
+      { event: 'forecast_created', detail: '', version: '3.0.0-beta.84', day: '2026-11-16', count: 5 },
+      { event: 'page_view', detail: '/', version: '3.0.0', day: '2026-11-16', count: 40 },
+      { event: 'page_view', detail: '/forecast', version: '3.0.0-beta.84', day: '2026-11-16', count: 9 },
+    ] });
+  };
+  const { env, posts } = digestEnv(rows, { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.match(queries[0], /blob3 AS version/, 'the events query carries the app version so beta can be split out');
+  const [payload] = posts;
+  assert.equal(payload.content, '🏆 New record: 30 visitors (previous best 20)', 'records are live only');
+  const description = payload.embeds[0].description;
+  assert.match(description, /\*\*Visitors:\*\* 30 \(\+200% vs 7-day avg 10\)/);
+  assert.match(description, /\*\*Active users:\*\* 5 /);
+  assert.match(description, /\*\*Top features:\*\* forecast created 12\b/, 'beta features are not in the live list');
+  assert.match(description, /\*\*Top pages:\*\* \/ 40(?!\d)/, 'beta pages are not in the live list');
+  assert.doesNotMatch(description, /\/forecast/);
+  assert.match(description, /\*\*Beta\*\* \(beta\.gfcweather\.com, counted apart from the live numbers above\)/);
+  assert.match(description, /\*\*Beta visitors:\*\* 8 \(\+100% vs 7-day avg 4\)/);
+  assert.match(description, /\*\*Beta active users:\*\* 3 \(\+200% vs 7-day avg 1\)/);
+  assert.match(description, /\*\*Beta top features:\*\* forecast created 5/);
+});
+
+test('the admin overview keeps showing only the live visit and active kinds', async () => {
+  const env = baseEnv();
+  env.TELEMETRY_DB.counts.set('visit|2026-11-17', 4);
+  env.TELEMETRY_DB.counts.set('active|2026-11-17', 2);
+  env.TELEMETRY_DB.counts.set('beta_visit|2026-11-17', 9);
+  env.TELEMETRY_DB.counts.set('beta_active|2026-11-17', 6);
+  const response = await readAdminData('/admin/overview', new URL('https://telemetry.gfcweather.com/admin/overview?days=7'), env, NOW);
+  const overview = await response.json();
+  assert.deepEqual(overview.dailyVisitors, [{ kind: 'visit', day: '2026-11-17', count: 4 }]);
+  assert.deepEqual(overview.dau, [{ kind: 'active', day: '2026-11-17', count: 2 }]);
+  assert.equal(overview.roughMau, 4);
+});
+
+test('a digest with no beta traffic still shows the beta section, at zero', async () => {
+  const { env, posts } = digestEnv(dayRows('visit', [3], '2026-11-16'), { env: { NOW: () => DIGEST_TUESDAY } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.match(posts[0].embeds[0].description, /\*\*Beta visitors:\*\* 0/);
+  assert.match(posts[0].embeds[0].description, /Feature and page breakdown unavailable/);
+});
+
 test('digest failures are logged without the webhook URL and never break the purge cron', async () => {
   const { env } = digestEnv(dayRows('visit', [1], '2026-11-16'), { env: { NOW: () => DIGEST_TUESDAY, FETCH: async () => new Response('no', { status: 500 }) } });
   const errors = await captureErrors(() => worker.scheduled({ cron: '0 13 * * *' }, env));

@@ -9,7 +9,11 @@ export const DEFAULT_DASHBOARD_URL = 'https://telemetry.gfcweather.com/admin/';
 
 /** A digest failure whose message holds only safe detail such as an HTTP status. */
 export class DigestError extends Error {}
+// Live kinds drive the headline numbers and records. Beta kinds get a short section at the end.
 const KINDS = [['visit', 'Visitors'], ['active', 'Active users']];
+const BETA_KINDS = [['beta_visit', 'Beta visitors'], ['beta_active', 'Beta active users']];
+// Events carry the app version, and beta builds are the versions with "-beta" (for example 3.0.0-beta.84).
+export const isBetaVersion = (version) => String(version ?? '').includes('-beta');
 const fmt = (value) => Math.round(value).toLocaleString('en-US');
 const words = (name) => name.replaceAll('_', ' ');
 
@@ -50,7 +54,7 @@ const DIGEST_WINDOWS = new Set(Array.from({ length: 90 }, (_, index) => index + 
 
 export function buildEventsDigestQuery(days) {
   if (!DIGEST_WINDOWS.has(days)) throw new RangeError('days must be an integer from 1 to 90');
-  return `SELECT blob1 AS event, blob2 AS detail, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, day LIMIT 10000`;
+  return `SELECT blob1 AS event, blob2 AS detail, blob3 AS version, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, version, day LIMIT 10000`;
 }
 
 function totals(rows, keyOf) {
@@ -66,8 +70,13 @@ const top = (map, limit = 5) => [...map].sort((a, b) => b[1] - a[1]).slice(0, li
 const featureKey = (row) => (row.event === 'page_view' ? null : row.event);
 const pageKey = (row) => (row.event === 'page_view' ? row.detail || '/' : null);
 
-/** Top features and pages yesterday, plus the biggest week-over-week feature movers. */
-export function summarizeEvents(data, yesterday) {
+/**
+ * Top features and pages yesterday, plus the biggest week-over-week feature movers.
+ * Features, pages and movers count live builds only; beta builds get their own top features for yesterday.
+ */
+export function summarizeEvents(allRows, yesterday) {
+  const data = allRows.filter((row) => !isBetaVersion(row.version));
+  const betaDayRows = allRows.filter((row) => row.day === yesterday && isBetaVersion(row.version));
   const lastWeekStart = dayBefore(yesterday, 6);
   const previousWeekStart = dayBefore(yesterday, 13);
   const dayRows = data.filter((row) => row.day === yesterday);
@@ -79,7 +88,12 @@ export function summarizeEvents(data, yesterday) {
     .filter((item) => item.delta !== 0)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, 3);
-  return { features: top(totals(dayRows, featureKey)), pages: top(totals(dayRows, pageKey)), movers };
+  return {
+    features: top(totals(dayRows, featureKey)),
+    pages: top(totals(dayRows, pageKey)),
+    movers,
+    betaFeatures: top(totals(betaDayRows, featureKey)),
+  };
 }
 
 async function loadEvents(env, days) {
@@ -117,6 +131,10 @@ export function buildDigest({ rows, bests = [], events, yesterday, monday, dashb
   if (events) lines.push('', listLine('Top features', events.features), listLine('Top pages', events.pages));
   else lines.push('', '_Feature and page breakdown unavailable._');
   if (monday) lines.push(...trendLines(kinds, events));
+  const betaKinds = BETA_KINDS.map(([kind, label]) => [label, summarizeKind(rows, kind, yesterday, bests.find((row) => row.kind === kind))]);
+  lines.push('', '**Beta** (beta.gfcweather.com, counted apart from the live numbers above)');
+  for (const [label, stats] of betaKinds) lines.push(countLine(label, stats));
+  if (events) lines.push(listLine('Beta top features', events.betaFeatures));
   const records = kinds.filter(([, stats]) => stats.record)
     .map(([label, stats]) => `🏆 New record: ${fmt(stats.count)} ${label.toLowerCase()} (previous best ${fmt(stats.previousBest)})`);
   return {
