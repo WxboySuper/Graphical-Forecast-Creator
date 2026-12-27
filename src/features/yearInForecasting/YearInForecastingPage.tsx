@@ -27,7 +27,6 @@ import { useYearRecapData } from './useYearRecapData';
 import { AuthDisabledPrompt, AuthErrorPrompt, RecapErrorPrompt, RecapLoadingPrompt } from './YearRecapGate';
 import { YearExperienceView } from './YearExperienceView';
 import { GenericYearView } from './GenericYearView';
-import { PERSONAL_RECAP_MIN_FORECASTS } from './genericData';
 import './yearInForecasting.css';
 
 interface YearRecapStageProps {
@@ -160,7 +159,6 @@ const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   if (source.status === 'signed-out') return <GenericYearView motionForced={readInitialParams().motionForced} />;
   if (source.status === 'empty') return <GenericYearView signedIn motionForced={initial.motionForced} />;
   if (source.status === 'error') return <RecapErrorPrompt />;
-  if (source.data.forecastCount < PERSONAL_RECAP_MIN_FORECASTS) return <GenericYearView signedIn motionForced={initial.motionForced} />;
   return (
     <YearRecapStage
       initial={initial}

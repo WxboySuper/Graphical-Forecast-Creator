@@ -156,20 +156,15 @@ describe('YearInForecastingPage', () => {
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_opened');
   });
 
-  test('shows the generic recap to a signed-in user with fewer than three forecasts', () => {
+  test('shows the personal recap for fewer than three forecasts', () => {
     mockedData.mockReturnValue({ status: 'ready', data: reportWithForecasts(2) });
     renderPage();
 
-    expect(screen.getByTestId('yif-generic')).toBeInTheDocument();
-    expect(screen.queryByTestId('yif-view')).not.toBeInTheDocument();
-    expect(trackEvent).not.toHaveBeenCalledWith('year_in_forecasting_opened');
-
-    goToLastGenericScene();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href', '/forecast');
+    expect(screen.getByTestId('yif-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
   });
 
-  test('shows the generic recap to a signed-in user with no forecasts this year', () => {
+  test('shows the generic recap to a signed-in user with no year data', () => {
     mockedData.mockReturnValue({ status: 'empty', data: null });
     renderPage();
 

@@ -27,9 +27,9 @@ for its chunk.
 | Visitor | Auth / data state | Shows |
 |---|---|---|
 | Signed out | `signed_out` | Generic recap, last scene offers **Sign in** and **Make a forecast** |
-| Signed in, fewer than 3 forecasts this year | `ready` with `forecastCount` 1 or 2 | Generic recap, last scene offers **Make a forecast** only (no sign-in) |
+| Signed in, any 2026 forecast or graded day | `ready` | Personal recap stage (`YearExperienceView`), with data-gated scenes |
 | Signed in, no history this year | `empty` | Generic recap, same signed-in last scene |
-| Signed in, 3 or more forecasts this year | `ready` | Personal recap stage (`YearExperienceView`) |
+| Signed in, no 2026 history | `empty` | Generic recap, last scene offers **Make a forecast** only (no sign-in) |
 | Auth or data still loading | `loading` | Loading gate; never the generic recap |
 | Auth check failed, or data read failed | `error` | Existing error gate with retry or home link |
 | Hosted sign-in disabled in this build | `disabled` | Existing "accounts are off" gate |
