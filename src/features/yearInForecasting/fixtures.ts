@@ -8,42 +8,9 @@
  * focus centres, hazard shares, the graded count, and the one best graded day.
  */
 
-export type HazardKey = 'hail' | 'wind' | 'tornado';
-
+export type { HazardKey, LonLat, MonthlyFocus, BestGradedDay, YearInForecastingData } from './data/buildYearData';
+import type { LonLat, MonthlyFocus, YearInForecastingData } from './data/buildYearData';
 export type DataSetId = 'dense' | 'sparse';
-
-export interface LonLat {
-  lat: number;
-  lon: number;
-}
-
-export interface MonthlyFocus {
-  /** Zero-based month index: 0 = January, 11 = December. */
-  month: number;
-  forecasts: number;
-  /** Coarse centre of that month's forecast areas. Absent when the month has no forecasts. */
-  focusCentre: LonLat | null;
-}
-
-export interface BestGradedDay {
-  /** Zero-based month index: 4 = May. */
-  month: number;
-  day: number;
-  grade: string;
-  hazard: HazardKey;
-}
-
-export interface YearInForecastingData {
-  year: number;
-  forecastCount: number;
-  forecastDays: number;
-  longestStreakDays: number;
-  /** Share of the year's hazard work per hazard, as whole percentages. Null until recorded. */
-  hazardMix: Record<HazardKey, number> | null;
-  gradedForecasts: number;
-  bestGradedDay: BestGradedDay | null;
-  months: MonthlyFocus[];
-}
 
 const MONTHLY_FORECASTS_DENSE = [1, 2, 4, 8, 9, 7, 3, 2, 3, 4, 3, 2];
 

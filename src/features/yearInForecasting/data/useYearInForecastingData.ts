@@ -1,3 +1,7 @@
+import { useUserMetrics } from '../../../metrics/useUserMetrics';
+import { isFixtureDataEnabled } from '../reviewTools';
+import { useCloudHistory } from './useCloudHistory';
+import { accountTotalsFromMetrics, mergeYearLedger, personalHistoryStatus } from './personalHistory';
 import { useSelector } from 'react-redux';
 import { useAuth } from '../../../auth/AuthProvider';
 import type { RootState } from '../../../store';
@@ -10,7 +14,7 @@ import type { ForecastLedgerEntry } from '../../../utils/forecastLedger';
 import type { GradeCard } from '../../../types/forecastGrade';
 
 export type YearInForecastingDataState =
-  | { status: 'loading'; data: null }
+  | { status: 'loading' | 'error'; data: null }
   | { status: 'signed-out'; data: null }
   | { status: 'empty'; data: YearInForecastingData }
   | { status: 'ready'; data: YearInForecastingData };
@@ -54,19 +58,29 @@ export const getAvailableYears = (
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
   const userId = status === 'signed_in' ? user?.uid : null;
+  const cloud = useCloudHistory(userId, year, !isFixtureDataEnabled());
+  const metrics = useUserMetrics({ enabled: !isFixtureDataEnabled() });
   // Saved-cycle changes trigger a fresh read after save, delete, or startup ledger backfill.
   const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
   void savedCycles;
 
   if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
-  const ledger = loadForecastLedger(userId).filter((entry) => isWithinHistoryRetention(entry.savedAt));
-  const scope = accountScope('free', userId);
-  const cards = loadGradeCards(scope);
-  const report = buildYearData(ledger, cards, year);
-  const hasHistory = report.forecastCount > 0 || report.gradedForecasts > 0;
-
-  return hasHistory
-    ? { status: 'ready', data: report }
-    : { status: 'empty', data: report };
+  let ledger: ForecastLedgerEntry[] = [];
+  let cards: GradeCard[] = [];
+  let localFailed = false;
+  try { ledger = loadForecastLedger(userId, true).filter((entry) => isWithinHistoryRetention(entry.savedAt)); }
+  catch { localFailed = true; }
+  try { cards = loadGradeCards(accountScope('free', userId), true); }
+  catch { localFailed = true; }
+  const report = buildYearData(mergeYearLedger(ledger, cloud.entries, year), cards, year);
+  report.accountTotals = accountTotalsFromMetrics(metrics.metrics);
+  report.sourceNotes = [
+    ...(localFailed ? ['Some local history could not be read.'] : []),
+    ...(cloud.failed ? ['Some cloud history could not be read. Showing the history available.'] : []),
+    ...(metrics.error ? ['All-time account totals could not be read.'] : []),
+  ];
+  const result = personalHistoryStatus(report, cloud.loading || metrics.loading, localFailed || cloud.failed || Boolean(metrics.error));
+  if (result === 'loading' || result === 'error') return { status: result, data: null };
+  return { status: result, data: report };
 };

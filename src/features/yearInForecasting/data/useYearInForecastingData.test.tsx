@@ -2,12 +2,13 @@ import { act, renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import type { PropsWithChildren } from 'react';
+import { useUserMetrics } from '../../../metrics/useUserMetrics';
 import { useAuth } from '../../../auth/AuthProvider';
 import { loadForecastLedger } from '../../../utils/forecastLedger';
 import { loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
 import { useYearInForecastingData } from './useYearInForecastingData';
 
-jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: () => ({ metrics: { cloudCyclesSaved: 4 }, loading: false, error: null }) }));
+jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: jest.fn(() => ({ metrics: {}, loading: false, error: null })) }));
 jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }), { virtual: true });
 
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -95,6 +96,7 @@ describe('useYearInForecastingData', () => {
 });
 
 test('opens a personal recap from account totals on a new browser', () => {
+  (useUserMetrics as jest.Mock).mockReturnValue({ metrics: { cloudCyclesSaved: 4 }, loading: false, error: null });
   (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
   (loadForecastLedger as jest.Mock).mockReturnValue([]);
   (loadGradeCards as jest.Mock).mockReturnValue([]);

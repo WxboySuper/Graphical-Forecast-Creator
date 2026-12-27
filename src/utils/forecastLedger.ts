@@ -177,13 +177,15 @@ export const getForecastLedgerStorageKey = (userId?: string | null): string =>
   userId ? getScopedStorageKey(LEDGER_KEY, getStorageScope(userId)) : LEDGER_KEY;
 
 /** Reads the stored ledger. Missing or unreadable data reads as empty. */
-export const loadForecastLedger = (userId?: string | null): ForecastLedgerEntry[] => {
+export const loadForecastLedger = (userId?: string | null, strict = false): ForecastLedgerEntry[] => {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(getForecastLedgerStorageKey(userId)) ?? '[]');
+    if (strict && !Array.isArray(parsed)) throw new Error('Invalid forecast history');
     return Array.isArray(parsed)
       ? (parsed as ForecastLedgerEntry[]).filter((entry) => Boolean(entry?.date && entry.savedAt && entry.days))
       : [];
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 };

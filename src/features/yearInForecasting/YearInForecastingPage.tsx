@@ -177,7 +177,7 @@ const YearInForecastingPage: React.FC = () => {
   if (status === 'error') return <AuthErrorPrompt />;
   if (status === 'disabled') return <AuthDisabledPrompt />;
   if (status !== 'signed_in' || !user) return <GenericYearView motionForced={readInitialParams().motionForced} />;
-  return <YearRecapExperience userId={user.uid} />;
+  return <YearRecapExperience key={user.uid} userId={user.uid} />;
 };
 
 export default YearInForecastingPage;
