@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
 - **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
@@ -58,6 +59,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu on beta builds, so a beta build can no longer move down to the old 2.x app.
+- **Save to Cloud for Premium:** If you clicked Save to Cloud before your Premium plan finished loading, the save dialog no longer keeps saying you need to subscribe once your plan is active.
 - The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
@@ -68,6 +71,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop Google sign-in:** The desktop app no longer loads Google One Tap on account screens, preventing a Google sign-in error during desktop sign-in.
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.
 - **Desktop first launch:** The window buttons on the terms and privacy screens are now dark, not a white box.
+- **Desktop blank window:** If the desktop app's page stops or fails to load, a dialog now offers Reload or Quit instead of leaving an empty window.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Reset sign-in (in the ··· menu), which keeps your forecasts, and records sign-in errors in its log.
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
 - **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.

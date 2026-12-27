@@ -102,3 +102,20 @@ describe('getBillingRuntimeConfig', () => {
     assert.equal(config.checkoutEnabled, true);
   });
 });
+
+describe('getPublicBillingConfig trial flag', () => {
+  beforeEach(() => resetEnv(['PREMIUM_TRIAL_ENABLED', 'SERVER_TARGET']));
+
+  it('omits premiumTrialEnabled while the trial flag is off', () => {
+    setupStripeBillingEnv();
+    const { getPublicBillingConfig } = require('./billing-config');
+    assert.equal('premiumTrialEnabled' in getPublicBillingConfig(), false);
+  });
+
+  it('reports premiumTrialEnabled only when the trial is explicitly enabled', () => {
+    setupStripeBillingEnv();
+    process.env.PREMIUM_TRIAL_ENABLED = 'true';
+    const { getPublicBillingConfig } = require('./billing-config');
+    assert.equal(getPublicBillingConfig().premiumTrialEnabled, true);
+  });
+});

@@ -7,6 +7,7 @@ const path = require('node:path');
 const test = require('node:test');
 const {
   canSelfUpdate,
+  channelForBuild,
   cleanUserAgent,
   feedUrlForChannel,
   isPopupAllowed,
@@ -71,6 +72,18 @@ test('remembers the chosen channel and falls back to the build default', () => {
   assert.equal(readChannel(file, 'beta'), 'beta');
   writeChannel(file, 'stable');
   assert.equal(readChannel(file, 'beta'), 'stable');
+});
+
+test('a prerelease build stays on beta, even when stable was saved', () => {
+  assert.equal(channelForBuild('3.0.0-beta.83', 'stable'), 'beta');
+  assert.equal(channelForBuild('3.0.0-beta.83', 'beta'), 'beta');
+  assert.equal(feedUrlForChannel(channelForBuild('3.0.0-beta.83', 'stable')), feedUrlForChannel('beta'));
+});
+
+test('a stable build keeps the channel the user chose', () => {
+  assert.equal(channelForBuild('3.0.0', 'stable'), 'stable');
+  assert.equal(channelForBuild('3.0.0', 'beta'), 'beta');
+  assert.equal(channelForBuild('3.0.0', 'nightly'), 'stable');
 });
 
 test('strips the Electron tokens from the user agent', () => {

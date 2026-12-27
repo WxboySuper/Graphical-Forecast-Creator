@@ -24,6 +24,7 @@ import { useFirestoreSleepRecovery } from './hooks/useFirestoreSleepRecovery';
 import { setupCycleHistoryListener, useCycleHistoryPersistence } from './utils/cycleHistoryPersistence';
 import { WorkflowAwarenessProvider } from './hooks/useWorkflowAwarenessSync';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
+import { PremiumTrialReminder } from './billing/PremiumTrialReminder';
 import { EntitlementProvider } from './billing/EntitlementProvider';
 import { RouteFallback } from './components/ui/RouteFallback';
 
@@ -170,7 +171,7 @@ const AppProviders: React.FC<React.PropsWithChildren> = ({ children }) => (
   <Provider store={store}>
     <AuthProvider>
       <EntitlementProvider>
-        <WorkflowAwarenessProvider>{children}</WorkflowAwarenessProvider>
+        <WorkflowAwarenessProvider><PremiumTrialReminder />{children}</WorkflowAwarenessProvider>
       </EntitlementProvider>
     </AuthProvider>
   </Provider>

@@ -8,6 +8,9 @@
 
 const { after, beforeEach, describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const { DatabaseSync } = require('node:sqlite');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 const firebaseAdminPath = require.resolve('./firebase-admin');
 const metricsPath = require.resolve('./metrics');
@@ -16,6 +19,7 @@ const originalFirebaseAdmin = require.cache[firebaseAdminPath];
 const originalMetrics = require.cache[metricsPath];
 const documents = new Map();
 let queue = Promise.resolve();
+let checkoutProfile;
 
 const createRef = (collection, id) => ({
   collection,
@@ -66,7 +70,7 @@ require.cache[firebaseAdminPath] = {
   id: firebaseAdminPath,
   filename: firebaseAdminPath,
   loaded: true,
-  exports: { getAdminDb: () => db, getAdminAuth: () => null, hasFirebaseAdminConfig: () => true },
+  exports: { getAdminDb: () => db, getAdminAuth: () => checkoutProfile ? { verifyIdToken: async () => checkoutProfile, getUser: async () => checkoutProfile } : null, hasFirebaseAdminConfig: () => true },
 };
 require.cache[metricsPath] = {
   id: metricsPath,
@@ -206,4 +210,86 @@ describe('billing webhook state', () => {
     assert.equal(documents.get('userEntitlements/user-1').billingStatus, 'active');
     assert.equal(documents.get('processedStripeWebhookEvents/evt_replay').outcome, 'applied');
   });
+});
+
+it('legacy checkout ignores trial input while disabled and uses Stripe trial terms when enabled', async (t) => {
+  const overrides = {
+    STRIPE_SECRET_KEY: 'sk_test_checkout', STRIPE_PRICE_MONTHLY: 'price_monthly',
+    STRIPE_PRICE_ANNUAL_STANDARD: 'price_annual', APP_BASE_URL: 'https://gfcweather.com',
+    PREMIUM_TRIAL_ENABLED: 'false',
+    PREMIUM_TRIAL_D1_ACCOUNT_ID: 'cloudflare_account', PREMIUM_TRIAL_D1_DATABASE_ID: 'shared_db',
+    PREMIUM_TRIAL_D1_TOKEN: 'test_token',
+  };
+  const before = Object.fromEntries(Object.keys(overrides).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, overrides);
+  t.after(() => {
+    checkoutProfile = undefined;
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(join(__dirname, '../cloudflare/migrations/0011_premium_trials.sql'), 'utf8'));
+  t.after(() => sqlite.close());
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.match(url, /api\.cloudflare\.com/);
+    const { sql, params } = JSON.parse(init.body);
+    const statement = sqlite.prepare(sql);
+    const results = sql.startsWith('SELECT') ? statement.all(...params) : (statement.run(...params), []);
+    return Response.json({ success: true, result: [{ success: true, results }] });
+  });
+
+  const requests = [];
+  const stripe = {
+    checkout: { sessions: {
+      create: async (options) => {
+        requests.push(options);
+        return { url: 'https://checkout.stripe.test/session' };
+      },
+    } },
+    subscriptions: { retrieve: async (id) => ({ id, status: id === 'sub_past_due' ? 'past_due' : 'canceled' }) },
+  };
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; },
+  };
+  const checkout = (choice) => __testing.handleCheckout({
+    body: { plan: 'monthly', trial: choice }, headers: { authorization: 'Bearer token' },
+  }, res, stripe);
+
+  checkoutProfile = { uid: 'trial_disabled', email: '  Person@example.com ', emailVerified: false };
+  await checkout('no_card');
+  assert.equal(res.statusCode, 200);
+  assert.equal(requests[0].payment_method_collection, undefined);
+  assert.equal(requests[0].subscription_data.trial_period_days, undefined);
+
+  process.env.PREMIUM_TRIAL_ENABLED = 'true';
+  await checkout('no_card');
+  assert.equal(res.statusCode, 403);
+  assert.equal(requests.length, 1);
+
+  for (const [choice, collection] of [['no_card', 'if_required'], ['with_card', 'always']]) {
+    checkoutProfile = { uid: choice, email: `  ${choice.toUpperCase()}@example.com `, emailVerified: true };
+    documents.set(`userEntitlements/${choice}`, { stripeSubscriptionId: 'sub_prior', billingStatus: 'canceled' });
+    await checkout(choice);
+    const params = requests.at(-1);
+    assert.equal(params.customer_email, `${choice}@example.com`);
+    assert.equal(params.payment_method_collection, collection);
+    assert.equal(params.subscription_data.trial_period_days, 30);
+    assert.equal(params.subscription_data.trial_settings.end_behavior.missing_payment_method, 'pause');
+    const record = sqlite.prepare('SELECT * FROM premium_trials WHERE account_id = ?').get(`firebase:${choice}`);
+    assert.equal(record.started_subscription, null);
+  }
+
+  // A past_due subscription has not ended, so a trial must not start a second one.
+  documents.set('userEntitlements/past_due_account', { stripeSubscriptionId: 'sub_past_due', billingStatus: 'past_due' });
+  checkoutProfile = { uid: 'past_due_account', email: 'past@example.com', emailVerified: true };
+  const sessionsBefore = requests.length;
+  res.statusCode = 200;
+  await checkout('no_card');
+  assert.equal(res.statusCode, 409, JSON.stringify(res.body));
+  assert.equal(requests.length, sessionsBefore);
 });
