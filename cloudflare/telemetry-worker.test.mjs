@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
+import { countKind, pingChannel } from './telemetry/channel.mjs';
+import { resetKeyCache } from './feedback/auth.mjs';
 import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -146,6 +148,106 @@ test('visit and active accept the body-less pings the app and marketing site act
   assert.equal(wrongType.status, 400);
   const eventNoType = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/event', { method: 'POST', headers: { origin: 'https://app.gfcweather.com' }, body: '{"event":"page_view","version":"2.0.0"}' }), baseEnv());
   assert.equal(eventNoType.status, 400);
+});
+
+// Throwaway Firebase-style signing key, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
+const firebaseProject = 'gfc-test';
+const firebaseKid = 'firebase-test-key';
+const firebaseSigning = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const firebaseJwk = { ...(await crypto.subtle.exportKey('jwk', firebaseSigning.publicKey)), kid: firebaseKid };
+async function firebaseIdToken(sub) {
+  const header = base64url({ alg: 'RS256', kid: firebaseKid });
+  const seconds = Math.floor(NOW / 1000);
+  const payload = base64url({ iss: `https://securetoken.google.com/${firebaseProject}`, aud: firebaseProject, exp: seconds + 3600, iat: seconds, auth_time: seconds, sub });
+  const message = `${header}.${payload}`;
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', firebaseSigning.privateKey, new TextEncoder().encode(message));
+  return `${message}.${Buffer.from(signature).toString('base64url')}`;
+}
+const activeEnv = (allowedOrigins) => {
+  resetKeyCache();
+  return Object.assign(baseEnv(), {
+    FIREBASE_PROJECT_ID: firebaseProject,
+    TELEMETRY_ALLOWED_ORIGINS: allowedOrigins,
+    JWKS_FETCH: async () => Response.json({ keys: [firebaseJwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
+  });
+};
+
+test('successful active pings count live users, beta users apart, and localhost not at all', async () => {
+  const env = activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com,http://localhost:5173');
+  const ping = (origin, sub) => firebaseIdToken(sub).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
+  const liveCount = () => env.TELEMETRY_DB.counts.get('active|2026-11-17');
+  const betaCount = () => env.TELEMETRY_DB.counts.get('beta_active|2026-11-17');
+
+  const live = await ping('https://app.gfcweather.com', 'user-a');
+  assert.equal(live.status, 204);
+  assert.equal(live.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
+  assert.equal(liveCount(), 1);
+  assert.equal(betaCount(), undefined);
+
+  assert.equal((await ping('https://app.gfcweather.com', 'user-a')).status, 204);
+  assert.equal(liveCount(), 1, 'the same live user counts once a day');
+
+  assert.equal((await ping('https://beta.gfcweather.com', 'user-a')).status, 204);
+  assert.equal(betaCount(), 1, 'the same user on beta is a beta active user');
+  assert.equal(liveCount(), 1, 'beta activity does not move the live count');
+
+  const local = await ping('http://localhost:5173', 'user-b');
+  assert.equal(local.status, 204, 'localhost gets the same success response');
+  assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(liveCount(), 1, 'localhost is not counted as live');
+  assert.equal(betaCount(), 1, 'localhost is not counted as beta');
+
+  assert.equal((await ping('https://app.gfcweather.com', 'user-b')).status, 204);
+  assert.equal(liveCount(), 2, 'a second live user is counted once');
+  assert.equal(betaCount(), 1);
+});
+
+test('a ping channel follows its origin: beta, live, no origin counted as live, and local development', () => {
+  const channel = (origin) => pingChannel(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: origin ? { origin } : {} }));
+  assert.equal(channel('https://beta.gfcweather.com'), 'beta');
+  assert.equal(channel('https://app.gfcweather.com'), 'live');
+  assert.equal(channel('https://gfcweather.com'), 'live');
+  assert.equal(channel('https://gfc.weatherboysuper.com'), 'live');
+  assert.equal(channel(null), 'live', 'a ping without an Origin header is counted today, so it stays live');
+  assert.equal(channel('http://localhost:5173'), null);
+  assert.equal(channel('http://127.0.0.1:3000'), null);
+  assert.equal(countKind('beta', 'visit'), 'beta_visit');
+  assert.equal(countKind('live', 'active'), 'active', 'live keeps the original kind so existing hashes still match');
+});
+
+test('visits are counted under the channel of their origin, and localhost is accepted but not counted', async () => {
+  const env = Object.assign(baseEnv(), { TELEMETRY_ALLOWED_ORIGINS: 'https://beta.gfcweather.com,https://app.gfcweather.com,https://gfcweather.com,http://localhost:5173' });
+  const visit = (origin, ip = '192.0.2.40') => fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': ip, 'user-agent': 'test-agent' } }), env);
+
+  const beta = await visit('https://beta.gfcweather.com');
+  assert.equal(beta.status, 204);
+  assert.equal(beta.headers.get('access-control-allow-origin'), 'https://beta.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), undefined);
+
+  await visit('https://beta.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1, 'the same beta visitor counts once a day');
+
+  await visit('https://app.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 1, 'the same visitor on live is a separate count');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+
+  await visit('https://gfcweather.com', '192.0.2.41');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 2);
+
+  const local = await visit('http://localhost:5173', '192.0.2.42');
+  assert.equal(local.status, 204, 'localhost gets the same success response as before');
+  assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 2, 'localhost is not counted');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+
+  const noOrigin = await visit(null, '192.0.2.43');
+  assert.equal(noOrigin.status, 204);
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 3, 'a ping without an Origin is still counted as live');
+
+  const unlisted = await visit('https://evil.example', '192.0.2.44');
+  assert.equal(unlisted.status, 403, 'unlisted origins are still refused before counting');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 3);
 });
 
 test('admin logs the Analytics Engine error body when a query fails', async () => {
@@ -538,6 +640,76 @@ test('Monday digests add week-over-week trends and feature movers from Analytics
   assert.match(description, /Visitors: 140 vs 70 \(\+100%\)/);
   assert.match(description, /Active users: 28 vs 56 \(-50%\)/);
   assert.match(description, /Biggest movers: forecast created \+12 · forecast exported -7/);
+});
+
+test('the digest keeps beta apart: live numbers, records, features and pages stay live, and beta gets a short section', async () => {
+  const rows = [
+    ...dayRows('visit', [30, 10, 10, 10, 10, 10, 10, 10, 20], '2026-11-16'),
+    ...dayRows('active', [5, 5, 5, 5, 5, 5, 5, 5], '2026-11-16'),
+    ...dayRows('beta_visit', [8, 4, 4, 4, 4, 4, 4, 4, 2], '2026-11-16'),
+    ...dayRows('beta_active', [3, 1, 1, 1, 1, 1, 1, 1, 1], '2026-11-16'),
+  ];
+  const queries = [];
+  const analytics = async (url, init) => {
+    queries.push(init.body);
+    return Response.json({ data: [
+      { event: 'forecast_created', detail: '', beta: 0, day: '2026-11-16', count: 12 },
+      { event: 'forecast_created', detail: '', beta: 1, day: '2026-11-16', count: 5 },
+      { event: 'page_view', detail: '/', beta: 0, day: '2026-11-16', count: 40 },
+      { event: 'page_view', detail: '/forecast', beta: 1, day: '2026-11-16', count: 9 },
+    ] });
+  };
+  const { env, posts } = digestEnv(rows, { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.match(queries[0], /if\(position\('-beta' IN blob3\) > 0, 1, 0\) AS beta/, 'the events query groups by a documented beta flag, not every app version');
+  assert.match(queries[0], /GROUP BY event, detail, beta, day/);
+  const [payload] = posts;
+  assert.equal(payload.content, '🏆 New record: 30 visitors (previous best 20)', 'records are live only');
+  const description = payload.embeds[0].description;
+  assert.match(description, /\*\*Visitors:\*\* 30 \(\+200% vs 7-day avg 10\)/);
+  assert.match(description, /\*\*Active users:\*\* 5 /);
+  assert.match(description, /\*\*Top features:\*\* forecast created 12\b/, 'beta features are not in the live list');
+  assert.match(description, /\*\*Top pages:\*\* \/ 40(?!\d)/, 'beta pages are not in the live list');
+  assert.doesNotMatch(description, /\/forecast/);
+  assert.match(description, /\*\*Beta\*\* \(beta\.gfcweather\.com, counted apart from the live numbers above\)/);
+  assert.match(description, /\*\*Beta visitors:\*\* 8 \(\+100% vs 7-day avg 4\)/);
+  assert.match(description, /\*\*Beta active users:\*\* 3 \(\+200% vs 7-day avg 1\)/);
+  assert.match(description, /\*\*Beta top features:\*\* forecast created 5/);
+});
+
+test('the digest reads the beta flag whether Analytics Engine returns a number or a numeric string', async () => {
+  // "0" is truthy in JavaScript, so the live row must be read with Number(), not as a boolean.
+  for (const [liveFlag, betaFlag] of [[0, 1], ['0', '1']]) {
+    const analytics = async () => Response.json({ data: [
+      { event: 'forecast_created', detail: '', beta: liveFlag, day: '2026-11-16', count: 12 },
+      { event: 'forecast_created', detail: '', beta: betaFlag, day: '2026-11-16', count: 5 },
+    ] });
+    const { env, posts } = digestEnv(dayRows('beta_visit', [8], '2026-11-16'), { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
+    await worker.scheduled({ cron: '0 13 * * *' }, env);
+    const description = posts[0].embeds[0].description;
+    assert.match(description, /\*\*Top features:\*\* forecast created 12\b/, `live flag ${JSON.stringify(liveFlag)}`);
+    assert.match(description, /\*\*Beta top features:\*\* forecast created 5\b/, `beta flag ${JSON.stringify(betaFlag)}`);
+  }
+});
+
+test('the admin overview keeps showing only the live visit and active kinds', async () => {
+  const env = baseEnv();
+  env.TELEMETRY_DB.counts.set('visit|2026-11-17', 4);
+  env.TELEMETRY_DB.counts.set('active|2026-11-17', 2);
+  env.TELEMETRY_DB.counts.set('beta_visit|2026-11-17', 9);
+  env.TELEMETRY_DB.counts.set('beta_active|2026-11-17', 6);
+  const response = await readAdminData('/admin/overview', new URL('https://telemetry.gfcweather.com/admin/overview?days=7'), env, NOW);
+  const overview = await response.json();
+  assert.deepEqual(overview.dailyVisitors, [{ kind: 'visit', day: '2026-11-17', count: 4 }]);
+  assert.deepEqual(overview.dau, [{ kind: 'active', day: '2026-11-17', count: 2 }]);
+  assert.equal(overview.roughMau, 4);
+});
+
+test('a digest with no beta traffic still shows the beta section, at zero', async () => {
+  const { env, posts } = digestEnv(dayRows('visit', [3], '2026-11-16'), { env: { NOW: () => DIGEST_TUESDAY } });
+  await worker.scheduled({ cron: '0 13 * * *' }, env);
+  assert.match(posts[0].embeds[0].description, /\*\*Beta visitors:\*\* 0/);
+  assert.match(posts[0].embeds[0].description, /Feature and page breakdown unavailable/);
 });
 
 test('digest failures are logged without the webhook URL and never break the purge cron', async () => {
