@@ -67,6 +67,7 @@ footer .fine{text-align:center;margin:12px 0 0;font-size:.85rem}
 .plan .badge{position:absolute;top:18px;right:18px;font:600 .72rem "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase;background:var(--brand-blue);color:#fff;border-radius:999px;padding:5px 11px}
 .plan h2{margin:6px 0 4px;font-size:1.7rem}.plan .price{font-size:clamp(2.6rem,5vw,4rem);font-weight:700;letter-spacing:-.04em;line-height:1}.plan .price small{font-size:1rem;font-weight:500;color:var(--ink-soft);letter-spacing:0;margin-left:6px}
 .plan .alt{color:var(--ink-soft);margin:6px 0 18px}.plan .blurb{color:var(--ink-soft);line-height:1.6}
+.plan .trial-note{align-self:flex-start;margin:-8px 0 16px;padding:6px 13px;border-radius:999px;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.4);color:var(--accent-blue);font-size:.95rem;font-weight:600;line-height:1.45}
 .plan ul{margin:18px 0 24px;padding:0;list-style:none;display:grid;gap:10px;flex:1}.plan li{display:flex;gap:10px;line-height:1.5}.plan li:before{content:"✓";color:#4ade80;font-weight:700}
 [data-theme=light] .plan li:before{color:#15803d}
 .compare{width:100%;border-collapse:collapse;margin-top:18px;font-size:.98rem}

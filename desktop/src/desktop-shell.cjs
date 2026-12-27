@@ -5,6 +5,8 @@
  * title bar colours and the menu templates. Electron wiring lives in main.cjs.
  */
 
+const { isPrereleaseVersion } = require('./shared.cjs');
+
 const DESKTOP_IPC = Object.freeze({
   showMenu: 'gfc:show-app-menu',
   setTitleBarTheme: 'gfc:set-titlebar-theme',
@@ -69,18 +71,17 @@ const buildAppMenuTemplate = ({ onCommand, platform }) => [
 const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, onCommand, onCheckUpdates, onSetChannel, onReportProblem, onOpenLogs, onResetSignIn }) => [
   { label: `Version ${version} (${channel})`, enabled: false },
   // Left out where the app cannot update itself.
-  ...(onCheckUpdates ? [
-    { label: 'Check for updates', click: () => onCheckUpdates() },
-    {
-      label: 'Update channel',
-      submenu: Object.entries(channels).map(([id, label]) => ({
-        label,
-        type: 'radio',
-        checked: channel === id,
-        click: () => onSetChannel(id),
-      })),
-    },
-  ] : []),
+  ...(onCheckUpdates ? [{ label: 'Check for updates', click: () => onCheckUpdates() }] : []),
+  // Prerelease builds always use beta, so they get no channel choice.
+  ...(onCheckUpdates && !isPrereleaseVersion(version) ? [{
+    label: 'Update channel',
+    submenu: Object.entries(channels).map(([id, label]) => ({
+      label,
+      type: 'radio',
+      checked: channel === id,
+      click: () => onSetChannel(id),
+    })),
+  }] : []),
   { type: 'separator' },
   { label: 'Documentation', click: () => onCommand('documentation') },
   { label: 'Send feedback', click: () => onCommand('feedback') },

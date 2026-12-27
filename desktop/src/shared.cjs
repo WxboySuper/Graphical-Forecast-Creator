@@ -35,6 +35,18 @@ const isAllowedPermission = (permission, requestingUrl, appOrigin) => {
   }
 };
 
+/** The channel every prerelease build uses. */
+const PRERELEASE_CHANNEL = 'beta';
+
+/** Beta builds carry a suffix, such as 3.0.0-beta.83. Stable builds have plain X.Y.Z versions. */
+const isPrereleaseVersion = (version) => String(version).includes('-');
+
+/**
+ * The channel a build really uses. A prerelease build always uses beta, whatever channel was saved.
+ * Stable builds keep the channel the user chose.
+ */
+const channelForBuild = (version, channel) => (isPrereleaseVersion(version) ? PRERELEASE_CHANNEL : normalizeChannel(channel));
+
 /**
  * Maps a request path to a file inside `root`. Returns null when the path escapes `root`.
  * Paths without a file extension are app routes and fall back to index.html.
@@ -135,9 +147,11 @@ const normalizeAppOrigin = (value) => {
 
 module.exports = {
   CHANNELS,
+  channelForBuild,
   cleanUserAgent,
   isAllowedPermission,
   isPopupAllowed,
+  isPrereleaseVersion,
   normalizeAppOrigin,
   restoreAppOrigin,
   restoreAppReferrer,

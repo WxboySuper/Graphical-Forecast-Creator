@@ -78,6 +78,16 @@ describe('CloudToolbarButton', () => {
     expect(screen.getByTestId('modal-error')).toHaveTextContent('premium subscription has expired');
   });
 
+  test('clears the subscribe message when premium loads while the save dialog is open', () => {
+    const { rerender } = renderToolbar({ canSave: false, premiumActive: false });
+
+    openSaveModal();
+    rerender(<CloudToolbarButton {...defaultToolbarProps} canSave premiumActive />);
+
+    expect(screen.getByTestId('save-modal')).toBeInTheDocument();
+    expect(screen.queryByTestId('modal-error')).not.toBeInTheDocument();
+  });
+
   test('handles successful save', async () => {
     onSaveToCloud.mockResolvedValue();
     renderToolbar();
