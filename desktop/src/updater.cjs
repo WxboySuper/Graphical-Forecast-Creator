@@ -37,9 +37,7 @@ const checkForUpdates = async ({ manual = false, allowDowngrade = false } = {}) 
     return;
   }
   manualCheck = manual;
-  // A beta install that chose stable keeps allowing the downgrade until it lands on a stable build.
-  const onBetaBuild = app.getVersion().includes('-');
-  autoUpdater.allowDowngrade = allowDowngrade || (currentChannel === 'stable' && onBetaBuild);
+  autoUpdater.allowDowngrade = allowDowngrade;
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {

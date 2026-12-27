@@ -72,7 +72,7 @@ const buildMoreMenuTemplate = ({ version, channel, channels = CHANNEL_LABELS, on
   { label: `Version ${version} (${channel})`, enabled: false },
   // Left out where the app cannot update itself.
   ...(onCheckUpdates ? [{ label: 'Check for updates', click: () => onCheckUpdates() }] : []),
-  // Prerelease builds stay on beta until a stable desktop release exists, so they get no channel choice.
+  // Prerelease builds always use beta, so they get no channel choice.
   ...(onCheckUpdates && !isPrereleaseVersion(version) ? [{
     label: 'Update channel',
     submenu: Object.entries(channels).map(([id, label]) => ({

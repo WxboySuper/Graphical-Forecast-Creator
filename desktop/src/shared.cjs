@@ -19,14 +19,17 @@ const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_
 /** Each channel is one rolling GitHub release that holds only the newest installers and update metadata. */
 const feedUrlForChannel = (channel) => `${RELEASES_BASE}/desktop-channel-${normalizeChannel(channel)}`;
 
+/** The channel every prerelease build uses. */
+const PRERELEASE_CHANNEL = 'beta';
+
 /** Beta builds carry a suffix, such as 3.0.0-beta.83. Stable builds have plain X.Y.Z versions. */
 const isPrereleaseVersion = (version) => String(version).includes('-');
 
 /**
- * The channel a build really uses. A prerelease build stays on beta until a stable desktop release exists,
- * whatever channel was saved. Stable builds keep the channel the user chose.
+ * The channel a build really uses. A prerelease build always uses beta, whatever channel was saved.
+ * Stable builds keep the channel the user chose.
  */
-const channelForBuild = (version, channel) => (isPrereleaseVersion(version) ? 'beta' : normalizeChannel(channel));
+const channelForBuild = (version, channel) => (isPrereleaseVersion(version) ? PRERELEASE_CHANNEL : normalizeChannel(channel));
 
 /**
  * Maps a request path to a file inside `root`. Returns null when the path escapes `root`.
