@@ -4,6 +4,7 @@ import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
+import { resetKeyCache } from './feedback/auth.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -194,6 +195,58 @@ test('visit and active accept the body-less pings the app and marketing site act
   assert.equal(wrongType.status, 400);
   const eventNoType = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/event', { method: 'POST', headers: { origin: 'https://app.gfcweather.com' }, body: '{"event":"page_view","version":"2.0.0"}' }), baseEnv());
   assert.equal(eventNoType.status, 400);
+});
+
+// Throwaway Firebase-style signing key, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
+const firebaseProject = 'gfc-test';
+const firebaseKid = 'firebase-test-key';
+const firebaseSigning = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const firebaseJwk = { ...(await crypto.subtle.exportKey('jwk', firebaseSigning.publicKey)), kid: firebaseKid };
+async function firebaseIdToken(sub) {
+  const header = base64url({ alg: 'RS256', kid: firebaseKid });
+  const seconds = Math.floor(NOW / 1000);
+  const payload = base64url({ iss: `https://securetoken.google.com/${firebaseProject}`, aud: firebaseProject, exp: seconds + 3600, iat: seconds, auth_time: seconds, sub });
+  const message = `${header}.${payload}`;
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', firebaseSigning.privateKey, new TextEncoder().encode(message));
+  return `${message}.${Buffer.from(signature).toString('base64url')}`;
+}
+const activeEnv = (allowedOrigins) => {
+  resetKeyCache();
+  return Object.assign(baseEnv(), {
+    FIREBASE_PROJECT_ID: firebaseProject,
+    TELEMETRY_ALLOWED_ORIGINS: allowedOrigins,
+    JWKS_FETCH: async () => Response.json({ keys: [firebaseJwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
+  });
+};
+
+test('successful active pings count live users, beta users apart, and localhost not at all', async () => {
+  const env = activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com,http://localhost:5173');
+  const ping = (origin, sub) => firebaseIdToken(sub).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
+  const liveCount = () => env.TELEMETRY_DB.counts.get('active|2026-11-17');
+  const betaCount = () => env.TELEMETRY_DB.counts.get('beta_active|2026-11-17');
+
+  const live = await ping('https://app.gfcweather.com', 'user-a');
+  assert.equal(live.status, 204);
+  assert.equal(live.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
+  assert.equal(liveCount(), 1);
+  assert.equal(betaCount(), undefined);
+
+  assert.equal((await ping('https://app.gfcweather.com', 'user-a')).status, 204);
+  assert.equal(liveCount(), 1, 'the same live user counts once a day');
+
+  assert.equal((await ping('https://beta.gfcweather.com', 'user-a')).status, 204);
+  assert.equal(betaCount(), 1, 'the same user on beta is a beta active user');
+  assert.equal(liveCount(), 1, 'beta activity does not move the live count');
+
+  const local = await ping('http://localhost:5173', 'user-b');
+  assert.equal(local.status, 204, 'localhost gets the same success response');
+  assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(liveCount(), 1, 'localhost is not counted as live');
+  assert.equal(betaCount(), 1, 'localhost is not counted as beta');
+
+  assert.equal((await ping('https://app.gfcweather.com', 'user-b')).status, 204);
+  assert.equal(liveCount(), 2, 'a second live user is counted once');
+  assert.equal(betaCount(), 1);
 });
 
 test('a ping channel follows its origin: beta, live, no origin counted as live, and local development', () => {
