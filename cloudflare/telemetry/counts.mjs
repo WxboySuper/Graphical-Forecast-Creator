@@ -1,5 +1,6 @@
 import { KeysUnavailableError, verifyToken } from '../feedback/auth.mjs';
 import { json } from '../feedback/response.mjs';
+import { countKind, pingChannel } from './channel.mjs';
 import { dailyHash, recordUnique, utcDay } from './daily-counts.mjs';
 import { emptyObject, requestError } from './http.mjs';
 import { takeRateToken } from './rate-limit.mjs';
@@ -30,11 +31,14 @@ export async function countVisit(request, env, headers, now) {
   if (!(await takeRateToken(request, env))) return limited(headers);
   const payloadError = await acceptEmptyPayload(request, headers);
   if (payloadError) return payloadError;
+  const channel = pingChannel(request);
+  if (!channel) return new Response(null, { status: 204, headers });
   const day = utcDay(now);
   // Behind Cloudflare the IP is always present; a missing one only happens off-platform, where visits share one bucket.
   const visitor = JSON.stringify([request.headers.get('cf-connecting-ip'), request.headers.get('user-agent') ?? '']);
-  const hash = await dailyHash(env.TELEMETRY_HASH_SECRET, day, 'visit', visitor);
-  await recordUnique(env.TELEMETRY_DB, 'visit', day, hash);
+  const kind = countKind(channel, 'visit');
+  const hash = await dailyHash(env.TELEMETRY_HASH_SECRET, day, kind, visitor);
+  await recordUnique(env.TELEMETRY_DB, kind, day, hash);
   return new Response(null, { status: 204, headers });
 }
 
@@ -61,8 +65,11 @@ export async function countActive(request, env, headers, now) {
   if (payloadError) return payloadError;
   const auth = await activeClaims(request, env, headers);
   if (auth.response) return auth.response;
+  const channel = pingChannel(request);
+  if (!channel) return new Response(null, { status: 204, headers });
   const day = utcDay(now);
-  const hash = await dailyHash(env.TELEMETRY_HASH_SECRET, day, 'active', auth.claims.sub);
-  await recordUnique(env.TELEMETRY_DB, 'active', day, hash);
+  const kind = countKind(channel, 'active');
+  const hash = await dailyHash(env.TELEMETRY_HASH_SECRET, day, kind, auth.claims.sub);
+  await recordUnique(env.TELEMETRY_DB, kind, day, hash);
   return new Response(null, { status: 204, headers });
 }

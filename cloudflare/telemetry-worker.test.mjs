@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
+import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -193,6 +194,54 @@ test('visit and active accept the body-less pings the app and marketing site act
   assert.equal(wrongType.status, 400);
   const eventNoType = await fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/event', { method: 'POST', headers: { origin: 'https://app.gfcweather.com' }, body: '{"event":"page_view","version":"2.0.0"}' }), baseEnv());
   assert.equal(eventNoType.status, 400);
+});
+
+test('a ping channel follows its origin: beta, live, no origin counted as live, and local development', () => {
+  const channel = (origin) => pingChannel(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: origin ? { origin } : {} }));
+  assert.equal(channel('https://beta.gfcweather.com'), 'beta');
+  assert.equal(channel('https://app.gfcweather.com'), 'live');
+  assert.equal(channel('https://gfcweather.com'), 'live');
+  assert.equal(channel('https://gfc.weatherboysuper.com'), 'live');
+  assert.equal(channel(null), 'live', 'a ping without an Origin header is counted today, so it stays live');
+  assert.equal(channel('http://localhost:5173'), null);
+  assert.equal(channel('http://127.0.0.1:3000'), null);
+  assert.equal(countKind('beta', 'visit'), 'beta_visit');
+  assert.equal(countKind('live', 'active'), 'active', 'live keeps the original kind so existing hashes still match');
+});
+
+test('visits are counted under the channel of their origin, and localhost is accepted but not counted', async () => {
+  const env = Object.assign(baseEnv(), { TELEMETRY_ALLOWED_ORIGINS: 'https://beta.gfcweather.com,https://app.gfcweather.com,https://gfcweather.com,http://localhost:5173' });
+  const visit = (origin, ip = '192.0.2.40', headers = {}) => fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': ip, 'user-agent': 'test-agent', ...headers } }), env);
+
+  const beta = await visit('https://beta.gfcweather.com');
+  assert.equal(beta.status, 204);
+  assert.equal(beta.headers.get('access-control-allow-origin'), 'https://beta.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), undefined);
+
+  await visit('https://beta.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1, 'the same beta visitor counts once a day');
+
+  await visit('https://app.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 1, 'the same visitor on live is a separate count');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+
+  await visit('https://gfcweather.com', '192.0.2.41');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 2);
+
+  const local = await visit('http://localhost:5173', '192.0.2.42');
+  assert.equal(local.status, 204, 'localhost gets the same success response as before');
+  assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 2, 'localhost is not counted');
+  assert.equal(env.TELEMETRY_DB.counts.get('beta_visit|2026-11-17'), 1);
+
+  const noOrigin = await visit(null, '192.0.2.43');
+  assert.equal(noOrigin.status, 204);
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 3, 'a ping without an Origin is still counted as live');
+
+  const unlisted = await visit('https://evil.example', '192.0.2.44');
+  assert.equal(unlisted.status, 403, 'unlisted origins are still refused before counting');
+  assert.equal(env.TELEMETRY_DB.counts.get('visit|2026-11-17'), 3);
 });
 
 test('admin logs the Analytics Engine error body when a query fails', async () => {
