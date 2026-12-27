@@ -1,0 +1,20 @@
+server/billing.js
+  s_f905e49d971742::t_5050fe475c4059 278-285
+  s_f905e49d971742::t_bcf460fe645023 295-300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb0f7dc8cfc5a2aebeab955c961cce7c6765a5f9",
+  "prompts": {},
+  "sessions": {
+    "s_f905e49d971742": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e2c7ce3-465a-4f59-bd3b-2ae042f7038a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
