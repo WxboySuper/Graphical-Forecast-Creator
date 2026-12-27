@@ -231,6 +231,8 @@ export const buildSite = ({ root = ROOT, outDir = path.join(root, 'marketing', '
     defaultDescription: site.description,
     premiumTrialNote: showPremiumTrial ? partials['pricing-trial-note'] : '',
     premiumTrialFaq: showPremiumTrial ? partials['pricing-trial-faq'] : '',
+    // Partials are inserted as raw values, so render the call to action here to fill in {{ appUrl }}.
+    premiumCta: renderTemplate((showPremiumTrial ? partials['pricing-trial-cta'] : partials['pricing-premium-cta']).replace(/\r?\n$/, ''), site),
     cssHref: emitStyles(outDir, srcDir, fontUrls),
     scripts: emitScripts(outDir, srcDir),
     ...emitMaplibre(outDir, root),

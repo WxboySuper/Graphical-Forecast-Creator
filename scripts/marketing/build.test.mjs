@@ -85,6 +85,8 @@ describe('page front matter safety', () => {
       for (const dir of ['pages', 'partials', 'data', 'styles', 'scripts']) mkdirSync(path.join(src, dir), { recursive: true });
       writeFileSync(path.join(src, 'data', 'site.json'), JSON.stringify({ siteUrl: 'https://example.test', description: 'd' }));
       writeFileSync(path.join(src, 'partials', 'layout.html'), '{{{ content }}}');
+      writeFileSync(path.join(src, 'partials', 'pricing-premium-cta.html'), '');
+      writeFileSync(path.join(src, 'partials', 'pricing-trial-cta.html'), '');
       writeFileSync(path.join(src, 'scripts', 'site.js'), '1');
       writeFileSync(path.join(src, 'scripts', 'theme.js'), '1');
       writeFileSync(path.join(src, 'pages', 'x.html'), ['---', ...frontMatter, '---', 'body'].join('\n'));
@@ -148,6 +150,12 @@ describe('marketing site build', () => {
     assert.doesNotMatch(read('pricing/index.html'), /trial/i);
   });
 
+  it('keeps the single Upgrade in your account button on the default pricing page', () => {
+    const pricing = read('pricing/index.html');
+    assert.ok(pricing.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
+    assert.doesNotMatch(pricing, /Try for Free|plan-cta/);
+  });
+
   it('adds the trial note and first pricing FAQ only as part of the enabled pricing page', () => {
     const enabledOutDir = mkdtempSync(path.join(os.tmpdir(), 'gfc-marketing-'));
     try {
@@ -155,6 +163,10 @@ describe('marketing site build', () => {
       const pricing = readFileSync(path.join(enabledOutDir, 'pricing/index.html'), 'utf8');
       const premiumPlan = /<article class="plan featured reveal">([\s\S]*?)<\/article>/.exec(pricing)?.[1];
       assert.ok(premiumPlan?.includes('Try Premium free for one month. No card needed to start.'));
+      assert.ok(premiumPlan?.includes('<a class="btn btn-primary" href="https://app.gfcweather.com/account">Try for Free</a>'));
+      assert.ok(premiumPlan?.includes('<a class="btn btn-ghost" href="https://app.gfcweather.com/account">Upgrade in your account</a>'));
+      assert.ok(premiumPlan.indexOf('>Try for Free</a>') < premiumPlan.indexOf('>Upgrade in your account</a>'));
+      assert.ok(!premiumPlan?.includes('btn btn-primary" href="https://app.gfcweather.com/account">Upgrade in your account'));
       const firstQuestion = /<div class="faqlist">\s*<div class="qa"><button[^>]+>([^<]+)/.exec(pricing)?.[1];
       assert.equal(firstQuestion, 'Is there a free trial of Premium?');
       assert.ok(pricing.includes('Yes. You can try Premium free for one month, and no card is required to start. If you already plan to renew, you can choose to add a card. Nothing is charged unless you add a card. If you do not add a card, the trial pauses when the month ends. Your saved custom products stay, but new saves and edits lock until you add a card. Each account and each verified email can use one trial. Existing customers can use a trial too.'));
