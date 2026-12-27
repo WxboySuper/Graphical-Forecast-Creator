@@ -1,0 +1,21 @@
+docs/operations/telemetry.md
+  s_5cc49343807c53::t_15fede6bdbc3a7 17-40
+CHANGELOG.md
+  s_5cc49343807c53::t_d3a17973649db0 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ee80c58482db26e5b6bb5d520aa1ecc72f1cac1",
+  "prompts": {},
+  "sessions": {
+    "s_5cc49343807c53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22200bc4-e9ff-4c11-89a0-bd6e6a37eed5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
