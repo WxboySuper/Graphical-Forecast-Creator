@@ -48,6 +48,9 @@ const httpsRedirect = (url, env) => {
   return redirect(url, isWww ? env.CANONICAL_HOST : url.hostname);
 };
 
+/** /downloads is an alias that sends people to the download page. */
+const downloadsAliasRedirect = (url) => (isDownloadsAlias(url.pathname) ? marketingRedirect(new URL(`/download/${url.search}`, url).href) : null);
+
 const validateEnvironment = (env) => {
   if (!hasMarketingAssets(env)) return serviceUnavailable('The marketing assets binding is missing.');
   const appOrigin = parseAppOrigin(env?.APP_ORIGIN);
@@ -78,10 +81,8 @@ export default {
     const configuration = validateEnvironment(env);
     if (configuration instanceof Response) return configuration;
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
-    const siteRedirect = appRedirect ?? canonicalRedirect(url, env);
+    const siteRedirect = appRedirect ?? canonicalRedirect(url, env) ?? downloadsAliasRedirect(url);
     if (siteRedirect) return siteRedirect;
-    // /downloads is an alias that sends people to the download page.
-    if (isDownloadsAlias(url.pathname)) return marketingRedirect(new URL(`/download/${url.search}`, url).href);
     const platform = downloadPlatform(url.pathname);
     if (platform) return downloadRedirect(request, platform);
     if (isApiPath(url.pathname)) return proxyMarketingApi(request, env, configuration.appOrigin);
