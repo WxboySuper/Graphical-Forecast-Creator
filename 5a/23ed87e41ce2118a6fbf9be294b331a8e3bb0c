@@ -1,0 +1,19 @@
+src/billing/EntitlementProvider.test.tsx
+  s_f905e49d971742::t_2bf4ae0aee7bef 420-446
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5a23ed87e41ce2118a6fbf9be294b331a8e3bb0c",
+  "prompts": {},
+  "sessions": {
+    "s_f905e49d971742": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e2c7ce3-465a-4f59-bd3b-2ae042f7038a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
