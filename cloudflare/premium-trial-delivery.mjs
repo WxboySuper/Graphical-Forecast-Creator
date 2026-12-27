@@ -5,7 +5,9 @@ const REPLY_TO = 'contact@gfcweather.com';
 const BATCH_SIZE = 50;
 
 export async function deliverTrialReminders(db, env, { sendEmail } = {}) {
-  // The Cloudflare Email Sending binding (send_email) is not configured on any Worker yet.
+  // The Cloudflare Email Sending binding (send_email) PREMIUM_TRIAL_EMAIL is declared in the beta and
+  // production Clerk+D1 Wrangler configs, but it takes effect only after a future deploy, and
+  // delivery still requires the trial flag.
   const binding = env.PREMIUM_TRIAL_EMAIL;
   if (!trial.premiumTrialEnabled(env) || typeof binding?.send !== 'function') return;
   const send = sendEmail ?? ((message) => binding.send(message));

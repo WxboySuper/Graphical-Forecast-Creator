@@ -55,6 +55,9 @@
       "bucket_name": "gfc-production-tstm"
     }
   ],
+  // Premium trial reminders (premium-trial-delivery.mjs) send through Cloudflare Email Sending.
+  // Declared only: it takes effect after a future deploy, and delivery still requires the trial flag.
+  "send_email": [{ "name": "PREMIUM_TRIAL_EMAIL", "allowed_sender_addresses": ["contact@gfcweather.com"] }],
   // VPS limits, enforced per Cloudflare location. Own namespaces, so production never shares counters with beta.
   "ratelimits": [
     { "name": "SENTRY_TUNNEL_RATE_LIMIT", "namespace_id": "2201", "simple": { "limit": 120, "period": 60 } },
