@@ -1,0 +1,21 @@
+marketing/src/data/releases.json
+  s_0c2c60298d09e1::t_5dca8a5e75dd65 3-62,64-81,317
+  s_0c2c60298d09e1::t_ece0c062848499 63
+  s_0c2c60298d09e1::t_4ff1851d29e5a1 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e12a6465d6fd72746f714e06fcd0f85dc991f04",
+  "prompts": {},
+  "sessions": {
+    "s_0c2c60298d09e1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "838cbd0f-b8fe-4e8a-a9fc-d780be328a87",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
