@@ -2,17 +2,134 @@
 title: Download | Graphical Forecast Creator
 path: /download
 bodyClass: page-download
-description: Download the Graphical Forecast Creator desktop beta for Windows, macOS, or Linux.
+description: Download the Graphical Forecast Creator desktop beta for Windows, macOS, or Linux, with install, update, and uninstall steps.
 ---
 <div class="page">
-<section class="download wrap" aria-labelledby="download-title">
- <p class="eyebrow">Desktop beta</p><h1 class="big" id="download-title">Get GFC for your computer.</h1>
- <p class="lede">Each button downloads the newest beta installer for that system.</p>
- <div class="download-grid">
-  <article class="card"><p class="eyebrow">Windows · Beta</p><h2>Windows</h2><a class="btn btn-primary" href="/download/windows" aria-label="Download GFC for Windows beta">Download .exe</a></article>
-  <article class="card"><p class="eyebrow">Linux · Beta</p><h2>Linux</h2><a class="btn btn-primary" href="/download/linux" aria-label="Download GFC for Linux beta">Download AppImage</a></article>
-  <article class="card"><p class="eyebrow">macOS · Beta · Unsigned</p><h2>macOS</h2><a class="btn btn-primary" href="/download/macos" aria-label="Download unsigned GFC for macOS beta">Download .dmg</a><p class="download-note">After downloading, right-click the app and choose Open.</p></article>
+<div class="wrap pagehead reveal">
+ <p class="eyebrow">Desktop beta</p>
+ <h1>Get GFC for your computer.</h1>
+ <p class="lede">The desktop app opens GFC in its own window. It is a beta, so expect rough edges.</p>
+</div>
+
+<section class="wrap" aria-label="Downloads">
+ <div class="download-grid reveal">
+  <article class="card">
+   <p class="eyebrow">Windows · Beta</p>
+   <h2>Windows</h2>
+   <p class="download-note">64-bit installer. Updates itself.</p>
+   <a class="btn btn-primary" href="/download/windows" aria-label="Download GFC for Windows beta">Download .exe</a>
+  </article>
+  <article class="card">
+   <p class="eyebrow">macOS · Beta · Unsigned</p>
+   <h2>macOS</h2>
+   <p class="download-note">Apple silicon and Intel. Download a new version to update.</p>
+   <a class="btn btn-primary" href="/download/macos" aria-label="Download unsigned GFC for macOS beta">Download .dmg</a>
+  </article>
+  <article class="card">
+   <p class="eyebrow">Linux · Beta</p>
+   <h2>Linux</h2>
+   <p class="download-note">64-bit AppImage. Updates itself.</p>
+   <a class="btn btn-primary" href="/download/linux" aria-label="Download GFC for Linux beta">Download AppImage</a>
+  </article>
  </div>
- <p class="download-note">Looking for an older build? <a href="https://github.com/WxboySuper/Graphical-Forecast-Creator/releases">See all releases</a>.</p>
+ <p class="download-note">Want an older build? <a href="https://github.com/WxboySuper/Graphical-Forecast-Creator/releases">See all releases</a>.</p>
+</section>
+
+<section class="section wrap" aria-labelledby="install-h">
+ <div class="reveal">
+  <p class="eyebrow">Install</p>
+  <h2 class="big" id="install-h">Step by step.</h2>
+ </div>
+ <div class="grid cols-3">
+  <article class="card reveal">
+   <p class="eyebrow">Windows</p>
+   <h3>Install on Windows</h3>
+   <ol class="install-steps">
+    <li>Run the .exe you downloaded.</li>
+    <li>Windows shows "Windows protected your PC". Click <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li>The installer sets GFC up for your user account only. It does not ask for administrator rights.</li>
+    <li>Open GFC from the Start menu.</li>
+   </ol>
+   <p class="download-note">The warning appears because the installer is not code-signed yet.</p>
+  </article>
+  <article class="card reveal">
+   <p class="eyebrow">macOS</p>
+   <h3>Install on macOS</h3>
+   <ol class="install-steps">
+    <li>Open the .dmg and drag GFC into Applications.</li>
+    <li>Open GFC from Applications. macOS blocks it, so click <b>Done</b>.</li>
+    <li>Open System Settings, go to <b>Privacy &amp; Security</b>, scroll to <b>Security</b>, and click <b>Open Anyway</b> next to GFC.</li>
+    <li>Enter your password if asked, then open GFC again.</li>
+   </ol>
+   <p class="download-note">If you do not see Open Anyway, try opening GFC again first. The build is not notarized by Apple yet.</p>
+  </article>
+  <article class="card reveal">
+   <p class="eyebrow">Linux</p>
+   <h3>Run the AppImage</h3>
+   <ol class="install-steps">
+    <li>Save the .AppImage file to a folder you can find again.</li>
+    <li>Make it runnable: <code>chmod +x GFC-*.AppImage</code></li>
+    <li>Double-click it, or run <code>./GFC-*.AppImage</code> from that folder.</li>
+   </ol>
+   <p class="download-note">There is nothing to install. The AppImage is the app.</p>
+  </article>
+ </div>
+</section>
+
+<section class="section wrap" aria-labelledby="update-h">
+ <div class="reveal">
+  <p class="eyebrow">Updating</p>
+  <h2 class="big" id="update-h">Windows and Linux update themselves.</h2>
+ </div>
+ <div class="grid cols-2">
+  <article class="card reveal">
+   <p class="eyebrow">Windows and Linux</p>
+   <h3>Automatic updates</h3>
+   <p>GFC checks for a new beta about every four hours and downloads it in the background. When it is ready, GFC asks you to restart now or later. Choose later and the update installs when you quit.</p>
+   <p class="download-note">To check now, open the More menu and choose Check for updates.</p>
+  </article>
+  <article class="card reveal">
+   <p class="eyebrow">macOS</p>
+   <h3>Manual updates</h3>
+   <p>The macOS build does not update itself. Download the newest .dmg from this page, drag GFC into Applications, and replace the old copy. Your saved forecasts stay where they are.</p>
+  </article>
+ </div>
+</section>
+
+<section class="section wrap" aria-labelledby="uninstall-h">
+ <div class="reveal">
+  <p class="eyebrow">Uninstalling</p>
+  <h2 class="big" id="uninstall-h">Remove the app.</h2>
+ </div>
+ <div class="grid cols-3">
+  <article class="card reveal">
+   <p class="eyebrow">Windows</p>
+   <h3>Uninstall</h3>
+   <p>Open Settings, go to Apps, then Installed apps. Choose Graphical Forecast Creator and select Uninstall.</p>
+  </article>
+  <article class="card reveal">
+   <p class="eyebrow">macOS</p>
+   <h3>Uninstall</h3>
+   <p>Quit GFC, then drag it from Applications to the Trash.</p>
+  </article>
+  <article class="card reveal">
+   <p class="eyebrow">Linux</p>
+   <h3>Uninstall</h3>
+   <p>Quit GFC, then delete the .AppImage file.</p>
+  </article>
+ </div>
+ <p class="callout reveal"><b>Your data stays.</b> Uninstalling does not delete saved forecasts or settings. They stay in the app's data folder: <code>%APPDATA%\Graphical Forecast Creator</code> on Windows, <code>~/Library/Application Support/Graphical Forecast Creator</code> on macOS, or <code>~/.config/Graphical Forecast Creator</code> on Linux. Delete that folder to remove them too, but only after you have saved anything you need. Forecasts kept only on this computer cannot be recovered.</p>
+</section>
+
+<section class="faq wrap" id="faq" aria-labelledby="faq-h">
+ <div class="reveal"><h2 class="big" id="faq-h">Download questions.</h2></div>
+ <div class="faqlist">
+  <div class="qa"><button aria-expanded="false" aria-controls="d1" id="dq1">Is the desktop app the same as the website?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d1" role="region" aria-labelledby="dq1"><div><p>It is the beta build of GFC in its own window. The beta can have features the main site does not have yet, and it can have bugs. To report one, open the More menu and choose Report a problem.</p></div></div></div>
+  <div class="qa"><button aria-expanded="false" aria-controls="d2" id="dq2">Why does Windows warn me?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d2" role="region" aria-labelledby="dq2"><div><p>The installer is not code-signed yet, so Windows SmartScreen does not know who published it. Click More info, then Run anyway. The source code is public on <a href="https://github.com/WxboySuper/Graphical-Forecast-Creator">GitHub</a> if you want to read it.</p></div></div></div>
+  <div class="qa"><button aria-expanded="false" aria-controls="d3" id="dq3">Why does macOS block the app?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d3" role="region" aria-labelledby="dq3"><div><p>The macOS build is not signed with an Apple developer certificate or notarized by Apple yet. Follow the macOS steps above to open it once in System Settings.</p></div></div></div>
+  <div class="qa"><button aria-expanded="false" aria-controls="d4" id="dq4">Where are my forecasts saved?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d4" role="region" aria-labelledby="dq4"><div><p>On this computer, in the app's data folder. Premium adds cloud storage, so you can open the same forecasts from other devices. See <a href="/pricing/">Pricing</a>.</p></div></div></div>
+  <div class="qa"><button aria-expanded="false" aria-controls="d5" id="dq5">Is there an app for phones or tablets?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d5" role="region" aria-labelledby="dq5"><div><p>No. The desktop app is for Windows, macOS, and Linux. On a phone or tablet, use GFC in the browser at <a href="https://gfcweather.com/">gfcweather.com</a>.</p></div></div></div>
+  <div class="qa"><button aria-expanded="false" aria-controls="d6" id="dq6">Is this official?<span class="pm" aria-hidden="true">+</span></button><div class="ans" id="d6" role="region" aria-labelledby="dq6"><div><p>No. Forecasts made in GFC are unofficial and not for safety decisions. For official outlooks, watches, and warnings, use <a href="https://www.weather.gov/">weather.gov</a>.</p></div></div></div>
+ </div>
 </section>
 </div>
