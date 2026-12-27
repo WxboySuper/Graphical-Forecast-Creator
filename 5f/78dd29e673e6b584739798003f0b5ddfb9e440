@@ -1,0 +1,19 @@
+src/tailwind.generated.css
+  s_ef3f65736d5e7e::t_0e7b343fc45453 927-928
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f78dd29e673e6b584739798003f0b5ddfb9e440",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

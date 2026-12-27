@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_ef3f65736d5e7e::t_ebe3bd191c7865 20
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_ef3f65736d5e7e::t_481c1393c2894a 502,504
+src/tailwind.generated.css
+  s_ef3f65736d5e7e::t_4de0a125fc27c3 927-928,1489-1491
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a34d8855ba24681388b224d7d0e78d08e5cb2a0",
+  "prompts": {},
+  "sessions": {
+    "s_ef3f65736d5e7e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b15e-0ac9-7830-89e8-d1774f3a55f6",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
