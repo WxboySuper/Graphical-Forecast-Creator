@@ -1,0 +1,19 @@
+src/features/yearInForecasting/shiftLettering.ts
+  s_24dd1b71123846::t_249a7d4850f491 36-37,51,66,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "841749e4e5297f2df56312a8d16cce71406a7c0d",
+  "prompts": {},
+  "sessions": {
+    "s_24dd1b71123846": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b944-7bd6-78f3-bb72-1b7ab477e06a",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
