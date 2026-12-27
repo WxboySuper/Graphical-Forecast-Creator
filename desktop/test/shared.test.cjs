@@ -8,6 +8,7 @@ const test = require('node:test');
 const {
   cleanUserAgent,
   feedUrlForChannel,
+  isAllowedPermission,
   isPopupAllowed,
   normalizeAppOrigin,
   normalizeChannel,
@@ -66,6 +67,20 @@ test('remembers the chosen channel and falls back to the build default', () => {
 test('strips the Electron tokens from the user agent', () => {
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) gfc-desktop/0.1.1 GraphicalForecastCreator/0.1.1 Chrome/146.0.0.0 Electron/45.8.2 Safari/537.36';
   assert.equal(cleanUserAgent(ua), 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36');
+});
+
+test('the app grants only clipboard writes and fullscreen, and only to its own origin', () => {
+  const app = 'https://app.gfcweather.com';
+  assert.equal(isAllowedPermission('clipboard-sanitized-write', `${app}/forecast`, app), true);
+  assert.equal(isAllowedPermission('fullscreen', app, app), true, 'the permission check passes a bare origin');
+  for (const permission of ['notifications', 'geolocation', 'media', 'clipboard-read', 'midi', 'pointerLock']) {
+    assert.equal(isAllowedPermission(permission, app, app), false, `${permission} is refused`);
+  }
+  assert.equal(isAllowedPermission('fullscreen', 'https://accounts.google.com', app), false, 'a sign-in page is not the app');
+  assert.equal(isAllowedPermission('fullscreen', 'https://app.gfcweather.com.evil.example', app), false);
+  assert.equal(isAllowedPermission('fullscreen', 'http://app.gfcweather.com', app), false);
+  assert.equal(isAllowedPermission('clipboard-sanitized-write', 'https://evil.example', app), false);
+  assert.equal(isAllowedPermission('fullscreen', undefined, app), false, 'a request without an origin is refused');
 });
 
 test('only sign-in hosts may open a popup', () => {
