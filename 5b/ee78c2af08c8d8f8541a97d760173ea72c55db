@@ -1,0 +1,98 @@
+docs/agents/feature-exposure.md
+  s_fc67354ae66369::t_ecba74ff02090f 56-67
+server/billing.js
+  s_fc67354ae66369::t_ecba74ff02090f 41-44,265-323,325,351,362-366,391-403,502-511,514-516,524-528,580-583,615,697
+server/premium-trial-store.js
+  s_fc67354ae66369::t_ecba74ff02090f 1-65
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 13,1539-1541,1554-1774,3598-3657
+src/billing/PremiumTrialReminder.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 1-65
+marketing/src/pages/pricing.html
+  s_fc67354ae66369::t_ecba74ff02090f 35,43,70
+server/billing-config-route.test.js
+  s_fc67354ae66369::t_ecba74ff02090f 1-35
+cloudflare/migrations/0011_premium_trials.sql
+  s_fc67354ae66369::t_ecba74ff02090f 1-20
+server/premium-trial.js
+  s_fc67354ae66369::t_ecba74ff02090f 1-76
+CHANGELOG.md
+  s_fc67354ae66369::t_93a2f7e6c00d95 12,63
+  s_fc67354ae66369::t_aa7158dc5f1831 62
+marketing/src/partials/pricing-trial-note.html
+  s_fc67354ae66369::t_ecba74ff02090f 1
+package.json
+  s_fc67354ae66369::t_ecba74ff02090f 3
+marketing/src/partials/pricing-trial-faq.html
+  s_fc67354ae66369::t_ecba74ff02090f 1
+scripts/v3-testmode/setup.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 20,23-24
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_fc67354ae66369::t_ecba74ff02090f 45-47
+src/billing/EntitlementProvider.test.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 420-446
+cloudflare/premium-trial.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 1-37
+marketing/src/partials/pricing-premium-cta.html
+  s_fc67354ae66369::t_ecba74ff02090f 1
+src/pages/AccountBillingCard.test.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 122-159
+cloudflare/premium-trial.test.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 1-163
+server/billing-webhook.test.js
+  s_fc67354ae66369::t_ecba74ff02090f 11-13,22,73,214-295
+src/pages/AccountBillingCard.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 17,130-131,144-146,149,153-154,163,167-168,200-202,212-245
+server/flags.json
+  s_fc67354ae66369::t_ecba74ff02090f 4
+cloudflare/beta-clerk-d1-worker.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 23-29,77,137,234-236,255-329,337-349,1177,1255-1263,1494,1600-1615,1751,1765-1768,2196-2205
+marketing/src/partials/pricing-trial-cta.html
+  s_fc67354ae66369::t_ecba74ff02090f 1-4
+marketing/src/styles/20-pages.css
+  s_fc67354ae66369::t_ecba74ff02090f 70
+cloudflare/beta-worker-auth.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 94,107,115,120-121,125,130
+server/premium-trial-checkout.js
+  s_fc67354ae66369::t_ecba74ff02090f 1-64
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_fc67354ae66369::t_ecba74ff02090f 1-3
+server/billing-config.js
+  s_fc67354ae66369::t_ecba74ff02090f 7-8,147
+src/billing/EntitlementProvider.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 37-38,44-45,47,56,71-73,91-92,96,143,200,507-508,511-514,585,589-593,602,605
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 62-66,70-71,76,82
+scripts/marketing/build.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 16,220,223-224,232-235
+cloudflare/premium-trial-delivery.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 1-69
+src/App.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 27,174
+scripts/marketing/build.test.mjs
+  s_fc67354ae66369::t_ecba74ff02090f 2,88-89,142,149-178
+server/billing-config.test.js
+  s_fc67354ae66369::t_ecba74ff02090f 105-121
+server/billing-entitlement-builders.js
+  s_fc67354ae66369::t_ecba74ff02090f 7-8,56
+src/components/CloudCycleManager/CloudToolbarButton.test.tsx
+  s_fc67354ae66369::t_ecba74ff02090f 81-90
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_fc67354ae66369::t_ecba74ff02090f 58-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5bee78c2af08c8d8f8541a97d760173ea72c55db",
+  "prompts": {},
+  "sessions": {
+    "s_fc67354ae66369": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2adf61aa-ba70-4430-a72d-1bddfeb31ff5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
