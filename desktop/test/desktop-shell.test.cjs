@@ -11,13 +11,39 @@ const {
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
   isDesktopCommand,
+  isMainFrameLoadFailure,
+  isPageProcessFailure,
   isTrustedAppFrame,
   nameSaveDialog,
   normalizeTitleBarTheme,
+  pageRecoveryChoice,
+  pageRecoveryDialog,
   titleBarOverlayFor,
 } = require('../src/desktop-shell.cjs');
 
 const APP_ORIGIN = 'https://app.gfcweather.com';
+
+test('a failed main-frame load gets the recovery dialog, but an aborted load and a sub-frame failure do not', () => {
+  assert.equal(isMainFrameLoadFailure(-102, true), true, 'ERR_CONNECTION_REFUSED on the main frame');
+  assert.equal(isMainFrameLoadFailure(-3, true), false, 'ERR_ABORTED is a normal navigation');
+  assert.equal(isMainFrameLoadFailure(-102, false), false, 'a failed iframe is not the page');
+});
+
+test('a page process that exits unexpectedly gets the dialog, but a clean exit does not', () => {
+  assert.equal(isPageProcessFailure('crashed'), true);
+  assert.equal(isPageProcessFailure('killed'), true);
+  assert.equal(isPageProcessFailure('clean-exit'), false);
+});
+
+test('the recovery dialog offers Reload as the default and Quit as cancel', () => {
+  const dialog = pageRecoveryDialog('gone');
+  assert.deepEqual(dialog.buttons, ['Reload', 'Quit']);
+  assert.equal(dialog.defaultId, 0);
+  assert.equal(dialog.cancelId, 1);
+  assert.equal(dialog.type, 'error');
+  assert.equal(pageRecoveryChoice(0), 'reload');
+  assert.equal(pageRecoveryChoice(1), 'quit');
+});
 
 test('title bar themes map to the navbar colours in light and dark mode', () => {
   assert.deepEqual(titleBarOverlayFor('light'), { color: '#ffffff', symbolColor: '#0f172a', height: TITLE_BAR_HEIGHT });
