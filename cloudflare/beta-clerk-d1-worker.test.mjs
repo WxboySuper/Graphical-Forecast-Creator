@@ -4177,3 +4177,20 @@ test('desktop sign-in ticket treats a Clerk reply without a token as a failure',
     assert.equal(response.status, 502);
   });
 });
+
+test('migrated accounts awaiting verification can subscribe unless they carried a subscription', async () => {
+  const cases = [
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: null, stripeSubscriptionId: null, pendingStripeSync: false }, status: 200 },
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', pendingStripeSync: false }, status: 409 },
+  ];
+  for (const { entitlement, status } of cases) {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify(entitlement));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, status, `${entitlement.stripeSubscriptionId}: ${await response.clone().text()}`);
+    }, () => Response.json({ url: 'https://checkout.stripe.test/session' }));
+  }
+});
