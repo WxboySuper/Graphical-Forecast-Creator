@@ -55,7 +55,7 @@ const DIGEST_WINDOWS = new Set(Array.from({ length: 90 }, (_, index) => index + 
 
 export function buildEventsDigestQuery(days) {
   if (!DIGEST_WINDOWS.has(days)) throw new RangeError('days must be an integer from 1 to 90');
-  return `SELECT blob1 AS event, blob2 AS detail, position(blob3, '-beta') > 0 AS beta, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, beta, day LIMIT 10000`;
+  return `SELECT blob1 AS event, blob2 AS detail, if(position('-beta' IN blob3) > 0, 1, 0) AS beta, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, beta, day LIMIT 10000`;
 }
 
 function totals(rows, keyOf) {

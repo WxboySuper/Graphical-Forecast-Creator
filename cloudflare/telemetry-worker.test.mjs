@@ -717,7 +717,7 @@ test('the digest keeps beta apart: live numbers, records, features and pages sta
   };
   const { env, posts } = digestEnv(rows, { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
   await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.match(queries[0], /position\(blob3, '-beta'\) > 0 AS beta/, 'the events query groups by a beta flag, not every app version');
+  assert.match(queries[0], /if\(position\('-beta' IN blob3\) > 0, 1, 0\) AS beta/, 'the events query groups by a documented beta flag, not every app version');
   assert.match(queries[0], /GROUP BY event, detail, beta, day/);
   const [payload] = posts;
   assert.equal(payload.content, '🏆 New record: 30 visitors (previous best 20)', 'records are live only');
@@ -731,6 +731,21 @@ test('the digest keeps beta apart: live numbers, records, features and pages sta
   assert.match(description, /\*\*Beta visitors:\*\* 8 \(\+100% vs 7-day avg 4\)/);
   assert.match(description, /\*\*Beta active users:\*\* 3 \(\+200% vs 7-day avg 1\)/);
   assert.match(description, /\*\*Beta top features:\*\* forecast created 5/);
+});
+
+test('the digest reads the beta flag whether Analytics Engine returns a number or a numeric string', async () => {
+  // "0" is truthy in JavaScript, so the live row must be read with Number(), not as a boolean.
+  for (const [liveFlag, betaFlag] of [[0, 1], ['0', '1']]) {
+    const analytics = async () => Response.json({ data: [
+      { event: 'forecast_created', detail: '', beta: liveFlag, day: '2026-11-16', count: 12 },
+      { event: 'forecast_created', detail: '', beta: betaFlag, day: '2026-11-16', count: 5 },
+    ] });
+    const { env, posts } = digestEnv(dayRows('beta_visit', [8], '2026-11-16'), { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
+    await worker.scheduled({ cron: '0 13 * * *' }, env);
+    const description = posts[0].embeds[0].description;
+    assert.match(description, /\*\*Top features:\*\* forecast created 12\b/, `live flag ${JSON.stringify(liveFlag)}`);
+    assert.match(description, /\*\*Beta top features:\*\* forecast created 5\b/, `beta flag ${JSON.stringify(betaFlag)}`);
+  }
 });
 
 test('the admin overview keeps showing only the live visit and active kinds', async () => {
