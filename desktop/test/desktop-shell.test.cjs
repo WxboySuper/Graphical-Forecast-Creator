@@ -18,6 +18,7 @@ const {
   normalizeTitleBarTheme,
   pageRecoveryChoice,
   pageRecoveryDialog,
+  shouldOfferPageRecovery,
   titleBarOverlayFor,
 } = require('../src/desktop-shell.cjs');
 
@@ -43,6 +44,13 @@ test('the recovery dialog offers Reload as the default and Quit as cancel', () =
   assert.equal(dialog.type, 'error');
   assert.equal(pageRecoveryChoice(0), 'reload');
   assert.equal(pageRecoveryChoice(1), 'quit');
+});
+
+test('no recovery dialog while the app is quitting, while one is open, or without a window', () => {
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: false, hasWindow: true }), true);
+  assert.equal(shouldOfferPageRecovery({ quitting: true, dialogOpen: false, hasWindow: true }), false, 'quit or quitAndInstall in progress');
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: true, hasWindow: true }), false);
+  assert.equal(shouldOfferPageRecovery({ quitting: false, dialogOpen: false, hasWindow: false }), false);
 });
 
 test('title bar themes map to the navbar colours in light and dark mode', () => {
