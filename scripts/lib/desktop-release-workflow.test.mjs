@@ -54,3 +54,12 @@ test('unsigned macOS installers are built and published only for beta', () => {
 test('packaging passes the auth backend to prepare-web', () => {
   assert.match(workflow, /AUTH_BACKEND: \$\{\{ steps\.target\.outputs\.auth_backend \}\}[\s\S]*prepare-web\.mjs [^\n]*"\$AUTH_HOSTS" "\$AUTH_BACKEND"/);
 });
+
+test('the desktop web build gets the Sentry address, so installed apps report errors', () => {
+  const buildStep = workflow.split('- name: Build the web app')[1].split('- name: ')[0];
+  assert.match(buildStep, /VITE_SENTRY_DSN: \$\{\{ secrets\.VITE_SENTRY_DSN \}\}/);
+  assert.match(buildStep, /VITE_SENTRY_ENVIRONMENT: \$\{\{ steps\.target\.outputs\.build_target \}\}/);
+  const caller = fs.readFileSync(new URL('../../.github/workflows/release-beta.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const call = caller.split('uses: ./.github/workflows/desktop-release.yml')[1].split(/\n {2}\S/)[0];
+  assert.match(call, /VITE_SENTRY_DSN: \$\{\{ secrets\.VITE_SENTRY_DSN \}\}/);
+});
