@@ -1,0 +1,28 @@
+cloudflare/beta-clerk-d1-worker.mjs
+  s_bf9c1e3dcbe6ef::t_cba1f9789c6bb5 31
+  s_bf9c1e3dcbe6ef::t_ce34350a73b717 26
+  s_bf9c1e3dcbe6ef::t_37ebe50eb14024 239
+CHANGELOG.md
+  s_bf9c1e3dcbe6ef::t_ef11aefcf32c36 62
+server/billing-subscription-status.js
+  s_bf9c1e3dcbe6ef::t_207f1c35736708 1-22
+server/billing.js
+  s_bf9c1e3dcbe6ef::t_5d74c600dd8dee 367-371
+  s_bf9c1e3dcbe6ef::t_d299590304227c 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31bc9a4ad919ec8a68ee78e64d86cd25a32614e8",
+  "prompts": {},
+  "sessions": {
+    "s_bf9c1e3dcbe6ef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1012321-6b78-4abb-9b8e-45ff909ef3b5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
