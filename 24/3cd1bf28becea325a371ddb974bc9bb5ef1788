@@ -1,0 +1,21 @@
+desktop/package.json
+  s_630f04130fa7b2::t_eeacbcb06f99c9 15
+desktop/electron-builder.yml
+  s_630f04130fa7b2::t_2fc9304862d4e0 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "243cd1bf28becea325a371ddb974bc9bb5ef1788",
+  "prompts": {},
+  "sessions": {
+    "s_630f04130fa7b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c4a31710-efe1-4a52-a739-5ca231cd6ea9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
