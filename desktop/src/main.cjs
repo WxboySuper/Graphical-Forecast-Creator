@@ -26,6 +26,7 @@ const {
   pageRecoveryChoice,
   pageRecoveryDialog,
   registerDownloadHandling,
+  shouldOfferPageRecovery,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
 const { createBrowserSignInHandoff, shouldHandOffToBrowser, usesClerkSignIn } = require('./browser-sign-in.cjs');
@@ -126,14 +127,18 @@ const focusMainWindow = () => {
 };
 
 let recoveryDialogOpen = false;
+// Set on before-quit, which app.quit() and autoUpdater.quitAndInstall() both emit. The page stops during shutdown.
+let quitting = false;
 
 /**
  * Asks Reload or Quit when the page stops or fails to load, since the window would otherwise stay blank.
  * Only one dialog is open at a time, so repeated events do not stack.
  */
 const offerPageRecovery = (kind) => {
-  if (recoveryDialogOpen || !mainWindow) return;
+  if (!shouldOfferPageRecovery({ quitting, dialogOpen: recoveryDialogOpen, hasWindow: Boolean(mainWindow) })) return;
   recoveryDialogOpen = true;
+  // A minimized or background window can hide a modal dialog on Windows, so bring it forward first.
+  focusMainWindow();
   void showMainMessage(pageRecoveryDialog(kind))
     .then(({ response }) => {
       if (pageRecoveryChoice(response) === 'quit') {
@@ -436,6 +441,10 @@ if (!app.requestSingleInstanceLock()) {
     registerBridgeHandlers();
     createWindow();
     if (CAN_SELF_UPDATE) initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
   });
 
   app.on('window-all-closed', () => {

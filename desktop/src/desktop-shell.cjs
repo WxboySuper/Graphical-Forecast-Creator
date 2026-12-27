@@ -120,6 +120,9 @@ const pageRecoveryDialog = (kind) => ({
 /** Maps the dialog's button index to an action. Anything other than Reload quits. */
 const pageRecoveryChoice = (response) => (response === 0 ? 'reload' : 'quit');
 
+/** A recovery dialog needs a live window, an app that is not quitting, and no dialog already open. */
+const shouldOfferPageRecovery = ({ quitting, dialogOpen, hasWindow }) => hasWindow && !quitting && !dialogOpen;
+
 /** Without a title, Electron heads the Save dialog with the download's blob: or data: URL. */
 const nameSaveDialog = (item) => item.setSaveDialogOptions({ title: 'Save As' });
 
@@ -141,6 +144,7 @@ module.exports = {
   pageRecoveryChoice,
   pageRecoveryDialog,
   registerDownloadHandling,
+  shouldOfferPageRecovery,
   normalizeTitleBarTheme,
   titleBarOverlayFor,
 };
