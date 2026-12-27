@@ -1,0 +1,48 @@
+CHANGELOG.md
+  s_9eee0c4dd2202c::t_016801a412dd6f 49
+src/components/IntegratedToolbar/IntegratedToolbar.css
+  s_7d93e4f31113b4::t_5c6906bcf7fde7 98,100,107-108,112,117,131-134
+  s_dc66209b9d7c52::t_a39a062d327bd9 101,123-126
+  s_9eee0c4dd2202c::t_906e882e7e17e5 99,102-106,109-111,113-116,118-122,127-130,135-137
+src/components/IntegratedToolbar/IntegratedToolbar.tsx
+  s_9eee0c4dd2202c::t_e083c59b826de6 176,192
+  s_9eee0c4dd2202c::t_64b190c3fabf00 505
+e2e/tabbed-toolbar-layout.spec.ts
+  s_7d93e4f31113b4::t_66a4efedce57a9 205
+  s_7d93e4f31113b4::t_817dc8b6bf3469 189-198,201,207-209
+  s_9eee0c4dd2202c::t_9fa5aae5436764 179-188,204,212-215
+  s_9eee0c4dd2202c::t_c767d30051c2be 210
+  s_9eee0c4dd2202c::t_a94f01addf902b 199-200,202-203,206,211
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56161af16aec6bf0b2caad75b22f1cf37f649a05",
+  "prompts": {},
+  "sessions": {
+    "s_7d93e4f31113b4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab66-4845-7ab0-9d03-ed35d416ece8",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_9eee0c4dd2202c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab4b-599b-7380-b2e9-4e9fd34ad0ec",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_dc66209b9d7c52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ab62-78c8-76b2-8fd8-a393e7831370",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
