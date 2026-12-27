@@ -43,9 +43,9 @@
 @media (prefers-reduced-motion: reduce) { .yif-footprint circle, .yif-grade-bars i { animation: none; } }
 @media (max-width: 600px) {
   .yif .yif__dots { gap: 0; padding: 0 4px; max-width: calc(100vw - 110px); }
-  .yif .yif-dot { width: 10px; min-width: 0; padding: 0; }
-  .yif .yif-dot.is-active { width: 16px; }
-  .yif .yif-dot span { max-width: 10px; }
+  .yif .yif__dots .yif-dot { width: 10px; min-width: 0; padding: 0; }
+  .yif .yif__dots .yif-dot.is-active { width: 16px; }
+  .yif .yif__dots .yif-dot span { max-width: 10px; }
   .yif-calendar__month > div { gap: 2px; }
   .yif-calendar { gap: 6px; }
   .yif-personal .yif-title { font-size: clamp(28px, 8vw, 40px); }

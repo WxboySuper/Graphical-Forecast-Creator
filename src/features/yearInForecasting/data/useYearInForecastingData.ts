@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import { useAuth } from '../../../auth/AuthProvider';
 import type { RootState } from '../../../store';
 import { accountScope, loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
-import { loadForecastLedger } from '../../../utils/forecastLedger';
+import { clearedForecastEntries, loadForecastLedger } from '../../../utils/forecastLedger';
 import { isWithinHistoryRetention } from '../../../utils/historyRetention';
 import { getLocalCalendarDate } from '../../../utils/localDate';
 import { buildYearData, type YearInForecastingData } from './buildYearData';
@@ -65,7 +65,7 @@ const readLocalHistory = (userId: string): { ledger: ForecastLedgerEntry[]; card
   return { ledger, cards, failed };
 };
 
-type AccountSources = { cloud: ReturnType<typeof useCloudHistory>; metrics: ReturnType<typeof useUserMetrics> };
+type AccountSources = { cleared: ForecastLedgerEntry[]; cloud: ReturnType<typeof useCloudHistory>; metrics: ReturnType<typeof useUserMetrics> };
 
 const sourceNotesFor = (localFailed: boolean, cloudFailed: boolean, metricsFailed: boolean): string[] => [
   ...(localFailed ? ['Some local history could not be read.'] : []),
@@ -73,9 +73,9 @@ const sourceNotesFor = (localFailed: boolean, cloudFailed: boolean, metricsFaile
   ...(metricsFailed ? ['All-time account totals could not be read.'] : []),
 ];
 
-const buildAccountState = (userId: string, year: number, { cloud, metrics }: AccountSources): YearInForecastingDataState => {
+const buildAccountState = (userId: string, year: number, { cleared, cloud, metrics }: AccountSources): YearInForecastingDataState => {
   const { ledger, cards, failed: localFailed } = readLocalHistory(userId);
-  const report = buildYearData(mergeYearLedger(ledger, cloud.entries, year), cards, year);
+  const report = buildYearData(mergeYearLedger([...ledger, ...cleared], cloud.entries, year), cards, year);
   const metricsFailed = Boolean(metrics.error);
   report.accountTotals = accountTotalsFromMetrics(metrics.metrics);
   report.sourceNotes = sourceNotesFor(localFailed, cloud.failed, metricsFailed);
@@ -94,10 +94,9 @@ export const useYearInForecastingData = (year: number): YearInForecastingDataSta
   const metrics = useUserMetrics({ enabled: !fixtureMode });
   // Saved-cycle changes trigger a fresh read after save, delete, or startup ledger backfill.
   const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
-  void savedCycles;
 
   if (status === 'loading') return { status: 'loading', data: null };
   if (!userId) return { status: 'signed-out', data: null };
   if (fixtureMode) return { status: 'empty', data: buildYearData([], [], year) };
-  return buildAccountState(userId, year, { cloud, metrics });
+  return buildAccountState(userId, year, { cleared: clearedForecastEntries(savedCycles), cloud, metrics });
 };

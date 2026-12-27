@@ -13,7 +13,8 @@ const mockCloudHistory = { entries: [] as unknown[], loading: false, failed: fal
 jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => mockCloudHistory }));
 
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
-jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn() }));
+const mockCleared = { entries: [] as unknown[] };
+jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn(), clearedForecastEntries: () => mockCleared.entries }));
 jest.mock('../../../utils/verificationV2/gradeHistory', () => ({
   accountScope: jest.fn(() => 'user:user-1'),
   loadGradeCards: jest.fn(() => []),
@@ -131,4 +132,21 @@ test('gives a cloud-only account its personal recap with no browser history', ()
   expect(result.current.status).toBe('ready');
   expect(result.current.data?.forecastCount).toBe(1);
   mockCloudHistory.entries = [];
+});
+
+test('keeps a newer cleared save from bringing back the older cloud copy', () => {
+  (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+  (useUserMetrics as jest.Mock).mockReturnValue({ metrics: {}, loading: false, error: null });
+  (loadForecastLedger as jest.Mock).mockReturnValue([]);
+  (loadGradeCards as jest.Mock).mockReturnValue([]);
+  mockCloudHistory.entries = [{
+    date: '2026-04-12', workspaceId: 'severe', savedAt: '2026-04-12T10:00:00.000Z',
+    days: { 1: { outlooks: 1, hazards: { hail: [-97, 35] } } },
+  }];
+  mockCleared.entries = [{ date: '2026-04-12', workspaceId: 'severe', savedAt: '2026-04-13T10:00:00.000Z', days: {} }];
+  const { wrapper } = createWrapper();
+  const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+  expect(result.current.status).toBe('empty');
+  mockCloudHistory.entries = [];
+  mockCleared.entries = [];
 });

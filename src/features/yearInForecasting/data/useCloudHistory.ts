@@ -10,14 +10,20 @@ import type { CloudCycle } from '../../../types/cloudCycles';
 
 interface CloudHistory { entries: RecapLedgerEntry[]; loading: boolean; failed: boolean }
 
+/** Renaming a cloud copy moves updatedAt, so prefer the time stamped into the saved contents. */
+const contentSavedAt = (cycle: CloudCycle): string => {
+  const stamp = (cycle.payload as { timestamp?: unknown }).timestamp;
+  return typeof stamp === 'string' && Number.isFinite(Date.parse(stamp)) ? stamp : cycle.updatedAt;
+};
+
 /** Uses service reads directly: useCloudCycles.loadCycle also changes the open selection. */
 export const cloudLedgerEntry = (cycle: CloudCycle): RecapLedgerEntry => {
-  const identity = { date: cycle.cycleDate, workspaceId: cycle.workspaceId ?? 'severe', savedAt: cycle.updatedAt };
+  const identity = { date: cycle.cycleDate, workspaceId: cycle.workspaceId ?? 'severe', savedAt: contentSavedAt(cycle) };
   if (isWinterWorkspaceSave(cycle.payload)) return {
     ...identity, workspaceId: 'winter', days: {}, forecastOnly: cycle.payload.forecast.areas.length > 0,
   };
   return buildLedgerEntry({
-    id: cycle.id, timestamp: cycle.updatedAt, cycleDate: cycle.cycleDate,
+    id: cycle.id, timestamp: identity.savedAt, cycleDate: cycle.cycleDate,
     workspaceId: cycle.workspaceId,
     forecastCycle: deserializeForecast(getForecastDataFromWorkspacePayload(cycle.payload)),
     stats: { forecastDays: cycle.forecastDays, totalOutlooks: cycle.totalOutlooks, totalFeatures: cycle.totalFeatures },

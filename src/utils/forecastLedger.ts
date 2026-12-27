@@ -144,6 +144,17 @@ const removeClearedEntries = (ledger: ForecastLedgerEntry[], cycles: SavedCycle[
   });
 };
 
+/** Dated empty entries for forecasts whose latest save was cleared, so older copies elsewhere lose. */
+export const clearedForecastEntries = (cycles: SavedCycle[]): ForecastLedgerEntry[] =>
+  Array.from(latestCycleByKey(cycles).values())
+    .filter((cycle) => buildLedgerEntry(cycle) === null)
+    .map((cycle) => ({
+      date: resolveEntryDate(cycle.cycleDate, cycle.timestamp),
+      workspaceId: resolveForecastWorkspaceId(cycle.workspaceId),
+      savedAt: cycle.timestamp,
+      days: {},
+    }));
+
 /** Builds the entry for the latest of the given cycles under one key, if it holds a forecast. */
 const latestEntryForKey = (cycles: SavedCycle[], key: string): ForecastLedgerEntry | null => {
   const latest = latestCycleByKey(cycles).get(key);

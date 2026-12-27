@@ -85,3 +85,7 @@ test('counts a drawn Winter cycle without inventing numbered outlook days', () =
   expect(entry).toMatchObject({ workspaceId: 'winter', forecastOnly: true, days: {} });
   expect(mergeYearLedger([], [entry], 2026)).toHaveLength(1);
 });
+
+test('a renamed cloud copy keeps the save time of its contents', () => {
+  expect(cloudLedgerEntry({ ...cycle(), updatedAt: '2026-08-01T00:00:00Z' }).savedAt).toBe('2026-05-10T18:00:00Z');
+});
