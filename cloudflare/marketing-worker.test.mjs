@@ -34,6 +34,16 @@ test('does not redirect marketing pricing or updates paths', async () => {
   }
 });
 
+test('redirects the plural /downloads alias to the download page', async () => {
+  for (const path of ['/downloads', '/downloads/']) {
+    const response = await worker.fetch(new Request(`https://gfcweather.com${path}?from=home`), env());
+    assert.equal(response.status, 308, path);
+    assert.equal(response.headers.get('location'), 'https://gfcweather.com/download/?from=home');
+  }
+  const download = await worker.fetch(new Request('https://gfcweather.com/download/'), env());
+  assert.equal(await download.text(), 'site');
+});
+
 test('marketing health checks the deployed page marker and its first-party script', async () => {
   const originalCaches = globalThis.caches;
   delete globalThis.caches;

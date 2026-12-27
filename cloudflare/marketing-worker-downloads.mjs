@@ -21,6 +21,9 @@ const options = (extra = {}) => ({ ...CACHE, signal: AbortSignal.timeout(3000), 
 const BETA_VERSION = /^\d+\.\d+\.\d+-beta\.\d+$/;
 const FILE_NAME = /^[A-Za-z0-9._-]+$/;
 
+/** Returns whether a path is the plural /downloads alias of the download page. */
+export const isDownloadsAlias = (pathname) => /^\/downloads\/?$/i.test(pathname);
+
 /** Returns the platform named by a /download/<platform> path, or null. */
 export const downloadPlatform = (pathname) => {
   const match = /^\/download\/(windows|macos|linux)\/?$/i.exec(pathname);

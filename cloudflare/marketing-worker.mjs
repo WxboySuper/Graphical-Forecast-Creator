@@ -1,5 +1,5 @@
 import { proxyMarketingApi } from './marketing-worker-api.mjs';
-import { downloadPlatform, downloadRedirect } from './marketing-worker-downloads.mjs';
+import { downloadPlatform, downloadRedirect, isDownloadsAlias } from './marketing-worker-downloads.mjs';
 import { isApiPath, isLegacyPath } from './marketing-worker-paths.mjs';
 import { parseAppOrigin } from './marketing-worker-origin.mjs';
 import { marketingRedirect, secureMarketingResponse } from './marketing-worker-response.mjs';
@@ -80,6 +80,8 @@ export default {
     const appRedirect = legacyRedirect(url, env, configuration.appOrigin);
     const siteRedirect = appRedirect ?? canonicalRedirect(url, env);
     if (siteRedirect) return siteRedirect;
+    // /downloads is an alias that sends people to the download page.
+    if (isDownloadsAlias(url.pathname)) return marketingRedirect(new URL(`/download/${url.search}`, url).href);
     const platform = downloadPlatform(url.pathname);
     if (platform) return downloadRedirect(request, platform);
     if (isApiPath(url.pathname)) return proxyMarketingApi(request, env, configuration.appOrigin);
