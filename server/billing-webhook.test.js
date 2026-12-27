@@ -242,12 +242,15 @@ it('legacy checkout ignores trial input while disabled and uses Stripe trial ter
   });
 
   const requests = [];
-  const stripe = { checkout: { sessions: {
-    create: async (options) => {
-      requests.push(options);
-      return { url: 'https://checkout.stripe.test/session' };
-    },
-  } } };
+  const stripe = {
+    checkout: { sessions: {
+      create: async (options) => {
+        requests.push(options);
+        return { url: 'https://checkout.stripe.test/session' };
+      },
+    } },
+    subscriptions: { retrieve: async (id) => ({ id, status: id === 'sub_past_due' ? 'past_due' : 'canceled' }) },
+  };
   const res = {
     statusCode: 200,
     status(code) { this.statusCode = code; return this; },
@@ -280,4 +283,13 @@ it('legacy checkout ignores trial input while disabled and uses Stripe trial ter
     const record = sqlite.prepare('SELECT * FROM premium_trials WHERE account_id = ?').get(`firebase:${choice}`);
     assert.equal(record.started_subscription, null);
   }
+
+  // A past_due subscription has not ended, so a trial must not start a second one.
+  documents.set('userEntitlements/past_due_account', { stripeSubscriptionId: 'sub_past_due', billingStatus: 'past_due' });
+  checkoutProfile = { uid: 'past_due_account', email: 'past@example.com', emailVerified: true };
+  const sessionsBefore = requests.length;
+  res.statusCode = 200;
+  await checkout('no_card');
+  assert.equal(res.statusCode, 409, JSON.stringify(res.body));
+  assert.equal(requests.length, sessionsBefore);
 });
