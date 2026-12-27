@@ -1,0 +1,21 @@
+src/features/yearInForecasting/data/personalHistory.test.ts
+  s_f9387cae034bce::t_63b7c5fd969de4 1-26
+src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
+  s_f9387cae034bce::t_07e69996839d04 10-12,96-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e9d26cca741829f6e213ac14f7cd3e7ee2a1738e",
+  "prompts": {},
+  "sessions": {
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
