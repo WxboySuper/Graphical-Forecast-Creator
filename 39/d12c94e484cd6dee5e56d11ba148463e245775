@@ -1,0 +1,28 @@
+desktop/src/desktop-shell.cjs
+  s_fc67354ae66369::t_055806d06ab194 96-122
+  s_fc67354ae66369::t_c3b7de8bd5b753 137-138,141-142
+CHANGELOG.md
+  s_fc67354ae66369::t_2e060d4fba9190 71
+desktop/src/main.cjs
+  s_fc67354ae66369::t_b4945ad8d44f05 23-24,26-27
+  s_fc67354ae66369::t_7cda9d10c1d625 128-150
+  s_fc67354ae66369::t_ce16e560c57e34 300-309
+desktop/README.md
+  s_fc67354ae66369::t_1dd36d928a8b5a 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39d12c94e484cd6dee5e56d11ba148463e245775",
+  "prompts": {},
+  "sessions": {
+    "s_fc67354ae66369": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2adf61aa-ba70-4430-a72d-1bddfeb31ff5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
