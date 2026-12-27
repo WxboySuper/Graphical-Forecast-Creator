@@ -1,0 +1,20 @@
+desktop/README.md
+  s_630f04130fa7b2::t_7fd46f11b61e25 40,42
+  s_630f04130fa7b2::t_d9617b30d8b62f 35-39,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cc00b2bedab15a15d540e8e3bd730b372021f1e",
+  "prompts": {},
+  "sessions": {
+    "s_630f04130fa7b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c4a31710-efe1-4a52-a739-5ca231cd6ea9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
