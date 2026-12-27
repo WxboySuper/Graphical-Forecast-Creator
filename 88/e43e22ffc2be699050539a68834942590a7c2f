@@ -1,0 +1,21 @@
+cloudflare/telemetry-migration-0002.test.mjs
+  s_5cc49343807c53::t_12d727350fc357 1-98
+cloudflare/telemetry/migrations/0002_beta_channel_kinds.sql
+  s_5cc49343807c53::t_edcf327c408c2c 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88e43e22ffc2be699050539a68834942590a7c2f",
+  "prompts": {},
+  "sessions": {
+    "s_5cc49343807c53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22200bc4-e9ff-4c11-89a0-bd6e6a37eed5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
