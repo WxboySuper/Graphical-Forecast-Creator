@@ -1,0 +1,21 @@
+e2e/testmode/desktop-fixtures.ts
+  s_2af8aa71418ec8::t_699db7ae072edc 1-39
+e2e/testmode/desktop-signin.spec.ts
+  s_2af8aa71418ec8::t_810d36681d1bf3 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c9bb4ca3c00df9e7cb6232777c77cd3ce332c3d",
+  "prompts": {},
+  "sessions": {
+    "s_2af8aa71418ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5e442f6-a707-42c3-a75a-5498d5822da6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
