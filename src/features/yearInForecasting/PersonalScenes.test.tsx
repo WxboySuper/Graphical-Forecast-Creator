@@ -48,6 +48,7 @@ test('account activity labels its separate all-time scope', () => {
 
 test('outlook day boxes light up only for covered days', () => {
   render(<DaysScene {...props} data={{ ...data, coveredOutlookDays: [1, 4] }} />);
+  expect(screen.getByRole('img', { name: 'Outlook days covered: D1, D4' })).toBeInTheDocument();
   ['D1', 'D4'].forEach((day) => expect(screen.getByText(day)).toHaveClass('is-covered'));
   ['D2', 'D3', 'D5', 'D6', 'D7', 'D8'].forEach((day) => expect(screen.getByText(day)).not.toHaveClass('is-covered'));
 });
