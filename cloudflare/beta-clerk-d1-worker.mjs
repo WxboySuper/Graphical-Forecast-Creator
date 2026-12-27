@@ -302,7 +302,9 @@ async function startTrialCheckout({ env, user, plan, price, entitlement, choice 
       mode: 'subscription', line_items: [{ price, quantity: 1 }],
       success_url: `${env.PUBLIC_ORIGIN}/account?checkout=success`,
       cancel_url: `${env.PUBLIC_ORIGIN}/pricing?checkout=cancelled`,
-      customer_email: email, client_reference_id: user.clerk_id,
+      // Reuse the account's Stripe customer like buildCheckoutParams, so a returning account keeps its billing history.
+      ...(entitlement.stripeCustomerId ? { customer: entitlement.stripeCustomerId } : { customer_email: email }),
+      client_reference_id: user.clerk_id,
       metadata: { clerkId: user.clerk_id, legacyUid: user.legacy_uid || '', plan },
     };
     const operation = trialCheckout.createTrialOperation({
@@ -334,14 +336,15 @@ async function openBillingPortal(request, env, user) {
   if (trial.premiumTrialEnabled(env) && body?.trialCard === true) {
     const stripe = trialStripe(env);
     const subscription = entitlement.stripeSubscriptionId
-      ? await stripe.getSubscription(entitlement.stripeSubscriptionId) : null;
+      ? await getStoredSubscription(stripe, entitlement.stripeSubscriptionId) : null;
     if (!trial.trialEndUnix(subscription) || !['trialing', 'paused'].includes(subscription.status)
       || subscription.customer !== entitlement.stripeCustomerId) {
       return json({ error: 'No trial is available for this billing account.' }, 400);
     }
-    return checkoutSessionResponse(await stripe.createCheckout(
+    const session = await stripe.createCheckout(
       trial.trialCardSession(subscription, `${env.PUBLIC_ORIGIN}/account`),
-    ));
+    ).catch(() => null);
+    return checkoutSessionResponse(session);
   }
   let portal;
   try { portal = await stripeRequest(env, 'billing_portal/sessions', { customer: entitlement.stripeCustomerId, return_url: `${env.PUBLIC_ORIGIN}/account` }); }
@@ -1589,16 +1592,25 @@ async function updateStripeEntitlementForOwner({ event, owner, subscription, obj
   try {
     const entitlement = await writeStripeEntitlement(db, { event, ownerId: owner.clerk_id, prior, subscription, object });
     if (stripeShowsActive && !entitlement?.premiumActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-non-premium');
-    if (trial.premiumTrialEnabled(env) && env.PUBLIC_ORIGIN && trial.trialEndUnix(subscription)
-      && subscription.status === 'paused') {
-      const current = await readJsonRecord(db, 'user_entitlements', owner.clerk_id);
-      if (current?.billingStatus === 'paused' && current.stripeSubscriptionId === subscription.id) {
-        await trialStore.queuePausedTrialReminder(db, subscription, `${env.PUBLIC_ORIGIN}/account`);
-      }
-    }
   } catch (error) {
     if (stripeShowsActive) reportPaidEntitlementLoss(null, env, 'stripe-entitlement-webhook-write-failed');
     throw error;
+  }
+  await queuePausedTrialReminderBestEffort({ db, env, owner, subscription });
+}
+
+/** Queues the paused-trial reminder after the entitlement is saved. Reminder failures are reported and never fail the Stripe webhook. */
+async function queuePausedTrialReminderBestEffort({ db, env, owner, subscription }) {
+  if (!trial.premiumTrialEnabled(env) || !env.PUBLIC_ORIGIN || !trial.trialEndUnix(subscription)
+    || subscription.status !== 'paused') return;
+  try {
+    const current = await readJsonRecord(db, 'user_entitlements', owner.clerk_id);
+    if (current?.billingStatus === 'paused' && current.stripeSubscriptionId === subscription.id) {
+      await trialStore.queuePausedTrialReminder(db, subscription, `${env.PUBLIC_ORIGIN}/account`);
+    }
+  } catch (error) {
+    console.error('[beta-worker] paused trial reminder queue failed', formatErrorForLog(error));
+    reportWorkerError(null, env, error, 'paused-trial-reminder-queue-failed');
   }
 }
 
