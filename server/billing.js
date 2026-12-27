@@ -600,6 +600,7 @@ const handleBillingConfig = (_req, res) => {
     annualPromoActive: publicConfig.annualPromoActive,
     monthlyDisplayPrice: publicConfig.monthlyDisplayPrice,
     annualDisplayPrice: publicConfig.annualDisplayPrice,
+    ...(publicConfig.premiumTrialEnabled ? { premiumTrialEnabled: true } : {}),
   });
 };
 
