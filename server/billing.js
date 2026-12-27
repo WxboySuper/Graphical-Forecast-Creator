@@ -38,6 +38,10 @@ const {
   resolveInvoiceUid,
 } = require('./billingWebhookResolvers');
 
+const trial = require('./premium-trial');
+const trialCheckout = require('./premium-trial-checkout');
+const trialStore = require('./premium-trial-store');
+
 let stripeClient = null;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 /** Creates a standard billing rate-limit middleware with the given request cap. */
@@ -258,10 +262,68 @@ const writeEntitlement = async ({ uid, stripeCustomerId, stripeSubscriptionId, p
   return result;
 };
 
+function trialStripe(stripe) {
+  return {
+    getSubscription: (id) => stripe.subscriptions.retrieve(id),
+    getInvoice: (id) => stripe.invoices.retrieve(id),
+    payInvoice: (id, paymentMethod, idempotencyKey) => stripe.invoices.pay(id, { payment_method: paymentMethod }, { idempotencyKey }),
+    getSetupIntent: (id) => stripe.setupIntents.retrieve(id),
+    getCheckout: (id) => stripe.checkout.sessions.retrieve(id),
+    createCheckout: (params, idempotencyKey) => stripe.checkout.sessions.create(params, idempotencyKey ? { idempotencyKey } : {}),
+    updateSubscription: (id, params, idempotencyKey) => stripe.subscriptions.update(id, params, { idempotencyKey }),
+    resumeSubscription: (id, idempotencyKey) => stripe.subscriptions.resume(id, {}, { idempotencyKey }),
+  };
+}
+
+// A subscription Stripe no longer has counts as none; other Stripe errors still fail the request.
+async function getStoredSubscription(adapter, id) {
+  return adapter.getSubscription(id).catch((error) => {
+    if (error.code === 'resource_missing') return null;
+    throw error;
+  });
+}
+
+async function startTrialCheckout({ res, stripe, decodedToken, choice, checkout }) {
+  const profile = await getAdminAuth().getUser(decodedToken.uid);
+  const email = trial.normalizeTrialEmail(profile.emailVerified === true ? profile.email : '');
+  if (!email) return res.status(403).json({ error: trial.VERIFY });
+  const accountId = `firebase:${decodedToken.uid}`;
+  const db = trialStore.getLegacyTrialDatabase();
+  const id = randomUUID();
+  const adapter = trialStripe(stripe);
+  const entitlement = (await getEntitlementDocByUid(decodedToken.uid))?.data();
+  const current = entitlement?.stripeSubscriptionId
+    ? await getStoredSubscription(adapter, entitlement.stripeSubscriptionId) : null;
+  // Any subscription that has not ended (past_due, incomplete, paused, ...) blocks a second one.
+  if (current && !['canceled', 'incomplete_expired', 'active'].includes(current.status)) {
+    return res.status(409).json({ error: 'Your current subscription needs attention. Open Manage Subscription to review it before starting a trial.' });
+  }
+  const subscription = current?.status === 'active' ? current : null;
+  if (subscription && choice === 'with_card') {
+    return res.status(400).json({ error: 'Start the trial on your current subscription. You can update your card in Manage Subscription.' });
+  }
+  const operation = trialCheckout.createTrialOperation({
+    checkout: { ...checkout, customer_email: email, allow_promotion_codes: false },
+    choice, id, now: Math.floor(Date.now() / 1000), subscription,
+  });
+  await trialStore.reserveTrial(db, { id, accountId, email, operation });
+  const pending = await trialStore.findTrial(db, accountId, email);
+  if (!pending) return res.status(409).json({ error: 'Try starting your trial again.' });
+  const record = {
+    id: pending.id, accountId: pending.account_id, email: pending.verified_email,
+    startedSubscription: pending.started_subscription, operation: JSON.parse(pending.operation),
+  };
+  const result = await trialCheckout.executeTrialOperation({
+    record, id, accountId, email, choice, stripe: adapter,
+    consume: (value) => trialStore.startTrialRecord(db, value),
+    release: (value) => trialStore.releaseTrialCheckout(db, value),
+  });
+  return result.error ? res.status(result.status).json({ error: result.error }) : res.json(result);
+}
+
 /** Creates the plan-specific Stripe checkout session for the verified user. */
-const handleCheckout = async (req, res) => {
+const handleCheckout = async (req, res, stripe = getStripeClient()) => {
   const billingConfig = getBillingRuntimeConfig();
-  const stripe = getStripeClient();
   if (!isCheckoutAvailable(stripe, billingConfig)) {
     res.status(503).json({ error: 'Billing is not available on this deployment yet.' });
     return;
@@ -286,7 +348,7 @@ const handleCheckout = async (req, res) => {
 
   const baseUrl = getBillingReturnBaseUrl(req);
   const metadata = createCheckoutMetadata(decodedToken.uid, plan);
-  const session = await stripe.checkout.sessions.create({
+  const checkout = {
     mode: 'subscription',
     line_items: [{ price: priceId, quantity: 1 }],
     allow_promotion_codes: true,
@@ -297,8 +359,11 @@ const handleCheckout = async (req, res) => {
     subscription_data: {
       metadata,
     },
-  });
-
+  };
+  if (trial.trialChoice(process.env, req.body?.trial)) {
+    return startTrialCheckout({ res, stripe, decodedToken, choice: req.body.trial, checkout });
+  }
+  const session = await stripe.checkout.sessions.create(checkout);
   res.json({ url: session.url });
 };
 
@@ -323,6 +388,19 @@ const handleBillingPortal = async (req, res) => {
     return;
   }
 
+  if (trial.premiumTrialEnabled(process.env) && req.body?.trialCard === true) {
+    const adapter = trialStripe(stripe);
+    const subscription = entitlementData.stripeSubscriptionId
+      ? await adapter.getSubscription(entitlementData.stripeSubscriptionId) : null;
+    if (!trial.trialEndUnix(subscription) || !['trialing', 'paused'].includes(subscription.status)
+      || subscription.customer !== entitlementData.stripeCustomerId) {
+      return res.status(400).json({ error: 'No trial is available for this billing account.' });
+    }
+    const session = await adapter.createCheckout(trial.trialCardSession(
+      subscription, `${getBillingReturnBaseUrl(req)}/account`,
+    ));
+    return res.json({ url: session.url });
+  }
   const portal = await stripe.billingPortal.sessions.create({
     customer: entitlementData.stripeCustomerId,
     return_url: `${getBillingReturnBaseUrl(req)}/account`,
@@ -421,9 +499,21 @@ const recordBillingMetricEventSafely = async (eventType) => {
 /** Applies checkout completion using current subscription state when available. */
 const handleCheckoutSessionCompleted = async (event, stripe) => {
   const session = event.data.object;
+  if (session.metadata?.gfcTrialCard) {
+    await trial.applyTrialCard(session, trialStripe(stripe));
+    return;
+  }
+  let trialSubscription;
+  if (session.metadata?.gfcTrial) {
+    trialSubscription = await resolveAuthoritativeSubscription(stripe, event);
+    if (!trialSubscription?.status) throw new Error('Trial subscription status is unavailable.');
+    await trialStore.startTrialRecord(trialStore.getLegacyTrialDatabase(), trialSubscription);
+  }
   const cleanupDeps = { stripe: stripe || getStripeClient(), canWrite: canWriteEntitlementForUid, redactIdentifier };
   if (await cleanupBlockedCheckoutSession(session, cleanupDeps)) return;
-  const entitlementWrite = await buildCheckoutEntitlementWrite(stripe, event, session);
+  const entitlementWrite = trialSubscription
+    ? createSubscriptionEntitlementWrite(trialSubscription)
+    : await buildCheckoutEntitlementWrite(stripe, event, session);
   const result = await writeEntitlement(entitlementWrite, event);
   if (!result?.applied && await cleanupBlockedCheckoutSession(session, cleanupDeps)) return;
   if (result?.applied) await recordBillingMetricEventSafely('premium_upgrade');
@@ -431,6 +521,11 @@ const handleCheckoutSessionCompleted = async (event, stripe) => {
 
 /** Applies the subscription lifecycle event to the entitlement document. */
 const handleSubscriptionEvent = async (event) => {
+  if (trial.trialEndUnix(event.data.object)) {
+    await trialStore.startTrialRecord(trialStore.getLegacyTrialDatabase(), event.data.object);
+  } else if (['customer.subscription.paused', 'customer.subscription.resumed'].includes(event.type)) {
+    return;
+  }
   const result = await writeEntitlement(createSubscriptionEntitlementWrite(event.data.object), event);
   if (!result?.applied) {
     console.warn('[billing] subscription-event:skipped-deleted-user', {
@@ -482,6 +577,10 @@ const handleInvoiceEvent = async (event, stripe) => {
 
 const webhookHandlers = {
   'checkout.session.completed': handleCheckoutSessionCompleted,
+  'checkout.session.expired': (event) => event.data.object.metadata?.gfcTrial
+    ? trialStore.releaseTrialCheckout(trialStore.getLegacyTrialDatabase(), event.data.object) : undefined,
+  'customer.subscription.paused': handleSubscriptionEvent,
+  'customer.subscription.resumed': handleSubscriptionEvent,
   'customer.subscription.updated': handleSubscriptionEvent,
   'customer.subscription.deleted': handleSubscriptionEvent,
   'invoice.paid': handleInvoiceEvent,
@@ -513,6 +612,7 @@ const handleBillingConfig = (_req, res) => {
     annualPromoActive: publicConfig.annualPromoActive,
     monthlyDisplayPrice: publicConfig.monthlyDisplayPrice,
     annualDisplayPrice: publicConfig.annualDisplayPrice,
+    ...(publicConfig.premiumTrialEnabled ? { premiumTrialEnabled: true } : {}),
   });
 };
 
@@ -594,6 +694,7 @@ module.exports = {
   registerBillingRoutes,
   wrapBillingJsonRoute,
   __testing: {
+    handleCheckout,
     handleWebhookEvent,
     processWebhookRequest,
     resolveAuthoritativeSubscription,

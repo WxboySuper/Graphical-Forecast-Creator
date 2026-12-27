@@ -17,8 +17,11 @@ import {
 
 export const WEBHOOK_EVENTS = [
   'checkout.session.completed',
+  'checkout.session.expired',
   'customer.subscription.created',
   'customer.subscription.updated',
+  'customer.subscription.paused',
+  'customer.subscription.resumed',
   'customer.subscription.deleted',
   'invoice.paid',
   'invoice.payment_failed',
