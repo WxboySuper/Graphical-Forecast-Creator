@@ -217,7 +217,7 @@ test('a ping channel follows its origin: beta, live, no origin counted as live, 
 
 test('visits are counted under the channel of their origin, and localhost is accepted but not counted', async () => {
   const env = Object.assign(baseEnv(), { TELEMETRY_ALLOWED_ORIGINS: 'https://beta.gfcweather.com,https://app.gfcweather.com,https://gfcweather.com,http://localhost:5173' });
-  const visit = (origin, ip = '192.0.2.40', headers = {}) => fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': ip, 'user-agent': 'test-agent', ...headers } }), env);
+  const visit = (origin, ip = '192.0.2.40') => fetchTelemetry(new Request('https://telemetry.gfcweather.com/v1/visit', { method: 'POST', headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': ip, 'user-agent': 'test-agent' } }), env);
 
   const beta = await visit('https://beta.gfcweather.com');
   assert.equal(beta.status, 204);

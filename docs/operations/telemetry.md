@@ -33,7 +33,7 @@ The daily digest headlines the live numbers, features, pages, trend and records.
 
 `cloudflare/telemetry/migrations/0002_beta_channel_kinds.sql` rebuilds `telemetry_daily_counts` and `telemetry_dedupe` to allow the beta kinds. It keeps every existing row, the index, and the count trigger.
 
-- The deploy path applies migrations before the Worker. `gfc-telemetry` is production-only, deployed from the latest `stable/X.x` through `deploy-main-to-vps.yml` (approval-gated, only when its watch paths changed) or `deploy-workers.yml` with `target=production`. Beta does not deploy it.
+- The deploy path applies migrations before the Worker. `gfc-telemetry` is production-only. On the `2.x` line, run `deploy-telemetry-worker.yml` from the latest `stable/X.x` branch; it waits for `production-promote` approval. Beta does not deploy it.
 - Migration first, old Worker still running: old code writes only live kinds, which the new table still accepts. Pings during the rebuild may fail or miss the count, so keep the window short.
 - Worker first, migration not yet applied: beta pings are dropped silently. The Worker uses `INSERT OR IGNORE`, so the CHECK failure returns no error and the ping still gets a 204. Live counting is unaffected. The pipeline order avoids this, but a manual `wrangler deploy` can hit it, so apply the migration first.
 - Rolling back the Worker is safe after the migration; the new table is a superset of the old one.
