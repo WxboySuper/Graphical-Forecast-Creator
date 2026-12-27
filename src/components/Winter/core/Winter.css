@@ -1692,88 +1692,6 @@ button.winter-timeline__link:hover {
   color: var(--text-primary);
 }
 
-/* Empty first-visit state */
-.winter-empty-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  overflow-y: auto;
-  background: color-mix(in srgb, var(--bg-primary) 68%, transparent);
-  pointer-events: none;
-}
-
-.winter-empty-card {
-  display: flex;
-  width: min(520px, 100%);
-  flex-direction: column;
-  gap: 10px;
-  padding: 24px;
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-lg, 0 8px 24px rgba(15, 23, 42, 0.2));
-  pointer-events: auto;
-}
-
-.winter-empty-card__eyebrow {
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgb(37, 99, 235);
-}
-
-.dark-mode .winter-empty-card__eyebrow {
-  color: rgb(96, 165, 250);
-}
-
-.winter-empty-card h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.winter-empty-card p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
-.winter-empty-card__steps {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 2px 0 0;
-  padding-left: 20px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.winter-empty-card__steps strong {
-  color: var(--text-primary);
-}
-
-.winter-empty-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.winter-empty-card__meta {
-  font-size: 11.5px;
-  color: var(--text-tertiary);
-}
-
 /* Dialogs */
 .winter-dialog {
   max-width: min(480px, calc(100vw - 1.5rem)) !important;
@@ -2020,37 +1938,9 @@ button.winter-timeline__link:hover {
     flex: 0 0 min(270px, 80vw);
     min-width: 0;
   }
-
-  /*
-   * At 900px and below the map toolbar floats over the top-left of the map (top 56px, about 46px
-   * tall, so it ends at 102px). The intro card starts at 116px to leave a 14px gap below it.
-   * Keep this in step with the toolbar rule above.
-   */
-  .winter-stage .winter-empty-overlay,
-  .winter-bottom__map .winter-empty-overlay {
-    align-items: flex-start;
-    padding-top: 116px;
-  }
-
-  /* Cap the card to the map area so a short phone map scrolls the card, keeping its buttons reachable. */
-  .winter-stage .winter-empty-card,
-  .winter-bottom__map .winter-empty-card {
-    max-height: 100%;
-    /* On very short maps keep a usable card and let the overlay scroll. */
-    min-height: 160px;
-    overflow-y: auto;
-  }
 }
 
 @media (max-width: 640px) {
-  .winter-empty-card {
-    padding: 18px;
-  }
-
-  .winter-empty-card h1 {
-    font-size: 21px;
-  }
-
   .winter-field-row--category {
     gap: 6px;
   }
@@ -2105,5 +1995,18 @@ button.winter-timeline__link:hover {
 
   .winter-save-state.is-saving .winter-save-state__dot {
     animation: none;
+  }
+}
+
+/* The floating beta Feedback button would cover Save, JSON and the draw hint; these panels carry their own. */
+body:has(.winter-rail:not([hidden])) .gfc-feedback-fab,
+body:has(.winter-bottom) .gfc-feedback-fab {
+  display: none;
+}
+
+/* Phones offer feedback in the navbar menu; the header has no room for a labelled button. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .winter-workspace .gfc-toolbar-feedback {
+    display: none;
   }
 }

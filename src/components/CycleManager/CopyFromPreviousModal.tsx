@@ -4,6 +4,7 @@
  * owns dialog selection and feedback while copy semantics and Redux mutation
  * remain in the store boundary.
  */
+import { formatShortCycleDate } from '../../utils/cycleDate';
 import React, { useRef, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../../store';
@@ -134,7 +135,7 @@ const CopyFileSection: React.FC<CopyFileSectionProps> = ({
     />
     {loadedCycle && (
       <div className="copy-loaded-info">
-        ✓ Loaded: {loadedFileName} (Cycle Date: {new Date(loadedCycle.cycleDate).toLocaleDateString()})
+        ✓ Loaded: {loadedFileName} (Cycle Date: {formatShortCycleDate(loadedCycle.cycleDate)})
       </div>
     )}
   </div>

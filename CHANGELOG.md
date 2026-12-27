@@ -9,6 +9,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Added
 
+- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
 - **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
 
@@ -17,6 +18,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
+- **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
+- **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
+- **Winter Feedback button:** The beta Feedback button sits inside the Winter panels and no longer covers Save, JSON or the drawing controls.
+- **Year in Forecasting wording:** Fixed "1 forecasts" and clarified the focus summary when there is not yet enough data.
 - **Desktop for macOS:** A test build of the desktop app now runs on Apple Silicon and Intel Macs. It does not update itself yet.
 - **Desktop unsaved work:** Closing the desktop app with unsaved changes now asks whether to stay or leave.
 - **Desktop sign-in:** Beta desktop builds now let you finish Google sign-in in your default browser and return the session to the app.
@@ -37,6 +42,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Compact forecast Tools bar:** The Tools tab on desktop now fits without sideways scrolling, Auto-TSTM being switched off shows as a small status chip, and the Feedback button moved into the toolbar header so it no longer covers Undo.
+- **Winter opens to the map:** The intro popup is gone. The sample storm is still available under Save / JSON.
 - **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
 - **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.

@@ -224,7 +224,7 @@ test('static header rules cover CSP and avoid caching runtime release markers', 
     // Clerk Protect probes its client host on several ports and may use a WebSocket.
     'connect-src': ['https://clerk.gfcweather.com', 'https://*.protect.clerk.com:*', 'wss://*.protect.clerk.com:*'],
     'frame-src': ['https://challenges.cloudflare.com', 'https://*.protect.clerk.com'],
-    'img-src': ['https://img.clerk.com'],
+    'img-src': ['https://img.clerk.com', 'https://tile.openstreetmap.org'],
     'style-src': ['https://accounts.google.com'],
     'worker-src': ["'self'", 'blob:'],
   };

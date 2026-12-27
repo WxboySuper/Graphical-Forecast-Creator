@@ -112,10 +112,21 @@ const FloatingFeedbackButton: React.FC = () => {
   return (
     <Button
       onClick={openFeedback}
-      className="fixed bottom-4 left-4 z-panel rounded-full shadow-lg"
+      className="gfc-feedback-fab fixed bottom-4 left-4 z-panel rounded-full shadow-lg"
       aria-label="Send beta feedback"
     >
       <MessageSquarePlus aria-hidden="true" />
+      Feedback
+    </Button>
+  );
+};
+
+/** Opens feedback from inside a bottom toolbar, where the floating button would cover controls. */
+const ToolbarFeedbackLink: React.FC = () => {
+  const { openFeedback } = useFeedback();
+  return (
+    <Button variant="ghost" size="sm" className="gfc-toolbar-feedback h-7 gap-1.5 px-2 text-xs" onClick={openFeedback} aria-label="Send beta feedback">
+      <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
       Feedback
     </Button>
   );
@@ -129,3 +140,5 @@ const FloatingFeedbackButton: React.FC = () => {
 export const BetaFeedbackBanner: React.FC = () => (isBetaBuild() && !isDesktopApp() ? <BetaBanner /> : null);
 export const BetaFeedbackButton: React.FC = () =>
   isBetaBuild() && isFeedbackEnabled() && !isDesktopApp() ? <FloatingFeedbackButton /> : null;
+export const ToolbarFeedbackButton: React.FC = () =>
+  isBetaBuild() && isFeedbackEnabled() && !isDesktopApp() ? <ToolbarFeedbackLink /> : null;

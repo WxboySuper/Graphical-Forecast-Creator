@@ -10,16 +10,17 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
 
 | Step | Pass condition | Current state |
 | --- | --- | --- |
-| Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | unverified |
+| Maintenance route handoff | All three hostnames can move to maintenance and back, with public routing checked after each assignment | rehearsed on a test hostname 2026-12-26 |
 | Snapshot upload | Full production export passes the script dry run and every uploaded object reads back with matching SHA-256 | open |
 | v2.7 write freeze and prompt | v2.7 is published and deployed before the freeze window | open |
 | Apex `/api/*` forwarding | `gfc-marketing` no longer sends `/api/*` to the old `gfc-production` Worker (change held until cutover) | open |
-| Stripe webhook destination | Dashboard endpoint hostname and signing secret match the intended live backend | unverified |
+| Stripe webhook destination | Live endpoint points at `app.gfcweather.com`, the v3 Worker holds its signing secret, and the old beta endpoint is disabled | open |
 
 ## Before the window
 
 1. **Approve.** The release owner sets the window and approves the run.
 2. **Fill in the incident gates** below.
+   - **Feature switches first.** Year in Forecasting ships as part of v3 (owner decision 2026-12-27): no separate release and no 2.x backport. It stays off on open beta. Merge its production switch (draft #2492) only with the owner-approved v3 release, before cutting `stable/3.x`.
 3. **Create the stable line.** `clerk-d1` releases are refused unless the run ref is `stable/**`. Run Prepare Main Stable Promotion, merge its PR, then Bootstrap Stable Release Line to create `stable/3.x` (see [release-ops.md](../agents/release-ops.md)). Desktop is excluded from the v3 freeze and release gates. It remains Desktop Beta only; no stable 3.x desktop build will be published.
 4. **Set the hostname.** Replace `SET_PRODUCTION_CLERK_D1_HOSTNAME` in `cloudflare/wrangler.production.clerk-d1.jsonc` with `app.gfcweather.com`. It appears three times: the route pattern, `PUBLIC_ORIGIN` and `CORS_ALLOWED_ORIGINS`. Make the change on `main` and on `stable/3.x`. `scripts/resolve-production-auth-backend.mjs` refuses `clerk-d1` while the placeholder remains.
 5. **D1.** Create or confirm the `gfc-production` database and the `PRODUCTION_D1_DATABASE_ID` secret. `scripts/prepare-production-clerk-d1-config.mjs` injects the id into `cloudflare/wrangler.production.clerk-d1.generated.jsonc`. It does not set the hostname.
@@ -31,13 +32,13 @@ Items marked **UNVERIFIED** or **OWNER TO DECIDE** are open. Each one is a **no-
    wrangler secret put <NAME> --name gfc-production-clerk-d1
    ```
 
-   Setting a secret before the Worker's first deploy is **UNVERIFIED**.
+   Checked by name on 2026-12-26: `CLERK_SECRET_KEY` and `CLERK_JWT_KEY` are set; `CLERK_WEBHOOK_SIGNING_SECRET` and `ADMIN_CLERK_ID_ALLOWLIST` are **not**. Values were not read.
 9. **Full scheduled outage (decided Dec 25).** Everything goes offline behind the maintenance page, old and new, until the move is verified. Announce it as scheduled downtime. Follow the [maintenance handoff](#scheduled-outage) steps near the end of this runbook.
 
 ### Stop the old system, in this order
 
 1. **Block old publishing.** `gh workflow disable deploy-main-to-vps.yml`. This stops both release-triggered and manual old deploys, which would otherwise bring back the old Worker and API. Check that no run of it is queued or waiting for approval, and cancel any that is. Leave `release-stable.yml` enabled; v3 is published with it.
-2. **Put up the maintenance page** on all three hostnames. This takes them away from `gfc-production` and `gfc-marketing`. Keep both Workers deployed for the fallback. Domain steps are **UNVERIFIED**.
+2. **Put up the maintenance page** on all three hostnames. This takes them away from `gfc-production` and `gfc-marketing`. Keep both Workers deployed for the fallback. Domain steps were rehearsed on a test hostname.
 3. **Stop both old APIs:** `pm2 stop gfc-analytics gfc-staging-analytics`, then `pm2 save` so a restart of the host does not start them again. Confirm with `pm2 status`.
 4. **Deploy the Firestore freeze rules** ([write freeze runbook](cutover-write-freeze.md)). Still required: tabs that are already open, and installed desktop apps, write straight to Firestore and never see the maintenance page. Keep these rules after a successful move.
 
@@ -126,11 +127,34 @@ Sign in with a migrated test account. Check reads and writes, saved cycles, prem
 
 The handler is `POST /api/billing/webhook`. It verifies the signature and records event ids in the D1 `stripe_events` table, so a repeated event is handled once.
 
-Both backends receive Stripe events at `POST /api/billing/webhook`. The live Stripe dashboard endpoint hostname is **UNVERIFIED** and needs a dashboard sign-in. Inspect the endpoint URL and confirm its signing secret belongs to that endpoint. If it is `https://gfcweather.com/api/billing/webhook`, **move it to `app.gfcweather.com`**: the marketing Worker's `APP_WORKER` binding in `cloudflare/wrangler.marketing.jsonc` still points at the old `gfc-production` Worker, so apex `/api/*` would reach the stopped VPS after cutover. If it is `https://app.gfcweather.com/api/billing/webhook`, keep it on the production app Worker. If it uses another host, verify that host routes to the intended production backend before keeping or changing it. After D1 data is verified, check delivery with a real event and confirm the endpoint secret matches the configured production webhook secret. Let Stripe retries arrive, then resend remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that.
+Read from the live Stripe dashboard on 2026-12-26 (nothing changed): two live endpoints are enabled, both with the same event types and both served by the VPS:
+
+- `https://gfc.weatherboysuper.com/api/billing/webhook` (current production)
+- `https://beta-gfc.weatherboysuper.com/api/billing/webhook` (old beta hostname)
+
+There is no live endpoint for `app.gfcweather.com` yet. At cutover, with the owner's OK:
+
+1. Edit the production endpoint's URL to `https://app.gfcweather.com/api/billing/webhook`. Editing the URL keeps its signing secret.
+2. Confirm the v3 Worker's `STRIPE_WEBHOOK_SECRET` (from the `PROD_STRIPE_WEBHOOK_SECRET` GitHub secret) is that endpoint's secret. This is **UNVERIFIED** until a real delivery succeeds.
+3. Disable the old beta endpoint.
+
+After D1 data is verified, check delivery with a real event. Let Stripe retries arrive, then resend remaining failed events from the dashboard. Do not resend before D1 is ready. Stripe retries for about three days, so keep the window well inside that. To roll back, restore the old URL and re-enable the beta endpoint.
+
+Before the VPS is shut down (#1914), check that nothing else still depends on it: the old hostnames, redirects and marketing `/api/*` forwarding.
 
 ### 7. Finish the client transition
 
 The please-update prompt and 2.x write freeze are merged and released as v2.7 (#2453). The v2.7 production deploy still waits for owner approval. Before the freeze window, verify the production VPS and frontend run v2.7 and confirm a frozen test account gets the prompt. Also tell users how to get back into their accounts; any user notice needs the owner's OK. `stable/2.x` ends 30 days after the v3 release.
+
+## Accounts with an unverified email
+
+Some Firebase password accounts never verified their email. The export includes them, and the v3 Worker matches an account by the email Clerk has **verified**, not by the old Firebase flag. So:
+
+- Anyone who can receive mail at their old address signs up with that address, enters the Clerk code, and their data is imported. No extra step.
+- Anyone who cannot (mistyped or lost address) gets an empty new account. Nothing is lost: their data stays in the snapshot. Recovery is manual and needs the release owner: confirm the person owns the old account by some other means, then decide whether to move that snapshot. There is no tool for this; do not edit snapshot files by hand without one, because the manifest and identity checks will refuse the import.
+- The user notice (needs the owner's OK before sending) should say: "Sign up with the same email address as before. Can't get mail there? Contact us before creating a new account."
+
+The count of affected accounts is kept in the private release log, not in this repository.
 
 ## Paid users
 
@@ -246,7 +270,7 @@ Get-FileHash (Join-Path $temp 'source-schema.sql'), (Join-Path $temp 'target-sch
 
 **Verified locally on 2026-12-25 with Wrangler 4.177.0:** the 12,723-byte export was created with SHA-256 `3E9E976224E7F3F7A63C10794A8A2CFBF5D162C0A41B394CFBD9B39B3B7E8362`. Schema-only exports were each 11,154 bytes and both had SHA-256 `07AA7B13E18BA9E7071E9B44ED1B40112E9A98980AFEADB1AE2F1B42597C18A4`. Counts were `users` 2 in source and 1 in restored target; `user_settings`, `user_entitlements`, `user_metrics`, `cloud_cycles`, `workflow_awareness`, `custom_products`, `stripe_events`, `billing_cleanup_queue`, `product_metric_events`, `user_records`, `tstm_status_sync_locks`, `deleted_snapshots`, `deleted_account_billing`, `share_links`, and `share_link_reports` were 0 in both; `d1_migrations` was 10 in both. The source had `after-backup` and `restore-sentinel`; the target had only `restore-sentinel`. This confirms the target contains the backup state.
 
-The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1 binding. It also used a restore target that was not empty. The prior runbook additionally passed `--persist-to` to `d1 export`, which Wrangler 4.177.0 rejects; separate `--cwd` directories fix that mismatch. This rehearsal verifies only a local import into an empty local database. **Remote restore access and behavior remain unverified.** It does not verify overwriting a database with newer writes.
+The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1 binding. It also used a restore target that was not empty. The prior runbook additionally passed `--persist-to` to `d1 export`, which Wrangler 4.177.0 rejects; separate `--cwd` directories fix that mismatch. This rehearsal verifies only a local import into an empty local database. It does not cover remote restore; see the remote restore test below, which covers an empty throwaway database only. **Production-sized remote restore remains unverified.** It does not verify overwriting a database with newer writes.
 
 **OWNER TO DECIDE:** whether a post-D1 data fault permits losing writes newer than the backup, and whether restoration must target a new database followed by a controlled binding switch. Do not restore over a database with newer writes until that decision is recorded. Loading a full export over an existing database remains unverified.
 
@@ -256,6 +280,10 @@ The earlier attempt had no Wrangler config, so Wrangler could not resolve the D1
 wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 ```
 
+#### Remote restore test (run 2026-12-26, owner approved)
+
+Run against a throwaway remote database `gfc-scratch-restore` with synthetic data only: apply all 10 migrations, insert 5 users with settings, entitlements, metrics and 20 cloud cycles (about 1 MB), `wrangler d1 export --remote`, delete the database, create it again empty, then `wrangler d1 execute --remote --file backup.sql --yes`. The import took 4 seconds. Row counts, payload byte total, settings text (with quotes and semicolons), triggers (14), indexes (32) and migration rows (10) matched exactly. The database was deleted afterwards. Not covered: production-sized data, the R2 copy of the backup, and restoring over a database that already has tables.
+
 ## Scheduled outage
 
 ### Maintenance page
@@ -264,16 +292,48 @@ wrangler secret delete GFC_WRITE_FREEZE --config <worker config>
 
 Set `BYPASS_SECRET` as a Worker secret at deploy time with `wrangler secret put BYPASS_SECRET --config cloudflare/maintenance/wrangler.jsonc`. Never put the value in source, logs or this runbook. The owner sends `X-GFC-Maintenance-Bypass` with that exact value. When configured and matched, the maintenance Worker forwards the original request to service binding `CUTOVER_APP` (`gfc-production-clerk-d1`). Without the secret, or on mismatch, it returns maintenance 503. This tests the new app Worker directly and does not test public routing through the hostname.
 
+### Domain move rehearsal (needs the owner's OK before any step)
+
+Uses one throwaway hostname, `maint-test.gfcweather.com`, and two throwaway Workers. No production Worker, hostname, database or user data is touched.
+
+| # | Change in Cloudflare | How to undo |
+| --- | --- | --- |
+| 1 | Deploy Worker `gfc-rehearsal-app` (returns a fixed "app" text) with custom domain `maint-test.gfcweather.com`. Cloudflare adds the DNS record and certificate. | `wrangler delete --name gfc-rehearsal-app` |
+| 2 | Deploy Worker `gfc-rehearsal-maint` (copy of `cloudflare/maintenance/`, only this hostname, no service binding) claiming the same hostname. Record whether Wrangler moves it, asks, or refuses. | Redeploy step 1's Worker on the hostname |
+| 3 | If step 2 refuses: in the dashboard, Workers & Pages, `gfc-rehearsal-app`, Settings, Domains & Routes, remove the hostname, then repeat step 2. | Add the hostname back on the same screen |
+| 4 | Move the hostname back to `gfc-rehearsal-app` the same way, and time the gap. | Same as above |
+| 5 | Cleanup: delete both Workers, then confirm the `maint-test` DNS record and custom domain are gone. | Nothing to restore |
+
+After every move, open `https://maint-test.gfcweather.com`: expect the fixed app text on `gfc-rehearsal-app`, and a 503 with `Cache-Control: no-store` on `gfc-rehearsal-maint`.
+
+Record the exact commands, output, public responses and gap length here before the outage window.
+
+#### Result (run 2026-12-26, owner approved, Wrangler 4.177.0)
+
+Commands, run non-interactively from a scratch folder outside the repo:
+
+| Step | Command | Public response afterwards |
+| --- | --- | --- |
+| 1 | `wrangler deploy --config app.jsonc` | 200 `app` |
+| 2 | `wrangler deploy --config maint.jsonc` (same hostname) | 503, `Cache-Control: no-store`, maintenance JSON on `/api/health` |
+| 4 | `wrangler deploy --config app.jsonc` | 200 `app` |
+| 5 | `wrangler delete --name gfc-rehearsal-maint --force`, then `gfc-rehearsal-app` | Workers gone; hostname has no A or AAAA record |
+
+- Each deploy exited 0 and printed `maint-test.gfcweather.com (custom domain)`. Wrangler **did not ask or refuse**: it moved the hostname from the other Worker on its own, so step 3 was not needed.
+- Polled about every 1.4 seconds during steps 2 and 4: the response went straight from 200 to 503 and back, with no failed request seen.
+- **Caution:** because the takeover is silent, any deploy of a config that lists a production hostname takes it, including an old workflow run during the outage. Keep the old deploy workflow disabled.
+- Not covered: moving the apex and `www` themselves, and a moved hostname while clients hold open connections.
+
 ### Domain take-over and fallback
 
 Custom domains can belong to only one Worker. `cloudflare/wrangler.production.jsonc` assigns `app.gfcweather.com` to `gfc-production`; `cloudflare/wrangler.marketing.jsonc` assigns apex and `www` to `gfc-marketing`. The production Clerk+D1 workflow deploys the route declared in `wrangler.production.clerk-d1.generated.jsonc`, derived from the source config, so it will attempt to claim `app.gfcweather.com`.
 
-**UNVERIFIED:** Wrangler/Cloudflare custom-domain reassignment behavior has not been exercised. Before the outage window, verify the commands below against a disposable hostname in the same account and update this section with the observed output and exact supported detach command. Do not treat a successful code test as proof of Cloudflare routing behavior.
+A disposable hostname in the same account moved between two Workers with a plain `wrangler deploy` of the destination config (see the rehearsal result above). No separate detach step was needed.
 
 Planned handoff, after the command sequence is verified:
 
 1. Deploy `gfc-maintenance` with the three routes and set `BYPASS_SECRET` out of band. Verify each public hostname returns 503 for `/`, `/api/health` and `/version.json`.
-2. For each destination Worker, detach the overlapping hostname from `gfc-maintenance` using the verified Cloudflare/Wrangler route removal operation, then deploy the destination config immediately. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. This creates a possible brief gap per hostname.
-3. If cutover fails, detach each hostname from its destination Worker, then re-deploy maintenance with that hostname. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
+2. For each destination Worker, deploy the destination config; Wrangler moves the hostname from `gfc-maintenance`. `gfc-production-clerk-d1` takes `app.gfcweather.com`; `gfc-marketing` takes `gfcweather.com` and `www.gfcweather.com`. Check public routing after each assignment. No gap was seen in the rehearsal.
+3. If cutover fails, re-deploy maintenance with its routes; it takes the hostnames back. Verify 503 and no-store again. Keep `gfc-production` and `gfc-marketing` deployed for the fallback path.
 
-Until route detachment and reassignment are rehearsed, this remains a no-go. The bypass binding target and local response behavior are covered by tests; live Cloudflare ownership transfer is not verified.
+The bypass binding target and local response behavior are covered by tests; the live transfer was verified on a disposable hostname only.

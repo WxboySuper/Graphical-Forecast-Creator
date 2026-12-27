@@ -47,22 +47,30 @@ const safeStorage = (): Storage | null => {
 };
 
 /** Reads every retained grade card for a scope, newest first. */
-export const loadGradeCards = (scope: string | null): GradeCard[] => {
+const parseGradeCards = (raw: string, strict: boolean): GradeCard[] => {
+  const parsed: unknown = JSON.parse(raw);
+  if (strict && !Array.isArray(parsed)) throw new Error('Invalid grade history');
+  return Array.isArray(parsed) ? (parsed as GradeCard[]).filter((card) => Boolean(card?.id)) : [];
+};
+
+const readGradeCards = (scope: string, strict: boolean): GradeCard[] => {
+  const storage = safeStorage();
+  if (!storage) {
+    if (strict) throw new Error('Grade history unavailable');
+    return [];
+  }
+  const raw = storage.getItem(cardsKey(scope));
+  return raw ? parseGradeCards(raw, strict) : [];
+};
+
+export const loadGradeCards = (scope: string | null, strict = false): GradeCard[] => {
   if (!scope) {
     return [];
   }
-  const storage = safeStorage();
-  if (!storage) {
-    return [];
-  }
   try {
-    const raw = storage.getItem(cardsKey(scope));
-    if (!raw) {
-      return [];
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as GradeCard[]).filter((card) => Boolean(card?.id)) : [];
-  } catch {
+    return readGradeCards(scope, strict);
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 };
