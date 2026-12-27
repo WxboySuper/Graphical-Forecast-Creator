@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { useEntitlement } from "../billing/EntitlementProvider";
 import ContactEmailLink from "../components/ContactEmailLink";
 import { useUserMetrics } from "../metrics/useUserMetrics";
+import { useCloudCycles } from "../hooks/useCloudCycles";
 import type { RootState } from "../store";
 import { selectForecastCycle, selectSavedCyclesForActiveWorkspace } from "../store/forecastSlice";
 import { computeHomeStats } from "./homeUtils";
@@ -88,6 +89,15 @@ const DeviceActivityCard: React.FC<{ lastActive: string }> = ({ lastActive }) =>
   );
 };
 
+/** Counts the saves that exist now; the lifetime metric misses saves made before it was recorded. */
+const CloudSavesTile: React.FC = () => {
+  const { cycles, loading, error } = useCloudCycles();
+  let value = `${cycles.length}`;
+  if (loading) value = "Loading...";
+  else if (error && cycles.length === 0) value = "Unavailable";
+  return <SummaryTile label="Cloud saves" value={value} />;
+};
+
 /** Account totals across the top, then the main column (children) beside plan and deletion. */
 export const AccountMetrics: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { metrics, loading, error } = useUserMetrics();
@@ -99,7 +109,7 @@ export const AccountMetrics: React.FC<{ children: React.ReactNode }> = ({ childr
         <SummaryTile label="Active day streak" value={show(metrics.activeDayStreak)} />
         <SummaryTile label="Total active days" value={show(metrics.totalActiveDays)} />
         <SummaryTile label="Forecast saves" value={show(metrics.cyclesCreated)} />
-        <SummaryTile label="Cloud saves" value={show(metrics.cloudCyclesSaved)} />
+        <CloudSavesTile />
         <SummaryTile label="Discussions saved" value={show(metrics.discussionsWritten)} />
         <SummaryTile label="Verification runs" value={show(metrics.verificationSessionsRun)} />
       </section>
