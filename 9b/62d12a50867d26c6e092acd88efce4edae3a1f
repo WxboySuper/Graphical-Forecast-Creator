@@ -1,0 +1,25 @@
+package.json
+  s_f02fe126d69a6b::t_8c6f87f63e976e 3
+src/components/CloudCycleManager/CloudToolbarButton.test.tsx
+  s_f02fe126d69a6b::t_8c6f87f63e976e 81-90
+src/components/CloudCycleManager/CloudToolbarButton.tsx
+  s_f02fe126d69a6b::t_8c6f87f63e976e 62-66,70-71,76,82
+CHANGELOG.md
+  s_f02fe126d69a6b::t_8c6f87f63e976e 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b62d12a50867d26c6e092acd88efce4edae3a1f",
+  "prompts": {},
+  "sessions": {
+    "s_f02fe126d69a6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9700e9b2-674a-4b10-a239-5893f1c73719",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
