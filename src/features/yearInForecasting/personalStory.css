@@ -1,0 +1,66 @@
+.yif .yif-personal { width: min(100%, 1000px); margin: auto; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 24px); }
+.yif-personal .yif-title { font-size: clamp(2rem, 5.5vw, 5rem); line-height: 1.02; max-width: 18ch; }
+.yif-personal__note { font-size: clamp(12px, 1.4vw, 17px); line-height: 1.5; max-width: 70ch; }
+.yif-personal__number { display: flex; flex-direction: column; }
+.yif-personal__number strong { font-size: clamp(5rem, 17vw, 13rem); line-height: .95; letter-spacing: -.07em; font-weight: 900; text-shadow: 5px 5px #c9e63c; }
+.yif-personal__number span { margin-top: 12px; font-size: clamp(16px, 2vw, 24px); }
+.yif-personal__wordmark { width: min(75%, 650px); height: auto; }
+.yif-personal__year { font-size: clamp(3rem, 9vw, 7rem); font-weight: 900; line-height: 1; letter-spacing: -.06em; }
+.yif-personal__warning { border-left: 3px solid #b3185e; padding-left: 10px; font-size: 12px; }
+.yif-paper-stack { position: relative; height: clamp(150px, 26vh, 280px); width: min(75%, 430px); margin: 8px 30px; }
+.yif-paper-stack span { position: absolute; inset: 0; display: grid; place-content: center; border: 2px solid #231426; background: #efe5d3; font-size: clamp(24px, 5vw, 52px); font-weight: 900; line-height: 1; transform: rotate(-7deg); }
+.yif-paper-stack span:nth-child(2) { transform: rotate(5deg) translate(12px, 0); background: #c9e63c; }
+.yif-paper-stack span:last-child { transform: rotate(-2deg) translate(24px, 5px); box-shadow: 8px 8px #e82e82; }
+.yif-calendar { display: grid; gap: 7px; }
+.yif-calendar__month { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; }
+.yif-calendar__month > span { font: 10px monospace; }
+.yif-calendar__month > div { display: grid; grid-template-columns: repeat(31, 1fr); gap: 3px; }
+.yif-calendar i { height: clamp(9px, 1.8vh, 19px); background: #ded0ba; border-radius: 1px; }
+.yif-peak-names { display: flex; flex-wrap: wrap; gap: 4px 20px; max-height: 28vh; overflow: auto; }
+.yif-peak-names strong { font-size: clamp(2rem, 8vw, 6rem); line-height: 1; border-bottom: 5px solid #e82e82; }
+.yif-personal__context { font-size: clamp(16px, 2vw, 25px); }
+.yif-day-fan { display: flex; gap: 5px; }
+.yif-day-fan span { flex: 1; padding: 16px 0; text-align: center; border: 1px solid #231426; background: #f7f0e3; box-shadow: 3px 3px #c9e63c; font: 12px monospace; }
+.yif-streak-chain { width: 100%; max-height: 80px; stroke: #231426; stroke-width: 2; fill: #c9e63c; }
+.yif-footprint { width: 100%; max-height: 43vh; background: #e1d2b7; border: 1px solid #231426; }
+.yif-footprint__land { fill: #f7f0e3; stroke: #a4949e; stroke-width: 1; }
+.yif-footprint circle { fill: #b3185e; stroke: #fff; stroke-width: .8; animation: yif-dot-appear .3s var(--dot-delay) both; }
+@keyframes yif-dot-appear { from { opacity: 0; } to { opacity: .85; } }
+.yif-grade-bars { display: flex; flex-direction: column; gap: 10px; max-height: 32vh; overflow-y: auto; }
+.yif-grade-bars > div { display: grid; grid-template-columns: 30px 1fr 30px; align-items: center; gap: 12px; }
+.yif-grade-bars i { height: 24px; background: #7a55d6; transform-origin: left; animation: yif-grow .6s ease-out both; }
+@keyframes yif-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.yif-grade-trend { width: 100%; max-height: 36vh; overflow: visible; }
+.yif-grade-trend path { stroke: #c1b2c2; stroke-width: 1; }
+.yif-grade-trend circle { fill: #b3185e; }
+.yif-grade-trend text { fill: #231426; font: 12px monospace; }
+.yif-account-label { font: 12px monospace; letter-spacing: .1em; border-bottom: 2px solid #b3185e; padding-bottom: 8px; }
+.yif-account-totals { display: grid; gap: 10px; }
+.yif-account-totals > div { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid #cabcc7; gap: 15px; }
+.yif-account-totals dt { font-size: clamp(12px, 1.7vw, 20px); }
+.yif-account-totals dd { font-size: clamp(24px, 3vw, 40px); font-weight: 800; }
+.yif[data-motion="reduce"] .yif-footprint circle, .yif[data-motion="reduce"] .yif-grade-bars i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .yif-footprint circle, .yif-grade-bars i { animation: none; } }
+@media (max-width: 600px) {
+  .yif .yif__dots { gap: 0; padding: 0 4px; max-width: calc(100vw - 110px); }
+  .yif .yif-dot { width: 10px; min-width: 0; padding: 0; }
+  .yif .yif-dot.is-active { width: 16px; }
+  .yif .yif-dot span { max-width: 10px; }
+  .yif-calendar__month > div { gap: 2px; }
+  .yif-calendar { gap: 6px; }
+  .yif-personal .yif-title { font-size: clamp(28px, 8vw, 40px); }
+}
+@media (max-height: 700px) { .yif .yif-personal { gap: 10px; } .yif-personal__number strong { font-size: clamp(70px, 15vh, 120px); } .yif-personal__note { font-size: 12px; } }
+
+@media (max-width: 600px) and (max-height: 700px) {
+  .yif .yif-card-head .yif-lede { font-size: 12px; line-height: 1.3; }
+  .yif .yif-card-scene { gap: 5px; }
+  .yif .yif-card-preview { padding: 3px; }
+  .yif .yif-card-preview__frame { height: 145px; }
+  .yif .yif-card-controls { gap: 5px; }
+  .yif .yif-card-controls .yif-footnote { font-size: 10px; }
+  .yif .yif-split { gap: 5px; }
+  .yif .yif-split__copy .yif-lede { font-size: 12px; line-height: 1.3; }
+  .yif .yif-split__mark { width: 120px; }
+  .yif .yif-split__grid { gap: 5px; }
+}

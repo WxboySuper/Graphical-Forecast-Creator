@@ -147,8 +147,7 @@ const YearRecapStage: React.FC<YearRecapStageProps> = ({ initial, dataSet, data,
 
 /**
  * Signed-in recap controller: owns the data seam. Loading and data-error states keep their gates;
- * no history, or fewer than `PERSONAL_RECAP_MIN_FORECASTS` forecasts, shows the generic recap with
- * forecast calls to action. Only a ready personal recap mounts the stage and its map assets.
+ * an account with no readable data shows the generic recap with forecast calls to action. Only a ready personal recap mounts the stage and its map assets.
  */
 const YearRecapExperience: React.FC<{ userId: string }> = ({ userId }) => {
   const [initial] = useState(readInitialParams);

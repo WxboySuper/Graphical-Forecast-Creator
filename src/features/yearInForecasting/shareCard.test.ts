@@ -42,3 +42,17 @@ describe('share card grades', () => {
     expect(painted.join(' ')).not.toMatch(/graded days are recorded/);
   });
 });
+
+
+test('account-only cards label all-time totals and omit forecast types and empty month charts', () => {
+  const data = { ...YEAR_IN_FORECASTING_FIXTURES.sparse, forecastCount: 0, forecastDays: 0, longestStreakDays: 0,
+    forecastDates: [], months: Array.from({ length: 12 }, (_, month) => ({ month, forecasts: 0, focusCentre: null })),
+    accountTotals: [{ label: 'Cloud saves', value: 26 }] };
+  const model = buildShareCardModel(data, deriveYear(data));
+  const painted = paintedText(model, 'post');
+  expect(model.title).toBe('Your GFC record');
+  expect(painted).toContain('ALL-TIME CLOUD SAVES');
+  expect(painted).not.toContain('FORECASTS BY MONTH');
+  expect(painted).not.toContain('Fresh on the Map');
+  expect(painted).not.toContain('YOUR FORECASTER TYPE');
+});

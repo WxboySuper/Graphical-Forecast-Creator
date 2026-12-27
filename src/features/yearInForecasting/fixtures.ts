@@ -1,9 +1,7 @@
 /**
  * Fixture data for the Year in Forecasting recap.
  *
- * These are the shared sample values from issue #1858 so every review pass compares fairly.
- * Real history storage lands behind our data-source seam; this module is the only data source
- * for now.
+ * Invented review data only. Production reads account history through useYearRecapData.
  * Everything in the fixture is a recorded fact GFC can actually know: counts, coarse monthly
  * focus centres, hazard shares, the graded count, and the one best graded day.
  */
@@ -41,8 +39,25 @@ const buildMonths = (
     focusCentre: centres && forecasts > 0 ? centres[month] : null,
   }));
 
+// Entirely invented review records. Dates, monthly counts and streak agree.
+const DENSE_DATES = MONTHLY_FORECASTS_DENSE.flatMap((count, month) => Array.from({ length: count }, (_, index) => ({
+  date: `2026-${String(month + 1).padStart(2, '0')}-${String(month === 4 && index < 6 ? index + 1 : index * 3 + 1).padStart(2, '0')}`,
+  count: 1,
+})));
+
 const DENSE: YearInForecastingData = {
   year: 2026,
+  forecastDates: DENSE_DATES,
+  hazardCentres: DENSE_DATES.flatMap(({ date }) => ['hail', 'wind'].map((hazard, offset) => ({
+    date, hazard, lat: MONTHLY_FOCUS_DENSE[Number(date.slice(5, 7)) - 1].lat + (offset - .5) * .2,
+    lon: MONTHLY_FOCUS_DENSE[Number(date.slice(5, 7)) - 1].lon + (offset - .5) * .2,
+  }))),
+  grades: Array.from({ length: 18 }, (_, index) => ({
+    date: index === 5 ? '2026-05-19' : `2026-${String(4 + Math.floor(index / 3)).padStart(2, '0')}-${String(10 + index % 3 * 5).padStart(2, '0')}`,
+    letter: ['B', 'C+', 'A-'][index % 3], score: index === 5 ? 92 : [83, 78, 90][index % 3],
+  })),
+  accountTotals: [{ label: 'Active days', value: 230 }, { label: 'Forecast saves / exports', value: 186 },
+    { label: 'Cloud saves', value: 97 }, { label: 'Discussion saves', value: 42 }, { label: 'Verification runs', value: 36 }],
   forecastCount: 48,
   forecastDays: 96,
   longestStreakDays: 6,
@@ -56,6 +71,8 @@ const DENSE: YearInForecastingData = {
 // No hazard mix, no focus centres, and no best graded day are recorded, so those stay empty.
 const SPARSE: YearInForecastingData = {
   year: 2026,
+  forecastDates: [{ date: '2026-03-02', count: 1 }, { date: '2026-05-08', count: 1 }, { date: '2026-05-20', count: 1 }],
+  accountTotals: [{ label: 'Active days', value: 7 }],
   forecastCount: 3,
   forecastDays: 5,
   longestStreakDays: 1,

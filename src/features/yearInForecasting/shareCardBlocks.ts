@@ -426,10 +426,10 @@ const paintStatColumn = ({ ctx, stat, left, top, bandHeight, compact, index }: S
     text: stat.label.toUpperCase(),
     x: left + 2,
     y: top + bandHeight - (compact ? 16 : 20),
-    size: compact ? 12.5 : 15.5,
+    size: stat.label.length > 24 ? 9 : compact ? 12.5 : 15.5,
     weight: 600,
     family: 'mono',
-    tracking: 1.8,
+    tracking: stat.label.length > 24 ? 0 : 1.8,
     color: YIF_COLORS.lime,
   });
 };
@@ -740,7 +740,7 @@ const drawGradePanel = ({
     return;
   }
   drawText(ctx, {
-    text: 'None graded yet',
+    text: model.gradedCount ? `${model.gradedCount} grade cards` : 'No grade cards recorded',
     x: x + pad,
     y: y + height - (compact ? 34 : 44),
     size: compact ? 22 : 28,

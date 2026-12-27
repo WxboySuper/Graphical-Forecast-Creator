@@ -6,30 +6,12 @@ const dense = YEAR_IN_FORECASTING_FIXTURES.dense;
 const sparse = YEAR_IN_FORECASTING_FIXTURES.sparse;
 
 describe('getScenes', () => {
-  test('dense sample plays all ten scenes in order', () => {
-    expect(getScenes(dense)).toEqual([
-      'cover',
-      'volume',
-      'rhythm',
-      'journey',
-      'split',
-      'hazards',
-      'graded',
-      'convective',
-      'title',
-      'card',
-    ]);
+  test('dense sample plays every personal chapter in order', () => {
+    expect(getScenes(dense)).toEqual(['cover', 'tease', 'volume', 'calendar', 'rhythm', 'peak', 'days', 'streak', 'hazards', 'footprint', 'journey', 'split', 'gradeSpread', 'gradeTrend', 'graded', 'title', 'account', 'convective', 'card']);
   });
 
   test('sparse sample drops the journey, shift, hazard, and graded scenes', () => {
-    expect(getScenes(sparse)).toEqual([
-      'cover',
-      'volume',
-      'rhythm',
-      'convective',
-      'title',
-      'card',
-    ]);
+    expect(getScenes(sparse)).toEqual(['cover', 'tease', 'volume', 'calendar', 'rhythm', 'peak', 'days', 'title', 'account', 'convective', 'card']);
   });
 
   test('a single focus centre is not enough for the journey or the shift', () => {
@@ -61,7 +43,7 @@ describe('getScenes', () => {
     expect(gradedWithoutBestDay).not.toContain('graded');
   });
 
-  test('cover, volume, rhythm, convective season, title, and card always remain', () => {
+  test('account-only history skips all year-specific scenes', () => {
     const empty: YearInForecastingData = {
       ...sparse,
       forecastCount: 0,
@@ -69,6 +51,6 @@ describe('getScenes', () => {
       longestStreakDays: 0,
       months: sparse.months.map((month) => ({ ...month, forecasts: 0, focusCentre: null })),
     };
-    expect(getScenes(empty)).toEqual(['cover', 'volume', 'rhythm', 'convective', 'title', 'card']);
+    expect(getScenes(empty)).toEqual(['cover', 'account', 'card']);
   });
 });

@@ -54,7 +54,7 @@ export const getAvailableYears = (
   return Array.from(years).sort((a, b) => b - a);
 };
 
-/** Reads only the signed-in account's local report history. */
+/** Combines account-scoped read-only history; source failures never imply an empty account. */
 export const useYearInForecastingData = (year: number): YearInForecastingDataState => {
   const { status, user } = useAuth();
   const userId = status === 'signed_in' ? user?.uid : null;

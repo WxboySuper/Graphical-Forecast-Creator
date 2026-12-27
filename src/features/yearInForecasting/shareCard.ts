@@ -90,10 +90,11 @@ interface RecapInput {
 }
 
 /** A year with a hazard mix or a graded day gets the panel row above the months. */
-const hasPanelRow = ({ model }: { model: ShareCardModel }): boolean => Boolean(model.hazards || model.graded);
+const hasPanelRow = ({ model }: { model: ShareCardModel }): boolean => Boolean(model.hazards || model.graded || model.gradedCount);
 
 /** Dense years get hazard and grade panels; sparse years get a tall month panel and note. */
 const drawRecapPanels = ({ ctx, model, width, top, compact }: RecapInput): number => {
+  if (model.hasForecastHistory === false) return drawSparseNote({ ctx, model, width, top, compact });
   if (hasPanelRow({ model })) {
     const afterPanels = drawDensePanel({ ctx, model, width, top, compact });
     const monthsTop = afterPanels + densePanelGap({ compact });
@@ -106,6 +107,7 @@ const drawRecapPanels = ({ ctx, model, width, top, compact }: RecapInput): numbe
 
 /** Total height of the recap panels for the current data shape. */
 const recapHeight = ({ ctx, model, width, compact }: Omit<RecapInput, 'top'>): number => {
+  if (model.hasForecastHistory === false) return sparseNoteHeight({ ctx, model, width, compact });
   const monthsHeight = monthsPanelHeight({ compact });
   if (hasPanelRow({ model })) {
     return densePanelHeight({ compact }) + densePanelGap({ compact }) + monthsHeight;

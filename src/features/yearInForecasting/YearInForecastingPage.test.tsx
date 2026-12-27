@@ -152,7 +152,7 @@ describe('YearInForecastingPage', () => {
 
     expect(screen.getByTestId('yif-view')).toBeInTheDocument();
     expect(screen.queryByTestId('yif-generic')).not.toBeInTheDocument();
-    expect(screen.getByTestId('yif-view')).toHaveAttribute('data-total', '6');
+    expect(screen.getByTestId('yif-view')).toHaveAttribute('data-total', '9');
     expect(trackEvent).toHaveBeenCalledWith('year_in_forecasting_opened');
   });
 
@@ -204,7 +204,7 @@ describe('YearInForecastingPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mock skip to card' }));
 
-    expect(screen.getByTestId('yif-view')).toHaveAttribute('data-scene-index', '5');
+    expect(screen.getByTestId('yif-view')).toHaveAttribute('data-scene-index', '8');
     const lastSceneCalls = jest.mocked(trackEvent).mock.calls
       .filter(([event]) => event === 'year_in_forecasting_last_scene_reached');
     expect(lastSceneCalls).toHaveLength(1);
