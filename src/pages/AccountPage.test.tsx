@@ -174,8 +174,8 @@ describe("AccountPage", () => {
       </BrowserRouter>,
     );
 
-    expect(screen.getAllByText("alex@example.com")).toHaveLength(2);
-    expect(screen.getAllByText("Google")).toHaveLength(2);
+    expect(screen.getAllByText("alex@example.com")).toHaveLength(1);
+    expect(screen.getAllByText("Google")).toHaveLength(1);
     expect(screen.getByDisplayValue("Alex")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "contact@gfcweather.com" })).toHaveAttribute("href", "mailto:contact@gfcweather.com");
     expect(

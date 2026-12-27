@@ -124,3 +124,11 @@ test('preserves distinct dates, every recorded hazard centre and finite grade ob
   expect(result.grades?.map(({ score }) => score)).toEqual([82, 91]);
   expect(result.longestStreakDays).toBe(2);
 });
+
+test('lists each covered outlook day once', () => {
+  const entry = (date: string, days: number[]) => ({
+    date, workspaceId: 'severe' as const, savedAt: `${date}T12:00:00.000Z`,
+    days: Object.fromEntries(days.map((day) => [day, { outlooks: 1, hazards: {} }])),
+  });
+  expect(buildYearData([entry('2026-02-27', [3, 1]), entry('2026-04-05', [1])], [], 2026).coveredOutlookDays).toEqual([1, 3]);
+});

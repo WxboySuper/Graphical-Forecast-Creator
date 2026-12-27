@@ -36,6 +36,8 @@ export interface YearInForecastingData {
   forecastCount: number;
   /** Forecast days covered: each outlook day a saved forecast covers counts once, so it can exceed `forecastCount`. */
   forecastDays: number;
+  /** Outlook day numbers (1 to 8) that at least one saved forecast covers. */
+  coveredOutlookDays?: number[];
   longestStreakDays: number;
   /** Percent of recorded severe hazard-day work by hazard. Null when none exists. */
   hazardMix: Record<HazardKey, number> | null;
@@ -210,6 +212,7 @@ export const buildYearData = (
       .filter(({ score }) => Number.isFinite(score)).sort((a, b) => a.date.localeCompare(b.date)),
     forecastCount: entries.length,
     forecastDays,
+    coveredOutlookDays: [...new Set(entries.flatMap(({ entry }) => Object.keys(entry.days).map(Number)))].sort((a, b) => a - b),
     longestStreakDays: longestStreak(entries),
     hazardMix,
     gradedForecasts,
