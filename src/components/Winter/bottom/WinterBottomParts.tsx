@@ -74,6 +74,11 @@ interface DrawProps {
   onSelectLayer: (id: string | null) => void;
 }
 
+const drawHint = (canDraw: boolean, tool: WinterTool): string => {
+  if (!canDraw) return 'Create a time window and layer to start drawing.';
+  return tool === 'draw' ? 'Click map points, then double-click to finish.' : 'Choose Draw polygon above to start.';
+};
+
 const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer }) => {
   const activeLayer = getActiveLayer(doc);
   const setCategory = (value: string): void => {
@@ -96,7 +101,7 @@ const DrawPanel: React.FC<DrawProps> = ({ doc, tool, updateDoc, onSelectLayer })
           {activeLayer?.categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
         </select>
       </label>
-      <span className="winter-bottom__draw-hint">{!(doc.activeWindowId && activeLayer) ? 'Create a time window and layer to start drawing.' : tool === 'draw' ? 'Click map points, then double-click to finish.' : 'Choose Draw polygon above to start.'}</span>
+      <span className="winter-bottom__draw-hint">{drawHint(Boolean(doc.activeWindowId && activeLayer), tool)}</span>
     </div>
   );
 };
