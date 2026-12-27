@@ -3,13 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
 import { withPing } from './discord-ping.mjs';
-<<<<<<< HEAD
-import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
-=======
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
-import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
->>>>>>> 5397e119 (Merge pull request #2534 from WxboySuper/feat/split-usage-digest-live-beta-2533)
+import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
