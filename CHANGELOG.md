@@ -14,6 +14,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
 - **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from gfcweather.com/download. The page also has install steps for each system, how to update and uninstall, and a short FAQ. The links update from GitHub releases automatically.
+- **Desktop usage stats:** The optional Help improve GFC statistics now say whether an event came from the desktop app (Windows, Linux, or macOS) or the web, and count each desktop app launch. Errors reported from the desktop app carry the same platform tag.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.

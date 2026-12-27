@@ -147,19 +147,19 @@ export const PrivacyPolicyContentV5: React.FC = () => {
       staging issues stay separate from production.
     </p>
     <p>
-      <em>Optional feature statistics (off until you choose).</em> A one-time prompt asks &quot;Help improve GFC?&quot; and offers
-      to share anonymous counts of which features get used. Allow and No thanks are equal choices, nothing is
+      <em>Optional feature statistics (off until you choose).</em> A one-time prompt asks &quot;Help improve GFC?&quot;
+      and offers to share anonymous counts of which features get used. Allow and No thanks are equal choices, nothing is
       preselected, and closing the prompt without choosing counts as No thanks. Nothing in this layer is sent unless you
       choose Allow. If you do, when you use certain features (for example opening a page, creating, exporting, or saving
-      a forecast, using verification, opening a mesoscale layer, changing a map layer, using a premium feature, or seeing
-      an error), GFC sends only the name of the event, an optional short non-personal detail (such as a page name, layer
-      name, or error type, never text you typed), and the GFC version. Our service adds your country, taken from
-      Cloudflare. We do not send or store your account identifier, a fingerprint, your IP address, a session identifier,
-      free text, or any forecast contents, coordinates, or filenames with these events. They are stored in
-      Cloudflare&apos;s analytics service, which automatically expires them after about 90 days. You can change your choice
-      at any time from the More (&hellip;) menu under Usage data. Because these statistics and the daily counts are not
-      linked to you or your account, we cannot find or delete one person&apos;s entries; to stop contributing, turn the
-      setting off.
+      a forecast, using verification, opening a mesoscale layer, changing a map layer, using a premium feature, or
+      seeing an error), GFC sends only the name of the event, an optional short non-personal detail (such as a page
+      name, layer name, or error type, never text you typed), the GFC version, and, in the desktop app, which operating
+      system it is running on. Our service adds your country, taken from Cloudflare. We do not send or store your
+      account identifier, a fingerprint, your IP address, a session identifier, free text, or any forecast contents,
+      coordinates, or filenames with these events. They are stored in Cloudflare&apos;s analytics service, which
+      automatically expires them after about 90 days. You can change your choice at any time from the More (&hellip;)
+      menu under Usage data. Because these statistics and the daily counts are not linked to you or your account, we
+      cannot find or delete one person&apos;s entries; to stop contributing, turn the setting off.
     </p>
     <p>
       Neither choice affects access to GFC, and we do not use any of this for advertising, cross-site tracking, or the

@@ -37,7 +37,8 @@ export function buildEventsQuery(days, event, version) {
   const filters = [timeFilter(days)];
   if (event) filters.push(`blob1 = ${quote(event)}`);
   if (version) filters.push(`blob3 = ${quote(version)}`);
-  return `SELECT blob1 AS event, blob2 AS detail, blob3 AS version, ${DAY}, ${COUNT} FROM ${DATASET} WHERE ${filters.join(' AND ')} GROUP BY event, detail, version, day ORDER BY day ASC LIMIT 10000`;
+  // Rows written before the platform marker have no blob5; the dashboard reads them as web.
+  return `SELECT blob1 AS event, blob2 AS detail, blob3 AS version, blob5 AS platform, ${DAY}, ${COUNT} FROM ${DATASET} WHERE ${filters.join(' AND ')} GROUP BY event, detail, version, platform, day ORDER BY day ASC LIMIT 10000`;
 }
 
 export function buildPagesQuery(days) {

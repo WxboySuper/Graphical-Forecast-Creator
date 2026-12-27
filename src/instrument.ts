@@ -13,6 +13,7 @@ import {
   scrubTransactionEvent,
 } from './instrument-privacy';
 import { isChunkLoadError } from './routing/lazyWithReload';
+import { getClientPlatform } from './desktop/desktopBridge';
 import {
   useLocation,
   useNavigationType,
@@ -417,6 +418,8 @@ export function initSentry(): void {
     tunnel: '/api/sentry-tunnel',
     environment: getEnvironment(),
     release: getRelease(),
+    // Same value as the usage events' platform marker, so errors filter desktop vs web.
+    initialScope: { tags: { client_platform: getClientPlatform() } },
     // Privacy-safe baseline (Sentry v11): replaces the removed `sendDefaultPii: false`.
     // Explicit opt-outs preserve the v10 restrictive behavior instead of inheriting
     // v11's more permissive dataCollection defaults. Note: `enableLogs` was removed

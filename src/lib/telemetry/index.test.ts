@@ -1,4 +1,5 @@
-import { getTelemetryConsent, isAllowedTelemetryEvent, pageNameForPath, pingDailyActive, pingVisit, setTelemetryConsent, TELEMETRY_CONSENT_KEY, trackEvent, useTelemetryConsent } from './index';
+import { getTelemetryConsent, isAllowedTelemetryEvent, pageNameForPath, pingDailyActive, pingVisit, recordDesktopLaunch, setTelemetryConsent, TELEMETRY_CONSENT_KEY, trackEvent, useTelemetryConsent } from './index';
+import type { GfcDesktopBridge } from '../../desktop/desktopBridge';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { User } from 'firebase/auth';
 
@@ -176,4 +177,65 @@ test('local development builds never send telemetry to the real service', async 
   } finally {
     scope.__GFC_DEV_MODE__ = previous;
   }
+});
+
+describe('desktop app telemetry', () => {
+  const desktopBridge = (platform: string): GfcDesktopBridge => ({
+    platform,
+    showAppMenu: jest.fn(),
+    setTitleBarTheme: jest.fn(),
+    onCommand: jest.fn(() => () => undefined),
+  });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    appVersion.__GFC_APP_VERSION__ = '2.0.0';
+  });
+
+  afterEach(() => {
+    delete window.gfcDesktop;
+  });
+
+  test('is an allowed opt-in event', () => {
+    expect(isAllowedTelemetryEvent('desktop_launch')).toBe(true);
+  });
+
+  test('tags desktop events with a platform query marker and leaves browser events unchanged', () => {
+    setTelemetryConsent('granted');
+    window.gfcDesktop = desktopBridge('linux');
+    trackEvent('first_shape_drawn');
+    delete window.gfcDesktop;
+    trackEvent('first_shape_drawn');
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://telemetry.gfcweather.com/v1/event?platform=desktop-linux', expect.objectContaining({ body: JSON.stringify({ event: 'first_shape_drawn', version: '2.0.0' }) }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://telemetry.gfcweather.com/v1/event', expect.objectContaining({ body: JSON.stringify({ event: 'first_shape_drawn', version: '2.0.0' }) }));
+  });
+
+  test('counts the launch when the user allows telemetry after the app opened', () => {
+    window.gfcDesktop = desktopBridge('win32');
+    recordDesktopLaunch();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setTelemetryConsent('granted');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('https://telemetry.gfcweather.com/v1/event?platform=desktop-windows', expect.objectContaining({ body: JSON.stringify({ event: 'desktop_launch', version: '2.0.0' }) }));
+
+    recordDesktopLaunch();
+    setTelemetryConsent('granted');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('counts one desktop launch per window, only with consent, and never in the browser', () => {
+    recordDesktopLaunch();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    window.gfcDesktop = desktopBridge('win32');
+    recordDesktopLaunch();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setTelemetryConsent('granted');
+    recordDesktopLaunch();
+    recordDesktopLaunch();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('https://telemetry.gfcweather.com/v1/event?platform=desktop-windows', expect.objectContaining({ body: JSON.stringify({ event: 'desktop_launch', version: '2.0.0' }) }));
+  });
 });
