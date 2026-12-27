@@ -1,5 +1,6 @@
 import { getDesktopBridge, getClientPlatform } from '../../desktop/desktopBridge';
 import { getTelemetryConsent } from './consent';
+import { TELEMETRY_CONSENT_EVENT } from './consentBroadcast';
 import { postTelemetry } from './network';
 
 export const TELEMETRY_EVENTS = [
@@ -68,14 +69,32 @@ const markDesktopLaunchCounted = (): void => {
   }
 };
 
+let waitingForConsent = false;
+
+/** Runs `recordDesktopLaunch` again once this window's consent becomes granted, then stops listening. */
+const waitForConsentToCountLaunch = (): void => {
+  if (waitingForConsent) return;
+  waitingForConsent = true;
+  const onConsentChange = (): void => {
+    if (getTelemetryConsent() !== 'granted') return;
+    window.removeEventListener(TELEMETRY_CONSENT_EVENT, onConsentChange);
+    waitingForConsent = false;
+    recordDesktopLaunch();
+  };
+  window.addEventListener(TELEMETRY_CONSENT_EVENT, onConsentChange);
+};
+
 /**
  * Counts one `desktop_launch` per desktop window session, under the same consent as every other
  * feature event. The browser never sends it, and a reload in the same window does not count again.
+ * When consent is still unset, the launch waits for this window's consent change and counts then.
  */
 export const recordDesktopLaunch = (): void => {
-  // Check consent before marking the window, so a launch without consent can still count once consent is granted.
-  if (!getDesktopBridge() || getTelemetryConsent() !== 'granted') return;
-  if (hasCountedDesktopLaunch()) return;
+  if (!getDesktopBridge() || hasCountedDesktopLaunch()) return;
+  if (getTelemetryConsent() !== 'granted') {
+    waitForConsentToCountLaunch();
+    return;
+  }
   markDesktopLaunchCounted();
   trackEvent('desktop_launch');
 };
