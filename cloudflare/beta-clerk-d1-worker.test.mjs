@@ -1626,6 +1626,44 @@ test('trial Checkout requires a verified Clerk email and forwards both card choi
   }
 });
 
+test('trial Checkout does not start a second subscription for a past_due account', async () => {
+  for (const choice of ['no_card', 'with_card']) {
+    const db = new D1Mock();
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(await readFile(new URL('./migrations/0011_premium_trials.sql', import.meta.url), 'utf8'));
+    const originalPrepare = db.prepare.bind(db);
+    db.prepare = (query) => {
+      if (!query.includes('premium_trials')) return originalPrepare(query);
+      const statement = sqlite.prepare(query);
+      return { bind: (...args) => ({
+        run: () => statement.run(...args),
+        all: () => ({ results: statement.all(...args) }),
+      }) };
+    };
+    db.entitlements.set('user_beta_test', JSON.stringify({
+      stripeCustomerId: 'cus_past_due', stripeSubscriptionId: 'sub_past_due', billingStatus: 'past_due', premiumActive: false,
+    }));
+    const env = { ...createEnv(db), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    const stripeCalls = [];
+    __test.clearAuthCache();
+    try {
+      await withClerkFetch(() => withStripeFetch(async () => {
+        const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly', trial: choice } });
+        assert.equal(response.status, 409, await response.clone().text());
+        assert.match(await response.text(), /Manage Subscription/);
+        assert.equal(stripeCalls.some((url) => url.endsWith('/checkout/sessions')), false);
+        assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM premium_trials').get().count, 0);
+      }, (url, init) => {
+        stripeCalls.push(url);
+        if (init?.method === 'GET' && url.endsWith('/subscriptions/sub_past_due')) {
+          return Response.json({ id: 'sub_past_due', customer: 'cus_past_due', status: 'past_due' });
+        }
+        assert.fail(`Unexpected Stripe call ${init?.method || 'GET'} ${url}`);
+      }));
+    } finally { sqlite.close(); }
+  }
+});
+
 test('admin metrics validates the allowlist window and aggregates the requested window', async () => {
   const env = { ...createEnv(), ADMIN_CLERK_ID_ALLOWLIST: 'user_beta_test' };
   await withClerkFetch(async () => {
