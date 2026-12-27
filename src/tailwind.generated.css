@@ -2139,11 +2139,6 @@
   .data-\[state\=open\]\:text-muted-foreground[data-state="open"] {
     color: var(--text-secondary);
   }
-  @media (width < 640px) {
-    .max-\[640px\]\:hidden {
-      display: none;
-    }
-  }
   @media (width >= 40rem) {
     .sm\:top-4 {
       top: calc(var(--spacing) * 4);
