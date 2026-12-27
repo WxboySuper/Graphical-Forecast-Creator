@@ -417,7 +417,7 @@
 .account-dash { display: flex; flex-direction: column; gap: 1rem; }
 .account-dash-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .account-dash-avatar { display: flex; width: 2.75rem; height: 2.75rem; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--button-bg); color: white; font-weight: 700; }
-.account-dash-who { min-width: 0; margin-right: 0.5rem; }
+.account-dash-who { min-width: 0; max-width: calc(100% - 3.5rem); margin-right: 0.5rem; }
 .account-dash-who h1 { margin: 0; font-size: 1.4rem; font-weight: 800; color: var(--text-primary); }
 .account-dash-who p { margin: 0; overflow-wrap: anywhere; font-size: 0.9rem; color: var(--text-secondary); }
 .account-dash-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
