@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemetry-worker.mjs';
+import { CLIENT_PLATFORMS, readClientPlatform } from './telemetry/events.mjs';
 import { withPing } from './discord-ping.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
@@ -262,10 +263,37 @@ test('event writes only approved blobs and one count, using country or XX', asyn
   const env = baseEnv();
   const response = await post('/v1/event', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } });
   assert.equal(response.status, 204);
-  assert.deepEqual(env.TELEMETRY_EVENTS.points, [{ blobs: ['page_view', '/forecast', '2.1.0', 'US'], doubles: [1] }]);
+  assert.deepEqual(env.TELEMETRY_EVENTS.points, [{ blobs: ['page_view', '/forecast', '2.1.0', 'US', 'web'], doubles: [1] }]);
   const fallback = await post('/v1/event', { env, body: { event: 'error_shown', version: '2.1' }, cf: {} });
   assert.equal(fallback.status, 204);
   assert.equal(env.TELEMETRY_EVENTS.points[1].blobs[3], 'XX');
+});
+
+test('desktop launches and platform markers are stored as a fifth blob, and browsers default to web', async () => {
+  assert.equal(ALLOWED_EVENTS.includes('desktop_launch'), true);
+  assert.deepEqual(CLIENT_PLATFORMS, ['web', 'desktop-windows', 'desktop-linux', 'desktop-mac', 'desktop-other']);
+  const env = baseEnv();
+  assert.equal((await post('/v1/event?platform=desktop-windows', { env, body: { event: 'desktop_launch', version: '2.1.0' } })).status, 204);
+  assert.equal((await post('/v1/event?platform=desktop-mac', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } })).status, 204);
+  assert.equal((await post('/v1/event', { env, body: { event: 'page_view', detail: '/forecast', version: '2.1.0' } })).status, 204);
+  assert.deepEqual(env.TELEMETRY_EVENTS.points.map((point) => point.blobs), [
+    ['desktop_launch', '', '2.1.0', 'US', 'desktop-windows'],
+    ['page_view', '/forecast', '2.1.0', 'US', 'desktop-mac'],
+    ['page_view', '/forecast', '2.1.0', 'US', 'web'],
+  ]);
+});
+
+test('an unknown platform marker is refused, and the marker does not change the body check', async () => {
+  const env = baseEnv();
+  const unknown = await post('/v1/event?platform=desktop-chromeos', { env, body: { event: 'page_view', version: '2.1.0' } });
+  assert.equal(unknown.status, 400);
+  assert.deepEqual(await unknown.json(), { error: 'Invalid platform' });
+  assert.equal(env.TELEMETRY_EVENTS.points.length, 0);
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event?platform=web')), 'web');
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event?platform=')), null);
+  assert.equal(readClientPlatform(new Request('https://telemetry.gfcweather.com/v1/event')), 'web');
+  // A body-only request with no query marker is the same request an older Worker already accepts.
+  assert.equal((await post('/v1/event', { env, body: { event: 'page_view', version: '2.1.0' } })).status, 204);
 });
 
 test('strict CORS, payload caps, and unauthenticated admin paths fail safely', async () => {
@@ -357,6 +385,8 @@ test('admin query builders validate filters and keep the endpoint queries separa
   assert.deepEqual(parseEventFilters(new URL('https://telemetry.gfcweather.com/admin/events?event=page_view&version=2.1.0')), { event: 'page_view', version: '2.1.0' });
   assert.deepEqual(parseEventFilters(new URL('https://telemetry.gfcweather.com/admin/events?event=unknown')), { error: 'Unknown event' });
   assert.match(buildEventsQuery(7, 'page_view', '2.1.0'), /blob1 = 'page_view'.*blob3 = '2\.1\.0'/);
+  assert.match(buildEventsQuery(7), /blob5 AS platform/);
+  assert.match(buildEventsQuery(7), /GROUP BY event, detail, version, platform, day/);
   assert.match(buildPagesQuery(7), /blob1 = 'page_view'/);
   assert.match(buildLocationsQuery(7), /blob4 AS country/);
 });

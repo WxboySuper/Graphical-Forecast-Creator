@@ -21,3 +21,12 @@ test('dashboard labels cycle creation and newly tracked events', () => {
     "year_in_forecasting_card_downloaded:'Year in Forecasting card downloaded'",
   ]) assert.ok(page.includes(label));
 });
+
+test('the usage dashboard shows a desktop card and labels desktop launches and platforms', () => {
+  const page = renderUsagePage('abcdefghijklmnop');
+  assert.ok(page.includes('<h2>Desktop app</h2>'));
+  assert.ok(page.includes('id="platforms"'));
+  assert.ok(page.includes("desktop_launch:'Desktop app launched'"));
+  assert.ok(page.includes("'desktop-windows':'Desktop (Windows)'"));
+  assert.ok(page.includes("r.platform||'web'"));
+});

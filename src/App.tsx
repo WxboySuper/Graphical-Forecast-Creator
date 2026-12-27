@@ -36,7 +36,7 @@ import { TelemetryRouteTracker } from './components/TelemetryRouteTracker';
 import { TelemetryConsentPrompt } from './components/Telemetry/TelemetryDialogs';
 import ToSModal, { hasAcceptedToS } from './components/ToS/ToSModal';
 import PrivacyPolicyModal, { hasAcceptedPrivacyPolicy } from './components/PrivacyPolicy/PrivacyPolicyModal';
-import { pingDailyActive, pingVisit } from './lib/telemetry';
+import { pingDailyActive, pingVisit, recordDesktopLaunch } from './lib/telemetry';
 import { buildFeatureGatedRoutes } from './routing/buildFeatureGatedRoutes';
 import { lazyWithReload } from './routing/lazyWithReload';
 import { ExternalRedirect } from './routing/ExternalRedirect';
@@ -290,9 +290,12 @@ const AppContent: React.FC = () => (
   </BrowserRouter>
 );
 
-/** Starts the consent-free visit counter before the agreement gate. */
+/** Starts the consent-free visit counter before the agreement gate, and counts a desktop launch once per window. */
 const VisitPing: React.FC = () => {
-  useEffect(() => pingVisit(), []);
+  useEffect(() => {
+    pingVisit();
+    recordDesktopLaunch();
+  }, []);
   return null;
 };
 
