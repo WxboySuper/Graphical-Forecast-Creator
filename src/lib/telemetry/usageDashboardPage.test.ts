@@ -29,9 +29,11 @@ const eventRow = (overrides: Record<string, unknown>) => ({
 /** Mounts the rendered dashboard markup and runs its own script against the given routes. */
 const mountDashboard = (routes: Routes) => {
   const html = renderUsagePage(NONCE);
-  const body = /<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '';
-  const script = /<script nonce="[^"]+">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
-  document.body.innerHTML = body.replace(/<script[\s\S]*?<\/script>/, '');
+  // Parsed rather than matched with regular expressions, so tag case and attributes do not matter.
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  const script = page.querySelector('script[nonce]')?.textContent ?? '';
+  page.querySelectorAll('script').forEach((element) => element.remove());
+  document.body.innerHTML = page.body.innerHTML;
   global.fetch = jest.fn((url: string) => {
     const path = String(url).split('?')[0];
     const route = routes[path];
