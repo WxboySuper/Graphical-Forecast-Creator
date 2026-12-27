@@ -275,6 +275,14 @@ function trialStripe(stripe) {
   };
 }
 
+// A subscription Stripe no longer has counts as none; other Stripe errors still fail the request.
+async function getStoredSubscription(adapter, id) {
+  return adapter.getSubscription(id).catch((error) => {
+    if (error.code === 'resource_missing') return null;
+    throw error;
+  });
+}
+
 async function startTrialCheckout({ res, stripe, decodedToken, choice, checkout }) {
   const profile = await getAdminAuth().getUser(decodedToken.uid);
   const email = trial.normalizeTrialEmail(profile.emailVerified === true ? profile.email : '');
@@ -284,8 +292,12 @@ async function startTrialCheckout({ res, stripe, decodedToken, choice, checkout 
   const id = randomUUID();
   const adapter = trialStripe(stripe);
   const entitlement = (await getEntitlementDocByUid(decodedToken.uid))?.data();
-  const current = entitlement?.stripeSubscriptionId && entitlement.billingStatus === 'active'
-    ? await adapter.getSubscription(entitlement.stripeSubscriptionId) : null;
+  const current = entitlement?.stripeSubscriptionId
+    ? await getStoredSubscription(adapter, entitlement.stripeSubscriptionId) : null;
+  // Any subscription that has not ended (past_due, incomplete, paused, ...) blocks a second one.
+  if (current && !['canceled', 'incomplete_expired', 'active'].includes(current.status)) {
+    return res.status(409).json({ error: 'Your current subscription needs attention. Open Manage Subscription to review it before starting a trial.' });
+  }
   const subscription = current?.status === 'active' ? current : null;
   if (subscription && choice === 'with_card') {
     return res.status(400).json({ error: 'Start the trial on your current subscription. You can update your card in Manage Subscription.' });
