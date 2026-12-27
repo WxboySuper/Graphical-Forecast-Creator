@@ -34,7 +34,8 @@ const readPeriodEndNanoseconds = (value: object): number => {
 };
 
 const normalizeBetaPeriodEnd = (value: unknown): Date | null => {
-  const date = readPeriodEndDate(value) ?? readPeriodEndTimestamp(value);
+  // Entitlements are normalized twice on the Clerk path, so an already-parsed Date must pass through.
+  const date = value instanceof Date ? value : readPeriodEndDate(value) ?? readPeriodEndTimestamp(value);
   return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
