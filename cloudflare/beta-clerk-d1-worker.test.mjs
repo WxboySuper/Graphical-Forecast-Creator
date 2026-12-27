@@ -1551,6 +1551,39 @@ test('billing checkout requires a configured public origin and builds a trusted 
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('checkout refuses a new subscription while the account has a live one, pointing to Manage Subscription', async () => {
+  for (const billingStatus of ['active', 'trialing', 'past_due', 'paused', 'unpaid', 'incomplete']) {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify({ stripeCustomerId: 'cus_live', stripeSubscriptionId: 'sub_live', billingStatus, premiumActive: false }));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    const stripeCalls = [];
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 409, `${billingStatus}: ${await response.clone().text()}`);
+      assert.match(await response.text(), /Manage Subscription/);
+    }, (url) => {
+      stripeCalls.push(url);
+      return Response.json({ url: 'https://checkout.stripe.test/session' });
+    });
+    assert.deepEqual(stripeCalls, [], billingStatus);
+  }
+});
+
+test('checkout still starts a subscription when the last one has ended or there is none', async () => {
+  for (const entitlement of [{ stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', billingStatus: 'canceled' }, { stripeCustomerId: 'cus_old', billingStatus: 'incomplete_expired' }, null]) {
+    const db = new D1Mock();
+    if (entitlement) db.entitlements.set('user_beta_test', JSON.stringify(entitlement));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.deepStrictEqual(await response.json(), { url: 'https://checkout.stripe.test/session' });
+    }, () => Response.json({ url: 'https://checkout.stripe.test/session' }));
+  }
+});
+
 test('trial Checkout asks Clerk users to verify an unverified email without calling Stripe', async () => {
   const env = { ...createEnv(), PREMIUM_TRIAL_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
   await withMockFetch(async () => {
@@ -4143,4 +4176,21 @@ test('desktop sign-in ticket treats a Clerk reply without a token as a failure',
     const response = await call('/api/desktop/sign-in-ticket', env, { method: 'POST' });
     assert.equal(response.status, 502);
   });
+});
+
+test('migrated accounts awaiting verification can subscribe unless they carried a subscription', async () => {
+  const cases = [
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: null, stripeSubscriptionId: null, pendingStripeSync: false }, status: 200 },
+    { entitlement: { billingStatus: 'pending_verification', stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', pendingStripeSync: false }, status: 409 },
+  ];
+  for (const { entitlement, status } of cases) {
+    const db = new D1Mock();
+    db.entitlements.set('user_beta_test', JSON.stringify(entitlement));
+    const env = { ...createEnv(db), STRIPE_SECRET_KEY: 'sk_test', STRIPE_PRICE_MONTHLY: 'price_monthly' };
+    __test.clearAuthCache();
+    await withClerkFetch(async () => {
+      const response = await call('/api/billing/checkout', env, { method: 'POST', body: { plan: 'monthly' } });
+      assert.equal(response.status, status, `${entitlement.stripeSubscriptionId}: ${await response.clone().text()}`);
+    }, () => Response.json({ url: 'https://checkout.stripe.test/session' }));
+  }
 });

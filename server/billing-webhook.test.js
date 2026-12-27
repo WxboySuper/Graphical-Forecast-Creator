@@ -293,3 +293,64 @@ it('legacy checkout ignores trial input while disabled and uses Stripe trial ter
   assert.equal(res.statusCode, 409, JSON.stringify(res.body));
   assert.equal(requests.length, sessionsBefore);
 });
+
+it('legacy checkout refuses a new subscription while the account has a live one, and allows one after it ended', async (t) => {
+  const overrides = {
+    STRIPE_SECRET_KEY: 'sk_test_checkout', STRIPE_PRICE_MONTHLY: 'price_monthly',
+    STRIPE_PRICE_ANNUAL_STANDARD: 'price_annual', APP_BASE_URL: 'https://gfcweather.com',
+    PREMIUM_TRIAL_ENABLED: 'false',
+  };
+  const before = Object.fromEntries(Object.keys(overrides).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, overrides);
+  t.after(() => {
+    checkoutProfile = undefined;
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const requests = [];
+  const stripe = {
+    checkout: { sessions: {
+      create: async (options) => {
+        requests.push(options);
+        return { url: 'https://checkout.stripe.test/session' };
+      },
+    } },
+  };
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; },
+  };
+  const checkout = () => __testing.handleCheckout({
+    body: { plan: 'monthly' }, headers: { authorization: 'Bearer token' },
+  }, res, stripe);
+
+  checkoutProfile = { uid: 'live_account', email: 'live@example.com', emailVerified: true };
+  for (const billingStatus of ['active', 'trialing', 'past_due', 'paused', 'unpaid', 'incomplete']) {
+    documents.set('userEntitlements/live_account', { stripeCustomerId: 'cus_live', stripeSubscriptionId: 'sub_live', billingStatus });
+    res.statusCode = 200;
+    res.body = undefined;
+    await checkout();
+    assert.equal(res.statusCode, 409, `${billingStatus}: ${JSON.stringify(res.body)}`);
+    assert.match(res.body.error, /Manage Subscription/);
+  }
+  assert.equal(requests.length, 0);
+
+  for (const entitlement of [
+    { stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', billingStatus: 'canceled' },
+    { stripeCustomerId: 'cus_old', stripeSubscriptionId: 'sub_old', billingStatus: 'incomplete_expired' },
+    undefined,
+  ]) {
+    if (entitlement) documents.set('userEntitlements/live_account', entitlement);
+    else documents.delete('userEntitlements/live_account');
+    res.statusCode = 200;
+    res.body = undefined;
+    await checkout();
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.url, 'https://checkout.stripe.test/session');
+  }
+  assert.equal(requests.length, 3);
+});
