@@ -12,8 +12,9 @@ export class DigestError extends Error {}
 // Live kinds drive the headline numbers and records. Beta kinds get a short section at the end.
 const KINDS = [['visit', 'Visitors'], ['active', 'Active users']];
 const BETA_KINDS = [['beta_visit', 'Beta visitors'], ['beta_active', 'Beta active users']];
-// Events carry the app version, and beta builds are the versions with "-beta" (for example 3.0.0-beta.84).
-export const isBetaVersion = (version) => String(version ?? '').includes('-beta');
+// The query returns a 0/1 beta flag per app version, not the version itself, so the group count stays
+// at the live level. Beta builds are the versions with "-beta" (for example 3.0.0-beta.84).
+const isBetaRow = (row) => Number(row.beta) > 0;
 const fmt = (value) => Math.round(value).toLocaleString('en-US');
 const words = (name) => name.replaceAll('_', ' ');
 
@@ -54,7 +55,7 @@ const DIGEST_WINDOWS = new Set(Array.from({ length: 90 }, (_, index) => index + 
 
 export function buildEventsDigestQuery(days) {
   if (!DIGEST_WINDOWS.has(days)) throw new RangeError('days must be an integer from 1 to 90');
-  return `SELECT blob1 AS event, blob2 AS detail, blob3 AS version, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, version, day LIMIT 10000`;
+  return `SELECT blob1 AS event, blob2 AS detail, position(blob3, '-beta') > 0 AS beta, ${DAY}, ${COUNT} FROM ${DATASET} WHERE timestamp >= NOW() - INTERVAL '${days}' DAY GROUP BY event, detail, beta, day LIMIT 10000`;
 }
 
 function totals(rows, keyOf) {
@@ -75,8 +76,8 @@ const pageKey = (row) => (row.event === 'page_view' ? row.detail || '/' : null);
  * Features, pages and movers count live builds only; beta builds get their own top features for yesterday.
  */
 export function summarizeEvents(allRows, yesterday) {
-  const data = allRows.filter((row) => !isBetaVersion(row.version));
-  const betaDayRows = allRows.filter((row) => row.day === yesterday && isBetaVersion(row.version));
+  const data = allRows.filter((row) => !isBetaRow(row));
+  const betaDayRows = allRows.filter((row) => row.day === yesterday && isBetaRow(row));
   const lastWeekStart = dayBefore(yesterday, 6);
   const previousWeekStart = dayBefore(yesterday, 13);
   const dayRows = data.filter((row) => row.day === yesterday);

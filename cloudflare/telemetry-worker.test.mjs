@@ -709,15 +709,16 @@ test('the digest keeps beta apart: live numbers, records, features and pages sta
   const analytics = async (url, init) => {
     queries.push(init.body);
     return Response.json({ data: [
-      { event: 'forecast_created', detail: '', version: '3.0.0', day: '2026-11-16', count: 12 },
-      { event: 'forecast_created', detail: '', version: '3.0.0-beta.84', day: '2026-11-16', count: 5 },
-      { event: 'page_view', detail: '/', version: '3.0.0', day: '2026-11-16', count: 40 },
-      { event: 'page_view', detail: '/forecast', version: '3.0.0-beta.84', day: '2026-11-16', count: 9 },
+      { event: 'forecast_created', detail: '', beta: 0, day: '2026-11-16', count: 12 },
+      { event: 'forecast_created', detail: '', beta: 1, day: '2026-11-16', count: 5 },
+      { event: 'page_view', detail: '/', beta: 0, day: '2026-11-16', count: 40 },
+      { event: 'page_view', detail: '/forecast', beta: 1, day: '2026-11-16', count: 9 },
     ] });
   };
   const { env, posts } = digestEnv(rows, { analytics, env: { NOW: () => DIGEST_TUESDAY, CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_API_TOKEN: 'token' } });
   await worker.scheduled({ cron: '0 13 * * *' }, env);
-  assert.match(queries[0], /blob3 AS version/, 'the events query carries the app version so beta can be split out');
+  assert.match(queries[0], /position\(blob3, '-beta'\) > 0 AS beta/, 'the events query groups by a beta flag, not every app version');
+  assert.match(queries[0], /GROUP BY event, detail, beta, day/);
   const [payload] = posts;
   assert.equal(payload.content, '🏆 New record: 30 visitors (previous best 20)', 'records are live only');
   const description = payload.embeds[0].description;
