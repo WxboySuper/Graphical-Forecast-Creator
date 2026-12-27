@@ -1,0 +1,19 @@
+cloudflare/premium-trial-delivery.mjs
+  s_f905e49d971742::t_955f3c6f6307e1 31-36,40-44,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6793cca821181676b94f2eb91b0542e0d0107123",
+  "prompts": {},
+  "sessions": {
+    "s_f905e49d971742": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e2c7ce3-465a-4f59-bd3b-2ae042f7038a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
