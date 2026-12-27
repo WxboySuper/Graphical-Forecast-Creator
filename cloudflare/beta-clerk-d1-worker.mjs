@@ -74,6 +74,7 @@ function buildMigratedStripeEntitlement({ entitlement, attempted, userId, subscr
 
 const stripeStatus = (subscription, fallback) => subscription?.status || fallback;
 const hasActiveStripeStatus = (status) => ['active', 'trialing'].includes(status);
+const ENDED_SUBSCRIPTION_STATUSES = new Set(['canceled', 'incomplete_expired']);
 const hasBetaOverride = (entitlement) => entitlement.betaOverrideActive === true;
 function resolveEffectiveSource(overrideActive, active) {
   if (overrideActive) return 'beta_override';
@@ -266,6 +267,14 @@ function trialStripe(env) {
   };
 }
 
+// A subscription Stripe no longer has counts as none; other Stripe errors still fail the request.
+async function getStoredSubscription(stripe, id) {
+  return stripe.getSubscription(id).catch((error) => {
+    if (error.code === 'resource_missing') return null;
+    throw error;
+  });
+}
+
 async function startTrialCheckout({ env, user, plan, price, entitlement, choice }) {
   const response = await fetchClerkUser(user.clerk_id, env);
   if (!response?.ok) return json({ error: 'Unable to check your verified email right now.' }, 503);
@@ -279,8 +288,12 @@ async function startTrialCheckout({ env, user, plan, price, entitlement, choice 
   const id = crypto.randomUUID();
   let record = await findTrial(env.DB, accountId, email);
   if (!record) {
-    const subscription = entitlement.stripeSubscriptionId && entitlement.billingStatus === 'active'
-      ? await stripe.getSubscription(entitlement.stripeSubscriptionId) : null;
+    // Any subscription that has not ended (past_due, incomplete, paused, ...) blocks a second one.
+    const subscription = entitlement.stripeSubscriptionId
+      ? await getStoredSubscription(stripe, entitlement.stripeSubscriptionId) : null;
+    if (subscription && !ENDED_SUBSCRIPTION_STATUSES.has(subscription.status) && subscription.status !== 'active') {
+      return json({ error: 'Your current subscription needs attention. Open Manage Subscription to review it before starting a trial.' }, 409);
+    }
     const existing = subscription?.status === 'active' ? subscription : null;
     if (existing && choice === 'with_card') {
       return json({ error: 'Start the trial on your current subscription. You can update your card in Manage Subscription.' }, 400);
