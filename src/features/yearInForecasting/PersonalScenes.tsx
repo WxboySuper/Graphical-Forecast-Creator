@@ -31,9 +31,11 @@ export const ForecastCountScene = (props: SceneProps) => (
 );
 
 export const DaysScene = (props: SceneProps) => (
-  <PersonalFrame id="days" title="One forecast can look ahead." note="Outlook days across saved forecasts. These are not distinct calendar dates.">
+  <PersonalFrame id="days" title="One forecast can look ahead." note="Outlook days across saved forecasts. These are not distinct calendar dates. Lit boxes show which days you covered.">
     <BigNumber {...props} value={props.data.forecastDays} label="outlook days covered in 2026" />
-    <div className="yif-day-fan" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i}>D{i + 1}</span>)}</div>
+    <div className="yif-day-fan" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => (
+      <span key={i} className={props.data.coveredOutlookDays?.includes(i + 1) ? 'is-covered' : undefined}>D{i + 1}</span>
+    ))}</div>
   </PersonalFrame>
 );
 
