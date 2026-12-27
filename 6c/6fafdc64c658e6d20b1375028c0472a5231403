@@ -1,0 +1,24 @@
+cloudflare/telemetry/digest.mjs
+  s_5cc49343807c53::t_4e8b05135c1554 58
+  s_5cc49343807c53::t_e7307612f48cb1 79-80
+  s_5cc49343807c53::t_29a35d70e04e49 15-17
+cloudflare/telemetry-worker.test.mjs
+  s_5cc49343807c53::t_df9915d0675aea 712-715
+  s_5cc49343807c53::t_238550a44ba183 720-721
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c6fafdc64c658e6d20b1375028c0472a5231403",
+  "prompts": {},
+  "sessions": {
+    "s_5cc49343807c53": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "22200bc4-e9ff-4c11-89a0-bd6e6a37eed5",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
