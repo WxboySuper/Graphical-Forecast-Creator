@@ -7,6 +7,9 @@ import { loadForecastLedger } from '../../../utils/forecastLedger';
 import { loadGradeCards } from '../../../utils/verificationV2/gradeHistory';
 import { useYearInForecastingData } from './useYearInForecastingData';
 
+jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: () => ({ metrics: { cloudCyclesSaved: 4 }, loading: false, error: null }) }));
+jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }), { virtual: true });
+
 jest.mock('../../../auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('../../../utils/forecastLedger', () => ({ loadForecastLedger: jest.fn() }));
 jest.mock('../../../utils/verificationV2/gradeHistory', () => ({
@@ -89,4 +92,13 @@ describe('useYearInForecastingData', () => {
     expect(result.current.data?.forecastCount).toBe(0);
     expect(result.current.data?.gradedForecasts).toBe(1);
   });
+});
+
+test('opens a personal recap from account totals on a new browser', () => {
+  (useAuth as jest.Mock).mockReturnValue({ status: 'signed_in', user: { uid: 'user-1' } });
+  (loadForecastLedger as jest.Mock).mockReturnValue([]);
+  (loadGradeCards as jest.Mock).mockReturnValue([]);
+  const { wrapper } = createWrapper();
+  const { result } = renderHook(() => useYearInForecastingData(2026), { wrapper });
+  expect(result.current.status).toBe('ready');
 });
