@@ -17,6 +17,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
+- **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.

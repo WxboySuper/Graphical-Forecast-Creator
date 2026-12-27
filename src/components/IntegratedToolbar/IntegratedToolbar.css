@@ -1210,3 +1210,8 @@ body:has(.tabbed-integrated-toolbar) .gfc-feedback-fab {
     display: none;
   }
 }
+
+/* Tighter than the utility gap so every Tools action, population included, fits one row at 1280px. */
+.tabbed-integrated-toolbar__row .tabbed-integrated-toolbar__tools-compact {
+  column-gap: 0.25rem;
+}
