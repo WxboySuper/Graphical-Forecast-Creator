@@ -1,0 +1,40 @@
+src/features/yearInForecasting/data/useCloudHistory.ts
+  s_f9387cae034bce::t_88401cbc6bc902 1-49
+src/utils/verificationV2/gradeHistory.ts
+  s_f9387cae034bce::t_4957832aa2ee8c 50,56,65,67-68
+src/metrics/useUserMetrics.ts
+  s_f9387cae034bce::t_88401cbc6bc902 160,168,175
+src/features/yearInForecasting/YearInForecastingPage.tsx
+  s_f9387cae034bce::t_4957832aa2ee8c 180
+src/features/yearInForecasting/data/buildYearData.ts
+  s_f9387cae034bce::t_88401cbc6bc902 29-33,202-210
+src/features/yearInForecasting/data/useYearInForecastingData.test.tsx
+  s_f9387cae034bce::t_88401cbc6bc902 5,11,99
+src/features/yearInForecasting/data/migratedAccount.test.tsx
+  s_f9387cae034bce::t_88401cbc6bc902 1-2
+src/features/yearInForecasting/data/useYearInForecastingData.ts
+  s_f9387cae034bce::t_88401cbc6bc902 1-4,17,61-62,76-78,80-82,84-85
+  s_f9387cae034bce::t_4957832aa2ee8c 69-75,79,83
+src/features/yearInForecasting/data/personalHistory.ts
+  s_f9387cae034bce::t_88401cbc6bc902 1-35
+src/features/yearInForecasting/fixtures.ts
+  s_f9387cae034bce::t_88401cbc6bc902 11-12
+src/utils/forecastLedger.ts
+  s_f9387cae034bce::t_4957832aa2ee8c 180,183,187-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7733e26cc67e1691291b5977e4e46bb6a69a07d9",
+  "prompts": {},
+  "sessions": {
+    "s_f9387cae034bce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b7f5-e4ef-7022-b157-aa3b0fce6c54",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
