@@ -17,6 +17,8 @@ on:
     secrets:
       BETA_CLERK_PUBLISHABLE_KEY:
         required: true
+      VITE_SENTRY_DSN:
+        required: false
   workflow_dispatch:
     inputs:
       channel:
@@ -191,6 +193,8 @@ jobs:
           # These are the same public client settings the hosted app ships with. The installed app
           # serves this build under the hosted origin, so sign-in works the way it does on the site.
           VITE_BUILD_TARGET: ${{ steps.target.outputs.build_target }}
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: ${{ steps.target.outputs.build_target }}
           VITE_MESOSCALE_WORKER_URL_PRODUCTION: ${{ vars.MESOSCALE_WORKER_URL }}
           VITE_MESOSCALE_WORKER_URL_BETA: ${{ vars.MESOSCALE_WORKER_URL }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}

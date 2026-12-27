@@ -5,7 +5,10 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, session, shell } = require('electron');
 const {
+  canSelfUpdate,
+  channelForBuild,
   cleanUserAgent,
+  isAllowedPermission,
   isPopupAllowed,
   normalizeAppOrigin,
   readChannel,
@@ -20,8 +23,13 @@ const {
   buildAppMenuTemplate,
   buildMoreMenuTemplate,
   isDesktopCommand,
+  isMainFrameLoadFailure,
+  isPageProcessFailure,
   isTrustedAppFrame,
+  pageRecoveryChoice,
+  pageRecoveryDialog,
   registerDownloadHandling,
+  shouldOfferPageRecovery,
   titleBarOverlayFor,
 } = require('./desktop-shell.cjs');
 const { createBrowserSignInHandoff, shouldHandOffToBrowser, usesClerkSignIn } = require('./browser-sign-in.cjs');
@@ -61,7 +69,8 @@ const log = (message) => {
 };
 
 // macOS only installs updates for signed apps, and the test builds are not signed with a developer certificate.
-const CAN_SELF_UPDATE = process.platform !== 'darwin';
+// Store (appx) packages are updated by Windows, so the app must not check for or install updates itself there.
+const CAN_SELF_UPDATE = canSelfUpdate({ platform: process.platform, windowsStore: process.windowsStore });
 
 let mainWindow = null;
 
@@ -119,6 +128,33 @@ const focusMainWindow = () => {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+};
+
+let recoveryDialogOpen = false;
+// Set on before-quit, which app.quit() and autoUpdater.quitAndInstall() both emit. The page stops during shutdown.
+let quitting = false;
+
+/**
+ * Asks Reload or Quit when the page stops or fails to load, since the window would otherwise stay blank.
+ * Only one dialog is open at a time, so repeated events do not stack.
+ */
+const offerPageRecovery = (kind) => {
+  if (!shouldOfferPageRecovery({ quitting, dialogOpen: recoveryDialogOpen, hasWindow: Boolean(mainWindow) })) return;
+  recoveryDialogOpen = true;
+  // A minimized or background window can hide a modal dialog on Windows, so bring it forward first.
+  focusMainWindow();
+  void showMainMessage(pageRecoveryDialog(kind))
+    .then(({ response }) => {
+      if (pageRecoveryChoice(response) === 'quit') {
+        app.quit();
+        return;
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
+    })
+    .catch((error) => log(`page recovery dialog failed: ${error && error.message}`))
+    .finally(() => {
+      recoveryDialogOpen = false;
+    });
 };
 
 /**
@@ -270,7 +306,16 @@ const createWindow = () => {
     });
     if (response === 1) event.preventDefault();
   });
-  mainWindow.webContents.on('render-process-gone', (_event, details) => log(`page process gone: ${details.reason}`));
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    log(`page process gone: ${details.reason}`);
+    if (isPageProcessFailure(details.reason)) offerPageRecovery('gone');
+  });
+  // The URL is left out of the log because the completion route carries a sign-in ticket in its fragment.
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    if (!isMainFrameLoadFailure(errorCode, isMainFrame)) return;
+    log(`main page failed to load: ${errorCode} ${errorDescription}`);
+    offerPageRecovery('load-failed');
+  });
   if (saved.maximized) mainWindow.maximize();
   // Windows reports isMaximized() as false while minimized, so follow the events instead.
   let maximized = saved.maximized;
@@ -392,14 +437,23 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     session.defaultSession.setUserAgent(cleanUserAgent(session.defaultSession.getUserAgent()));
     session.defaultSession.protocol.handle('https', handleHttpsRequest);
+    // Electron grants every permission by default. Only the app's own origin gets the two it uses.
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+      callback(isAllowedPermission(permission, details.requestingUrl, APP_ORIGIN));
+    });
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => isAllowedPermission(permission, requestingOrigin, APP_ORIGIN));
   registerDownloadHandling(session.defaultSession);
-    const channel = readChannel(settingsFile(), buildInfo.channel);
+    const channel = channelForBuild(app.getVersion(), readChannel(settingsFile(), buildInfo.channel));
     currentChannel = channel;
     log(`start version=${app.getVersion()} channel=${channel} web=${buildInfo.webRef}@${buildInfo.webVersion}`);
     installAppMenu();
     registerBridgeHandlers();
     createWindow();
     if (CAN_SELF_UPDATE) initUpdater({ channel, logger: log, windowGetter: () => mainWindow });
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
   });
 
   app.on('window-all-closed', () => {
