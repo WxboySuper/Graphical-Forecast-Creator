@@ -4,6 +4,9 @@ export const isPathOrSubpath = (pathname, prefix) => pathname === prefix || path
 
 export const isLegacyPath = (pathname) => LEGACY_PATHS.some((prefix) => isPathOrSubpath(pathname, prefix));
 
+/** Returns whether a path is the plural /downloads alias of the download page. */
+export const isDownloadsAlias = (pathname) => /^\/downloads\/?$/i.test(pathname);
+
 /** Returns whether a path should be proxied to the application API. */
 export const isApiPath = (pathname) => isPathOrSubpath(pathname, '/api');
 

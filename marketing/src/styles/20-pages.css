@@ -115,3 +115,17 @@ footer .fine{text-align:center;margin:12px 0 0;font-size:.85rem}
 .download-grid .card{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .download-grid .card h2,.download-grid .card h3{margin:0 0 8px}.download-note{font-size:.9rem;color:var(--ink-soft);line-height:1.5;margin:0}
 @media(max-width:760px){.download-grid{grid-template-columns:1fr}.download-grid .btn{width:100%;justify-content:center}}
+/* download page: numbered install steps per system, inline code, notes under lists */
+.install-steps{margin:16px 0 0;padding:0;list-style:none;counter-reset:install;display:grid;gap:12px;color:var(--ink-soft);line-height:1.55}
+.install-steps li{counter-increment:install;position:relative;padding-left:40px}
+.install-steps li:before{content:counter(install);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:999px;display:grid;place-items:center;font:600 .8rem "IBM Plex Mono",monospace;background:rgba(96,165,250,.16);color:var(--accent-blue)}
+.install-steps b{color:var(--ink);font-weight:600}
+.page-download code{font:500 .85em "IBM Plex Mono",ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.page-download .install-steps+.download-note,.page-download .card>p+.download-note{margin-top:14px}
+.page-download .callout{margin-top:18px}
+/* Sections on the download page and the home download block keep the .wrap gutters. The .section, .faq and .download padding shorthands clear them, so these rules set the sides again. One section gap (top padding only) instead of two. */
+.page-download .section.wrap,.page-download .faq.wrap,#download.section.wrap{padding-left:clamp(18px,4vw,56px);padding-right:clamp(18px,4vw,56px)}
+.page-download .section.wrap,#download.section.wrap{padding-top:clamp(24px,4vw,56px);padding-bottom:0}
+.page-download .faq.wrap{padding-top:clamp(24px,4vw,56px)}
+/* Buttons sit at the bottom of their card, so the three download buttons line up whatever the note length. */
+.download-grid .card .btn{margin-top:auto}
