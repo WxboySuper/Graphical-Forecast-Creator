@@ -7,6 +7,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
+#### Fixed
+
+- **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
+
 #### Added
 
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
