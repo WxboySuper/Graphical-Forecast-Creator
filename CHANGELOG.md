@@ -7,10 +7,6 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 ### Next major / beta
 
-#### Fixed
-
-- **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
-
 #### Added
 
 - **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
@@ -62,6 +58,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
 - The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
