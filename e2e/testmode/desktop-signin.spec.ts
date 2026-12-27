@@ -2,9 +2,9 @@ import { parseEnv } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { signInDesktop } from './desktop-fixtures';
-import { signOut, testEnv } from './fixtures';
+import { readEntitlement, signOut, testEnv } from './fixtures';
 
-const accounts = parseEnv(readFileSync(process.env.GFC_TEST_ACCOUNTS_FILE ?? '', 'utf8'));
+const accounts = parseEnv(readFileSync(process.env.GFC_TEST_ACCOUNTS_FILE!, 'utf8'));
 const account = (tier: 'FREE' | 'PREMIUM') => ({
   email: accounts[`${tier}_EMAIL`]!, password: accounts[`${tier}_PASSWORD`]!, id: '',
 });
@@ -29,10 +29,15 @@ test('desktop free and premium sign-in, persistence, cloud save lifecycle, and s
     await expect(page.getByTestId('desktop-sign-in-panel')).toHaveCount(0);
   });
   await test.step('premium save, load, and delete', async () => {
+    // Save clicked before the plan has loaded leaves a stale "Subscribe" message, so give it time.
     await page.goto(`${origin}/forecast/severe`);
+    await page.waitForTimeout(8_000);
     await page.getByRole('tab', { name: /^Tools$/ }).click();
     await page.getByRole('button', { name: 'Save forecast to cloud' }).click();
     const dialog = page.getByRole('dialog');
+    const entitlement = await readEntitlement(page);
+    console.info('SERVER ENTITLEMENT', JSON.stringify(entitlement, (key, value) => /id|email|customer/i.test(key) ? undefined : value));
+    console.info('UI ALERTS', await dialog.getByRole('alert').allInnerTexts());
     await expect(dialog.getByRole('alert')).toHaveCount(0, { timeout: 60_000 });
     const label = `desktop e2e ${Date.now()}`;
     await dialog.getByLabel('Cycle name').fill(label);
@@ -49,6 +54,9 @@ test('desktop free and premium sign-in, persistence, cloud save lifecycle, and s
   });
   await test.step('sign-out', async () => {
     await signOut(page);
+    // Signing out lands on the home page, so go back to the account page before checking the panel.
+    await page.waitForURL(`${origin}/`);
+    await page.goto(`${origin}/account`);
     await expect(page.getByTestId('desktop-sign-in-panel')).toBeVisible();
   });
   await browser.close();
