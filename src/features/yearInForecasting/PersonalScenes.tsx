@@ -40,7 +40,7 @@ export const DaysScene = (props: SceneProps) => (
 export const PeakScene = ({ derived, data }: SceneProps) => (
   <PersonalFrame id="peak" title={derived.peak?.leaders.length === 1 ? 'Your busiest month.' : 'Your busiest months tied.'} note="Compared only with the other months in your own 2026 history.">
     <div className="yif-peak-names">{derived.peak?.leaders.map(({ month }) => <strong key={month}>{MONTH_NAMES[month]}</strong>)}</div>
-    <p className="yif-personal__context">{derived.peak?.leaders[0]?.count} forecasts{(derived.peak?.leaders.length ?? 0) > 1 ? ' each' : ''}, out of {data.forecastCount} for the year.</p>
+    <p className="yif-personal__context">{derived.peak?.leaders[0]?.count} forecast{derived.peak?.leaders[0]?.count === 1 ? '' : 's'}{(derived.peak?.leaders.length ?? 0) > 1 ? ' each' : ''}, out of {data.forecastCount} for the year.</p>
   </PersonalFrame>
 );
 

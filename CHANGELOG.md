@@ -18,6 +18,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
+- **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
+- **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
+- **Winter Feedback button:** The beta Feedback button sits inside the Winter panels and no longer covers Save, JSON or the drawing controls.
+- **Year in Forecasting wording:** Fixed "1 forecasts" and clarified the focus summary when there is not yet enough data.
 - **Desktop for macOS:** A test build of the desktop app now runs on Apple Silicon and Intel Macs. It does not update itself yet.
 - **Desktop unsaved work:** Closing the desktop app with unsaved changes now asks whether to stay or leave.
 - **Desktop sign-in:** Beta desktop builds now let you finish Google sign-in in your default browser and return the session to the app.

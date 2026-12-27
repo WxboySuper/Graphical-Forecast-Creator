@@ -1,4 +1,5 @@
 /** Presentational pieces of the bottom layout. No forecast state lives here. */
+import { ToolbarFeedbackButton } from '../../Feedback/BetaFeedbackChrome';
 import React from 'react';
 import { Download, Map as MapIcon, MessageSquareText, Save, Timer } from 'lucide-react';
 import { Button } from '../../ui/button';
@@ -60,6 +61,7 @@ export const BottomHeader: React.FC<HeaderProps> = ({ surface, onSurface, saveSt
       {saveLabel(saveStatus, lastSaved)}
     </span>
     <div className="winter-bottom__actions">
+      <ToolbarFeedbackButton />
       {extra}
       <Button type="button" variant="outline" size="sm" aria-label="Save / JSON" onClick={onOpenSave}><Save aria-hidden="true" /> <span>Save / JSON</span></Button>
       <Button type="button" variant="outline" size="sm" aria-label="Export" onClick={onOpenExport}><Download aria-hidden="true" /> <span>Export</span></Button>
