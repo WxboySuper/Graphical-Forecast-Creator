@@ -1,3 +1,4 @@
+import { SCENE_LABELS } from './scenes';
 /** Copy for the recap scenes: hazards, graded day, convective window, type reveal, card, and chrome. */
 import type { YearInForecastingData, BestGradedDay } from './fixtures';
 import { MONTH_NAMES, joinWithAnd, plural } from './format';
@@ -245,6 +246,7 @@ export const buildChromeCopy = ({ data }: { data: YearInForecastingData }): Year
 
 /** Human scene names for progress dots and the review list. */
 export const buildSceneTitles = ({ derived }: { derived: DerivedYear }): Record<SceneId, string> => ({
+  ...SCENE_LABELS,
   cover: 'Cover',
   volume: 'The year in numbers',
   rhythm: 'Forecasts by month',

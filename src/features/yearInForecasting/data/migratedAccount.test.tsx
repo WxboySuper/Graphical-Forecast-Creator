@@ -1,3 +1,5 @@
+jest.mock('../../../metrics/useUserMetrics', () => ({ useUserMetrics: () => ({ metrics: {}, loading: false, error: null }) }));
+jest.mock('./useCloudHistory', () => ({ useCloudHistory: () => ({ entries: [], loading: false, failed: false }) }));
 import { renderHook } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';

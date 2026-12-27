@@ -1,6 +1,7 @@
 {
   "targets": ["local", "beta", "staging", "production"],
   "flags": {
+    "premiumTrial": { "kind": "dev", "owner": "WxboySuper", "default": false, "removeBy": "3.1.0" },
     "exportMap": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "saveLoad": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
     "tornadoOutlook": { "kind": "switch", "owner": "WxboySuper", "issue": 440, "default": true, "runbook": "Build-time only: set values.<target> to false and redeploy." },
@@ -24,7 +25,6 @@
     "kmzExport": { "kind": "dev", "owner": "WxboySuper", "issue": 621, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true, "staging": true } },
     "populationEstimate": { "kind": "dev", "owner": "WxboySuper", "issue": 622, "removeBy": "2.x", "default": false, "values": { "local": true, "beta": true } },
     "feedback": { "kind": "dev", "owner": "WxboySuper", "removeBy": "2.x", "default": false, "values": { "beta": true, "production": true } },
-    "yearInForecasting": { "kind": "dev", "owner": "WxboySuper", "issue": 1858, "removeBy": "3.x", "default": false, "values": { "local": true } },
-    "shareLinks": { "kind": "dev", "owner": "WxboySuper", "issue": 2038, "removeBy": "3.x", "default": false, "values": { "local": true } }
+    "yearInForecasting": { "kind": "dev", "owner": "WxboySuper", "issue": 1858, "removeBy": "3.x", "default": false, "values": { "local": true } }
   }
 }

@@ -48,7 +48,7 @@ export const RecapErrorPrompt: React.FC = () => (
   <YearRecapGate
     eyebrow="Recap unavailable"
     title="We could not load your forecast year"
-    body="Your saved forecasts are still in your account. Go back and try again in a moment."
+    body="Your history could not be read. Go back and try again in a moment."
   >
     <Link className="yif-btn yif-btn--primary" to="/">
       Back to home

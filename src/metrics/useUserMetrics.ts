@@ -157,7 +157,7 @@ const startUserMetricsRequest = (userId: string, handlers: MetricsStateHandlers,
 };
 
 /** Subscribes to the signed-in user's progress-only metrics document. */
-export const useUserMetrics = (): UseUserMetricsResult => {
+export const useUserMetrics = ({ enabled = true }: { enabled?: boolean } = {}): UseUserMetricsResult => {
   const { user, status } = useAuth();
   const [metrics, setMetrics] = useState<UserMetricsDocument>(DEFAULT_USER_METRICS);
   const [loading, setLoading] = useState(Boolean(isHostedAuthEnabled || getSelectedAuthBackend() === 'clerk'));
@@ -165,14 +165,14 @@ export const useUserMetrics = (): UseUserMetricsResult => {
   const requestIdRef = useRef(0);
 
   useEffect(() => {
-    if (!canLoadUserMetrics()) return resetUserMetrics({ setMetrics, setLoading, setError });
+    if (!enabled || !canLoadUserMetrics()) return resetUserMetrics({ setMetrics, setLoading, setError });
     if (status === 'loading') {
       setLoading(true);
       return;
     }
     if (!user) return resetUserMetrics({ setMetrics, setLoading, setError });
     return startUserMetricsRequest(user.uid, { setMetrics, setLoading, setError }, requestIdRef);
-  }, [status, user]);
+  }, [enabled, status, user]);
 
   return { metrics, loading, error };
 };

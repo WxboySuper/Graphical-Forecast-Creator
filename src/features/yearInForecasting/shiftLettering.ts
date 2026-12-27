@@ -33,8 +33,8 @@ const RAW_LETTERS: ReadonlyArray<RawLetter> = [
   },
   {
     char: 'I',
-    width: 44,
-    path: 'M8 0 H36 L44 8 V22 H33 V98 H44 V112 L36 120 H8 L0 112 V98 H11 V22 H0 V8 Z',
+    width: 22,
+    path: 'M6 0 H16 L22 6 V114 L16 120 H6 L0 114 V6 Z',
   },
   {
     char: 'F',
@@ -48,7 +48,7 @@ const RAW_LETTERS: ReadonlyArray<RawLetter> = [
   },
 ];
 
-const LETTER_GAP = 16;
+const LETTER_GAP = 20;
 
 /** Places the five letters left to right with even gaps. */
 const placeLetters = (): ShiftLetter[] => {
@@ -63,7 +63,7 @@ const placeLetters = (): ShiftLetter[] => {
 export const SHIFT_LETTERS: ReadonlyArray<ShiftLetter> = placeLetters();
 
 /** Total unsliced word width, from the left edge of S to the right edge of T. */
-export const SHIFT_WORD_WIDTH = 398;
+export const SHIFT_WORD_WIDTH = SHIFT_LETTERS.reduce((width, letter) => Math.max(width, letter.x + letter.width), 0);
 
 /** Horizontal slice line through the letters. */
 export const SHIFT_SEAM_Y = 60;
@@ -77,7 +77,7 @@ export const SHIFT_GHOST_X = 14;
 
 /** Extent of the fault rule drawn through the gap. */
 export const SHIFT_FAULT_START_X = -18;
-export const SHIFT_FAULT_END_X = 420;
+export const SHIFT_FAULT_END_X = SHIFT_WORD_WIDTH + 22;
 
 /** ViewBox with room for both slipped halves, the ghost plates, and the fault ticks. */
 export const SHIFT_VIEWBOX = { x: -28, y: -18, width: 466, height: 162 } as const;

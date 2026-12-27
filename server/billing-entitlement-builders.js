@@ -4,6 +4,8 @@
  */
 'use strict';
 
+const { trialEndUnix } = require('./premium-trial');
+
 const { getFirstStripeObjectId } = require('./billing-stripe-identifiers');
 const { getSubscriptionPeriodEndUnix, getFutureCancelAtUnix } = require('./billing-stripe-period');
 
@@ -51,6 +53,7 @@ const createSubscriptionEntitlementPayload = (subscription, uid, stripeCustomerI
     uid,
     planInterval: getPlanInterval(subscription.items?.data?.[0]?.price?.recurring?.interval),
     billingStatus: subscription.status || 'inactive',
+    ...(trialEndUnix(subscription) ? { trialEnd: getStripeDate(subscription.trial_end) } : {}),
     stripeCustomerId,
     stripeSubscriptionId: subscription.id,
     cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end) || cancelAtUnix !== null,

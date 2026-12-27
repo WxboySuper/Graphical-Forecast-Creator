@@ -19,6 +19,34 @@ const normalizeChannel = (value) => (CHANNELS.includes(value) ? value : DEFAULT_
 /** Each channel is one rolling GitHub release that holds only the newest installers and update metadata. */
 const feedUrlForChannel = (channel) => `${RELEASES_BASE}/desktop-channel-${normalizeChannel(channel)}`;
 
+/** The only browser permissions the app uses. Everything else is refused. */
+const APP_PERMISSIONS = Object.freeze(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * True when `permission` may be granted to a request from `requestingUrl` (a URL or a bare origin) on the app origin.
+ * Sign-in pages and look-alike hosts are refused.
+ */
+const isAllowedPermission = (permission, requestingUrl, appOrigin) => {
+  if (!APP_PERMISSIONS.includes(permission)) return false;
+  try {
+    return new URL(requestingUrl).origin === appOrigin;
+  } catch {
+    return false;
+  }
+};
+
+/** The channel every prerelease build uses. */
+const PRERELEASE_CHANNEL = 'beta';
+
+/** Beta builds carry a suffix, such as 3.0.0-beta.83. Stable builds have plain X.Y.Z versions. */
+const isPrereleaseVersion = (version) => String(version).includes('-');
+
+/**
+ * The channel a build really uses. A prerelease build always uses beta, whatever channel was saved.
+ * Stable builds keep the channel the user chose.
+ */
+const channelForBuild = (version, channel) => (isPrereleaseVersion(version) ? PRERELEASE_CHANNEL : normalizeChannel(channel));
+
 /**
  * Maps a request path to a file inside `root`. Returns null when the path escapes `root`.
  * Paths without a file extension are app routes and fall back to index.html.
@@ -107,6 +135,13 @@ const isPopupAllowed = (value, extraHosts = []) => {
 /** The app is served from disk under its real origin. API, auth handler and other server paths stay on the network. */
 const shouldServeLocally = (pathname) => !pathname.startsWith('/api/') && !pathname.startsWith('/__/');
 
+/**
+ * True when electron-updater may check and install updates. macOS test builds are unsigned, and Store (MSIX/appx)
+ * packages are updated by the package system, so both turn the updater and the channel menu off.
+ * `windowsStore` is Electron's process.windowsStore, which is true inside an appx package.
+ */
+const canSelfUpdate = ({ platform, windowsStore }) => platform !== 'darwin' && !windowsStore;
+
 /** Reads the app origin recorded at build time, falling back to production. */
 const normalizeAppOrigin = (value) => {
   try {
@@ -119,8 +154,12 @@ const normalizeAppOrigin = (value) => {
 
 module.exports = {
   CHANNELS,
+  canSelfUpdate,
+  channelForBuild,
   cleanUserAgent,
+  isAllowedPermission,
   isPopupAllowed,
+  isPrereleaseVersion,
   normalizeAppOrigin,
   restoreAppOrigin,
   restoreAppReferrer,

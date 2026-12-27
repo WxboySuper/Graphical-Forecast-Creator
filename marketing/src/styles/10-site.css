@@ -13,7 +13,7 @@ a{color:inherit}img{display:block}
 .step .eyebrow.keyword{margin-top:2px}
 .eyebrow.keyword+h2{margin-top:4px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(18px,4vw,56px)}
-h2.big{font-size:clamp(2.2rem,4.6vw,4.2rem);letter-spacing:-.03em;line-height:1;margin:12px 0 16px}
+h1.big,h2.big{font-size:clamp(2.2rem,4.6vw,4.2rem);letter-spacing:-.03em;line-height:1;margin:12px 0 16px}
 .lede{color:var(--ink-soft);font-size:1.15rem;line-height:1.6;max-width:640px;margin:0}
 section{position:relative}
 /* nav */

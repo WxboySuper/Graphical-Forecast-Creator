@@ -13,7 +13,7 @@ test.use(phone);
 const ROUTES: Record<string, (page: Page) => Locator> = {
   '/': (page) => page.getByRole('heading', { name: /Continue your\s*forecast|forecast/i }).first(),
   '/forecast/severe': (page) => page.getByRole('button', { name: 'Draw polygons' }),
-  '/forecast/winter': (page) => page.getByRole('heading', { name: 'Forecast snow and ice your way' }),
+  '/forecast/winter': (page) => page.getByRole('toolbar', { name: 'Winter map tools' }),
   '/forecast/severe?surface=discussion': (page) => page.getByRole('heading', { name: 'Forecast Discussion' }),
   '/verification': (page) => page.getByRole('heading', { name: 'Forecast Grade' }),
   '/monitor': (page) => page.getByRole('heading', { name: 'Monitor', exact: true }),

@@ -10,14 +10,23 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Added
 
 - **Winter workspace:** Winter forecasting is available in the production app.
+- **Premium free trial (off until v3 release):** Signed-in accounts will be able to try Premium free for one month, with no card required to start. It stays switched off until it is enabled for the v3 release.
+- **Auto-TSTM is back:** Draft general thunderstorm areas for Day 1 and Day 2 from the SPC REFS calibrated thunder guidance, then edit them like your own.
+- **Easy download links:** gfcweather.com/download lists the desktop beta downloads, and /download/windows, /download/macos and /download/linux start the newest installer. /downloads opens the download page too.
 - **Clerk+D1 Worker monitoring:** The beta Worker now reports API latency and status metrics to Sentry and captures selected Worker and billing failures for the cutover monitoring gates.
-- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from the gfcweather.com homepage. The links update from GitHub releases automatically.
+- **Desktop beta downloads:** Download the newest available Windows, Linux, and unsigned macOS installer from gfcweather.com/download. The page also has install steps for each system, how to update and uninstall, and a short FAQ. The links update from GitHub releases automatically.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
+- **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
+- **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
+- **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
+- **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
+- **Winter Feedback button:** The beta Feedback button sits inside the Winter panels and no longer covers Save, JSON or the drawing controls.
+- **Year in Forecasting wording:** Fixed "1 forecasts" and clarified the focus summary when there is not yet enough data.
 - **Desktop for macOS:** A test build of the desktop app now runs on Apple Silicon and Intel Macs. It does not update itself yet.
 - **Desktop unsaved work:** Closing the desktop app with unsaved changes now asks whether to stay or leave.
 - **Desktop sign-in:** Beta desktop builds now let you finish Google sign-in in your default browser and return the session to the app.
@@ -38,6 +47,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Compact forecast Tools bar:** The Tools tab on desktop now fits without sideways scrolling, Auto-TSTM being switched off shows as a small status chip, and the Feedback button moved into the toolbar header so it no longer covers Undo.
+- **Winter opens to the map:** The intro popup is gone. The sample storm is still available under Save / JSON.
 - **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
 - **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
@@ -46,9 +57,15 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Beta sign-in dark mode:** Clerk's card follows GFC light and dark colors so text, divider, footer, Continue button, and the selected switch option stay readable in dark mode.
 - **Send feedback:** Send feedback is now available in the production app as well as the beta site.
 - **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
+- **Usage digest splits live and beta:** The daily usage digest headlines live visitors, active users, features and pages, and adds a short beta section, so beta traffic no longer inflates the live numbers. Days before this change still mix both.
 
 #### Fixed
 
+- **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.
+- **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
+- **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu on beta builds, so a beta build can no longer move down to the old 2.x app.
+- **Save to Cloud for Premium:** If you clicked Save to Cloud before your Premium plan finished loading, the save dialog no longer keeps saying you need to subscribe once your plan is active.
+- The account page "Cloud saves" total now counts the saves you actually have instead of showing 0.
 - **Billing checkout availability:** The hosted Worker now only advertises checkout when a public return origin is configured, so checkout is no longer offered when it cannot return the user to the app.
 - **Severe map exports:** CIG1, CIG2, and CIG3 hatch swatches now render in images exported from Review.
 - **Desktop map exports:** The export notice now says the download started instead of claiming it was saved before the Save As dialog finishes.
@@ -56,8 +73,10 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Saved cloud cycles:** Opening a saved cloud cycle without making edits no longer triggers an automatic re-save, so its updated date stays unchanged.
 - **Mesoscale status page:** Late mesoscale model data now shows as degraded on the status page instead of as downtime.
 - **Desktop Google sign-in:** The desktop app no longer loads Google One Tap on account screens, preventing a Google sign-in error during desktop sign-in.
+- **Desktop permissions:** The desktop app now refuses browser permission requests it does not use, such as location, notifications, camera and microphone. Clipboard writes and fullscreen are still allowed on the app's own pages.
 - **Desktop app window:** The beta desktop app no longer has a plain title bar or menu bar. The navigation bar is the title bar, extra items moved to its ··· menu, sign-in is a compact panel, the window remembers its size and place, and Ctrl+O or dropping a forecast file opens import.
 - **Desktop first launch:** The window buttons on the terms and privacy screens are now dark, not a white box.
+- **Desktop blank window:** If the desktop app's page stops or fails to load, a dialog now offers Reload or Quit instead of leaving an empty window.
 - **Beta account loading:** If your account never finishes loading, the page now says so and offers Try again. Desktop adds Reset sign-in (in the ··· menu), which keeps your forecasts, and records sign-in errors in its log.
 - **Alert banner on phones:** A site alert banner no longer pushes the forecast toolbar off short phone screens.
 - **Desktop beta sign-in:** The app no longer gets stuck loading after signing in. A rejected sign-in now stops retrying and offers Sign in again.

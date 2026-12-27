@@ -4,6 +4,8 @@
  */
 'use strict';
 
+const { premiumTrialEnabled } = require('./premium-trial');
+
 const { hasFirebaseAdminConfig } = require('./firebase-admin');
 const { getServerTarget } = require('./lib/serverTarget');
 
@@ -142,6 +144,7 @@ const getPublicBillingConfig = () => {
   const runtimeConfig = getBillingRuntimeConfig();
   return {
     billingEnabled: runtimeConfig.billingEnabled,
+    ...(premiumTrialEnabled(process.env) ? { premiumTrialEnabled: true } : {}),
     checkoutEnabled: runtimeConfig.checkoutEnabled,
     annualPromoActive: runtimeConfig.annualPromoActive,
     monthlyDisplayPrice: runtimeConfig.monthlyDisplayPrice,
