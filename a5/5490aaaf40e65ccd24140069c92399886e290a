@@ -1,0 +1,108 @@
+desktop/src/desktop-shell.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 8-9,74-84,97-126,141-142,145-146,148
+server/billing-config.js
+  s_f02fe126d69a6b::t_355702a0cc3690 7-8,147
+marketing/src/partials/pricing-trial-note.html
+  s_f02fe126d69a6b::t_355702a0cc3690 1
+cloudflare/premium-trial.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 1-37
+desktop/test/desktop-shell.test.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 14-15,19-21,27-55,120,187-202
+desktop/test/shared.test.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 9,67-78
+server/billing.js
+  s_f02fe126d69a6b::t_355702a0cc3690 41-44,265-323,325,351,362-366,391-403,502-511,514-516,524-528,580-583,615,697
+cloudflare/migrations/0012_premium_trial_reminder_delivery.sql
+  s_f02fe126d69a6b::t_355702a0cc3690 1-3
+cloudflare/premium-trial-delivery.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 1-69
+desktop/README.md
+  s_f02fe126d69a6b::t_355702a0cc3690 10,12
+scripts/marketing/build.test.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 2,88-89,142,149-178
+CHANGELOG.md
+  s_f02fe126d69a6b::t_cdf55dd2f1d2b2 12
+  s_f02fe126d69a6b::t_355702a0cc3690 63,75
+server/premium-trial-store.js
+  s_f02fe126d69a6b::t_355702a0cc3690 1-65
+src/App.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 27,174
+src/billing/EntitlementProvider.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 37-38,44-45,47,56,71-73,91-92,96,143,200,507-508,511-514,585,589-593,602,605
+src/pages/AccountBillingCard.test.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 122-159
+server/billing-config.test.js
+  s_f02fe126d69a6b::t_355702a0cc3690 105-121
+marketing/src/partials/pricing-trial-faq.html
+  s_f02fe126d69a6b::t_355702a0cc3690 1
+server/billing-config-route.test.js
+  s_f02fe126d69a6b::t_355702a0cc3690 1-35
+marketing/src/partials/pricing-premium-cta.html
+  s_f02fe126d69a6b::t_355702a0cc3690 1
+server/flags.json
+  s_f02fe126d69a6b::t_355702a0cc3690 4
+desktop/src/shared.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 22-33,134,137
+src/pages/AccountBillingCard.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 17,130-131,144-146,149,153-154,163,167-168,200-202,212-245
+scripts/v3-testmode/setup.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 20,23-24
+scripts/marketing/build.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 16,220,223-224,232-235
+cloudflare/migrations/0011_premium_trials.sql
+  s_f02fe126d69a6b::t_355702a0cc3690 1-20
+server/premium-trial-checkout.js
+  s_f02fe126d69a6b::t_355702a0cc3690 1-64
+marketing/src/styles/20-pages.css
+  s_f02fe126d69a6b::t_355702a0cc3690 70
+marketing/src/partials/pricing-trial-cta.html
+  s_f02fe126d69a6b::t_355702a0cc3690 1-4
+cloudflare/beta-worker-auth.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 94,107,115,120-121,125,130
+cloudflare/wrangler.production.clerk-d1.jsonc
+  s_f02fe126d69a6b::t_355702a0cc3690 58-60
+server/billing-webhook.test.js
+  s_f02fe126d69a6b::t_355702a0cc3690 11-13,22,73,214-295
+src/billing/EntitlementProvider.test.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 420-446
+src/billing/PremiumTrialReminder.tsx
+  s_f02fe126d69a6b::t_355702a0cc3690 1-65
+cloudflare/wrangler.beta.clerk-d1.jsonc
+  s_f02fe126d69a6b::t_355702a0cc3690 45-47
+desktop/src/main.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 8,24-25,27-28,30,130-156,306-315,438,447-450
+desktop/src/updater.cjs
+  s_f02fe126d69a6b::t_355702a0cc3690 5,19-21,40
+docs/agents/feature-exposure.md
+  s_f02fe126d69a6b::t_355702a0cc3690 56-67
+cloudflare/premium-trial.test.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 1-163
+marketing/src/pages/pricing.html
+  s_f02fe126d69a6b::t_355702a0cc3690 35,43,70
+server/premium-trial.js
+  s_f02fe126d69a6b::t_355702a0cc3690 1-76
+package.json
+  s_f02fe126d69a6b::t_355702a0cc3690 3
+server/billing-entitlement-builders.js
+  s_f02fe126d69a6b::t_355702a0cc3690 7-8,56
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 13,1539-1541,1554-1774,3598-3657
+cloudflare/beta-clerk-d1-worker.mjs
+  s_f02fe126d69a6b::t_355702a0cc3690 23-29,77,137,234-236,255-329,337-349,1177,1255-1263,1494,1600-1615,1751,1765-1768,2196-2205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a55490aaaf40e65ccd24140069c92399886e290a",
+  "prompts": {},
+  "sessions": {
+    "s_f02fe126d69a6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9700e9b2-674a-4b10-a239-5893f1c73719",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
