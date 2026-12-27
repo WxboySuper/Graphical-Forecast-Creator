@@ -2000,6 +2000,13 @@ button.winter-timeline__link:hover {
 
 /* The floating beta Feedback button would cover Save, JSON and the draw hint; these panels carry their own. */
 body:has(.winter-rail:not([hidden])) .gfc-feedback-fab,
-body:has(.winter-bottom__dock:not([hidden])) .gfc-feedback-fab {
+body:has(.winter-bottom) .gfc-feedback-fab {
   display: none;
+}
+
+/* Phones offer feedback in the navbar menu; the header has no room for a labelled button. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .winter-workspace .gfc-toolbar-feedback {
+    display: none;
+  }
 }
