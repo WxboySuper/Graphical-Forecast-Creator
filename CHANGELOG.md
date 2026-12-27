@@ -38,6 +38,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Changed
 
+- **Winter opens to the map:** The intro popup is gone. The sample storm is still available under Save / JSON.
 - **Auto-TSTM late notice (temporary):** 00Z and 12Z guidance is now marked late 3 hours 45 minutes after the model run, so the status page no longer reports a delay before the run normally posts.
 - **Marketing homepage:** gfcweather.com now describes GFC as the place to make forecasts for every skill level, sends plain HTTP visits to HTTPS, and loads the decorative MapLibre maps only after the page is ready, with smaller minified assets.
 - **Service health checks:** Public checks now report when app assets fail, backend databases are unreachable, or Mesoscale and Auto-TSTM data are stale or invalid. Scheduled ingest jobs and the mesoscale scheduler also report their successful runs.
