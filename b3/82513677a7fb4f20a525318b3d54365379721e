@@ -1,0 +1,19 @@
+privacy_policy.md
+  s_11cbbfca7725b2::t_9d883464602221 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b382513677a7fb4f20a525318b3d54365379721e",
+  "prompts": {},
+  "sessions": {
+    "s_11cbbfca7725b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8140a286-d076-4ee2-aeaf-bc0696a5c683",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
