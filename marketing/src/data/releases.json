@@ -1,5 +1,85 @@
 [
   {
+    "version": "3",
+    "label": "v3",
+    "date": "",
+    "title": "Winter, your year in review, and Auto-TSTM.",
+    "summary": "v3 adds the Winter workspace for snow and ice forecasts, Year in Forecasting for a look back at your year, and Auto-TSTM thunderstorm guidance. The desktop app is in open beta.",
+    "sections": [
+      {
+        "title": "Winter workspace",
+        "eyebrow": "The headliner",
+        "kind": "feature",
+        "body": "Build snow and ice forecasts with your own time windows, layers, and areas, then write the discussion that goes with them.",
+        "bullets": [
+          "Name your own period or event time windows, and add snow or ice layers with your own categories, colors, and thresholds.",
+          "Draw and edit areas with undo and redo, add linked storm timeline entries, and write an inline discussion.",
+          "Export your work as JSON or as a PNG or SVG map image with a legend and the unofficial forecast notice.",
+          "Choose a sidebar or bottom-tab layout. The choice stays on this device."
+        ]
+      },
+      {
+        "title": "Year in Forecasting",
+        "eyebrow": "Look back",
+        "kind": "feature",
+        "body": "A recap of your forecast year, built from the forecasts and grades saved on your device: yearly totals, monthly activity, where your focus moved, and graded highlights.",
+        "bullets": [
+          "See your hazard mix, your forecaster type, and downloadable cards for the scenes you like.",
+          "Signed-out visitors, and accounts with fewer than 3 forecasts this year, see a 2026 recap of U.S. storm reports and GFC community totals through December 20.",
+          "If optional usage statistics are on, GFC counts recap opens, scene reaches, guesses and skips, voice switches, and card downloads."
+        ]
+      },
+      {
+        "title": "Auto-TSTM is back",
+        "eyebrow": "Forecast tools",
+        "kind": "feature",
+        "body": "Draft general thunderstorm areas for Day 1 and Day 2 from SPC REFS calibrated thunder guidance, then edit them like your own.",
+        "bullets": [
+          "A day with no forecast thunderstorms gets an empty outlook, not the last day's polygons.",
+          "If the source data is missing, the last good guidance stays in place."
+        ]
+      },
+      {
+        "title": "Desktop app, open beta",
+        "eyebrow": "Try it early",
+        "kind": "support",
+        "body": "The desktop app is in open beta. Download the newest Windows, Linux, or macOS installer from gfcweather.com/download, which also has install steps, update and uninstall notes, and a short FAQ. The macOS build is an unsigned test build and does not update itself yet."
+      },
+      {
+        "title": "An account dashboard",
+        "eyebrow": "Around the app",
+        "kind": "support",
+        "body": "The signed-in Account page opens with your name, plan, and account totals at the top, with preferences and billing side by side."
+      }
+    ],
+    "improvements": [
+      {
+        "text": "Send feedback is now in the production app as well as the beta site."
+      },
+      {
+        "text": "Paying Premium users see a one-time, optional question about why they upgraded."
+      },
+      {
+        "text": "Forecast history: about 13 months of grade history and a small on-device record of each saved forecast are kept, so the year-end recap has the full year."
+      },
+      {
+        "text": "Cloud Library: saved forecasts can be deleted without an active Premium subscription. Saving and renaming still need Premium."
+      },
+      {
+        "text": "Two tabs no longer overwrite each other: when another tab changes a saved Severe forecast, autosave pauses and asks whether to load that version or keep this one."
+      },
+      {
+        "text": "Keyboard and screen readers: consistent focus rings in light, dark, and forced-colors modes, a skip-to-content link, and maps you can focus with Tab, pan with arrow keys, and zoom with + and -."
+      },
+      {
+        "text": "Forecast Grade: NOAA DAT damage surveys are matched to the same report day as storm reports, so some grades that use DAT evidence can change."
+      },
+      {
+        "text": "Monitor skips a single malformed NWS alert instead of blanking the page, and keeps the last alerts when a refresh returns bad data."
+      }
+    ]
+  },
+  {
     "version": "2",
     "label": "v2",
     "date": "",
