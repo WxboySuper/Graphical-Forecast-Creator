@@ -53,21 +53,22 @@ const parseGradeCards = (raw: string, strict: boolean): GradeCard[] => {
   return Array.isArray(parsed) ? (parsed as GradeCard[]).filter((card) => Boolean(card?.id)) : [];
 };
 
-export const loadGradeCards = (scope: string | null, strict = false): GradeCard[] => {
-  if (!scope) {
-    return [];
-  }
+const readGradeCards = (scope: string, strict: boolean): GradeCard[] => {
   const storage = safeStorage();
   if (!storage) {
     if (strict) throw new Error('Grade history unavailable');
     return [];
   }
+  const raw = storage.getItem(cardsKey(scope));
+  return raw ? parseGradeCards(raw, strict) : [];
+};
+
+export const loadGradeCards = (scope: string | null, strict = false): GradeCard[] => {
+  if (!scope) {
+    return [];
+  }
   try {
-    const raw = storage.getItem(cardsKey(scope));
-    if (!raw) {
-      return [];
-    }
-    return parseGradeCards(raw, strict);
+    return readGradeCards(scope, strict);
   } catch (error) {
     if (strict) throw error;
     return [];

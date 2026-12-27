@@ -38,40 +38,42 @@ export const SCENE_LABELS: Record<SceneId, string> = {
   card: 'Share card',
 };
 
-/** Ordered scenes for a data set, with scenes that lack their input removed. */
-const hasForecastDates = (data: YearInForecastingData): boolean => Boolean(data.forecastDates?.length);
-const hasMultipleForecastMonths = (data: YearInForecastingData): boolean => data.months.filter((month) => month.forecasts > 0).length >= 2;
+type SceneRule = [SceneId, (data: YearInForecastingData) => unknown];
+
+const hasForecasts = (data: YearInForecastingData): boolean => data.forecastCount > 0;
+const hasForecastDates = (data: YearInForecastingData): boolean => hasForecasts(data) && Boolean(data.forecastDates?.length);
+const hasMultipleForecastMonths = (data: YearInForecastingData): boolean =>
+  hasForecasts(data) && data.months.filter((month) => month.forecasts > 0).length >= 2;
 const hasStreakScene = (data: YearInForecastingData): boolean => data.longestStreakDays >= 2 && hasForecastDates(data);
+const hasJourney = (data: YearInForecastingData): boolean => getFocusStops(data).length >= 2;
 const hasGradeTrend = (data: YearInForecastingData): boolean => new Set(data.grades?.map((grade) => grade.date)).size >= 2;
-const hasConvectiveScene = (data: YearInForecastingData): boolean => data.months.some((month) => month.month >= 3 && month.month <= 6 && month.forecasts > 0);
+const hasBestGrade = (data: YearInForecastingData): boolean => data.gradedForecasts > 0 && data.bestGradedDay !== null;
+const hasConvectiveScene = (data: YearInForecastingData): boolean =>
+  data.months.some((month) => month.month >= 3 && month.month <= 6 && month.forecasts > 0);
 
-const addForecastScenes = (scenes: SceneId[], data: YearInForecastingData): void => {
-  if (data.forecastCount > 0) {
-    scenes.push('tease', 'volume');
-    if (hasForecastDates(data)) scenes.push('calendar');
-    scenes.push('rhythm');
-    if (hasMultipleForecastMonths(data)) scenes.push('peak');
-    if (data.forecastDays > 0) scenes.push('days');
-    if (hasStreakScene(data)) scenes.push('streak');
-  }
-};
+/** Story order. A scene is shown only when its rule finds the input it needs. */
+const SCENE_RULES: SceneRule[] = [
+  ['cover', () => true],
+  ['tease', hasForecasts],
+  ['volume', hasForecasts],
+  ['calendar', hasForecastDates],
+  ['rhythm', hasForecasts],
+  ['peak', hasMultipleForecastMonths],
+  ['days', (data) => hasForecasts(data) && data.forecastDays > 0],
+  ['streak', hasStreakScene],
+  ['hazards', (data) => getHazardSlices(data) !== null],
+  ['footprint', (data) => data.hazardCentres?.length],
+  ['journey', hasJourney],
+  ['split', hasJourney],
+  ['gradeSpread', (data) => data.grades?.length],
+  ['gradeTrend', hasGradeTrend],
+  ['graded', hasBestGrade],
+  ['title', hasForecasts],
+  ['account', (data) => data.accountTotals?.length],
+  ['convective', hasConvectiveScene],
+  ['card', () => true],
+];
 
-const addDataDrivenScenes = (scenes: SceneId[], data: YearInForecastingData): void => {
-  if (getHazardSlices(data) !== null) scenes.push('hazards');
-  if (data.hazardCentres?.length) scenes.push('footprint');
-  if (getFocusStops(data).length >= 2) scenes.push('journey', 'split');
-  if (data.grades?.length) scenes.push('gradeSpread');
-  if (hasGradeTrend(data)) scenes.push('gradeTrend');
-  if (data.gradedForecasts > 0 && data.bestGradedDay !== null) scenes.push('graded');
-  if (data.forecastCount > 0) scenes.push('title');
-  if (data.accountTotals?.length) scenes.push('account');
-  if (hasConvectiveScene(data)) scenes.push('convective');
-};
-
-export const getScenes = (data: YearInForecastingData): SceneId[] => {
-  const scenes: SceneId[] = ['cover'];
-  addForecastScenes(scenes, data);
-  addDataDrivenScenes(scenes, data);
-  scenes.push('card');
-  return scenes;
-};
+/** Ordered scenes for a data set, with scenes that lack their input removed. */
+export const getScenes = (data: YearInForecastingData): SceneId[] =>
+  SCENE_RULES.filter(([, applies]) => applies(data)).map(([scene]) => scene);

@@ -117,7 +117,7 @@ test('preserves distinct dates, every recorded hazard centre and finite grade ob
     entry('2026-05-10', { hail: [-97, 35], wind: [-96, 36], tornado: null }),
     { ...entry('2026-05-10', { custom: [-95, 37] }), workspaceId: 'custom' },
     entry('2026-05-11'),
-  ], [card(), card({ id: 'repeat', grade: 91, letter: 'A-' })], 2026);
+  ], [card(), card({ id: 'repeat', grade: 91, letter: 'A' })], 2026);
   expect(result.forecastDates).toEqual([{ date: '2026-05-10', count: 2 }, { date: '2026-05-11', count: 1 }]);
   expect(result.hazardCentres).toHaveLength(3);
   expect(result.hazardCentres?.map(({ hazard }) => hazard)).toEqual(['hail', 'wind', 'custom']);
