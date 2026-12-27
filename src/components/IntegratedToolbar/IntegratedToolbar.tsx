@@ -37,7 +37,7 @@ import { TabbedIntegratedToolbarTabsList, type TabbedToolbarTabKey } from './Int
 import {
   getTabbedToolbarActionItems,
   groupTabbedToolbarActions,
-  TabbedToolbarActionGroup, TabbedToolbarActionTile,
+  TabbedToolbarActionGroup, TabbedToolbarActionTile, type TabbedToolbarActionItem,
 } from './TabbedToolbarActions';
 import { ToolbarFeedbackButton } from '../Feedback/BetaFeedbackChrome';
 import { useMediaQuery } from '../ForecastWorkspace/useSevereDiscussionLayout';
@@ -494,7 +494,7 @@ const CompactToolsRow: React.FC<{
   controller: ForecastWorkspaceController;
   autoTstmTools?: React.ReactNode;
 }> = ({ controller, autoTstmTools }) => {
-  const groups = Object.values(groupTabbedToolbarActions(getTabbedToolbarActionItems(controller)))
+  const groups = Object.values<TabbedToolbarActionItem[]>({ ...groupTabbedToolbarActions(getTabbedToolbarActionItems(controller)) })
     .filter((items) => items.length > 0);
 
   return (
