@@ -1,0 +1,21 @@
+public/_headers
+  s_6a10e47e3029e0::t_fd06d27590f9f0 6
+server/gfc-security-headers.conf
+  s_6a10e47e3029e0::t_fd06d27590f9f0 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "846c4a9865e4bb74dbead39b0b9b70a72e149482",
+  "prompts": {},
+  "sessions": {
+    "s_6a10e47e3029e0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ba49-a1eb-70f3-aab7-29e0bb4a4de1",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
