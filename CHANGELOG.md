@@ -24,6 +24,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 
 #### Fixed
 
+- **Home page AI disclosure:** The default home page now shows the AI development disclosure for both signed-in and signed-out users, including ways to report problems through feedback, Discord, or GitHub Issues.
 - **Please-update prompt for the v3 cutover:** When the server says writes are frozen for the move to v3, or a cloud write is refused after v3 is published, this version asks you to reload GFC. Ordinary server and network errors do not show the prompt.
 - **Server write freeze:** The API can refuse new writes with a clear message while account data moves to v3. It is off unless the operator switches it on.
 - **Legacy cloud copy deletion:** Deleting an older cloud copy now removes it from the Cloud Library list immediately instead of leaving it displayed after the delete succeeds.
