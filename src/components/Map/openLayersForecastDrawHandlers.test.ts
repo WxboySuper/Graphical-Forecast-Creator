@@ -16,7 +16,7 @@ import {
 import { asCustomLayerId } from "../../lib/customProducts";
 import { configureStore } from "@reduxjs/toolkit";
 import forecastReducer, {
-  addCustomFeature,
+  addCustomFeatureForCycle,
   setActiveOutlookType,
   setActiveProbability,
   setForecastDay,
@@ -82,6 +82,8 @@ const baseOptions = (overrides: Partial<DrawOptions> = {}): DrawOptions & {
     trimStrategy: "us-states-union",
     trimAutoOnDraw: true,
     trimPreviewOnly: false,
+    cycleDate: "2026-07-17",
+    cycleGeneration: 0,
     dispatch,
     ...overrides,
     } as DrawOptions & { dispatch: jest.Mock; trimGeometryForAutoDraw: jest.Mock };
@@ -126,7 +128,7 @@ describe("handleForecastDrawEnd", () => {
     expect(options.dispatch).not.toHaveBeenCalled();
   });
 
-  test("dispatches a custom feature without running outlook trim", async () => {
+  test("trims a custom feature before dispatching it", async () => {
     const options = baseOptions({
       customMode: true,
       activeCustomLayer: customLayer,
@@ -137,23 +139,92 @@ describe("handleForecastDrawEnd", () => {
       dataProjection: "EPSG:4326",
       featureProjection: "EPSG:3857",
     });
+    const trimmedGeometry: GeoJsonPolygon = {
+      type: "Polygon",
+      coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+    };
+    options.trimGeometryForAutoDraw.mockResolvedValue(trimmedGeometry);
 
     handleForecastDrawEnd({ feature: drawn }, options);
     await flush();
 
-    expect(options.trimGeometryForAutoDraw).not.toHaveBeenCalled();
+    expect(options.trimGeometryForAutoDraw).toHaveBeenCalledWith(
+      expectedGeometry,
+      options.trimStrategy,
+      options.trimAutoOnDraw,
+      options.trimPreviewOnly,
+    );
     expect(options.dispatch).toHaveBeenCalledTimes(1);
-    const action = options.dispatch.mock.calls[0][0] as ReturnType<typeof addCustomFeature>;
-    expect(action.type).toBe(addCustomFeature.type);
-    const payload = action.payload as CustomPolygonFeature;
+    const action = options.dispatch.mock.calls[0][0] as ReturnType<typeof addCustomFeatureForCycle>;
+    expect(action.type).toBe(addCustomFeatureForCycle.type);
+    const payload = action.payload.feature as CustomPolygonFeature;
     expect(payload.type).toBe("Feature");
     expect(typeof payload.id).toBe("string");
-    expect(payload.geometry).toEqual(expectedGeometry);
+    expect(payload.geometry).toEqual(trimmedGeometry);
     expect(payload.geometry.type).toBe("Polygon");
     expect(payload.properties).toMatchObject({
       customLayerId: customLayer.id,
       categoryId: customCategory.id,
       title: customCategory.label,
+    });
+  });
+
+  test("keeps a custom feature's geometry when trim output exceeds custom limits", async () => {
+    const options = baseOptions({
+      customMode: true,
+      activeCustomLayer: customLayer,
+      activeCustomCategory: customCategory,
+    });
+    const drawn = polygonFeature() as Feature<Geometry>;
+    const expectedGeometry = new GeoJSON().writeGeometryObject(drawn.getGeometry()!, {
+      dataProjection: "EPSG:4326",
+      featureProjection: "EPSG:3857",
+    });
+    const invalidGeometry: GeoJsonMultiPolygon = {
+      type: "MultiPolygon",
+      coordinates: Array.from({ length: 33 }, () => polygonRing),
+    };
+    options.trimGeometryForAutoDraw.mockResolvedValue(invalidGeometry);
+
+    handleForecastDrawEnd({ feature: drawn }, options);
+    await flush();
+
+    const action = options.dispatch.mock.calls[0]?.[0] as ReturnType<typeof addCustomFeatureForCycle>;
+    expect(action.payload.feature.geometry).toEqual(expectedGeometry);
+    expect(captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ featureOperation: "trim-custom-draw" }),
+        extra: { failedCount: 1 },
+      }),
+    );
+  });
+
+  test("keeps a custom draw on its original day and cycle while trim is pending", async () => {
+    const options = baseOptions({
+      currentDay: 1,
+      customMode: true,
+      activeCustomLayer: customLayer,
+      activeCustomCategory: customCategory,
+    });
+    let resolveTrim: ((geometry: GeoJsonPolygon) => void) | undefined;
+    options.trimGeometryForAutoDraw.mockImplementation(() => new Promise((resolve) => {
+      resolveTrim = resolve;
+    }));
+
+    handleForecastDrawEnd({ feature: polygonFeature() as Feature<Geometry> }, options);
+    options.currentDay = 2;
+    options.cycleDate = "2026-07-18";
+    options.cycleGeneration = 3;
+    resolveTrim?.({ type: "Polygon", coordinates: polygonRing });
+    await flush();
+
+    const action = options.dispatch.mock.calls[0]?.[0] as { payload: Record<string, unknown> };
+    expect(action.payload).toMatchObject({
+      day: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
+      feature: { properties: { customLayerId: customLayer.id } },
     });
   });
 
@@ -185,21 +256,26 @@ describe("handleForecastDrawEnd", () => {
     expect(captureException).toHaveBeenCalledTimes(1);
   });
 
-  test("dispatches a custom feature for MultiPolygon draws in custom mode", async () => {
+  test("trims a custom feature for MultiPolygon draws in custom mode", async () => {
     const options = baseOptions({
       customMode: true,
       activeCustomLayer: customLayer,
       activeCustomCategory: customCategory,
     });
     const feature = new Feature<Geometry>({ geometry: new MultiPolygon([polygonRing]) });
+    const trimmed: GeoJsonPolygon = {
+      type: "Polygon",
+      coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+    };
+    options.trimGeometryForAutoDraw.mockResolvedValue(trimmed);
 
     handleForecastDrawEnd({ feature }, options);
     await flush();
 
     expect(options.dispatch).toHaveBeenCalledTimes(1);
-    const action = options.dispatch.mock.calls[0][0] as { payload: { geometry: { type: string } } };
-    expect(action.payload.geometry.type).toBe("MultiPolygon");
-    expect(options.trimGeometryForAutoDraw).not.toHaveBeenCalled();
+    const action = options.dispatch.mock.calls[0][0] as { payload: { feature: { geometry: { type: string } } } };
+    expect(action.payload.feature.geometry).toEqual(trimmed);
+    expect(options.trimGeometryForAutoDraw).toHaveBeenCalledTimes(1);
   });
 
   test("dispatches an outlook feature for MultiPolygon draws in forecast mode", async () => {

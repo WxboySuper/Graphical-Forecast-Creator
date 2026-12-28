@@ -147,6 +147,8 @@ const OpenLayersForecastMap = ({
       activeCustomCategory,
       currentMapView,
       currentDay,
+      cycleDate,
+      cycleGeneration,
       outlooks,
       customLayers,
       outlookOpacity,
@@ -189,6 +191,8 @@ const OpenLayersForecastMap = ({
     const outlookTrimAutoOnDrawRef = useRef(outlookTrimAutoOnDraw);
     const outlookTrimPreviewOnlyRef = useRef(outlookTrimPreviewOnly);
       const currentDayRef = useRef<DayType>(currentDay);
+      const cycleDateRef = useRef(cycleDate);
+      const cycleGenerationRef = useRef(cycleGeneration);
 
     useEffect(() => {
       outlookTrimStrategyRef.current = outlookTrimStrategy;
@@ -238,6 +242,8 @@ const OpenLayersForecastMap = ({
     useEffect(() => { customModeRef.current = customMode; }, [customMode]);
     useEffect(() => { drawingStateRef.current = drawingState; }, [drawingState]);
     useEffect(() => { currentDayRef.current = currentDay; }, [currentDay]);
+    useEffect(() => { cycleDateRef.current = cycleDate; }, [cycleDate]);
+    useEffect(() => { cycleGenerationRef.current = cycleGeneration; }, [cycleGeneration]);
     useEffect(() => { editBehaviorRef.current = editBehavior; }, [editBehavior]);
     useEffect(() => { stepDirectionRef.current = stepDirection; }, [stepDirection]);
 
@@ -502,6 +508,8 @@ const OpenLayersForecastMap = ({
           onModifyEnd: (features, isCategorical) => {
             handleModifiedFeatures(features, isCategorical, {
               currentDay: currentDayRef.current,
+              cycleDate: cycleDateRef.current,
+              cycleGeneration: cycleGenerationRef.current,
               dispatch,
               trimStoredOutlookFeature,
             });
@@ -785,6 +793,8 @@ const OpenLayersForecastMap = ({
       draw.on("drawend", (event) => {
         handleForecastDrawEnd(event, {
           currentDay: currentDayRef.current,
+          cycleDate: cycleDateRef.current,
+          cycleGeneration: cycleGenerationRef.current,
           activeOutlookType: drawingState.activeOutlookType,
           activeProbability: drawingState.activeProbability,
           isSignificant: drawingState.isSignificant,
