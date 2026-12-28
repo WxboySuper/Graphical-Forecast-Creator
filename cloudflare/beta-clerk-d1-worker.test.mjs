@@ -751,14 +751,14 @@ test('cloud cycle routes hide another account records and require sign-in', asyn
   });
 });
 
-const cloudCycleQuotaDatabase = (count = 100) => {
+const cloudCycleQuotaDatabase = (count = 100, { migrationImport = 0 } = {}) => {
   const db = new D1Mock();
   db.entitlements.set('user_beta_test', JSON.stringify({ premiumActive: true }));
   for (let index = 0; index < count; index += 1) {
     const id = `existing-${index}`;
     db.cloudCycles.set(`user_beta_test:${id}`, {
       id, user_id: 'user_beta_test', label: id, cycle_date: '2026-10-15', metadata_json: '{}',
-      payload_json: '{}', payload_bytes: 2, created_at: '', updated_at: '',
+      payload_json: '{}', payload_bytes: 2, migration_import: migrationImport, created_at: '', updated_at: '',
     });
   }
   return db;
@@ -806,6 +806,27 @@ test('cloud cycle update-only writes do not recreate deleted cycles when below q
     assert.equal(staleUpdate.status, 404);
     assert.deepEqual(await staleUpdate.json(), { error: 'Cloud cycle not found.' });
     assert.equal(db.cloudCycles.size, 0);
+  });
+});
+
+test('migrated cloud cycles count toward the new-write quota but keep their records usable', async () => {
+  const db = cloudCycleQuotaDatabase(150, { migrationImport: 1 });
+  await withClerkFetch(async () => {
+    const blocked = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'new-after-migration', label: 'New', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'new-after-migration', label: 'New' }), payloadJson: '{}',
+    } });
+    assert.equal(blocked.status, 409);
+    assert.equal(db.cloudCycles.has('user_beta_test:new-after-migration'), false);
+
+    const updated = await call('/api/cloud-cycles', createEnv(db), { method: 'POST', body: {
+      id: 'existing-0', label: 'Updated', cycleDate: '2026-10-15', metadata: clientCycleMetadata({ id: 'existing-0', label: 'Updated' }), payloadJson: '{}', updateOnly: true,
+    } });
+    assert.equal(updated.status, 200);
+    const renamed = await call('/api/cloud-cycles/existing-1', createEnv(db), { method: 'PATCH', body: { label: 'Renamed' } });
+    assert.equal(renamed.status, 200);
+    const removed = await call('/api/cloud-cycles/existing-2', createEnv(db), { method: 'DELETE' });
+    assert.equal(removed.status, 200);
+    assert.equal(db.cloudCycles.size, 149);
   });
 });
 
@@ -912,6 +933,26 @@ test('the D1 cloud-cycle trigger caps each workspace separately', async () => {
     assert.throws(() => insertCycle.run('winter-over', '{"workspaceId":"winter"}'), /cloud_cycle_quota_reached/);
     assert.doesNotThrow(() => insertCycle.run('severe-legacy', '{}'));
     assert.doesNotThrow(() => insertCycle.run('severe-explicit', '{"workspaceId":"severe"}'));
+  } finally { sqlite.close(); }
+});
+
+test('migrated cloud cycles fill the severe new-write cap, and the import itself can go above it', async () => {
+  const { sqlite } = await createD1SQLite();
+  try {
+    sqlite.prepare('INSERT INTO users (clerk_id, email, email_verified, migration_status, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)')
+      .run('user_migrated', 'migrated@example.com', 'migrating', '2026-10-15', '2026-10-15');
+    const importCycle = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, migration_import, created_at, updated_at)
+      VALUES (?, 'user_migrated', 'cycle', '2026-10-15', '{}', '{}', 2, 1, 'created', 'updated')`);
+    for (let index = 0; index < 150; index += 1) assert.doesNotThrow(() => importCycle.run(`import-${index}`));
+    const newSevere = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES ('new-severe', 'user_migrated', 'cycle', '2026-10-15', '{}', '{}', 2, 'created', 'updated')`);
+    assert.throws(() => newSevere.run(), /cloud_cycle_quota_reached/);
+    const newWinter = sqlite.prepare(`INSERT INTO cloud_cycles
+      (id, user_id, label, cycle_date, metadata_json, payload_json, payload_bytes, created_at, updated_at)
+      VALUES ('new-winter', 'user_migrated', 'cycle', '2026-10-15', '{"workspaceId":"winter"}', '{}', 2, 'created', 'updated')`);
+    assert.doesNotThrow(() => newWinter.run());
   } finally { sqlite.close(); }
 });
 
