@@ -215,7 +215,7 @@ describe('WinterBottomWorkspace', () => {
     }));
   });
 
-  it('edits and deletes windows and timeline entries through the shared controller update', () => {
+  it('edits and deletes windows through the shared controller update', () => {
     jest.mocked(mockController.updateDoc).mockClear();
     jest.mocked(trackEvent).mockClear();
     render(<WinterBottomWorkspace />);
@@ -239,6 +239,12 @@ describe('WinterBottomWorkspace', () => {
     expect(afterDelete?.timeline.find((entry) => entry.id === 't1')?.windowId).toBeNull();
     expect(trackEvent).toHaveBeenCalledWith('winter_window_deleted', 'period');
 
+  });
+
+  it('deletes a timeline entry through the shared controller update', () => {
+    jest.mocked(mockController.updateDoc).mockClear();
+    jest.mocked(trackEvent).mockClear();
+    render(<WinterBottomWorkspace />);
     fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete entry Storm exits, cold air rushes in' }));
     const entryUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];

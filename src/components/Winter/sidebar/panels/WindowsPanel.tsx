@@ -1,12 +1,12 @@
 /** Forecast rail section: named time windows (period or event) and side-by-side compare entry. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Clock, Columns2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatWindowTime } from '../../core/winterModel';
-import { isReversedWinterRange } from '../../core/winterFreeTextTime';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';
 import { Button } from '../../../ui/button';
 import { areasInWindow, timelineLinksToWindow, type WindowEditInput } from '../../core/winterWindowEdits';
 import type { WinterForecastDoc, WinterWindow, WinterWindowType } from '../../core/winterTypes';
+import { WindowForm } from './WindowForm';
 
 export interface NewWindowInput {
   name: string;
@@ -67,7 +67,6 @@ const WindowActions: React.FC<{ window: WinterWindow; onEdit: () => void; onDele
   </div>
 );
 
-// @codescene(disable:"Complex Method", disable:"Large Method")
 export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   doc,
   compareOpen,
@@ -77,64 +76,17 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   onUpdateWindow,
   onRemoveWindow,
 }) => {
-  const [windowFormOpen, setWindowFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [type, setType] = useState<WinterWindowType>('period');
-  const [starts, setStarts] = useState('');
-  const [ends, setEnds] = useState('');
-  const [formError, setFormError] = useState('');
+  /** The open form: `editing` is the window being edited, or null for a new one. Null when no form is open. */
+  const [form, setForm] = useState<{ editing: WinterWindow | null } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WinterWindow | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   const activeWindow = doc.windows.find((window) => window.id === doc.activeWindowId) ?? null;
 
-  useEffect(() => {
-    if (windowFormOpen) nameRef.current?.focus();
-  }, [windowFormOpen]);
+  const closeForm = (): void => setForm(null);
 
-  const resetForm = (): void => {
-    setName('');
-    setType('period');
-    setStarts('');
-    setEnds('');
-    setEditingId(null);
-    setFormError('');
-    setWindowFormOpen(false);
-  };
-
-  const openNewForm = (): void => {
-    resetForm();
-    setWindowFormOpen(true);
-  };
-
-  const openEditForm = (window: WinterWindow): void => {
-    setName(window.name);
-    setType(window.type);
-    setStarts(window.starts);
-    setEnds(window.ends);
-    setEditingId(window.id);
-    setFormError('');
-    setWindowFormOpen(true);
-  };
-
-  const submitWindow = (event: React.FormEvent): void => {
-    event.preventDefault();
-    if (type === 'period' && isReversedWinterRange({ starts, ends })) {
-      setFormError('This window ends before it starts. Check the Starts and Ends times.');
-      return;
-    }
-    const fields = {
-      type,
-      starts: starts.trim() || (type === 'event' ? 'Time TBD' : 'Start TBD'),
-      ends: type === 'event' ? '' : (ends.trim() || 'End TBD'),
-    };
-    if (editingId) {
-      const existing = doc.windows.find((window) => window.id === editingId);
-      if (existing) onUpdateWindow({ id: editingId, name: name.trim() || existing.name, ...fields });
-    } else {
-      onAddWindow({ name: name.trim() || `Window ${doc.windows.length + 1}`, ...fields });
-    }
-    resetForm();
+  const removeWindow = (window: WinterWindow): void => {
+    if (form?.editing?.id === window.id) closeForm();
+    setPendingDelete(null);
+    onRemoveWindow(window.id);
   };
 
   const requestDelete = (window: WinterWindow): void => {
@@ -145,10 +97,14 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
     removeWindow(window);
   };
 
-  const removeWindow = (window: WinterWindow): void => {
-    if (editingId === window.id) resetForm();
-    setPendingDelete(null);
-    onRemoveWindow(window.id);
+  const submitNew = (input: NewWindowInput): void => {
+    onAddWindow(input);
+    closeForm();
+  };
+
+  const submitEdit = (input: WindowEditInput): void => {
+    onUpdateWindow(input);
+    closeForm();
   };
 
   return (
@@ -169,7 +125,7 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
             <Columns2 aria-hidden="true" />
             <span>{compareOpen ? 'Exit side by side' : 'Side by side'}</span>
           </button>
-          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={openNewForm}>
+          <button type="button" className="winter-btn winter-btn--small winter-btn--primary-soft" onClick={() => setForm({ editing: null })}>
             <Plus aria-hidden="true" />
             <span>New window</span>
           </button>
@@ -206,7 +162,7 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
       )}
 
       {activeWindow ? (
-        <WindowActions window={activeWindow} onEdit={() => openEditForm(activeWindow)} onDelete={() => requestDelete(activeWindow)} />
+        <WindowActions window={activeWindow} onEdit={() => setForm({ editing: activeWindow })} onDelete={() => requestDelete(activeWindow)} />
       ) : null}
 
       <WindowDeleteDialog
@@ -217,42 +173,15 @@ export const WindowsPanel: React.FC<WindowsPanelProps> = ({
         onConfirm={() => { if (pendingDelete) removeWindow(pendingDelete); }}
       />
 
-      {windowFormOpen ? (
-        <form className="winter-form" onSubmit={submitWindow} aria-label={editingId ? 'Edit time window' : 'New time window'}>
-          <label className="winter-field">
-            <span>Name</span>
-            <input ref={nameRef} type="text" value={name} placeholder="e.g. Friday night band" onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label className="winter-field">
-            <span>Type</span>
-            <select value={type} onChange={(event) => setType(event.target.value === 'event' ? 'event' : 'period')}>
-              <option value="period">Period (start and end)</option>
-              <option value="event">Event (single time)</option>
-            </select>
-          </label>
-          {type === 'event' ? (
-            <label className="winter-field">
-              <span>When</span>
-              <input type="text" value={starts} placeholder="Sat 4:00 PM" onChange={(event) => setStarts(event.target.value)} />
-            </label>
-          ) : (
-            <div className="winter-field-row">
-              <label className="winter-field">
-                <span>Starts</span>
-                <input type="text" value={starts} placeholder="Fri 7:00 AM" onChange={(event) => setStarts(event.target.value)} />
-              </label>
-              <label className="winter-field">
-                <span>Ends</span>
-                <input type="text" value={ends} placeholder="Sat 1:00 PM" onChange={(event) => setEnds(event.target.value)} />
-              </label>
-            </div>
-          )}
-          {formError && type === 'period' && isReversedWinterRange({ starts, ends }) ? <p className="winter-form__error" role="alert">{formError}</p> : null}
-          <div className="winter-form__actions">
-            <button type="submit" className="winter-btn winter-btn--small winter-btn--primary">{editingId ? 'Save changes' : 'Create window'}</button>
-            <button type="button" className="winter-btn winter-btn--small" onClick={resetForm}>Cancel</button>
-          </div>
-        </form>
+      {form ? (
+        <WindowForm
+          key={form.editing?.id ?? 'new'}
+          editing={form.editing}
+          existingCount={doc.windows.length}
+          onSubmitNew={submitNew}
+          onSubmitEdit={submitEdit}
+          onCancel={closeForm}
+        />
       ) : null}
     </section>
   );

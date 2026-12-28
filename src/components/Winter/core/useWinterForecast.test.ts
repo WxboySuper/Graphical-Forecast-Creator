@@ -791,6 +791,34 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
   });
 
+  it('does not coalesce an area edit into an earlier area step after a window edit', () => {
+    const { result, store } = renderSampleHook();
+    const areaId = result.current.doc.areas[0].id;
+    const categoryOf = () => result.current.doc.areas.find((item) => item.id === areaId)?.categoryId;
+    const categories = result.current.doc.layers[0].categories.map((category) => category.id);
+    const [first, second, third] = categories;
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item) => (item.id === areaId ? { ...item, categoryId: first } : item)), `${areaId}:category`);
+    });
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((window, index) => (index === 0 ? { ...window, name: 'Renamed in between' } : window)),
+      }));
+    });
+    act(() => {
+      result.current.commitAreas((areas) => areas.map((item) => (item.id === areaId ? { ...item, categoryId: third } : item)), `${areaId}:category`);
+    });
+    expect(categoryOf()).toBe(third);
+    act(() => {
+      result.current.undo();
+    });
+    // Undo reverts only the last step (the category change made after the window edit).
+    expect(categoryOf()).toBe(first);
+    expect(selectWinterWindows(store.getState())[0].name).toBe('Renamed in between');
+    expect(second).toBeDefined();
+  });
+
   it('undoes a window delete with its areas as one step', () => {
     const { result, store } = renderSampleHook();
     const windowId = result.current.doc.windows[0].id;
@@ -807,6 +835,28 @@ describe('useWinterForecast', () => {
     expect(selectWinterWindows(store.getState())).toHaveLength(windowCount);
     expect(result.current.doc.areas.filter((item) => item.windowId === windowId)).toHaveLength(areaCount);
     expect(selectWinterCanRedo(store.getState())).toBe(true);
+  });
+
+  it('undo of a window time edit shows the restored time, not the edited text', () => {
+    const { result, store } = renderSampleHook();
+    const original = result.current.doc.windows[0];
+    const storedBefore = selectWinterWindows(store.getState())[0].startsAt;
+    act(() => {
+      result.current.updateDoc((previous) => ({
+        ...previous,
+        windows: previous.windows.map((window) => (window.id === original.id ? { ...window, starts: 'Thu Dec 17, 8:00 PM' } : window)),
+      }));
+    });
+    expect(result.current.doc.windows[0].starts).toBe('Thu Dec 17, 8:00 PM');
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).toBe(storedBefore);
+    expect(result.current.doc.windows[0].starts).not.toBe('Thu Dec 17, 8:00 PM');
+    act(() => {
+      result.current.redo();
+    });
+    expect(selectWinterWindows(store.getState())[0].startsAt).not.toBe(storedBefore);
   });
 
   it('writes discussion edits to the slice and the envelope', () => {

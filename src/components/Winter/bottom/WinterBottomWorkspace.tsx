@@ -121,7 +121,7 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
               {/* The export root carries its own notice; compare hides that root, so it needs one here. */}
               {compareOpen ? <div className="winter-unofficial"><UnofficialBadge /></div> : null}
         </section>
-          <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
+          <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify} resetKey={controller.discussionResetKey}
               compareOpen={compareOpen} selectedAreaId={selectedAreaId}
               onToggleCompare={toggleCompare} onSelectWindow={actions.handleSelectWindow}
               onAddWindow={actions.handleAddWindow} onUpdateWindow={actions.handleUpdateWindow} onRemoveWindow={actions.handleRemoveWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
@@ -131,7 +131,7 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
           <DiscussionPanel discussion={doc.discussion} resetKey={controller.discussionResetKey} onChange={actions.handleDiscussionChange} />
         </section>
         <section id="winter-surface-panel-timeline" role="tabpanel" aria-labelledby="winter-surface-tab-timeline" className="winter-bottom__surface-panel" aria-label="Winter timeline" hidden={surface !== 'timeline'}>
-          <TimelinePanel doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onUpdateTimelineEntry={actions.handleUpdateTimelineEntry}
+          <TimelinePanel key={controller.discussionResetKey} doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onUpdateTimelineEntry={actions.handleUpdateTimelineEntry}
             onRemoveTimelineEntry={actions.handleRemoveTimelineEntry} onSelectWindow={openWindowFromTimeline} />
         </section>
       </main>

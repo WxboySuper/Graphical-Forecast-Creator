@@ -94,7 +94,9 @@ export const WinterRail: React.FC<WinterRailProps> = ({
 
         {tab === 'forecast' ? (
           <div className="winter-rail__sections">
+            {/* Keyed on the reset key, so an open edit form closes when another forecast replaces the document. */}
             <WindowsPanel
+              key={discussionResetKey}
               doc={doc}
               compareOpen={compareOpen}
               onToggleCompare={onToggleCompare}
@@ -126,6 +128,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
         {tab === 'timeline' ? (
           <div className="winter-rail__sections">
             <TimelinePanel
+              key={discussionResetKey}
               doc={doc}
               onAddTimelineEntry={onAddTimelineEntry}
               onUpdateTimelineEntry={onUpdateTimelineEntry}

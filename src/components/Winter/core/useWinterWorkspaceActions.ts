@@ -15,15 +15,7 @@ import type { WinterArea, WinterNotify, WinterTimelineEntry, WinterWindow } from
 import type { NewWindowInput } from '../sidebar/panels/WindowsPanel';
 import type { NewTimelineInput } from '../sidebar/panels/TimelinePanel';
 import { toastName } from './winterToastText';
-import {
-  areasInWindow,
-  removeTimelineFromDoc,
-  removeWindowFromDoc,
-  updateTimelineInDoc,
-  updateWindowInDoc,
-  type TimelineEditInput,
-  type WindowEditInput,
-} from './winterWindowEdits';
+import { useWinterEntryActions } from './useWinterEntryActions';
 
 /** The window or layer a draw action still needs. */
 export type WinterSetupGap = 'window' | 'layer';
@@ -154,7 +146,7 @@ function useAreaActions(args: WinterWorkspaceActionsArgs) {
 
 /** Windows, timeline entries and discussion text. */
 function useContentActions({ controller, notify, setCompareOpen }: Pick<WinterWorkspaceActionsArgs, 'controller' | 'notify' | 'setCompareOpen'>) {
-  const { doc, updateDoc, selectArea, setTool, setActiveWindowId } = controller;
+  const { updateDoc, selectArea, setTool, setActiveWindowId } = controller;
 
   const handleSelectWindow = useCallback((id: string) => {
     setCompareOpen(false);
@@ -178,36 +170,6 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<WinterWo
     notify('Timeline entry added', 'success');
   }, [notify, updateDoc]);
 
-  const handleUpdateWindow = useCallback((input: WindowEditInput) => {
-    updateDoc((previous) => updateWindowInDoc(previous, input));
-    trackEvent('winter_window_updated', input.type);
-    notify(`Updated window "${toastName(input.name)}"`, 'success');
-  }, [notify, updateDoc]);
-
-  const handleRemoveWindow = useCallback((id: string) => {
-    const target = doc.windows.find((window) => window.id === id);
-    if (!target) return;
-    const areaCount = areasInWindow(doc, id).length;
-    updateDoc((previous) => removeWindowFromDoc(previous, id));
-    selectArea(null);
-    trackEvent('winter_window_deleted', target.type);
-    const areaText = areaCount > 0 ? ` and ${areaCount} area${areaCount === 1 ? '' : 's'}` : '';
-    notify(`Deleted window "${toastName(target.name)}"${areaText}. Undo is available.`, 'info');
-  }, [doc, notify, selectArea, updateDoc]);
-
-  const handleUpdateTimelineEntry = useCallback((input: TimelineEditInput) => {
-    updateDoc((previous) => updateTimelineInDoc(previous, input));
-    trackEvent('winter_timeline_updated', input.windowId ? 'linked' : 'unlinked');
-    notify('Timeline entry updated', 'success');
-  }, [notify, updateDoc]);
-
-  const handleRemoveTimelineEntry = useCallback((id: string) => {
-    const linked = doc.timeline.some((entry) => entry.id === id && entry.windowId !== null);
-    updateDoc((previous) => removeTimelineFromDoc(previous, id));
-    trackEvent('winter_timeline_deleted', linked ? 'linked' : 'unlinked');
-    notify('Timeline entry removed. Undo is available.', 'info');
-  }, [doc.timeline, notify, updateDoc]);
-
   const handleDiscussionChange = useCallback((html: string) => {
     updateDoc((previous) => (previous.discussion === html ? previous : { ...previous, discussion: html }));
   }, [updateDoc]);
@@ -215,11 +177,7 @@ function useContentActions({ controller, notify, setCompareOpen }: Pick<WinterWo
   return {
     handleSelectWindow,
     handleAddWindow,
-    handleUpdateWindow,
-    handleRemoveWindow,
     handleAddTimelineEntry,
-    handleUpdateTimelineEntry,
-    handleRemoveTimelineEntry,
     handleDiscussionChange,
   };
 }
@@ -273,6 +231,7 @@ export function useWinterWorkspaceActions(args: WinterWorkspaceActionsArgs) {
   return {
     ...useAreaActions(args),
     ...useContentActions(args),
+    ...useWinterEntryActions(args),
     ...useDocActions(args),
   };
 }

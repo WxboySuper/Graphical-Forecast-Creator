@@ -706,6 +706,23 @@ describe('WinterSidebarWorkspace window and timeline edits', () => {
     expect(selectWinterTimelineEntries(store.getState()).find((entry) => entry.id === 't1')?.windowId).toBe('w1');
   });
 
+  it('closes an open window or timeline edit when another forecast replaces the document', () => {
+    renderWorkspace();
+    loadSample();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit window Thursday night' }));
+    expect(screen.getByRole('form', { name: 'Edit time window' })).toBeInTheDocument();
+    loadSample();
+    expect(screen.queryByRole('form', { name: 'Edit time window' })).not.toBeInTheDocument();
+
+    openTab(/^Timeline/);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit entry Heavy band sets up near I-35' }));
+    expect(screen.getByRole('form', { name: 'Edit timeline entry' })).toBeInTheDocument();
+    openTab(/^Forecast/);
+    loadSample();
+    openTab(/^Timeline/);
+    expect(screen.queryByRole('form', { name: 'Edit timeline entry' })).not.toBeInTheDocument();
+  });
+
   it('deletes a window with no areas straight away', () => {
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'New window' }));
