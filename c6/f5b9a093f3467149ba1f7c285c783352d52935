@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_11e276ba131fcf::t_3225e14a3feb92 69
+src/pages/AccountBillingCard.tsx
+  s_11e276ba131fcf::t_86b04d39588e73 149-151,153
+  s_11e276ba131fcf::t_3e539d38e531d5 215-217
+  s_11e276ba131fcf::t_25fef41b19738c 224
+  s_11e276ba131fcf::t_c18a18ea2972b9 227
+  s_11e276ba131fcf::t_ed584fd264c5d3 113-122
+  s_11e276ba131fcf::t_75bcfeeda4ca44 196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6f5b9a093f3467149ba1f7c285c783352d52935",
+  "prompts": {},
+  "sessions": {
+    "s_11e276ba131fcf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8684f15c-66e1-467d-91e2-060233fdfb53",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
