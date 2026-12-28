@@ -31,66 +31,65 @@ const createTrimResult = (): TrimOutlookDataResult => ({
   errors: [],
 });
 
+interface TrimContext {
+  landMask: LandMaskFeature;
+  strategy: LandMaskStrategy;
+  result: TrimOutlookDataResult;
+  /** Rejects a trimmed feature that could not be saved. */
+  isStorable?: (trimmed: Feature) => boolean;
+}
+
+/** Records a failed trim, keeping at most five messages. */
+const recordFailure = (result: TrimOutlookDataResult, error: string): void => {
+  result.failedCount += 1;
+  if (result.errors.length < 5) {
+    result.errors.push(error);
+  }
+};
+
+/** Trims one feature. Returns null when nothing of it is left on the mask. */
+const trimFeature = <T extends Feature>(feature: T, context: TrimContext): T | null => {
+  const { landMask, strategy, result, isStorable } = context;
+  if (shouldSkipOutlookFeature(feature)) {
+    result.skippedCount += 1;
+    return feature;
+  }
+
+  const geometry = feature.geometry as Polygon | MultiPolygon;
+  if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
+    return feature;
+  }
+
+  const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
+  if (trimmed.error) {
+    recordFailure(result, trimmed.error);
+    return feature;
+  }
+
+  if (isTrimmedGeometryEmpty(trimmed.geometry)) {
+    result.removedCount += 1;
+    return null;
+  }
+
+  const nextFeature = { ...feature, geometry: trimmed.geometry! } as T;
+  if (isStorable && !isStorable(nextFeature)) {
+    recordFailure(result, 'A trimmed polygon was too complex to save, so it was left unchanged.');
+    return feature;
+  }
+
+  if (trimmed.removedAreaRatio > 0.001) {
+    result.trimmedCount += 1;
+  }
+  return nextFeature;
+};
+
 /**
  * Trims one feature list and returns the features that survive. Shared by
  * standard outlook maps and custom layers so both follow the same rules.
  */
-const trimFeatureList = <T extends Feature>(
-  features: T[],
-  landMask: LandMaskFeature,
-  strategy: LandMaskStrategy,
-  result: TrimOutlookDataResult,
-  isStorable: (trimmed: T) => boolean = () => true,
-): T[] => {
-  const nextFeatures: T[] = [];
-
-  features.forEach((feature) => {
-    if (shouldSkipOutlookFeature(feature)) {
-      result.skippedCount += 1;
-      nextFeatures.push(feature);
-      return;
-    }
-
-    const geometry = feature.geometry as Polygon | MultiPolygon;
-    if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
-      nextFeatures.push(feature);
-      return;
-    }
-
-    const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
-    if (trimmed.error) {
-      result.failedCount += 1;
-      if (result.errors.length < 5) {
-        result.errors.push(trimmed.error);
-      }
-      nextFeatures.push(feature);
-      return;
-    }
-
-    if (isTrimmedGeometryEmpty(trimmed.geometry)) {
-      result.removedCount += 1;
-      return;
-    }
-
-    const nextFeature = { ...feature, geometry: trimmed.geometry! } as T;
-    if (!isStorable(nextFeature)) {
-      result.failedCount += 1;
-      if (result.errors.length < 5) {
-        result.errors.push('A trimmed polygon was too complex to save, so it was left unchanged.');
-      }
-      nextFeatures.push(feature);
-      return;
-    }
-
-    if (trimmed.removedAreaRatio > 0.001) {
-      result.trimmedCount += 1;
-    }
-
-    nextFeatures.push(nextFeature);
-  });
-
-  return nextFeatures;
-};
+const trimFeatureList = <T extends Feature>(features: T[], context: TrimContext): T[] => (
+  features.flatMap((feature) => trimFeature(feature, context) ?? [])
+);
 
 /**
  * Mutates outlook maps in place for one day's data.
@@ -110,7 +109,7 @@ export const trimOutlookDataInPlace = (
     }
 
     outlookMap.forEach((features, probability) => {
-      const nextFeatures = trimFeatureList(features, landMask, strategy, result);
+      const nextFeatures = trimFeatureList(features, { landMask, strategy, result });
 
       if (nextFeatures.length > 0) {
         outlookMap.set(probability, nextFeatures);
@@ -135,7 +134,7 @@ export const trimCustomLayersInPlace = (
 ): TrimOutlookDataResult => {
   customLayers.layers.forEach((layer) => {
     // A feature that fails custom validation would drop the whole day's layers on reload.
-    layer.features = trimFeatureList(layer.features, landMask, strategy, result, (trimmed) => isCustomPolygonFeature(trimmed));
+    layer.features = trimFeatureList(layer.features, { landMask, strategy, result, isStorable: (next) => isCustomPolygonFeature(next) });
   });
 
   return result;
