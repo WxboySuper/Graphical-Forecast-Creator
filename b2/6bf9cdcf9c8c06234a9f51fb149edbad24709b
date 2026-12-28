@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_6722a967847b8f::t_c811f127e46529 181
+cloudflare/beta-clerk-d1-worker.mjs
+  s_6722a967847b8f::t_d8d5da77994b58 613,622
+cloudflare/beta-worker-test-mock.mjs
+  s_6722a967847b8f::t_d8d5da77994b58 480
+docs/research/beta-clerk-auth-migration.md
+  s_6722a967847b8f::t_c811f127e46529 65
+docs/architecture/cloud-cycle-storage.md
+  s_6722a967847b8f::t_c811f127e46529 42-49
+cloudflare/migrations/0013_cloud_cycle_migrated_quota.sql
+  s_6722a967847b8f::t_d8d5da77994b58 1-19
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_6722a967847b8f::t_7d9a306a02d8d0 657-660,666,685-686
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_6722a967847b8f::t_d06aacb2f0a5bc 880,889,898,901,905,911
+  s_6722a967847b8f::t_365564fa6a74d1 1022,1026-1027
+  s_6722a967847b8f::t_d8d5da77994b58 969
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b26bf9cdcf9c8c06234a9f51fb149edbad24709b",
+  "prompts": {},
+  "sessions": {
+    "s_6722a967847b8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b5d01511-1a8a-4c62-8909-418e41b4dc3f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
