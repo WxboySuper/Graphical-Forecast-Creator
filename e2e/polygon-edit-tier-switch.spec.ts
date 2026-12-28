@@ -76,63 +76,56 @@ const seedForecast = async (page: Page): Promise<void> => {
   }, { value: payload, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY, privacyVersion: privacyPolicyAcceptedVersion });
 };
 
-/** Reads one feature's outer ring in map (EPSG:3857) coordinates. */
-const readRing = (page: Page, id: string) =>
-  page.evaluate((featureId) => {
-    const map = (window as unknown as { __gfcForecastMap?: {
-      getLayers: () => { getArray: () => Array<{ getSource?: () => unknown }> };
-    } }).__gfcForecastMap;
-    if (!map) return null;
-    for (const layer of map.getLayers().getArray()) {
-      const source = layer.getSource?.() as { getFeatures?: () => Array<{
-        getId: () => unknown;
-        getGeometry: () => { getCoordinates: () => number[][][] } | null;
-      }> } | undefined;
-      const feature = source?.getFeatures?.().find((candidate) => candidate.getId() === featureId);
-      if (feature) return feature.getGeometry()?.getCoordinates()[0] ?? null;
-    }
-    return null;
-  }, id);
+type FeatureReading = { ring: number[][] | null; screen: { x: number; y: number } | null };
 
-/** Drags vertex 1 of the named polygon by a fixed screen offset; returns whether the ring changed. */
-const dragVertexAndReport = async (page: Page, id: string): Promise<boolean> => {
-  const before = await readRing(page, id);
-  expect(before, `ring ${id} is on the map`).not.toBeNull();
-  const start = await page.evaluate((featureId) => {
-    const map = (window as unknown as { __gfcForecastMap?: {
+/**
+ * Reads a feature's outer ring (EPSG:3857) and the screen point of its vertex 1, in one page round-trip.
+ * Returns null while the map or the feature is not on the page, so a deleted polygon reads as null.
+ */
+const readFeatureOnPage = (page: Page, id: string) =>
+  page.evaluate((featureId): FeatureReading | null => {
+    type MapLike = {
       getPixelFromCoordinate: (c: number[]) => number[] | undefined;
       getTargetElement: () => HTMLElement;
       getLayers: () => { getArray: () => Array<{ getSource?: () => unknown }> };
-    } }).__gfcForecastMap;
+    };
+    type FeatureLike = { getId: () => unknown; getGeometry: () => { getCoordinates: () => number[][][] } | null };
+    const map = (window as unknown as { __gfcForecastMap?: MapLike }).__gfcForecastMap;
     if (!map) return null;
-    for (const layer of map.getLayers().getArray()) {
-      const source = layer.getSource?.() as { getFeatures?: () => Array<{
-        getId: () => unknown;
-        getGeometry: () => { getCoordinates: () => number[][][] } | null;
-      }> } | undefined;
-      const feature = source?.getFeatures?.().find((candidate) => candidate.getId() === featureId);
-      if (!feature) continue;
-      const vertex = feature.getGeometry()?.getCoordinates()[0][1];
-      const pixel = vertex ? map.getPixelFromCoordinate(vertex) : undefined;
-      if (!pixel) return null;
-      const rect = map.getTargetElement().getBoundingClientRect();
-      return { x: rect.left + pixel[0], y: rect.top + pixel[1] };
-    }
-    return null;
+    const features = map.getLayers().getArray().flatMap((layer) => {
+      const source = layer.getSource?.() as { getFeatures?: () => FeatureLike[] } | undefined;
+      return source?.getFeatures?.() ?? [];
+    });
+    const feature = features.find((candidate) => candidate.getId() === featureId);
+    if (!feature) return null;
+    const ring = feature.getGeometry()?.getCoordinates()[0] ?? null;
+    const pixel = ring?.[1] ? map.getPixelFromCoordinate(ring[1]) : undefined;
+    const rect = map.getTargetElement().getBoundingClientRect();
+    return { ring, screen: pixel ? { x: rect.left + pixel[0], y: rect.top + pixel[1] } : null };
   }, id);
-  expect(start, `vertex pixel for ${id}`).not.toBeNull();
 
-  await page.mouse.move(start!.x, start!.y);
+/** Presses at a screen point and drags by a fixed offset, releasing even if the move fails. */
+const dragFromPoint = async (page: Page, start: { x: number; y: number }): Promise<void> => {
+  await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   try {
-    await page.mouse.move(start!.x + 40, start!.y + 25, { steps: 20 });
+    await page.mouse.move(start.x + 40, start.y + 25, { steps: 20 });
   } finally {
     await page.mouse.up();
   }
-  const after = await readRing(page, id);
+};
+
+/** Drags vertex 1 of the named polygon by a fixed screen offset; returns whether the ring changed. */
+const dragVertexAndReport = async (page: Page, id: string): Promise<boolean> => {
+  const before = await readFeatureOnPage(page, id);
+  expect(before?.ring, `ring ${id} is on the map`).toBeTruthy();
+  expect(before?.screen, `vertex pixel for ${id}`).toBeTruthy();
+  await dragFromPoint(page, before!.screen!);
+
+  const after = await readFeatureOnPage(page, id);
   // A deleted polygon reads as null, which must not count as a successful edit.
-  expect(after, `ring ${id} is still on the map`).not.toBeNull();
-  return JSON.stringify(after![1]) !== JSON.stringify(before![1]);
+  expect(after?.ring, `ring ${id} is still on the map`).toBeTruthy();
+  return JSON.stringify(after!.ring![1]) !== JSON.stringify(before!.ring![1]);
 };
 
 const selectTierAndPan = async (page: Page, probability: '5%' | '10%'): Promise<void> => {
