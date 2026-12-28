@@ -1,0 +1,19 @@
+src/pages/home/AIDisclosure.test.tsx
+  s_3606c899b4180a::t_6f93fb84c204be 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b1f48aeb490e7dd65caaae5de56413c7a12110a",
+  "prompts": {},
+  "sessions": {
+    "s_3606c899b4180a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "396fe41a-3125-45d9-89e5-ea51ba7e8cfc",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
