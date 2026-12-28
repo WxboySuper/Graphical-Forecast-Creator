@@ -12,15 +12,17 @@ type CustomLayer = OneOffCustomLayer;
 const isCurrentCycle = (state: ForecastState, payload: CycleBoundPayload) =>
   state.cycleGeneration === payload.cycleGeneration && state.forecastCycle.cycleDate === payload.cycleDate;
 
-const mutateCycleBoundLayer = (
-  state: ForecastState,
-  payload: CycleBoundPayload,
-  layerId: string,
-  action: PayloadAction<unknown>,
-  pushUndoSnapshot: (state: ForecastState, day?: DayType) => void,
-  canMutate: (layer: CustomLayer) => boolean,
-  mutate: (layer: CustomLayer) => void,
-) => {
+type CycleBoundLayerMutation = {
+  state: ForecastState;
+  payload: CycleBoundPayload;
+  layerId: string;
+  action: PayloadAction<unknown>;
+  pushUndoSnapshot: (state: ForecastState, day?: DayType) => void;
+  canMutate: (layer: CustomLayer) => boolean;
+  mutate: (layer: CustomLayer) => void;
+};
+
+const mutateCycleBoundLayer = ({ state, payload, layerId, action, pushUndoSnapshot, canMutate, mutate }: CycleBoundLayerMutation) => {
   if (!isCurrentCycle(state, payload)) return;
   const layer = state.forecastCycle.days[payload.day]?.customLayers?.layers.find(({ id }) => id === layerId);
   if (!layer || !canMutate(layer)) return;
@@ -61,25 +63,25 @@ export const createCustomFeatureReducers = (pushUndoSnapshot: (state: ForecastSt
   },
   addCustomFeatureForCycle: (state: ForecastState, action: PayloadAction<CycleBoundPayload & { feature: CustomPolygonFeature }>) => {
     const { feature } = action.payload;
-    mutateCycleBoundLayer(state, action.payload, feature.properties.customLayerId, action, pushUndoSnapshot,
-      (layer) => layer.features.length < CUSTOM_PRODUCT_LIMITS.featuresPerLayer
+    mutateCycleBoundLayer({ state, payload: action.payload, layerId: feature.properties.customLayerId, action, pushUndoSnapshot,
+      canMutate: (layer) => layer.features.length < CUSTOM_PRODUCT_LIMITS.featuresPerLayer
         && layer.categories.some(({ id }) => id === feature.properties.categoryId),
-      (layer) => { layer.features.push(cloneCustomValue(feature)); });
+      mutate: (layer) => { layer.features.push(cloneCustomValue(feature)); } });
   },
   updateCustomFeatureForCycle: (state: ForecastState, action: PayloadAction<CycleBoundPayload & { feature: CustomPolygonFeature }>) => {
     const { feature } = action.payload;
-    mutateCycleBoundLayer(state, action.payload, feature.properties.customLayerId, action, pushUndoSnapshot,
-      (layer) => layer.features.some(({ id }) => id === feature.id),
-      (layer) => {
+    mutateCycleBoundLayer({ state, payload: action.payload, layerId: feature.properties.customLayerId, action, pushUndoSnapshot,
+      canMutate: (layer) => layer.features.some(({ id }) => id === feature.id),
+      mutate: (layer) => {
         const index = layer.features.findIndex(({ id }) => id === feature.id);
         layer.features[index] = cloneCustomValue(feature);
-      });
+      } });
   },
   removeCustomFeatureForCycle: (state: ForecastState, action: PayloadAction<CycleBoundPayload & { layerId: string; featureId: string }>) => {
     const { day, cycleDate, cycleGeneration, layerId, featureId } = action.payload;
     const payload = { day, cycleDate, cycleGeneration };
-    mutateCycleBoundLayer(state, payload, layerId, action, pushUndoSnapshot,
-      (layer) => layer.features.some(({ id }) => id === featureId),
-      (layer) => { layer.features.splice(layer.features.findIndex(({ id }) => id === featureId), 1); });
+    mutateCycleBoundLayer({ state, payload, layerId, action, pushUndoSnapshot,
+      canMutate: (layer) => layer.features.some(({ id }) => id === featureId),
+      mutate: (layer) => { layer.features.splice(layer.features.findIndex(({ id }) => id === featureId), 1); } });
   },
 });
