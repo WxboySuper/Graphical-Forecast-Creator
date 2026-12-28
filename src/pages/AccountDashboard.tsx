@@ -16,12 +16,13 @@ import { useUserMetrics } from "../metrics/useUserMetrics";
 import { useCloudCycles } from "../hooks/useCloudCycles";
 import type { CloudCycleMetadata } from "../types/cloudCycles";
 import type { RootState } from "../store";
-import { selectForecastCycle, selectSavedCyclesForActiveWorkspace } from "../store/forecastSlice";
+import { selectForecastCycle, selectSavedCyclesForActiveWorkspace, type LifetimeCycleStats, type SavedCycle } from "../store/forecastSlice";
 import { resolveForecastWorkspaceId } from "../config/forecastWorkspaces";
 import { countForecastMetrics } from "../utils/forecastMetrics";
 import { computeHomeStats } from "./homeUtils";
 import { formatLastActiveDate, type SyncStatusMeta } from "./accountPageUtils";
 import {
+  type AccountForecast,
   type AccountLifetimeTotals,
   cloudForecasts,
   combineAccountForecasts,
@@ -29,7 +30,7 @@ import {
   forecastKey,
   readDeviceForecasts,
 } from "./accountForecastHistory";
-import { recordCloudSightings } from "./accountCloudSightings";
+import { type CloudSighting, recordCloudSightings } from "./accountCloudSightings";
 import { AccountActivityCard } from "./AccountActivityCard";
 import { AccountBillingCard } from "./AccountBillingCard";
 import { AccountDeletionCard } from "./AccountDeletionCard";
@@ -99,6 +100,23 @@ const TotalsCard: React.FC<{ lastActive: string; totals: AccountLifetimeTotals; 
 
 const NO_CLOUD_CYCLES: CloudCycleMetadata[] = [];
 
+/** The device's forecasts for the signed-in account; none without a user. */
+const deviceForecastsFor = (userId: string | undefined, savedCycles: SavedCycle[]): AccountForecast[] => (
+  userId ? readDeviceForecasts(userId, savedCycles) : []
+);
+
+/** Records the cloud forecasts seen now and returns every sighting; none without a user. */
+const sightingsFor = (userId: string | undefined, forecasts: AccountForecast[]): CloudSighting[] => (
+  userId ? recordCloudSightings(userId, forecasts) : []
+);
+
+/** The device's own lifetime counters, or its saved cycles when those are missing. */
+const deviceLifetimeBase = (lifetime: LifetimeCycleStats | undefined, savedCycles: SavedCycle[]): AccountLifetimeTotals => (
+  lifetime
+    ? { forecasts: lifetime.totalForecastsMade, cycles: lifetime.totalCyclesMade }
+    : { forecasts: savedCycles.reduce((total, cycle) => total + cycle.stats.forecastDays, 0), cycles: savedCycles.length }
+);
+
 /** Counts the saves that exist now; the lifetime metric misses saves made before it was recorded. */
 const CloudSavesTile: React.FC<{ cycles: CloudCycleMetadata[]; loading: boolean; error: string | null }> = ({ cycles, loading, error }) => {
   let value = `${cycles.length}`;
@@ -120,30 +138,18 @@ export const AccountMetrics: React.FC<{ children: React.ReactNode }> = ({ childr
   const lifetimeStats = useSelector((state: RootState) => state.forecast.lifetimeCycleStats);
   const cloudCycles = premiumActive ? cloud.cycles : NO_CLOUD_CYCLES;
   const userId = user?.uid;
-  const deviceForecasts = useMemo(
-    () => (userId ? readDeviceForecasts(userId, savedCycles) : []),
-    [userId, savedCycles],
-  );
+  const deviceForecasts = useMemo(() => deviceForecastsFor(userId, savedCycles), [userId, savedCycles]);
   const liveCloud = useMemo(() => cloudForecasts(cloudCycles), [cloudCycles]);
   const history = useMemo(() => combineAccountForecasts(deviceForecasts, liveCloud), [deviceForecasts, liveCloud]);
-  const totals = useMemo<AccountLifetimeTotals>(() => {
-    const sightings = userId ? recordCloudSightings(userId, liveCloud) : [];
-    const base = lifetimeStats
-      ? { forecasts: lifetimeStats.totalForecastsMade, cycles: lifetimeStats.totalCyclesMade }
-      : {
-        forecasts: savedCycles.reduce((total, cycle) => total + cycle.stats.forecastDays, 0),
-        cycles: savedCycles.length,
-      };
-    return combineLifetimeTotals({
-      base,
-      openForecast: {
-        key: forecastKey(resolveForecastWorkspaceId(workspaceId), forecastCycle.cycleDate),
-        forecastDays: countForecastMetrics(forecastCycle).forecastDays,
-      },
-      deviceKeys: new Set(deviceForecasts.map((forecast) => forecast.key)),
-      sightings,
-    });
-  }, [userId, liveCloud, lifetimeStats, savedCycles, workspaceId, forecastCycle, deviceForecasts]);
+  const totals = useMemo<AccountLifetimeTotals>(() => combineLifetimeTotals({
+    base: deviceLifetimeBase(lifetimeStats, savedCycles),
+    openForecast: {
+      key: forecastKey(resolveForecastWorkspaceId(workspaceId), forecastCycle.cycleDate),
+      forecastDays: countForecastMetrics(forecastCycle).forecastDays,
+    },
+    deviceKeys: new Set(deviceForecasts.map((forecast) => forecast.key)),
+    sightings: sightingsFor(userId, liveCloud),
+  }), [userId, liveCloud, lifetimeStats, savedCycles, workspaceId, forecastCycle, deviceForecasts]);
   const streak = useMemo(
     () => computeHomeStats(forecastCycle, activeSavedCycles, lifetimeStats).forecastStreak,
     [forecastCycle, activeSavedCycles, lifetimeStats],

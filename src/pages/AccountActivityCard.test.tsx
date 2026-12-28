@@ -12,7 +12,6 @@ const TODAY = new Date(2026, 11, 27, 12);
 const historyWith = (counts: Record<string, number>): AccountForecastHistory => ({
   forecasts: [],
   countsByDate: new Map(Object.entries(counts)),
-  cloudOnly: [],
 });
 
 beforeEach(() => {

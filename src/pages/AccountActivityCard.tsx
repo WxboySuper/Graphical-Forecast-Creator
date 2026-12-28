@@ -74,14 +74,56 @@ const LEGEND_LEVELS = [0, 1, 2, 3, 4];
  */
 const KEY_STEPS: Record<string, number> = { ArrowRight: 7, ArrowLeft: -7, ArrowDown: 1, ArrowUp: -1 };
 
+/** Indexes of the cells that hold a day (the window's days, not the blank padding). */
+const dayIndexes = (cells: readonly (ActivityDay | null)[]): number[] => (
+  cells.flatMap((day, index) => (day ? [index] : []))
+);
+
+/** Index the key moves to from `current`, or undefined when it does nothing there. */
+export const targetCellIndex = (key: string, current: number, cells: readonly (ActivityDay | null)[]): number | undefined => {
+  if (!Number.isInteger(current)) return undefined;
+  const days = dayIndexes(cells);
+  const step = KEY_STEPS[key];
+  let target: number | undefined;
+  if (step !== undefined) target = current + step;
+  else if (key === "Home") target = days[0];
+  else if (key === "End") target = days[days.length - 1];
+  return target !== undefined && cells[target] ? target : undefined;
+};
+
+/** One day square. The grid moves focus between squares; hovering or focusing shows the day's text. */
+const ActivityCell: React.FC<{
+  day: ActivityDay;
+  index: number;
+  tabStop: boolean;
+  onFocusDay: (index: number) => void;
+  onReadout: (text: string) => void;
+}> = ({ day, index, tabStop, onFocusDay, onReadout }) => (
+  <span
+    role="img"
+    data-index={index}
+    tabIndex={tabStop ? 0 : -1}
+    className="account-activity__cell"
+    data-level={day.level}
+    title={day.label}
+    aria-label={day.label}
+    onMouseEnter={() => onReadout(day.label)}
+    onMouseLeave={() => onReadout(DEFAULT_READOUT)}
+    onFocus={() => {
+      onFocusDay(index);
+      onReadout(day.label);
+    }}
+    onBlur={() => onReadout(DEFAULT_READOUT)}
+  />
+);
+
 /** Activity grid card; the note under it says which forecasts are counted. */
 export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; includesCloud: boolean }> = ({ history, includesCloud }) => {
   const weeks = useMemo(() => buildActivityWeeks(new Date(), history.countsByDate), [history.countsByDate]);
   const cells = useMemo(() => weeks.flatMap((week) => week.days), [weeks]);
-  const firstDayIndex = cells.findIndex((day) => day !== null);
-  const lastDayIndex = cells.length - 1 - [...cells].reverse().findIndex((day) => day !== null);
   // One tab stop for the whole grid, on the most recent day until the user moves it.
   const [tabStopIndex, setTabStopIndex] = useState<number | null>(null);
+  const lastDayIndex = useMemo(() => dayIndexes(cells).pop() ?? 0, [cells]);
   const stopIndex = tabStopIndex ?? lastDayIndex;
   const gridRef = useRef<HTMLDivElement>(null);
   const [readout, setReadout] = useState(DEFAULT_READOUT);
@@ -91,22 +133,13 @@ export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; in
   const columns = { gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` };
   const activeDays = weeks.reduce((total, week) => total + week.days.filter((day) => day?.count).length, 0);
 
-  const focusCell = (index: number) => {
-    setTabStopIndex(index);
-    gridRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus();
-  };
-
   const onGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const current = Number((event.target as HTMLElement).getAttribute("data-index"));
-    if (!Number.isInteger(current)) return;
-    const step = KEY_STEPS[event.key];
-    let target: number | undefined;
-    if (step !== undefined) target = current + step;
-    else if (event.key === "Home") target = firstDayIndex;
-    else if (event.key === "End") target = lastDayIndex;
-    if (target === undefined || target < 0 || target >= cells.length || !cells[target]) return;
+    const target = targetCellIndex(event.key, current, cells);
+    if (target === undefined) return;
     event.preventDefault();
-    focusCell(target);
+    setTabStopIndex(target);
+    gridRef.current?.querySelector<HTMLElement>(`[data-index="${target}"]`)?.focus();
   };
 
   return (
@@ -131,22 +164,13 @@ export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; in
             onKeyDown={onGridKeyDown}
           >
             {cells.map((day, index) => (day ? (
-              <span
+              <ActivityCell
                 key={day.date}
-                role="img"
-                data-index={index}
-                tabIndex={index === stopIndex ? 0 : -1}
-                className="account-activity__cell"
-                data-level={day.level}
-                title={day.label}
-                aria-label={day.label}
-                onMouseEnter={() => setReadout(day.label)}
-                onMouseLeave={() => setReadout(DEFAULT_READOUT)}
-                onFocus={() => {
-                  setTabStopIndex(index);
-                  setReadout(day.label);
-                }}
-                onBlur={() => setReadout(DEFAULT_READOUT)}
+                day={day}
+                index={index}
+                tabStop={index === stopIndex}
+                onFocusDay={setTabStopIndex}
+                onReadout={setReadout}
               />
             ) : (
               <span key={`blank-${index}`} className="account-activity__cell account-activity__cell--blank" aria-hidden="true" />
