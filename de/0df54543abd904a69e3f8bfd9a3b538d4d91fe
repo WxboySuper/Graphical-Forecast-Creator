@@ -1,0 +1,35 @@
+server/gfc-security-headers.conf
+  s_718fdd871c3d43::t_ad225ec627741a 7
+src/pages/primaryButtonTokens.css.test.ts
+  s_718fdd871c3d43::t_ad225ec627741a 1-39
+desktop/test/appx-icons.test.cjs
+  s_718fdd871c3d43::t_ad225ec627741a 1-28
+CHANGELOG.md
+  s_718fdd871c3d43::t_ad225ec627741a 25,68-70
+public/_headers
+  s_718fdd871c3d43::t_ad225ec627741a 6
+server/nginx-security-headers.test.js
+  s_718fdd871c3d43::t_ad225ec627741a 10,14-33
+src/darkMode.css
+  s_718fdd871c3d43::t_ad225ec627741a 21,95
+src/pages/CloudLibraryPage.css
+  s_718fdd871c3d43::t_ad225ec627741a 278,285,448,454
+src/pages/AccountPage.css
+  s_718fdd871c3d43::t_ad225ec627741a 446
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de0df54543abd904a69e3f8bfd9a3b538d4d91fe",
+  "prompts": {},
+  "sessions": {
+    "s_718fdd871c3d43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61bb8549-6eec-4104-8d2a-ab55a2016a6c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
