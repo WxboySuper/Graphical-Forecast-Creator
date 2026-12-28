@@ -191,7 +191,10 @@ describe("handleForecastDrawEnd", () => {
     expect(action.payload.geometry).toEqual(expectedGeometry);
     expect(captureException).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ tags: expect.objectContaining({ featureOperation: "trim-custom-draw" }) }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ featureOperation: "trim-custom-draw" }),
+        extra: { failedCount: 1 },
+      }),
     );
   });
 

@@ -138,7 +138,10 @@ describe("handleModifiedFeatures", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "custom", payload: updated });
     expect(mockedCaptureException).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ tags: expect.objectContaining({ featureOperation: "trim-custom-edit" }) }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ featureOperation: "trim-custom-edit" }),
+        extra: { failedCount: 1 },
+      }),
     );
   });
 });
