@@ -268,6 +268,20 @@ describe('useForecastGrade', () => {
       expect(resolvePackageReportDate(cycle, 1)).toBe('2026-12-27');
     });
 
+    test('defaults a Day 2 outlook to the day after the cycle date', () => {
+      // Reproduces #2558: Day 2 forecasts the day after the cycle, so grading it against
+      // the cycle date scores the Day 2 outlook against the wrong day's reports.
+      const cycle = { cycleDate: '2026-12-27', days: { 1: {}, 2: {} } } as never;
+
+      expect(resolvePackageReportDate(cycle, 2)).toBe('2026-12-28');
+    });
+
+    test('defaults a Day 3 outlook to two days after the cycle date across a month boundary', () => {
+      const cycle = { cycleDate: '2026-12-30', days: { 1: {}, 3: {} } } as never;
+
+      expect(resolvePackageReportDate(cycle, 3)).toBe('2027-01-01');
+    });
+
     test('uses the package cycle date when day metadata is absent', () => {
       const cycle = { cycleDate: '2026-07-28', days: {} } as never;
 
