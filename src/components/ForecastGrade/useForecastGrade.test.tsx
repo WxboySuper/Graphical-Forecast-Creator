@@ -239,6 +239,17 @@ describe('useForecastGrade', () => {
       expect(resolvePackageReportDate(cycle, 1)).toBe('2026-07-29');
     });
 
+    test('uses the cycle date when the outlook creation instant falls on the next UTC day', () => {
+      // Observed: a package cycled 2026-12-27 was created at 6:12 PM Central, which is
+      // 2026-12-28T00:12Z. The report date must stay on the cycle date.
+      const cycle = {
+        cycleDate: '2026-12-27',
+        days: { 1: { metadata: { validDate: '2026-12-28T00:12:00.000Z' } } },
+      } as never;
+
+      expect(resolvePackageReportDate(cycle, 1)).toBe('2026-12-27');
+    });
+
     test('falls back to the package cycle date when day metadata is absent', () => {
       const cycle = { cycleDate: '2026-07-28', days: {} } as never;
 
