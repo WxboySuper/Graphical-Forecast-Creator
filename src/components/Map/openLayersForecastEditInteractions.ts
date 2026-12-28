@@ -63,19 +63,22 @@ export const createCategoricalModifyFilter =
  * Replaces a Modify interaction with a fresh one at the same map position.
  * OpenLayers builds Modify's editable index when a feature is added or changes, so
  * a filter that reads changed state needs a new instance to see that state.
+ * Returns `previous` unchanged when it is no longer on the map (the map was torn down).
  */
 const replaceModify = (
   map: OLMap,
   previous: Modify,
   create: () => Modify,
 ): Modify => {
-  const position = map.getInteractions().getArray().indexOf(previous);
+  const interactions = map.getInteractions();
+  const position = interactions.getArray().indexOf(previous);
+  if (position < 0) return previous;
   const wasActive = previous.getActive();
   map.removeInteraction(previous);
   previous.dispose();
   const next = create();
   next.setActive(wasActive);
-  map.getInteractions().insertAt(position, next);
+  interactions.insertAt(position, next);
   return next;
 };
 

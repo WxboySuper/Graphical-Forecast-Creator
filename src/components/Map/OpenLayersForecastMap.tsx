@@ -529,6 +529,7 @@ const OpenLayersForecastMap = ({
         if (resizeObserver) {
           resizeObserver.disconnect();
         }
+        editInteractionsRef.current = null;
         if (drawRef.current) {
           removeDrawInteraction(map, drawRef.current);
           drawRef.current = null;

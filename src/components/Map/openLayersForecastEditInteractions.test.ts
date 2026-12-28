@@ -278,4 +278,29 @@ describe("forecast edit filter refresh", () => {
     expect(modifyPosition()).toBe(positionBefore);
     expect(interactionList.getArray()).toContain(interactions.modify);
   });
+
+  test("refresh is a no-op after the map removed the interactions", () => {
+    const interactionList = new Collection<Interaction>();
+    const map = {
+      addInteraction: (interaction: Interaction) => interactionList.push(interaction),
+      removeInteraction: (interaction: Interaction) => interactionList.remove(interaction),
+      getInteractions: () => interactionList,
+    } as unknown as OLMap;
+    const interactions = registerForecastEditInteractions({
+      map,
+      vectorSource: new VectorSource(),
+      catSource: new VectorSource(),
+      ghostSource: new VectorSource(),
+      isCustomMode: () => false,
+      activeCustomCategoryId: () => undefined,
+      activeOutlookType: () => "tornado",
+      activeProbability: () => "5%",
+      onModifyEnd: jest.fn(),
+    });
+    const removed = interactions.modify;
+    interactionList.clear();
+
+    expect(() => interactions.refreshFilters()).not.toThrow();
+    expect(interactions.modify).toBe(removed);
+  });
 });
