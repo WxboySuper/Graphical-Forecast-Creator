@@ -5,6 +5,7 @@ const LAYOUTS = ['sidebar', 'bottom'] as const;
 const VIEWPORTS = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
+  { width: 844, height: 390 },
 ] as const;
 
 test.describe('Winter window time fields', () => {
