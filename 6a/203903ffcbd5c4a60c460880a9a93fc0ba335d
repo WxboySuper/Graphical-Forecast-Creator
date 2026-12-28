@@ -1,0 +1,33 @@
+src/pages/accountCloudSightings.ts
+  s_e5128d6d5b755c::t_1b77ddbd69b497 1-64
+src/pages/accountCloudSightings.test.ts
+  s_e5128d6d5b755c::t_2325b6a132a35d 1-5,7-47,49-51
+  s_e5128d6d5b755c::t_b1148e1f0c852a 6,48
+src/pages/AccountDashboard.tsx
+  s_e5128d6d5b755c::t_b4c2662cd15e5f 80-81,83-98
+  s_e5128d6d5b755c::t_55148ef798ee3d 167,169-170
+  s_e5128d6d5b755c::t_2d2fd166aaf904 20-21,25,28-29,32
+  s_e5128d6d5b755c::t_1417106a8021df 117-120,122-150
+src/pages/accountForecastHistory.ts
+  s_e5128d6d5b755c::t_56c88eb4fec52b 30-35,40-41
+  s_e5128d6d5b755c::t_ea44ee9d673a56 90-98,103
+  s_e5128d6d5b755c::t_1216f0422c0b35 114,122-151
+src/pages/accountForecastHistory.test.ts
+  s_e5128d6d5b755c::t_51f31a83adcdfa 5,76-82,85-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a203903ffcbd5c4a60c460880a9a93fc0ba335d",
+  "prompts": {},
+  "sessions": {
+    "s_e5128d6d5b755c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "614b61b1-8439-46a9-83ac-f85a56b0481a",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
