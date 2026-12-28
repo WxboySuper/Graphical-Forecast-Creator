@@ -76,33 +76,35 @@ const seedForecast = async (page: Page): Promise<void> => {
   }, { value: payload, storageKey: LANDMASK_SLIVER_FORECAST_STORAGE_KEY, privacyVersion: privacyPolicyAcceptedVersion });
 };
 
-type FeatureReading = { ring: number[][] | null; screen: { x: number; y: number } | null };
+type MapOnPage = {
+  getPixelFromCoordinate: (c: number[]) => number[] | undefined;
+  getTargetElement: () => HTMLElement;
+  getLayers: () => { getArray: () => Array<{ getSource?: () => unknown }> };
+};
 
-/**
- * Reads a feature's outer ring (EPSG:3857) and the screen point of its vertex 1, in one page round-trip.
- * Returns null while the map or the feature is not on the page, so a deleted polygon reads as null.
- */
-const readFeatureOnPage = (page: Page, id: string) =>
-  page.evaluate((featureId): FeatureReading | null => {
-    type MapLike = {
-      getPixelFromCoordinate: (c: number[]) => number[] | undefined;
-      getTargetElement: () => HTMLElement;
-      getLayers: () => { getArray: () => Array<{ getSource?: () => unknown }> };
-    };
+/** Reads a feature's outer ring (EPSG:3857). Returns null while the map or the feature is not on the page. */
+const readRingOnPage = (page: Page, id: string) =>
+  page.evaluate((featureId): number[][] | null => {
     type FeatureLike = { getId: () => unknown; getGeometry: () => { getCoordinates: () => number[][][] } | null };
-    const map = (window as unknown as { __gfcForecastMap?: MapLike }).__gfcForecastMap;
+    const map = (window as unknown as { __gfcForecastMap?: MapOnPage }).__gfcForecastMap;
     if (!map) return null;
     const features = map.getLayers().getArray().flatMap((layer) => {
       const source = layer.getSource?.() as { getFeatures?: () => FeatureLike[] } | undefined;
       return source?.getFeatures?.() ?? [];
     });
     const feature = features.find((candidate) => candidate.getId() === featureId);
-    if (!feature) return null;
-    const ring = feature.getGeometry()?.getCoordinates()[0] ?? null;
-    const pixel = ring?.[1] ? map.getPixelFromCoordinate(ring[1]) : undefined;
-    const rect = map.getTargetElement().getBoundingClientRect();
-    return { ring, screen: pixel ? { x: rect.left + pixel[0], y: rect.top + pixel[1] } : null };
+    return feature?.getGeometry()?.getCoordinates()[0] ?? null;
   }, id);
+
+/** Converts a map coordinate to the screen point it is drawn at. Returns null while the map is not on the page. */
+const screenPointOnPage = (page: Page, coordinate: number[]) =>
+  page.evaluate((c): { x: number; y: number } | null => {
+    const map = (window as unknown as { __gfcForecastMap?: MapOnPage }).__gfcForecastMap;
+    const pixel = map?.getPixelFromCoordinate(c);
+    if (!map || !pixel) return null;
+    const rect = map.getTargetElement().getBoundingClientRect();
+    return { x: rect.left + pixel[0], y: rect.top + pixel[1] };
+  }, coordinate);
 
 /** Presses at a screen point and drags by a fixed offset, releasing even if the move fails. */
 const dragFromPoint = async (page: Page, start: { x: number; y: number }): Promise<void> => {
@@ -117,15 +119,16 @@ const dragFromPoint = async (page: Page, start: { x: number; y: number }): Promi
 
 /** Drags vertex 1 of the named polygon by a fixed screen offset; returns whether the ring changed. */
 const dragVertexAndReport = async (page: Page, id: string): Promise<boolean> => {
-  const before = await readFeatureOnPage(page, id);
-  expect(before?.ring, `ring ${id} is on the map`).toBeTruthy();
-  expect(before?.screen, `vertex pixel for ${id}`).toBeTruthy();
-  await dragFromPoint(page, before!.screen!);
+  const before = await readRingOnPage(page, id);
+  expect(before, `ring ${id} is on the map`).toBeTruthy();
+  const screen = await screenPointOnPage(page, before![1]);
+  expect(screen, `vertex pixel for ${id}`).toBeTruthy();
+  await dragFromPoint(page, screen!);
 
-  const after = await readFeatureOnPage(page, id);
+  const after = await readRingOnPage(page, id);
   // A deleted polygon reads as null, which must not count as a successful edit.
-  expect(after?.ring, `ring ${id} is still on the map`).toBeTruthy();
-  return JSON.stringify(after!.ring![1]) !== JSON.stringify(before!.ring![1]);
+  expect(after, `ring ${id} is still on the map`).toBeTruthy();
+  return JSON.stringify(after![1]) !== JSON.stringify(before![1]);
 };
 
 const selectTierAndPan = async (page: Page, probability: '5%' | '10%'): Promise<void> => {
