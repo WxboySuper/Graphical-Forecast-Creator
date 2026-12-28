@@ -5,12 +5,8 @@ import worker, { ALLOWED_EVENTS, fetchTelemetry, validateEvent } from './telemet
 import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
-<<<<<<< HEAD
-import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
-=======
 import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
->>>>>>> 97159c09 (Merge pull request #2548 from WxboySuper/fix/clerk-feedback-telemetry-auth)
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
