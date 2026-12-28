@@ -66,6 +66,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Verification report date for Day 2 and Day 3:** Forecast Grade now sets a Day 2 or Day 3 outlook's report date to the day it forecasts, one or two days after the cycle date. It used to default to the Day 1 date, so those outlooks were graded against the wrong day's reports.
 - **Custom outlook trim preview:** Preview now shows the land-mask trim for custom layer polygons.
 - **Border and coastal trim on custom layers:** Trim now removes or shortens custom outlook layer polygons outside the land mask, like the standard outlooks. Undo and redo restore them. A day with only custom polygons no longer says there is nothing to trim.
 - **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
