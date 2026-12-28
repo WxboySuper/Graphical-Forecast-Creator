@@ -100,6 +100,7 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             />
             <AreasPanel
               doc={doc}
+              layout="sidebar"
               tool={tool as WinterTool}
               selectedAreaId={selectedAreaId}
               onSelectArea={selectArea}

@@ -17,6 +17,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop usage stats:** The optional Help improve GFC statistics now say whether an event came from the desktop app (Windows, Linux, or macOS) or the web, and count each desktop app launch. Errors reported from the desktop app carry the same platform tag.
 
 - **Map image export:** The unofficial forecast notice and attribution now stay at the bottom of exported images instead of landing across the middle.
+- **Home in the desktop app:** Choosing Home now opens the home page. The app still starts in the forecast workspace.
 - **Desktop save dialogs:** Save windows in the desktop app are titled "Save As" instead of a long internal address.
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
@@ -60,10 +61,14 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Premium survey prompt:** The one-time Premium survey now introduces itself as a short optional question, explains in plain language how answers are used, and offers a clear Not now choice alongside Don't ask again.
 - **Usage digest splits live and beta:** The daily usage digest headlines live visitors, active users, features and pages, and adds a short beta section, so beta traffic no longer inflates the live numbers. Days before this change still mix both.
 
+- **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
 - **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and the totals never go down.
 
+- **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
+- **Winter on phones:** On phones, the "Which Winter layout do you prefer?" question now floats above the bottom panels, so it no longer hides the map drawing tools or the Save, Export and layer controls.
+- **Grade report date:** Forecast Grade now uses the package's cycle date as the report date. A package made in the evening no longer defaults to the next day, which had blocked grading.
 - **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.
 - **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
 - **Desktop update channel:** Beta desktop builds stay on the Beta update channel. The Update channel choice is hidden in the ··· menu on beta builds, so a beta build can no longer move down to the old 2.x app.
@@ -181,6 +186,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Cloud Library free access labels:** Signed-in free accounts see Mode "Read-only" (matching the expired-Premium state) instead of "Locked", and the note now says cloud saves need Premium.
 - **Discussion Valid To before Valid From:** The Discussion editor now shows a message under Valid To when it is not after Valid From, and Save and autosave are blocked until the range is corrected.
 - **First-visit forecast dates:** Severe forecasts created on a first visit now store the real date and time in each day's issue, valid, created and last-modified fields instead of 2026-01-01, and drawing a polygon updates the day's last-modified time.
+- **Migrated cloud cycle limit:** Cloud cycles moved over from the old account count toward the per-workspace limit for new saves. An account above the limit keeps and can still rename, edit and delete every cycle, but cannot save a new one in that workspace until it is below the limit.
 
 #### Dependencies
 

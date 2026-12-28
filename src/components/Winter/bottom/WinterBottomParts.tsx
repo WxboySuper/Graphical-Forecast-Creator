@@ -136,7 +136,7 @@ const DockPanel: React.FC<DockProps> = (props) => {
     case 'windows': return <WindowsPanel doc={doc} compareOpen={props.compareOpen} onToggleCompare={props.onToggleCompare} onSelectWindow={props.onSelectWindow} onAddWindow={props.onAddWindow} />;
     case 'layers': return <LayersPanel doc={doc} updateDoc={updateDoc} onSelectLayer={props.onSelectLayer} notify={notify} />;
     case 'categories': return <CategoriesSection key={doc.amountUnit} doc={doc} updateDoc={updateDoc} notify={notify} />;
-    default: return <AreasPanel doc={doc} tool={tool} selectedAreaId={props.selectedAreaId} onSelectArea={props.onSelectArea} onSetTool={props.onSetTool} onDeleteSelected={props.onDeleteSelected} onUpdateAreaCategory={props.onUpdateAreaCategory} onUpdateAreaThreshold={props.onUpdateAreaThreshold} />;
+    default: return <AreasPanel doc={doc} layout="bottom" tool={tool} selectedAreaId={props.selectedAreaId} onSelectArea={props.onSelectArea} onSetTool={props.onSetTool} onDeleteSelected={props.onDeleteSelected} onUpdateAreaCategory={props.onUpdateAreaCategory} onUpdateAreaThreshold={props.onUpdateAreaThreshold} />;
   }
 };
 
