@@ -1,0 +1,23 @@
+src/pages/AccountBillingCard.tsx
+  s_11e276ba131fcf::t_e20924c12273e2 124
+  s_11e276ba131fcf::t_c04cba3661ebf6 218
+  s_11e276ba131fcf::t_8dae0f3a619bb5 138-139,141
+  s_11e276ba131fcf::t_748205ba87593b 184
+  s_11e276ba131fcf::t_e6e8ed11671e62 203-208,215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "518dd20fe403e1d1406fff1f8853449be2d775ad",
+  "prompts": {},
+  "sessions": {
+    "s_11e276ba131fcf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8684f15c-66e1-467d-91e2-060233fdfb53",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
