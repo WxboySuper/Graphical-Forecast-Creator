@@ -1,0 +1,21 @@
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_6dd8fb72e3c3bb::t_cb001358bd503d 271-284
+src/components/ForecastGrade/useForecastGrade.ts
+  s_6dd8fb72e3c3bb::t_cb001358bd503d 82-88,90-95,98-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0bbf919bbaedb15604c552cb1db12d980cf2334b",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
