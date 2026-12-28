@@ -19,6 +19,12 @@ export type ForecastEditInteractions = {
   snap: Snap;
   catSnap: Snap;
   ghostSnap: Snap;
+  /**
+   * Rebuilds `modify` and `catModify` so their editable feature index matches the
+   * current filter inputs. Call after the active tier, probability, custom mode or
+   * custom category changes. Updates `modify` and `catModify` in place.
+   */
+  refreshFilters: () => void;
 };
 
 type ModifyEndHandler = (features: OLFeature<Geometry>[], isCategorical: boolean) => void;
@@ -53,6 +59,26 @@ export const createCategoricalModifyFilter =
     return matchesPrecisionEditTier(feature, "categorical", activeProbability());
   };
 
+/**
+ * Replaces a Modify interaction with a fresh one at the same map position.
+ * OpenLayers builds Modify's editable index when a feature is added or changes, so
+ * a filter that reads changed state needs a new instance to see that state.
+ */
+const replaceModify = (
+  map: OLMap,
+  previous: Modify,
+  create: () => Modify,
+): Modify => {
+  const position = map.getInteractions().getArray().indexOf(previous);
+  const wasActive = previous.getActive();
+  map.removeInteraction(previous);
+  previous.dispose();
+  const next = create();
+  next.setActive(wasActive);
+  map.getInteractions().insertAt(position, next);
+  return next;
+};
+
 /** Registers forecast editing and snapping interactions on the map. */
 export const registerForecastEditInteractions = ({
   map,
@@ -76,33 +102,46 @@ export const registerForecastEditInteractions = ({
   onModifyEnd: ModifyEndHandler;
 }): ForecastEditInteractions => {
   const deleteCondition = forecastVertexDeleteCondition;
-  const modify = new Modify({
-    source: vectorSource,
-    filter: createForecastModifyFilter({
-      isCustomMode,
-      activeCustomCategoryId,
-      activeOutlookType,
-      activeProbability,
-    }),
-    deleteCondition,
+  const modifyFilter = createForecastModifyFilter({
+    isCustomMode,
+    activeCustomCategoryId,
+    activeOutlookType,
+    activeProbability,
   });
-  modify.on("modifyend", (event) => onModifyEnd(event.features.getArray(), false));
-  map.addInteraction(modify);
+  const categoricalModifyFilter = createCategoricalModifyFilter({ activeProbability });
+  const createModify = (
+    source: VectorSource,
+    filter: typeof modifyFilter,
+    isCategorical: boolean,
+  ): Modify => {
+    const modify = new Modify({ source, filter, deleteCondition });
+    modify.on("modifyend", (event) => onModifyEnd(event.features.getArray(), isCategorical));
+    return modify;
+  };
 
-  const catModify = new Modify({
-    source: catSource,
-    filter: createCategoricalModifyFilter({ activeProbability }),
-    deleteCondition,
-  });
-  catModify.on("modifyend", (event) => onModifyEnd(event.features.getArray(), true));
-  map.addInteraction(catModify);
-
+  const modify = createModify(vectorSource, modifyFilter, false);
+  const catModify = createModify(catSource, categoricalModifyFilter, true);
   const snap = new Snap({ source: vectorSource });
   const catSnap = new Snap({ source: catSource });
   const ghostSnap = new Snap({ source: ghostSource });
+  map.addInteraction(modify);
+  map.addInteraction(catModify);
   map.addInteraction(snap);
   map.addInteraction(catSnap);
   map.addInteraction(ghostSnap);
 
-  return { modify, catModify, snap, catSnap, ghostSnap };
+  const interactions: ForecastEditInteractions = {
+    modify,
+    catModify,
+    snap,
+    catSnap,
+    ghostSnap,
+    refreshFilters: () => {
+      interactions.modify = replaceModify(map, interactions.modify, () =>
+        createModify(vectorSource, modifyFilter, false));
+      interactions.catModify = replaceModify(map, interactions.catModify, () =>
+        createModify(catSource, categoricalModifyFilter, true));
+    },
+  };
+  return interactions;
 };

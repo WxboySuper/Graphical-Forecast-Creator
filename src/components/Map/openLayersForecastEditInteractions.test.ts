@@ -3,13 +3,14 @@ import type Geometry from "ol/geom/Geometry";
 import Polygon from "ol/geom/Polygon";
 import { Modify, Snap } from "ol/interaction";
 import type OLMap from "ol/Map";
+import Collection from "ol/Collection";
+import type { Interaction } from "ol/interaction";
 import VectorSource from "ol/source/Vector";
 
 import {
   createCategoricalModifyFilter,
   createForecastModifyFilter,
   forecastVertexDeleteCondition,
-  refreshForecastEditFilters,
   registerForecastEditInteractions,
 } from "./openLayersForecastEditInteractions";
 
@@ -236,9 +237,16 @@ describe("forecast edit filter refresh", () => {
     const tenPercent = makeFeature({ outlookType: "tornado", probability: "10%" });
     vectorSource.addFeatures([fivePercent, tenPercent]);
     let probability = "5%";
+    // Only the interaction collection is needed; ol/Map needs browser APIs jsdom lacks.
+    const interactionList = new Collection<Interaction>();
+    const map = {
+      addInteraction: (interaction: Interaction) => interactionList.push(interaction),
+      removeInteraction: (interaction: Interaction) => interactionList.remove(interaction),
+      getInteractions: () => interactionList,
+    } as unknown as OLMap;
 
-    const { modify } = registerForecastEditInteractions({
-      map: { addInteraction: jest.fn() } as unknown as OLMap,
+    const interactions = registerForecastEditInteractions({
+      map,
       vectorSource,
       catSource,
       ghostSource: new VectorSource(),
@@ -249,20 +257,25 @@ describe("forecast edit filter refresh", () => {
       onModifyEnd: jest.fn(),
     });
     // Modify's segment index is private; it is the set of features a pointer can grab.
-    const editable = () => (modify as unknown as { features_: Feature<Geometry>[] }).features_;
+    const editable = () =>
+      (interactions.modify as unknown as { features_: Feature<Geometry>[] }).features_;
 
     expect(editable()).toEqual([fivePercent]);
+    const modifyPosition = () => interactionList.getArray().indexOf(interactions.modify);
+    const positionBefore = modifyPosition();
 
     // Without a refresh, OpenLayers keeps indexing the features that matched when they were added.
     probability = "10%";
     expect(editable()[0]).toBe(fivePercent);
-    refreshForecastEditFilters([vectorSource, catSource]);
+    interactions.refreshFilters();
     expect(editable()).toHaveLength(1);
     expect(editable()[0]).toBe(tenPercent);
 
     probability = "5%";
-    refreshForecastEditFilters([vectorSource, catSource]);
+    interactions.refreshFilters();
     expect(editable()).toHaveLength(1);
     expect(editable()[0]).toBe(fivePercent);
+    expect(modifyPosition()).toBe(positionBefore);
+    expect(interactionList.getArray()).toContain(interactions.modify);
   });
 });
