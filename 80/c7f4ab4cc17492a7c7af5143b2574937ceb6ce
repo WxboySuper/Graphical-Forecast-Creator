@@ -1,0 +1,47 @@
+src/components/Winter/core/useWinterWorkspaceActions.ts
+  s_c00a42e5217e6c::t_3652ef2f9601c5 18,149,234
+src/components/Winter/bottom/WinterBottomParts.tsx
+  s_c00a42e5217e6c::t_920327a9ce0e3f 125-126,141
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_c00a42e5217e6c::t_ac20805bcd54ba 1-87
+src/components/Winter/core/useWinterForecast.ts
+  s_c00a42e5217e6c::t_f771c4b9c9620f 107-111,113-134,432,434,444,446
+  s_c00a42e5217e6c::t_ffcde1cda258a0 340-341
+  s_c00a42e5217e6c::t_b2631b4403330d 112
+src/components/Winter/core/winterReduxModel.test.ts
+  s_c00a42e5217e6c::t_74dbf6ea1d43c2 1-24
+src/components/Winter/sidebar/WinterRail.tsx
+  s_c00a42e5217e6c::t_920327a9ce0e3f 97,99,131
+src/components/Winter/core/useWinterForecast.test.ts
+  s_c00a42e5217e6c::t_6a3634dc6250e2 794-821
+  s_c00a42e5217e6c::t_e6e6947f440ece 840-858,860-861
+  s_c00a42e5217e6c::t_b2631b4403330d 859
+src/components/Winter/bottom/WinterBottomWorkspace.tsx
+  s_c00a42e5217e6c::t_920327a9ce0e3f 124,134
+src/components/Winter/core/useWinterEntryActions.ts
+  s_c00a42e5217e6c::t_3652ef2f9601c5 1-54
+src/components/Winter/core/winterReduxModel.ts
+  s_c00a42e5217e6c::t_e906c8f51dc4df 71-72,75
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_c00a42e5217e6c::t_cfabb8c1f91492 709-725
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_c00a42e5217e6c::t_ac20805bcd54ba 2,9,79-80,84,86-89,100-107,128,165,176-184
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_c00a42e5217e6c::t_8c927dc33edca7 218,242-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80c7f4ab4cc17492a7c7af5143b2574937ceb6ce",
+  "prompts": {},
+  "sessions": {
+    "s_c00a42e5217e6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aadba177-ff8d-462a-951b-acf2b57c6c37",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
