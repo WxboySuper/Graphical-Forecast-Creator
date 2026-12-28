@@ -12,6 +12,10 @@ test('each beta and release gets a higher Store version than the last', () => {
 test('refuses versions it cannot order', () => {
   assert.throws(() => storeVersion('3.0.0-rc.1'));
   assert.throws(() => storeVersion('3.0.0-beta.999'));
+  // Each part of a Store version stops at 65535.
+  assert.throws(() => storeVersion('3.0.65'));
+  assert.throws(() => storeVersion('65536.0.0'));
+  assert.equal(storeVersion('3.0.65-beta.535'), '3.0.65535.0');
 });
 
 test('rewrites only the Identity version', () => {
