@@ -66,6 +66,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Winter undo keeps typed times:** Undo and redo of a window or timeline time now restore the exact text you typed, not the normalized time. A change that only rewords a time (same time, new text) now counts as one undo step.
+
 - Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.
 
 - **Account plan while loading:** The billing card on the Account page shows a "Loading plan" placeholder while your Premium status loads, instead of a Free plan badge, $0, and Upgrade buttons. Premium accounts no longer look like they lost Premium during that moment.
