@@ -230,9 +230,18 @@ beforeEach(() => {
 
 describe('useForecastGrade', () => {
   describe('package report date', () => {
-    test('prefers the selected outlook valid date over the cycle date', () => {
+    test('keeps a historic cycle date over a later outlook creation instant', () => {
       const cycle = {
         cycleDate: '2026-07-28',
+        days: { 1: { metadata: { validDate: '2026-07-29T12:00:00Z' } } },
+      } as never;
+
+      expect(resolvePackageReportDate(cycle, 1)).toBe('2026-07-28');
+    });
+
+    test('falls back to the outlook valid date only when the cycle date is unparseable', () => {
+      const cycle = {
+        cycleDate: 'not-a-date',
         days: { 1: { metadata: { validDate: '2026-07-29T12:00:00Z' } } },
       } as never;
 
@@ -344,7 +353,7 @@ describe('useForecastGrade', () => {
     });
   });
 
-  test('defaults a loaded package to its documented outlook date', () => {
+  test('defaults a loaded package to its cycle date, not the outlook creation instant', () => {
     const datedCycle = {
       cycleDate: '2026-07-27',
       days: {
@@ -360,7 +369,7 @@ describe('useForecastGrade', () => {
       result.current.setForecastPackage(datedCycle, 'file', 'forecast.json');
     });
 
-    expect(result.current.reportDate).toBe('2026-07-28');
+    expect(result.current.reportDate).toBe('2026-07-27');
     expect(result.current.useToday).toBe(false);
   });
 
