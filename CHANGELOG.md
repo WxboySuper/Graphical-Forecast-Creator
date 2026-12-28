@@ -24,6 +24,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
 
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
+- **Account forecast activity:** The signed-in Account page shows a six-month activity grid with one square per day, darker for more forecasts that day. It counts the forecasts you still have saved on this device, plus your cloud saves for Premium accounts, and a forecast saved both ways counts once.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
 - **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
@@ -64,6 +65,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and deleting a cloud save does not lower the totals once the account has seen it.
 - **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
 - **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
 - **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
