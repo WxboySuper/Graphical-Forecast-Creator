@@ -343,7 +343,7 @@ export const forecastSlice = createSlice({
       state,
       action: PayloadAction<{
         day: DayType; cycleGeneration: number; cycleDate: string;
-        data: OutlookData; result: TrimOutlookDataResult;
+        data: OutlookData; customLayers?: CustomLayerCollection; result: TrimOutlookDataResult;
       }>,
     ) => {
       if (state.cycleGeneration !== action.payload.cycleGeneration
@@ -357,6 +357,9 @@ export const forecastSlice = createSlice({
 
       pushUndoSnapshot(state, action.payload.day);
       dayData.data = action.payload.data;
+      if (action.payload.customLayers) {
+        dayData.customLayers = action.payload.customLayers;
+      }
       state.lastTrimResult = action.payload.result;
       invalidateCompletionAcknowledgement(state);
       state.isSaved = false;

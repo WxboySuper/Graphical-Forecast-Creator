@@ -4,6 +4,7 @@
  */
 import type { Feature, Polygon, MultiPolygon } from 'geojson';
 import type { OutlookData, OutlookType } from '../../types/outlooks';
+import type { CustomLayerCollection } from '../../types/customProducts';
 import type { LandMaskFeature, LandMaskStrategy } from './types';
 import { isTrimmedGeometryEmpty, trimOutlookGeometry } from './trimOutlookGeometry';
 
@@ -21,24 +22,78 @@ const shouldSkipOutlookFeature = (feature: Feature): boolean => {
   return outlookType === 'categorical' && derivedFrom === 'auto-generated';
 };
 
+const createTrimResult = (): TrimOutlookDataResult => ({
+  trimmedCount: 0,
+  removedCount: 0,
+  failedCount: 0,
+  skippedCount: 0,
+  errors: [],
+});
+
+/**
+ * Trims one feature list and returns the features that survive. Shared by
+ * standard outlook maps and custom layers so both follow the same rules.
+ */
+const trimFeatureList = <T extends Feature>(
+  features: T[],
+  landMask: LandMaskFeature,
+  strategy: LandMaskStrategy,
+  result: TrimOutlookDataResult,
+): T[] => {
+  const nextFeatures: T[] = [];
+
+  features.forEach((feature) => {
+    if (shouldSkipOutlookFeature(feature)) {
+      result.skippedCount += 1;
+      nextFeatures.push(feature);
+      return;
+    }
+
+    const geometry = feature.geometry as Polygon | MultiPolygon;
+    if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
+      nextFeatures.push(feature);
+      return;
+    }
+
+    const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
+    if (trimmed.error) {
+      result.failedCount += 1;
+      if (result.errors.length < 5) {
+        result.errors.push(trimmed.error);
+      }
+      nextFeatures.push(feature);
+      return;
+    }
+
+    if (isTrimmedGeometryEmpty(trimmed.geometry)) {
+      result.removedCount += 1;
+      return;
+    }
+
+    if (trimmed.removedAreaRatio > 0.001) {
+      result.trimmedCount += 1;
+    }
+
+    nextFeatures.push({
+      ...feature,
+      geometry: trimmed.geometry!,
+    } as T);
+  });
+
+  return nextFeatures;
+};
+
 /**
  * Mutates outlook maps in place for one day's data.
- * Skips auto-generated categorical polygons.
+ * Skips auto-generated categorical polygons. Pass a shared `result` to
+ * accumulate counts across the standard maps and custom layers.
  */
-// @codescene(disable:"Complex Method")
 export const trimOutlookDataInPlace = (
   outlookData: OutlookData,
   landMask: LandMaskFeature,
   strategy: LandMaskStrategy,
+  result: TrimOutlookDataResult = createTrimResult(),
 ): TrimOutlookDataResult => {
-  const result: TrimOutlookDataResult = {
-    trimmedCount: 0,
-    removedCount: 0,
-    failedCount: 0,
-    skippedCount: 0,
-    errors: [],
-  };
-
   (Object.keys(outlookData) as OutlookType[]).forEach((outlookType) => {
     const outlookMap = outlookData[outlookType];
     if (!outlookMap) {
@@ -46,45 +101,7 @@ export const trimOutlookDataInPlace = (
     }
 
     outlookMap.forEach((features, probability) => {
-      const nextFeatures: Feature[] = [];
-
-      features.forEach((feature) => {
-        if (shouldSkipOutlookFeature(feature)) {
-          result.skippedCount += 1;
-          nextFeatures.push(feature);
-          return;
-        }
-
-        const geometry = feature.geometry as Polygon | MultiPolygon;
-        if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
-          nextFeatures.push(feature);
-          return;
-        }
-
-        const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
-        if (trimmed.error) {
-          result.failedCount += 1;
-          if (result.errors.length < 5) {
-            result.errors.push(trimmed.error);
-          }
-          nextFeatures.push(feature);
-          return;
-        }
-
-        if (isTrimmedGeometryEmpty(trimmed.geometry)) {
-          result.removedCount += 1;
-          return;
-        }
-
-        if (trimmed.removedAreaRatio > 0.001) {
-          result.trimmedCount += 1;
-        }
-
-        nextFeatures.push({
-          ...feature,
-          geometry: trimmed.geometry!,
-        });
-      });
+      const nextFeatures = trimFeatureList(features, landMask, strategy, result);
 
       if (nextFeatures.length > 0) {
         outlookMap.set(probability, nextFeatures);
@@ -96,6 +113,40 @@ export const trimOutlookDataInPlace = (
 
   return result;
 };
+
+/**
+ * Mutates each custom layer's features in place. Layers stay in the
+ * collection even when all their features are removed.
+ */
+export const trimCustomLayersInPlace = (
+  customLayers: CustomLayerCollection,
+  landMask: LandMaskFeature,
+  strategy: LandMaskStrategy,
+  result: TrimOutlookDataResult = createTrimResult(),
+): TrimOutlookDataResult => {
+  customLayers.layers.forEach((layer) => {
+    layer.features = trimFeatureList(layer.features, landMask, strategy, result);
+  });
+
+  return result;
+};
+
+/** True when a day has at least one standard or custom-layer polygon to trim. */
+export const hasTrimmableOutlookPolygons = (
+  outlookData: OutlookData,
+  customLayers?: CustomLayerCollection,
+): boolean => {
+  const hasStandardPolygons = (Object.keys(outlookData) as OutlookType[]).some(
+    (outlookType) => (outlookData[outlookType]?.size ?? 0) > 0,
+  );
+  if (hasStandardPolygons) {
+    return true;
+  }
+
+  return (customLayers?.layers ?? []).some((layer) => layer.features.length > 0);
+};
+
+export { createTrimResult };
 
 /** Builds trimmed copies for preview rendering without mutating source data. */
 export const buildTrimmedOutlookPreviewFeatures = (
