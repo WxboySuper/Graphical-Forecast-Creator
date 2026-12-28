@@ -1,0 +1,26 @@
+.github/workflows/desktop-release.yml
+  s_11cbbfca7725b2::t_218b8af187ccd5 22-27,261-284,295,336-337
+desktop/README.md
+  s_11cbbfca7725b2::t_218b8af187ccd5 43
+scripts/lib/desktop-release-workflow.test.mjs
+  s_11cbbfca7725b2::t_218b8af187ccd5 67-75
+  s_11cbbfca7725b2::t_958952462f3626 66,76
+.github/workflows/release-beta.yml
+  s_11cbbfca7725b2::t_218b8af187ccd5 492-494
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be6609de72e0b67885fee283cf2000adea0807b7",
+  "prompts": {},
+  "sessions": {
+    "s_11cbbfca7725b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8140a286-d076-4ee2-aeaf-bc0696a5c683",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
