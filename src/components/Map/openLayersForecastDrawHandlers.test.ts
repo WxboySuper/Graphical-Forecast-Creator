@@ -16,7 +16,7 @@ import {
 import { asCustomLayerId } from "../../lib/customProducts";
 import { configureStore } from "@reduxjs/toolkit";
 import forecastReducer, {
-  addCustomFeature,
+  addCustomFeatureForCycle,
   setActiveOutlookType,
   setActiveProbability,
   setForecastDay,
@@ -155,9 +155,9 @@ describe("handleForecastDrawEnd", () => {
       options.trimPreviewOnly,
     );
     expect(options.dispatch).toHaveBeenCalledTimes(1);
-    const action = options.dispatch.mock.calls[0][0] as ReturnType<typeof addCustomFeature>;
-    expect(action.type).toBe(addCustomFeature.type);
-    const payload = action.payload as CustomPolygonFeature;
+    const action = options.dispatch.mock.calls[0][0] as ReturnType<typeof addCustomFeatureForCycle>;
+    expect(action.type).toBe(addCustomFeatureForCycle.type);
+    const payload = action.payload.feature as CustomPolygonFeature;
     expect(payload.type).toBe("Feature");
     expect(typeof payload.id).toBe("string");
     expect(payload.geometry).toEqual(trimmedGeometry);
@@ -189,8 +189,8 @@ describe("handleForecastDrawEnd", () => {
     handleForecastDrawEnd({ feature: drawn }, options);
     await flush();
 
-    const action = options.dispatch.mock.calls[0]?.[0] as ReturnType<typeof addCustomFeature>;
-    expect(action.payload.geometry).toEqual(expectedGeometry);
+    const action = options.dispatch.mock.calls[0]?.[0] as ReturnType<typeof addCustomFeatureForCycle>;
+    expect(action.payload.feature.geometry).toEqual(expectedGeometry);
     expect(captureException).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
@@ -273,8 +273,8 @@ describe("handleForecastDrawEnd", () => {
     await flush();
 
     expect(options.dispatch).toHaveBeenCalledTimes(1);
-    const action = options.dispatch.mock.calls[0][0] as { payload: { geometry: { type: string } } };
-    expect(action.payload.geometry).toEqual(trimmed);
+    const action = options.dispatch.mock.calls[0][0] as { payload: { feature: { geometry: { type: string } } } };
+    expect(action.payload.feature.geometry).toEqual(trimmed);
     expect(options.trimGeometryForAutoDraw).toHaveBeenCalledTimes(1);
   });
 

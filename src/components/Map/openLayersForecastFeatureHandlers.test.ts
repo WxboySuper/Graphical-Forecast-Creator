@@ -2,7 +2,7 @@ import type OLFeature from "ol/Feature";
 import type Geometry from "ol/geom/Geometry";
 import { handleModifiedFeatures } from "./openLayersForecastFeatureHandlers";
 import { toUpdatedCustomFeature, toUpdatedGeoJsonFeature } from "./openLayersMapStyles";
-import { updateCustomFeature, updateFeature } from "../../store/forecastSlice";
+import { updateCustomFeatureForCycle, updateFeature } from "../../store/forecastSlice";
 
 jest.mock("@sentry/react", () => ({ captureException: jest.fn() }));
 import { captureException } from "@sentry/react";
@@ -13,7 +13,6 @@ jest.mock("./openLayersMapStyles", () => ({
 }));
 
 jest.mock("../../store/forecastSlice", () => ({
-  updateCustomFeature: jest.fn((payload: unknown) => ({ type: "custom", payload })),
   updateCustomFeatureForCycle: jest.fn((payload: unknown) => ({ type: "customForCycle", payload })),
   removeCustomFeatureForCycle: jest.fn((payload: unknown) => ({ type: "removeCustomForCycle", payload })),
   updateFeature: jest.fn((payload: unknown) => ({ type: "feature", payload })),
@@ -22,7 +21,7 @@ jest.mock("../../store/forecastSlice", () => ({
 const mockedToUpdatedCustom = toUpdatedCustomFeature as unknown as jest.Mock;
 const mockedToUpdatedGeoJson = toUpdatedGeoJsonFeature as unknown as jest.Mock;
 const mockedUpdateFeature = updateFeature as unknown as jest.Mock;
-const mockedUpdateCustom = updateCustomFeature as unknown as jest.Mock;
+const mockedUpdateCustom = updateCustomFeatureForCycle as unknown as jest.Mock;
 const mockedCaptureException = captureException as jest.Mock;
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -71,8 +70,10 @@ describe("handleModifiedFeatures", () => {
 
     handleModifiedFeatures([feature], true, {
       currentDay: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
       dispatch,
-      trimStoredOutlookFeature,
+      trimStoredOutlookFeature: trimStoredOutlookFeature as never,
     });
 
     await flush();
@@ -110,7 +111,7 @@ describe("handleModifiedFeatures", () => {
     await flush();
 
     expect(trimStoredOutlookFeature).toHaveBeenCalledWith(updated);
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(trimmed);
+    expect(mockedUpdateCustom).toHaveBeenCalledWith({ feature: trimmed, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 });
     expect(dispatch).toHaveBeenCalledWith({
       type: "customForCycle",
       payload: { feature: trimmed, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },
@@ -135,7 +136,7 @@ describe("handleModifiedFeatures", () => {
       cycleDate: "2026-07-17",
       cycleGeneration: 0,
       dispatch,
-      trimStoredOutlookFeature,
+      trimStoredOutlookFeature: trimStoredOutlookFeature as never,
     };
 
     handleModifiedFeatures([feature], false, options);
@@ -178,7 +179,7 @@ describe("handleModifiedFeatures", () => {
 
     await flush();
 
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(updated);
+    expect(mockedUpdateCustom).toHaveBeenCalledWith({ feature: updated, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 });
     expect(dispatch).toHaveBeenCalledWith({
       type: "customForCycle",
       payload: { feature: updated, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },

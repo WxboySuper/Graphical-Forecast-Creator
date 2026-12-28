@@ -117,6 +117,7 @@ describe('custom layer forecast state', () => {
 
     expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(0);
     expect(state.forecastCycle.days[2]?.customLayers).toEqual(dayTwoBefore);
+    state = reducer(state, { type: 'forecast/setForecastDay', payload: 1 });
     state = reducer(state, undoLastEdit());
     expect(state.forecastCycle.days[1]!.customLayers!.layers[0].features).toHaveLength(1);
   });
