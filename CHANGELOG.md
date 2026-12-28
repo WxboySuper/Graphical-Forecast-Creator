@@ -22,6 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
+
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
@@ -64,6 +65,9 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 #### Fixed
 
 - **Polygon dragging after a tier switch:** Polygons and vertices from another outlook tier or custom category can be dragged again after you switch tiers or categories, instead of the map panning when you grab them.
+- **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
+- **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
+
 - **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
 - **Winter on phones:** On phones, the "Which Winter layout do you prefer?" question now floats above the bottom panels, so it no longer hides the map drawing tools or the Save, Export and layer controls.
 - **Grade report date:** Forecast Grade now uses the package's cycle date as the report date. A package made in the evening no longer defaults to the next day, which had blocked grading.
