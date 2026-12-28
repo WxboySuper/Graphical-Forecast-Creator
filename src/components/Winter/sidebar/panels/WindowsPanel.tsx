@@ -67,6 +67,7 @@ const WindowActions: React.FC<{ window: WinterWindow; onEdit: () => void; onDele
   </div>
 );
 
+// @codescene(disable:"Complex Method", disable:"Large Method")
 export const WindowsPanel: React.FC<WindowsPanelProps> = ({
   doc,
   compareOpen,

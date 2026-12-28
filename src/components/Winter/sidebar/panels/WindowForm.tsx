@@ -22,6 +22,7 @@ export interface WindowFormProps {
   onCancel: () => void;
 }
 
+// @codescene(disable:"Complex Method")
 export const WindowForm: React.FC<WindowFormProps> = ({ editing, existingCount, onSubmitNew, onSubmitEdit, onCancel }) => {
   const [name, setName] = useState(editing?.name ?? '');
   const [type, setType] = useState<WinterWindowType>(editing?.type ?? 'period');

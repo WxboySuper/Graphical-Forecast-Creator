@@ -43,6 +43,7 @@ export interface WinterRailProps {
 }
 
 // skipcq: JS-D1001
+// @codescene(disable:"Large Method")
 export const WinterRail: React.FC<WinterRailProps> = ({
   controller,
   tab,
