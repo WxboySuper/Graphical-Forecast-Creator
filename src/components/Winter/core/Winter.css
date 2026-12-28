@@ -2011,7 +2011,8 @@ body:has(.winter-bottom) .gfc-feedback-fab {
   }
 }
 
-/* Layout feedback prompt: top-right on desktop. On phones the map toolbar sits top-left, so the prompt moves to the bottom edge. */
+/* Layout feedback prompt: top-right on desktop. On phones the map toolbar sits top-left and the
+   bottom panel fills the lower part of the screen, so the prompt floats on the map between them. */
 .winter-layout-feedback {
   width: min(20rem, calc(100vw - 1.5rem));
 }
@@ -2021,7 +2022,13 @@ body:has(.winter-bottom) .gfc-feedback-fab {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: 12px;
     width: auto;
+    /* The sidebar rail is at most 46% of the screen tall, so this clears its footer. */
+    bottom: calc(46% + 12px);
+  }
+
+  /* The bottom dock is at most 38vh tall. */
+  body:has(.winter-bottom) .winter-layout-feedback {
+    bottom: calc(38vh + 12px);
   }
 }
