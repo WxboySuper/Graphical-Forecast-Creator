@@ -1,0 +1,30 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 25,69-70
+public/_headers
+  h_47d0a2826d5f8b 6
+server/gfc-security-headers.conf
+  h_47d0a2826d5f8b 7
+server/nginx-security-headers.test.js
+  h_47d0a2826d5f8b 10,14-33
+src/pages/HomePage.css
+  h_47d0a2826d5f8b 1712-1740
+src/pages/home/AIDisclosure.test.tsx
+  h_47d0a2826d5f8b 1-79
+src/pages/home/AIDisclosure.tsx
+  h_47d0a2826d5f8b 3-31,34-57,61-80
+src/pages/home/HomeConceptPage.tsx
+  h_47d0a2826d5f8b 31,468,588
+src/pages/home/HomePage.test.tsx
+  h_47d0a2826d5f8b 102-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96083dabe256f6f88f88fb0edee0e8165e4dffb0",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
