@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_960669521a9727::t_6dd151cdbc9d95 69-70,74
+e2e/winter-window-time-fields.spec.ts
+  s_6a063d2a467b33::t_dffbad3fb7dbc5 1-60
+src/components/Map/OpenLayersForecastMap.tsx
+  s_960669521a9727::t_bc7c60b6ed0272 153,1035,1046
+src/components/Winter/core/Winter.css
+  s_6a063d2a467b33::t_f58af0f9fdfbe7 1894-1899,1990-1993
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_6a063d2a467b33::t_7b041c2c1b31a3 68
+src/utils/outlookPolygonMasking/trimOutlookData.ts
+  s_960669521a9727::t_0f7bbdcfaf2693 160-193,199,201,239-242
+src/utils/outlookPolygonMasking/trimOutlookPreview.test.ts
+  s_6a063d2a467b33::t_c9540b5f5e3827 1-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "01c07270c882b6a13f10b5b9da12d1c60a094c43",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_960669521a9727": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d894d2927ffenvCIQNnxENUZS3",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
