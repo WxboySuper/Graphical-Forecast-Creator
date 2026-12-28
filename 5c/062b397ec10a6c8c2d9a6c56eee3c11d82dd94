@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_df1fc77acdf9da::t_592aeaff0f38ee 67
+src/components/Winter/WinterStage3Controls.tsx
+  s_df1fc77acdf9da::t_6a09e8b26a91ba 120
+src/components/Winter/core/Winter.css
+  s_df1fc77acdf9da::t_8636bbda3d019d 2013-2034
+src/components/Winter/core/Winter.css.test.ts
+  s_df1fc77acdf9da::t_b1c70d1ae99de4 31-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c062b397ec10a6c8c2d9a6c56eee3c11d82dd94",
+  "prompts": {},
+  "sessions": {
+    "s_df1fc77acdf9da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f380a60a-3b2c-48c3-8323-96cf5d5f2999",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
