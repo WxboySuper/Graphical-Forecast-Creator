@@ -1,0 +1,23 @@
+src/components/ForecastGrade/useForecastGrade.ts
+  s_4f0d7f36bb24a0::t_f256db7f406d25 83-86,89
+CHANGELOG.md
+  s_4f0d7f36bb24a0::t_9f173932f5da11 64
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_4f0d7f36bb24a0::t_15f048c1eaeed9 233,239-247,356,372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f2be357a6b76d9766219e0acdf32c652aeeb6d4",
+  "prompts": {},
+  "sessions": {
+    "s_4f0d7f36bb24a0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "617e8104-7e18-4bc6-876f-582461e59201",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
