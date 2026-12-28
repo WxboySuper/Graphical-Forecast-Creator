@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_c00a42e5217e6c::t_5d30c9c4b44948 25,68
+public/_headers
+  s_c00a42e5217e6c::t_c27480389af125 6
+server/gfc-security-headers.conf
+  s_c00a42e5217e6c::t_3b776013fafc2e 7
+server/nginx-security-headers.test.js
+  s_c00a42e5217e6c::t_745f7b9d44dd0b 10,14-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e4337d701f1de931d79303cb1ed3a156acbf1ba",
+  "prompts": {},
+  "sessions": {
+    "s_c00a42e5217e6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aadba177-ff8d-462a-951b-acf2b57c6c37",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
