@@ -1892,7 +1892,7 @@ button.winter-timeline__link:hover {
 
 /* Narrow screens: rail becomes a bottom sheet under the map, like Mesoscale. */
 @media (min-width: 901px) {
-  .winter-rail .winter-form .winter-field-row {
+  .winter-rail .winter-form .winter-field-row--window {
     grid-template-columns: minmax(0, 1fr);
   }
 }
