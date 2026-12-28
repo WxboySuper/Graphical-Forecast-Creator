@@ -3,7 +3,7 @@
  * day, weeks as columns (Sunday first), darker for more forecasts that day.
  * Counts come from accountForecastHistory, so a forecast saved both ways is one.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { trackEvent } from "../lib/telemetry";
 import { getLocalCalendarDate } from "../utils/localDate";
@@ -68,15 +68,46 @@ export const buildActivityWeeks = (today: Date, countsByDate: ReadonlyMap<string
 
 const LEGEND_LEVELS = [0, 1, 2, 3, 4];
 
+/**
+ * Index steps for the arrow keys over the flat list of cells (weeks × 7, Sunday
+ * first): left and right move a week, up and down move a day.
+ */
+const KEY_STEPS: Record<string, number> = { ArrowRight: 7, ArrowLeft: -7, ArrowDown: 1, ArrowUp: -1 };
+
 /** Activity grid card; the note under it says which forecasts are counted. */
 export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; includesCloud: boolean }> = ({ history, includesCloud }) => {
   const weeks = useMemo(() => buildActivityWeeks(new Date(), history.countsByDate), [history.countsByDate]);
+  const cells = useMemo(() => weeks.flatMap((week) => week.days), [weeks]);
+  const firstDayIndex = cells.findIndex((day) => day !== null);
+  const lastDayIndex = cells.length - 1 - [...cells].reverse().findIndex((day) => day !== null);
+  // One tab stop for the whole grid, on the most recent day until the user moves it.
+  const [tabStopIndex, setTabStopIndex] = useState<number | null>(null);
+  const stopIndex = tabStopIndex ?? lastDayIndex;
+  const gridRef = useRef<HTMLDivElement>(null);
   const [readout, setReadout] = useState(DEFAULT_READOUT);
   useEffect(() => {
     trackEvent("account_activity_viewed");
   }, []);
   const columns = { gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` };
   const activeDays = weeks.reduce((total, week) => total + week.days.filter((day) => day?.count).length, 0);
+
+  const focusCell = (index: number) => {
+    setTabStopIndex(index);
+    gridRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus();
+  };
+
+  const onGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = Number((event.target as HTMLElement).getAttribute("data-index"));
+    if (!Number.isInteger(current)) return;
+    const step = KEY_STEPS[event.key];
+    let target: number | undefined;
+    if (step !== undefined) target = current + step;
+    else if (event.key === "Home") target = firstDayIndex;
+    else if (event.key === "End") target = lastDayIndex;
+    if (target === undefined || target < 0 || target >= cells.length || !cells[target]) return;
+    event.preventDefault();
+    focusCell(target);
+  };
 
   return (
     <Card className="account-surface-card">
@@ -92,28 +123,34 @@ export const AccountActivityCard: React.FC<{ history: AccountForecastHistory; in
             ) : null))}
           </div>
           <div
+            ref={gridRef}
             className="account-activity__grid"
             style={columns}
             role="group"
             aria-label={`Forecast activity for the last six months: ${activeDays} days with forecasts`}
+            onKeyDown={onGridKeyDown}
           >
-            {weeks.flatMap((week, weekIndex) => week.days.map((day, dayIndex) => (day ? (
+            {cells.map((day, index) => (day ? (
               <span
                 key={day.date}
                 role="img"
-                tabIndex={0}
+                data-index={index}
+                tabIndex={index === stopIndex ? 0 : -1}
                 className="account-activity__cell"
                 data-level={day.level}
                 title={day.label}
                 aria-label={day.label}
                 onMouseEnter={() => setReadout(day.label)}
                 onMouseLeave={() => setReadout(DEFAULT_READOUT)}
-                onFocus={() => setReadout(day.label)}
+                onFocus={() => {
+                  setTabStopIndex(index);
+                  setReadout(day.label);
+                }}
                 onBlur={() => setReadout(DEFAULT_READOUT)}
               />
             ) : (
-              <span key={`blank-${weekIndex}-${dayIndex}`} className="account-activity__cell account-activity__cell--blank" aria-hidden="true" />
-            ))))}
+              <span key={`blank-${index}`} className="account-activity__cell account-activity__cell--blank" aria-hidden="true" />
+            )))}
           </div>
         </div>
         <p className="account-activity__readout" aria-hidden="true">{readout}</p>
