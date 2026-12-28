@@ -923,4 +923,14 @@ test('a signed-in Clerk session pings the active counter from an authorized app 
   const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, key)}` } });
   assert.equal(response.status, 204);
   assert.equal(response.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), 1);
+});
+
+test('a Clerk session signed by an unknown key does not reach the active counter', async () => {
+  const trusted = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(trusted.publicPem));
+  const attacker = await clerkSigningKey();
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, attacker)}` } });
+  assert.equal(response.status, 401);
+  assert.equal(env.TELEMETRY_DB.counts.get('active|2026-11-17'), undefined);
 });

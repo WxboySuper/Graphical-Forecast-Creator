@@ -2,24 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetKeyCache, verifyToken } from './feedback/auth.mjs';
 import { CLERK_ISSUER, clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
+import { firebaseIdToken, firebaseProject, firebaseSigningKey } from './firebase-test-helpers.mjs';
 
-const firebaseProject = 'gfc-test';
-const firebaseKid = 'firebase-auth-test-key';
-const firebaseSigning = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
-const firebaseJwk = { ...(await crypto.subtle.exportKey('jwk', firebaseSigning.publicKey)), kid: firebaseKid };
 const NOW_MS = Date.now();
-
+const firebaseKey = await firebaseSigningKey();
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-async function firebaseIdToken() {
-  const seconds = Math.floor(NOW_MS / 1000);
-  const message = `${encode({ alg: 'RS256', kid: firebaseKid })}.${encode({ iss: `https://securetoken.google.com/${firebaseProject}`, aud: firebaseProject, exp: seconds + 3600, iat: seconds, auth_time: seconds, sub: 'firebase-user' })}`;
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', firebaseSigning.privateKey, new TextEncoder().encode(message));
-  return `${message}.${Buffer.from(signature).toString('base64url')}`;
-}
 
 const firebaseEnv = () => {
   resetKeyCache();
-  return { FIREBASE_PROJECT_ID: firebaseProject, NOW: () => NOW_MS, JWKS_FETCH: async () => Response.json({ keys: [firebaseJwk] }, { headers: { 'cache-control': 'max-age=3600' } }) };
+  return { FIREBASE_PROJECT_ID: firebaseProject, NOW: () => NOW_MS, JWKS_FETCH: async () => Response.json({ keys: [firebaseKey.jwk] }, { headers: { 'cache-control': 'max-age=3600' } }) };
 };
 
 test('a Clerk session token from an authorized party verifies and returns its claims', async () => {
@@ -37,7 +28,7 @@ test('a Clerk token from the production app origin is accepted when that origin 
 
 test('Firebase ID tokens still verify when Clerk is configured as well', async () => {
   const key = await clerkSigningKey();
-  const claims = await verifyToken(await firebaseIdToken(), { ...firebaseEnv(), ...clerkEnv(key.publicPem) });
+  const claims = await verifyToken(await firebaseIdToken(firebaseKey, { nowMs: NOW_MS }),{ ...firebaseEnv(), ...clerkEnv(key.publicPem) });
   assert.equal(claims?.sub, 'firebase-user');
 });
 

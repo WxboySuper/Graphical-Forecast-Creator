@@ -9,9 +9,9 @@ const toPem = (label, der) => {
 };
 
 export const CLERK_ISSUER = 'https://clerk.clerk-test.example';
-export const CLERK_KID = 'ins_clerk_test_key';
+const CLERK_KID = 'ins_clerk_test_key';
 /** Header category Clerk stamps on session tokens. */
-export const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
+const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
 
 /** Generates a fresh RS256 key pair and its PEM SPKI public key, as shown in the Clerk dashboard. */
 export async function clerkSigningKey() {
@@ -26,7 +26,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value), 'utf8').toString('b
  * Signs a Clerk session-style JWT. Timestamps default to "now" on the real clock, because @clerk/backend checks time against Date.now().
  *
  * @param {object} overrides Claim overrides; set a claim to undefined to drop it.
- * @param {{ privateKey: CryptoKey }} [key] Signing key; defaults to the key used by the Worker config.
+ * @param {{ privateKey: CryptoKey }} key Signing key; required, the token is signed with its private key.
  */
 export async function clerkSessionToken(overrides = {}, key) {
   const seconds = Math.floor(Date.now() / 1000);
