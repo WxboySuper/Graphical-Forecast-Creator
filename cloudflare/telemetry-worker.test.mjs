@@ -341,6 +341,7 @@ test('event allowlist rejects unknown names and fields', () => {
   assert.equal(ALLOWED_EVENTS.includes('winter_layout_used'), true);
   assert.equal(ALLOWED_EVENTS.includes('forecast_shared'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_opened'), true);
+  assert.equal(ALLOWED_EVENTS.includes('account_activity_viewed'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_last_scene_reached'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_guess'), true);
   assert.equal(ALLOWED_EVENTS.includes('year_in_forecasting_voice_switched'), true);

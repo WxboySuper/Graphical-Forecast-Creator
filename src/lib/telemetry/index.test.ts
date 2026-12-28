@@ -48,6 +48,7 @@ test('sends new telemetry events only after consent is granted', () => {
   expect(isAllowedTelemetryEvent('winter_sample_loaded')).toBe(true);
   expect(isAllowedTelemetryEvent('winter_layout_used')).toBe(true);
   expect(isAllowedTelemetryEvent('year_in_forecasting_opened')).toBe(true);
+  expect(isAllowedTelemetryEvent('account_activity_viewed')).toBe(true);
   expect(isAllowedTelemetryEvent('year_in_forecasting_last_scene_reached')).toBe(true);
   expect(isAllowedTelemetryEvent('year_in_forecasting_guess')).toBe(true);
   expect(isAllowedTelemetryEvent('year_in_forecasting_voice_switched')).toBe(true);

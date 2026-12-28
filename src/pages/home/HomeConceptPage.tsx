@@ -28,6 +28,7 @@ import {
   Zap,
 } from 'lucide-react';
 import ContactEmailLink from '../../components/ContactEmailLink';
+import AIDisclosure from './AIDisclosure';
 import type { SavedCycle } from '../../store/forecastSlice';
 import type { ForecastCycle, OutlookDay } from '../../types/outlooks';
 import { DEFAULT_WORKFLOW_TEMPLATES } from '../../components/ForecastWorkflow/workflowTemplates';
@@ -464,6 +465,7 @@ const SignedInConcept: React.FC<HomeConceptPageProps> = ({
       </aside>
     </div>
     <p className="home-concept-contact home-concept-contact-footer"><Mail className="h-4 w-4" />Questions or concerns? <ContactEmailLink /></p>
+    <AIDisclosure variant="footer" />
   </main>
 );
 
@@ -583,6 +585,7 @@ const SignedOutConcept: React.FC<HomeConceptPageProps> = ({
       />
       <SignedOutToolRail onNavigateAccount={onNavigateAccount} />
     </div>
+    <AIDisclosure variant="footer" />
   </main>
 );
 
