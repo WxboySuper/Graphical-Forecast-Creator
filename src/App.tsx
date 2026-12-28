@@ -50,7 +50,7 @@ import {
   type ForecastWorkspaceId,
 } from './routing/forecastWorkspaceRoutes';
 import { UnavailableForecastWorkspacePage } from './pages/UnavailableForecastWorkspacePage';
-import { isDesktopApp } from './desktop/desktopBridge';
+import { HomeRoute } from './desktop/HomeRoute';
 import { DesktopDragStrip } from './desktop/DesktopDragStrip';
 
 // Heavy feature routes are lazy-loaded so the application shell stays small and
@@ -177,9 +177,6 @@ const AppProviders: React.FC<React.PropsWithChildren> = ({ children }) => (
   </Provider>
 );
 
-/** The desktop app opens straight into the forecast workspace. The browser keeps the home page. */
-const HomeRoute: React.FC = () => (isDesktopApp() ? <Navigate to={getDefaultForecastWorkspacePath()} replace /> : <HomePage />);
-
 /** Renders the full application route tree. */
 const AppRoutes: React.FC = () => {
   return (
@@ -193,7 +190,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<AppLayout />}>
         {/* Pricing and release notes now live on the marketing site. */}
         <Route path="updates" element={<ExternalRedirect to={MARKETING_UPDATES_URL} label="what's new" />} />
-        <Route index element={<HomeRoute />} />
+        <Route index element={<HomeRoute home={<HomePage />} workspacePath={getDefaultForecastWorkspacePath()} />} />
         <Route path="account" element={<AccountPage />} />
         <Route path="pricing" element={<ExternalRedirect to={MARKETING_PRICING_URL} label="pricing" />} />
         <Route path="admin" element={<Suspense fallback={<RouteFallback />}><AdminPage /></Suspense>} />
