@@ -6,6 +6,7 @@ import type { WinterForecastController } from '../core/useWinterForecast';
 import type { WinterForecastDoc, WinterNotify, WinterTool } from '../core/winterTypes';
 import { WindowsPanel, type NewWindowInput } from './panels/WindowsPanel';
 import { TimelinePanel, type NewTimelineInput } from './panels/TimelinePanel';
+import type { TimelineEditInput, WindowEditInput } from '../core/winterWindowEdits';
 import { LayersPanel } from './panels/LayersPanel';
 import { AreasPanel } from './panels/AreasPanel';
 import { DiscussionPanel } from './panels/DiscussionPanel';
@@ -27,7 +28,11 @@ export interface WinterRailProps {
   onToggleCompare: () => void;
   onSelectWindow: (id: string) => void;
   onAddWindow: (input: NewWindowInput) => void;
+  onUpdateWindow: (input: WindowEditInput) => void;
+  onRemoveWindow: (id: string) => void;
   onAddTimelineEntry: (input: NewTimelineInput) => void;
+  onUpdateTimelineEntry: (input: TimelineEditInput) => void;
+  onRemoveTimelineEntry: (id: string) => void;
   onSelectLayer: (id: string) => void;
   onDeleteSelectedArea: () => void;
   onUpdateAreaCategory: (areaId: string, categoryId: string | null) => void;
@@ -47,7 +52,11 @@ export const WinterRail: React.FC<WinterRailProps> = ({
   onToggleCompare,
   onSelectWindow,
   onAddWindow,
+  onUpdateWindow,
+  onRemoveWindow,
   onAddTimelineEntry,
+  onUpdateTimelineEntry,
+  onRemoveTimelineEntry,
   onSelectLayer,
   onDeleteSelectedArea,
   onUpdateAreaCategory,
@@ -91,6 +100,8 @@ export const WinterRail: React.FC<WinterRailProps> = ({
               onToggleCompare={onToggleCompare}
               onSelectWindow={onSelectWindow}
               onAddWindow={onAddWindow}
+              onUpdateWindow={onUpdateWindow}
+              onRemoveWindow={onRemoveWindow}
             />
             <LayersPanel
               doc={doc}
@@ -117,6 +128,8 @@ export const WinterRail: React.FC<WinterRailProps> = ({
             <TimelinePanel
               doc={doc}
               onAddTimelineEntry={onAddTimelineEntry}
+              onUpdateTimelineEntry={onUpdateTimelineEntry}
+              onRemoveTimelineEntry={onRemoveTimelineEntry}
               onSelectWindow={handleTimelineWindowSelect}
             />
           </div>

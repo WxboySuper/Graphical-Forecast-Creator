@@ -124,14 +124,15 @@ export const WinterBottomWorkspace: React.FC<WinterBottomWorkspaceProps> = ({ us
           <BottomDock hidden={surface !== 'map'} doc={doc} tab={bottomTab} onTab={setBottomTab} tool={tool} updateDoc={updateDoc} notify={notify}
               compareOpen={compareOpen} selectedAreaId={selectedAreaId}
               onToggleCompare={toggleCompare} onSelectWindow={actions.handleSelectWindow}
-              onAddWindow={actions.handleAddWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
+              onAddWindow={actions.handleAddWindow} onUpdateWindow={actions.handleUpdateWindow} onRemoveWindow={actions.handleRemoveWindow} onSelectLayer={setActiveLayerId} onSelectArea={selectArea} onSetTool={setTool}
               onDeleteSelected={actions.handleDeleteSelectedArea} onUpdateAreaCategory={actions.handleUpdateAreaCategory}
               onUpdateAreaThreshold={actions.handleUpdateAreaThreshold} />
         <section id="winter-surface-panel-discussion" role="tabpanel" aria-labelledby="winter-surface-tab-discussion" className="winter-bottom__surface-panel" aria-label="Winter discussion" hidden={surface !== 'discussion'}>
           <DiscussionPanel discussion={doc.discussion} resetKey={controller.discussionResetKey} onChange={actions.handleDiscussionChange} />
         </section>
         <section id="winter-surface-panel-timeline" role="tabpanel" aria-labelledby="winter-surface-tab-timeline" className="winter-bottom__surface-panel" aria-label="Winter timeline" hidden={surface !== 'timeline'}>
-          <TimelinePanel doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onSelectWindow={openWindowFromTimeline} />
+          <TimelinePanel doc={doc} onAddTimelineEntry={actions.handleAddTimelineEntry} onUpdateTimelineEntry={actions.handleUpdateTimelineEntry}
+            onRemoveTimelineEntry={actions.handleRemoveTimelineEntry} onSelectWindow={openWindowFromTimeline} />
         </section>
       </main>
 
