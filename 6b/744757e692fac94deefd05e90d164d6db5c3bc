@@ -1,0 +1,21 @@
+src/components/Winter/core/Winter.css
+  s_6a063d2a467b33::t_f8b5a2572446ee 1895
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_6a063d2a467b33::t_f8b5a2572446ee 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6b744757e692fac94deefd05e90d164d6db5c3bc",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
