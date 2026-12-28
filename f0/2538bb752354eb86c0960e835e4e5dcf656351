@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_718fdd871c3d43::t_1c5282af4eb19d 25,68-70
+public/_headers
+  s_718fdd871c3d43::t_2b6f1a09d86c91 6
+server/gfc-security-headers.conf
+  s_718fdd871c3d43::t_493f7913f97486 7
+server/nginx-security-headers.test.js
+  s_718fdd871c3d43::t_f51d2994808b98 10,14-33
+src/darkMode.css
+  s_718fdd871c3d43::t_f6b7bc6a969f77 21,95
+src/pages/AccountPage.css
+  s_718fdd871c3d43::t_30a8cd35c0808a 446
+src/pages/CloudLibraryPage.css
+  s_718fdd871c3d43::t_d9d35e0dfeea5c 278,285,448,454
+src/pages/primaryButtonTokens.css.test.ts
+  s_718fdd871c3d43::t_511f904907a24d 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f02538bb752354eb86c0960e835e4e5dcf656351",
+  "prompts": {},
+  "sessions": {
+    "s_718fdd871c3d43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61bb8549-6eec-4104-8d2a-ab55a2016a6c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
