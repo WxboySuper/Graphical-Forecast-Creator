@@ -1,0 +1,48 @@
+CHANGELOG.md
+  h_47d0a2826d5f8b 27,69
+cloudflare/telemetry-worker.test.mjs
+  h_47d0a2826d5f8b 341
+cloudflare/telemetry/admin-page.mjs
+  h_47d0a2826d5f8b 65
+cloudflare/telemetry/events.mjs
+  h_47d0a2826d5f8b 14
+docs/workflow-analytics.md
+  h_47d0a2826d5f8b 7
+src/lib/telemetry/events.ts
+  h_47d0a2826d5f8b 15
+src/lib/telemetry/index.test.ts
+  h_47d0a2826d5f8b 47
+src/pages/AccountActivityCard.test.tsx
+  h_47d0a2826d5f8b 1-99
+src/pages/AccountActivityCard.tsx
+  h_47d0a2826d5f8b 1-172
+src/pages/AccountDashboard.test.tsx
+  h_47d0a2826d5f8b 1-203
+src/pages/AccountDashboard.tsx
+  h_47d0a2826d5f8b 12,17,19-21,24-34,80-99,101-118,121,131-156,165,173-178
+src/pages/AccountPage.css
+  h_47d0a2826d5f8b 447-475
+src/pages/accountCloudSightings.test.ts
+  h_47d0a2826d5f8b 1-51
+src/pages/accountCloudSightings.ts
+  h_47d0a2826d5f8b 1-64
+src/pages/accountForecastHistory.test.ts
+  h_47d0a2826d5f8b 1-166
+src/pages/accountForecastHistory.ts
+  h_47d0a2826d5f8b 1-152
+src/pages/activityGridNavigation.test.ts
+  h_47d0a2826d5f8b 1-36
+src/pages/activityGridNavigation.ts
+  h_47d0a2826d5f8b 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df27d96b64af789bc78b2665bca31b1501166b93",
+  "prompts": {},
+  "humans": {
+    "h_47d0a2826d5f8b": {
+      "author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
