@@ -1,0 +1,19 @@
+src/utils/outlookPolygonMasking/trimOutlookPreview.test.ts
+  s_6dd8fb72e3c3bb::t_ad622fdf95fff3 1-2,54-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72de171a723beab3a05c5ca4f76456fb5402241e",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
