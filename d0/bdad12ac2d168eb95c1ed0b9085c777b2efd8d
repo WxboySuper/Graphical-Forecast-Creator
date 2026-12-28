@@ -1,0 +1,19 @@
+e2e/winter-window-time-fields.spec.ts
+  s_9518a702871d7b::t_57fcac9db4e29f 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d0bdad12ac2d168eb95c1ed0b9085c777b2efd8d",
+  "prompts": {},
+  "sessions": {
+    "s_9518a702871d7b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb25-bd1c-7c93-b938-a39373d390eb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
