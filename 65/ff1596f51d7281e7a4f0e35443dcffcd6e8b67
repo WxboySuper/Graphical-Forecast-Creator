@@ -1,0 +1,19 @@
+e2e/map-pointer-pan.spec.ts
+  s_6a063d2a467b33::t_e657e6befe46f2 1,14,22,31,36-54,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65ff1596f51d7281e7a4f0e35443dcffcd6e8b67",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
