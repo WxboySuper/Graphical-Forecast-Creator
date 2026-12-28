@@ -1,0 +1,31 @@
+cloudflare/telemetry-worker.test.mjs
+  s_3de0224e92a3a3::t_2e34032a7caabc 340
+cloudflare/telemetry/events.mjs
+  s_3de0224e92a3a3::t_2e34032a7caabc 14
+src/lib/telemetry/index.test.ts
+  s_3de0224e92a3a3::t_2e34032a7caabc 47
+docs/workflow-analytics.md
+  s_3de0224e92a3a3::t_a46ca82b5f71aa 7
+src/lib/telemetry/events.ts
+  s_3de0224e92a3a3::t_2e34032a7caabc 15
+cloudflare/telemetry/admin-page.mjs
+  s_3de0224e92a3a3::t_2e34032a7caabc 65
+src/pages/AccountActivityCard.tsx
+  s_3de0224e92a3a3::t_27003b52c66d94 6,8,75-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9ed0e8e4161075a1b9f70ee37ba352bf250dd3a",
+  "prompts": {},
+  "sessions": {
+    "s_3de0224e92a3a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026fc643-a228-4acd-bf26-ddbb497ab7a9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
