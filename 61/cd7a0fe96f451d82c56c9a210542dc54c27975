@@ -1,0 +1,73 @@
+src/components/ForecastGrade/useForecastGrade.ts
+  s_145ce2d67b2d8e::t_916ea60d689725 83-86,89
+cloudflare/feedback/auth.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 137-214,217
+cloudflare/beta-clerk-d1-worker.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 754,761,812-832,880,889,900-901,905,911,942-961,969,1022,1026-1027
+docs/operations/beta-feedback.md
+  s_145ce2d67b2d8e::t_916ea60d689725 25-34
+cloudflare/feedback-worker.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 7,1174-1183
+cloudflare/clerk-session-test-helpers.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 1-55
+cloudflare/firebase-test-helpers.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 1-22
+.github/workflows/desktop-release.yml
+  s_145ce2d67b2d8e::t_916ea60d689725 22-27,261-284,295,336-337
+cloudflare/beta-clerk-d1-worker.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 613,622
+cloudflare/beta-worker-test-mock.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 477
+desktop/electron-builder.yml
+  s_145ce2d67b2d8e::t_916ea60d689725 34-35
+desktop/scripts/appx-version.cjs
+  s_145ce2d67b2d8e::t_916ea60d689725 1-42
+cloudflare/wrangler.feedback.jsonc
+  s_145ce2d67b2d8e::t_916ea60d689725 13-15
+docs/research/beta-clerk-auth-migration.md
+  s_145ce2d67b2d8e::t_916ea60d689725 65
+desktop/test/appx-version.test.cjs
+  s_145ce2d67b2d8e::t_916ea60d689725 1-27
+.github/workflows/release-beta.yml
+  s_145ce2d67b2d8e::t_916ea60d689725 492-494
+cloudflare/telemetry-worker.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 9,919-936
+docs/operations/v3-api-parity.md
+  s_145ce2d67b2d8e::t_916ea60d689725 3-7,13-16,18-100,109,114
+desktop/README.md
+  s_145ce2d67b2d8e::t_916ea60d689725 41-43
+scripts/lib/desktop-release-workflow.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 66-76
+docs/architecture/cloud-cycle-storage.md
+  s_145ce2d67b2d8e::t_916ea60d689725 68-75
+CHANGELOG.md
+  s_145ce2d67b2d8e::t_c0e925378e5e01 63,66-67,185
+cloudflare/migration-rehearsal/rehearse.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 657-660,666,685-686
+cloudflare/clerk-session-auth.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 1-111
+cloudflare/wrangler.telemetry.jsonc
+  s_145ce2d67b2d8e::t_916ea60d689725 16-18
+src/components/ForecastGrade/useForecastGrade.test.tsx
+  s_145ce2d67b2d8e::t_916ea60d689725 233,239-247,251-271,277,365,381
+cloudflare/migrations/0013_cloud_cycle_migrated_quota.sql
+  s_145ce2d67b2d8e::t_916ea60d689725 1-19
+cloudflare/production-api-contract.test.mjs
+  s_145ce2d67b2d8e::t_916ea60d689725 189-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61cd7a0fe96f451d82c56c9a210542dc54c27975",
+  "prompts": {},
+  "sessions": {
+    "s_145ce2d67b2d8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de35025f-f966-4a6f-b28f-564cb4afadfe",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
