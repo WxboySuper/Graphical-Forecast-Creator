@@ -22,6 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Map and Verification layout:** The map legend no longer covers the zoom buttons, and the Verification page background reaches the bottom of the window.
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
+
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
@@ -63,6 +64,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
 - **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
 
 - **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
