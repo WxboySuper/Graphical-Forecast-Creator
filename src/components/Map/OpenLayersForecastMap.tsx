@@ -1022,7 +1022,7 @@ const OpenLayersForecastMap = ({
             outlooks,
             landMask,
             outlookTrimStrategy,
-            customLayers,
+            { customLayers },
           );
           syncTrimPreviewSource(trimPreviewSourceRef.current, previewFeatures);
         })

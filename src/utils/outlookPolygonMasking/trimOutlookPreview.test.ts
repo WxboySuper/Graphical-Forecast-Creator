@@ -40,7 +40,7 @@ test('builds trim preview features for custom layer polygons without changing st
     {} as OutlookData,
     {} as LandMaskFeature,
     'us-country-minus-great-lakes',
-    customLayers,
+    { customLayers },
   );
 
   expect(previews).toHaveLength(1);
@@ -66,8 +66,7 @@ test('keeps the original custom geometry and counts a failure when trimmed geome
     {} as OutlookData,
     {} as LandMaskFeature,
     'us-country-minus-great-lakes',
-    customLayers,
-    result,
+    { customLayers, result },
   );
 
   expect(previews).toHaveLength(1);
@@ -92,7 +91,7 @@ test('assigns distinct fallback preview IDs to custom features without IDs', () 
     {} as OutlookData,
     {} as LandMaskFeature,
     'us-country-minus-great-lakes',
-    layers,
+    { customLayers: layers },
   );
 
   expect(previews.map(({ id }) => id)).toEqual([

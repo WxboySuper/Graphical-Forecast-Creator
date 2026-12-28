@@ -196,9 +196,9 @@ export const buildTrimmedOutlookPreviewFeatures = (
   outlookData: OutlookData,
   landMask: LandMaskFeature,
   strategy: LandMaskStrategy,
-  customLayers?: CustomLayerCollection,
-  result: TrimOutlookDataResult = createTrimResult(),
+  options: { customLayers?: CustomLayerCollection; result?: TrimOutlookDataResult } = {},
 ): Feature[] => {
+  const { customLayers, result = createTrimResult() } = options;
   const previewFeatures: Feature[] = [];
 
   (Object.keys(outlookData) as OutlookType[]).forEach((outlookType) => {
