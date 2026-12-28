@@ -2010,3 +2010,18 @@ body:has(.winter-bottom) .gfc-feedback-fab {
     display: none;
   }
 }
+
+/* Layout feedback prompt: top-right on desktop. On phones the map toolbar sits top-left, so the prompt moves to the bottom edge. */
+.winter-layout-feedback {
+  width: min(20rem, calc(100vw - 1.5rem));
+}
+
+@media (max-width: 640px) {
+  .winter-layout-feedback {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+  }
+}
