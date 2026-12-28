@@ -1,0 +1,26 @@
+src/pages/HomePage.css
+  s_3606c899b4180a::t_6a8497a6f73a06 1712-1747
+  s_3606c899b4180a::t_b959e38be32c09 1748-1749
+src/pages/home/AIDisclosure.tsx
+  s_3606c899b4180a::t_d247179b7c8f11 4-8,10-12,35-53
+src/pages/home/HomeConceptPage.tsx
+  s_3606c899b4180a::t_c3ec3823e96e4c 468
+  s_3606c899b4180a::t_fbceefac769e80 588
+  s_3606c899b4180a::t_36400c43bc8a33 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81b950ce734f48d760d2b1a3850953841441fb2e",
+  "prompts": {},
+  "sessions": {
+    "s_3606c899b4180a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "396fe41a-3125-45d9-89e5-ea51ba7e8cfc",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
