@@ -6,6 +6,7 @@ import { CLIENT_PLATFORMS, readClientPlatform } from './telemetry/events.mjs';
 import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
+import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -914,4 +915,12 @@ test('a digest 400 about something other than forum fields is not retried', asyn
   const errors = await captureErrors(() => worker.scheduled({ cron: '0 13 * * *' }, env));
   assert.equal(attempts, 1);
   assert.deepStrictEqual(errors, [['Telemetry Discord digest failed', 'Discord webhook returned 400']]);
+});
+
+test('a signed-in Clerk session pings the active counter from an authorized app origin', async () => {
+  const key = await clerkSigningKey();
+  const env = Object.assign(activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com'), clerkEnv(key.publicPem));
+  const response = await post('/v1/active', { env, headers: { origin: 'https://app.gfcweather.com', authorization: `Bearer ${await clerkSessionToken({}, key)}` } });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://app.gfcweather.com');
 });
