@@ -1,0 +1,19 @@
+src/store/customFeatureReducers.ts
+  s_6dd8fb72e3c3bb::t_529fdacb149570 15-25,66-67,69,73-75,78,83-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca4cd24549cdaef3f4b807046189f75fd2b1040f",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
