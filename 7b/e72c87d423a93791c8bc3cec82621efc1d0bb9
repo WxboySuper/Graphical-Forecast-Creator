@@ -1,0 +1,19 @@
+src/pages/primaryButtonTokens.css.test.ts
+  s_3de0224e92a3a3::t_5aca728af6234d 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7be72c87d423a93791c8bc3cec82621efc1d0bb9",
+  "prompts": {},
+  "sessions": {
+    "s_3de0224e92a3a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026fc643-a228-4acd-bf26-ddbb497ab7a9",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
