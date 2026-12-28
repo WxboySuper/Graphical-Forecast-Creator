@@ -180,16 +180,22 @@ async function signedByConfiguredKey(parts, pems) {
   return false;
 }
 
+/** Header checks: RS256, and the session category when Clerk stamps one. */
+const headerIsClerkSession = (header) => header.alg === 'RS256'
+  && (header.cat === undefined || header.cat === CLERK_SESSION_CATEGORY);
+
+/** Time window: not expired, and not used before its nbf or iat, each with leeway. */
+const timeWindowIsValid = (claims, now) => Number.isFinite(claims.exp) && claims.exp + CLOCK_LEEWAY_SECONDS > now
+  && (claims.nbf === undefined || claims.nbf - CLOCK_LEEWAY_SECONDS <= now)
+  && (claims.iat === undefined || claims.iat - CLOCK_LEEWAY_SECONDS <= now);
+
 /** Clerk's session checks: pinned issuer, authorized frontend origin, subject, and the time window. */
 function clerkClaimsAreValid(header, claims, settings, now) {
-  return header.alg === 'RS256'
-    && (header.cat === undefined || header.cat === CLERK_SESSION_CATEGORY)
+  return headerIsClerkSession(header)
     && settings.issuers.includes(claims.iss)
     && settings.parties.includes(claims.azp)
     && typeof claims.sub === 'string' && claims.sub.length > 0
-    && Number.isFinite(claims.exp) && claims.exp + CLOCK_LEEWAY_SECONDS > now
-    && (claims.nbf === undefined || claims.nbf - CLOCK_LEEWAY_SECONDS <= now)
-    && (claims.iat === undefined || claims.iat - CLOCK_LEEWAY_SECONDS <= now);
+    && timeWindowIsValid(claims, now);
 }
 
 /**
