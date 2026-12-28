@@ -1,0 +1,23 @@
+src/store/forecastTrimThunks.test.ts
+  s_3d5e63175b2f7b::t_cac3e33998a934 64,81,102
+  s_3d5e63175b2f7b::t_9670d2ed61579f 1-13,15-19,21-63,65-80,82-101,103-105
+  s_3d5e63175b2f7b::t_ecc58c606034a5 14,20
+src/utils/outlookPolygonMasking/hasTrimmableOutlookPolygons.test.ts
+  s_3d5e63175b2f7b::t_ca1dd190028699 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0c43481ece0c870384bbd89f17973cfeabc118af",
+  "prompts": {},
+  "sessions": {
+    "s_3d5e63175b2f7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2635db-9bed-484e-b449-213f2b24e6ba",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
