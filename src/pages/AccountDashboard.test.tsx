@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import { BrowserRouter } from "react-router";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import forecastReducer, { type SavedCycle } from "../store/forecastSlice";
+import forecastReducer, { type ForecastState, type SavedCycle } from "../store/forecastSlice";
 import { AccountMetrics } from "./AccountDashboard";
 
 jest.mock("../auth/AuthProvider", () => ({ useAuth: jest.fn() }));
@@ -76,11 +76,10 @@ const renderMetrics = ({
   mockUseCloudCycles.mockReturnValue({ cycles: cloud, loading: false, error: null });
   const base = forecastReducer(undefined, { type: "init" });
   // Without lifetime stats the totals fall back to the device saves, as on a fresh device.
+  const forecast: ForecastState = { ...base, savedCycles, lifetimeCycleStats };
   const store = configureStore({
     reducer: { forecast: forecastReducer },
-    preloadedState: {
-      forecast: { ...base, savedCycles, lifetimeCycleStats },
-    } as never,
+    preloadedState: { forecast },
   });
   render(
     <Provider store={store}>
