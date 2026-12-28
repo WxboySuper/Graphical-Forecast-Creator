@@ -5,6 +5,7 @@
 import type { Feature, Polygon, MultiPolygon } from 'geojson';
 import type { OutlookData, OutlookType } from '../../types/outlooks';
 import type { CustomLayerCollection } from '../../types/customProducts';
+import { isCustomPolygonFeature } from '../../lib/customFeatureValidation';
 import type { LandMaskFeature, LandMaskStrategy } from './types';
 import { isTrimmedGeometryEmpty, trimOutlookGeometry } from './trimOutlookGeometry';
 
@@ -39,6 +40,7 @@ const trimFeatureList = <T extends Feature>(
   landMask: LandMaskFeature,
   strategy: LandMaskStrategy,
   result: TrimOutlookDataResult,
+  isStorable: (trimmed: T) => boolean = () => true,
 ): T[] => {
   const nextFeatures: T[] = [];
 
@@ -70,14 +72,21 @@ const trimFeatureList = <T extends Feature>(
       return;
     }
 
+    const nextFeature = { ...feature, geometry: trimmed.geometry! } as T;
+    if (!isStorable(nextFeature)) {
+      result.failedCount += 1;
+      if (result.errors.length < 5) {
+        result.errors.push('A trimmed polygon was too complex to save, so it was left unchanged.');
+      }
+      nextFeatures.push(feature);
+      return;
+    }
+
     if (trimmed.removedAreaRatio > 0.001) {
       result.trimmedCount += 1;
     }
 
-    nextFeatures.push({
-      ...feature,
-      geometry: trimmed.geometry!,
-    } as T);
+    nextFeatures.push(nextFeature);
   });
 
   return nextFeatures;
@@ -125,7 +134,8 @@ export const trimCustomLayersInPlace = (
   result: TrimOutlookDataResult = createTrimResult(),
 ): TrimOutlookDataResult => {
   customLayers.layers.forEach((layer) => {
-    layer.features = trimFeatureList(layer.features, landMask, strategy, result);
+    // A feature that fails custom validation would drop the whole day's layers on reload.
+    layer.features = trimFeatureList(layer.features, landMask, strategy, result, (trimmed) => isCustomPolygonFeature(trimmed));
   });
 
   return result;
