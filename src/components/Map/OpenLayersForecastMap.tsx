@@ -148,6 +148,7 @@ const OpenLayersForecastMap = ({
       currentMapView,
       currentDay,
       outlooks,
+      customLayers,
       outlookOpacity,
       baseMapStyle,
       ghostOutlooks,
@@ -1021,6 +1022,7 @@ const OpenLayersForecastMap = ({
             outlooks,
             landMask,
             outlookTrimStrategy,
+            { customLayers },
           );
           syncTrimPreviewSource(trimPreviewSourceRef.current, previewFeatures);
         })
@@ -1031,7 +1033,7 @@ const OpenLayersForecastMap = ({
       return () => { // skipcq: JS-0045 -- React effects return this cleanup function intentionally.
         cancelled = true;
       };
-    }, [outlookTrimPreviewOnly, outlookTrimStrategy, outlooks]);
+    }, [customLayers, outlookTrimPreviewOnly, outlookTrimStrategy, outlooks]);
 
     // Handlers for toolbar buttons to switch interaction modes and toggle style picker.
     const handleSetModePan = () => {
