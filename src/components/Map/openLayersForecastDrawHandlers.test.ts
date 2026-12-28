@@ -82,6 +82,8 @@ const baseOptions = (overrides: Partial<DrawOptions> = {}): DrawOptions & {
     trimStrategy: "us-states-union",
     trimAutoOnDraw: true,
     trimPreviewOnly: false,
+    cycleDate: "2026-07-17",
+    cycleGeneration: 0,
     dispatch,
     ...overrides,
     } as DrawOptions & { dispatch: jest.Mock; trimGeometryForAutoDraw: jest.Mock };
@@ -196,6 +198,34 @@ describe("handleForecastDrawEnd", () => {
         extra: { failedCount: 1 },
       }),
     );
+  });
+
+  test("keeps a custom draw on its original day and cycle while trim is pending", async () => {
+    const options = baseOptions({
+      currentDay: 1,
+      customMode: true,
+      activeCustomLayer: customLayer,
+      activeCustomCategory: customCategory,
+    });
+    let resolveTrim: ((geometry: GeoJsonPolygon) => void) | undefined;
+    options.trimGeometryForAutoDraw.mockImplementation(() => new Promise((resolve) => {
+      resolveTrim = resolve;
+    }));
+
+    handleForecastDrawEnd({ feature: polygonFeature() as Feature<Geometry> }, options);
+    options.currentDay = 2;
+    options.cycleDate = "2026-07-18";
+    options.cycleGeneration = 3;
+    resolveTrim?.({ type: "Polygon", coordinates: polygonRing });
+    await flush();
+
+    const action = options.dispatch.mock.calls[0]?.[0] as { payload: Record<string, unknown> };
+    expect(action.payload).toMatchObject({
+      day: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
+      feature: { properties: { customLayerId: customLayer.id } },
+    });
   });
 
   test("does nothing when trim removes the geometry", async () => {

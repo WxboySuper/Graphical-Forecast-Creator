@@ -46,6 +46,8 @@ describe("handleModifiedFeatures", () => {
 
     handleModifiedFeatures([feature], false, {
       currentDay: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
       dispatch,
       trimStoredOutlookFeature,
     });
@@ -57,7 +59,7 @@ describe("handleModifiedFeatures", () => {
     expect(trimStoredOutlookFeature).toHaveBeenCalledWith(updated);
     expect(mockedUpdateFeature).toHaveBeenCalledWith({ feature: trimmed, day: 1 });
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(mockedUpdateCustom).not.toHaveBeenCalled();
+    expect(mockedUpdateCustom).toHaveBeenCalledWith(trimmed);
   });
 
   test("skips categorical features derived from auto-generation", async () => {
@@ -97,6 +99,8 @@ describe("handleModifiedFeatures", () => {
 
     handleModifiedFeatures([feature], false, {
       currentDay: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
       dispatch,
       trimStoredOutlookFeature,
     });
@@ -104,8 +108,11 @@ describe("handleModifiedFeatures", () => {
     await flush();
 
     expect(trimStoredOutlookFeature).toHaveBeenCalledWith(updated);
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(trimmed);
-    expect(dispatch).toHaveBeenCalledWith({ type: "custom", payload: trimmed });
+    expect(mockedUpdateCustom).toHaveBeenCalledWith(updated);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "customForCycle",
+      payload: { feature: trimmed, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },
+    });
     expect(mockedUpdateFeature).not.toHaveBeenCalled();
   });
 
@@ -128,14 +135,19 @@ describe("handleModifiedFeatures", () => {
 
     handleModifiedFeatures([feature], false, {
       currentDay: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
       dispatch,
       trimStoredOutlookFeature,
     });
 
     await flush();
 
-    expect(mockedUpdateCustom).toHaveBeenCalledWith(updated);
-    expect(dispatch).toHaveBeenCalledWith({ type: "custom", payload: updated });
+    expect(mockedUpdateCustom).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "customForCycle",
+      payload: { feature: updated, day: 1, cycleDate: "2026-07-17", cycleGeneration: 0 },
+    });
     expect(mockedCaptureException).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
@@ -143,5 +155,40 @@ describe("handleModifiedFeatures", () => {
         extra: { failedCount: 1 },
       }),
     );
+  });
+
+  test("removes a custom feature when edit trim removes all of its geometry", async () => {
+    const feature = stubFeature();
+    const updated = {
+      type: "Feature",
+      id: "custom-1",
+      geometry: { type: "Polygon", coordinates: [[[0, 0], [2, 0], [2, 2], [0, 0]]] },
+      properties: { customLayerId: "layer-1", categoryId: "cat-1", title: "Snow" },
+    };
+    mockedToUpdatedCustom.mockReturnValue(updated);
+    const trimStoredOutlookFeature = jest.fn(async () => ({ ...updated, geometry: null }) as never);
+    const dispatch = jest.fn();
+
+    handleModifiedFeatures([feature], false, {
+      currentDay: 1,
+      cycleDate: "2026-07-17",
+      cycleGeneration: 0,
+      dispatch,
+      trimStoredOutlookFeature,
+    });
+
+    await flush();
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "removeCustomForCycle",
+      payload: {
+        layerId: "layer-1",
+        featureId: "custom-1",
+        day: 1,
+        cycleDate: "2026-07-17",
+        cycleGeneration: 0,
+      },
+    });
+    expect(mockedUpdateCustom).not.toHaveBeenCalled();
   });
 });
