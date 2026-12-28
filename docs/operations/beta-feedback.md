@@ -13,6 +13,16 @@ The feedback API runs as a standalone Cloudflare Worker at `feedback.gfcweather.
 
 The Discord webhook must point to a forum channel. Each submission creates a forum thread. The Worker disables mention parsing and limits the message and embed fields before sending.
 
+## Clerk sign-in (beta and v3)
+
+The feedback Worker and the telemetry Worker's active counter accept both Firebase ID tokens (the 2.x app) and Clerk session tokens (beta and v3). Clerk checks use only public values in `cloudflare/wrangler.feedback.jsonc` and `cloudflare/wrangler.telemetry.jsonc`, so no Worker secret is needed:
+
+- `CLERK_JWT_KEY`: the PEM public key of each Clerk instance (Clerk Dashboard → API keys → Show JWT public key). Separate several keys with commas, for example beta and production. Escaped `\n` newlines are accepted.
+- `CLERK_ISSUER`: each instance's frontend domain as it appears in the token `iss` claim, for example `https://<clerk frontend domain>`, comma-separated to match the keys.
+- `CLERK_AUTHORIZED_PARTIES`: the app origins allowed to send a Clerk session (`https://beta.gfcweather.com` and `https://app.gfcweather.com`).
+
+Both Worker configs already set the public key and issuer above, so a deploy from this repository enables Clerk sign-in. If `CLERK_JWT_KEY` or `CLERK_ISSUER` is empty (for example in a fork or a new environment), Clerk tokens get `401` and only Firebase tokens are accepted. Deploy the Workers after changing them.
+
 ## Read and update feedback
 
 Use `FEEDBACK_ADMIN_TOKEN` from a secure shell environment. The API returns JSON. Never paste the token into a shared terminal transcript.

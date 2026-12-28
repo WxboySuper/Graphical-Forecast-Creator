@@ -30,6 +30,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Refuse placeholder Worker config
+        run: |
+          if grep -n 'REPLACE_WITH_' cloudflare/wrangler.feedback.jsonc; then
+            echo "::error::cloudflare/wrangler.feedback.jsonc still has placeholder values; fix the config before deploying."
+            exit 1
+          fi
+
       - name: Apply D1 migrations
         run: pnpm dlx wrangler@4 d1 migrations apply gfc-feedback --remote --config cloudflare/wrangler.feedback.jsonc
         env:

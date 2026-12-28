@@ -134,9 +134,93 @@ export async function verifyRs256Token(token, env, url) {
   }
 }
 
+/** The issuer claim as the token states it, before any signature check. Only used to choose a verifier. */
+const unverifiedIssuer = (token) => (typeof token === 'string' ? parseToken(token)?.claims?.iss : undefined);
+
+/** Splits a comma-separated config value into trimmed, non-empty entries. */
+const splitList = (value) => String(value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+
+/**
+ * Public Clerk settings from wrangler vars. Every value is public: PEM public keys from the Clerk dashboard,
+ * issuers (`https://<clerk frontend domain>`) and the frontend origins Clerk may issue sessions to.
+ * Each is a comma-separated list so beta and production instances can both be trusted by one Worker.
+ */
+function clerkSettings(env) {
+  const settings = {
+    jwtKeys: splitList(String(env.CLERK_JWT_KEY ?? '').replaceAll('\\n', '\n')),
+    issuers: splitList(env.CLERK_ISSUER),
+    parties: splitList(env.CLERK_AUTHORIZED_PARTIES).map((party) => party.replace(/\/+$/, '')),
+  };
+  return settings.jwtKeys.length && settings.issuers.length && settings.parties.length ? settings : null;
+}
+
+/** Header category Clerk stamps on session tokens. Other categories (JWT templates, machine tokens) are not sign-in tokens. */
+const CLERK_SESSION_CATEGORY = 'cl_B7d4PD111AAA';
+
+/** Imports a PEM SPKI RSA public key for RS256 verification. */
+const importPemPublicKey = (pem) => crypto.subtle.importKey(
+  'spki',
+  base64UrlToBytes(pem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')),
+  { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+  false,
+  ['verify'],
+);
+
+/** True when any configured key verifies the signature. A key that fails to import simply never matches. */
+async function signedByConfiguredKey(parts, pems) {
+  const input = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+  const signature = base64UrlToBytes(parts[2]);
+  for (const pem of pems) {
+    try {
+      if (await crypto.subtle.verify('RSASSA-PKCS1-v1_5', await importPemPublicKey(pem), signature, input)) return true;
+    } catch {
+      // Not this key; try the next one.
+    }
+  }
+  return false;
+}
+
+/** Header checks: RS256, and the session category when Clerk stamps one. */
+const headerIsClerkSession = (header) => header.alg === 'RS256'
+  && (header.cat === undefined || header.cat === CLERK_SESSION_CATEGORY);
+
+/** Time window: not expired, and not used before its nbf or iat, each with leeway. */
+const timeWindowIsValid = (claims, now) => Number.isFinite(claims.exp) && claims.exp + CLOCK_LEEWAY_SECONDS > now
+  && (claims.nbf === undefined || claims.nbf - CLOCK_LEEWAY_SECONDS <= now)
+  && (claims.iat === undefined || claims.iat - CLOCK_LEEWAY_SECONDS <= now);
+
+/** Clerk's session checks: pinned issuer, authorized frontend origin, subject, and the time window. */
+function clerkClaimsAreValid(header, claims, settings, now) {
+  return headerIsClerkSession(header)
+    && settings.issuers.includes(claims.iss)
+    && settings.parties.includes(claims.azp)
+    && typeof claims.sub === 'string' && claims.sub.length > 0
+    && timeWindowIsValid(claims, now);
+}
+
+/**
+ * Verifies a Clerk session token against the instance's public key(s), with no network call. Returns the claims, or
+ * null when Clerk is not configured or the token is not a valid Clerk session. Uses the real clock, as Clerk's SDK does.
+ */
+async function verifyClerkSession(token, env) {
+  const settings = clerkSettings(env);
+  if (!settings) return null;
+  try {
+    const parsed = parseToken(token);
+    if (!parsed || !clerkClaimsAreValid(parsed.header, parsed.claims, settings, Math.floor(Date.now() / 1000))) return null;
+    return (await signedByConfiguredKey(parsed.parts, settings.jwtKeys)) ? parsed.claims : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Accepts a Firebase ID token (the live 2.x app) or a Clerk session token (beta and v3). The token's stated issuer
+ * picks the verifier; each verifier still checks the signature, so a forged issuer gains nothing.
+ */
 export async function verifyToken(token, env) {
   const project = env.FIREBASE_PROJECT_ID;
-  if (!project) return null;
+  if (!project || unverifiedIssuer(token) !== `https://securetoken.google.com/${project}`) return verifyClerkSession(token, env);
   try {
     const verified = await verifySignatureSafe(token, env, JWKS_URL);
     return verified && claimsAreValid(verified.claims, project, verified.now) ? verified.claims : null;
