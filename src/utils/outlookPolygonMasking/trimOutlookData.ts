@@ -162,6 +162,7 @@ export const buildTrimmedOutlookPreviewFeatures = (
   outlookData: OutlookData,
   landMask: LandMaskFeature,
   strategy: LandMaskStrategy,
+  customLayers?: CustomLayerCollection,
 ): Feature[] => {
   const previewFeatures: Feature[] = [];
 
@@ -197,6 +198,35 @@ export const buildTrimmedOutlookPreviewFeatures = (
           },
         });
       });
+    });
+  });
+
+  (customLayers?.layers ?? []).forEach((layer) => {
+    layer.features.forEach((feature) => {
+      const geometry = feature.geometry as Polygon | MultiPolygon;
+      if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') {
+        return;
+      }
+
+      const trimmed = trimOutlookGeometry(geometry, landMask, strategy);
+      if (!trimmed.geometry || isTrimmedGeometryEmpty(trimmed.geometry)) {
+        return;
+      }
+
+      const trimmedFeature = { ...feature, geometry: trimmed.geometry };
+      if (!isCustomPolygonFeature(trimmedFeature, layer.id)) {
+        return;
+      }
+
+      const previewFeature = {
+        ...trimmedFeature,
+        id: `trim-preview:${String(feature.id ?? layer.id)}`,
+        properties: {
+          ...feature.properties,
+          trimPreview: true,
+        },
+      };
+      previewFeatures.push(previewFeature);
     });
   });
 
