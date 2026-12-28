@@ -110,6 +110,16 @@ const BillingCardMessages: React.FC<{
   </>
 );
 
+/** Placeholder shown until entitlement resolves: no plan claim, price, or checkout. */
+const BillingCardLoading: React.FC = () => (
+  <Card className="account-surface-card">
+    <BillingCardHeader premiumActive={false} planLabel="Loading plan" />
+    <CardContent className="account-section-content">
+      <p className="text-sm text-muted-foreground">Loading your plan and billing status.</p>
+    </CardContent>
+  </Card>
+);
+
 /** Main billing card for subscription state and management. */
 export const AccountBillingCard: React.FC = () => {
   const {
@@ -136,9 +146,11 @@ export const AccountBillingCard: React.FC = () => {
   const [openingPortal, setOpeningPortal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<CheckoutPlan | null>(null);
   // Until entitlement resolves, the default free state must not read as a plan claim or offer checkout.
-  const entitlementLoading = entitlementStatus === 'loading';
+  if (entitlementStatus === 'loading') {
+    return <BillingCardLoading />;
+  }
   const currentPlanPrice = getCurrentPlanPrice(premiumActive, planInterval, monthlyDisplayPrice, annualDisplayPrice);
-  const planLabel = entitlementLoading ? 'Loading plan' : getPlanLabel(premiumActive, planInterval, effectiveSource);
+  const planLabel = getPlanLabel(premiumActive, planInterval, effectiveSource);
   const supportCopy = getBillingSupportCopy(effectiveSource, premiumActive, annualPromoActive);
   // Beta access does not end with a Stripe subscription, so no end date applies to it.
   const cancellationCopy = effectiveSource === 'beta_override'
@@ -181,7 +193,7 @@ export const AccountBillingCard: React.FC = () => {
     handleCheckout(plan).catch(() => undefined);
   };
 
-  const upgrade = premiumActive || entitlementLoading ? null : (
+  const upgrade = premiumActive ? null : (
     <UpgradeButtons
       disabled={!checkoutEnabled || submittingPlan !== null}
       submittingPlan={submittingPlan}
@@ -200,22 +212,19 @@ export const AccountBillingCard: React.FC = () => {
     <Card className="account-surface-card">
       <BillingCardHeader premiumActive={premiumActive} planLabel={planLabel} />
       <CardContent className="account-section-content">
-        <BillingSummaryGrid
-          billingStatus={entitlementLoading ? 'Loading…' : displayBillingStatus}
-          currentPlanPrice={entitlementLoading
-            ? 'Loading…'
-            : premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice}
-        />
+        <BillingSummaryGrid billingStatus={displayBillingStatus} currentPlanPrice={
+          premiumTrialEnabled && trialEnd && billingStatus === 'trialing' ? 'Free during trial' : currentPlanPrice
+        } />
         <BillingCardMessages
           supportCopy={supportCopy}
           cancellationCopy={cancellationCopy}
           portalMessage={portalMessage}
           error={error}
         />
-        {!premiumActive && !entitlementLoading && !checkoutEnabled ? (
+        {!premiumActive && !checkoutEnabled ? (
           <p className="text-sm text-muted-foreground">Upgrading is not available on this deployment yet.</p>
         ) : null}
-        {!entitlementLoading && premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
+        {premiumTrialEnabled && checkoutEnabled && (!trialEnd || !['trialing', 'paused'].includes(billingStatus)) ? (
           <div>
             <h3>Try Premium free for one month</h3>
             {billingStatus === 'active' ? (
