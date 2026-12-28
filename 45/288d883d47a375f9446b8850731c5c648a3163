@@ -1,0 +1,32 @@
+src/hooks/useTrimCurrentDayOutlooks.ts
+  s_3d5e63175b2f7b::t_d47d24e386e4a3 14
+  s_3d5e63175b2f7b::t_34bec88f556337 40-42
+  s_3d5e63175b2f7b::t_5b217334d0089e 95
+  s_3d5e63175b2f7b::t_117c790431cd6b 67
+src/store/forecastSlice.ts
+  s_3d5e63175b2f7b::t_f98e071bda1518 346,360-362
+src/utils/outlookPolygonMasking/trimOutlookData.ts
+  s_3d5e63175b2f7b::t_0db6c009693ca8 7,129-131,147,150
+  s_3d5e63175b2f7b::t_1e2a9881cad6ca 25-85,88-89,95,104,117-128,132-146,148-149
+src/store/forecastTrimThunks.ts
+  s_3d5e63175b2f7b::t_fdfb8db62708fd 5
+  s_3d5e63175b2f7b::t_03e35196fa724f 28,37-38,40,42-46,48-55
+CHANGELOG.md
+  s_3d5e63175b2f7b::t_7de82c49341a11 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45288d883d47a375f9446b8850731c5c648a3163",
+  "prompts": {},
+  "sessions": {
+    "s_3d5e63175b2f7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2635db-9bed-484e-b449-213f2b24e6ba",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
