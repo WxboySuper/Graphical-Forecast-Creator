@@ -9,6 +9,7 @@ import {
   createCategoricalModifyFilter,
   createForecastModifyFilter,
   forecastVertexDeleteCondition,
+  refreshForecastEditFilters,
   registerForecastEditInteractions,
 } from "./openLayersForecastEditInteractions";
 
@@ -224,5 +225,44 @@ describe("openLayersForecastEditInteractions", () => {
     expect(onModifyEnd).toHaveBeenCalledTimes(2);
     expect(onModifyEnd).toHaveBeenNthCalledWith(1, [edited], false);
     expect(onModifyEnd).toHaveBeenNthCalledWith(2, [catEdited], true);
+  });
+});
+
+describe("forecast edit filter refresh", () => {
+  test("re-indexes editable features after the active tier changes", () => {
+    const vectorSource = new VectorSource();
+    const catSource = new VectorSource();
+    const fivePercent = makeFeature({ outlookType: "tornado", probability: "5%" });
+    const tenPercent = makeFeature({ outlookType: "tornado", probability: "10%" });
+    vectorSource.addFeatures([fivePercent, tenPercent]);
+    let probability = "5%";
+
+    const { modify } = registerForecastEditInteractions({
+      map: { addInteraction: jest.fn() } as unknown as OLMap,
+      vectorSource,
+      catSource,
+      ghostSource: new VectorSource(),
+      isCustomMode: () => false,
+      activeCustomCategoryId: () => undefined,
+      activeOutlookType: () => "tornado",
+      activeProbability: () => probability,
+      onModifyEnd: jest.fn(),
+    });
+    // Modify's segment index is private; it is the set of features a pointer can grab.
+    const editable = () => (modify as unknown as { features_: Feature<Geometry>[] }).features_;
+
+    expect(editable()).toEqual([fivePercent]);
+
+    // Without a refresh, OpenLayers keeps indexing the features that matched when they were added.
+    probability = "10%";
+    expect(editable()[0]).toBe(fivePercent);
+    refreshForecastEditFilters([vectorSource, catSource]);
+    expect(editable()).toHaveLength(1);
+    expect(editable()[0]).toBe(tenPercent);
+
+    probability = "5%";
+    refreshForecastEditFilters([vectorSource, catSource]);
+    expect(editable()).toHaveLength(1);
+    expect(editable()[0]).toBe(fivePercent);
   });
 });
