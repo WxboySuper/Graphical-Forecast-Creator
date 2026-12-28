@@ -122,6 +122,23 @@ describe('WinterSidebarWorkspace', () => {
     expect(screen.queryByRole('complementary', { name: 'Map legend' })).not.toBeInTheDocument();
   });
 
+  it('points the sidebar notices at Forecast tab sections, never at a Windows or Layers tab', () => {
+    const { store } = renderWorkspace();
+    expect(screen.getByText("Create a time window in the Forecast tab's Windows section to draw areas.")).toBeInTheDocument();
+    expect(screen.getByText("No active time window. Pick or create one in the Forecast tab's Windows section.")).toBeInTheDocument();
+    expect(screen.queryByText(/Windows tab/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New window' }));
+    const windowForm = screen.getByRole('form', { name: 'New time window' });
+    fireEvent.change(within(windowForm).getByLabelText('Name'), { target: { value: 'Sunday cleanup' } });
+    fireEvent.change(within(windowForm).getByLabelText('Starts'), { target: { value: 'Sun 6:00 AM' } });
+    fireEvent.change(within(windowForm).getByLabelText('Ends'), { target: { value: 'Sun 12:00 PM' } });
+    fireEvent.click(within(windowForm).getByRole('button', { name: 'Create window' }));
+    expect(selectWinterWindows(store.getState()).map((window) => window.name)).toContain('Sunday cleanup');
+    expect(screen.getByText("Add a layer in the Forecast tab's Layers section before drawing.")).toBeInTheDocument();
+    expect(screen.queryByText(/Layers tab/)).not.toBeInTheDocument();
+  });
+
   it('starts a forecast from the Windows panel, creates a window, and adds a linked timeline entry', () => {
     const { store } = renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'New window' }));

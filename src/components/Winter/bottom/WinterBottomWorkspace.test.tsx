@@ -69,6 +69,17 @@ describe('WinterBottomWorkspace', () => {
     jest.mocked(getFormattedDate).mockReturnValue('2026-04-22 15:49');
   });
 
+  it('keeps the Windows tab wording in the bottom layout, where that tab exists', async () => {
+    jest.mocked(useWinterForecast).mockReturnValue({
+      ...mockController,
+      doc: { ...mockController.doc, windows: [], activeWindowId: null },
+    } as unknown as ReturnType<typeof useWinterForecast>);
+    render(<WinterBottomWorkspace />);
+    expect(await screen.findByRole('tabpanel', { name: 'Map' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Areas' }));
+    expect(screen.getByText('Create a time window in the Windows tab to draw areas.')).toBeInTheDocument();
+  });
+
   it('renders the workspace and switches map controls and surfaces', async () => {
     render(<WinterBottomWorkspace />);
 
