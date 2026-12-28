@@ -1,0 +1,21 @@
+src/components/Winter/core/Winter.css
+  s_9518a702871d7b::t_8e0b99d3008f59 1894-1899
+CHANGELOG.md
+  s_9518a702871d7b::t_22fa63ad240594 69-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e60daf11f4d2d81744427694a15842ef55111664",
+  "prompts": {},
+  "sessions": {
+    "s_9518a702871d7b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb25-bd1c-7c93-b938-a39373d390eb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
