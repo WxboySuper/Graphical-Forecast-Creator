@@ -1,0 +1,21 @@
+src/components/Map/openLayersForecastFeatureHandlers.ts
+  s_6dd8fb72e3c3bb::t_74ebd93a973b8c 43
+src/components/Map/openLayersForecastDrawHandlers.ts
+  s_6dd8fb72e3c3bb::t_74ebd93a973b8c 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d6916a3bdebed59123995002d08c88eddd593c6",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
