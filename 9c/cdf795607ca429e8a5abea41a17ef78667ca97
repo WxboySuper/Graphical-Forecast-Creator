@@ -1,0 +1,24 @@
+src/components/Winter/bottom/WinterBottomWorkspace.test.tsx
+  s_4f0d7f36bb24a0::t_371229ba491ddb 72,77-82
+  s_4f0d7f36bb24a0::t_5baaf4db12ca64 73-76
+src/components/Winter/sidebar/WinterSidebarWorkspace.test.tsx
+  s_4f0d7f36bb24a0::t_371229ba491ddb 125-141
+src/components/Winter/core/WinterCompare.test.tsx
+  s_4f0d7f36bb24a0::t_371229ba491ddb 62-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ccdf795607ca429e8a5abea41a17ef78667ca97",
+  "prompts": {},
+  "sessions": {
+    "s_4f0d7f36bb24a0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "617e8104-7e18-4bc6-876f-582461e59201",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
