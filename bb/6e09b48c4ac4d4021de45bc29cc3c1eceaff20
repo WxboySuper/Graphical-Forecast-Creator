@@ -1,0 +1,23 @@
+src/components/Winter/sidebar/WinterRail.tsx
+  s_c00a42e5217e6c::t_059326403686a9 46
+src/components/Winter/sidebar/panels/WindowsPanel.tsx
+  s_c00a42e5217e6c::t_059326403686a9 70
+src/components/Winter/sidebar/panels/WindowForm.tsx
+  s_c00a42e5217e6c::t_059326403686a9 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb6e09b48c4ac4d4021de45bc29cc3c1eceaff20",
+  "prompts": {},
+  "sessions": {
+    "s_c00a42e5217e6c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aadba177-ff8d-462a-951b-acf2b57c6c37",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
