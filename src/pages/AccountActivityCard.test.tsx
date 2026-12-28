@@ -63,6 +63,21 @@ describe('AccountActivityCard', () => {
     expect(screen.getByRole('img', { name: 'Sunday, December 20, 2026: 3 forecasts' })).toHaveAttribute('data-level', '3');
   });
 
+  test('is one tab stop, and the arrow keys move between days', () => {
+    render(<AccountActivityCard history={historyWith({})} includesCloud />);
+
+    const cells = screen.getAllByRole('img');
+    const tabStops = cells.filter((cell) => cell.tabIndex === 0);
+    expect(tabStops).toHaveLength(1);
+    expect(tabStops[0]).toHaveAttribute('aria-label', 'Sunday, December 27, 2026: no forecasts');
+
+    fireEvent.keyDown(tabStops[0], { key: 'ArrowLeft' });
+    expect(screen.getByRole('img', { name: 'Sunday, December 20, 2026: no forecasts' })).toHaveFocus();
+
+    fireEvent.keyDown(screen.getByRole('img', { name: 'Sunday, December 20, 2026: no forecasts' }), { key: 'ArrowUp' });
+    expect(screen.getByRole('img', { name: 'Saturday, December 19, 2026: no forecasts' })).toHaveFocus();
+  });
+
   test('describes the focused day in visible text', () => {
     render(<AccountActivityCard history={historyWith({ '2026-12-20': 1 })} includesCloud />);
 

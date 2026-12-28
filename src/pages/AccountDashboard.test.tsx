@@ -1,5 +1,5 @@
 /**
- * Account dashboard tests: the "On this device" totals count cloud saves as
+ * Account dashboard tests: the account totals count cloud saves as
  * well as device saves, de-duplicated so one forecast saved both ways counts
  * once, and never lower the lifetime numbers already shown.
  */
@@ -66,22 +66,30 @@ const renderMetrics = ({
   savedCycles = [] as SavedCycle[],
   lifetimeCycleStats,
   cloud = [] as ReturnType<typeof cloudCycle>[],
+  openForecast,
 }: {
   premiumActive?: boolean;
   savedCycles?: SavedCycle[];
   lifetimeCycleStats?: { totalCyclesMade: number; totalForecastsMade: number };
   cloud?: ReturnType<typeof cloudCycle>[];
+  /** The forecast open in the editor, built from a saved cycle's snapshot. */
+  openForecast?: SavedCycle;
 } = {}) => {
   mockUseEntitlement.mockReturnValue({ premiumActive });
   mockUseCloudCycles.mockReturnValue({ cycles: cloud, loading: false, error: null });
   const base = forecastReducer(undefined, { type: "init" });
   // Without lifetime stats the totals fall back to the device saves, as on a fresh device.
-  const forecast: ForecastState = { ...base, savedCycles, lifetimeCycleStats };
+  const forecast: ForecastState = {
+    ...base,
+    savedCycles,
+    lifetimeCycleStats,
+    ...(openForecast ? { forecastCycle: openForecast.forecastCycle } : {}),
+  };
   const store = configureStore({
     reducer: { forecast: forecastReducer },
     preloadedState: { forecast },
   });
-  render(
+  return render(
     <Provider store={store}>
       <BrowserRouter>
         <AccountMetrics>
@@ -120,7 +128,7 @@ beforeEach(() => {
   });
 });
 
-describe("On this device totals with cloud saves", () => {
+describe("account totals with cloud saves", () => {
   test("counts cloud-only saves for a premium account with no device saves", () => {
     renderMetrics({ cloud: [cloudCycle("c1", "2026-03-02", 3), cloudCycle("c2", "2026-03-09", 2)] });
 
@@ -153,5 +161,43 @@ describe("On this device totals with cloud saves", () => {
 
     expect(tileValue("Total forecasts made")).toBe("0");
     expect(tileValue("Total cycles made")).toBe("0");
+  });
+
+  test("keeps the lifetime totals after a cloud save that was counted is deleted", () => {
+    const seen = renderMetrics({ cloud: [cloudCycle("c1", "2026-03-02", 3)] });
+    expect(tileValue("Total forecasts made")).toBe("3");
+    seen.unmount();
+
+    renderMetrics({ cloud: [] });
+
+    expect(tileValue("Total forecasts made")).toBe("3");
+    expect(tileValue("Total cycles made")).toBe("1");
+  });
+
+  test("does not count the open forecast again when its cloud copy has the same date", () => {
+    renderMetrics({
+      openForecast: savedCycle("open", "2026-03-02", 1),
+      cloud: [cloudCycle("c1", "2026-03-02", 1)],
+    });
+
+    expect(tileValue("Total forecasts made")).toBe("1");
+    expect(tileValue("Total cycles made")).toBe("1");
+  });
+
+  test("does not count a forecast twice once it is saved on the device while still open", () => {
+    renderMetrics({
+      savedCycles: [savedCycle("local-1", "2026-03-02", 1)],
+      openForecast: savedCycle("open", "2026-03-02", 1),
+    });
+
+    expect(tileValue("Total forecasts made")).toBe("1");
+    expect(tileValue("Total cycles made")).toBe("1");
+  });
+
+  test("does not label the cloud-inclusive totals as on this device", () => {
+    renderMetrics({ cloud: [cloudCycle("c1", "2026-03-02", 3)] });
+
+    expect(screen.queryByText("On this device")).not.toBeInTheDocument();
+    expect(screen.getByText("Forecast totals")).toBeInTheDocument();
   });
 });

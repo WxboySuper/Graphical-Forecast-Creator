@@ -92,6 +92,14 @@ describe('account forecast history', () => {
     expect(history.cloudOnly).toHaveLength(1);
   });
 
+  test('a blank cloud save with no forecast days, outlooks or features is not forecast activity', () => {
+    const blank = { ...cloudCycle('2026-03-02', { forecastDays: 0 }), totalOutlooks: 0, totalFeatures: 0 };
+    const history = combineAccountForecasts(readDeviceForecasts(USER_ID, []), cloudForecasts([blank]));
+
+    expect(history.forecasts).toEqual([]);
+    expect(history.countsByDate.size).toBe(0);
+  });
+
   test('ignores ledger entries outside the retention window and cloud cycles without a date', () => {
     storeLedger([ledgerEntry('2019-01-01', '2019-01-01T12:00:00.000Z')]);
     const history = combineAccountForecasts(
