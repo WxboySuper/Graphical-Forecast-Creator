@@ -64,7 +64,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
-- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and the totals never go down.
+- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and deleting a cloud save does not lower the totals once the account has seen it.
 
 - **Winter sidebar notices:** The sidebar layout's Winter notices now point to the Time windows and Layers sections of its Forecast tab, instead of tabs that only the bottom layout has.
 - **Winter on phones:** On phones, the "Which Winter layout do you prefer?" question now floats above the bottom panels, so it no longer hides the map drawing tools or the Save, Export and layer controls.
