@@ -12,7 +12,7 @@ export const TELEMETRY_EVENTS = [
   'autosave_conflict_shown', 'autosave_conflict_resolved',
   'year_in_forecasting_opened', 'year_in_forecasting_last_scene_reached', 'year_in_forecasting_guess',
   'year_in_forecasting_voice_switched', 'year_in_forecasting_card_downloaded',
-  'desktop_launch',
+  'desktop_launch', 'account_activity_viewed',
 ] as const;
 
 export type TelemetryEvent = (typeof TELEMETRY_EVENTS)[number];
