@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createExampleDoc } from '../core/winterModel';
 import { useWinterForecast } from '../core/useWinterForecast';
-import type { WinterArea } from '../core/winterTypes';
+import type { WinterArea, WinterForecastDoc } from '../core/winterTypes';
 import { trackEvent } from '../../../lib/telemetry/events';
 import { downloadDataUrl, exportMapAsImage, getFormattedDate } from '../../../utils/exportUtils';
 import { WinterBottomWorkspace } from './WinterBottomWorkspace';
@@ -233,7 +233,7 @@ describe('WinterBottomWorkspace', () => {
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete window' }));
     const deleteUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
-    const afterDelete = deleteUpdater?.(mockController.doc);
+    const afterDelete = (deleteUpdater as ((doc: WinterForecastDoc) => WinterForecastDoc) | undefined)?.(mockController.doc);
     expect(afterDelete?.windows.some((window) => window.id === 'w1')).toBe(false);
     expect(afterDelete?.areas.some((area) => area.windowId === 'w1')).toBe(false);
     expect(afterDelete?.timeline.find((entry) => entry.id === 't1')?.windowId).toBeNull();
@@ -242,7 +242,8 @@ describe('WinterBottomWorkspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Timeline' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete entry Storm exits, cold air rushes in' }));
     const entryUpdater = jest.mocked(mockController.updateDoc).mock.calls.at(-1)?.[0];
-    expect(entryUpdater?.(mockController.doc).timeline.some((entry) => entry.id === 't5')).toBe(false);
+    const afterEntryDelete = (entryUpdater as ((doc: WinterForecastDoc) => WinterForecastDoc) | undefined)?.(mockController.doc);
+    expect(afterEntryDelete?.timeline.some((entry) => entry.id === 't5')).toBe(false);
     expect(trackEvent).toHaveBeenCalledWith('winter_timeline_deleted', 'unlinked');
   });
 
