@@ -64,6 +64,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
 - **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
 - **Cloud Library Load button:** The Load button on each cloud card now shows white text on its blue in light mode instead of dark text that was hard to read. Its hover state and the Account page's "Open Cloud Library" button also keep white text readable in both themes.
 
