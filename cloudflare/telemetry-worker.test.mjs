@@ -7,7 +7,7 @@ import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
 import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
-import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
+import { buildEventsDigestQuery, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
 
