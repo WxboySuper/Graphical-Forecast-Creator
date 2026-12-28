@@ -1,0 +1,19 @@
+desktop/test/appx-icons.test.cjs
+  s_11cbbfca7725b2::t_a45a98a0beab94 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "26aa7bf1e7b80ba0d8bad0bc7f403656fd8422df",
+  "prompts": {},
+  "sessions": {
+    "s_11cbbfca7725b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8140a286-d076-4ee2-aeaf-bc0696a5c683",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
