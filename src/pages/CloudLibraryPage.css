@@ -275,14 +275,14 @@
 }
 
 .cloud-cycle-button--load {
-  background: linear-gradient(135deg, var(--button-bg), color-mix(in srgb, var(--button-bg) 82%, white));
+  background: linear-gradient(135deg, var(--button-bg), color-mix(in srgb, var(--button-bg) 90%, white));
   color: var(--button-text);
   border: 1px solid transparent;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--button-bg) 18%, transparent);
 }
 
 .cloud-cycle-button--load:hover:not(:disabled):not([aria-disabled="true"]) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--button-bg) 92%, white), color-mix(in srgb, var(--button-bg) 70%, white));
+  background: linear-gradient(135deg, var(--button-hover), var(--button-bg));
 }
 
 .cloud-cycle-button--ghost {
@@ -445,13 +445,13 @@
 }
 
 .dark-mode .cloud-cycle-button--load {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--button-bg) 78%, #8fa0ff), color-mix(in srgb, var(--button-bg) 92%, #5967f2));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--button-bg) 88%, #8fa0ff), color-mix(in srgb, var(--button-bg) 92%, #5967f2));
   color: #fff;
   box-shadow: 0 12px 30px rgba(61, 77, 214, 0.26);
 }
 
 .dark-mode .cloud-cycle-button--load:hover:not(:disabled):not([aria-disabled="true"]) {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--button-bg) 86%, #9ca9ff), color-mix(in srgb, var(--button-bg) 100%, #6371ff));
+  background: linear-gradient(135deg, var(--button-hover), var(--button-bg));
 }
 
 .dark-mode .cloud-cycle-button--load[aria-disabled="true"]:hover {
