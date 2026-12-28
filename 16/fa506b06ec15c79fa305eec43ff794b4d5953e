@@ -1,0 +1,23 @@
+src/components/Winter/WinterStage3Controls.tsx
+  s_4f0d7f36bb24a0::t_3f2dbe107124e0 120
+src/components/Winter/core/Winter.css
+  s_4f0d7f36bb24a0::t_3f2dbe107124e0 2013-2027
+CHANGELOG.md
+  s_4f0d7f36bb24a0::t_67d41122e0297e 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "16fa506b06ec15c79fa305eec43ff794b4d5953e",
+  "prompts": {},
+  "sessions": {
+    "s_4f0d7f36bb24a0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "617e8104-7e18-4bc6-876f-582461e59201",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
