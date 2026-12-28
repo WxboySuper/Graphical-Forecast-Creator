@@ -18,6 +18,7 @@
   --input-border: #ced4da;
   --button-bg: #0062cc;
   --button-hover: #004a99;
+  --button-text: #ffffff;
   --link-color: #3f51b5;
   --link-hover: #303f9f;
   --semantic-success-bg: #1e7e34;
@@ -91,6 +92,7 @@
   --input-bg: #2d2d2d;
   --input-border: #404040;
   --button-bg: #2563eb;
+  --button-text: #ffffff;
   --button-hover: #1d4ed8;
   --link-color: #60a5fa;
   --link-hover: #93c5fd;
