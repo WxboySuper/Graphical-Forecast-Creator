@@ -95,6 +95,36 @@ const mountWinterMap = (
   };
 };
 
+/**
+ * Frames the map on saved areas that arrive after mount, once, unless the user has already
+ * dragged or clicked the map. Each check is its own early return to keep the hook simple.
+ */
+const useLateAreaFrame = (readyMap: OLMap | null, doc: WinterForecastDoc): void => {
+  const framedOnAreasRef = useRef(false);
+  const userUsedMapRef = useRef(false);
+
+  useEffect(() => {
+    if (!readyMap) return undefined;
+    const markUserUse = () => { userUsedMapRef.current = true; };
+    readyMap.on('pointerdrag', markUserUse);
+    readyMap.on('click', markUserUse);
+    return () => {
+      readyMap.un('pointerdrag', markUserUse);
+      readyMap.un('click', markUserUse);
+    };
+  }, [readyMap]);
+
+  useEffect(() => {
+    if (!readyMap) return;
+    if (framedOnAreasRef.current) return;
+    if (userUsedMapRef.current) return;
+    if (!hasWinterOpeningAreas(doc, doc.activeWindowId)) return;
+    if (!hasPositiveSize(readyMap)) return;
+    framedOnAreasRef.current = true;
+    fitToOpeningBounds(readyMap, getWinterOpeningBounds(doc, doc.activeWindowId));
+  }, [readyMap, doc]);
+};
+
 export interface WinterMapProps {
   doc: WinterForecastDoc;
   activeWindowId: string | null;
@@ -116,31 +146,13 @@ export const WinterMap: React.FC<WinterMapProps> = (props) => {
   const [readyMap, setReadyMap] = useState<OLMap | null>(null);
   // The map opens on the forecast as it was when it mounted.
   const openingDocRef = useRef(doc);
-  // Saved areas often arrive after mount. Frame on them once, unless the user already used the map.
-  const framedOnAreasRef = useRef(false);
-  const userUsedMapRef = useRef(false);
 
   useEffect(() => {
     onMapReadyRef.current = onMapReady;
   }, [onMapReady]);
 
-  useEffect(() => {
-    if (!readyMap) return undefined;
-    const markUserUse = () => { userUsedMapRef.current = true; };
-    readyMap.on('pointerdrag', markUserUse);
-    readyMap.on('click', markUserUse);
-    return () => {
-      readyMap.un('pointerdrag', markUserUse);
-      readyMap.un('click', markUserUse);
-    };
-  }, [readyMap]);
-
-  useEffect(() => {
-    if (!readyMap || framedOnAreasRef.current || userUsedMapRef.current) return;
-    if (!hasWinterOpeningAreas(doc, doc.activeWindowId) || !hasPositiveSize(readyMap)) return;
-    framedOnAreasRef.current = true;
-    fitToOpeningBounds(readyMap, getWinterOpeningBounds(doc, doc.activeWindowId));
-  }, [readyMap, doc]);
+  // Saved areas often arrive after mount; frame on them once (see useLateAreaFrame).
+  useLateAreaFrame(readyMap, doc);
 
   useEffect(() => {
     if (!targetRef.current) return undefined;
