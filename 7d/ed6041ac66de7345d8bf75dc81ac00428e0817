@@ -1,0 +1,39 @@
+src/store/forecastSlice.ts
+  s_6dd8fb72e3c3bb::t_b73f50a4f63012 793-795
+src/components/Map/OpenLayersForecastMap.tsx
+  s_6dd8fb72e3c3bb::t_3fec2f28f1e049 150-151
+  s_6dd8fb72e3c3bb::t_75f1b546aa6f2d 193-194,244-245,510-511,795-796
+src/store/customFeatureReducers.ts
+  s_6dd8fb72e3c3bb::t_3a6eaf65a77033 4,9-14,43-75
+src/components/Map/openLayersForecastDrawHandlers.test.ts
+  s_6dd8fb72e3c3bb::t_0e9536c55ab275 19,158-160,192-193,276-277
+src/components/Map/openLayersForecastFeatureHandlers.ts
+  s_6dd8fb72e3c3bb::t_b73f50a4f63012 11,15,19-20,28,40-49,51,57
+src/store/forecastSlice.custom.test.ts
+  s_6dd8fb72e3c3bb::t_8da2db4b8292a9 120
+src/components/Map/openLayersForecastFeatureHandlers.test.ts
+  s_6dd8fb72e3c3bb::t_8da2db4b8292a9 114,182
+  s_6dd8fb72e3c3bb::t_3592f60abd5b1d 73-74,76
+  s_6dd8fb72e3c3bb::t_f50a333580d115 5,24
+  s_6dd8fb72e3c3bb::t_f8fc4d5772e963 139
+src/components/Map/openLayersForecastDrawHandlers.ts
+  s_6dd8fb72e3c3bb::t_b73f50a4f63012 12,21-22,38,46,75,81,106
+src/components/Map/useForecastMapReduxState.ts
+  s_6dd8fb72e3c3bb::t_43f0b807f783e6 42-43,66-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ded6041ac66de7345d8bf75dc81ac00428e0817",
+  "prompts": {},
+  "sessions": {
+    "s_6dd8fb72e3c3bb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb2e-50e4-7ae1-ab87-d55b10ef7a4d",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
