@@ -22,6 +22,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Desktop maps:** OpenStreetMap map backgrounds, including the one on Monitor, load in the desktop app again instead of showing "403 Access blocked".
 - **Tools bar at 1280px:** "Estimate population" stays on the same row as the other tools instead of wrapping alone.
 - **Account dashboard:** The signed-in Account page now shows your name, plan, and account totals at the top, with preferences and billing side by side.
+- **Account forecast activity:** The signed-in Account page shows a six-month activity grid with one square per day, darker for more forecasts that day. It counts the forecasts you still have saved on this device, plus your cloud saves for Premium accounts, and a forecast saved both ways counts once.
 - **Saved history at sign-in switch:** Forecast history and drafts saved on this device now follow your account when the new sign-in gives it a new account ID.
 - **Monitor map background:** The Monitor page map loads on the web again instead of staying blank.
 - **Saved cycle dates:** History and Copy from Previous show the forecast's own date instead of the day before.
@@ -60,6 +61,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Usage digest splits live and beta:** The daily usage digest headlines live visitors, active users, features and pages, and adds a short beta section, so beta traffic no longer inflates the live numbers. Days before this change still mix both.
 
 #### Fixed
+
+- **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and the totals never go down.
 
 - **No second subscription:** If your Premium subscription is still open (including past due or paused), starting a new upgrade now says you already have a subscription and points you to Manage Subscription, instead of opening a second checkout. Accounts whose subscription has ended can still subscribe.
 - **Desktop error reports:** The desktop beta now sends error reports to Sentry, the same way the website does.
