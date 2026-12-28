@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_6a063d2a467b33::t_6eb6609d4ea49f 69
+src/components/Map/accessibleMapConfig.ts
+  s_6a063d2a467b33::t_be15564482678a 11,43,55-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9857e497ae984cf07cd99f99f4a2fe2c04c7e87",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
