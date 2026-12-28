@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_432c16d64fe191::t_da84ce87969f4f 48
+public/_headers
+  s_432c16d64fe191::t_ce2b4c24c41647 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82b34ccf13f78480ffe06ad1102d2aff8f0f2794",
+  "prompts": {},
+  "sessions": {
+    "s_432c16d64fe191": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b72afb86-462b-4694-8b20-eb287d5913de",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
