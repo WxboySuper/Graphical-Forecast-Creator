@@ -73,6 +73,7 @@ export const handleForecastDrawEnd = (
         } else {
           captureException(new Error("Custom polygon trim output failed validation; the original geometry was kept."), {
             tags: { featureOperation: "trim-custom-draw" },
+            extra: { failedCount: 1 },
           });
           options.dispatch(addCustomFeature(customFeature));
         }

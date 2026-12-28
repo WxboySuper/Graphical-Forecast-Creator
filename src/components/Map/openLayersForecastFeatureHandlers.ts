@@ -40,6 +40,7 @@ export const handleModifiedFeatures = (
             } else {
               captureException(new Error("Custom polygon trim output failed validation; the edited geometry was kept."), {
                 tags: { featureOperation: "trim-custom-edit" },
+                extra: { failedCount: 1 },
               });
               dispatch(updateCustomFeature(customFeature));
             }
