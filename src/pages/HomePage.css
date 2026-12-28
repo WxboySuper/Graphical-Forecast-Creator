@@ -1711,11 +1711,6 @@ body.dark-mode .home-concept-page button.home-concept-link * {
 }
 
 .home-concept-disclosure {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
     width: 100%;
     margin: 1.25rem 0 0;
     padding: 0 1rem 1.25rem;
@@ -1726,16 +1721,12 @@ body.dark-mode .home-concept-page button.home-concept-link * {
 }
 
 .home-concept-disclosure svg {
-    flex-shrink: 0;
+    display: inline;
+    width: 0.95rem;
+    height: 0.95rem;
+    margin: 0 0.35rem -0.12rem 0;
+    vertical-align: baseline;
     color: var(--button-bg);
-}
-
-.home-concept-disclosure span {
-    max-width: 52rem;
-}
-
-.home-concept-disclosure .font-medium {
-    font-weight: 500;
 }
 
 .home-concept-disclosure a {
