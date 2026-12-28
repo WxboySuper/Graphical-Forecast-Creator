@@ -2,6 +2,7 @@ import { produce } from 'immer';
 import type { ThunkAction } from '@reduxjs/toolkit';
 import type { UnknownAction } from 'redux';
 import type { OutlookData, DayType } from '../types/outlooks';
+import type { CustomLayerCollection } from '../types/customProducts';
 import type { TrimOutlookDataResult } from '../utils/outlookPolygonMasking/trimOutlookData';
 import type { LandMaskStrategy } from '../utils/outlookPolygonMasking/types';
 import type { RootState } from './index';
@@ -24,7 +25,7 @@ export const trimCurrentDayOutlooksToLand = ({
     return;
   }
 
-  const [{ getCachedLandMask }, { trimOutlookDataInPlace }] = await Promise.all([
+  const [{ getCachedLandMask }, trimModule] = await Promise.all([
     import('../utils/outlookPolygonMasking/landMaskRuntime'),
     import('../utils/outlookPolygonMasking/trimOutlookData'),
   ]);
@@ -33,18 +34,23 @@ export const trimCurrentDayOutlooksToLand = ({
     return;
   }
 
-  let result: TrimOutlookDataResult | null = null;
+  // One result covers standard outlook maps and custom layer features together.
+  const result: TrimOutlookDataResult = trimModule.createTrimResult();
   const data = produce(dayData.data, (draft) => {
-    result = trimOutlookDataInPlace(draft as unknown as OutlookData, landMask, strategy);
+    trimModule.trimOutlookDataInPlace(draft as unknown as OutlookData, landMask, strategy, result);
   });
+  const customLayers = dayData.customLayers
+    ? produce(dayData.customLayers, (draft) => {
+      trimModule.trimCustomLayersInPlace(draft as unknown as CustomLayerCollection, landMask, strategy, result);
+    })
+    : undefined;
 
-  if (result) {
-    dispatch(applyTrimmedCurrentDayOutlooks({
-      day: targetDay,
-      cycleGeneration,
-      cycleDate,
-      data,
-      result,
-    }));
-  }
+  dispatch(applyTrimmedCurrentDayOutlooks({
+    day: targetDay,
+    cycleGeneration,
+    cycleDate,
+    data,
+    customLayers,
+    result,
+  }));
 };

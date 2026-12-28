@@ -11,8 +11,8 @@ import type { AddToastFn } from '../components/Layout';
 import { ensureLandMask } from '../utils/outlookPolygonMasking/landMaskRuntime';
 import type { LandMaskStrategy } from '../utils/outlookPolygonMasking/types';
 import { trimOutlookGeometry } from '../utils/outlookPolygonMasking/trimOutlookGeometry';
+import { hasTrimmableOutlookPolygons } from '../utils/outlookPolygonMasking/trimOutlookData';
 import type { Polygon, MultiPolygon } from 'geojson';
-import type { OutlookType } from '../types/outlooks';
 
 interface UseTrimCurrentDayOutlooksOptions {
   addToast: AddToastFn;
@@ -37,6 +37,9 @@ export const useTrimCurrentDayOutlooks = ({ addToast }: UseTrimCurrentDayOutlook
   const cycleDate = useSelector((state: RootState) => state.forecast.forecastCycle.cycleDate);
   const cycleGeneration = useSelector((state: RootState) => state.forecast.cycleGeneration);
   const currentOutlooks = useSelector(selectCurrentOutlooks);
+  const currentCustomLayers = useSelector(
+    (state: RootState) => state.forecast.forecastCycle.days[state.forecast.forecastCycle.currentDay]?.customLayers,
+  );
   const [isTrimming, setIsTrimming] = useState(false);
 
   const trimCurrentDayOutlooks = useCallback(async () => {
@@ -61,10 +64,7 @@ export const useTrimCurrentDayOutlooks = ({ addToast }: UseTrimCurrentDayOutlook
         return;
       }
 
-      const hasOutlooks = (Object.keys(currentOutlooks) as OutlookType[]).some(
-        (outlookType) => (currentOutlooks[outlookType]?.size ?? 0) > 0,
-      );
-      if (!hasOutlooks) {
+      if (!hasTrimmableOutlookPolygons(currentOutlooks, currentCustomLayers)) {
         addToast(`No outlook polygons to trim on day ${trimDay}.`, 'info');
         return;
       }
@@ -92,7 +92,7 @@ export const useTrimCurrentDayOutlooks = ({ addToast }: UseTrimCurrentDayOutlook
     } finally {
       setIsTrimming(false);
     }
-  }, [addToast, currentDay, currentOutlooks, cycleDate, cycleGeneration, dispatch, store, strategy]);
+  }, [addToast, currentCustomLayers, currentDay, currentOutlooks, cycleDate, cycleGeneration, dispatch, store, strategy]);
 
   return { trimCurrentDayOutlooks, isTrimming };
 };
