@@ -1,0 +1,25 @@
+src/components/Winter/core/winterModel.test.ts
+  s_718fdd871c3d43::t_8c9b337b86c9d6 127,138,146-158
+  s_718fdd871c3d43::t_322f77e019f211 159-160
+src/components/Winter/core/mapBox.test.ts
+  s_718fdd871c3d43::t_8c9b337b86c9d6 45-46,48-49,51-59
+  s_718fdd871c3d43::t_5b8fa262fca6e2 47,50
+src/components/Winter/core/WinterMap.test.tsx
+  s_718fdd871c3d43::t_8c9b337b86c9d6 9,11,13,17,21,88-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5726207c1e52ff872176452918fad2805f49a0f9",
+  "prompts": {},
+  "sessions": {
+    "s_718fdd871c3d43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61bb8549-6eec-4104-8d2a-ab55a2016a6c",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
