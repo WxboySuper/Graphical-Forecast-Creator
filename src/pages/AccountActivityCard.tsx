@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../co
 import { trackEvent } from "../lib/telemetry";
 import { getLocalCalendarDate } from "../utils/localDate";
 import type { AccountForecastHistory } from "./accountForecastHistory";
+import { dayIndexes, targetCellIndex } from "./activityGridNavigation";
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DEFAULT_READOUT = "Hover or focus a day to see its forecasts.";
@@ -67,29 +68,6 @@ export const buildActivityWeeks = (today: Date, countsByDate: ReadonlyMap<string
 };
 
 const LEGEND_LEVELS = [0, 1, 2, 3, 4];
-
-/**
- * Index steps for the arrow keys over the flat list of cells (weeks × 7, Sunday
- * first): left and right move a week, up and down move a day.
- */
-const KEY_STEPS: Record<string, number> = { ArrowRight: 7, ArrowLeft: -7, ArrowDown: 1, ArrowUp: -1 };
-
-/** Indexes of the cells that hold a day (the window's days, not the blank padding). */
-const dayIndexes = (cells: readonly (ActivityDay | null)[]): number[] => (
-  cells.flatMap((day, index) => (day ? [index] : []))
-);
-
-/** Index the key moves to from `current`, or undefined when it does nothing there. */
-export const targetCellIndex = (key: string, current: number, cells: readonly (ActivityDay | null)[]): number | undefined => {
-  if (!Number.isInteger(current)) return undefined;
-  const days = dayIndexes(cells);
-  const step = KEY_STEPS[key];
-  let target: number | undefined;
-  if (step !== undefined) target = current + step;
-  else if (key === "Home") target = days[0];
-  else if (key === "End") target = days[days.length - 1];
-  return target !== undefined && cells[target] ? target : undefined;
-};
 
 /** One day square. The grid moves focus between squares; hovering or focusing shows the day's text. */
 const ActivityCell: React.FC<{
