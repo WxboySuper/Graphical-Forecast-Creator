@@ -43,7 +43,9 @@ Actually exercise user-visible changes (browser/Playwright), not just static tes
 
 ### Backports
 
-Every fix and feature lands on `main` first. To ship a change in a minor release of the current production line, add `backport-2.x` to its PR before or after merge. The `Maintenance | Backport` workflow opens `backport/<pr>-to-2.x` against `stable/2.x`, cherry-picking the main merge commit without `CHANGELOG.md`. Backport PRs use `Changelog-Impact: hotfix`, or `none` with the same `Changelog-Reason` as the source PR when it waived a changelog entry. Foundations and refactors may be backported; major features are a maintainer decision.
+**2.x is closed to backports. Everything goes to `main` (v3).** Only an emergency on the live site goes to `stable/2.x`, and only when the maintainer says so. The rest of this section describes the mechanics for that case.
+
+Every fix and feature lands on `main` first. For an approved emergency, add `backport-2.x` to its PR before or after merge. The `Maintenance | Backport` workflow opens `backport/<pr>-to-2.x` against `stable/2.x`, cherry-picking the main merge commit without `CHANGELOG.md`. Backport PRs use `Changelog-Impact: hotfix`, or `none` with the same `Changelog-Reason` as the source PR when it waived a changelog entry. Foundations and refactors may be backported; major features are a maintainer decision.
 
 Conflicts produce a draft PR labelled `backport-conflict`, with conflict markers committed on the backport branch. Resolve them there. To retry or backport an older PR, run **Maintenance | Backport** from Actions with the PR number and optional stable line.
 
