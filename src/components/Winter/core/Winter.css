@@ -1987,6 +1987,10 @@ button.winter-timeline__link:hover {
     border-right: 1px solid var(--border-color);
   }
 
+  .winter-rail .winter-form .winter-field-row--window {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .winter-legend__panel {
     max-height: 50vh;
   }
