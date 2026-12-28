@@ -10,8 +10,8 @@
   "vars": {
     "DISCORD_PING_USER_ID": "525942394986823685",
     "FIREBASE_PROJECT_ID": "graphical-forecast-creator",
-    "CLERK_ISSUER": "",
-    "CLERK_JWT_KEY": "",
+    "CLERK_ISSUER": "https://clerk.gfcweather.com",
+    "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnUdm5waXuPiG0PZr7X1E\nx6irf68RI/HWvirLLw3b3iemZD3ZrS5NOBImcxXGThUOZ4RIRCqAmv6YG5jVkfW3\nfKhCmwossaGN05ZowOz5kfJECUSTI+q5zWU7oAm9iX5lXg5hQQ0o1xmSOWxVxMmq\nWlinbga/Gh6U5YxzGkun8oEyyLMj05h+sTgvugQhmpcH/c+YQEtk32ZuEB5IkdZS\nW7Wlb0ybPDyYjC1ZlIg+NOtCDXyqmhGzIJCAA0aXWNvo8Wk9Rndq6LyEOC9s60sM\ndVArHOes3TsWeLvEi5qCyiowfRl1qydiTBGfH8+7CcInbDRob0XUobURtZAhcmCv\n8QIDAQAB\n-----END PUBLIC KEY-----",
     "CLERK_AUTHORIZED_PARTIES": "https://beta.gfcweather.com,https://app.gfcweather.com",
     "CF_ACCESS_TEAM_DOMAIN": "mute-pine-62f8.cloudflareaccess.com",
     "CF_ACCESS_AUD": "a76998abf2df466ed7365845106b88cc51c361aa297f7063e54a09dbd1d07466",
