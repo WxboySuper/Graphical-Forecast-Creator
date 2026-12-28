@@ -15,7 +15,7 @@ Vertex editing uses the existing Pan mode and outlook-panel tier selection — n
 
 ## Implementation
 
-- `OpenLayersForecastMap.tsx` — `Modify` filter matches `drawingState.activeProbability` or active custom category; vertex `deleteCondition`; one-line Pan help on map toolbar
+- `openLayersForecastEditInteractions.ts` — `Modify` filter matches `drawingState.activeProbability` or active custom category. OpenLayers only applies the filter when a feature is added or changes, so `refreshFilters()` rebuilds both `Modify` interactions; `OpenLayersForecastMap.tsx` calls it when tier, probability, outlook type, custom mode or category changes. Vertex `deleteCondition`; one-line Pan help on map toolbar
 - `OpenLayersForecastMap.tsx` handles `modifyend` through `handleModifiedFeatures` and dispatches `updateFeaturesBatch` for outlook geometry.
 - `forecastSlice.ts` — `updateFeaturesBatch` reducer
 

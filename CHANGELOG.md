@@ -65,6 +65,7 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- **Polygon dragging after a tier switch:** Polygons and vertices from another outlook tier or custom category can be dragged again after you switch tiers or categories, instead of the map panning when you grab them.
 - **Account totals:** "Total forecasts made" and "Total cycles made" on the Account page now include cloud saves for Premium accounts, so they no longer show 0 for an account whose forecasts are only in the cloud. Each forecast saved both ways counts once, and deleting a cloud save does not lower the totals once the account has seen it.
 - **AI development disclosure on home:** The AI Development Disclosure is back on the default home page. It sits as a quiet line at the bottom, under the contact line, for signed-out and signed-in visitors. Its problem-reporting line offers the feedback form first, then the GFC Support Discord and GitHub Issues.
 - **Population estimate:** The app now allows requests to the WorldPop API, so affected population estimates can load.
