@@ -66,6 +66,8 @@ All notable changes to GFC are recorded here. Entries focus on changes users can
 - **Feedback and active counts while signed in:** Sending feedback and the active-user count work with your Clerk sign-in again. They were returning an error for Clerk sign-ins.
 #### Fixed
 
+- Winter window start and end fields in the desktop sidebar now have enough width to show full date and time values.
+
 - **Border and coastal trim on custom layers:** Trim now removes or shortens custom outlook layer polygons outside the land mask, like the standard outlooks. Undo and redo restore them. A day with only custom polygons no longer says there is nothing to trim.
 - **Winter map panning:** The Winter map pans and zooms past the Great Lakes area like the Severe map, and the box tool works wherever the map is. The map opens on the continental US, or on your areas when the forecast already has some.
 - **Polygon dragging after a tier switch:** Polygons and vertices from another outlook tier or custom category can be dragged again after you switch tiers or categories, instead of the map panning when you grab them.
