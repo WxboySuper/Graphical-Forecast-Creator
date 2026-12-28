@@ -7,6 +7,7 @@ import { withPing } from './discord-ping.mjs';
 import { countKind, pingChannel } from './telemetry/channel.mjs';
 import { resetKeyCache } from './feedback/auth.mjs';
 import { clerkEnv, clerkSessionToken, clerkSigningKey } from './clerk-session-test-helpers.mjs';
+import { firebaseIdToken, firebaseProject, firebaseSigningKey } from './firebase-test-helpers.mjs';
 import { buildEventsDigestQuery, DEFAULT_DASHBOARD_URL, DIGEST_CRON, PURGE_CRON, sendDailyDigest } from './telemetry/digest.mjs';
 import { dailyHash, purgeOldDedupe, recordUnique } from './telemetry/daily-counts.mjs';
 import { buildEventsQuery, buildLocationsQuery, buildPagesQuery, parseDays, parseEventFilters, readAdminData } from './telemetry/admin.mjs';
@@ -199,31 +200,20 @@ test('visit and active accept the body-less pings the app and marketing site act
   assert.equal(eventNoType.status, 400);
 });
 
-// Throwaway Firebase-style signing key, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
-const firebaseProject = 'gfc-test';
-const firebaseKid = 'firebase-test-key';
-const firebaseSigning = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
-const firebaseJwk = { ...(await crypto.subtle.exportKey('jwk', firebaseSigning.publicKey)), kid: firebaseKid };
-async function firebaseIdToken(sub) {
-  const header = base64url({ alg: 'RS256', kid: firebaseKid });
-  const seconds = Math.floor(NOW / 1000);
-  const payload = base64url({ iss: `https://securetoken.google.com/${firebaseProject}`, aud: firebaseProject, exp: seconds + 3600, iat: seconds, auth_time: seconds, sub });
-  const message = `${header}.${payload}`;
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', firebaseSigning.privateKey, new TextEncoder().encode(message));
-  return `${message}.${Buffer.from(signature).toString('base64url')}`;
-}
+// Firebase-style signing key shared with the Clerk suite, generated per run. The JWKS endpoint is replaced by env.JWKS_FETCH.
+const firebaseKey = await firebaseSigningKey();
 const activeEnv = (allowedOrigins) => {
   resetKeyCache();
   return Object.assign(baseEnv(), {
     FIREBASE_PROJECT_ID: firebaseProject,
     TELEMETRY_ALLOWED_ORIGINS: allowedOrigins,
-    JWKS_FETCH: async () => Response.json({ keys: [firebaseJwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
+    JWKS_FETCH: async () => Response.json({ keys: [firebaseKey.jwk] }, { headers: { 'cache-control': 'max-age=3600' } }),
   });
 };
 
 test('successful active pings count live users, beta users apart, and localhost not at all', async () => {
   const env = activeEnv('https://beta.gfcweather.com,https://app.gfcweather.com,http://localhost:5173');
-  const ping = (origin, sub) => firebaseIdToken(sub).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
+  const ping = (origin, sub) => firebaseIdToken(firebaseKey, { sub, nowMs: NOW }).then((token) => post('/v1/active', { env, headers: { origin, authorization: `Bearer ${token}` } }));
   const liveCount = () => env.TELEMETRY_DB.counts.get('active|2026-11-17');
   const betaCount = () => env.TELEMETRY_DB.counts.get('beta_active|2026-11-17');
 
