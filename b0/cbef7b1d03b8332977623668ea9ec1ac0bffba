@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_6a063d2a467b33::t_7e28860c7341f6 68-69
+desktop/test/appx-icons.test.cjs
+  s_6a063d2a467b33::t_b16ab4c892a0fd 1-28
+src/darkMode.css
+  s_6a063d2a467b33::t_e5be2466358811 21,95
+src/pages/AccountPage.css
+  s_6a063d2a467b33::t_dd0e7814f8e996 446
+src/pages/CloudLibraryPage.css
+  s_6a063d2a467b33::t_8912ef1f0b491f 278,285,448,454
+src/pages/primaryButtonTokens.css.test.ts
+  s_6a063d2a467b33::t_099a17fe2dfed1 1-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b0cbef7b1d03b8332977623668ea9ec1ac0bffba",
+  "prompts": {},
+  "sessions": {
+    "s_6a063d2a467b33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be414e36-72ba-4b49-af56-43015ba807ce",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
