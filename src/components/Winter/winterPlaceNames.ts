@@ -5,7 +5,7 @@ import type { WinterLayout } from '../../pages/WinterPage';
  * and Layers tabs; the sidebar keeps both as sections of its Forecast tab.
  */
 export const windowsPlace = (layout: WinterLayout): string =>
-  (layout === 'sidebar' ? "the Forecast tab's Windows section" : 'the Windows tab');
+  (layout === 'sidebar' ? "the Forecast tab's Time windows section" : 'the Windows tab');
 
 export const layersPlace = (layout: WinterLayout): string =>
   (layout === 'sidebar' ? "the Forecast tab's Layers section" : 'the Layers tab');

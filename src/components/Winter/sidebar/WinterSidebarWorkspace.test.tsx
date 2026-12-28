@@ -124,8 +124,8 @@ describe('WinterSidebarWorkspace', () => {
 
   it('points the sidebar notices at Forecast tab sections, never at a Windows or Layers tab', () => {
     const { store } = renderWorkspace();
-    expect(screen.getByText("Create a time window in the Forecast tab's Windows section to draw areas.")).toBeInTheDocument();
-    expect(screen.getByText("No active time window. Pick or create one in the Forecast tab's Windows section.")).toBeInTheDocument();
+    expect(screen.getByText("Create a time window in the Forecast tab's Time windows section to draw areas.")).toBeInTheDocument();
+    expect(screen.getByText("No active time window. Pick or create one in the Forecast tab's Time windows section.")).toBeInTheDocument();
     expect(screen.queryByText(/Windows tab/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'New window' }));
