@@ -17,14 +17,19 @@ import { useCloudCycles } from "../hooks/useCloudCycles";
 import type { CloudCycleMetadata } from "../types/cloudCycles";
 import type { RootState } from "../store";
 import { selectForecastCycle, selectSavedCyclesForActiveWorkspace } from "../store/forecastSlice";
+import { resolveForecastWorkspaceId } from "../config/forecastWorkspaces";
+import { countForecastMetrics } from "../utils/forecastMetrics";
 import { computeHomeStats } from "./homeUtils";
 import { formatLastActiveDate, type SyncStatusMeta } from "./accountPageUtils";
 import {
-  type AccountForecastHistory,
+  type AccountLifetimeTotals,
   cloudForecasts,
   combineAccountForecasts,
+  combineLifetimeTotals,
+  forecastKey,
   readDeviceForecasts,
 } from "./accountForecastHistory";
+import { recordCloudSightings } from "./accountCloudSightings";
 import { AccountActivityCard } from "./AccountActivityCard";
 import { AccountBillingCard } from "./AccountBillingCard";
 import { AccountDeletionCard } from "./AccountDeletionCard";
@@ -72,35 +77,25 @@ export const AccountDashboardHeader: React.FC<{
 };
 
 /**
- * Activity counted on this device, plus the account's last active day. Cloud
- * saves with no device copy are added on top, so the lifetime numbers only grow.
+ * Lifetime totals across this device and the cloud saves the account has had,
+ * plus the account's last active day. Only the streak is device-only.
  */
-const DeviceActivityCard: React.FC<{ lastActive: string; history: AccountForecastHistory }> = ({ lastActive, history }) => {
-  const forecastCycle = useSelector(selectForecastCycle);
-  const savedCycles = useSelector(selectSavedCyclesForActiveWorkspace);
-  const lifetimeStats = useSelector((state: RootState) => state.forecast.lifetimeCycleStats);
-  const localStats = useMemo(
-    () => computeHomeStats(forecastCycle, savedCycles, lifetimeStats),
-    [forecastCycle, savedCycles, lifetimeStats],
-  );
-  const cloudOnlyDays = history.cloudOnly.reduce((total, forecast) => total + forecast.forecastDays, 0);
-
-  return (
-    <Card className="account-surface-card">
-      <CardHeader className="account-section-header">
-        <CardTitle className="text-xl">On this device</CardTitle>
-        <p className="account-support-copy">Last active day: <strong>{lastActive}</strong></p>
-      </CardHeader>
-      <CardContent className="account-section-content">
-        <div className="account-dash-local">
-          <SummaryTile label="Forecast streak" value={`${localStats.forecastStreak}`} />
-          <SummaryTile label="Total forecasts made" value={`${localStats.totalForecastsMade + cloudOnlyDays}`} />
-          <SummaryTile label="Total cycles made" value={`${localStats.totalCyclesMade + history.cloudOnly.length}`} />
-        </div>
-      </CardContent>
-    </Card>
-  );
-};
+const TotalsCard: React.FC<{ lastActive: string; totals: AccountLifetimeTotals; streak: number }> = ({ lastActive, totals, streak }) => (
+  <Card className="account-surface-card">
+    <CardHeader className="account-section-header">
+      <CardTitle className="text-xl">Forecast totals</CardTitle>
+      <p className="account-support-copy">Last active day: <strong>{lastActive}</strong></p>
+    </CardHeader>
+    <CardContent className="account-section-content">
+      <div className="account-dash-local">
+        <SummaryTile label="Streak on this device" value={`${streak}`} />
+        <SummaryTile label="Total forecasts made" value={`${totals.forecasts}`} />
+        <SummaryTile label="Total cycles made" value={`${totals.cycles}`} />
+      </div>
+      <p className="account-support-copy">Totals include your cloud saves. The streak counts this device only.</p>
+    </CardContent>
+  </Card>
+);
 
 const NO_CLOUD_CYCLES: CloudCycleMetadata[] = [];
 
@@ -119,11 +114,40 @@ export const AccountMetrics: React.FC<{ children: React.ReactNode }> = ({ childr
   const { user } = useAuth();
   const cloud = useCloudCycles();
   const savedCycles = useSelector((state: RootState) => state.forecast.savedCycles);
+  const activeSavedCycles = useSelector(selectSavedCyclesForActiveWorkspace);
+  const forecastCycle = useSelector(selectForecastCycle);
+  const workspaceId = useSelector((state: RootState) => state.forecast.workspaceId);
+  const lifetimeStats = useSelector((state: RootState) => state.forecast.lifetimeCycleStats);
   const cloudCycles = premiumActive ? cloud.cycles : NO_CLOUD_CYCLES;
-  const history = useMemo(() => combineAccountForecasts(
-    user ? readDeviceForecasts(user.uid, savedCycles) : [],
-    cloudForecasts(cloudCycles),
-  ), [user, savedCycles, cloudCycles]);
+  const userId = user?.uid;
+  const deviceForecasts = useMemo(
+    () => (userId ? readDeviceForecasts(userId, savedCycles) : []),
+    [userId, savedCycles],
+  );
+  const liveCloud = useMemo(() => cloudForecasts(cloudCycles), [cloudCycles]);
+  const history = useMemo(() => combineAccountForecasts(deviceForecasts, liveCloud), [deviceForecasts, liveCloud]);
+  const totals = useMemo<AccountLifetimeTotals>(() => {
+    const sightings = userId ? recordCloudSightings(userId, liveCloud) : [];
+    const base = lifetimeStats
+      ? { forecasts: lifetimeStats.totalForecastsMade, cycles: lifetimeStats.totalCyclesMade }
+      : {
+        forecasts: savedCycles.reduce((total, cycle) => total + cycle.stats.forecastDays, 0),
+        cycles: savedCycles.length,
+      };
+    return combineLifetimeTotals({
+      base,
+      openForecast: {
+        key: forecastKey(resolveForecastWorkspaceId(workspaceId), forecastCycle.cycleDate),
+        forecastDays: countForecastMetrics(forecastCycle).forecastDays,
+      },
+      deviceKeys: new Set(deviceForecasts.map((forecast) => forecast.key)),
+      sightings,
+    });
+  }, [userId, liveCloud, lifetimeStats, savedCycles, workspaceId, forecastCycle, deviceForecasts]);
+  const streak = useMemo(
+    () => computeHomeStats(forecastCycle, activeSavedCycles, lifetimeStats).forecastStreak,
+    [forecastCycle, activeSavedCycles, lifetimeStats],
+  );
   const show = (value: number) => (loading ? "Loading..." : `${value}`);
 
   return (
@@ -140,9 +164,10 @@ export const AccountMetrics: React.FC<{ children: React.ReactNode }> = ({ childr
 
       <div className="account-signed-grid">
         <div className="account-main-stack">
-          <DeviceActivityCard
+          <TotalsCard
             lastActive={loading ? "Loading..." : formatLastActiveDate(metrics.lastActiveDate)}
-            history={history}
+            totals={totals}
+            streak={streak}
           />
           <AccountActivityCard history={history} includesCloud={premiumActive} />
           {children}

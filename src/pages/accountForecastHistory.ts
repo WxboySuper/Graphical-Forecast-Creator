@@ -27,13 +27,18 @@ export interface AccountForecastHistory {
   forecasts: AccountForecast[];
   /** Forecast count per cycle date, each workspace's forecast counted once. */
   countsByDate: Map<string, number>;
-  /** Cloud copies with no device copy. Device totals add these on top of their own numbers. */
-  cloudOnly: AccountForecast[];
+}
+
+/** Forecasts and saves counted for the lifetime totals. */
+export interface AccountLifetimeTotals {
+  forecasts: number;
+  cycles: number;
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const forecastKey = (workspaceId: string, date: string): string => `${workspaceId}|${date}`;
+/** Identifies one forecast: its workspace and forecast cycle date. */
+export const forecastKey = (workspaceId: string, date: string): string => `${workspaceId}|${date}`;
 
 const toEpoch = (value: string): number => {
   const time = Date.parse(value);
@@ -82,10 +87,20 @@ export const readDeviceForecasts = (userId: string, savedCycles: SavedCycle[]): 
   }));
 };
 
+/**
+ * A cloud save with no forecast days, outlooks or features is blank, like an
+ * empty device save, so it is not forecast activity. Metadata missing a count
+ * reads as zero, so only all-zero metadata counts as blank.
+ */
+const isBlankCloudSave = (cycle: Partial<CloudCycleMetadata>): boolean => (
+  (cycle.forecastDays ?? 0) <= 0 && (cycle.totalOutlooks ?? 0) <= 0 && (cycle.totalFeatures ?? 0) <= 0
+);
+
 /** Cloud forecasts from metadata only, so listing them never downloads payloads. */
 export const cloudForecasts = (cycles: readonly Partial<CloudCycleMetadata>[]): AccountForecast[] => latestPerKey(
   cycles.flatMap((cycle) => {
     if (typeof cycle.cycleDate !== 'string' || !DATE_PATTERN.test(cycle.cycleDate)) return [];
+    if (isBlankCloudSave(cycle)) return [];
     return [{
       key: forecastKey(resolveForecastWorkspaceId(cycle.workspaceId), cycle.cycleDate),
       date: cycle.cycleDate,
@@ -96,18 +111,42 @@ export const cloudForecasts = (cycles: readonly Partial<CloudCycleMetadata>[]): 
   }),
 );
 
-/** Combines device and cloud records. Pass an empty cloud list for accounts without premium. */
+/** Combines device and cloud records for the activity grid. Pass an empty cloud list for accounts without premium. */
 export const combineAccountForecasts = (
   device: AccountForecast[],
   cloud: AccountForecast[],
 ): AccountForecastHistory => {
-  const deviceKeys = new Set(device.map((record) => record.key));
   const forecasts = latestPerKey([...device, ...cloud]);
   const countsByDate = new Map<string, number>();
   forecasts.forEach(({ date }) => countsByDate.set(date, (countsByDate.get(date) ?? 0) + 1));
-  return {
-    forecasts,
-    countsByDate,
-    cloudOnly: latestPerKey(cloud).filter((record) => !deviceKeys.has(record.key)),
-  };
+  return { forecasts, countsByDate };
+};
+
+export interface LifetimeTotalsInput {
+  /** The device's own lifetime counters, or the saved cycles when they are missing. */
+  base: AccountLifetimeTotals;
+  /** The forecast open in the editor, with its outlook days (zero when blank). */
+  openForecast: { key: string; forecastDays: number };
+  /** Keys of the forecasts the device still holds, whose saves are already in `base`. */
+  deviceKeys: ReadonlySet<string>;
+  /** Cloud forecasts the account has been seen with, including ones since deleted. */
+  sightings: readonly { key: string; forecastDays: number }[];
+}
+
+/**
+ * Lifetime totals for the account page. Each forecast counts once:
+ * - the open forecast adds its days, unless the device already holds a save of it;
+ * - a cloud copy with no device copy adds its days and one cycle;
+ * - a cloud copy of the open forecast adds only the days beyond the open copy.
+ * Nothing here is recomputed from the live cloud list, so deleting a cloud save never lowers a total.
+ */
+export const combineLifetimeTotals = ({ base, openForecast, deviceKeys, sightings }: LifetimeTotalsInput): AccountLifetimeTotals => {
+  const openDays = deviceKeys.has(openForecast.key) ? 0 : openForecast.forecastDays;
+  return sightings.reduce<AccountLifetimeTotals>((totals, sighting) => {
+    if (deviceKeys.has(sighting.key)) return totals;
+    const extraDays = sighting.key === openForecast.key
+      ? Math.max(0, sighting.forecastDays - openForecast.forecastDays)
+      : sighting.forecastDays;
+    return { forecasts: totals.forecasts + extraDays, cycles: totals.cycles + 1 };
+  }, { forecasts: base.forecasts + openDays, cycles: base.cycles });
 };

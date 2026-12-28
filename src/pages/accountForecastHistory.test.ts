@@ -2,7 +2,7 @@
  * Account forecast history: which forecasts the account still has, counted once
  * per workspace and forecast date across the device ledger and cloud cycles.
  */
-import { combineAccountForecasts, cloudForecasts, readDeviceForecasts } from './accountForecastHistory';
+import { combineAccountForecasts, combineLifetimeTotals, cloudForecasts, readDeviceForecasts } from './accountForecastHistory';
 import { getForecastLedgerStorageKey } from '../utils/forecastLedger';
 
 const USER_ID = 'user-1';
@@ -40,7 +40,6 @@ describe('account forecast history', () => {
     );
 
     expect(history.countsByDate.get('2026-03-02')).toBe(1);
-    expect(history.cloudOnly).toEqual([]);
   });
 
   test('counts different workspaces on the same date as separate forecasts', () => {
@@ -63,18 +62,6 @@ describe('account forecast history', () => {
     expect(history.countsByDate.get('2026-03-02')).toBe(1);
   });
 
-  test('reports cloud-only copies with their outlook days for the device totals', () => {
-    storeLedger([ledgerEntry('2026-03-02', '2026-03-02T12:00:00.000Z')]);
-    const history = combineAccountForecasts(
-      readDeviceForecasts(USER_ID, []),
-      cloudForecasts([cloudCycle('2026-03-02'), cloudCycle('2026-03-09', { forecastDays: 3 })]),
-    );
-
-    expect(history.cloudOnly.map(({ date, forecastDays }) => ({ date, forecastDays }))).toEqual([
-      { date: '2026-03-09', forecastDays: 3 },
-    ]);
-  });
-
   test('a later cleared save removes the device copy, so the cloud copy still counts', () => {
     storeLedger([ledgerEntry('2026-03-02', '2026-03-02T12:00:00.000Z')]);
     const cleared = [{
@@ -86,10 +73,76 @@ describe('account forecast history', () => {
       forecastCycle: { cycleDate: '2026-03-02', currentDay: 1, days: {} },
     }];
     const device = readDeviceForecasts(USER_ID, cleared as never);
-    const history = combineAccountForecasts(device, cloudForecasts([cloudCycle('2026-03-02')]));
+    const cloud = cloudForecasts([cloudCycle('2026-03-02')]);
+    const totals = combineLifetimeTotals({
+      base: { forecasts: 0, cycles: 0 },
+      openForecast: { key: 'severe|2026-04-01', forecastDays: 0 },
+      deviceKeys: new Set(device.map((forecast) => forecast.key)),
+      sightings: cloud,
+    });
 
     expect(device).toEqual([]);
-    expect(history.cloudOnly).toHaveLength(1);
+    expect(totals).toEqual({ forecasts: 2, cycles: 1 });
+  });
+
+  describe('lifetime totals', () => {
+    const none = { key: 'severe|2026-04-01', forecastDays: 0 };
+    const sighting = (key: string, forecastDays: number) => ({ key, forecastDays });
+
+    test('adds a cloud copy with no device copy once, with its days', () => {
+      const totals = combineLifetimeTotals({
+        base: { forecasts: 40, cycles: 10 },
+        openForecast: none,
+        deviceKeys: new Set(),
+        sightings: [sighting('severe|2026-03-02', 3), sighting('severe|2026-03-09', 2)],
+      });
+
+      expect(totals).toEqual({ forecasts: 45, cycles: 12 });
+    });
+
+    test('does not add a cloud copy again when the device already holds the forecast', () => {
+      const totals = combineLifetimeTotals({
+        base: { forecasts: 3, cycles: 1 },
+        openForecast: none,
+        deviceKeys: new Set(['severe|2026-03-02']),
+        sightings: [sighting('severe|2026-03-02', 3)],
+      });
+
+      expect(totals).toEqual({ forecasts: 3, cycles: 1 });
+    });
+
+    test('counts the open forecast once when its cloud copy has the same date', () => {
+      const totals = combineLifetimeTotals({
+        base: { forecasts: 0, cycles: 0 },
+        openForecast: { key: 'severe|2026-03-02', forecastDays: 2 },
+        deviceKeys: new Set(),
+        sightings: [sighting('severe|2026-03-02', 2)],
+      });
+
+      expect(totals).toEqual({ forecasts: 2, cycles: 1 });
+    });
+
+    test('an open forecast with more days than its cloud copy keeps its own days', () => {
+      const totals = combineLifetimeTotals({
+        base: { forecasts: 0, cycles: 0 },
+        openForecast: { key: 'severe|2026-03-02', forecastDays: 4 },
+        deviceKeys: new Set(),
+        sightings: [sighting('severe|2026-03-02', 2)],
+      });
+
+      expect(totals).toEqual({ forecasts: 4, cycles: 1 });
+    });
+
+    test('an open forecast already saved on the device adds nothing', () => {
+      const totals = combineLifetimeTotals({
+        base: { forecasts: 3, cycles: 1 },
+        openForecast: { key: 'severe|2026-03-02', forecastDays: 1 },
+        deviceKeys: new Set(['severe|2026-03-02']),
+        sightings: [],
+      });
+
+      expect(totals).toEqual({ forecasts: 3, cycles: 1 });
+    });
   });
 
   test('a blank cloud save with no forecast days, outlooks or features is not forecast activity', () => {
