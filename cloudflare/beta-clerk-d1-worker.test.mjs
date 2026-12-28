@@ -2864,6 +2864,45 @@ test('beta Worker request measurements report response status and duration witho
   assert.doesNotMatch(String(recorder.calls[0].init.body), /test@example\.com|user_beta_test|cus_123456|sub_[A-Za-z0-9]+/);
 });
 
+/** Sends one request through the Worker and returns its response, its single request transaction's tags, and every captured envelope body. */
+const measuredRequest = async (url, init = {}) => {
+  const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
+  const recorder = recordSentryPosts();
+  const pendingDeliveries = [];
+  const ctx = { waitUntil: (promise) => pendingDeliveries.push(promise) };
+  let response;
+  try {
+    response = await worker.fetch(new Request(url, init), env, ctx);
+    await Promise.all(pendingDeliveries);
+  } finally { recorder.restore(); }
+  const transactions = recorder.calls.map((call) => parseSentryEnvelope(call.init.body)).filter(({ item }) => item.type === 'transaction');
+  assert.equal(transactions.length, 1, 'every API request sends exactly one request measurement');
+  return { response, tags: transactions[0].payload.tags, bodies: recorder.calls.map((call) => String(call.init.body)) };
+};
+
+test('request measurements tag the matched route pattern and mark health checks', async () => {
+  const health = await measuredRequest('https://beta.gfcweather.com/api/health?probe=1');
+  assert.equal(health.tags.route, 'GET /api/health');
+  assert.equal(health.tags.health_check, 'yes');
+
+  const billing = await measuredRequest('https://beta.gfcweather.com/api/billing/config');
+  assert.equal(billing.tags.route, 'GET /api/billing/config');
+  assert.equal(billing.tags.health_check, 'no');
+});
+
+test('request measurement route tags never carry IDs, query strings, or unknown raw paths', async () => {
+  const idRequest = await measuredRequest('https://beta.gfcweather.com/api/cloud-cycles/secret-cycle-123?token=abc');
+  assert.equal(idRequest.response.status, 401);
+  assert.equal(idRequest.tags.route, 'GET /api/cloud-cycles/:id');
+  assert.equal(idRequest.tags.health_check, 'no');
+  for (const body of idRequest.bodies) assert.ok(!/secret-cycle-123|token=abc/.test(body), 'envelope must not carry the ID or query string');
+
+  const unknown = await measuredRequest('https://beta.gfcweather.com/api/not-a-route/secret-probe-9');
+  assert.equal(unknown.tags.route, 'unknown');
+  assert.equal(unknown.tags.health_check, 'no');
+  for (const body of unknown.bodies) assert.ok(!/secret-probe-9/.test(body), 'envelope must not carry an unknown raw path');
+});
+
 test('beta Worker Sentry reporting errors do not change the API response', async () => {
   const env = { ...createEnv(), SENTRY_DSN: BETA_SENTRY_DSN };
   const originalFetch = globalThis.fetch;

@@ -11,6 +11,7 @@ import { verifyWebhook } from '@clerk/backend/webhooks';
 import { authenticate, clearAuthProfileCache } from './beta-worker-auth.mjs';
 import { createDesktopSignInTicket } from './beta-desktop-sign-in.mjs';
 import { captureBetaWorkerError, captureBetaWorkerRequest, handleAppHealthCheck, handleHealthCheck, handleSentryTunnel, scrubBetaWorkerText } from './beta-worker-observability.mjs';
+import { betaApiRouteTags } from './beta-worker-route-tags.mjs';
 import { RATE_LIMIT_BINDINGS, isRateLimited, rateLimitedResponse, routeRateLimitResponse } from './beta-worker-rate-limit.mjs';
 import { formatErrorForLog } from './log-scrub.mjs';
 import { serveGuardedAsset } from './asset-guard.mjs';
@@ -2170,7 +2171,8 @@ export default {
     const response = await handleBetaApiRequest(request, env, url, ctx);
     const durationMs = Math.round((performance.now() - started) * 100) / 100;
     try {
-      const reporting = Promise.resolve(captureBetaWorkerRequest(env, response.status, durationMs)).catch(() => false);
+      const routeTags = betaApiRouteTags(request.method, url.pathname);
+      const reporting = Promise.resolve(captureBetaWorkerRequest(env, response.status, durationMs, routeTags)).catch(() => false);
       if (typeof ctx?.waitUntil === 'function') {
         try { ctx.waitUntil(reporting); } catch { reporting.catch(() => {}); }
       } else reporting.catch(() => {});

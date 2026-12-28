@@ -183,15 +183,20 @@ export async function captureBetaWorkerError(env, error, source, fingerprint) {
   }
 }
 
-/** Reports low-cardinality API request measurements. Every API request is sent so Sentry can calculate rates and p95. */
-export async function captureBetaWorkerRequest(env, status, durationMs) {
+/**
+ * Reports low-cardinality API request measurements. Every API request is sent so Sentry can calculate rates and p95.
+ * routeTags comes from betaApiRouteTags: a route pattern and a health_check flag, never a raw path or query string.
+ */
+export async function captureBetaWorkerRequest(env, status, durationMs, routeTags = {}) {
   try {
     const configured = getSentryServerTarget(env);
     if (!configured) return false;
     const { target } = configured;
     const eventId = crypto.randomUUID().replace(/-/g, '');
     const now = Date.now() / 1000;
-    const event = { event_id: eventId, timestamp: now, start_timestamp: now - durationMs / 1000, platform: 'other', transaction: 'Worker API request', type: 'transaction', contexts: { trace: { trace_id: crypto.randomUUID().replace(/-/g, ''), span_id: crypto.randomUUID().replace(/-/g, '').slice(0, 16), op: 'http.server', status_code: status >= 500 ? 'internal_error' : 'ok' } }, spans: [], measurements: { 'http.response.status_code': { value: status }, 'http.server.duration': { value: durationMs, unit: 'millisecond' } }, tags: { service: SENTRY_CLIENT_NAME, status_class: `${Math.floor(status / 100)}xx` } };
+    const route = typeof routeTags.route === 'string' ? routeTags.route : 'unknown';
+    const healthCheck = routeTags.health_check === 'yes' ? 'yes' : 'no';
+    const event = { event_id: eventId, timestamp: now, start_timestamp: now - durationMs / 1000, platform: 'other', transaction: 'Worker API request', type: 'transaction', contexts: { trace: { trace_id: crypto.randomUUID().replace(/-/g, ''), span_id: crypto.randomUUID().replace(/-/g, '').slice(0, 16), op: 'http.server', status_code: status >= 500 ? 'internal_error' : 'ok' } }, spans: [], measurements: { 'http.response.status_code': { value: status }, 'http.server.duration': { value: durationMs, unit: 'millisecond' } }, tags: { service: SENTRY_CLIENT_NAME, status_class: `${Math.floor(status / 100)}xx`, route, health_check: healthCheck } };
     const payload = JSON.stringify(event);
     const dsn = `https://${target.publicKey}@${target.host}/${target.projectId}`;
     const envelope = `${JSON.stringify({ event_id: eventId, dsn })}\n${JSON.stringify({ type: 'transaction', length: new TextEncoder().encode(payload).length })}\n${payload}`;
