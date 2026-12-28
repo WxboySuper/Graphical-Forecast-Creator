@@ -16,7 +16,9 @@ const storeVersion = (version) => {
   if (beta !== undefined && (Number(beta) < 1 || Number(beta) > 998)) {
     throw new Error(`Beta number must be 1-998 for a Store version: ${version}`);
   }
-  return `${major}.${minor}.${Number(patch) * 1000 + Number(beta ?? 999)}.0`;
+  const parts = [Number(major), Number(minor), Number(patch) * 1000 + Number(beta ?? 999)];
+  if (parts.some((part) => part > 65535)) throw new Error(`Store version parts stop at 65535: ${version}`);
+  return `${parts.join('.')}.0`;
 };
 
 /** Rewrites only the Identity element's Version, leaving the XML declaration and OS versions alone. */
