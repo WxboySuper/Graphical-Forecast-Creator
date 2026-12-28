@@ -80,12 +80,13 @@ const parseReportDate = (candidate?: string): string | null => {
 };
 
 /**
- * Use the outlook's documented verification date before falling back to its
- * cycle date. This deliberately avoids treating an imported historic outlook
- * as though it were issued today.
+ * The package cycle date is the report date. A day's `validDate` is the
+ * instant the outlook was created (set by the app and carried through saved
+ * files), so its UTC date can land a day late for evening local work. It is
+ * only a fallback for a package whose cycle date cannot be parsed.
  */
 export const resolvePackageReportDate = (forecast: ForecastCycle, day: DayType): string | null => {
-  return parseReportDate(forecast.days[day]?.metadata?.validDate) ?? parseReportDate(forecast.cycleDate);
+  return parseReportDate(forecast.cycleDate) ?? parseReportDate(forecast.days[day]?.metadata?.validDate);
 };
 
 export interface ForecastGradeState {
