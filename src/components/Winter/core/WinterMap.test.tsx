@@ -5,6 +5,8 @@
 import { render, screen } from '@testing-library/react';
 import OLMap from 'ol/Map';
 import Zoom from 'ol/control/Zoom';
+import type View from 'ol/View';
+import { fromLonLat, toLonLat } from 'ol/proj';
 import { WinterMap } from './WinterMap';
 import { createBlankDoc } from './winterModel';
 
@@ -57,5 +59,28 @@ describe('WinterMap', () => {
     expect(mapOptions?.keyboardEventTarget).toBe(viewport);
     expect(Array.isArray(mapOptions?.controls)).toBe(true);
     expect((mapOptions?.controls as unknown[])[0]).toBeInstanceOf(Zoom);
+  });
+
+  it('lets the view center move outside the Great Lakes box and zoom out like the Severe map', () => {
+    render(
+      <WinterMap
+        doc={createBlankDoc()}
+        activeWindowId={null}
+        selectedAreaId={null}
+        tool="select"
+        onSelectArea={jest.fn()}
+        onAreaDrawn={jest.fn()}
+        onAreaModified={jest.fn()}
+      />,
+    );
+    const view = jest.mocked(OLMap).mock.calls[0]?.[0]?.view as View;
+
+    view.setCenter(fromLonLat([-75, 40]));
+    const [lon, lat] = toLonLat(view.getCenter() ?? [0, 0]);
+    expect(lon).toBeCloseTo(-75, 2);
+    expect(lat).toBeCloseTo(40, 2);
+
+    view.setZoom(2);
+    expect(view.getZoom()).toBe(2);
   });
 });

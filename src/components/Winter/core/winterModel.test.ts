@@ -10,6 +10,7 @@ import {
   getCanvasBounds,
   getCanvasShapes,
   getLegendLayers,
+  getWinterOpeningBounds,
   isEmptyDoc,
   isValidPolygon,
   lonLatToCanvas,
@@ -17,6 +18,7 @@ import {
   polygonFromCanvas,
   sanitizeDiscussionHtml,
   sanitizeWinterDoc,
+  WINTER_OPENING_VIEW,
   wordCount,
 } from './winterModel';
 import type { WinterForecastDoc } from './winterTypes';
@@ -119,6 +121,26 @@ describe('winterModel', () => {
     } finally {
       globalThis.DOMParser = original;
     }
+  });
+
+  it('opens on the continental US for a blank forecast and on the areas when there are some', () => {
+    expect(getWinterOpeningBounds(createBlankDoc())).toEqual(WINTER_OPENING_VIEW);
+
+    const doc = createBlankDoc();
+    const floridaRing: Array<[number, number]> = [[-82, 27], [-80, 27], [-80, 29], [-82, 29], [-82, 27]];
+    doc.areas.push({
+      id: 'florida',
+      windowId: null,
+      layerId: 'layer-florida',
+      categoryId: 'category-florida',
+      geometry: { type: 'Polygon', coordinates: [floridaRing] },
+    });
+    const bounds = getWinterOpeningBounds(doc);
+    expect(bounds.west).toBeLessThanOrEqual(-82);
+    expect(bounds.east).toBeGreaterThanOrEqual(-80);
+    expect(bounds.south).toBeLessThanOrEqual(27);
+    expect(bounds.north).toBeGreaterThanOrEqual(29);
+    expect(bounds.east - bounds.west).toBeLessThan(WINTER_OPENING_VIEW.east - WINTER_OPENING_VIEW.west);
   });
 
   it('expands the export bounds to include forecast areas outside the opening domain', () => {
