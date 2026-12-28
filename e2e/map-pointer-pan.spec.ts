@@ -43,7 +43,7 @@ async function openMap(page: Page, path: string): Promise<void> {
 function trackRequests(page: Page): Set<Request> {
   const loading = new Set<Request>();
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname.=== 'tiles.openfreemap.org') loading.add(request);
+    if (new URL(request.url()).hostname === 'tiles.openfreemap.org') loading.add(request);
   });
   page.on('requestfinished', (request) => loading.delete(request));
   page.on('requestfailed', (request) => loading.delete(request));
