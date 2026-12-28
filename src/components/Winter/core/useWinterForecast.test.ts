@@ -8,6 +8,7 @@ import { WINTER_STORAGE_KEY, saveWinterDoc } from './winterPersistence';
 import { convertDocAmounts, createExampleDoc, getCanvasShapes, isEmptyDoc } from './winterModel';
 import { legacyDocToStoredForecast } from './winterReduxModel';
 import type { WinterArea } from './winterTypes';
+import { removeWindowFromDoc } from './winterWindowEdits';
 import winterReducer, {
   selectWinterAreas,
   selectWinterCanRedo,
@@ -766,15 +767,8 @@ describe('useWinterForecast', () => {
     expect(result.current.doc.timeline.find((item) => item.id === 't-new')?.time).toBe('Sun 7:30 AM');
   });
 
-  it('keeps window and timeline edits out of drawing undo history', () => {
+  it('records window and timeline edits in the same undo history as drawing', () => {
     const { result, store } = renderSampleHook();
-    act(() => {
-      result.current.commitAreas((areas) => [...areas, area('p-history')]);
-    });
-    act(() => {
-      result.current.undo();
-    });
-    expect(selectWinterCanRedo(store.getState())).toBe(true);
     act(() => {
       result.current.updateDoc((previous) => ({
         ...previous,
@@ -782,15 +776,37 @@ describe('useWinterForecast', () => {
         timeline: [...previous.timeline, { id: 't-history', time: 'Sun 9:00 PM', title: 'Band exits', note: '', windowId: 'w-history' }],
       }));
     });
-    expect(selectWinterCanRedo(store.getState())).toBe(true);
+    expect(selectWinterCanUndo(store.getState())).toBe(true);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-history')).toBe(false);
+    expect(selectWinterTimelineEntries(store.getState()).some((item) => item.id === 't-history')).toBe(false);
     act(() => {
       result.current.redo();
     });
-    expect(result.current.doc.areas.some((item) => item.id === 'p-history')).toBe(true);
     expect(selectWinterWindows(store.getState()).some((window) => window.id === 'w-history')).toBe(true);
     expect(selectWinterTimelineEntries(store.getState()).some((item) => item.id === 't-history')).toBe(true);
     expect(result.current.doc.windows.some((window) => window.id === 'w-history')).toBe(true);
     expect(result.current.doc.timeline.some((item) => item.id === 't-history')).toBe(true);
+  });
+
+  it('undoes a window delete with its areas as one step', () => {
+    const { result, store } = renderSampleHook();
+    const windowId = result.current.doc.windows[0].id;
+    const areaCount = result.current.doc.areas.filter((item) => item.windowId === windowId).length;
+    expect(areaCount).toBeGreaterThan(0);
+    const windowCount = result.current.doc.windows.length;
+    act(() => {
+      result.current.updateDoc((previous) => removeWindowFromDoc(previous, windowId));
+    });
+    expect(selectWinterWindows(store.getState())).toHaveLength(windowCount - 1);
+    act(() => {
+      result.current.undo();
+    });
+    expect(selectWinterWindows(store.getState())).toHaveLength(windowCount);
+    expect(result.current.doc.areas.filter((item) => item.windowId === windowId)).toHaveLength(areaCount);
+    expect(selectWinterCanRedo(store.getState())).toBe(true);
   });
 
   it('writes discussion edits to the slice and the envelope', () => {

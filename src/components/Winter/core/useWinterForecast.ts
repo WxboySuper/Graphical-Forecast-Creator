@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import type { AppDispatch } from '../../../store';
-import type { WinterState } from '../../../store/winterSlice';
+import type { WinterCollectionsPatch, WinterState } from '../../../store/winterSlice';
 import { forgetWinterAccountLoaded, isWinterAccountLoaded, markWinterAccountLoaded } from '../../../hooks/useWinterAutoSave';
 import {
   coalesceWinterAreas,
@@ -21,11 +21,10 @@ import {
   selectWinterForecast,
   changeWinterAmountUnit,
   setWinterAreas,
+  setWinterCollections,
   setWinterDiscussion,
   setWinterLayers,
-  setWinterTimelineEntries,
   setWinterTitle,
-  setWinterWindows,
   undoWinterEdit,
 } from '../../../store/winterSlice';
 import { useWinterAutoSave } from '../../../hooks/useWinterAutoSave';
@@ -108,9 +107,13 @@ const relabelThresholdsAfterUnitStep = (
 const dispatchFieldUpdates = (dispatch: AppDispatch, update: ForecastUpdate): void => {
   if (update.titleChanged) dispatch(setWinterTitle(update.forecast.title));
   if (update.discussionChanged) dispatch(setWinterDiscussion(update.forecast.discussion));
-  if (update.windowsChanged) dispatch(setWinterWindows(update.windows));
-  if (update.areasChanged) dispatch(setWinterAreas(update.areas));
-  if (update.timelineChanged) dispatch(setWinterTimelineEntries(update.timeline));
+  // Windows, areas, and timeline share one undo step, so a window delete undoes as a whole.
+  const collections: WinterCollectionsPatch = {
+    ...(update.windowsChanged ? { windows: update.windows } : {}),
+    ...(update.areasChanged ? { areas: update.areas } : {}),
+    ...(update.timelineChanged ? { timeline: update.timeline } : {}),
+  };
+  if (Object.keys(collections).length > 0) dispatch(setWinterCollections(collections));
 };
 
 const dispatchForecastUpdate = (dispatch: AppDispatch, update: ForecastUpdate): void => {
