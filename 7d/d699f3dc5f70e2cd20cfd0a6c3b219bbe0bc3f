@@ -1,0 +1,35 @@
+src/store/winterSlice.ts
+  s_35629519e54bb1::t_c36629d67edab1 13
+  s_35629519e54bb1::t_08735d2dc33c8c 307
+  s_35629519e54bb1::t_61d27c2b6d7f4a 324
+  s_35629519e54bb1::t_a75e6b332e12ee 31-39,47-48,55
+  s_35629519e54bb1::t_47929b2eda889e 67-72,74-80,87,91
+  s_35629519e54bb1::t_bd8de624af8654 275,281,284-295
+src/components/Winter/core/useWinterForecast.ts
+  s_35629519e54bb1::t_1592693cdd27ee 45
+  s_35629519e54bb1::t_d7a5c4c89353d3 330-332,334-338
+  s_35629519e54bb1::t_82c7bec2aeccaa 417
+  s_35629519e54bb1::t_6b6aeaf732689c 110-122
+  s_35629519e54bb1::t_dbed48b65d46c0 358
+  s_35629519e54bb1::t_ac5e6245e6ad49 245
+  s_35629519e54bb1::t_5cd2373b77ee29 59
+  s_35629519e54bb1::t_c0c25779e1f5dc 395
+  s_35629519e54bb1::t_f74ab285db638c 13,17,28
+  s_35629519e54bb1::t_b858b6c8481080 434,445
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7dd699f3dc5f70e2cd20cfd0a6c3b219bbe0bc3f",
+  "prompts": {},
+  "sessions": {
+    "s_35629519e54bb1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd9d7dd6-3be2-4aed-a2f7-54d41a454e5f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}
